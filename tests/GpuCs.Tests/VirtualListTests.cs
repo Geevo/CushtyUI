@@ -156,7 +156,7 @@ public class VirtualListTests
             }
         }
         await Assert.That(sink.Count(CommandKind.CreateVisual)).IsGreaterThan(creates); // rows really were swapped
-        await Assert.That(allocated).IsEqualTo(0L);
+        await Allocations.AssertNone(allocated);
     }
 
     [Test]

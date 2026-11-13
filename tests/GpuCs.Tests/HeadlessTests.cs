@@ -240,9 +240,6 @@ public class HeadlessTests
         }
         await Assert.That(toggles).IsEqualTo(6);
         await Assert.That(frames).IsGreaterThan(60);
-        // Allocation is checked under NativeAOT only, which is what ships. Under the JIT a late tier-1
-        // promotion can allocate once, which says nothing about the frame path.
-        if (!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported)
-            await Assert.That(worst).IsEqualTo(0L);
+        await Allocations.AssertNone(worst);
     }
 }

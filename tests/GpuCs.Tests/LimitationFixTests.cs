@@ -118,7 +118,7 @@ public class LayoutWrapTests
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 50; i++) { Render(); tree.Update(ui, 2 + i); }
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        await Assert.That(allocated).IsEqualTo(0L);
+        await Allocations.AssertNone(allocated);
         await Assert.That(sink.Commands).IsEqualTo(0);
         await Assert.That(tree.LayoutPasses).IsEqualTo(passes);
         await Assert.That(shaper.ShapeCalls).IsEqualTo(shapes);
@@ -228,7 +228,7 @@ public class ScrollChainAndHoverTests
         tree.PointerDown(box, 1);
         tree.PointerUp(box, 1, out _);
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        await Assert.That(allocated).IsEqualTo(0L);
+        await Allocations.AssertNone(allocated);
         await Assert.That(tree.HoveredVisualId).IsEqualTo(box);
     }
 
@@ -384,12 +384,12 @@ public class CapacityGrowthTests
             long grown = GC.GetAllocatedBytesForCurrentThread() - before;
             await Assert.That(scene.Growths).IsEqualTo(growths + 1);
             await Assert.That(scene.Capacity).IsEqualTo(4096);
-            await Assert.That(grown).IsEqualTo(4096L * QuadPrimitive.SizeInBytes + 24); // the 393,240 B seen in the app
+            await Allocations.AssertExactly(grown, 4096L * QuadPrimitive.SizeInBytes + 24); // the 393,240 B seen in the app
 
             before = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < 50; i++) Build(scene, 1000 + i * 60); // anything up to the new maximum
             long after = GC.GetAllocatedBytesForCurrentThread() - before;
-            await Assert.That(after).IsEqualTo(0L);
+            await Allocations.AssertNone(after);
             await Assert.That(scene.Growths).IsEqualTo(growths + 1);
         }
     }

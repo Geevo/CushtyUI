@@ -443,6 +443,6 @@ public class InternationalTextTests
             layout.Layout(shaper, a, Style(wrap: true), 200);
             layout.Layout(shaper, b, Style(wrap: true), 120);
         }
-        await Assert.That(GC.GetAllocatedBytesForCurrentThread() - before).IsEqualTo(0L);
+        await Allocations.AssertNone(GC.GetAllocatedBytesForCurrentThread() - before);
     }
 }

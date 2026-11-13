@@ -92,7 +92,7 @@ public class CompositorTests
         }
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(scene.QuadCount).IsEqualTo(500);
-        await Assert.That(allocated).IsEqualTo(0L);
+        await Allocations.AssertNone(allocated);
     }
 
     [Test]
@@ -163,7 +163,7 @@ public class CompositorTests
         writer.Join();
         await Assert.That(torn).IsEqualTo(0);
         await Assert.That(reads).IsGreaterThan(100);
-        await Assert.That(writerBytes).IsEqualTo(0L);
+        await Allocations.AssertNone(writerBytes);
         await Assert.That(snap.HitTest(5, 5)).IsEqualTo((Frames - 1) * 64 + (Frames - 1) % 50);
     }
 }

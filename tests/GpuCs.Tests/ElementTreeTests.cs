@@ -290,7 +290,7 @@ public class ElementTreeTests
         }
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        await Assert.That(allocated).IsEqualTo(0L);
+        await Allocations.AssertNone(allocated);
         await Assert.That(tree.LastCommands).IsEqualTo(0);
         await Assert.That(tree.LastMeasured).IsEqualTo(0);
         await Assert.That(tree.LastArranged).IsEqualTo(0);
@@ -310,7 +310,7 @@ public class ElementTreeTests
             tree.Update(ui, i);
             tree.PointerMove(tree.ChildAt(tree.ChildAt(1, i % 40), i % 25), i);
         }
-        await Assert.That(GC.GetAllocatedBytesForCurrentThread() - before).IsEqualTo(0L);
+        await Allocations.AssertNone(GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
     [Test]

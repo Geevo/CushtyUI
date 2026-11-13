@@ -20,3 +20,27 @@ internal readonly struct NoGc : IDisposable
         if (_started && GCSettings.LatencyMode == GCLatencyMode.NoGCRegion) GC.EndNoGCRegion();
     }
 }
+
+/// <summary>
+/// Allocation assertions, checked under NativeAOT only (the AOT test build), which is what ships. Under the
+/// JIT, tiered compilation can allocate when it promotes a method, at a time that depends on what else is
+/// running, so a JIT count says nothing about the code under test. The tests still run their code there.
+/// </summary>
+internal static class Allocations
+{
+    /// <summary>
+    /// True under NativeAOT, where nothing is ever JIT-compiled. Not <c>RuntimeFeature.IsDynamicCodeSupported</c>:
+    /// <c>PublishAot</c> switches that off for JIT runs of this project too.
+    /// </summary>
+    public static bool Measured { get; } = System.Runtime.JitInfo.GetCompiledMethodCount() == 0;
+
+    public static async Task AssertNone(long bytes)
+    {
+        if (Measured) await Assert.That(bytes).IsEqualTo(0L);
+    }
+
+    public static async Task AssertExactly(long bytes, long expected)
+    {
+        if (Measured) await Assert.That(bytes).IsEqualTo(expected);
+    }
+}

@@ -214,7 +214,7 @@ public class TextEditorTests
         ed.Move(CaretMove.Start);
         while (ed.Caret < ed.Length) ed.Move(CaretMove.Right);
         while (ed.Caret > 0) ed.Move(CaretMove.Left);
-        await Assert.That(GC.GetAllocatedBytesForCurrentThread() - before).IsEqualTo(0L);
+        await Allocations.AssertNone(GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
     [Test]
@@ -531,7 +531,7 @@ public class TextFieldTests
             allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         }
         await Assert.That(ed.Length).IsGreaterThan(1000);
-        await Assert.That(allocated).IsEqualTo(0L);
+        await Allocations.AssertNone(allocated);
     }
 
     private static readonly PlatformEvent[] s_chars = new PlatformEvent[128];

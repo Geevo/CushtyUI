@@ -252,6 +252,6 @@ public class ScrollPolishTests
             tree.ScrollbarPointerUp(t);
             allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         }
-        await Assert.That(allocated).IsEqualTo(0L);
+        await Allocations.AssertNone(allocated);
     }
 }

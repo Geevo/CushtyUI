@@ -195,7 +195,7 @@ public class TextTreeTests
             tree.Update(ui, 2 + i);
         }
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        await Assert.That(allocated).IsEqualTo(0L);
+        await Allocations.AssertNone(allocated);
         await Assert.That(sink.Commands).IsEqualTo(0);
     }
 

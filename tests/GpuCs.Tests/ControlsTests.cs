@@ -158,7 +158,7 @@ public class ControlsTests
         tree.SliderPointerDown(slider, 20, 0, out _, out _);
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 1000; i++) tree.SliderPointerMove(18 + i % 200, out _, out _);
-        await Assert.That(GC.GetAllocatedBytesForCurrentThread() - before).IsEqualTo(0L);
+        await Allocations.AssertNone(GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
     [Test]

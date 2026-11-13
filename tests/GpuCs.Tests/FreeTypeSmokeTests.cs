@@ -35,7 +35,7 @@ public class FreeTypeSmokeTests
 
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 100; i++) shaper.Shape("Hello, world", FontId.Regular, 16, ref glyphs);
-        await Assert.That(GC.GetAllocatedBytesForCurrentThread() - before).IsEqualTo(0L);
+        await Allocations.AssertNone(GC.GetAllocatedBytesForCurrentThread() - before);
 
         (bool ok, int w, int h) = Rasterize(raster, glyphs[0].Glyph);
         await Assert.That(ok).IsTrue();
