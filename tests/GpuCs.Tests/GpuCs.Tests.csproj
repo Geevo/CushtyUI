@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <PublishAot>true</PublishAot>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GpuCs\GpuCs.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Desktop\GpuCs.Desktop.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Text.FreeType\GpuCs.Text.FreeType.csproj" />
+    <PackageReference Include="TUnit" />
+  </ItemGroup>
+</Project>

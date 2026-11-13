@@ -1,0 +1,787 @@
+using System.Runtime.InteropServices;
+using GpuCs.Platform;
+using GpuCs.Scene;
+using GpuCs.Text;
+using WebGpuSharp;
+using WebGpuSharp.FFI;
+using WebGpuSharp.Marshalling;
+using Buffer = WebGpuSharp.Buffer;
+
+namespace GpuCs.Graphics.WebGpu;
+
+public enum PresentPacing
+{
+    /// <summary>Vsync-locked FIFO. Always supported; paces the render loop to the display refresh.</summary>
+    Fifo,
+    /// <summary>Lowest latency without tearing when supported (falls back to Fifo).</summary>
+    Mailbox,
+    /// <summary>No vsync (benchmarking only; may tear).</summary>
+    Immediate,
+}
+
+public enum FrameStatus { Presented, Skipped, SurfaceReconfigured, DeviceLost }
+
+/// <summary>
+/// Dawn/WebGPU 2D renderer. Thread-affine: create, render and dispose on the same (render) thread.
+/// Setup uses WebGPUSharp's managed API; the per-frame path uses raw handles only, so a
+/// steady-state frame performs no managed allocations.
+/// WebGPUSharp types never appear in this class's public surface.
+/// </summary>
+public sealed unsafe class WebGpuRenderer : IDisposable
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Globals
+    {
+        public float ViewportW, ViewportH, Scale, Pad;
+    }
+
+    private Instance? _instance;
+    private Surface? _surface;
+    private Adapter? _adapter;
+    private Device? _device;
+    private RenderPipeline? _pipeline;
+    private BindGroupLayout? _bindGroupLayout;
+    private Buffer? _globalsBuffer;
+    private Buffer? _quadBuffer;
+    private BindGroup? _bindGroup;
+    private Texture? _atlas;
+    private TextureView? _atlasView;
+    private TextureHandle _atlasH;
+    private int _atlasSize;
+    private int _atlasVersion = -1;
+    private GlyphCache? _atlasSource;
+
+    // Raw handles we hold our own reference on; released explicitly in Dispose.
+    private SurfaceHandle _surfaceH;
+    private DeviceHandle _deviceH;
+    private QueueHandle _queueH;
+    private RenderPipelineHandle _pipelineH;
+    private BufferHandle _globalsH;
+    private BufferHandle _quadH;
+    private BindGroupHandle _bindGroupH;
+
+    private TextureFormat _format;
+    private PresentMode _presentMode;
+    private CompositeAlphaMode _alphaMode;
+    private ulong _quadCapacity;
+    private uint _width, _height;
+    private bool _configured;
+    private bool _needsReconfigure;
+    private TextureHandle _frameTexture;
+    private InstanceHandle _instanceH;
+    private volatile string? _deviceError;
+    private volatile string? _lossReason;
+
+    // Lets the native error / device-lost callbacks find this renderer; freed in Dispose.
+    private GCHandle _self;
+
+    public string AdapterName { get; }
+    public string BackendName { get; }
+    public string PresentModeName => _presentMode.ToString();
+    public string SurfaceFormatName => _format.ToString();
+
+    /// <summary>First uncaptured device error, if any (validation errors, OOM, device loss).</summary>
+    public string? DeviceError => _deviceError;
+
+    /// <summary>
+    /// Set when Dawn reports the device lost (driver reset, GPU removed or hung, or <see cref="ForceDeviceLoss"/>).
+    /// A lost device can't be revived: dispose this renderer and create a new one on the same native surface.
+    /// Errors reported after the loss are consequences of it and are not recorded in <see cref="DeviceError"/>.
+    /// </summary>
+    public bool DeviceLost => _lossReason != null;
+    public string? DeviceLossReason => _lossReason;
+
+    [DllImport("webgpu_dawn", EntryPoint = "wgpuDeviceForceLoss")]
+    private static extern void DeviceForceLoss(DeviceHandle device, DeviceLostReason reason, StringViewFFI message);
+
+    /// <summary>
+    /// Testing: makes Dawn lose the device exactly as a driver reset would (Dawn's <c>wgpuDeviceForceLoss</c>).
+    /// <see cref="DeviceLost"/> becomes true once the callback is delivered, at the next <see cref="BeginFrame"/>.
+    /// </summary>
+    public void ForceDeviceLoss()
+    {
+        if ((nuint)_deviceH == 0) return;
+        byte* msg = stackalloc byte[] { (byte)'f', (byte)'o', (byte)'r', (byte)'c', (byte)'e', (byte)'d', 0 };
+        DeviceForceLoss(_deviceH, DeviceLostReason.Unknown, StringViewFFI.CreateNullTerminated(msg));
+    }
+
+    public WebGpuRenderer(NativeSurface native, int pixelWidth, int pixelHeight, PresentPacing pacing = PresentPacing.Fifo)
+    {
+        DawnRuntime.EnsureLoaded();
+        _instance = WebGPU.CreateInstance() ?? throw new InvalidOperationException("wgpuCreateInstance failed (Dawn not loadable?).");
+        _surface = CreateSurface(_instance, native) ?? throw new InvalidOperationException($"Failed to create {native.Kind} surface.");
+
+        _surfaceH = WebGPUMarshal.GetHandle(_surface).AddRef();
+        _instanceH = WebGPUMarshal.GetHandle(_instance);
+        _self = GCHandle.Alloc(this);
+        _pacing = pacing;
+        CreateDeviceResources();
+        AdapterName = _adapterName;
+        BackendName = _backendName;
+
+        Resize(pixelWidth, pixelHeight);
+    }
+
+    private readonly PresentPacing _pacing;
+    private string _adapterName = "unknown", _backendName = "unknown";
+
+    /// <summary>
+    /// Everything that belongs to a device: adapter, device, queue, pipeline, buffers, atlas, timing.
+    /// The instance and the surface outlive devices: a window gets one surface for its lifetime (a
+    /// second Vulkan surface on the same Wayland surface is a protocol error that kills the connection).
+    /// </summary>
+    private void CreateDeviceResources()
+    {
+        _adapter = _instance!.RequestAdapterSync(new RequestAdapterOptions
+        {
+            CompatibleSurface = _surface!,
+            PowerPreference = PowerPreference.HighPerformance,
+        });
+        AdapterInfo info = _adapter.GetInfo();
+        _adapterName = (string.IsNullOrEmpty(info.Device) ? info.Description : info.Device) ?? "unknown";
+        _backendName = info.BackendType.ToString();
+        if (info.AdapterType == AdapterType.CPU)
+            Console.Error.WriteLine("[gpu-cs] warning: Dawn selected a CPU adapter (software rendering).");
+
+        // GPU timing is optional: request timestamp queries only where the adapter has them.
+        bool wantTiming = _adapter.HasFeature(FeatureName.TimestampQuery)
+            && Environment.GetEnvironmentVariable("GPUCS_GPU_TIMING") != "0";
+        _device = CreateDevice(_instance, _adapter, wantTiming);
+
+        SurfaceCapabilities caps = _surface!.GetCapabilities(_adapter) ?? throw new InvalidOperationException("Surface has no capabilities for this adapter.");
+        _format = PickFormat(caps.Formats);
+        _presentMode = PickPresentMode(caps.PresentModes, _pacing);
+        _alphaMode = CompositeAlphaMode.Auto; // WebGPUSharp 0.5.8 does not expose supported alpha modes
+
+        _deviceH = WebGPUMarshal.GetHandle(_device).AddRef();
+        _queueH = WebGPU_FFI.DeviceGetQueue(_deviceH);
+        if (wantTiming && WebGPU_FFI.DeviceHasFeature(_deviceH, FeatureName.TimestampQuery)) CreateTiming();
+
+        CreatePipeline();
+        _globalsBuffer = _device.CreateBuffer(new BufferDescriptor
+        {
+            Label = "globals",
+            Usage = BufferUsage.Uniform | BufferUsage.CopyDst,
+            Size = (ulong)sizeof(Globals),
+        });
+        _globalsH = WebGPUMarshal.GetHandle(_globalsBuffer).AddRef();
+        CreateAtlas(1);
+        EnsureQuadCapacity(256);
+    }
+
+    private void ReleaseDeviceResources()
+    {
+        if ((nuint)_frameTexture != 0) { _frameTexture.Release(); _frameTexture = default; }
+        // A lost device's swapchain is already gone; unconfiguring then is a Dawn validation error.
+        if (_configured && _lossReason == null) _surfaceH.Unconfigure();
+        _configured = false;
+        ReleaseQuadResources();
+        _quadCapacity = 0;
+        ReleaseAtlas();
+        _atlasSize = 0;
+        _atlasVersion = -1;
+        _atlasSource = null;
+        ReleaseTiming();
+        if ((nuint)_globalsH != 0) { WebGPU_FFI.BufferDestroy(_globalsH); _globalsH.Release(); _globalsH = default; }
+        if ((nuint)_pipelineH != 0) { _pipelineH.Release(); _pipelineH = default; }
+        if ((nuint)_queueH != 0) { WebGPU_FFI.QueueRelease(_queueH); _queueH = default; }
+        if ((nuint)_deviceH != 0)
+        {
+            WebGPU_FFI.DeviceDestroy(_deviceH);
+            _deviceH.Release();
+            _deviceH = default;
+        }
+        WebGPU_FFI.InstanceProcessEvents(_instanceH); // deliver the device-lost callback while _self is valid
+        // Drop managed wrappers; their finalizers release the last references.
+        _bindGroupLayout = null;
+        _globalsBuffer = null;
+        _pipeline = null;
+        _device = null;
+        _adapter = null;
+    }
+
+    /// <summary>
+    /// Replaces a lost device: requests a new adapter and device for the same surface and recreates
+    /// every GPU resource. The atlas is re-uploaded in full by the next <see cref="Prepare"/> or frame,
+    /// and the surface is reconfigured at the current size before the next frame. Throws when no
+    /// device can be had yet (the driver is still resetting); the caller retries.
+    /// </summary>
+    public void RecreateDevice()
+    {
+        ReleaseDeviceResources();
+        _lossReason = null;
+        _deviceError = null;
+        CreateDeviceResources();
+        _needsReconfigure = true;
+    }
+
+    /// <summary>
+    /// Creates the device through the C API rather than WebGPUSharp's managed descriptor, which has
+    /// no way to chain Dawn toggles. The one toggle we change: Dawn rounds timestamp queries to
+    /// 2^16 ns (~65 µs) by default as a browser fingerprinting defence, which makes sub-millisecond
+    /// pass times meaningless; a native app has no such concern, so it's disabled.
+    /// </summary>
+    private Device CreateDevice(Instance instance, Adapter adapter, bool timestamps)
+    {
+        byte* quantization = stackalloc byte[] { (byte)'t', (byte)'i', (byte)'m', (byte)'e', (byte)'s', (byte)'t', (byte)'a', (byte)'m', (byte)'p', (byte)'_',
+            (byte)'q', (byte)'u', (byte)'a', (byte)'n', (byte)'t', (byte)'i', (byte)'z', (byte)'a', (byte)'t', (byte)'i', (byte)'o', (byte)'n', 0 };
+        byte** disabled = stackalloc byte*[1];
+        disabled[0] = quantization;
+        var toggles = new DawnTogglesDescriptorFFI
+        {
+            Chain = new ChainedStruct { SType = SType.DawnTogglesDescriptor },
+            DisabledToggleCount = 1,
+            DisabledToggles = disabled,
+        };
+        FeatureName feature = FeatureName.TimestampQuery;
+        byte* label = stackalloc byte[] { (byte)'g', (byte)'p', (byte)'u', (byte)'-', (byte)'c', (byte)'s', 0 };
+        void* self = (void*)GCHandle.ToIntPtr(_self);
+        var desc = new DeviceDescriptorFFI
+        {
+            NextInChain = timestamps ? &toggles.Chain : null,
+            Label = StringViewFFI.CreateNullTerminated(label),
+            RequiredFeatureCount = timestamps ? 1u : 0u,
+            RequiredFeatures = timestamps ? &feature : null,
+            DeviceLostCallbackInfo = new DeviceLostCallbackInfoFFI
+            {
+                // Delivered from InstanceProcessEvents, so never after Dispose frees the GCHandle.
+                Mode = CallbackMode.AllowProcessEvents,
+                Callback = &OnDeviceLost,
+                Userdata1 = self,
+            },
+            UncapturedErrorCallbackInfo = new UncapturedErrorCallbackInfoFFI { Callback = &OnUncapturedError, Userdata1 = self },
+        };
+        DeviceRequest request = default;
+        var info = new RequestDeviceCallbackInfoFFI
+        {
+            Mode = CallbackMode.AllowProcessEvents,
+            Callback = &OnDeviceRequested,
+            Userdata1 = &request,
+        };
+        InstanceHandle instanceH = WebGPUMarshal.GetHandle(instance);
+        WebGPU_FFI.AdapterRequestDevice(WebGPUMarshal.GetHandle(adapter), &desc, info);
+        for (int i = 0; i < 10_000 && request.Done == 0; i++)
+        {
+            WebGPU_FFI.InstanceProcessEvents(instanceH);
+            if (request.Done == 0) Thread.Sleep(1);
+        }
+        if (request.Status != RequestDeviceStatus.Success || (nuint)request.Device == 0)
+            throw new InvalidOperationException($"wgpuAdapterRequestDevice failed ({request.Status}).");
+        return request.Device.ToSafeHandle(instance) ?? throw new InvalidOperationException("Device handle wrap failed.");
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DawnTogglesDescriptorFFI
+    {
+        public ChainedStruct Chain;
+        public nuint EnabledToggleCount;
+        public byte** EnabledToggles;
+        public nuint DisabledToggleCount;
+        public byte** DisabledToggles;
+    }
+
+    private struct DeviceRequest
+    {
+        public int Done;
+        public RequestDeviceStatus Status;
+        public DeviceHandle Device;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    private static void OnDeviceRequested(RequestDeviceStatus status, DeviceHandle device, StringViewFFI message, void* request, void* unused)
+    {
+        var r = (DeviceRequest*)request;
+        r->Status = status;
+        r->Device = device;
+        r->Done = 1;
+        if (status != RequestDeviceStatus.Success)
+            Console.Error.WriteLine($"[gpu-cs] device request failed: {System.Text.Encoding.UTF8.GetString(message.AsSpan())}");
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    private static void OnUncapturedError(DeviceHandle* device, ErrorType type, StringViewFFI message, void* self, void* unused)
+    {
+        if (GCHandle.FromIntPtr((nint)self).Target is WebGpuRenderer r && r._lossReason == null)
+            r._deviceError ??= $"{type}: {System.Text.Encoding.UTF8.GetString(message.AsSpan())}";
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    private static void OnDeviceLost(DeviceHandle* device, DeviceLostReason reason, StringViewFFI message, void* self, void* unused)
+    {
+        if (reason == DeviceLostReason.Destroyed || reason == DeviceLostReason.CallbackCancelled) return;
+        if (GCHandle.FromIntPtr((nint)self).Target is WebGpuRenderer r)
+            r._lossReason ??= $"{reason}: {System.Text.Encoding.UTF8.GetString(message.AsSpan())}";
+    }
+
+    private static Surface? CreateSurface(Instance instance, NativeSurface native)
+    {
+        switch (native.Kind)
+        {
+            case NativeSurfaceKind.Wayland:
+            {
+                var src = new SurfaceSourceWaylandSurfaceFFI
+                {
+                    Chain = new ChainedStruct { SType = SType.SurfaceSourceWaylandSurface },
+                    Display = (void*)native.Display,
+                    Surface = (void*)native.Window,
+                };
+                return instance.CreateSurface(new SurfaceDescriptor(ref src));
+            }
+            case NativeSurfaceKind.Xlib:
+            {
+                var src = new SurfaceSourceXlibWindowFFI
+                {
+                    Chain = new ChainedStruct { SType = SType.SurfaceSourceXlibWindow },
+                    Display = (void*)native.Display,
+                    Window = (ulong)native.Window,
+                };
+                return instance.CreateSurface(new SurfaceDescriptor(ref src));
+            }
+            case NativeSurfaceKind.Win32:
+            {
+                var src = new SurfaceSourceWindowsHWNDFFI
+                {
+                    Chain = new ChainedStruct { SType = SType.SurfaceSourceWindowsHWND },
+                    Hinstance = (void*)native.Display,
+                    Hwnd = (void*)native.Window,
+                };
+                return instance.CreateSurface(new SurfaceDescriptor(ref src));
+            }
+            case NativeSurfaceKind.MetalLayer:
+            {
+                var src = new SurfaceSourceMetalLayerFFI
+                {
+                    Chain = new ChainedStruct { SType = SType.SurfaceSourceMetalLayer },
+                    Layer = (void*)native.Window,
+                };
+                return instance.CreateSurface(new SurfaceDescriptor(ref src));
+            }
+            default:
+                return null;
+        }
+    }
+
+    private static TextureFormat PickFormat(ReadOnlySpan<TextureFormat> formats)
+    {
+        // Non-sRGB target: colours are authored and blended in sRGB space, matching browsers/CSS.
+        foreach (TextureFormat f in formats)
+            if (f is TextureFormat.BGRA8Unorm or TextureFormat.RGBA8Unorm) return f;
+        return formats[0];
+    }
+
+    private static PresentMode PickPresentMode(ReadOnlySpan<PresentMode> modes, PresentPacing pacing)
+    {
+        PresentMode wanted = pacing switch
+        {
+            PresentPacing.Mailbox => PresentMode.Mailbox,
+            PresentPacing.Immediate => PresentMode.Immediate,
+            _ => PresentMode.Fifo,
+        };
+        return modes.Contains(wanted) ? wanted : PresentMode.Fifo;
+    }
+
+    private void CreatePipeline()
+    {
+        ShaderModule module = _device!.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = QuadShader.Source });
+        var blend = new BlendState
+        {
+            // Premultiplied alpha "over".
+            Color = new BlendComponent { SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha, Operation = BlendOperation.Add },
+            Alpha = new BlendComponent { SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha, Operation = BlendOperation.Add },
+        };
+        _pipeline = _device.CreateRenderPipelineSync(new RenderPipelineDescriptor
+        {
+            Label = "quad pipeline",
+            Layout = null, // derived from the shader
+            Vertex = new VertexState { Module = module, EntryPoint = "vs_main" },
+            Fragment = new FragmentState
+            {
+                Module = module,
+                EntryPoint = "fs_main",
+                Targets = new[] { new ColorTargetState { Format = _format, Blend = blend } },
+            },
+            Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleStrip },
+        });
+        _bindGroupLayout = _pipeline.GetBindGroupLayout(0);
+        _pipelineH = WebGPUMarshal.GetHandle(_pipeline).AddRef();
+    }
+
+    private void CreateAtlas(int size)
+    {
+        ReleaseAtlas();
+        _atlas = _device!.CreateTexture(new TextureDescriptor
+        {
+            Label = "glyph atlas",
+            Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
+            Dimension = TextureDimension.D2,
+            Size = new Extent3D { Width = (uint)size, Height = (uint)size, DepthOrArrayLayers = 1 },
+            Format = TextureFormat.R8Unorm,
+            MipLevelCount = 1,
+            SampleCount = 1,
+        });
+        _atlasView = _atlas.CreateView();
+        _atlasH = WebGPUMarshal.GetHandle(_atlas).AddRef();
+        _atlasSize = size;
+    }
+
+    private void ReleaseAtlas()
+    {
+        if ((nuint)_atlasH != 0) { WebGPU_FFI.TextureDestroy(_atlasH); _atlasH.Release(); _atlasH = default; }
+        _atlasView = null;
+        _atlas = null;
+    }
+
+    /// <summary>Mirrors the glyph cache into the GPU atlas: full upload after growth/reset, dirty rect otherwise.</summary>
+    private void SyncAtlas(GlyphCache? cache)
+    {
+        if (cache == null) return;
+        if (!ReferenceEquals(cache, _atlasSource) || cache.Version != _atlasVersion)
+        {
+            _atlasSource = cache;
+            _atlasVersion = cache.Version;
+            if (_atlasSize != cache.Size)
+            {
+                CreateAtlas(cache.Size);
+                RebuildBindGroup();
+            }
+            cache.TryTakeDirty(out _, out _, out _, out _);
+            UploadAtlas(cache, 0, 0, cache.Size, cache.Size);
+            return;
+        }
+        if (cache.TryTakeDirty(out int x, out int y, out int w, out int h))
+            UploadAtlas(cache, x, y, w, h);
+    }
+
+    private void UploadAtlas(GlyphCache cache, int x, int y, int w, int h)
+    {
+        if (w <= 0 || h <= 0) return;
+        var dst = new TexelCopyTextureInfoFFI
+        {
+            Texture = _atlasH,
+            MipLevel = 0,
+            Origin = new Origin3D { X = (uint)x, Y = (uint)y, Z = 0 },
+            Aspect = TextureAspect.All,
+        };
+        var layout = new TexelCopyBufferLayout { Offset = 0, BytesPerRow = (uint)cache.Size, RowsPerImage = (uint)h };
+        var extent = new Extent3D { Width = (uint)w, Height = (uint)h, DepthOrArrayLayers = 1 };
+        int start = y * cache.Size + x;
+        fixed (byte* p = &cache.Pixels[start])
+            WebGPU_FFI.QueueWriteTexture(_queueH, &dst, p, (nuint)((h - 1) * cache.Size + w), &layout, &extent);
+    }
+
+    /// <summary>
+    /// Sizes the quad buffer and uploads the whole glyph atlas ahead of the first frame, so a renderer
+    /// created to replace a lost one doesn't grow (and allocate) inside measured frames.
+    /// </summary>
+    public void Prepare(int quadCapacity, GlyphCache? glyphs)
+    {
+        int before = QuadBufferGrowths;
+        EnsureQuadCapacity(quadCapacity);
+        QuadBufferGrowths = before;
+        SyncAtlas(glyphs);
+    }
+
+    /// <summary>Times the GPU quad buffer was replaced by a larger one (not counting the first).</summary>
+    public int QuadBufferGrowths { get; private set; }
+
+    private void EnsureQuadCapacity(int count)
+    {
+        if ((ulong)count <= _quadCapacity) return;
+        ulong capacity = Math.Max(256, _quadCapacity);
+        while (capacity < (ulong)count) capacity *= 2;
+
+        // Growth is rare (amortised doubling); it allocates, steady state does not.
+        if (_quadCapacity > 0) QuadBufferGrowths++;
+        ReleaseQuadResources();
+        _quadCapacity = capacity;
+        _quadBuffer = _device!.CreateBuffer(new BufferDescriptor
+        {
+            Label = "quad instances",
+            Usage = BufferUsage.Storage | BufferUsage.CopyDst,
+            Size = capacity * QuadPrimitive.SizeInBytes,
+        });
+        _quadH = WebGPUMarshal.GetHandle(_quadBuffer).AddRef();
+        RebuildBindGroup();
+    }
+
+    private void RebuildBindGroup()
+    {
+        if (_quadBuffer == null) return;
+        if ((nuint)_bindGroupH != 0) { _bindGroupH.Release(); _bindGroupH = default; }
+        ulong capacity = _quadCapacity;
+        _bindGroup = _device!.CreateBindGroup(new BindGroupDescriptor
+        {
+            Label = "quad bind group",
+            Layout = _bindGroupLayout!,
+            Entries = new[]
+            {
+                new BindGroupEntry { Binding = 0, Buffer = _globalsBuffer!, Size = (ulong)sizeof(Globals) },
+                new BindGroupEntry { Binding = 1, Buffer = _quadBuffer, Size = capacity * QuadPrimitive.SizeInBytes },
+                new BindGroupEntry { Binding = 2, TextureView = _atlasView! },
+            },
+        });
+        _bindGroupH = WebGPUMarshal.GetHandle(_bindGroup).AddRef();
+    }
+
+    private void ReleaseQuadResources()
+    {
+        if ((nuint)_bindGroupH != 0) { _bindGroupH.Release(); _bindGroupH = default; }
+        if ((nuint)_quadH != 0) { WebGPU_FFI.BufferDestroy(_quadH); _quadH.Release(); _quadH = default; }
+        _bindGroup = null;
+        _quadBuffer = null;
+    }
+
+    // ---- GPU timing ---------------------------------------------------------------------------
+    // Each timed frame writes a timestamp at the start and end of its render pass into its own
+    // pair of queries, resolves them, and copies them into that slot's readback buffer, which is
+    // then mapped asynchronously. Callbacks only fire inside InstanceProcessEvents (called at the
+    // start of each frame), so results arrive a frame or two late and nothing blocks. When every
+    // slot is still in flight the frame simply isn't timed. All of it runs on raw handles, so a
+    // steady-state frame still allocates nothing.
+    private const int TimingSlots = 4;
+    private const uint ResolveStride = 256; // resolve destination offsets must be 256-aligned
+    private const int SlotFree = 0, SlotPending = 1, SlotMapped = 2, SlotFailed = 3;
+    private QuerySetHandle _querySetH;
+    private BufferHandle _resolveH;
+    private readonly BufferHandle[] _readbackH = new BufferHandle[TimingSlots];
+    // Written by the map callback through a raw pointer. Native memory, deliberately never freed:
+    // Dawn may still deliver a cancelled callback while the instance is torn down, after this
+    // object is gone, and 16 bytes per renderer is a fair price for never writing freed memory.
+    private int* _slotState;
+    private int _nextSlot;
+
+    /// <summary>True when the device supports timestamp queries and GPU pass times are being measured.</summary>
+    public bool GpuTimingSupported => (nuint)_querySetH != 0;
+
+    /// <summary>Receives the GPU duration of each timed render pass, in microseconds (when supported).</summary>
+    public GpuCs.Diagnostics.SampleWindow? GpuTimes { get; set; }
+
+    private void CreateTiming()
+    {
+        var qdesc = new QuerySetDescriptorFFI { Type = QueryType.Timestamp, Count = 2 * TimingSlots };
+        _querySetH = WebGPU_FFI.DeviceCreateQuerySet(_deviceH, &qdesc);
+        if ((nuint)_querySetH == 0) return;
+        var rdesc = new BufferDescriptorFFI { Usage = BufferUsage.QueryResolve | BufferUsage.CopySrc, Size = ResolveStride * TimingSlots };
+        _resolveH = WebGPU_FFI.DeviceCreateBuffer(_deviceH, &rdesc);
+        for (int i = 0; i < TimingSlots; i++)
+        {
+            var bdesc = new BufferDescriptorFFI { Usage = BufferUsage.MapRead | BufferUsage.CopyDst, Size = 16 };
+            _readbackH[i] = WebGPU_FFI.DeviceCreateBuffer(_deviceH, &bdesc);
+        }
+        _slotState = (int*)NativeMemory.AllocZeroed(TimingSlots, sizeof(int));
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    private static void OnTimingMapped(MapAsyncStatus status, StringViewFFI message, void* state, void* unused)
+        => *(int*)state = status == MapAsyncStatus.Success ? SlotMapped : SlotFailed;
+
+    /// <summary>Delivers finished map callbacks and records the pass times they carry.</summary>
+    private void HarvestTiming()
+    {
+        WebGPU_FFI.InstanceProcessEvents(_instanceH);
+        for (int i = 0; i < TimingSlots; i++)
+        {
+            int state = Volatile.Read(ref _slotState[i]);
+            if (state == SlotMapped)
+            {
+                var t = (ulong*)WebGPU_FFI.BufferGetConstMappedRange(_readbackH[i], 0, 16);
+                // Timestamps are nanoseconds; a reset or reordered pair (end < begin) is discarded.
+                if (t != null && t[1] > t[0]) GpuTimes?.Add((t[1] - t[0]) / 1e3);
+                WebGPU_FFI.BufferUnmap(_readbackH[i]);
+                _slotState[i] = SlotFree;
+            }
+            else if (state == SlotFailed)
+            {
+                _slotState[i] = SlotFree;
+            }
+        }
+    }
+
+    private int TakeTimingSlot()
+    {
+        for (int k = 0; k < TimingSlots; k++)
+        {
+            int i = (_nextSlot + k) % TimingSlots;
+            if (_slotState[i] != SlotFree) continue;
+            _nextSlot = (i + 1) % TimingSlots;
+            return i;
+        }
+        return -1;
+    }
+
+    private void ReleaseTiming()
+    {
+        if ((nuint)_querySetH == 0) return;
+        for (int i = 0; i < TimingSlots; i++)
+        {
+            WebGPU_FFI.BufferDestroy(_readbackH[i]);
+            WebGPU_FFI.BufferRelease(_readbackH[i]);
+            _readbackH[i] = default;
+        }
+        WebGPU_FFI.BufferDestroy(_resolveH);
+        WebGPU_FFI.BufferRelease(_resolveH);
+        _resolveH = default;
+        WebGPU_FFI.QuerySetDestroy(_querySetH);
+        WebGPU_FFI.QuerySetRelease(_querySetH);
+        _querySetH = default;
+        WebGPU_FFI.InstanceProcessEvents(_instanceH); // flush the cancelled map callbacks now
+    }
+
+    /// <summary>Records the new drawable size; the surface is reconfigured before the next frame.</summary>
+    public void Resize(int pixelWidth, int pixelHeight)
+    {
+        uint w = (uint)Math.Max(0, pixelWidth), h = (uint)Math.Max(0, pixelHeight);
+        if (w == _width && h == _height && _configured) return;
+        _width = w;
+        _height = h;
+        _needsReconfigure = true;
+    }
+
+    private void Configure()
+    {
+        _needsReconfigure = false;
+        if (_width == 0 || _height == 0)
+        {
+            if (_configured) { _surfaceH.Unconfigure(); _configured = false; }
+            return;
+        }
+        var config = new SurfaceConfigurationFFI
+        {
+            Device = _deviceH,
+            Format = _format,
+            Usage = TextureUsage.RenderAttachment,
+            Width = _width,
+            Height = _height,
+            AlphaMode = _alphaMode,
+            PresentMode = _presentMode,
+        };
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        _surfaceH.Configure(&config);
+        _configured = true;
+        if (GpuCs.Diagnostics.ResizeTrace.Enabled)
+            GpuCs.Diagnostics.ResizeTrace.Log("render", $"surface configured {_width}x{_height} in {System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds:F2} ms");
+    }
+
+    /// <summary>
+    /// Acquires the next drawable. With FIFO this is where the thread waits for a free swapchain
+    /// image, so callers should sample the animation clock *after* this returns.
+    /// </summary>
+    public FrameStatus BeginFrame()
+    {
+        // Delivers a pending device-lost callback (and finished timing maps). Cheap when nothing is queued.
+        WebGPU_FFI.InstanceProcessEvents(_instanceH);
+        if (_lossReason != null) return FrameStatus.DeviceLost;
+        if (_needsReconfigure) Configure();
+        if (!_configured) return FrameStatus.Skipped;
+
+        SurfaceTextureFFI st = default;
+        _surfaceH.GetCurrentTexture(&st);
+        switch (st.Status)
+        {
+            case SurfaceGetCurrentTextureStatus.SuccessOptimal:
+                _frameTexture = st.Texture;
+                return FrameStatus.Presented;
+            case SurfaceGetCurrentTextureStatus.SuccessSuboptimal:
+                _frameTexture = st.Texture;
+                _needsReconfigure = true; // e.g. size changed under us; fix after this frame
+                return FrameStatus.Presented;
+            case SurfaceGetCurrentTextureStatus.Timeout:
+                if ((nuint)st.Texture != 0) st.Texture.Release();
+                return FrameStatus.Skipped;
+            default: // Outdated, Lost, Error
+                if ((nuint)st.Texture != 0) st.Texture.Release();
+                Configure();
+                return FrameStatus.SurfaceReconfigured;
+        }
+    }
+
+    /// <summary>Encodes the scene into the acquired drawable, submits and presents. Allocation-free.</summary>
+    public void EndFrame(global::GpuCs.Scene.Scene scene, ColorF clear, float scale, GlyphCache? glyphs = null)
+    {
+        if ((nuint)_frameTexture == 0) return;
+        ReadOnlySpan<QuadPrimitive> quads = scene.Quads;
+        EnsureQuadCapacity(quads.Length);
+        SyncAtlas(glyphs);
+        int slot = -1;
+        if ((nuint)_querySetH != 0)
+        {
+            HarvestTiming();
+            slot = TakeTimingSlot();
+        }
+
+        var globals = new Globals { ViewportW = _width, ViewportH = _height, Scale = scale };
+        WebGPU_FFI.QueueWriteBuffer(_queueH, _globalsH, 0, &globals, (nuint)sizeof(Globals));
+        if (quads.Length > 0)
+        {
+            fixed (QuadPrimitive* p = quads)
+                WebGPU_FFI.QueueWriteBuffer(_queueH, _quadH, 0, p, (nuint)(quads.Length * QuadPrimitive.SizeInBytes));
+        }
+
+        TextureViewHandle view = _frameTexture.CreateView((TextureViewDescriptorFFI*)null);
+        CommandEncoderHandle encoder = WebGPU_FFI.DeviceCreateCommandEncoder(_deviceH, null);
+
+        var color = new RenderPassColorAttachmentFFI
+        {
+            View = view,
+            LoadOp = LoadOp.Clear,
+            StoreOp = StoreOp.Store,
+            // Clear colour is premultiplied like everything else.
+            ClearValue = new Color(clear.R * clear.A, clear.G * clear.A, clear.B * clear.A, clear.A),
+        };
+        var passDesc = new RenderPassDescriptorFFI { ColorAttachmentCount = 1, ColorAttachments = &color };
+        var timestamps = new PassTimestampWritesFFI
+        {
+            QuerySet = _querySetH,
+            BeginningOfPassWriteIndex = (uint)(2 * slot),
+            EndOfPassWriteIndex = (uint)(2 * slot + 1),
+        };
+        if (slot >= 0) passDesc.TimestampWrites = &timestamps;
+        RenderPassEncoderHandle pass = WebGPU_FFI.CommandEncoderBeginRenderPass(encoder, &passDesc);
+        if (quads.Length > 0)
+        {
+            WebGPU_FFI.RenderPassEncoderSetPipeline(pass, _pipelineH);
+            WebGPU_FFI.RenderPassEncoderSetBindGroup(pass, 0, _bindGroupH, 0, null);
+            // Single instanced draw for every quad in the frame.
+            WebGPU_FFI.RenderPassEncoderDraw(pass, 4, (uint)quads.Length, 0, 0);
+        }
+        WebGPU_FFI.RenderPassEncoderEnd(pass);
+        WebGPU_FFI.RenderPassEncoderRelease(pass);
+        if (slot >= 0)
+        {
+            WebGPU_FFI.CommandEncoderResolveQuerySet(encoder, _querySetH, (uint)(2 * slot), 2, _resolveH, (ulong)(slot * ResolveStride));
+            WebGPU_FFI.CommandEncoderCopyBufferToBuffer(encoder, _resolveH, (ulong)(slot * ResolveStride), _readbackH[slot], 0, 16);
+        }
+
+        CommandBufferHandle commands = WebGPU_FFI.CommandEncoderFinish(encoder, null);
+        WebGPU_FFI.QueueSubmit(_queueH, 1, &commands);
+        WebGPU_FFI.CommandBufferRelease(commands);
+        WebGPU_FFI.CommandEncoderRelease(encoder);
+        WebGPU_FFI.TextureViewRelease(view);
+        if (slot >= 0)
+        {
+            _slotState[slot] = SlotPending;
+            var info = new BufferMapCallbackInfoFFI
+            {
+                Mode = CallbackMode.AllowProcessEvents,
+                Callback = &OnTimingMapped,
+                Userdata1 = &_slotState[slot],
+            };
+            WebGPU_FFI.BufferMapAsync(_readbackH[slot], MapMode.Read, 0, 16, info);
+        }
+
+        _surfaceH.Present();
+        _frameTexture.Release();
+        _frameTexture = default;
+    }
+
+    public void Dispose()
+    {
+        if ((nuint)_surfaceH == 0) return;
+        ReleaseDeviceResources();
+        _surfaceH.Release();
+        _surfaceH = default;
+        if (_self.IsAllocated) _self.Free();
+        _surface = null;
+        _instance = null;
+    }
+}

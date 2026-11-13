@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Pinned. WebGPUSharp 0.5.8 bundles prebuilt Dawn (webgpu_dawn) for win/osx/linux x64+arm64. -->
+    <PackageVersion Include="WebGPUSharp" Version="0.5.8" />
+    <PackageVersion Include="TUnit" Version="1.84.0" />
+    <!-- SDK 10.0.113 defaults to ILCompiler 10.0.13 (CVE-2026-111497, GHSA-p3jp-9v83-76w9). Pin patched. -->
+    <PackageVersion Include="Microsoft.DotNet.ILCompiler" Version="10.0.15" />
+  </ItemGroup>
+</Project>

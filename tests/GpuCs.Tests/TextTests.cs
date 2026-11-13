@@ -1,0 +1,398 @@
+using System.Numerics;
+using GpuCs.Compositing;
+using GpuCs.Motion;
+using GpuCs.Platform;
+using GpuCs.Scene;
+using GpuCs.Text;
+using GpuCs.UI;
+using SceneT = GpuCs.Scene.Scene;
+
+namespace GpuCs.Tests;
+
+/// <summary>Monospace shaper: every char is one glyph (its code point) with advance size/2.</summary>
+internal sealed class FakeShaper : ITextShaper
+{
+    public int ShapeCalls;
+
+    public FontMetrics GetMetrics(FontId font, float size) => new(size * 0.8f, size * 0.2f, 0);
+
+    public int Shape(ReadOnlySpan<char> text, FontId font, float size, ref ShapedGlyph[] glyphs)
+    {
+        ShapeCalls++;
+        if (glyphs.Length < text.Length) glyphs = new ShapedGlyph[text.Length * 2];
+        for (int i = 0; i < text.Length; i++)
+            glyphs[i] = new ShapedGlyph { Glyph = text[i], X = i * size * 0.5f, Advance = size * 0.5f, Cluster = i };
+        return text.Length;
+    }
+}
+
+/// <summary>Solid boxes, sized from the pixel size (spaces are empty).</summary>
+internal sealed class FakeRasterizer : IGlyphRasterizer
+{
+    private byte[] _pixels = new byte[64 * 64];
+    public int Calls;
+
+    public bool TryRasterize(FontId font, uint glyph, float pixelSize, float subpixelX, out GlyphImage image)
+    {
+        Calls++;
+        int w = glyph == ' ' ? 0 : Math.Max(1, (int)(pixelSize * 0.4f)), h = glyph == ' ' ? 0 : (int)(pixelSize * 0.7f);
+        if (_pixels.Length < w * h) _pixels = new byte[w * h];
+        Array.Fill(_pixels, (byte)255);
+        image = new GlyphImage(_pixels.AsSpan(0, w * h), w, h, w, 0, h);
+        return true;
+    }
+}
+
+public class TextLayoutTests
+{
+    private static readonly FakeShaper Shaper = new();
+
+    private static TextStyle Style(bool wrap = false, bool ellipsis = false, TextAlign align = TextAlign.Start) =>
+        new() { Size = 10, Wrap = wrap, Ellipsis = ellipsis, Align = align };
+
+    [Test]
+    public async Task WrapsAtSpacesAndIgnoresTrailingSpaceWidth()
+    {
+        var layout = new TextLayout();
+        layout.Layout(Shaper, "aaaa bbbb cc", Style(wrap: true), wrapWidth: 50); // 5 px per char
+        await Assert.That(layout.LineCount).IsEqualTo(2);
+        await Assert.That(layout.Lines[0].Width).IsEqualTo(45f);   // "aaaa bbbb" without the trailing space
+        await Assert.That(layout.Lines[1].Width).IsEqualTo(10f);   // "cc"
+        await Assert.That(layout.Height).IsEqualTo(20f);           // 2 lines × (8 + 2)
+        await Assert.That(layout.Width).IsEqualTo(45f);
+    }
+
+    [Test]
+    public async Task BreaksLongWordsAndHardNewlines()
+    {
+        var layout = new TextLayout();
+        layout.Layout(Shaper, "abcdefghij\nxy", Style(wrap: true), wrapWidth: 20);
+        await Assert.That(layout.LineCount).IsEqualTo(4); // abcd / efgh / ij / xy
+        await Assert.That(layout.Glyphs.Length).IsEqualTo(12);
+    }
+
+    [Test]
+    public async Task EllipsisTruncatesToTheBox()
+    {
+        var layout = new TextLayout();
+        layout.Layout(Shaper, "abcdefghij", Style(ellipsis: true), 0);
+        var output = new LayoutGlyph[4];
+        int n = layout.Place(Shaper, contentWidth: 30, contentHeight: 10, ref output);
+        // 30 px holds the ellipsis (5) plus 5 glyphs of 5 px.
+        await Assert.That(n).IsEqualTo(6);
+        await Assert.That(output[5].Glyph).IsEqualTo((uint)'…');
+        await Assert.That(output[5].X + output[5].Advance).IsLessThanOrEqualTo(30f);
+    }
+
+    [Test]
+    public async Task AlignmentAndVerticalCentring()
+    {
+        var layout = new TextLayout();
+        layout.Layout(Shaper, "ab", Style(align: TextAlign.Center), 0);
+        var output = new LayoutGlyph[4];
+        layout.Place(Shaper, contentWidth: 100, contentHeight: 30, ref output);
+        await Assert.That(output[0].X).IsEqualTo(45f);   // (100 - 10) / 2
+        await Assert.That(output[0].Y).IsEqualTo(18f);   // baseline 8 + (30 - 10) / 2
+    }
+
+    [Test]
+    public async Task UnchangedInputsNeedNoLayout()
+    {
+        var layout = new TextLayout();
+        TextStyle style = Style();
+        layout.Layout(Shaper, "hello", style, 0);
+        await Assert.That(layout.NeedsLayout("hello", style, 0)).IsFalse();
+        await Assert.That(layout.NeedsLayout("hellp", style, 0)).IsTrue();
+        await Assert.That(layout.NeedsLayout("hello", style with { Size = 11 }, 0)).IsTrue();
+    }
+}
+
+internal sealed class RecordingSink : ICompositorSink
+{
+    public readonly Compositor Compositor;
+    public int Commands, TextRuns, Glyphs, Scrolls, Reveals;
+    public CompositorCommand LastTextColor, LastBorderWidth;
+
+    public RecordingSink(GlyphCache? cache = null) => Compositor = new Compositor(cache);
+
+    private readonly int[] _byKind = new int[32];
+
+    /// <summary>Commands of this kind sent so far.</summary>
+    public int Count(CommandKind kind) => _byKind[(int)kind];
+
+    public void Send(in CompositorCommand c)
+    {
+        Compositor.Apply(c);
+        Commands++;
+        _byKind[(int)c.Kind]++;
+        switch (c.Kind)
+        {
+            case CommandKind.SetText: TextRuns++; break;
+            case CommandKind.TextGlyph: Glyphs++; break;
+            case CommandKind.ScrollBy: Scrolls++; break;
+            case CommandKind.ScrollIntoView: Reveals++; break;
+            case CommandKind.SetProperty when c.Property == VisualProperty.TextColor: LastTextColor = c; break;
+            case CommandKind.SetProperty when c.Property == VisualProperty.BorderWidth: LastBorderWidth = c; break;
+        }
+    }
+
+    public void Reset() => Commands = TextRuns = Glyphs = Scrolls = Reveals = 0;
+}
+
+public class TextTreeTests
+{
+    private static (ElementTree<Msg> Tree, Ui<Msg> Ui, RecordingSink Sink) Make(GlyphCache? cache = null)
+    {
+        var sink = new RecordingSink(cache);
+        sink.Compositor.Apply(CompositorCommand.Viewport(400, 300, 1, 0));
+        return (new ElementTree<Msg>(sink) { Shaper = new FakeShaper() }, new Ui<Msg>(), sink);
+    }
+
+    [Test]
+    public async Task TextMeasuresToItsShapedSizePlusPadding()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(400, 300);
+        ui.Root.AlignItems(Align.Start);
+        ui.Text("hello").FontSize(10).Padding(4);
+        tree.Update(ui, 0);
+        RectF r = tree.LayoutRect(tree.ChildAt(ElementTree<Msg>.RootVisualId, 0));
+        await Assert.That(r.Width).IsEqualTo(25f + 8);  // 5 chars × 5 px + padding
+        await Assert.That(r.Height).IsEqualTo(10f + 8); // one 10 px line + padding
+    }
+
+    private static void RenderLabels(Ui<Msg> ui, int count, int changing)
+    {
+        ui.Reset(400, 300);
+        for (int i = 0; i < 20; i++) ui.Text("static label").Key(i);
+        ui.Text($"{count} items, {changing:D3} changed").Key(100);
+    }
+
+    [Test]
+    [NotInParallel] // allocation counters: a GC triggered by a parallel test skews the per-thread count
+    public async Task UnchangedLabelsReRenderWithoutAllocatingOrSending()
+    {
+        var (tree, ui, sink) = Make();
+        RenderLabels(ui, 5, 1);
+        tree.Update(ui, 0);
+        RenderLabels(ui, 5, 1);
+        tree.Update(ui, 1); // warm
+
+        sink.Reset();
+        using var noGc = NoGc.Region();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 50; i++)
+        {
+            RenderLabels(ui, 5, 1);
+            tree.Update(ui, 2 + i);
+        }
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(allocated).IsEqualTo(0L);
+        await Assert.That(sink.Commands).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ChangedLabelResendsOnlyItsOwnGlyphs()
+    {
+        var (tree, ui, sink) = Make();
+        RenderLabels(ui, 5, 1);
+        tree.Update(ui, 0);
+        sink.Reset();
+        RenderLabels(ui, 6, 1);
+        tree.Update(ui, 1);
+        await Assert.That(sink.TextRuns).IsEqualTo(1);
+        await Assert.That(sink.Glyphs).IsEqualTo("6 items, 001 changed".Length);
+    }
+
+    [Test]
+    public async Task TextColourAnimatesOnAnimatedElements()
+    {
+        var (tree, ui, sink) = Make();
+        void Render(ColorF c) { ui.Reset(400, 300); ui.Text("x").TextColor(c).Animate(SpringSpec.Snappy); }
+        Render(ColorF.White);
+        tree.Update(ui, 0);
+        Render(new ColorF(1, 0, 0));
+        tree.Update(ui, 1);
+        await Assert.That(sink.LastTextColor.SpringDuration > 0).IsTrue();
+        await Assert.That(sink.LastTextColor.Value).IsEqualTo(new Vector4(1, 0, 0, 1));
+    }
+
+    [Test]
+    public async Task CompositorEmitsGlyphQuadsFromTheAtlas()
+    {
+        var cache = new GlyphCache(new FakeRasterizer(), 64, 128);
+        var (tree, ui, sink) = Make(cache);
+        ui.Reset(400, 300);
+        ui.Text("ab ab").FontSize(20);
+        tree.Update(ui, 0);
+        var scene = new SceneT();
+        sink.Compositor.BuildScene(scene, 0);
+        await Assert.That(sink.Compositor.LastGlyphCount).IsEqualTo(4); // the space has no bitmap
+        int glyphQuads = 0;
+        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph) glyphQuads++;
+        await Assert.That(glyphQuads).IsEqualTo(4);
+        await Assert.That(cache.GlyphCount).IsGreaterThanOrEqualTo(2);
+    }
+
+    [Test]
+    public async Task GlyphAtlasIsBounded()
+    {
+        var raster = new FakeRasterizer();
+        var cache = new GlyphCache(raster, 64, 128);
+        for (uint g = 0; g < 2000; g++) cache.Get(FontId.Regular, g + 1000, 24, 0);
+        await Assert.That(cache.Size).IsEqualTo(128);
+        await Assert.That(cache.Pixels.Length).IsEqualTo(128 * 128);
+        await Assert.That(cache.Resets).IsGreaterThan(0);
+    }
+}
+
+public class ScrollAndFocusTests
+{
+    private static (ElementTree<Msg> Tree, Ui<Msg> Ui, RecordingSink Sink) Make()
+    {
+        var sink = new RecordingSink();
+        sink.Compositor.Apply(CompositorCommand.Viewport(400, 300, 1, 0));
+        return (new ElementTree<Msg>(sink) { Shaper = new FakeShaper() }, new Ui<Msg>(), sink);
+    }
+
+    // A 200 px tall list of 100 × 20 px rows (2000 px of content).
+    private static void RenderList(Ui<Msg> ui)
+    {
+        ui.Reset(400, 300);
+        ui.Root.AlignItems(Align.Start);
+        using (ui.Column().Key(1).Size(200, 200).Scroll().Begin())
+            for (int i = 0; i < 100; i++)
+                ui.Box().Key(i).Height(20).Fill(ColorF.White).OnClick(Msg.Toggle);
+    }
+
+    private static int List(ElementTree<Msg> tree) => tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+    private static int Row(ElementTree<Msg> tree, int i) => tree.FindChild(List(tree), i);
+
+    private static void Settle(Compositor c, ref double t)
+    {
+        var scene = new SceneT();
+        for (int i = 0; i < 2000 && (c.Tick(t) || i < 2); i++)
+        {
+            c.BuildScene(scene, t);
+            t += 1 / 240.0;
+        }
+        c.BuildScene(scene, t);
+    }
+
+    [Test]
+    public async Task ScrollContainerDoesNotGrowWithContentAndCullsOffscreenRows()
+    {
+        var (tree, ui, sink) = Make();
+        RenderList(ui);
+        tree.Update(ui, 0);
+        await Assert.That(tree.LayoutRect(List(tree)).Height).IsEqualTo(200f);
+        var scene = new SceneT();
+        sink.Compositor.BuildScene(scene, 0);
+        await Assert.That(sink.Compositor.LastCulledCount).IsEqualTo(90); // 10 rows visible
+    }
+
+    [Test]
+    public async Task WheelScrollsOnTheRenderSideAndHitTestingFollows()
+    {
+        var (tree, ui, sink) = Make();
+        RenderList(ui);
+        tree.Update(ui, 0);
+        sink.Reset();
+
+        await Assert.That(tree.Wheel(Row(tree, 3), 0, 100, 0)).IsTrue();
+        await Assert.That(sink.Scrolls).IsEqualTo(1);
+        await Assert.That(sink.Commands).IsEqualTo(1); // nothing else: no re-render, no layout
+
+        double t = 0;
+        Settle(sink.Compositor, ref t);
+        await Assert.That(sink.Compositor.GetScrollOffset(List(tree), t).Y).IsEqualTo(100f);
+        sink.Compositor.TryGetPresented(Row(tree, 5), t, out RectF row5, out _);
+        await Assert.That(row5.Y).IsEqualTo(0f); // 5 × 20 − 100
+
+        var snapshot = new PresentationSnapshot();
+        sink.Compositor.WriteSnapshot(snapshot, t);
+        await Assert.That(snapshot.HitTest(10, 5)).IsEqualTo(Row(tree, 5));
+        await Assert.That(snapshot.HitTest(10, 250)).IsEqualTo(ElementTree<Msg>.RootVisualId); // rows 12+ lie here but are clipped by the list
+    }
+
+    [Test]
+    public async Task OverscrollRubberBandsAndSpringsBack()
+    {
+        var (tree, ui, sink) = Make();
+        RenderList(ui);
+        tree.Update(ui, 0);
+        tree.Wheel(Row(tree, 0), 0, -200, 0); // past the top
+        double t = 0.05;
+        var scene = new SceneT();
+        sink.Compositor.Tick(t);
+        sink.Compositor.BuildScene(scene, t);
+        float during = sink.Compositor.GetScrollOffset(List(tree), t).Y;
+        await Assert.That(during).IsLessThan(0f);
+        await Assert.That(during).IsGreaterThan(-200f * (float)Compositor.OverscrollResistance - 0.01f);
+
+        Settle(sink.Compositor, ref t);
+        await Assert.That(sink.Compositor.GetScrollOffset(List(tree), t).Y).IsEqualTo(0f);
+        await Assert.That(sink.Compositor.IsAnimating).IsFalse();
+    }
+
+    [Test]
+    public async Task ScrollExtentClampsAtTheEnd()
+    {
+        var (tree, ui, sink) = Make();
+        RenderList(ui);
+        tree.Update(ui, 0);
+        tree.Wheel(Row(tree, 0), 0, 5000, 0);
+        double t = 0;
+        Settle(sink.Compositor, ref t);
+        await Assert.That(sink.Compositor.GetScrollOffset(List(tree), t).Y).IsEqualTo(1800f); // 2000 − 200
+    }
+
+    [Test]
+    public async Task TabMovesFocusInTreeOrderAndRevealsInsideScroll()
+    {
+        var (tree, ui, sink) = Make();
+        RenderList(ui);
+        tree.Update(ui, 0);
+        await Assert.That(tree.FocusNext(backward: false, 0)).IsTrue();
+        await Assert.That(tree.FocusedVisualId).IsEqualTo(Row(tree, 0));
+        tree.FocusNext(backward: true, 0); // wraps to the last row
+        await Assert.That(tree.FocusedVisualId).IsEqualTo(Row(tree, 99));
+        await Assert.That(sink.Reveals).IsGreaterThan(0);
+
+        double t = 0;
+        Settle(sink.Compositor, ref t);
+        await Assert.That(sink.Compositor.GetScrollOffset(List(tree), t).Y).IsEqualTo(1800f);
+
+        await Assert.That(tree.TryActivateFocused(out Msg msg)).IsTrue();
+        await Assert.That(msg).IsEqualTo(Msg.Toggle);
+
+        tree.PointerDown(-1, 1); // pointer interaction clears the focus ring
+        await Assert.That(tree.FocusedVisualId).IsEqualTo(-1);
+    }
+
+    [Test]
+    public async Task FocusRingIsDrawnAsABorder()
+    {
+        var (tree, ui, sink) = Make();
+        RenderList(ui);
+        tree.Update(ui, 0);
+        tree.FocusNext(false, 0);
+        await Assert.That(sink.LastBorderWidth.VisualId).IsEqualTo(Row(tree, 0));
+        await Assert.That(sink.LastBorderWidth.Value.X).IsGreaterThanOrEqualTo(2f);
+    }
+
+    [Test]
+    public async Task ClipNestsInsideAnAncestorClip()
+    {
+        var (tree, ui, sink) = Make();
+        ui.Reset(400, 300);
+        ui.Root.AlignItems(Align.Start);
+        using (ui.Column().Key(1).Size(100, 100).Clip().Begin())
+            using (ui.Column().Key(1).Size(300, 50).Clip().Begin())
+                ui.Box().Key(1).Size(500, 500);
+        tree.Update(ui, 0);
+        int outer = tree.FindChild(ElementTree<Msg>.RootVisualId, 1), inner = tree.FindChild(outer, 1), leaf = tree.FindChild(inner, 1);
+        sink.Compositor.TryGetPresented(leaf, 0, out _, out RectF clip);
+        await Assert.That(clip).IsEqualTo(new RectF(0, 0, 100, 50));
+    }
+}

@@ -1,0 +1,9 @@
+<Project>
+  <!-- NativeAOT executables: use the patched ILCompiler and NativeAOT runtime pack instead of the SDK-bundled 10.0.13. -->
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <PackageReference Include="Microsoft.DotNet.ILCompiler" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != ''">
+    <RuntimeFrameworkVersion>10.0.15</RuntimeFrameworkVersion>
+  </PropertyGroup>
+</Project>

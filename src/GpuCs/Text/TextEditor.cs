@@ -1,0 +1,381 @@
+namespace GpuCs.Text;
+
+/// <summary>Caret movements that need no layout (the element tree handles visual lines: Up/Down, Home/End in multi-line fields).</summary>
+public enum CaretMove : byte { Left, Right, WordLeft, WordRight, Start, End }
+
+/// <summary>
+/// The editable state behind a <c>TextField</c>: text, caret, selection, IME composition and undo
+/// history. The application owns it (it is app state, like any other) and passes it to
+/// <c>ui.TextField(editor)</c> every render; the element tree routes keyboard, text and pointer input
+/// to the focused one. Every buffer is reused, so editing allocates nothing once its buffers have
+/// reached their high-water marks.
+/// </summary>
+public sealed class TextEditor
+{
+    private char[] _text;
+    private int _length;
+    private char[] _preedit = new char[16];
+    private int _preeditLength;
+
+    // Undo log: edits in order; their removed/inserted characters live in one arena.
+    private struct Edit
+    {
+        public int Pos;
+        public int RemovedStart, RemovedLength;     // into _undoChars
+        public int InsertedStart, InsertedLength;
+        public int CaretBefore, AnchorBefore;
+        public bool Typing;                         // may absorb the next keystroke (coalescing)
+        public bool Deleting;                       // a run of Backspace/Delete
+    }
+    private Edit[] _edits = new Edit[32];
+    private int _editCount, _undone;                // edits [0, _editCount - _undone) are applied
+    private char[] _undoChars = new char[256];
+    private int _undoTop;
+    private bool _coalesce;                         // cleared by anything that isn't continued typing
+
+    /// <summary>Undo steps kept; the oldest are forgotten beyond this.</summary>
+    public const int MaxUndo = 500;
+
+    public TextEditor(int capacity = 64) => _text = new char[Math.Max(16, capacity)];
+
+    public TextEditor(string text) : this(text.Length * 2) => SetText(text);
+
+    /// <summary>The text (a view of a reused buffer: copy it if you keep it).</summary>
+    public ReadOnlySpan<char> Text => _text.AsSpan(0, _length);
+    public int Length => _length;
+
+    /// <summary>Caret position (UTF-16 index). The selection runs between <see cref="Anchor"/> and the caret.</summary>
+    public int Caret { get; private set; }
+    public int Anchor { get; private set; }
+    public bool HasSelection => Caret != Anchor;
+    public int SelectionStart => Math.Min(Caret, Anchor);
+    public int SelectionEnd => Math.Max(Caret, Anchor);
+    public ReadOnlySpan<char> SelectedText => _text.AsSpan(SelectionStart, SelectionEnd - SelectionStart);
+
+    /// <summary>Uncommitted IME composition shown at the caret (not part of <see cref="Text"/>).</summary>
+    public ReadOnlySpan<char> Preedit => _preedit.AsSpan(0, _preeditLength);
+    /// <summary>Cursor inside the composition (UTF-16 index into <see cref="Preedit"/>).</summary>
+    public int PreeditCursor { get; private set; }
+
+    /// <summary>Newlines are kept (Enter inserts one). Single-line fields turn pasted line breaks into spaces.</summary>
+    public bool Multiline { get; set; }
+
+    /// <summary>Characters beyond this are not inserted.</summary>
+    public int MaxLength { get; set; } = int.MaxValue;
+
+    /// <summary>Bumped by every change to text, caret, selection or composition.</summary>
+    public int Version { get; private set; }
+
+    /// <summary>Bumped only when <see cref="Text"/> changes.</summary>
+    public int TextVersion { get; private set; }
+
+    public bool CanUndo => _editCount - _undone > 0;
+    public bool CanRedo => _undone > 0;
+
+    /// <summary>Replaces everything, puts the caret at the end and forgets the undo history.</summary>
+    public void SetText(ReadOnlySpan<char> text)
+    {
+        _length = 0;
+        EnsureCapacity(text.Length);
+        text.CopyTo(_text);
+        _length = text.Length;
+        Caret = Anchor = _length;
+        _editCount = _undone = _undoTop = 0;
+        _preeditLength = 0;
+        _coalesce = false;
+        Changed(text: true);
+    }
+
+    // Selection and caret ----------------------------------------------------------------------
+
+    public void MoveTo(int index, bool extend = false)
+    {
+        index = Math.Clamp(index, 0, _length);
+        int anchor = extend ? Anchor : index;
+        if (index == Caret && anchor == Anchor) return;
+        Caret = index;
+        Anchor = anchor;
+        _coalesce = false;
+        Changed(text: false);
+    }
+
+    public void Select(int anchor, int caret)
+    {
+        Anchor = Math.Clamp(anchor, 0, _length);
+        Caret = Math.Clamp(caret, 0, _length);
+        _coalesce = false;
+        Changed(text: false);
+    }
+
+    public void SelectAll() => Select(0, _length);
+
+    /// <summary>Selects the word (or run of spaces/punctuation) around <paramref name="index"/>.</summary>
+    public void SelectWord(int index)
+    {
+        index = Math.Clamp(index, 0, _length);
+        if (_length == 0) return;
+        int at = index == _length ? index - 1 : index;
+        int kind = Kind(_text[at]);
+        int start = at, end = at + 1;
+        while (start > 0 && Kind(_text[start - 1]) == kind && _text[start - 1] != '\n') start--;
+        while (end < _length && Kind(_text[end]) == kind && _text[end] != '\n') end++;
+        Select(start, end);
+    }
+
+    public void Move(CaretMove move, bool extend = false)
+    {
+        // Without Shift, Left/Right collapse a selection to its edge rather than moving past it.
+        if (!extend && HasSelection && move is CaretMove.Left or CaretMove.Right)
+        {
+            MoveTo(move == CaretMove.Left ? SelectionStart : SelectionEnd);
+            return;
+        }
+        MoveTo(Target(move), extend);
+    }
+
+    private int Target(CaretMove move) => move switch
+    {
+        CaretMove.Left => PreviousStop(Caret),
+        CaretMove.Right => NextStop(Caret),
+        CaretMove.WordLeft => WordStart(Caret),
+        CaretMove.WordRight => WordEnd(Caret),
+        CaretMove.Start => 0,
+        _ => _length,
+    };
+
+    // Never put the caret between the halves of a surrogate pair.
+    private int PreviousStop(int i) => i <= 0 ? 0 : i >= 2 && char.IsLowSurrogate(_text[i - 1]) && char.IsHighSurrogate(_text[i - 2]) ? i - 2 : i - 1;
+    private int NextStop(int i) => i >= _length ? _length : i + 1 < _length && char.IsHighSurrogate(_text[i]) && char.IsLowSurrogate(_text[i + 1]) ? i + 2 : i + 1;
+
+    // 0 = space, 1 = word character, 2 = punctuation/symbol.
+    private static int Kind(char c) => char.IsWhiteSpace(c) ? 0 : char.IsLetterOrDigit(c) || c == '_' || char.IsSurrogate(c) ? 1 : 2;
+
+    /// <summary>Start of the word before <paramref name="i"/> (skipping spaces first), like Ctrl+Left.</summary>
+    public int WordStart(int i)
+    {
+        while (i > 0 && Kind(_text[i - 1]) == 0) i--;
+        if (i == 0) return 0;
+        int kind = Kind(_text[i - 1]);
+        while (i > 0 && Kind(_text[i - 1]) == kind) i--;
+        return i;
+    }
+
+    /// <summary>End of the word after <paramref name="i"/> (skipping spaces first), like Ctrl+Right.</summary>
+    public int WordEnd(int i)
+    {
+        while (i < _length && Kind(_text[i]) == 0) i++;
+        if (i == _length) return _length;
+        int kind = Kind(_text[i]);
+        while (i < _length && Kind(_text[i]) == kind) i++;
+        return i;
+    }
+
+    // Editing ----------------------------------------------------------------------------------
+
+    /// <summary>Types <paramref name="text"/> over the selection. Consecutive typing undoes word by word.</summary>
+    public void Insert(ReadOnlySpan<char> text)
+    {
+        if (text.IsEmpty && !HasSelection) return;
+        int start = SelectionStart, removed = SelectionEnd - start;
+        int room = MaxLength - (_length - removed);
+        if (room <= 0 && removed == 0) return;
+        Replace(start, removed, text.Length > room ? text[..Math.Max(0, room)] : text, typing: true);
+    }
+
+    /// <summary>Backspace: deletes the selection, else the character (or with <paramref name="word"/>, the word) before the caret.</summary>
+    public void DeleteBackward(bool word = false)
+    {
+        if (HasSelection) { Replace(SelectionStart, SelectionEnd - SelectionStart, default, typing: false); return; }
+        int from = word ? WordStart(Caret) : PreviousStop(Caret);
+        if (from == Caret) return;
+        Replace(from, Caret - from, default, typing: false, deleting: !word);
+    }
+
+    /// <summary>Delete: deletes the selection, else the character (or word) after the caret.</summary>
+    public void DeleteForward(bool word = false)
+    {
+        if (HasSelection) { Replace(SelectionStart, SelectionEnd - SelectionStart, default, typing: false); return; }
+        int to = word ? WordEnd(Caret) : NextStop(Caret);
+        if (to == Caret) return;
+        Replace(Caret, to - Caret, default, typing: false, deleting: !word);
+    }
+
+    /// <summary>Sets the IME composition (shown at the caret, replacing the selection on commit). Empty ends it.</summary>
+    public void SetPreedit(ReadOnlySpan<char> text, int cursor)
+    {
+        if (text.SequenceEqual(Preedit) && cursor == PreeditCursor) return;
+        if (_preedit.Length < text.Length) _preedit = new char[Math.Max(_preedit.Length * 2, text.Length)];
+        text.CopyTo(_preedit);
+        _preeditLength = text.Length;
+        PreeditCursor = Math.Clamp(cursor < 0 ? text.Length : cursor, 0, text.Length);
+        Changed(text: false);
+    }
+
+    private void Replace(int start, int removeLength, ReadOnlySpan<char> insert, bool typing, bool deleting = false)
+    {
+        int insertLength = insert.Length; // single-line: line breaks become spaces (same length)
+        // Record for undo (before mutating).
+        Record(start, removeLength, insert, typing, deleting);
+
+        EnsureCapacity(_length - removeLength + insertLength);
+        int tail = _length - (start + removeLength);
+        Array.Copy(_text, start + removeLength, _text, start + insertLength, tail);
+        for (int i = 0; i < insertLength; i++)
+        {
+            char c = insert[i];
+            _text[start + i] = !Multiline && (c == '\n' || c == '\r') ? ' ' : c;
+        }
+        _length = _length - removeLength + insertLength;
+        Caret = Anchor = start + insertLength;
+        Changed(text: true);
+    }
+
+    private void Record(int start, int removeLength, ReadOnlySpan<char> insert, bool typing, bool deleting)
+    {
+        _editCount -= _undone; // a new edit discards the redo branch (its characters stay until compacted)
+        _undone = 0;
+        if (_editCount > 0)
+        {
+            ref Edit last = ref _edits[_editCount - 1];
+            bool atTop = last.InsertedStart + last.InsertedLength == _undoTop || last.RemovedStart + last.RemovedLength == _undoTop;
+            // Typing: extends the last insertion if it continues it and doesn't start a new word.
+            if (_coalesce && typing && last.Typing && removeLength == 0 && last.InsertedStart + last.InsertedLength == _undoTop
+                && start == last.Pos + last.InsertedLength && !StartsWord(insert, start))
+            {
+                AppendUndo(insert);
+                last.InsertedLength += insert.Length;
+                _coalesce = true;
+                return;
+            }
+            // Backspace/Delete runs: grow the last deletion at whichever end it continues.
+            if (_coalesce && deleting && last.Deleting && last.InsertedLength == 0 && atTop)
+            {
+                if (start + removeLength == last.Pos) // Backspace: prepend
+                {
+                    EnsureUndo(removeLength);
+                    Array.Copy(_undoChars, last.RemovedStart, _undoChars, last.RemovedStart + removeLength, last.RemovedLength);
+                    _text.AsSpan(start, removeLength).CopyTo(_undoChars.AsSpan(last.RemovedStart));
+                    _undoTop += removeLength;
+                    last.RemovedLength += removeLength;
+                    last.Pos = start;
+                    return;
+                }
+                if (start == last.Pos) // Delete: append
+                {
+                    AppendUndo(_text.AsSpan(start, removeLength));
+                    last.RemovedLength += removeLength;
+                    return;
+                }
+            }
+        }
+        if (_editCount == _edits.Length)
+        {
+            if (_editCount >= MaxUndo) DropOldest(_editCount / 2);
+            else Array.Resize(ref _edits, _edits.Length * 2);
+        }
+        // Make room first: compacting while the new entry is half written would copy its unwritten
+        // (or a recycled slot's stale) character ranges.
+        EnsureUndo(removeLength + insert.Length);
+        ref Edit e = ref _edits[_editCount++];
+        e.Pos = start;
+        e.CaretBefore = Caret;
+        e.AnchorBefore = Anchor;
+        e.Typing = typing;
+        e.Deleting = deleting;
+        e.RemovedStart = _undoTop;
+        e.RemovedLength = removeLength;
+        AppendUndo(_text.AsSpan(start, removeLength));
+        e.InsertedStart = _undoTop;
+        e.InsertedLength = insert.Length;
+        AppendUndo(insert);
+        _coalesce = typing || deleting;
+    }
+
+    // A new undo step starts at the first non-space after a space.
+    private bool StartsWord(ReadOnlySpan<char> insert, int at) =>
+        insert.Length > 0 && !char.IsWhiteSpace(insert[0]) && at > 0 && char.IsWhiteSpace(_text[at - 1]);
+
+    private void AppendUndo(ReadOnlySpan<char> chars)
+    {
+        EnsureUndo(chars.Length);
+        chars.CopyTo(_undoChars.AsSpan(_undoTop));
+        _undoTop += chars.Length;
+    }
+
+    private void EnsureUndo(int extra)
+    {
+        if (_undoTop + extra <= _undoChars.Length) return;
+        Compact();
+        if (_undoTop + extra > _undoChars.Length) Array.Resize(ref _undoChars, Math.Max(_undoChars.Length * 2, _undoTop + extra));
+    }
+
+    // Packs the characters of live edits (drops those of a discarded redo branch).
+    private void Compact()
+    {
+        int top = 0;
+        for (int i = 0; i < _editCount; i++)
+        {
+            ref Edit e = ref _edits[i];
+            Array.Copy(_undoChars, e.RemovedStart, _undoChars, top, e.RemovedLength);
+            e.RemovedStart = top;
+            top += e.RemovedLength;
+            Array.Copy(_undoChars, e.InsertedStart, _undoChars, top, e.InsertedLength);
+            e.InsertedStart = top;
+            top += e.InsertedLength;
+        }
+        _undoTop = top;
+    }
+
+    private void DropOldest(int count)
+    {
+        Array.Copy(_edits, count, _edits, 0, _editCount - count);
+        _editCount -= count;
+        Compact();
+    }
+
+    public bool Undo()
+    {
+        if (!CanUndo) return false;
+        ref Edit e = ref _edits[_editCount - _undone - 1];
+        Splice(e.Pos, e.InsertedLength, _undoChars.AsSpan(e.RemovedStart, e.RemovedLength));
+        Caret = e.CaretBefore;
+        Anchor = e.AnchorBefore;
+        _undone++;
+        _coalesce = false;
+        Changed(text: true);
+        return true;
+    }
+
+    public bool Redo()
+    {
+        if (!CanRedo) return false;
+        ref Edit e = ref _edits[_editCount - _undone];
+        Splice(e.Pos, e.RemovedLength, _undoChars.AsSpan(e.InsertedStart, e.InsertedLength));
+        Caret = Anchor = e.Pos + e.InsertedLength;
+        _undone--;
+        _coalesce = false;
+        Changed(text: true);
+        return true;
+    }
+
+    private void Splice(int start, int removeLength, ReadOnlySpan<char> insert)
+    {
+        EnsureCapacity(_length - removeLength + insert.Length);
+        Array.Copy(_text, start + removeLength, _text, start + insert.Length, _length - start - removeLength);
+        insert.CopyTo(_text.AsSpan(start));
+        if (!Multiline) _text.AsSpan(start, insert.Length).Replace('\n', ' ');
+        _length += insert.Length - removeLength;
+    }
+
+    private void EnsureCapacity(int length)
+    {
+        if (_text.Length >= length) return;
+        Array.Resize(ref _text, Math.Max(_text.Length * 2, length));
+    }
+
+    private void Changed(bool text)
+    {
+        Version++;
+        if (text) TextVersion++;
+    }
+}

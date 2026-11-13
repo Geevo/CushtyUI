@@ -1,0 +1,377 @@
+using System.Diagnostics;
+using GpuCs.Platform;
+using GpuCs.UI;
+
+namespace GpuCs.Desktop;
+
+/// <summary>
+/// An element-tree application: <see cref="Render"/> describes the UI from app state, clicks deliver
+/// typed <typeparamref name="TMsg"/> messages to <see cref="Update"/>, and every handled message
+/// re-renders. The retained <see cref="ElementTree{TMsg}"/> turns each render into minimal
+/// compositor commands; motion then runs on the render thread without calling back into the app.
+/// </summary>
+/// <typeparam name="TMsg">An unmanaged message type (enum or small struct), so handlers allocate nothing.</typeparam>
+public abstract class UiApp<TMsg> : DesktopApp where TMsg : unmanaged
+{
+    private readonly Ui<TMsg> _ui = new();
+    private ElementTree<TMsg>? _tree;
+    private bool _invalid = true;
+    private long _pacedFrame = -1;     // presented-frame count when paced pointer work (thumb or slider drag) was last flushed
+    private long _pacedInputStamp;     // input timestamp of the oldest paced move not yet sent
+    private bool _slidePending;        // a held slider's value changed; its message is not delivered yet
+    private TMsg _slideMessage;
+
+    // Tooltips: the element under the pointer that has one, when its bubble is due, and the one shown.
+    private int _tooltipOwner = -1, _tooltipShown = -1;
+    private string? _tooltipText;
+    private double _tooltipDue = double.PositiveInfinity, _tooltipHiddenAt = double.NegativeInfinity;
+
+    /// <summary>The retained tree (available from <see cref="Started"/> on).</summary>
+    protected ElementTree<TMsg> Tree => _tree ?? throw new InvalidOperationException("The app has not started.");
+
+    /// <summary>Wall time of the last render + reconcile + layout pass, in milliseconds.</summary>
+    public double LastUpdateMs { get; private set; }
+
+    /// <summary>Managed bytes allocated on the app thread by the last render + reconcile + layout pass.</summary>
+    public long LastUpdateAllocatedBytes { get; private set; }
+
+    /// <summary>Managed bytes allocated on the app thread by all render passes so far.</summary>
+    public long RenderAllocatedBytes { get; private set; }
+
+    /// <summary>Number of render passes so far (scroll frames and springs never add to it).</summary>
+    public int RenderCount { get; private set; }
+
+    /// <summary>Hover re-hit-tests caused by render-thread scrolling (no re-render involved).</summary>
+    public int HoverRefreshes { get; private set; }
+
+    /// <summary>Hover refreshes that moved the hover to a different element.</summary>
+    public int HoverChangesFromScroll { get; private set; }
+
+    /// <summary>How long the pointer must rest on an element before its tooltip shows (seconds).</summary>
+    public double TooltipDelay { get; set; } = 0.5;
+
+    /// <summary>Visual id of the element whose tooltip is shown, or -1.</summary>
+    public int TooltipShownFor => _tooltipShown;
+
+    /// <summary>Re-renders caused by a virtualised list's realised window moving (scrolling a page, resizing).</summary>
+    public int WindowShifts { get; private set; }
+
+    private float _pointerX, _pointerY;
+    private bool _pointerInside;
+
+    /// <summary>Describes the whole UI from current state. Called after state changes, never per frame.</summary>
+    protected abstract void Render(Ui<TMsg> ui);
+
+    /// <summary>Applies a message to app state. A re-render follows automatically.</summary>
+    protected abstract void Update(UiContext ui, TMsg message);
+
+    /// <summary>Called once before the first render.</summary>
+    protected virtual void Started(UiContext ui) { }
+
+    protected virtual void OnKeyDown(UiContext ui, in PlatformEvent ev) { }
+
+    /// <summary>
+    /// Optional app timer: an absolute clock time (seconds) for <see cref="OnTick"/>, or
+    /// <see cref="double.PositiveInfinity"/> for none. Checked after every batch of events.
+    /// </summary>
+    protected virtual double NextTick(UiContext ui) => double.PositiveInfinity;
+
+    /// <summary>Timer callback (see <see cref="NextTick"/>); call <see cref="Invalidate"/> or <see cref="Dispatch"/> to re-render.</summary>
+    protected virtual void OnTick(UiContext ui) { }
+
+    /// <summary>Requests a re-render after the current event batch.</summary>
+    protected void Invalidate() => _invalid = true;
+
+    /// <summary>Delivers a message as if an element had been clicked.</summary>
+    protected void Dispatch(UiContext ui, TMsg message)
+    {
+        Update(ui, message);
+        _invalid = true;
+    }
+
+    public sealed override void OnStart(UiContext ui)
+    {
+        _tree = new ElementTree<TMsg>(ui) { PixelScale = ui.Scale, Shaper = ui.Shaper, Snapshot = ui.Snapshot };
+        _tree.Attach(_ui);
+        Started(ui);
+        Rebuild(ui, animate: false);
+    }
+
+    public sealed override void OnResize(UiContext ui)
+    {
+        Tree.PixelScale = ui.Scale;
+        Rebuild(ui, animate: false); // live resize snaps; springs would lag the window edge
+    }
+
+    public sealed override void OnEvent(UiContext ui, in PlatformEvent ev)
+    {
+        ElementTree<TMsg> tree = Tree;
+        if (ev.Kind is PlatformEventKind.PointerMove or PlatformEventKind.PointerDown or PlatformEventKind.PointerUp or PlatformEventKind.Wheel)
+        {
+            _pointerX = ev.X;
+            _pointerY = ev.Y;
+            _pointerInside = true;
+        }
+        switch (ev.Kind)
+        {
+            case PlatformEventKind.PresentationChanged:
+                // A virtualised list scrolled past a page boundary: describe its new window of rows.
+                tree.SyncScrollOffsets(ui.Snapshot);
+                if (tree.VirtualWindowsStale)
+                {
+                    _invalid = true;
+                    WindowShifts++;
+                }
+                // Content scrolled under a still pointer: hover follows what is now under it.
+                if (!_pointerInside) break;
+                int hovered = tree.HoveredVisualId;
+                tree.PointerMove(ui.HitTest(_pointerX, _pointerY), ui.Now);
+                HoverRefreshes++;
+                if (tree.HoveredVisualId != hovered) HoverChangesFromScroll++;
+                break;
+            case PlatformEventKind.PointerMove:
+                if (tree.ScrollbarDragTo(ev.X, ev.Y)) // a held thumb owns the pointer; flushed in OnEventsHandled
+                {
+                    // Latency is measured from the oldest move not yet sent.
+                    if (_pacedInputStamp == 0 && tree.ScrollbarDragPending) _pacedInputStamp = ev.Timestamp;
+                    break;
+                }
+                if (tree.EditorPointerMove(ev.X, ev.Y, ui.Snapshot, ui.Now)) break; // so does a selection drag
+                if (tree.SliderPointerMove(ev.X, out bool slid, out TMsg slideMessage)) // and a held slider, paced like the thumb
+                {
+                    if (slid)
+                    {
+                        _slidePending = true;
+                        _slideMessage = slideMessage;
+                        if (_pacedInputStamp == 0) _pacedInputStamp = ev.Timestamp;
+                    }
+                    break;
+                }
+                tree.PointerMove(ui.HitTest(ev.X, ev.Y), ui.Now);
+                break;
+            case PlatformEventKind.PointerDown:
+            {
+                HideTooltip(ui);
+                int hit = ui.HitTest(ev.X, ev.Y);
+                // A press outside an open popup closes it and goes no further.
+                if (tree.TryDismissOutside(hit, out TMsg dismiss))
+                {
+                    Dispatch(ui, dismiss);
+                    break;
+                }
+                if (ev.Button != PointerButton.Left) break;
+                if (tree.ScrollbarPointerDown(hit, ev.X, ev.Y, ui.Snapshot, ui.Now)) break;
+                tree.PointerMove(hit, ui.Now);
+                if (tree.EditorPointerDown(hit, ev.X, ev.Y, ev.Clicks, ev.Modifiers, ui.Snapshot, ui.Now)) break;
+                if (tree.SliderPointerDown(hit, ev.X, ui.Now, out bool changed, out TMsg changedMessage))
+                {
+                    if (changed) Dispatch(ui, changedMessage);
+                    break;
+                }
+                tree.PointerDown(hit, ui.Now);
+                break;
+            }
+            case PlatformEventKind.PointerUp when ev.Button == PointerButton.Left:
+                if (tree.ScrollbarPointerUp(ui.Now)) break;
+                if (tree.EditorPointerUp()) break;
+                if (tree.SliderPointerUp())
+                {
+                    if (_slidePending) // the last position is delivered now, not a frame later
+                    {
+                        _slidePending = false;
+                        Dispatch(ui, _slideMessage);
+                    }
+                    break;
+                }
+                if (tree.PointerUp(ui.HitTest(ev.X, ev.Y), ui.Now, out TMsg message)) Dispatch(ui, message);
+                break;
+            case PlatformEventKind.PointerLeave:
+                _pointerInside = false;
+                tree.PointerLeave(ui.Now);
+                break;
+            case PlatformEventKind.Wheel:
+            {
+                HideTooltip(ui);
+                if (tree.TryDismissOutside(ui.HitTest(ev.X, ev.Y), out TMsg dismiss)) Dispatch(ui, dismiss);
+                float dx = ev.DeltaX, dy = ev.DeltaY;
+                if ((ev.Modifiers & KeyModifiers.Shift) != 0 && dx == 0) (dx, dy) = (dy, 0);
+                tree.Wheel(ui.HitTest(ev.X, ev.Y), dx, dy, ui.Now);
+                break;
+            }
+            case PlatformEventKind.TextInput or PlatformEventKind.TextEditing:
+                if (tree.EditorText(in ev, ui.Now) == EditResult.TextChanged) _invalid = true;
+                break;
+            // A focused text field sees keys first (caret, selection, editing, clipboard, undo).
+            case PlatformEventKind.KeyDown when Edit(tree, ui, in ev):
+                break;
+            case PlatformEventKind.KeyDown when ev.Key == Keys.Escape && tree.TryDismissTop(out TMsg dismiss):
+                Dispatch(ui, dismiss);
+                break;
+            case PlatformEventKind.KeyDown when tree.SliderKey(ev.Key, out bool stepped, out TMsg stepMessage):
+                if (stepped) Dispatch(ui, stepMessage);
+                break;
+            case PlatformEventKind.KeyDown when ev.Key == Keys.Tab:
+                tree.FocusNext((ev.Modifiers & KeyModifiers.Shift) != 0, ui.Now);
+                break;
+            case PlatformEventKind.KeyDown when (ev.Key == Keys.Enter || ev.Key == Keys.Space) && !ev.Repeat && tree.TryActivateFocused(out TMsg activated):
+                Dispatch(ui, activated);
+                break;
+            case PlatformEventKind.KeyDown when tree.ScrollKey(ev.Key, _pointerInside ? ui.HitTest(_pointerX, _pointerY) : -1, ui.Now):
+                break;
+            case PlatformEventKind.KeyDown:
+                OnKeyDown(ui, in ev);
+                break;
+        }
+        if (ev.Kind == PlatformEventKind.KeyDown) HideTooltip(ui);
+        TrackTooltip(ui);
+        if (_invalid) Rebuild(ui, animate: true);
+        SyncTextInput(ui);
+    }
+
+    // The pointer moved onto (or off) an element with a tooltip: hide the shown one and time the next.
+    // Right after one hides, the next shows without the full delay, so scanning a toolbar stays quick.
+    private void TrackTooltip(UiContext ui)
+    {
+        int owner = Tree.TooltipOwnerVisualId;
+        if (owner == _tooltipOwner) return;
+        _tooltipOwner = owner;
+        bool warm = _tooltipShown > 0 || ui.Now - _tooltipHiddenAt < 0.5;
+        HideTooltip(ui);
+        _tooltipDue = owner > 0 ? ui.Now + (warm ? 0.05 : TooltipDelay) : double.PositiveInfinity;
+    }
+
+    // Presses, keys and wheel hide the tooltip until the pointer moves to another element.
+    private void HideTooltip(UiContext ui)
+    {
+        _tooltipDue = double.PositiveInfinity;
+        if (_tooltipShown < 0) return;
+        _tooltipShown = -1;
+        _tooltipText = null;
+        _tooltipHiddenAt = ui.Now;
+        _invalid = true;
+    }
+
+    private bool Edit(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent ev)
+    {
+        EditResult result = tree.EditorKey(in ev, ui.TextInput, ui.Now);
+        if (result == EditResult.TextChanged) _invalid = true;
+        return result != EditResult.None;
+    }
+
+    private bool _textInputActive;
+    private RectF _textInputArea;
+    private float _textInputCaretX;
+
+    /// <summary>Text input (and the IME) runs while a field has focus, with the candidate window kept at its caret.</summary>
+    private void SyncTextInput(UiContext ui)
+    {
+        ITextInputHost? host = ui.TextInput;
+        if (host == null) return;
+        bool want = Tree.FocusedEditor != null;
+        if (want != _textInputActive)
+        {
+            _textInputActive = want;
+            if (want) host.StartTextInput();
+            else host.StopTextInput();
+            _textInputArea = default;
+        }
+        if (want && Tree.TryGetTextInputArea(ui.Snapshot, out RectF area, out float caretX)
+            && (area != _textInputArea || caretX != _textInputCaretX))
+        {
+            _textInputArea = area;
+            _textInputCaretX = caretX;
+            host.SetTextInputArea(area, caretX);
+        }
+    }
+
+    public sealed override void OnEventsHandled(UiContext ui)
+    {
+        ElementTree<TMsg> tree = Tree;
+        if (!tree.ScrollbarDragPending && !_slidePending) return;
+        // A thumb or slider drag moved. Send the latest position (with the rows for it, if a thumb drag
+        // crossed a page) at most once per presented frame. A mouse can deliver 1000 moves/s, and a
+        // window re-render is thousands of commands: re-rendering per move, or even per event batch,
+        // produced commands faster than the render thread could apply them, and it stopped presenting.
+        // If nothing was presented since the last flush, ask to be woken after the next present.
+        if (ui.PresentedFrame == _pacedFrame)
+        {
+            ui.WakeAfterNextPresent();
+            return;
+        }
+        _pacedFrame = ui.PresentedFrame;
+        ui.BeginInput(_pacedInputStamp);
+        if (_slidePending)
+        {
+            _slidePending = false;
+            Update(ui, _slideMessage);
+            _invalid = true;
+        }
+        if (_invalid || tree.VirtualWindowsStale)
+        {
+            if (!_invalid) WindowShifts++;
+            Rebuild(ui, animate: true); // flushes a thumb drag too
+            SyncTextInput(ui);
+        }
+        else tree.FlushScrollbarDrag(ui.Now);
+        ui.EndInput();
+        _pacedInputStamp = 0;
+    }
+
+    public sealed override double NextTimer(UiContext ui) => Math.Min(NextTick(ui), _tooltipDue);
+
+    public sealed override void OnTimer(UiContext ui)
+    {
+        if (ui.Now >= _tooltipDue)
+        {
+            _tooltipDue = double.PositiveInfinity;
+            if (Tree.TooltipOwnerVisualId == _tooltipOwner && Tree.TooltipText is { } text)
+            {
+                _tooltipShown = _tooltipOwner;
+                _tooltipText = text;
+                _invalid = true;
+            }
+        }
+        if (ui.Now >= NextTick(ui)) OnTick(ui);
+        if (_invalid) Rebuild(ui, animate: true);
+        SyncTextInput(ui);
+    }
+
+    private void Rebuild(UiContext ui, bool animate)
+    {
+        long start = Stopwatch.GetTimestamp();
+        long allocBefore = GC.GetAllocatedBytesForCurrentThread();
+        RenderCount++;
+        _invalid = false;
+        // A pass can leave a virtualised list needing other rows (first layout, a resize): describe again.
+        // Twice is enough: the second pass is laid out at the sizes the first one settled.
+        // One more drops a tooltip whose element this render removed.
+        int windowPasses = 0;
+        for (int pass = 0; pass < 3; pass++)
+        {
+            _ui.Reset(ui.Width, ui.Height);
+            Render(_ui);
+            if (_tooltipShown > 0) _ui.TooltipBubble(_tooltipText!, _tooltipShown);
+            Tree.Update(_ui, ui.Now, animate);
+            if (_tooltipShown > 0 && Tree.TooltipOwnerVisualId != _tooltipShown)
+            {
+                _tooltipShown = -1;
+                _tooltipText = null;
+                continue;
+            }
+            if (!Tree.VirtualWindowsStale) break;
+            WindowShifts++;
+            if (++windowPasses == 2) break;
+        }
+        // Rows were just described for the drag's recorded offset: the offset must go in the same batch,
+        // or a frame could show these rows at the old offset.
+        if (Tree.ScrollbarDragPending)
+        {
+            _pacedFrame = ui.PresentedFrame;
+            Tree.FlushScrollbarDrag(ui.Now);
+            _pacedInputStamp = 0; // sent within this rebuild's own input, if any
+        }
+        LastUpdateMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        LastUpdateAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
+        RenderAllocatedBytes += LastUpdateAllocatedBytes;
+    }
+}

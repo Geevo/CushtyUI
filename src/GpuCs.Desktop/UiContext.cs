@@ -1,0 +1,128 @@
+using System.Numerics;
+using GpuCs.Compositing;
+using GpuCs.Motion;
+using GpuCs.Platform;
+using GpuCs.Text;
+
+namespace GpuCs.Desktop;
+
+/// <summary>
+/// The application thread's handle to the presentation side. Everything here is cheap and
+/// allocation-free: commands are copied into a bounded ring and published on <see cref="Commit"/>.
+/// </summary>
+public sealed class UiContext : ICompositorSink
+{
+    private readonly CommandQueue _queue;
+    private readonly PresentationSnapshot _snapshot;
+    private long _inputTimestamp;
+
+    internal UiContext(CommandQueue queue, PresentationSnapshot snapshot, AnimationClock clock)
+    {
+        _queue = queue;
+        _snapshot = snapshot;
+        Clock = clock;
+    }
+
+    public AnimationClock Clock { get; }
+
+    /// <summary>Platform text input (IME, clipboard) for text fields; null when the host has none.</summary>
+    public ITextInputHost? TextInput { get; internal set; }
+
+    /// <summary>App-thread text shaper (HarfBuzz); null when no font could be found.</summary>
+    public ITextShaper? Shaper { get; internal set; }
+    public double Now => Clock.Now;
+
+    /// <summary>Window size in logical pixels.</summary>
+    public float Width { get; internal set; }
+    public float Height { get; internal set; }
+    public float Scale { get; internal set; } = 1;
+
+    /// <summary>Reduced-motion preference: when true, animated property changes snap instead.</summary>
+    public bool ReducedMotion { get; set; }
+
+    internal bool QuitRequested { get; private set; }
+    public void Quit() => QuitRequested = true;
+
+    /// <summary>Marks subsequent commands as caused by an input event (for latency measurement).</summary>
+    internal void BeginInput(long stopwatchTimestamp) => _inputTimestamp = stopwatchTimestamp;
+    internal void EndInput() => _inputTimestamp = 0;
+
+    public void Send(CompositorCommand command)
+    {
+        if (ReducedMotion) command.SpringDuration = 0;
+        command.InputTimestamp = _inputTimestamp;
+        _queue.Enqueue(command);
+    }
+
+    void ICompositorSink.Send(in CompositorCommand command) => Send(command);
+
+    private PlatformEvent[] _posted = new PlatformEvent[16];
+    private int _postedHead, _postedCount;
+
+    /// <summary>
+    /// Queues a synthetic input event, handled by the host exactly like an OS event (hit testing,
+    /// dispatch, latency stamping). Intended for benchmarks and automation. A zero timestamp means "now".
+    /// </summary>
+    public void PostEvent(PlatformEvent ev)
+    {
+        if (ev.Timestamp == 0) ev.Timestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (_postedCount == _posted.Length)
+        {
+            var bigger = new PlatformEvent[_posted.Length * 2];
+            for (int i = 0; i < _postedCount; i++) bigger[i] = _posted[(_postedHead + i) % _posted.Length];
+            _posted = bigger;
+            _postedHead = 0;
+        }
+        _posted[(_postedHead + _postedCount) % _posted.Length] = ev;
+        _postedCount++;
+    }
+
+    internal bool HasPostedEvents => _postedCount > 0;
+
+    internal bool TryTakePostedEvent(out PlatformEvent ev)
+    {
+        if (_postedCount == 0) { ev = default; return false; }
+        ev = _posted[_postedHead];
+        _postedHead = (_postedHead + 1) % _posted.Length;
+        _postedCount--;
+        return true;
+    }
+
+    public void CreateVisual(int id) => Send(CompositorCommand.Create(id, Now));
+    public void RemoveVisual(int id) => Send(CompositorCommand.Remove(id, Now));
+
+    public void Set(int id, VisualProperty property, Vector4 value) =>
+        Send(CompositorCommand.Set(id, property, value, Now));
+
+    public void Animate(int id, VisualProperty property, Vector4 value, in SpringSpec spring) =>
+        Send(CompositorCommand.Animate(id, property, value, spring, Now));
+
+    public void SetBounds(int id, RectF r) => Set(id, VisualProperty.Bounds, new Vector4(r.X, r.Y, r.Width, r.Height));
+    public void AnimateBounds(int id, RectF r, in SpringSpec spring) => Animate(id, VisualProperty.Bounds, new Vector4(r.X, r.Y, r.Width, r.Height), spring);
+    public void SetFill(int id, ColorF c) => Set(id, VisualProperty.Fill, c.ToVector4());
+    public void AnimateFill(int id, ColorF c, in SpringSpec spring) => Animate(id, VisualProperty.Fill, c.ToVector4(), spring);
+
+    public void SetBackground(ColorF color) => Send(CompositorCommand.Background(color, Now));
+
+    /// <summary>Publishes all commands sent since the last commit and wakes the render thread.</summary>
+    public void Commit() => _queue.Commit();
+
+    /// <summary>Top-most visual under a logical-pixel point, as last presented on screen; -1 if none.</summary>
+    public int HitTest(float x, float y) => _snapshot.HitTest(x, y);
+
+    internal PresentationSnapshot Snapshot => _snapshot;
+
+    /// <summary>Frames the render thread has presented so far.</summary>
+    public long PresentedFrame => _snapshot.Frame;
+
+    /// <summary>
+    /// Delivers a PresentationChanged event after the render thread's next present (or at once if it is
+    /// idle). For work paced to one per frame: do it now if a frame was presented since the last time,
+    /// otherwise call this and do it on the wake-up.
+    /// </summary>
+    public void WakeAfterNextPresent()
+    {
+        _snapshot.RequestWake();
+        _queue.Wake();
+    }
+}

@@ -1,0 +1,1800 @@
+using System.Numerics;
+using GpuCs.Compositing;
+using GpuCs.Motion;
+using GpuCs.Text;
+using GpuCs.Platform;
+
+namespace GpuCs.UI;
+
+/// <summary>What a text-field input did: nothing (not for the field), handled, or changed the text (re-render).</summary>
+public enum EditResult : byte { None, Handled, TextChanged }
+
+/// <summary>
+/// The persistent element tree. Each <see cref="Update"/> reconciles a fresh <see cref="Ui{TMsg}"/>
+/// description against the retained nodes by (parent, key), re-lays out only dirty subtrees, and sends
+/// the compositor commands for what actually changed. Steady-state passes allocate nothing.
+/// </summary>
+/// <remarks>Application-thread only. One compositor visual per node; visual id = node index + 1.</remarks>
+public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
+{
+    /// <summary>Spring used for hover/press fill changes on elements without their own <c>Animate</c>.</summary>
+    public static readonly SpringSpec InteractionSpring = new(0.15, 0);
+
+    private struct Node
+    {
+        public long Key;
+        public int Parent;
+        public int FirstChild;
+        public int NextSibling;
+        public uint Generation;
+        public bool Alive;
+        public bool IsNew;
+        public bool MeasureDirty;
+        public bool ArrangeDirty;
+        public bool HasClick;
+        public bool Animated;           // effective: own Animate() or inherited from an ancestor
+        public SpringSpec Spring;       // effective spring
+        public LayoutStyle Layout;
+        public PaintStyle Paint;
+        public Vector2 Measured;        // base size from content / fixed sizes
+        public RectF Rect;              // arranged, absolute, logical px
+        public bool HasRect;
+        public RectF SentRect;
+        public bool HasSentRect;
+        public int SentOrder;
+        public bool HasSentPaint;
+        public ColorF SentFill;
+        public ColorF SentBorderColor;
+        public float SentBorderWidth;
+        public float SentRadius;
+        public float SentOpacity;
+        public bool HasText;
+        public int TextVersion;         // bumped whenever the shaped layout changes
+        public bool HasSentText;
+        public int SentTextVersion;
+        public Vector4 SentTextBox;     // content origin (relative to the visual) and size
+        public bool HasSentTextColor;
+        public ColorF SentTextColor;
+        public int SentClip;            // node index of the clip ancestor last sent (-1 = none)
+        public bool HasSentExtent;
+        public Vector2 SentExtent;
+        public float SentScrollbar;
+        public long Path;               // identity path, as the builder computes it
+        public bool Virtual;            // a Virtualize() list: children are rows VFirst.. at a fixed stride
+        public int VCount;
+        public float VRowHeight;
+        public int VFirst, VEnd;        // the window the last description realised
+        public float ScrollY;           // presented scroll offset, from the snapshot
+        public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
+        public float EditScrollX;       // a single-line field's horizontal scroll, keeping the caret in view
+        public bool HasSentCaret;       // caret + decorations sent for the current focus
+        public Vector3 SentCaret;
+        public int SentEditVersion, SentEditTextVersion;
+        public Vector4 SentEditBox;
+        public bool Overlay;            // a popup: placed against its anchor after layout, ordered last, unclipped
+        public PopupPlacement Placement;
+        public bool MatchAnchorWidth;
+        public int AnchorNode;          // explicit anchor node (-1 = the parent)
+        public bool HasDismiss;
+        public bool SentUnclipped;
+    }
+
+    private readonly record struct NodeKey(int Parent, long Key);
+
+    private readonly ICompositorSink _sink;
+    private readonly Dictionary<NodeKey, int> _byKey = new(256);
+    private readonly Dictionary<long, int> _virtualByPath = new(4);
+    private Node[] _nodes = new Node[256];
+    private TMsg[] _clicks = new TMsg[256];
+    private int _highWater;
+    private int[] _free = new int[64];
+    private int _freeCount;
+    private int[] _scratch = new int[256];
+    private int _scratchTop;
+    private uint _generation;
+    private double _now;
+    private bool _animateLayout;
+    private bool _orderDirty;
+    private int _hovered = -1;
+    private int _pressed = -1;
+    private int _focused = -1;
+    private TextLayout?[] _texts = new TextLayout?[256];
+    private TextEditor?[] _editors = new TextEditor?[256];
+    private TMsg[] _dismiss = new TMsg[256];
+    private string?[] _tooltips = new string?[256];
+    private SliderState?[] _sliders = new SliderState?[256];
+    private int[] _overlays = new int[8];
+    private int _overlayCount;
+    private LayoutGlyph[] _placed = new LayoutGlyph[256];
+    private char[] _chars = [];
+
+    /// <summary>Colour of the keyboard focus ring.</summary>
+    public static ColorF FocusRingColor { get; set; } = new(0.38f, 0.62f, 1f);
+
+    /// <summary>
+    /// What was last presented (set by the host). Popups use it to place themselves against where
+    /// their anchor is on screen; without it they assume nothing is scrolled.
+    /// </summary>
+    public PresentationSnapshot? Snapshot { get; set; }
+
+    /// <summary>Shapes text elements; without one they measure as empty.</summary>
+    public ITextShaper? Shaper { get; set; }
+
+    public ElementTree(ICompositorSink sink)
+    {
+        _sink = sink;
+        CreateNode(parent: -1, key: 0); // root = node 0
+        _nodes[0].Path = ElementPath.Root;
+    }
+
+    /// <summary>Lets <paramref name="ui"/> ask this tree which rows of each virtualised list to describe.</summary>
+    public void Attach(Ui<TMsg> ui) => ui.Windows = this;
+
+    /// <summary>Device pixels per logical pixel; bounds are snapped to this grid for crisp edges.</summary>
+    public float PixelScale { get; set; } = 1;
+
+    public int NodeCount { get; private set; }
+
+    /// <summary>Nodes re-measured / re-arranged and commands sent by the last operation (for tests and profiling).</summary>
+    public int LastMeasured { get; private set; }
+    public int LastArranged { get; private set; }
+    public int LastCommands { get; private set; }
+
+    public const int RootVisualId = 1;
+
+    private const int MaxLayoutPasses = 3;
+    private bool _layoutAgain;
+
+    /// <summary>Extra layout passes caused by text re-wrapping (total since creation; tests and profiling).</summary>
+    public int LayoutPasses { get; private set; }
+
+    /// <summary>
+    /// Reconciles <paramref name="ui"/> into the tree and lays it out. With <paramref name="animate"/>
+    /// false (e.g. window resize) every change snaps regardless of <c>Animate()</c>.
+    /// </summary>
+    public void Update(Ui<TMsg> ui, double now, bool animate = true)
+    {
+        ui.Finish();
+        _now = now;
+        _animateLayout = animate;
+        LastCommands = LastMeasured = LastArranged = 0;
+        _generation++;
+        _nodes[0].Generation = _generation;
+        _chars = ui.Chars;
+        _overlayCount = 0;
+
+        Reconcile(ui.Items, 0, 0, parentAnimated: false, parentSpring: default, clipAncestor: -1);
+
+        // Wrapping text is measured at its unwrapped width, then re-broken at the width it is
+        // arranged to. When that changes a label's height, layout runs again (bounded: heights only
+        // depend on widths, which the second pass leaves unchanged).
+        for (int pass = 0; pass < MaxLayoutPasses; pass++)
+        {
+            _layoutAgain = false;
+            Vector2 size = Measure(0);
+            Arrange(0, new RectF(0, 0, size.X, size.Y));
+            ArrangeOverlays();
+            if (!_layoutAgain) break;
+            LayoutPasses++;
+        }
+        if (_orderDirty) AssignOrder();
+        if (_focused >= 0 && _editors[_focused] != null) SyncEditor(_focused);
+    }
+
+    // Reconciliation -----------------------------------------------------------------------------
+
+    private void Reconcile(ElementDesc<TMsg>[] items, int d, int n, bool parentAnimated, SpringSpec parentSpring, int clipAncestor)
+    {
+        ref ElementDesc<TMsg> desc = ref items[d];
+        bool animated = desc.Animated || parentAnimated;
+        SpringSpec spring = desc.Animated ? desc.Spring : parentSpring;
+        {
+            ref Node node = ref _nodes[n];
+            if (node.IsNew || !node.Layout.Equals(desc.Layout))
+            {
+                node.Layout = desc.Layout;
+                MarkDirty(n);
+            }
+            node.Animated = animated;
+            node.Spring = spring;
+            node.HasClick = desc.HasClick;
+            _clicks[n] = desc.Click;
+            _tooltips[n] = desc.Tooltip;
+            _sliders[n] = desc.Slider;
+            bool overlay = desc.Overlay;
+            if (overlay != node.Overlay || (overlay && (node.Placement != desc.Placement || node.MatchAnchorWidth != desc.MatchAnchorWidth)))
+            {
+                node.Overlay = overlay;
+                node.Placement = desc.Placement;
+                node.MatchAnchorWidth = desc.MatchAnchorWidth;
+                node.ArrangeDirty = true;
+                _orderDirty = true;
+            }
+            node.HasDismiss = desc.HasDismiss;
+            _dismiss[n] = desc.Dismiss;
+            if (overlay)
+            {
+                node.AnchorNode = desc.AnchorVisual > 0 ? NodeOf(desc.AnchorVisual) : -1;
+                if (_overlayCount == _overlays.Length) Array.Resize(ref _overlays, _overlayCount * 2);
+                _overlays[_overlayCount++] = n;
+            }
+            // A popup keeps its clip ancestor for the scroll offset it moves with, but isn't clipped by it.
+            if (node.SentClip != clipAncestor || node.SentUnclipped != overlay)
+            {
+                node.SentClip = clipAncestor;
+                node.SentUnclipped = overlay;
+                Send(CompositorCommand.Clip(n + 1, clipAncestor + 1, _now, unclipped: overlay));
+            }
+            if (desc.Virtual)
+            {
+                if (!node.Virtual) _virtualByPath[node.Path] = n;
+                if (!node.Virtual || node.VCount != desc.VirtualCount || node.VRowHeight != desc.RowHeight || node.VFirst != desc.VirtualFirst)
+                    MarkDirty(n);
+                node.Virtual = true;
+                node.VCount = desc.VirtualCount;
+                node.VRowHeight = desc.RowHeight;
+                node.VFirst = desc.VirtualFirst;
+                node.VEnd = desc.VirtualEnd;
+            }
+            else if (node.Virtual)
+            {
+                _virtualByPath.Remove(node.Path);
+                node.Virtual = false;
+                MarkDirty(n);
+            }
+            bool textToggled = node.HasText != desc.HasText || node.ShowsPlaceholder != desc.ShowsPlaceholder;
+            _editors[n] = desc.Editor;
+            node.ShowsPlaceholder = desc.ShowsPlaceholder;
+            if (desc.HasText) ReconcileText(n, ref desc);
+            else if (node.HasText) ClearText(n);
+            if (node.IsNew || textToggled || !node.Paint.Equals(desc.Paint))
+            {
+                node.Paint = desc.Paint;
+                SyncPaint(n, interaction: false);
+            }
+        }
+        int childClip = desc.Overlay || desc.Layout.Clip || desc.Layout.Scroll != ScrollMode.None ? n : clipAncestor;
+
+        // Remember the previous child order, then rebuild the child list from the description.
+        int oldStart = _scratchTop;
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling) PushScratch(c);
+        int oldEnd = _scratchTop;
+
+        int cursor = oldStart;
+        bool orderChanged = false;
+        int prev = -1;
+        int position = 0;
+        for (int dc = desc.FirstChild; dc >= 0; dc = items[dc].NextSibling, position++)
+        {
+            long key = items[dc].HasKey ? items[dc].Key : position;
+            if (!_byKey.TryGetValue(new NodeKey(n, key), out int cn))
+            {
+                cn = CreateNode(n, key);
+                orderChanged = true;
+            }
+            else if (_nodes[cn].Generation == _generation)
+            {
+                throw new InvalidOperationException($"Duplicate key among siblings (parent visual {n + 1}). Give siblings distinct Key()s.");
+            }
+
+            if (!orderChanged)
+            {
+                if (cursor < oldEnd && _scratch[cursor] == cn) cursor++;
+                else orderChanged = true;
+            }
+
+            _nodes[cn].Generation = _generation;
+            if (_nodes[cn].IsNew) _nodes[cn].Path = ElementPath.Mix(_nodes[n].Path, key);
+            if (prev < 0) _nodes[n].FirstChild = cn;
+            else _nodes[prev].NextSibling = cn;
+            _nodes[cn].NextSibling = -1;
+            prev = cn;
+
+            Reconcile(items, dc, cn, animated, spring, childClip);
+        }
+        if (prev < 0) _nodes[n].FirstChild = -1;
+        if (cursor != oldEnd) orderChanged = true;
+
+        for (int i = oldStart; i < oldEnd; i++)
+        {
+            int old = _scratch[i];
+            if (_nodes[old].Alive && _nodes[old].Generation != _generation) RemoveSubtree(old);
+        }
+        _scratchTop = oldStart;
+
+        if (orderChanged)
+        {
+            MarkDirty(n);
+            _orderDirty = true;
+        }
+    }
+
+    private int CreateNode(int parent, long key)
+    {
+        int n;
+        if (_freeCount > 0) n = _free[--_freeCount];
+        else
+        {
+            n = _highWater++;
+            if (n == _nodes.Length)
+            {
+                Array.Resize(ref _nodes, n * 2);
+                Array.Resize(ref _clicks, n * 2);
+                Array.Resize(ref _texts, n * 2);
+                Array.Resize(ref _editors, n * 2);
+                Array.Resize(ref _dismiss, n * 2);
+                Array.Resize(ref _tooltips, n * 2);
+                Array.Resize(ref _sliders, n * 2);
+            }
+        }
+
+        ref Node node = ref _nodes[n];
+        node = default;
+        node.Key = key;
+        node.Parent = parent;
+        node.FirstChild = node.NextSibling = -1;
+        node.SentOrder = -1;
+        node.SentClip = -1;
+        node.AnchorNode = -1;
+        _editors[n] = null;
+        _tooltips[n] = null;
+        _sliders[n] = null;
+        node.Alive = node.IsNew = node.MeasureDirty = node.ArrangeDirty = true;
+        if (parent >= 0) _byKey.Add(new NodeKey(parent, key), n);
+        NodeCount++;
+        Send(CompositorCommand.Create(n + 1, _now));
+        return n;
+    }
+
+    private void RemoveSubtree(int n)
+    {
+        for (int c = _nodes[n].FirstChild; c >= 0;)
+        {
+            int next = _nodes[c].NextSibling;
+            RemoveSubtree(c);
+            c = next;
+        }
+        ref Node node = ref _nodes[n];
+        _byKey.Remove(new NodeKey(node.Parent, node.Key));
+        if (node.Virtual) _virtualByPath.Remove(node.Path);
+        node.Virtual = false;
+        node.Alive = false;
+        node.FirstChild = node.NextSibling = -1;
+        if (_hovered == n) _hovered = -1;
+        if (_pressed == n) _pressed = -1;
+        if (_focused == n) _focused = -1;
+        if (_selecting == n) _selecting = -1;
+        if (_sliding == n) _sliding = -1;
+        if (_tooltipOwner == n) _tooltipOwner = -1;
+        _editors[n] = null;
+        _tooltips[n] = null;
+        _sliders[n] = null;
+        node.Overlay = false;
+        if (_freeCount == _free.Length) Array.Resize(ref _free, _free.Length * 2);
+        _free[_freeCount++] = n;
+        NodeCount--;
+        Send(CompositorCommand.Remove(n + 1, _now));
+    }
+
+    private void MarkDirty(int n)
+    {
+        // Invariant: a dirty node's ancestors are dirty, so the walk can stop at the first dirty one.
+        while (n >= 0 && !_nodes[n].MeasureDirty)
+        {
+            _nodes[n].MeasureDirty = true;
+            _nodes[n].ArrangeDirty = true;
+            n = _nodes[n].Parent;
+        }
+        if (n >= 0) _nodes[n].ArrangeDirty = true;
+    }
+
+    // Text ---------------------------------------------------------------------------------------
+
+    private static float WrapWidth(in LayoutStyle l)
+    {
+        if (l.Width.Kind == SizeKind.Fixed) return MathF.Max(0, l.Width.Value - l.Padding.Horizontal);
+        if (l.MaxWidth > 0) return MathF.Max(0, l.MaxWidth - l.Padding.Horizontal);
+        return 0;
+    }
+
+    private void ReconcileText(int n, ref ElementDesc<TMsg> desc)
+    {
+        ref Node node = ref _nodes[n];
+        node.HasText = true;
+        ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
+        TextLayout layout = _texts[n] ??= new TextLayout(); // per node slot, reused when the slot is
+        // Once arranged, the wrap width is the arranged content width (kept by Arrange); before
+        // that, the best guess is a fixed or maximum width.
+        float wrap = !desc.Text.Wrap ? 0 : node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
+        // Unchanged label: one span compare and a struct compare, no allocation.
+        if (Shaper == null || !(node.IsNew || layout.NeedsLayout(text, desc.Text, wrap))) return;
+        layout.Layout(Shaper, text, desc.Text, wrap);
+        node.TextVersion++;
+        MarkDirty(n);
+        node.ArrangeDirty = true;
+    }
+
+    private void ClearText(int n)
+    {
+        ref Node node = ref _nodes[n];
+        node.HasText = false;
+        MarkDirty(n);
+        if (node.HasSentText) Send(CompositorCommand.Text(n + 1, 0, 0, 0, _now));
+        node.HasSentText = false;
+        node.HasSentTextColor = false;
+    }
+
+    /// <summary>Places shaped glyphs in the arranged content box and sends them if anything changed.</summary>
+    private void SyncText(int n)
+    {
+        ref Node node = ref _nodes[n];
+        TextLayout? layout = _texts[n];
+        if (!node.HasText || layout == null || Shaper == null) return;
+        ref LayoutStyle l = ref node.Layout;
+        var box = new Vector4(
+            node.Rect.X + l.Padding.Left - node.SentRect.X - node.EditScrollX, node.Rect.Y + l.Padding.Top - node.SentRect.Y,
+            MathF.Max(0, node.Rect.Width - l.Padding.Horizontal), MathF.Max(0, node.Rect.Height - l.Padding.Vertical));
+        if (node.HasSentText && node.SentTextVersion == node.TextVersion && node.SentTextBox == box) return;
+
+        int count = layout.Place(Shaper, box.Z, box.W, ref _placed);
+        TextStyle style = layout.Style;
+        Send(CompositorCommand.Text(n + 1, count, style.Font.Value, style.Size, _now, clip: _editors[n] != null));
+        for (int i = 0; i < count; i++)
+        {
+            ref LayoutGlyph g = ref _placed[i];
+            Send(CompositorCommand.Glyph(n + 1, g.Glyph, box.X + g.X, box.Y + g.Y, _now));
+        }
+        node.HasSentText = true;
+        node.SentTextVersion = node.TextVersion;
+        node.SentTextBox = box;
+    }
+
+    /// <summary>Shaped layout of a text element (tests, tooling); null if none.</summary>
+    public TextLayout? GetTextLayout(int visualId)
+    {
+        int n = NodeOf(visualId);
+        return n >= 0 && _nodes[n].HasText ? _texts[n] : null;
+    }
+
+    private void PushScratch(int value)
+    {
+        if (_scratchTop == _scratch.Length) Array.Resize(ref _scratch, _scratch.Length * 2);
+        _scratch[_scratchTop++] = value;
+    }
+
+    // Layout (flexbox subset) --------------------------------------------------------------------
+
+    private Vector2 Measure(int n)
+    {
+        ref Node node = ref _nodes[n];
+        if (!node.MeasureDirty) return node.Measured;
+        LastMeasured++;
+
+        ref LayoutStyle l = ref node.Layout;
+        bool row = l.Direction == Axis.Row;
+        float main = 0, cross = 0;
+        int flow = 0;
+        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            Vector2 m = Measure(c);
+            if (_nodes[c].Layout.Absolute) continue;
+            main += row ? m.X : m.Y;
+            cross = MathF.Max(cross, row ? m.Y : m.X);
+            flow++;
+        }
+        if (flow > 1) main += l.Gap * (flow - 1);
+
+        float contentW = row ? main : cross, contentH = row ? cross : main;
+        if (node.HasText && _texts[n] is { } text && Shaper != null)
+        {
+            // Round up so the arranged box never truncates the line it was measured for.
+            // Wrapping text asks for its unwrapped width; Arrange re-breaks it at whatever it gets.
+            contentW = MathF.Max(contentW, MathF.Ceiling(text.MaxContentWidth * PixelScale) / PixelScale);
+            contentH = MathF.Max(contentH, text.Height);
+        }
+        // Content along a scroll axis scrolls instead of sizing the container.
+        if ((l.Scroll & ScrollMode.Horizontal) != 0) contentW = 0;
+        if ((l.Scroll & ScrollMode.Vertical) != 0) contentH = 0;
+
+        float w = l.Width.Kind == SizeKind.Fixed ? l.Width.Value : contentW + l.Padding.Horizontal;
+        float h = l.Height.Kind == SizeKind.Fixed ? l.Height.Value : contentH + l.Padding.Vertical;
+        node.Measured = new Vector2(Clamp(w, l.MinWidth, l.MaxWidth), Clamp(h, l.MinHeight, l.MaxHeight));
+        node.MeasureDirty = false;
+        return node.Measured;
+    }
+
+    private void Arrange(int n, RectF rect)
+    {
+        ref Node node = ref _nodes[n];
+        if (!node.ArrangeDirty && node.HasRect && node.Rect == rect) return;
+        LastArranged++;
+        node.Rect = rect;
+        node.HasRect = true;
+        node.ArrangeDirty = false;
+        SyncBounds(n);
+        if (node.HasText && !RewrapText(n))
+        {
+            if (_editors[n] != null) SyncEditor(n);
+            else SyncText(n);
+        }
+
+        ref LayoutStyle l = ref node.Layout;
+        bool row = l.Direction == Axis.Row;
+        var inner = new RectF(rect.X + l.Padding.Left, rect.Y + l.Padding.Top,
+            MathF.Max(0, rect.Width - l.Padding.Horizontal), MathF.Max(0, rect.Height - l.Padding.Vertical));
+        float innerMain = row ? inner.Width : inner.Height;
+        float innerCross = row ? inner.Height : inner.Width;
+
+        if (node.Virtual)
+        {
+            ArrangeRows(n, inner);
+            return;
+        }
+
+        float baseTotal = 0, growTotal = 0, shrinkTotal = 0;
+        int flow = 0;
+        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            ref Node child = ref _nodes[c];
+            if (child.Layout.Absolute) continue;
+            float b = row ? child.Measured.X : child.Measured.Y;
+            baseTotal += b;
+            float g = GrowWeight(ref child.Layout, row);
+            growTotal += g;
+            if (g > 0 || WrapsAlong(c, row)) shrinkTotal += b; // growable children and wrapping text shrink, in proportion to their size
+            flow++;
+        }
+        if (flow > 1) baseTotal += l.Gap * (flow - 1);
+        float free = innerMain - baseTotal;
+        // Overflow along a scrolling axis scrolls; otherwise growable children give the space back.
+        bool scrollsMain = (l.Scroll & (row ? ScrollMode.Horizontal : ScrollMode.Vertical)) != 0;
+        float shrink = !scrollsMain && free < 0 && shrinkTotal > 0 ? MathF.Min(1, -free / shrinkTotal) : 0;
+
+        float lead = 0, between = l.Gap;
+        if (growTotal <= 0 && free > 0)
+        {
+            switch (l.Justify)
+            {
+                case Justify.Center: lead = free * 0.5f; break;
+                case Justify.End: lead = free; break;
+                case Justify.SpaceBetween: if (flow > 1) between += free / (flow - 1); break;
+                case Justify.SpaceAround: lead = free / flow * 0.5f; between += free / flow; break;
+            }
+        }
+
+        float pos = (row ? inner.X : inner.Y) + lead;
+        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            ref Node child = ref _nodes[c];
+            ref LayoutStyle cl = ref child.Layout;
+            if (child.Overlay) continue; // placed against its anchor by ArrangeOverlays
+            if (cl.Absolute)
+            {
+                float aw = cl.Width.Kind == SizeKind.Fill ? inner.Width : child.Measured.X;
+                float ah = cl.Height.Kind == SizeKind.Fill ? inner.Height : child.Measured.Y;
+                Arrange(c, new RectF(inner.X + cl.Offset.X, inner.Y + cl.Offset.Y, aw, ah));
+                continue;
+            }
+
+            float size = row ? child.Measured.X : child.Measured.Y;
+            float grow = GrowWeight(ref cl, row);
+            if (grow > 0 && free > 0) size += free * grow / growTotal;
+            else if ((grow > 0 || WrapsAlong(c, row)) && shrink > 0) size -= size * shrink;
+            size = row ? Clamp(size, cl.MinWidth, cl.MaxWidth) : Clamp(size, cl.MinHeight, cl.MaxHeight);
+
+            Length crossLength = row ? cl.Height : cl.Width;
+            bool stretch = crossLength.Kind == SizeKind.Fill || (crossLength.Kind == SizeKind.Auto && l.AlignItems == Align.Stretch);
+            float crossSize = stretch ? innerCross : (row ? child.Measured.Y : child.Measured.X);
+            // Wrapping text not stretched across a column fits the column instead of overflowing it.
+            if (!stretch && WrapsAlong(c, !row) && (l.Scroll & ScrollMode.Horizontal) == 0) crossSize = MathF.Min(crossSize, innerCross);
+            crossSize = row ? Clamp(crossSize, cl.MinHeight, cl.MaxHeight) : Clamp(crossSize, cl.MinWidth, cl.MaxWidth);
+            float crossOffset = l.AlignItems switch
+            {
+                Align.Center => (innerCross - crossSize) * 0.5f,
+                Align.End => innerCross - crossSize,
+                _ => 0,
+            };
+
+            Arrange(c, row
+                ? new RectF(pos, inner.Y + crossOffset, size, crossSize)
+                : new RectF(inner.X + crossOffset, pos, crossSize, size));
+            pos += size + between;
+        }
+
+        if (_nodes[n].Layout.Scroll != ScrollMode.None) SyncScrollExtent(n);
+    }
+
+    // Virtualised lists ---------------------------------------------------------------------------
+
+    /// <summary>Rows of a virtual list sit at their index's slot; each is one row tall and fills the width.</summary>
+    private void ArrangeRows(int n, RectF inner)
+    {
+        ref Node node = ref _nodes[n];
+        float stride = node.VRowHeight + node.Layout.Gap;
+        int index = node.VFirst;
+        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            ref Node child = ref _nodes[c];
+            ref LayoutStyle cl = ref child.Layout;
+            if (child.Overlay) continue; // placed against its anchor by ArrangeOverlays
+            if (cl.Absolute)
+            {
+                Arrange(c, new RectF(inner.X + cl.Offset.X, inner.Y + cl.Offset.Y, child.Measured.X, child.Measured.Y));
+                continue;
+            }
+            bool stretch = cl.Width.Kind == SizeKind.Fill || (cl.Width.Kind == SizeKind.Auto && node.Layout.AlignItems == Align.Stretch);
+            float w = Clamp(stretch ? inner.Width : child.Measured.X, cl.MinWidth, cl.MaxWidth);
+            Arrange(c, new RectF(inner.X, inner.Y + index * stride, w, node.VRowHeight));
+            index++;
+        }
+        SyncScrollExtent(n);
+    }
+
+    /// <summary>
+    /// The rows to realise: the page holding the top of the viewport, the next page (the viewport can
+    /// span two), and one page of overscan either side. It only moves when the scroll crosses a page
+    /// boundary, so steady scrolling re-renders once per page, not per frame.
+    /// </summary>
+    private VirtualWindow DesiredWindow(int n, int count, float stride)
+    {
+        ref Node node = ref _nodes[n];
+        float viewport = MathF.Max(stride, node.Rect.Height - node.Layout.Padding.Vertical);
+        int page = Math.Max(1, (int)MathF.Ceiling(viewport / stride));
+        // Clamped to the current extent: after the row count drops (a filter), the last presented offset
+        // can lie past the end, which would otherwise ask for an empty window below the last row.
+        float offset = Math.Clamp(node.ScrollY - node.Layout.Padding.Top, 0, MathF.Max(0, count * stride - viewport));
+        int at = (int)(offset / (page * stride));
+        int end = Math.Min(count, (at + 3) * page);
+        int first = Math.Min(end, Math.Max(0, (at - 1) * page));
+        return new VirtualWindow(first, end);
+    }
+
+    VirtualWindow IVirtualWindows.WindowFor(long path, int count, float stride, float viewportGuess)
+    {
+        if (_virtualByPath.TryGetValue(path, out int n) && _nodes[n].HasRect) return DesiredWindow(n, count, stride);
+        return new VirtualWindow(0, Math.Min(count, (int)MathF.Ceiling(viewportGuess / stride) * 2));
+    }
+
+    /// <summary>
+    /// True if a virtualised list needs a different window of rows than the last description gave it
+    /// (scrolled across a page boundary, resized, or laid out for the first time): re-render.
+    /// </summary>
+    public bool VirtualWindowsStale
+    {
+        get
+        {
+            foreach (KeyValuePair<long, int> entry in _virtualByPath)
+            {
+                ref Node node = ref _nodes[entry.Value];
+                if (!node.HasRect) continue;
+                VirtualWindow w = DesiredWindow(entry.Value, node.VCount, node.VRowHeight + node.Layout.Gap);
+                if (w.First != node.VFirst || w.End != node.VEnd) return true;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>Takes the presented scroll offsets of virtualised lists from the render thread's snapshot.</summary>
+    public void SyncScrollOffsets(PresentationSnapshot snapshot)
+    {
+        foreach (KeyValuePair<long, int> entry in _virtualByPath)
+            // A held thumb owns its list's offset; the snapshot lags it (see ScrollbarPointerMove).
+            if (entry.Value != _dragScroller && snapshot.TryGetScrollOffset(entry.Value + 1, out Vector2 offset)) _nodes[entry.Value].ScrollY = offset.Y;
+    }
+
+    /// <summary>Rows realised by the virtualised list with this visual id: [First, End).</summary>
+    public VirtualWindow RealisedRows(int visualId)
+    {
+        int n = NodeOf(visualId);
+        return n >= 0 && _nodes[n].Virtual ? new VirtualWindow(_nodes[n].VFirst, _nodes[n].VEnd) : default;
+    }
+
+    // True for an auto-width wrapping text node when its width runs along the given axis (row = horizontal).
+    private bool WrapsAlong(int c, bool row) =>
+        row && _nodes[c].HasText && _nodes[c].Layout.Width.Kind == SizeKind.Auto && _texts[c] is { Style.Wrap: true };
+
+    /// <summary>
+    /// Re-breaks wrapping text at the arranged content width. Returns true if its height changed,
+    /// in which case the ancestors are re-measured in another pass and the glyphs are sent then.
+    /// </summary>
+    private bool RewrapText(int n)
+    {
+        ref Node node = ref _nodes[n];
+        TextLayout? layout = _texts[n];
+        if (layout == null || !layout.Style.Wrap || Shaper == null) return false;
+        float height = layout.Height;
+        if (!layout.Rebreak(MathF.Max(0, node.Rect.Width - node.Layout.Padding.Horizontal))) return false;
+        node.TextVersion++;
+        if (layout.Height == height) return false;
+        MarkDirty(n);
+        _layoutAgain = true;
+        return true;
+    }
+
+    private void SyncScrollExtent(int n)
+    {
+        ref Node node = ref _nodes[n];
+        float right = node.Rect.X, bottom = node.Rect.Y;
+        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            right = MathF.Max(right, _nodes[c].Rect.Right);
+            bottom = MathF.Max(bottom, _nodes[c].Rect.Bottom);
+        }
+        if (node.Virtual && node.VCount > 0) // every row counts, realised or not
+            bottom = node.Rect.Y + node.Layout.Padding.Top + node.VCount * (node.VRowHeight + node.Layout.Gap) - node.Layout.Gap;
+        var extent = new Vector2(
+            MathF.Round((right - node.Rect.X + node.Layout.Padding.Right) * PixelScale) / PixelScale,
+            MathF.Round((bottom - node.Rect.Y + node.Layout.Padding.Bottom) * PixelScale) / PixelScale);
+        float bar = node.Layout.Scrollbar;
+        if (node.HasSentExtent && node.SentExtent == extent && node.SentScrollbar == bar) return;
+        node.HasSentExtent = true;
+        node.SentExtent = extent;
+        node.SentScrollbar = bar;
+        Send(CompositorCommand.ScrollExtent(n + 1, extent.X, extent.Y, _now, bar));
+    }
+
+    private static float GrowWeight(ref LayoutStyle l, bool row)
+    {
+        Length main = row ? l.Width : l.Height;
+        if (main.Kind == SizeKind.Fill) return main.Value > 0 ? main.Value : 1;
+        return l.Grow;
+    }
+
+    private static float Clamp(float v, float min, float max)
+    {
+        v = MathF.Max(v, min);
+        return max > 0 ? MathF.Min(v, max) : v;
+    }
+
+    // Compositor sync ----------------------------------------------------------------------------
+
+    private void SyncBounds(int n)
+    {
+        ref Node node = ref _nodes[n];
+        RectF r = SnapToPixels(node.Rect);
+        if (node.HasSentRect && node.SentRect == r) return;
+        var v = new Vector4(r.X, r.Y, r.Width, r.Height);
+        bool animate = node.Animated && _animateLayout && node.HasSentRect;
+        Send(animate
+            ? CompositorCommand.Animate(n + 1, VisualProperty.Bounds, v, node.Spring, _now)
+            : CompositorCommand.Set(n + 1, VisualProperty.Bounds, v, _now));
+        node.SentRect = r;
+        node.HasSentRect = true;
+    }
+
+    private RectF SnapToPixels(RectF r)
+    {
+        float s = PixelScale;
+        float x0 = MathF.Round(r.X * s) / s, y0 = MathF.Round(r.Y * s) / s;
+        float x1 = MathF.Round(r.Right * s) / s, y1 = MathF.Round(r.Bottom * s) / s;
+        return new RectF(x0, y0, x1 - x0, y1 - y0);
+    }
+
+    private void SyncPaint(int n, bool interaction)
+    {
+        ref Node node = ref _nodes[n];
+        ref PaintStyle p = ref node.Paint;
+        ColorF fill = p.Fill;
+        if (n == _pressed && p.HasPressedFill) fill = p.PressedFill;
+        else if ((n == _hovered || n == _pressed) && p.HasHoverFill) fill = p.HoverFill;
+
+        ColorF borderColor = p.BorderColor;
+        float borderWidth = p.BorderWidth;
+        if (n == _focused)
+        {
+            borderColor = FocusRingColor;
+            borderWidth = MathF.Max(2, borderWidth);
+        }
+
+        bool first = !node.HasSentPaint;
+        bool animate = !first && (node.Animated || interaction);
+        SpringSpec spec = node.Animated ? node.Spring : InteractionSpring;
+
+        if (first || node.SentFill != fill) SendPaint(n, VisualProperty.Fill, fill.ToVector4(), animate, spec);
+        if (first || node.SentBorderColor != borderColor) SendPaint(n, VisualProperty.BorderColor, borderColor.ToVector4(), animate, spec);
+        if (first || node.SentBorderWidth != borderWidth) SendPaint(n, VisualProperty.BorderWidth, new Vector4(borderWidth, 0, 0, 0), animate, spec);
+        if (first || node.SentRadius != p.Radius) SendPaint(n, VisualProperty.CornerRadius, new Vector4(p.Radius, 0, 0, 0), animate, spec);
+        if (first || node.SentOpacity != p.Opacity) SendPaint(n, VisualProperty.Opacity, new Vector4(p.Opacity, 0, 0, 0), animate, spec);
+        ColorF textColor = node.ShowsPlaceholder ? p.TextColor with { A = p.TextColor.A * PlaceholderAlpha } : p.TextColor;
+        if (node.HasText && (!node.HasSentTextColor || node.SentTextColor != textColor))
+        {
+            SendPaint(n, VisualProperty.TextColor, textColor.ToVector4(), animate && node.HasSentTextColor, spec);
+            node.SentTextColor = textColor;
+            node.HasSentTextColor = true;
+        }
+
+        node.SentFill = fill;
+        node.SentBorderColor = borderColor;
+        node.SentBorderWidth = borderWidth;
+        node.SentRadius = p.Radius;
+        node.SentOpacity = p.Opacity;
+        node.HasSentPaint = true;
+        node.IsNew = false;
+    }
+
+    private void SendPaint(int n, VisualProperty property, Vector4 value, bool animate, in SpringSpec spec) =>
+        Send(animate
+            ? CompositorCommand.Animate(n + 1, property, value, spec, _now)
+            : CompositorCommand.Set(n + 1, property, value, _now));
+
+    private void AssignOrder()
+    {
+        _orderDirty = false;
+        int order = 0;
+        AssignOrder(0, ref order);
+        // Popups paint after everything else, nested ones after their parents (the list is in tree order).
+        for (int i = 0; i < _overlayCount; i++)
+            if (_nodes[_overlays[i]].Alive) AssignOrder(_overlays[i], ref order);
+    }
+
+    private void AssignOrder(int n, ref int order)
+    {
+        ref Node node = ref _nodes[n];
+        if (node.SentOrder != order)
+        {
+            node.SentOrder = order;
+            Send(CompositorCommand.Order(n + 1, order, _now));
+        }
+        order++;
+        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+            if (!_nodes[c].Overlay) AssignOrder(c, ref order);
+    }
+
+    private void Send(in CompositorCommand command)
+    {
+        _sink.Send(command);
+        LastCommands++;
+    }
+
+    // Interaction --------------------------------------------------------------------------------
+
+    /// <summary>Node index of the element currently hovered (has hover fill or a click handler), or -1.</summary>
+    public int HoveredVisualId => _hovered < 0 ? -1 : _hovered + 1;
+    public int PressedVisualId => _pressed < 0 ? -1 : _pressed + 1;
+
+    /// <summary>Pointer moved; <paramref name="hitVisualId"/> is the top-most presented visual under it (or -1).</summary>
+    public bool PointerMove(int hitVisualId, double now)
+    {
+        _now = now;
+        LastCommands = 0;
+        int hit = NodeOf(hitVisualId);
+        _tooltipOwner = TooltipAbove(hit);
+        int target = FindUp(hit, pressable: false);
+        if (target == _hovered) return false;
+        int old = _hovered;
+        _hovered = target;
+        if (old >= 0) SyncPaint(old, interaction: true);
+        if (target >= 0) SyncPaint(target, interaction: true);
+        return true;
+    }
+
+    public bool PointerLeave(double now) => PointerMove(-1, now);
+
+    public bool PointerDown(int hitVisualId, double now)
+    {
+        _now = now;
+        LastCommands = 0;
+        int target = FindUp(NodeOf(hitVisualId), pressable: true);
+        if (_focused >= 0) SetFocus(-1); // pointer interaction hides the keyboard focus ring
+        _pressed = target;
+        if (target >= 0) SyncPaint(target, interaction: true);
+        return target >= 0;
+    }
+
+    /// <summary>Returns true and the element's message if the release completes a click.</summary>
+    public bool PointerUp(int hitVisualId, double now, out TMsg message)
+    {
+        _now = now;
+        LastCommands = 0;
+        message = default;
+        int pressed = _pressed;
+        if (pressed < 0) return false;
+        _pressed = -1;
+        SyncPaint(pressed, interaction: true);
+        int over = NodeOf(hitVisualId);
+        for (int n = over; n >= 0; n = _nodes[n].Parent)
+        {
+            if (n != pressed) continue;
+            if (!_nodes[pressed].HasClick) return false;
+            message = _clicks[pressed];
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Scrolls the nearest scroll container at or above <paramref name="hitVisualId"/> that can move along
+    /// the delta. Only sends a command: the render thread animates the offset.
+    /// </summary>
+    public bool Wheel(int hitVisualId, float dx, float dy, double now)
+    {
+        _now = now;
+        LastCommands = 0;
+        for (int n = NodeOf(hitVisualId); n >= 0; n = _nodes[n].Parent)
+        {
+            ScrollMode mode = _nodes[n].Layout.Scroll;
+            float sx = (mode & ScrollMode.Horizontal) != 0 ? dx : 0;
+            float sy = (mode & ScrollMode.Vertical) != 0 ? dy : 0;
+            if (sx == 0 && sy == 0) continue;
+            Send(CompositorCommand.Scroll(n + 1, sx, sy, now));
+            return true;
+        }
+        return false;
+    }
+
+    // Scrollbars and scrolling keys -------------------------------------------------------------
+
+    private int _dragScroller = -1, _dragAxis;
+    private float _dragGrab;          // pointer position minus the thumb's leading edge at grab time
+    private float _dragOffset, _dragSentOffset; // recorded and last sent drag offsets
+    private bool _dragPending;        // _dragOffset not sent yet
+    private RectF _dragRect;          // the container's presented rect when the drag began
+
+    /// <summary>True while a scrollbar thumb is held.</summary>
+    public bool DraggingScrollbar => _dragScroller >= 0;
+
+    /// <summary>Extra reach outside the bar, so a 6 px thumb is not a 6 px target.</summary>
+    public const float ScrollbarHitSlop = 4;
+
+    /// <summary>
+    /// Pointer pressed at (<paramref name="x"/>, <paramref name="y"/>) over <paramref name="hitVisualId"/>.
+    /// On a scrollbar thumb it starts a drag; on its track it pages towards the pointer. Returns true if
+    /// a scrollbar took the press (the element under it must not be pressed).
+    /// </summary>
+    public bool ScrollbarPointerDown(int hitVisualId, float x, float y, PresentationSnapshot snapshot, double now)
+    {
+        _now = now;
+        LastCommands = 0;
+        for (int n = NodeOf(hitVisualId); n >= 0; n = _nodes[n].Parent)
+        {
+            ref Node node = ref _nodes[n];
+            if (node.Layout.Scrollbar <= 0 || node.Layout.Scroll == ScrollMode.None || !node.HasSentExtent) continue;
+            if (!snapshot.TryGetBounds(n + 1, out RectF rect)) continue;
+            snapshot.TryGetScrollOffset(n + 1, out Vector2 offset);
+            for (int axis = 1; axis >= 0; axis--)
+            {
+                if (!Scrollbars.Track(rect, node.SentExtent, node.Layout.Scrollbar, axis, out RectF track)) continue;
+                RectF hit = axis == 1
+                    ? new RectF(track.X - ScrollbarHitSlop, track.Y, track.Width + 2 * ScrollbarHitSlop, track.Height)
+                    : new RectF(track.X, track.Y - ScrollbarHitSlop, track.Width, track.Height + 2 * ScrollbarHitSlop);
+                if (!hit.Contains(x, y)) continue;
+                Scrollbars.Thumb(rect, node.SentExtent, node.Layout.Scrollbar, axis, axis == 0 ? offset.X : offset.Y, out RectF thumb);
+                float p = axis == 1 ? y : x, start = axis == 1 ? thumb.Y : thumb.X, length = axis == 1 ? thumb.Height : thumb.Width;
+                if (p >= start && p < start + length)
+                {
+                    _dragScroller = n;
+                    _dragPending = false;
+                    _dragSentOffset = axis == 0 ? offset.X : offset.Y;
+                    _dragAxis = axis;
+                    _dragGrab = p - start;
+                    _dragRect = rect;
+                    Send(CompositorCommand.ScrollTo(n + 1, float.NaN, float.NaN, ScrollToMode.Snap, now, dragging: true));
+                }
+                else
+                {
+                    float page = (axis == 1 ? rect.Height : rect.Width) * PageFraction;
+                    float d = p < start ? -page : page;
+                    Send(CompositorCommand.ScrollTo(n + 1, axis == 0 ? d : float.NaN, axis == 1 ? d : float.NaN, ScrollToMode.AnimateBy, now));
+                }
+                return true;
+            }
+            return false; // the innermost container with bars owns the press
+        }
+        return false;
+    }
+
+    /// <summary>Pointer moved: if a thumb is held, scrolls so the thumb follows the pointer. Returns true while dragging.</summary>
+    public bool ScrollbarPointerMove(float x, float y, double now)
+    {
+        if (!ScrollbarDragTo(x, y)) return false;
+        LastCommands = 0;
+        FlushScrollbarDrag(now);
+        return true;
+    }
+
+    /// <summary>
+    /// Pointer moved while a thumb is held: records where the list should scroll to, without sending
+    /// anything. <see cref="FlushScrollbarDrag"/> sends it. Several moves can arrive per frame: the app
+    /// records each and flushes once per presented frame, together with the rows for the new offset.
+    /// Returns true while dragging.
+    /// </summary>
+    public bool ScrollbarDragTo(float x, float y)
+    {
+        if (_dragScroller < 0) return false;
+        int n = _dragScroller;
+        if (!_nodes[n].Alive) { _dragScroller = -1; return false; }
+        float p = (_dragAxis == 1 ? y : x) - _dragGrab;
+        float offset = (float)Scrollbars.OffsetForThumb(_dragRect, _nodes[n].SentExtent, _nodes[n].Layout.Scrollbar, _dragAxis, p);
+        if (offset == _dragSentOffset) return true;
+        _dragOffset = offset;
+        _dragPending = true;
+        // The app sets this offset, so it knows it before the compositor presents it. A virtualised list
+        // takes it at once: if the drag crossed a page, VirtualWindowsStale turns true and the caller
+        // re-renders the new rows before flushing, so the rows and the scroll land in one batch.
+        // Waiting for the presented offset would show the jump a frame or more before the rows.
+        if (_dragAxis == 1 && _nodes[n].Virtual) _nodes[n].ScrollY = offset;
+        return true;
+    }
+
+    /// <summary>True if a thumb drag has moved since it was last flushed.</summary>
+    public bool ScrollbarDragPending => _dragPending && _dragScroller >= 0;
+
+    /// <summary>Sends the recorded thumb-drag offset to the compositor.</summary>
+    public void FlushScrollbarDrag(double now)
+    {
+        _now = now;
+        if (!_dragPending || _dragScroller < 0) return;
+        _dragPending = false;
+        int n = _dragScroller;
+        _dragSentOffset = _dragOffset;
+        Send(CompositorCommand.ScrollTo(n + 1, _dragAxis == 0 ? _dragOffset : float.NaN, _dragAxis == 1 ? _dragOffset : float.NaN, ScrollToMode.Snap, now, dragging: true));
+    }
+
+    /// <summary>Ends a thumb drag. Returns true if one was in progress.</summary>
+    public bool ScrollbarPointerUp(double now)
+    {
+        if (_dragScroller < 0) return false;
+        _now = now;
+        LastCommands = 0;
+        FlushScrollbarDrag(now); // the last recorded position, if it was not sent yet
+        int n = _dragScroller;
+        _dragScroller = -1;
+        if (_nodes[n].Alive) Send(CompositorCommand.ScrollTo(n + 1, float.NaN, float.NaN, ScrollToMode.Snap, now));
+        return true;
+    }
+
+    /// <summary>PageUp/PageDown and track clicks move by this fraction of the viewport, keeping a little context.</summary>
+    public const float PageFraction = 0.9f;
+
+    /// <summary>Arrow keys scroll by this many logical px.</summary>
+    public const float LineStep = 40;
+
+    /// <summary>
+    /// PageUp/PageDown, Home/End and Up/Down arrows scroll the container holding keyboard focus, else the
+    /// one under the pointer (<paramref name="hitVisualId"/>), else the first one in the tree. Returns
+    /// true if the key scrolled something.
+    /// </summary>
+    public bool ScrollKey(int key, int hitVisualId, double now)
+    {
+        if (key is not (Keys.PageUp or Keys.PageDown or Keys.Home or Keys.End or Keys.Up or Keys.Down)) return false;
+        _now = now;
+        LastCommands = 0;
+        int s = ScrollerAbove(_focused);
+        if (s < 0) s = ScrollerAbove(NodeOf(hitVisualId));
+        if (s < 0)
+            for (int n = 0; n >= 0 && n < _highWater; n = NextPreOrder(n))
+                if (_nodes[n].Alive && (_nodes[n].Layout.Scroll & ScrollMode.Vertical) != 0) { s = n; break; }
+        if (s < 0) return false;
+        ref Node node = ref _nodes[s];
+        float page = MathF.Max(LineStep, node.Rect.Height * PageFraction);
+        int id = s + 1;
+        switch (key)
+        {
+            case Keys.PageUp: Send(CompositorCommand.ScrollTo(id, float.NaN, -page, ScrollToMode.AnimateBy, now)); break;
+            case Keys.PageDown: Send(CompositorCommand.ScrollTo(id, float.NaN, page, ScrollToMode.AnimateBy, now)); break;
+            case Keys.Up: Send(CompositorCommand.ScrollTo(id, float.NaN, -LineStep, ScrollToMode.AnimateBy, now)); break;
+            case Keys.Down: Send(CompositorCommand.ScrollTo(id, float.NaN, LineStep, ScrollToMode.AnimateBy, now)); break;
+            case Keys.Home: Send(CompositorCommand.ScrollTo(id, float.NaN, 0, ScrollToMode.Animate, now)); break;
+            case Keys.End: Send(CompositorCommand.ScrollTo(id, float.NaN, float.MaxValue, ScrollToMode.Animate, now)); break;
+        }
+        return true;
+    }
+
+    // Nearest vertically scrolling ancestor-or-self of n, or -1.
+    private int ScrollerAbove(int n)
+    {
+        for (; n >= 0; n = _nodes[n].Parent)
+            if ((_nodes[n].Layout.Scroll & ScrollMode.Vertical) != 0) return n;
+        return -1;
+    }
+
+    // Text fields ---------------------------------------------------------------------------------
+
+    /// <summary>Alpha multiplier of a field's placeholder text.</summary>
+    public const float PlaceholderAlpha = 0.45f;
+
+    private int _selecting = -1;      // field whose selection a held pointer is extending
+    private float _stickyX = float.NaN; // Up/Down keep the caret's original x across short lines
+
+    /// <summary>The focused text field's editor, or null (start/stop platform text input on change).</summary>
+    public TextEditor? FocusedEditor => _focused >= 0 && _nodes[_focused].Alive ? _editors[_focused] : null;
+
+    /// <summary>Visual id of the focused text field, or -1.</summary>
+    public int FocusedEditorVisualId => FocusedEditor != null ? _focused + 1 : -1;
+
+    /// <summary>
+    /// Re-sends the focused field's caret, selection and composition after the app changed its editor
+    /// without re-rendering (caret moves and selection never need a re-render).
+    /// </summary>
+    public void SyncFocusedEditor(double now)
+    {
+        _now = now;
+        LastCommands = 0;
+        if (FocusedEditor != null) SyncEditor(_focused);
+    }
+
+    // Display text = text[..caret] + preedit + text[caret..] (see Ui.TextField); indices map across it.
+    private static int ToDisplay(TextEditor ed, int index) =>
+        ed.Preedit.IsEmpty || index <= ed.Caret ? index : index + ed.Preedit.Length;
+
+    private static int FromDisplay(TextEditor ed, int index)
+    {
+        int p = ed.Preedit.Length;
+        if (p == 0 || index <= ed.Caret) return index;
+        return index <= ed.Caret + p ? ed.Caret : index - p;
+    }
+
+    private int DisplayCaret(int n)
+    {
+        TextEditor ed = _editors[n]!;
+        return _nodes[n].ShowsPlaceholder ? 0 : ed.Caret + (ed.Preedit.IsEmpty ? 0 : ed.PreeditCursor);
+    }
+
+    /// <summary>
+    /// Keeps a field's caret in view (horizontal scroll of a single-line field), sends its glyphs, and
+    /// while focused its caret, selection highlight and composition underline. Sends nothing unless
+    /// the editor, its layout or its box changed.
+    /// </summary>
+    private void SyncEditor(int n)
+    {
+        ref Node node = ref _nodes[n];
+        TextEditor? ed = _editors[n];
+        TextLayout? layout = _texts[n];
+        if (ed == null || layout == null || Shaper == null || !node.HasRect || !node.HasText)
+        {
+            SyncText(n);
+            return;
+        }
+        ref LayoutStyle l = ref node.Layout;
+        float contentW = MathF.Max(0, node.Rect.Width - l.Padding.Horizontal);
+        float contentH = MathF.Max(0, node.Rect.Height - l.Padding.Vertical);
+        float dy = layout.PlaceOffsetY(contentH);
+        int caret = DisplayCaret(n);
+        int line = layout.LineOf(caret);
+        float cx = layout.CaretX(caret, line);
+
+        float scroll = 0;
+        if (!ed.Multiline)
+        {
+            scroll = node.EditScrollX;
+            float caretW = 1 / PixelScale;
+            if (cx - scroll > contentW - caretW) scroll = cx - contentW + caretW;
+            if (cx < scroll) scroll = cx;
+            scroll = Math.Clamp(scroll, 0, MathF.Max(0, MathF.Max(layout.Width, cx) + caretW - contentW)); // trailing spaces count
+            scroll = MathF.Round(scroll * PixelScale) / PixelScale;
+        }
+        node.EditScrollX = scroll;
+        SyncText(n);
+
+        if (n != _focused) return;
+        float ox = node.Rect.X + l.Padding.Left - node.SentRect.X - scroll;
+        float oy = node.Rect.Y + l.Padding.Top - node.SentRect.Y + dy;
+        var box = new Vector4(ox, oy, contentW, contentH);
+        if (node.HasSentCaret && node.SentEditVersion == ed.Version && node.SentEditTextVersion == node.TextVersion && node.SentEditBox == box) return;
+
+        float lh = layout.LineHeight;
+        var caretRect = new Vector3(ox + cx, oy + line * lh, lh);
+        Send(CompositorCommand.Caret(n + 1, caretRect.X, caretRect.Y, caretRect.Z, _now)); // also restarts the blink
+        Send(CompositorCommand.ClearDecorations(n + 1, _now));
+        if (!ed.Preedit.IsEmpty)
+        {
+            int start = ed.Caret;
+            AddRanges(n, layout, start, start + ed.Preedit.Length, ox, oy, CommandKind.Underline);
+        }
+        else if (ed.HasSelection && !node.ShowsPlaceholder)
+            AddRanges(n, layout, ed.SelectionStart, ed.SelectionEnd, ox, oy, CommandKind.Highlight);
+
+        // Keep the caret visible inside an enclosing scroll container (multi-line fields grow).
+        if (ed.Multiline && (!node.HasSentCaret || node.SentCaret != caretRect))
+            for (int s = node.Parent; s >= 0; s = _nodes[s].Parent)
+            {
+                if (_nodes[s].Layout.Scroll == ScrollMode.None) continue;
+                RectF origin = _nodes[s].Rect;
+                float x = node.SentRect.X + caretRect.X - origin.X, y = node.SentRect.Y + caretRect.Y - origin.Y;
+                Send(CompositorCommand.Reveal(s + 1, new RectF(x - 4, y - 4, 8, lh + 8), _now));
+                break;
+            }
+
+        node.HasSentCaret = true;
+        node.SentCaret = caretRect;
+        node.SentEditVersion = ed.Version;
+        node.SentEditTextVersion = node.TextVersion;
+        node.SentEditBox = box;
+    }
+
+    // One rect per visual line that [start, end) (display indices) covers.
+    private void AddRanges(int n, TextLayout layout, int start, int end, float ox, float oy, CommandKind kind)
+    {
+        ReadOnlySpan<TextLine> lines = layout.Lines;
+        float lh = layout.LineHeight;
+        float px = 1 / PixelScale;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            ref readonly TextLine line = ref lines[i];
+            if (end < line.CharStart || start > line.CharEnd || (start == end)) continue;
+            if (end == line.CharStart && i > 0) continue; // ends at the start of this line: nothing on it
+            int a = Math.Max(start, line.CharStart), b = Math.Min(end, line.CharEnd);
+            float x0 = layout.CaretX(a, i), x1 = layout.CaretX(b, i);
+            // A selection running past the line's end (its newline or wrap) shows a sliver there.
+            if (kind == CommandKind.Highlight && end > line.CharEnd) x1 += MathF.Max(4, lh * 0.25f);
+            if (x1 <= x0) continue;
+            RectF r = kind == CommandKind.Underline
+                ? new RectF(ox + x0, oy + (i + 1) * lh - 2 * px - MathF.Round(lh * 0.08f * PixelScale) / PixelScale, x1 - x0, MathF.Max(1, MathF.Round(PixelScale)) / PixelScale)
+                : new RectF(ox + x0, oy + i * lh, x1 - x0, lh);
+            Send(CompositorCommand.Decoration(n + 1, kind, r, _now));
+        }
+    }
+
+    // Nearest text field at or above n, or -1.
+    private int EditorAbove(int n)
+    {
+        for (; n >= 0; n = _nodes[n].Parent)
+            if (_editors[n] != null) return n;
+        return -1;
+    }
+
+    // Caret index (editor coordinates) under a window point, using the field's presented position.
+    private int EditorIndexAt(int n, float x, float y, PresentationSnapshot? snapshot)
+    {
+        ref Node node = ref _nodes[n];
+        TextEditor ed = _editors[n]!;
+        TextLayout? layout = _texts[n];
+        if (layout == null || node.ShowsPlaceholder) return 0;
+        RectF rect = snapshot != null && snapshot.TryGetBounds(n + 1, out RectF presented) ? presented : node.SentRect;
+        ref LayoutStyle l = ref node.Layout;
+        float dy = layout.PlaceOffsetY(MathF.Max(0, node.Rect.Height - l.Padding.Vertical));
+        float lx = x - rect.X - l.Padding.Left + node.EditScrollX;
+        float ly = y - rect.Y - l.Padding.Top - dy;
+        return FromDisplay(ed, layout.HitTest(lx, ly));
+    }
+
+    /// <summary>
+    /// Pointer pressed over <paramref name="hitVisualId"/>: inside a text field it focuses the field and
+    /// places the caret (Shift extends the selection, a double click selects a word, a triple click
+    /// everything); holding and dragging then extends the selection. Returns true if a field took the press.
+    /// </summary>
+    public bool EditorPointerDown(int hitVisualId, float x, float y, int clicks, KeyModifiers modifiers, PresentationSnapshot? snapshot, double now)
+    {
+        int n = EditorAbove(NodeOf(hitVisualId));
+        if (n < 0) return false;
+        _now = now;
+        LastCommands = 0;
+        TextEditor ed = _editors[n]!;
+        SetFocus(n);
+        int index = EditorIndexAt(n, x, y, snapshot);
+        if (clicks >= 3) ed.SelectAll();
+        else if (clicks == 2) ed.SelectWord(index);
+        else
+        {
+            ed.MoveTo(index, extend: (modifiers & KeyModifiers.Shift) != 0);
+            _selecting = n;
+        }
+        _stickyX = float.NaN;
+        SyncEditor(n);
+        return true;
+    }
+
+    /// <summary>While a press that began in a field is held, extends its selection to the pointer. Returns true while selecting.</summary>
+    public bool EditorPointerMove(float x, float y, PresentationSnapshot? snapshot, double now)
+    {
+        int n = _selecting;
+        if (n < 0) return false;
+        if (!_nodes[n].Alive || _editors[n] == null) { _selecting = -1; return false; }
+        _now = now;
+        LastCommands = 0;
+        _editors[n]!.MoveTo(EditorIndexAt(n, x, y, snapshot), extend: true);
+        SyncEditor(n);
+        return true;
+    }
+
+    /// <summary>Ends a selection drag. Returns true if one was in progress.</summary>
+    public bool EditorPointerUp()
+    {
+        if (_selecting < 0) return false;
+        _selecting = -1;
+        return true;
+    }
+
+    /// <summary>
+    /// A key pressed while a text field has focus: caret movement, selection, deletion, clipboard
+    /// (through <paramref name="host"/>), undo/redo; Escape leaves the field. Printable keys are
+    /// swallowed (their characters arrive as <see cref="PlatformEventKind.TextInput"/>). Returns
+    /// <see cref="EditResult.TextChanged"/> when the field must be re-rendered.
+    /// </summary>
+    public EditResult EditorKey(in PlatformEvent ev, ITextInputHost? host, double now)
+    {
+        TextEditor? ed = FocusedEditor;
+        if (ed == null) return EditResult.None;
+        _now = now;
+        LastCommands = 0;
+        int n = _focused;
+        bool shift = (ev.Modifiers & KeyModifiers.Shift) != 0;
+        bool ctrl = (ev.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
+        int textVersion = ed.TextVersion;
+        bool vertical = false;
+        switch (ev.Key)
+        {
+            case Keys.Left: ed.Move(ctrl ? CaretMove.WordLeft : CaretMove.Left, shift); break;
+            case Keys.Right: ed.Move(ctrl ? CaretMove.WordRight : CaretMove.Right, shift); break;
+            case Keys.Home:
+            case Keys.End:
+            {
+                bool home = ev.Key == Keys.Home;
+                if (ctrl || !ed.Multiline || _texts[n] is not { } layout) { ed.Move(home ? CaretMove.Start : CaretMove.End, shift); break; }
+                TextLine line = layout.Lines[layout.LineOf(DisplayCaret(n))];
+                ed.MoveTo(FromDisplay(ed, home ? line.CharStart : line.CharEnd), shift);
+                break;
+            }
+            case Keys.Up:
+            case Keys.Down:
+            {
+                bool up = ev.Key == Keys.Up;
+                if (!ed.Multiline || _texts[n] is not { } layout) { ed.Move(up ? CaretMove.Start : CaretMove.End, shift); break; }
+                int caret = DisplayCaret(n), line = layout.LineOf(caret);
+                if (float.IsNaN(_stickyX)) _stickyX = layout.CaretX(caret, line);
+                int target = line + (up ? -1 : 1);
+                if (target < 0) ed.Move(CaretMove.Start, shift);
+                else if (target >= layout.LineCount) ed.Move(CaretMove.End, shift);
+                else ed.MoveTo(FromDisplay(ed, layout.HitTestLine(target, _stickyX)), shift);
+                vertical = true;
+                break;
+            }
+            case Keys.Backspace: ed.DeleteBackward(word: ctrl); break;
+            case Keys.Delete: ed.DeleteForward(word: ctrl); break;
+            case Keys.Enter:
+            case Keys.KeypadEnter:
+                if (!ed.Multiline) return EditResult.None; // the app's to handle (submit)
+                ed.Insert("\n");
+                break;
+            case Keys.Escape:
+                SetFocus(-1);
+                return EditResult.Handled;
+            case Keys.Tab:
+            case Keys.PageUp:
+            case Keys.PageDown:
+                return EditResult.None;
+            case 'a' when ctrl: ed.SelectAll(); break;
+            case 'c' when ctrl:
+                if (ed.HasSelection) host?.SetClipboardText(ed.SelectedText);
+                break;
+            case 'x' when ctrl:
+                if (ed.HasSelection)
+                {
+                    host?.SetClipboardText(ed.SelectedText);
+                    ed.DeleteBackward();
+                }
+                break;
+            case 'v' when ctrl:
+                if (host != null)
+                {
+                    int length = host.GetClipboardText(ref _clipboard);
+                    if (length > 0) ed.Insert(_clipboard.AsSpan(0, length));
+                }
+                break;
+            case 'z' when ctrl:
+                if (shift) ed.Redo();
+                else ed.Undo();
+                break;
+            case 'y' when ctrl: ed.Redo(); break;
+            default:
+                // Other shortcuts belong to the app; plain keys type (their text comes separately).
+                if (ctrl || (ev.Modifiers & KeyModifiers.Alt) != 0 || (ev.Key & (1 << 30)) != 0) return EditResult.None;
+                return EditResult.Handled;
+        }
+        if (!vertical) _stickyX = float.NaN;
+        if (ed.TextVersion != textVersion) return EditResult.TextChanged;
+        SyncEditor(n);
+        return EditResult.Handled;
+    }
+
+    private char[] _clipboard = new char[256];
+
+    /// <summary>
+    /// <see cref="PlatformEventKind.TextInput"/> (committed text: typed over the selection) or
+    /// <see cref="PlatformEventKind.TextEditing"/> (the IME's composition) for the focused field.
+    /// </summary>
+    public EditResult EditorText(in PlatformEvent ev, double now)
+    {
+        TextEditor? ed = FocusedEditor;
+        if (ed == null) return EditResult.None;
+        _now = now;
+        LastCommands = 0;
+        _stickyX = float.NaN;
+        if (ev.Kind == PlatformEventKind.TextEditing)
+        {
+            int version = ed.Version;
+            ed.SetPreedit(PlatformEvent.GetText(in ev), ev.EditCursor);
+            return ed.Version != version ? EditResult.TextChanged : EditResult.Handled;
+        }
+        if (ev.Kind != PlatformEventKind.TextInput) return EditResult.None;
+        if (!ed.Preedit.IsEmpty) ed.SetPreedit(default, 0);
+        ed.Insert(PlatformEvent.GetText(in ev));
+        return EditResult.TextChanged;
+    }
+
+    /// <summary>
+    /// Where the IME should put its candidate window: the focused field's caret line, in window
+    /// logical px (using its presented position), and the caret's x within it.
+    /// </summary>
+    public bool TryGetTextInputArea(PresentationSnapshot? snapshot, out RectF area, out float caretX)
+    {
+        area = default;
+        caretX = 0;
+        if (FocusedEditor == null || !_nodes[_focused].HasSentCaret) return false;
+        ref Node node = ref _nodes[_focused];
+        RectF rect = snapshot != null && snapshot.TryGetBounds(_focused + 1, out RectF presented) ? presented : node.SentRect;
+        area = new RectF(rect.X, rect.Y + node.SentCaret.Y, rect.Width, node.SentCaret.Z);
+        caretX = Math.Clamp(node.SentCaret.X, 0, rect.Width);
+        return true;
+    }
+
+    // Popups ---------------------------------------------------------------------------------------
+
+    /// <summary>Gap between a popup and its anchor, and the least distance it keeps from the window edge.</summary>
+    public const float PopupGap = 4;
+
+    private void ArrangeOverlays()
+    {
+        for (int i = 0; i < _overlayCount; i++)
+        {
+            int o = _overlays[i];
+            if (_nodes[o].Alive) Arrange(o, PlaceOverlay(o));
+        }
+    }
+
+    // Offset the compositor adds to visuals clipped by node c: c's own presented displacement minus its
+    // scroll offset (both from the last presented frame). Zero without a snapshot or a clip ancestor.
+    private Vector2 PresentedShift(int c)
+    {
+        if (c < 0 || Snapshot == null || !Snapshot.TryGetBounds(c + 1, out RectF presented)) return default;
+        Vector2 shift = new(presented.X - _nodes[c].SentRect.X, presented.Y - _nodes[c].SentRect.Y);
+        if (_nodes[c].Layout.Scroll != ScrollMode.None && Snapshot.TryGetScrollOffset(c + 1, out Vector2 scroll)) shift -= scroll;
+        return shift;
+    }
+
+    // Window-space placement against the anchor's on-screen rect, converted back into the popup's own
+    // scroll context (it moves with its clip ancestor's scrolling, like the anchor does).
+    private RectF PlaceOverlay(int o)
+    {
+        ref Node node = ref _nodes[o];
+        int anchor = node.AnchorNode >= 0 && _nodes[node.AnchorNode].Alive ? node.AnchorNode : node.Parent;
+        Vector2 anchorShift = PresentedShift(_nodes[anchor].SentClip);
+        RectF a = _nodes[anchor].Rect;
+        a = new RectF(a.X + anchorShift.X, a.Y + anchorShift.Y, a.Width, a.Height);
+        RectF win = _nodes[0].Rect;
+        const float Gap = PopupGap, Margin = PopupGap;
+
+        float w = node.Measured.X, h = node.Measured.Y;
+        if (node.MatchAnchorWidth) w = MathF.Max(w, a.Width);
+        w = MathF.Min(w, MathF.Max(0, win.Width - 2 * Margin));
+        float x, y;
+        if (node.Placement is PopupPlacement.Below or PopupPlacement.Above)
+        {
+            float below = win.Bottom - Margin - (a.Bottom + Gap), above = a.Y - Gap - (win.Y + Margin);
+            bool down = node.Placement == PopupPlacement.Below
+                ? h <= below || below >= above
+                : !(h <= above || above >= below);
+            h = MathF.Min(h, MathF.Max(0, down ? below : above));
+            y = down ? a.Bottom + Gap : a.Y - Gap - h;
+            x = MathF.Max(win.X + Margin, MathF.Min(a.X, win.Right - Margin - w));
+        }
+        else
+        {
+            h = MathF.Min(h, MathF.Max(0, win.Height - 2 * Margin));
+            float right = win.Right - Margin - (a.Right + Gap), left = a.X - Gap - (win.X + Margin);
+            bool toRight = node.Placement == PopupPlacement.Right
+                ? w <= right || right >= left
+                : !(w <= left || left >= right);
+            w = MathF.Min(w, MathF.Max(0, toRight ? right : left));
+            x = toRight ? a.Right + Gap : a.X - Gap - w;
+            y = MathF.Max(win.Y + Margin, MathF.Min(a.Y, win.Bottom - Margin - h));
+        }
+        Vector2 own = PresentedShift(node.SentClip);
+        return new RectF(x - own.X, y - own.Y, w, h);
+    }
+
+    private int TopDismissible()
+    {
+        for (int i = _overlayCount - 1; i >= 0; i--)
+        {
+            int o = _overlays[i];
+            if (_nodes[o].Alive && _nodes[o].HasDismiss) return o;
+        }
+        return -1;
+    }
+
+    /// <summary>Visual id of the top-most open popup that has <c>OnDismiss</c>, or -1.</summary>
+    public int TopPopupVisualId
+    {
+        get
+        {
+            int o = TopDismissible();
+            return o < 0 ? -1 : o + 1;
+        }
+    }
+
+    /// <summary>
+    /// A press on <paramref name="hitVisualId"/>: if it is outside the top-most dismissible popup,
+    /// returns that popup's dismiss message. The press should then go no further.
+    /// </summary>
+    public bool TryDismissOutside(int hitVisualId, out TMsg message)
+    {
+        message = default;
+        int o = TopDismissible();
+        if (o < 0) return false;
+        for (int n = NodeOf(hitVisualId); n >= 0; n = _nodes[n].Parent)
+            if (n == o) return false;
+        message = _dismiss[o];
+        return true;
+    }
+
+    /// <summary>Escape: the top-most dismissible popup's dismiss message.</summary>
+    public bool TryDismissTop(out TMsg message)
+    {
+        int o = TopDismissible();
+        message = o >= 0 ? _dismiss[o] : default;
+        return o >= 0;
+    }
+
+    // Tooltips -------------------------------------------------------------------------------------
+
+    private int _tooltipOwner = -1;
+
+    private int TooltipAbove(int n)
+    {
+        for (; n >= 0; n = _nodes[n].Parent)
+            if (_tooltips[n] != null) return n;
+        return -1;
+    }
+
+    /// <summary>
+    /// Visual id of the element under the pointer whose tooltip applies (nearest ancestor-or-self with one),
+    /// or -1. While a dismissible popup (a menu) is open, only elements inside it have tooltips: a tooltip
+    /// for the button that opened it would cover the menu.
+    /// </summary>
+    public int TooltipOwnerVisualId => ActiveTooltipOwner() is int n && n >= 0 ? n + 1 : -1;
+
+    /// <summary>Tooltip text of <see cref="TooltipOwnerVisualId"/>, or null.</summary>
+    public string? TooltipText => ActiveTooltipOwner() is int n && n >= 0 ? _tooltips[n] : null;
+
+    private int ActiveTooltipOwner()
+    {
+        int owner = _tooltipOwner;
+        if (owner < 0) return -1;
+        int o = TopDismissible();
+        if (o < 0) return owner;
+        for (int n = owner; n >= 0; n = _nodes[n].Parent)
+            if (n == o) return owner;
+        return -1;
+    }
+
+    // Sliders --------------------------------------------------------------------------------------
+
+    private int _sliding = -1;
+
+    /// <summary>True while a slider's knob is held.</summary>
+    public bool DraggingSlider => _sliding >= 0;
+
+    private int SliderAbove(int n)
+    {
+        for (; n >= 0; n = _nodes[n].Parent)
+            if (_sliders[n] != null) return n;
+        return -1;
+    }
+
+    // The knob's centre follows the pointer, over the track inset by half a knob at each end.
+    private bool SetSliderFrom(int n, float x)
+    {
+        ref Node node = ref _nodes[n];
+        RectF rect = Snapshot != null && Snapshot.TryGetBounds(n + 1, out RectF presented) ? presented : node.SentRect;
+        const float Knob = Ui<TMsg>.SliderKnob;
+        float left = rect.X + node.Layout.Padding.Left + Knob / 2;
+        float travel = rect.Width - node.Layout.Padding.Horizontal - Knob;
+        float f = travel > 0 ? Math.Clamp((x - left) / travel, 0, 1) : 0;
+        SliderState state = _sliders[n]!;
+        return state.Set(state.Min + f * (state.Max - state.Min));
+    }
+
+    /// <summary>
+    /// Pointer pressed over a slider: focuses it, moves the value to the pointer and holds the knob.
+    /// Returns true if a slider took the press; <paramref name="changed"/> and its message if the value moved.
+    /// </summary>
+    public bool SliderPointerDown(int hitVisualId, float x, double now, out bool changed, out TMsg message)
+    {
+        changed = false;
+        message = default;
+        int n = SliderAbove(NodeOf(hitVisualId));
+        if (n < 0) return false;
+        _now = now;
+        LastCommands = 0;
+        SetFocus(n);
+        _sliding = n;
+        changed = SetSliderFrom(n, x);
+        message = _clicks[n];
+        return true;
+    }
+
+    /// <summary>While a slider is held, moves its value to the pointer. Returns true while sliding.</summary>
+    public bool SliderPointerMove(float x, out bool changed, out TMsg message)
+    {
+        changed = false;
+        message = default;
+        int n = _sliding;
+        if (n < 0) return false;
+        if (!_nodes[n].Alive || _sliders[n] == null) { _sliding = -1; return false; }
+        changed = SetSliderFrom(n, x);
+        message = _clicks[n];
+        return true;
+    }
+
+    /// <summary>Releases a held slider. Returns true if one was held.</summary>
+    public bool SliderPointerUp()
+    {
+        if (_sliding < 0) return false;
+        _sliding = -1;
+        return true;
+    }
+
+    /// <summary>
+    /// Arrow, Page and Home/End keys on a focused slider. Returns true if a slider is focused and the
+    /// key is one of those; <paramref name="changed"/> and its message if the value moved.
+    /// </summary>
+    public bool SliderKey(int key, out bool changed, out TMsg message)
+    {
+        changed = false;
+        message = default;
+        if (_focused < 0 || _sliders[_focused] is not { } state) return false;
+        float v = state.Value, step = state.KeyStep;
+        switch (key)
+        {
+            case Keys.Right or Keys.Up: v += step; break;
+            case Keys.Left or Keys.Down: v -= step; break;
+            case Keys.PageUp: v += step * 10; break;
+            case Keys.PageDown: v -= step * 10; break;
+            case Keys.Home: v = state.Min; break;
+            case Keys.End: v = state.Max; break;
+            default: return false;
+        }
+        changed = state.Set(v);
+        message = _clicks[_focused];
+        return true;
+    }
+
+    // Keyboard focus -----------------------------------------------------------------------------
+
+    /// <summary>Visual id of the keyboard-focused element, or -1.</summary>
+    public int FocusedVisualId => _focused < 0 ? -1 : _focused + 1;
+
+    private bool IsFocusable(int n) => _nodes[n].Alive && (_nodes[n].HasClick || _editors[n] != null || _sliders[n] != null);
+
+    private int NextPreOrder(int n)
+    {
+        if (_nodes[n].FirstChild >= 0) return _nodes[n].FirstChild;
+        for (; n >= 0; n = _nodes[n].Parent)
+            if (_nodes[n].NextSibling >= 0) return _nodes[n].NextSibling;
+        return -1;
+    }
+
+    /// <summary>Moves focus to the next (or previous) clickable element in tree order, wrapping around.</summary>
+    public bool FocusNext(bool backward, double now)
+    {
+        _now = now;
+        LastCommands = 0;
+        int target = -1;
+        if (!backward)
+        {
+            int n = _focused < 0 ? 0 : NextPreOrder(_focused);
+            for (int steps = 0; steps <= NodeCount; steps++)
+            {
+                if (n < 0) n = 0; // wrap
+                if (IsFocusable(n)) { target = n; break; }
+                n = NextPreOrder(n);
+            }
+        }
+        else
+        {
+            int last = -1, beforeCurrent = -1;
+            for (int n = 0; n >= 0; n = NextPreOrder(n))
+            {
+                if (n == _focused) beforeCurrent = last;
+                if (IsFocusable(n)) last = n;
+            }
+            target = _focused >= 0 && beforeCurrent >= 0 ? beforeCurrent : last;
+        }
+        if (target < 0) return false;
+        SetFocus(target);
+        return true;
+    }
+
+    /// <summary>Focuses the element with this visual id (-1 clears focus).</summary>
+    public void Focus(int visualId, double now)
+    {
+        _now = now;
+        LastCommands = 0;
+        int n = NodeOf(visualId);
+        SetFocus(n >= 0 && IsFocusable(n) ? n : -1);
+    }
+
+    private void SetFocus(int n)
+    {
+        int old = _focused;
+        if (old == n) return;
+        _focused = n;
+        _stickyX = float.NaN;
+        if (old >= 0 && _nodes[old].Alive)
+        {
+            SyncPaint(old, interaction: true);
+            if (_nodes[old].HasSentCaret)
+            {
+                Send(CompositorCommand.Caret(old + 1, 0, 0, 0, _now));
+                Send(CompositorCommand.ClearDecorations(old + 1, _now));
+                _nodes[old].HasSentCaret = false;
+            }
+        }
+        if (n < 0) return;
+        SyncPaint(n, interaction: true);
+        if (_editors[n] != null) SyncEditor(n);
+        // Bring it into view inside the nearest scroll container.
+        for (int s = _nodes[n].Parent; s >= 0; s = _nodes[s].Parent)
+        {
+            if (_nodes[s].Layout.Scroll == ScrollMode.None) continue;
+            RectF r = _nodes[n].Rect, origin = _nodes[s].Rect;
+            const float Margin = 8;
+            Send(CompositorCommand.Reveal(s + 1, new RectF(r.X - origin.X - Margin, r.Y - origin.Y - Margin, r.Width + 2 * Margin, r.Height + 2 * Margin), _now));
+            break;
+        }
+    }
+
+    /// <summary>Enter/Space on the focused element: returns its click message.</summary>
+    public bool TryActivateFocused(out TMsg message)
+    {
+        if (_focused >= 0 && _nodes[_focused].Alive && _nodes[_focused].HasClick)
+        {
+            message = _clicks[_focused];
+            return true;
+        }
+        message = default;
+        return false;
+    }
+
+    // Nearest ancestor-or-self that reacts to hover (pressable: false) or to a press (true). No
+    // delegate: even a cached static lambda allocates its delegate on first use.
+    private int FindUp(int n, bool pressable)
+    {
+        for (; n >= 0; n = _nodes[n].Parent)
+        {
+            ref Node x = ref _nodes[n];
+            if (x.HasClick || (pressable ? x.Paint.HasPressedFill : x.Paint.HasHoverFill)) return n;
+        }
+        return -1;
+    }
+
+    private int NodeOf(int visualId)
+    {
+        int n = visualId - 1;
+        return n >= 0 && n < _highWater && _nodes[n].Alive ? n : -1;
+    }
+
+    // Inspection (tests, tooling) ----------------------------------------------------------------
+
+    /// <summary>Visual id of the child of <paramref name="parentVisualId"/> with explicit int key <paramref name="key"/>, or -1.</summary>
+    public int FindChild(int parentVisualId, int key) =>
+        _byKey.TryGetValue(new NodeKey(parentVisualId - 1, (1L << 62) | (uint)key), out int n) ? n + 1 : -1;
+
+    /// <summary>Visual id of the <paramref name="index"/>-th child of <paramref name="parentVisualId"/>, or -1.</summary>
+    public int ChildAt(int parentVisualId, int index)
+    {
+        int p = NodeOf(parentVisualId);
+        if (p < 0) return -1;
+        for (int c = _nodes[p].FirstChild; c >= 0; c = _nodes[c].NextSibling, index--)
+            if (index == 0) return c + 1;
+        return -1;
+    }
+
+    /// <summary>Target layout rectangle (not the animated, presented one).</summary>
+    public RectF LayoutRect(int visualId)
+    {
+        int n = NodeOf(visualId);
+        return n < 0 ? default : _nodes[n].Rect;
+    }
+}

@@ -1,0 +1,108 @@
+namespace GpuCs.Graphics.WebGpu;
+
+internal static class QuadShader
+{
+    // One instanced "uber quad": analytic rounded-rect SDF with per-corner radii, border and clip.
+    // Shading happens in physical pixels so anti-aliasing is exactly ~1 device pixel wide at any DPI.
+    // Output is premultiplied alpha.
+    public const string Source = """
+struct Globals {
+    viewport: vec2f, // physical pixels
+    scale: f32,      // physical px per logical px
+    _pad: f32,
+};
+
+struct Quad {
+    bounds: vec4f,       // logical x, y, w, h
+    radii: vec4f,        // tl, tr, br, bl
+    background: vec4f,   // straight rgba
+    border_color: vec4f, // straight rgba
+    clip: vec4f,         // logical x, y, w, h
+    params: vec4f,       // border width, opacity, kind (0 rect, 1 glyph), -
+};
+
+@group(0) @binding(0) var<uniform> globals: Globals;
+@group(0) @binding(1) var<storage, read> quads: array<Quad>;
+// R8 glyph coverage atlas; for glyph quads radii = atlas x, y, w, h in texels.
+@group(0) @binding(2) var atlas: texture_2d<f32>;
+
+struct VsOut {
+    @builtin(position) position: vec4f,
+    @location(0) pixel: vec2f,
+    @location(1) @interpolate(flat) instance: u32,
+};
+
+@vertex
+fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VsOut {
+    let q = quads[ii];
+    let s = globals.scale;
+    // Triangle strip corners: (0,0) (1,0) (0,1) (1,1). Rects expand by 1px so the AA fringe isn't cut
+    // off; glyph quads are already pixel-aligned bitmaps.
+    let corner = vec2f(f32(vi & 1u), f32(vi >> 1u));
+    let fringe = select(1.0, 0.0, q.params.z > 0.5);
+    let origin = q.bounds.xy * s - vec2f(fringe);
+    let size = q.bounds.zw * s + vec2f(2.0 * fringe);
+    let pixel = origin + corner * size;
+    let ndc = pixel / globals.viewport * 2.0 - 1.0;
+    var out: VsOut;
+    out.position = vec4f(ndc.x, -ndc.y, 0.0, 1.0);
+    out.pixel = pixel;
+    out.instance = ii;
+    return out;
+}
+
+fn rounded_box_sdf(p: vec2f, half_size: vec2f, radius: f32) -> f32 {
+    let d = abs(p) - half_size + vec2f(radius);
+    return length(max(d, vec2f(0.0))) + min(max(d.x, d.y), 0.0) - radius;
+}
+
+@fragment
+fn fs_main(in: VsOut) -> @location(0) vec4f {
+    let q = quads[in.instance];
+    let s = globals.scale;
+
+    let clip_min = q.clip.xy * s;
+    let clip_max = clip_min + q.clip.zw * s;
+    if (any(in.pixel < clip_min) || any(in.pixel >= clip_max)) {
+        discard;
+    }
+
+    if (q.params.z > 0.5) {
+        // Glyph: one atlas texel per physical pixel.
+        let local = clamp(vec2i(floor(in.pixel - q.bounds.xy * s)), vec2i(0), vec2i(q.radii.zw) - vec2i(1));
+        let a = textureLoad(atlas, vec2i(q.radii.xy) + local, 0).r * q.background.a * q.params.y;
+        if (a <= 0.0) {
+            discard;
+        }
+        return vec4f(q.background.rgb * a, a);
+    }
+
+    let half_size = q.bounds.zw * s * 0.5;
+    let p = in.pixel - (q.bounds.xy * s + half_size);
+
+    // Pick the corner radius for this quadrant.
+    var r = select(q.radii.w, q.radii.z, p.x >= 0.0);   // bottom: bl / br
+    if (p.y < 0.0) {
+        r = select(q.radii.x, q.radii.y, p.x >= 0.0);   // top: tl / tr
+    }
+    r = min(r * s, min(half_size.x, half_size.y));
+
+    let outer = rounded_box_sdf(p, half_size, r);
+    let coverage = clamp(0.5 - outer, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        discard;
+    }
+
+    var color = vec4f(q.background.rgb * q.background.a, q.background.a);
+    let border_width = q.params.x * s;
+    if (border_width > 0.0) {
+        let inner = rounded_box_sdf(p, half_size - vec2f(border_width), max(r - border_width, 0.0));
+        let border_t = clamp(0.5 + inner, 0.0, 1.0);
+        let border = vec4f(q.border_color.rgb * q.border_color.a, q.border_color.a) * border_t;
+        color = border + color * (1.0 - border.a);
+    }
+
+    return color * (coverage * q.params.y);
+}
+""";
+}

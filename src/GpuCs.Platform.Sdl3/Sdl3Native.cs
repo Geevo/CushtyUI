@@ -1,0 +1,228 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+namespace GpuCs.Platform.Sdl3;
+
+// Thin, hand-written bindings for exactly the SDL3 surface we use. Layouts verified against
+// SDL 3.4.20 headers (SDL_events.h, SDL_video.h). All signatures are blittable, so the
+// LibraryImport generator emits no marshalling stubs; this is NativeAOT-safe.
+[StructLayout(LayoutKind.Explicit, Size = 128)]
+internal struct SdlEvent
+{
+    [FieldOffset(0)] public uint Type;
+    [FieldOffset(8)] public ulong Timestamp; // ns, SDL_GetTicksNS clock
+    [FieldOffset(0)] public SdlWindowEvent Window;
+    [FieldOffset(0)] public SdlKeyboardEvent Key;
+    [FieldOffset(0)] public SdlMouseMotionEvent Motion;
+    [FieldOffset(0)] public SdlMouseButtonEvent Button;
+    [FieldOffset(0)] public SdlMouseWheelEvent Wheel;
+    [FieldOffset(0)] public SdlTextEditingEvent Edit;
+    [FieldOffset(0)] public SdlTextInputEvent TextInput;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct SdlTextEditingEvent
+{
+    public uint Type, Reserved;
+    public ulong Timestamp;
+    public uint WindowId;
+    public byte* Text;      // UTF-8, owned by SDL
+    public int Start;       // cursor in the composition, in characters (code points), -1 = unknown
+    public int Length;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct SdlTextInputEvent
+{
+    public uint Type, Reserved;
+    public ulong Timestamp;
+    public uint WindowId;
+    public byte* Text;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct SdlRect
+{
+    public int X, Y, W, H;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct SdlMouseWheelEvent
+{
+    public uint Type, Reserved;
+    public ulong Timestamp;
+    public uint WindowId;
+    public uint Which;
+    public float X, Y;          // scrolled amount; positive Y = away from the user
+    public uint Direction;      // 1 = flipped
+    public float MouseX, MouseY;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct SdlWindowEvent
+{
+    public uint Type, Reserved;
+    public ulong Timestamp;
+    public uint WindowId;
+    public int Data1, Data2;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct SdlKeyboardEvent
+{
+    public uint Type, Reserved;
+    public ulong Timestamp;
+    public uint WindowId;
+    public uint Which;
+    public int Scancode;
+    public uint Key;
+    public ushort Mod;
+    public ushort Raw;
+    public byte Down;
+    public byte Repeat;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct SdlMouseMotionEvent
+{
+    public uint Type, Reserved;
+    public ulong Timestamp;
+    public uint WindowId;
+    public uint Which;
+    public uint State;
+    public float X, Y, XRel, YRel;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct SdlMouseButtonEvent
+{
+    public uint Type, Reserved;
+    public ulong Timestamp;
+    public uint WindowId;
+    public uint Which;
+    public byte Button;
+    public byte Down;
+    public byte Clicks;
+    public byte Padding;
+    public float X, Y;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct SdlDisplayMode
+{
+    public uint DisplayId;
+    public uint Format;
+    public int W, H;
+    public float PixelDensity;
+    public float RefreshRate;
+    public int RefreshNumerator, RefreshDenominator;
+    public nint Internal;
+}
+
+internal static class SdlEventType
+{
+    public const uint Quit = 0x100;
+    public const uint WindowShown = 0x202;
+    public const uint WindowHidden = 0x203;
+    public const uint WindowExposed = 0x204;
+    public const uint WindowMoved = 0x205;
+    public const uint WindowResized = 0x206;
+    public const uint WindowPixelSizeChanged = 0x207;
+    public const uint WindowMetalViewResized = 0x208;
+    public const uint WindowMinimized = 0x209;
+    public const uint WindowMaximized = 0x20A;
+    public const uint WindowRestored = 0x20B;
+    public const uint WindowMouseEnter = 0x20C;
+    public const uint WindowMouseLeave = 0x20D;
+    public const uint WindowFocusGained = 0x20E;
+    public const uint WindowFocusLost = 0x20F;
+    public const uint WindowCloseRequested = 0x210;
+    public const uint WindowHitTest = 0x211;
+    public const uint WindowIccProfChanged = 0x212;
+    public const uint WindowDisplayChanged = 0x213;
+    public const uint WindowDisplayScaleChanged = 0x214;
+    public const uint KeyDown = 0x300;
+    public const uint KeyUp = 0x301;
+    public const uint TextEditing = 0x302;
+    public const uint TextInput = 0x303;
+    public const uint MouseMotion = 0x400;
+    public const uint MouseButtonDown = 0x401;
+    public const uint MouseWheel = 0x403;
+    public const uint MouseButtonUp = 0x402;
+}
+
+internal static unsafe partial class Sdl
+{
+    private const string Lib = "SDL3";
+
+    public const uint InitVideo = 0x20;
+    public const ulong WindowHidden = 0x8;
+    public const ulong WindowResizable = 0x20;
+    public const ulong WindowHighPixelDensity = 0x2000;
+
+    static Sdl() => NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, Resolve);
+
+    // Forces the static constructor (and thus the resolver) before the first P/Invoke.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static void EnsureResolver() { }
+
+    private static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
+    {
+        if (name != Lib) return 0;
+        string[] candidates =
+            OperatingSystem.IsWindows() ? ["SDL3.dll"] :
+            OperatingSystem.IsMacOS() ? ["libSDL3.dylib", "libSDL3.0.dylib"] :
+            ["libSDL3.so.0", "libSDL3.so"];
+        foreach (string candidate in candidates)
+        {
+            // Prefer a copy shipped next to the executable, then the system loader path.
+            string local = Path.Combine(AppContext.BaseDirectory, candidate);
+            if (File.Exists(local) && NativeLibrary.TryLoad(local, out nint h)) return h;
+            if (NativeLibrary.TryLoad(candidate, out h)) return h;
+        }
+        return 0;
+    }
+
+    [LibraryImport(Lib)] public static partial byte SDL_SetHint(byte* name, byte* value);
+    [LibraryImport(Lib)] public static partial byte SDL_Init(uint flags);
+    [LibraryImport(Lib)] public static partial void SDL_Quit();
+    [LibraryImport(Lib)] public static partial byte* SDL_GetError();
+    [LibraryImport(Lib)] public static partial int SDL_GetVersion();
+    [LibraryImport(Lib)] public static partial byte* SDL_GetCurrentVideoDriver();
+    [LibraryImport(Lib)] public static partial ulong SDL_GetTicksNS();
+
+    [LibraryImport(Lib)] public static partial nint SDL_CreateWindow(byte* title, int w, int h, ulong flags);
+    [LibraryImport(Lib)] public static partial void SDL_DestroyWindow(nint window);
+    [LibraryImport(Lib)] public static partial byte SDL_ShowWindow(nint window);
+    [LibraryImport(Lib)] public static partial byte SDL_SetWindowTitle(nint window, byte* title);
+    [LibraryImport(Lib)] public static partial byte SDL_GetWindowSize(nint window, int* w, int* h);
+    [LibraryImport(Lib)] public static partial byte SDL_GetWindowSizeInPixels(nint window, int* w, int* h);
+    [LibraryImport(Lib)] public static partial float SDL_GetWindowDisplayScale(nint window);
+    [LibraryImport(Lib)] public static partial float SDL_GetWindowPixelDensity(nint window);
+    [LibraryImport(Lib)] public static partial uint SDL_GetDisplayForWindow(nint window);
+    [LibraryImport(Lib)] public static partial SdlDisplayMode* SDL_GetCurrentDisplayMode(uint displayId);
+    [LibraryImport(Lib)] public static partial ushort SDL_GetModState();
+
+    [LibraryImport(Lib)] public static partial uint SDL_GetWindowProperties(nint window);
+    [LibraryImport(Lib)] public static partial nint SDL_GetPointerProperty(uint props, byte* name, nint defaultValue);
+    [LibraryImport(Lib)] public static partial long SDL_GetNumberProperty(uint props, byte* name, long defaultValue);
+
+    [LibraryImport(Lib)] public static partial nint SDL_Metal_CreateView(nint window);
+    [LibraryImport(Lib)] public static partial void SDL_Metal_DestroyView(nint view);
+    [LibraryImport(Lib)] public static partial nint SDL_Metal_GetLayer(nint view);
+
+    [LibraryImport(Lib)] public static partial byte SDL_PollEvent(SdlEvent* ev);
+    [LibraryImport(Lib)] public static partial byte SDL_PushEvent(SdlEvent* ev);
+    [LibraryImport(Lib)] public static partial uint SDL_RegisterEvents(int count);
+    [LibraryImport(Lib)] public static partial byte SDL_WaitEventTimeout(SdlEvent* ev, int timeoutMs);
+
+    [LibraryImport(Lib)] public static partial byte SDL_StartTextInput(nint window);
+    [LibraryImport(Lib)] public static partial byte SDL_StopTextInput(nint window);
+    [LibraryImport(Lib)] public static partial byte SDL_SetTextInputArea(nint window, SdlRect* rect, int cursor);
+    [LibraryImport(Lib)] public static partial byte SDL_SetClipboardText(byte* text);
+    [LibraryImport(Lib)] public static partial byte* SDL_GetClipboardText();
+    [LibraryImport(Lib)] public static partial void SDL_free(void* memory);
+
+    public static string GetError() => Marshal.PtrToStringUTF8((nint)SDL_GetError()) ?? "unknown SDL error";
+}

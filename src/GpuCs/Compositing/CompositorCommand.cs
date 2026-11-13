@@ -1,0 +1,155 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using GpuCs.Motion;
+
+namespace GpuCs.Compositing;
+
+public enum CommandKind : byte
+{
+    CreateVisual,
+    RemoveVisual,
+    SetProperty,
+    SetViewport,
+    SetBackground,
+    /// <summary>Sets the paint order key (Value.X); lower paints first. Visuals default to creation order.</summary>
+    SetOrder,
+    /// <summary>Value.X = visual id of the nearest clipping/scrolling ancestor (0 = none). Bounds are relative to its content.</summary>
+    SetClip,
+    /// <summary>Starts a new glyph run: Value = (glyph count, font id, font size, 1 = clip the run to the visual's own bounds). Followed by that many <see cref="TextGlyph"/>.</summary>
+    SetText,
+    /// <summary>One glyph of the current run: Value = (glyph id, x, baseline y) relative to the visual's origin.</summary>
+    TextGlyph,
+    /// <summary>Makes the visual a scroll container: Value = (content width, content height, scrollbar thickness; 0 = no bars).</summary>
+    SetScrollExtent,
+    /// <summary>Wheel/trackpad input: Value = (dx, dy) in logical px. Applied with rubber-banding on the render thread.</summary>
+    ScrollBy,
+    /// <summary>Scrolls the container just enough to show Value (x, y, w, h, relative to its content).</summary>
+    ScrollIntoView,
+    /// <summary>
+    /// Scrolls to a position: Value = (x, y, <see cref="ScrollToMode"/>, 1 while a scrollbar is being dragged).
+    /// NaN leaves that axis alone; the result is clamped to the content (never overscrolls).
+    /// </summary>
+    ScrollTo,
+    /// <summary>
+    /// The text caret: Value = (x, top, height) relative to the visual; height 0 hides it. There is one
+    /// caret: setting it on another visual moves it. It blinks on the render thread, restarting at <see cref="CompositorCommand.Time"/>.
+    /// </summary>
+    SetCaret,
+    /// <summary>Clears the visual's text decorations (one visual has them at a time: the focused field).</summary>
+    ClearDecorations,
+    /// <summary>A selection highlight behind the visual's text: Value = (x, y, w, h) relative to the visual.</summary>
+    Highlight,
+    /// <summary>An underline over the visual's text (IME composition): Value = (x, y, w, h) relative to the visual.</summary>
+    Underline,
+}
+
+public enum ScrollToMode : byte
+{
+    /// <summary>Jump there (direct manipulation: scrollbar dragging).</summary>
+    Snap,
+    /// <summary>Animate there with the scroll spring (Home, End).</summary>
+    Animate,
+    /// <summary>Animate by (x, y) from the current target (PageUp/PageDown, arrow keys).</summary>
+    AnimateBy,
+}
+
+/// <summary>Animatable property groups of a visual. Each maps to 1–4 scalar spring channels.</summary>
+public enum VisualProperty : byte
+{
+    /// <summary>x, y, width, height (logical px).</summary>
+    Bounds,
+    /// <summary>r, g, b, a.</summary>
+    Fill,
+    /// <summary>Uniform corner radius in x.</summary>
+    CornerRadius,
+    /// <summary>Opacity in x.</summary>
+    Opacity,
+    /// <summary>Border width in x.</summary>
+    BorderWidth,
+    /// <summary>r, g, b, a.</summary>
+    BorderColor,
+    /// <summary>r, g, b, a of the visual's glyph run.</summary>
+    TextColor,
+    /// <summary>Scroll offset x, y of a scroll container (logical px).</summary>
+    ScrollOffset,
+}
+
+/// <summary>
+/// One compact, blittable message from the application side to the presentation side.
+/// Commands are stamped with <see cref="Time"/> on the shared <see cref="AnimationClock"/> so a
+/// retarget begins at the instant the app asked for it, not whenever the next frame runs.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct CompositorCommand
+{
+    public Vector4 Value;
+    public double Time;
+    /// <summary>Stopwatch timestamp of the input event that caused this command, or 0.</summary>
+    public long InputTimestamp;
+    public int VisualId;
+    public float SpringDuration; // 0 = snap, no animation
+    public float SpringBounce;
+    public CommandKind Kind;
+    public VisualProperty Property;
+
+    public static CompositorCommand Create(int id, double time) =>
+        new() { Kind = CommandKind.CreateVisual, VisualId = id, Time = time };
+
+    public static CompositorCommand Remove(int id, double time) =>
+        new() { Kind = CommandKind.RemoveVisual, VisualId = id, Time = time };
+
+    public static CompositorCommand Set(int id, VisualProperty property, Vector4 value, double time) =>
+        new() { Kind = CommandKind.SetProperty, VisualId = id, Property = property, Value = value, Time = time };
+
+    public static CompositorCommand Animate(int id, VisualProperty property, Vector4 value, in SpringSpec spring, double time) =>
+        new()
+        {
+            Kind = CommandKind.SetProperty, VisualId = id, Property = property, Value = value, Time = time,
+            SpringDuration = (float)spring.Duration, SpringBounce = (float)spring.Bounce,
+        };
+
+    /// <summary>Viewport in physical pixels (x, y) and DPI scale (z).</summary>
+    public static CompositorCommand Viewport(int pixelWidth, int pixelHeight, float scale, double time) =>
+        new() { Kind = CommandKind.SetViewport, Value = new(pixelWidth, pixelHeight, scale, 0), Time = time };
+
+    public static CompositorCommand Order(int id, int order, double time) =>
+        new() { Kind = CommandKind.SetOrder, VisualId = id, Value = new(order, 0, 0, 0), Time = time };
+
+    /// <summary>
+    /// Sets the visual's clipping/scrolling ancestor. With <paramref name="unclipped"/> it moves with that
+    /// ancestor's scroll offset but is not clipped by it (a popup anchored inside a scroll container).
+    /// </summary>
+    public static CompositorCommand Clip(int id, int clipVisualId, double time, bool unclipped = false) =>
+        new() { Kind = CommandKind.SetClip, VisualId = id, Value = new(clipVisualId, unclipped ? 1 : 0, 0, 0), Time = time };
+
+    public static CompositorCommand Text(int id, int glyphCount, int font, float size, double time, bool clip = false) =>
+        new() { Kind = CommandKind.SetText, VisualId = id, Value = new(glyphCount, font, size, clip ? 1 : 0), Time = time };
+
+    public static CompositorCommand Caret(int id, float x, float top, float height, double time) =>
+        new() { Kind = CommandKind.SetCaret, VisualId = id, Value = new(x, top, height, 0), Time = time };
+
+    public static CompositorCommand ClearDecorations(int id, double time) =>
+        new() { Kind = CommandKind.ClearDecorations, VisualId = id, Time = time };
+
+    public static CompositorCommand Decoration(int id, CommandKind kind, RectF rect, double time) =>
+        new() { Kind = kind, VisualId = id, Value = new(rect.X, rect.Y, rect.Width, rect.Height), Time = time };
+
+    public static CompositorCommand Glyph(int id, uint glyph, float x, float y, double time) =>
+        new() { Kind = CommandKind.TextGlyph, VisualId = id, Value = new(glyph, x, y, 0), Time = time };
+
+    public static CompositorCommand ScrollExtent(int id, float contentWidth, float contentHeight, double time, float scrollbar = 0) =>
+        new() { Kind = CommandKind.SetScrollExtent, VisualId = id, Value = new(contentWidth, contentHeight, scrollbar, 0), Time = time };
+
+    /// <summary>See <see cref="CommandKind.ScrollTo"/>; pass NaN for an axis to leave it alone.</summary>
+    public static CompositorCommand ScrollTo(int id, float x, float y, ScrollToMode mode, double time, bool dragging = false) =>
+        new() { Kind = CommandKind.ScrollTo, VisualId = id, Value = new(x, y, (float)mode, dragging ? 1 : 0), Time = time };
+
+    public static CompositorCommand Scroll(int id, float dx, float dy, double time) =>
+        new() { Kind = CommandKind.ScrollBy, VisualId = id, Value = new(dx, dy, 0, 0), Time = time };
+
+    public static CompositorCommand Reveal(int id, RectF contentRect, double time) =>
+        new() { Kind = CommandKind.ScrollIntoView, VisualId = id, Value = new(contentRect.X, contentRect.Y, contentRect.Width, contentRect.Height), Time = time };
+
+    public static CompositorCommand Background(ColorF color, double time) =>
+        new() { Kind = CommandKind.SetBackground, Value = color.ToVector4(), Time = time };
+}

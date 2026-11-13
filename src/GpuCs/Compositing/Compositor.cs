@@ -1,0 +1,937 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using GpuCs.Motion;
+using GpuCs.Scene;
+using GpuCs.Text;
+
+namespace GpuCs.Compositing;
+
+/// <summary>
+/// Presentation-side state: the presented value of every visual property and the springs moving them.
+/// Owned by a single thread (the render thread). It never calls application code, so animations
+/// advance without re-running components, event handlers or layout.
+/// </summary>
+public sealed class Compositor
+{
+    /// <summary>Settle threshold for geometry channels, in logical px (≤ 0.1 physical px at 2× scale).</summary>
+    public const double GeometryRestDelta = 0.05;
+
+    /// <summary>Settle threshold for colour/opacity channels (≈ 1/4 of an 8-bit step).</summary>
+    public const double ColorRestDelta = 0.001;
+
+    /// <summary>Wheel scrolling: a short critically damped spring, retargeted by every wheel event.</summary>
+    public static readonly SpringSpec ScrollSpring = new(0.18, 0);
+
+    /// <summary>Spring back from overscroll once input stops.</summary>
+    public static readonly SpringSpec BounceBackSpring = new(0.4, 0);
+
+    /// <summary>Overscroll beyond the content edge is resisted by this factor and capped at <see cref="MaxOverscroll"/>.</summary>
+    public const double OverscrollResistance = 0.35;
+    public const double MaxOverscroll = 120;
+
+    /// <summary>Seconds without scroll input before an overscrolled container springs back.</summary>
+    public const double OverscrollRelease = 0.12;
+
+    private const int ChannelCount = 21;
+
+    // Channel indices.
+    private const int X = 0, Y = 1, W = 2, H = 3;
+    private const int R = 4, G = 5, B = 6, A = 7;
+    private const int Radius = 8, Opacity = 9, BorderW = 10;
+    private const int BR = 11, BG = 12, BB = 13, BA = 14;
+    private const int TR = 15, TG = 16, TB = 17, TA = 18;
+    private const int SX = 19, SY = 20;
+
+    [InlineArray(ChannelCount)]
+    private struct Channels
+    {
+        private SpringTrack _element0;
+    }
+
+    private struct Visual
+    {
+        // Hot header: everything a frame needs for a resting visual sits in the first cache line, so
+        // sweeping thousands of off-screen visuals never touches their spring tracks.
+        public int Id;
+        public int Order;
+        public bool Live;           // tracks may be animating or changed since the last sample
+        public bool Resample;       // settled since the last sample: sample once more
+        public Vector4 Base;        // sampled x, y, w, h (before ancestors' scroll offsets)
+        public float BaseOpacity;
+        public Vector2 BaseScroll;       // presented scroll offset (float copy for snapshots)
+        public double BaseScrollX, BaseScrollY;
+        public int ClipId;          // visual id of the clipping/scrolling ancestor, 0 = none
+        public int ClipIndex;       // resolved index of ClipId (-1 = none); see ResolveClips
+        public bool Unclipped;      // follows ClipId's scroll offset but is not clipped by it (popups)
+        public int GlyphStart, GlyphCount, GlyphFill;
+        public int Font;
+        public float FontSize;
+        public bool Scrollable;
+        public bool Overscrolled;
+        public bool ClipText;           // glyphs and decorations are clipped to the visual itself (text fields)
+        public Vector2 ScrollExtent;
+        public float ScrollbarSize;      // overlay scrollbar thickness (0 = none)
+        public bool ScrollbarDragging;
+        public double LastScrollInput;
+        public Channels Tracks;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GlyphRef
+    {
+        public uint Glyph;
+        public float X, Y;
+    }
+
+    /// <summary>Per-frame derived placement: presented rect and clip, plus what children of this visual inherit.</summary>
+    private struct Frame
+    {
+        public RectF Rect;
+        public RectF Clip;
+        // Double: a 100,000-row list puts content millions of px down, where a float offset only
+        // resolves to 0.5 px and smooth scrolling would step. Positions themselves are exact in float.
+        public double ChildOffsetX, ChildOffsetY;
+        public RectF ChildClip;
+        public bool Visible;        // intersects its clip (else culled from drawing and hit testing)
+    }
+
+    private Visual[] _visuals = new Visual[64];
+    private int _count;
+    private readonly Dictionary<int, int> _indexById = new(64);
+    private double _lastSampleTime = double.NegativeInfinity;
+    private int _activeTracks;
+    private int _nextOrder;
+    private bool _orderDirty;
+    private bool _clipsDirty;
+    private Frame[] _frame = new Frame[64];
+    private double _frameTime = double.NaN;
+    private GlyphRef[] _glyphs = new GlyphRef[1024], _glyphsSpare = new GlyphRef[1024];
+    private int _glyphTop, _glyphLive;
+    private readonly GlyphCache? _glyphCache;
+
+    // The text caret and the focused field's decorations (selection, composition underline).
+    private int _caretVisual;           // 0 = none
+    private Vector3 _caret;             // x, top, height (relative to the visual)
+    private double _caretEpoch;         // blink restarts here
+    private long _drawnBlinkPhase = -1;
+    private int _decoVisual;
+    private Vector4[] _decoRects = new Vector4[8];
+    private bool[] _decoUnderline = new bool[8];
+    private int _decoCount;
+
+    /// <summary>Caret on/off half-period, and how long after the last edit or move it keeps blinking (then it stays on and frames stop).</summary>
+    public const double CaretBlinkHalfPeriod = 0.53;
+    public const double CaretBlinkTimeout = 20 * CaretBlinkHalfPeriod;
+
+    /// <summary>Selection highlight colour.</summary>
+    public static ColorF SelectionColor { get; set; } = new(0.30f, 0.50f, 0.95f, 0.45f);
+
+    /// <param name="glyphCache">Rasterizes text runs; without one, text visuals draw only their background.</param>
+    public Compositor(GlyphCache? glyphCache = null) => _glyphCache = glyphCache;
+
+    public GlyphCache? Glyphs => _glyphCache;
+
+    /// <summary>Glyph quads emitted by the last <see cref="BuildScene"/>.</summary>
+    public int LastGlyphCount { get; private set; }
+
+    /// <summary>Visuals skipped by the last <see cref="BuildScene"/> because they were clipped out entirely.</summary>
+    public int LastCulledCount { get; private set; }
+
+    /// <summary>
+    /// Incremented whenever a sampled scroll offset changes. Content then moved under a stationary pointer,
+    /// so the host re-runs hover hit testing.
+    /// </summary>
+    /// <summary>Times the visual storage grew (a new high-water mark of live visuals; each one allocates once).</summary>
+    public int CapacityGrowths { get; private set; }
+
+    public int ScrollVersion { get; private set; }
+
+    public int VisualCount => _count;
+
+    /// <summary>Number of spring channels that were still moving after the last <see cref="Tick"/>.</summary>
+    public int ActiveTrackCount => _activeTracks;
+
+    /// <summary>True when something changed that requires a redraw even if nothing is animating.</summary>
+    public bool NeedsRedraw { get; private set; } = true;
+
+    /// <summary>Forces one redraw of the current state (after the GPU device was replaced, for example).</summary>
+    public void Invalidate() => NeedsRedraw = true;
+
+    public int ViewportPixelWidth { get; private set; }
+    public int ViewportPixelHeight { get; private set; }
+    public float Scale { get; private set; } = 1;
+    public ColorF Background { get; private set; } = new(0.08f, 0.08f, 0.1f);
+
+    public bool IsAnimating => _activeTracks > 0;
+
+    public void Apply(in CompositorCommand cmd)
+    {
+        // Never start a segment earlier than the last presented sample: that keeps what is on
+        // screen continuous even if a command was stamped slightly before the previous frame.
+        double time = Math.Max(cmd.Time, _lastSampleTime);
+
+        switch (cmd.Kind)
+        {
+            case CommandKind.CreateVisual:
+                CreateVisual(cmd.VisualId);
+                break;
+            case CommandKind.RemoveVisual:
+                RemoveVisual(cmd.VisualId);
+                break;
+            case CommandKind.SetProperty:
+                SetProperty(cmd, time);
+                break;
+            case CommandKind.SetViewport:
+                ViewportPixelWidth = (int)cmd.Value.X;
+                ViewportPixelHeight = (int)cmd.Value.Y;
+                Scale = cmd.Value.Z;
+                break;
+            case CommandKind.SetOrder:
+                if (_indexById.TryGetValue(cmd.VisualId, out int oi) && _visuals[oi].Order != (int)cmd.Value.X)
+                {
+                    _visuals[oi].Order = (int)cmd.Value.X;
+                    _orderDirty = true;
+                }
+                break;
+            case CommandKind.SetBackground:
+                Background = new ColorF(cmd.Value.X, cmd.Value.Y, cmd.Value.Z, cmd.Value.W);
+                break;
+            case CommandKind.SetClip:
+                if (_indexById.TryGetValue(cmd.VisualId, out int ci))
+                {
+                    _visuals[ci].ClipId = (int)cmd.Value.X;
+                    _visuals[ci].Unclipped = cmd.Value.Y != 0;
+                    _clipsDirty = true;
+                }
+                break;
+            case CommandKind.SetText:
+                if (_indexById.TryGetValue(cmd.VisualId, out int ti))
+                {
+                    BeginText(ref _visuals[ti], (int)cmd.Value.X, (int)cmd.Value.Y, cmd.Value.Z);
+                    _visuals[ti].ClipText = cmd.Value.W != 0;
+                }
+                break;
+            case CommandKind.SetCaret:
+                if (cmd.Value.Z > 0)
+                {
+                    _caretVisual = cmd.VisualId;
+                    _caret = new Vector3(cmd.Value.X, cmd.Value.Y, cmd.Value.Z);
+                    _caretEpoch = time;
+                    _drawnBlinkPhase = -1;
+                }
+                else if (_caretVisual == cmd.VisualId) _caretVisual = 0;
+                break;
+            case CommandKind.ClearDecorations:
+                _decoVisual = cmd.VisualId;
+                _decoCount = 0;
+                break;
+            case CommandKind.Highlight:
+            case CommandKind.Underline:
+                if (_decoVisual != cmd.VisualId) { _decoVisual = cmd.VisualId; _decoCount = 0; }
+                if (_decoCount == _decoRects.Length)
+                {
+                    Array.Resize(ref _decoRects, _decoCount * 2);
+                    Array.Resize(ref _decoUnderline, _decoCount * 2);
+                    CapacityGrowths++;
+                }
+                _decoRects[_decoCount] = cmd.Value;
+                _decoUnderline[_decoCount++] = cmd.Kind == CommandKind.Underline;
+                break;
+            case CommandKind.TextGlyph:
+                if (_indexById.TryGetValue(cmd.VisualId, out int gi))
+                {
+                    ref Visual tv = ref _visuals[gi];
+                    if (tv.GlyphFill < tv.GlyphCount)
+                        _glyphs[tv.GlyphStart + tv.GlyphFill++] = new GlyphRef { Glyph = (uint)cmd.Value.X, X = cmd.Value.Y, Y = cmd.Value.Z };
+                }
+                break;
+            case CommandKind.SetScrollExtent:
+                if (_indexById.TryGetValue(cmd.VisualId, out int ei))
+                {
+                    ref Visual sv = ref _visuals[ei];
+                    sv.Scrollable = true;
+                    sv.ScrollExtent = new Vector2(cmd.Value.X, cmd.Value.Y);
+                    sv.ScrollbarSize = cmd.Value.Z;
+                    // Content shrank under the offset (a filtered list, deleted text): jump to the new end,
+                    // as browsers do. Springing back would sweep through every row in between, and a
+                    // virtualised list would re-render for each page it passed.
+                    if (!sv.Overscrolled) SnapScrollIntoRange(ref sv);
+                }
+                break;
+            case CommandKind.ScrollIntoView:
+                if (_indexById.TryGetValue(cmd.VisualId, out int ri)) Reveal(ref _visuals[ri], cmd.Value, time);
+                break;
+            case CommandKind.ScrollBy:
+                if (_indexById.TryGetValue(cmd.VisualId, out int si)) ScrollChain(si, cmd.Value.X, cmd.Value.Y, time);
+                break;
+            case CommandKind.ScrollTo:
+                if (_indexById.TryGetValue(cmd.VisualId, out int ti2)) ScrollTo(ref _visuals[ti2], cmd.Value, time);
+                break;
+        }
+        if (cmd.Kind is CommandKind.SetProperty or CommandKind.ScrollBy or CommandKind.SetScrollExtent or CommandKind.ScrollIntoView or CommandKind.ScrollTo
+            && _indexById.TryGetValue(cmd.VisualId, out int live))
+            _visuals[live].Live = true;
+        NeedsRedraw = true;
+    }
+
+    private void CreateVisual(int id)
+    {
+        if (_indexById.ContainsKey(id)) return;
+        if (_count == _visuals.Length)
+        {
+            Array.Resize(ref _visuals, _count * 2);
+            CapacityGrowths++;
+        }
+        ref Visual v = ref _visuals[_count];
+        v = default;
+        v.Id = id;
+        v.ClipIndex = -1;
+        v.Live = true;
+        // Default: paint on top of everything created before. Keeps creation order for callers that never set it.
+        v.Order = _nextOrder++;
+        if (_count > 0 && _visuals[_count - 1].Order > v.Order) _orderDirty = true;
+        v.Tracks[Opacity] = new SpringTrack(1);
+        v.Tracks[A] = new SpringTrack(1);
+        v.Tracks[TR] = new SpringTrack(1);
+        v.Tracks[TG] = new SpringTrack(1);
+        v.Tracks[TB] = new SpringTrack(1);
+        v.Tracks[TA] = new SpringTrack(1);
+        for (int c = 0; c < ChannelCount; c++)
+        {
+            // Geometry settles to 1/20 px; colours and opacity to ~1/1000.
+            v.Tracks[c].RestDelta = c <= H || c == Radius || c == BorderW || c >= SX ? GeometryRestDelta : ColorRestDelta;
+        }
+        int capacity = _indexById.Capacity;
+        _indexById[id] = _count;
+        if (_indexById.Capacity != capacity) CapacityGrowths++;
+        _count++;
+        _clipsDirty = true;
+    }
+
+    private void RemoveVisual(int id)
+    {
+        if (!_indexById.Remove(id, out int index)) return;
+        if (_caretVisual == id) _caretVisual = 0;
+        if (_decoVisual == id) _decoCount = 0;
+        _glyphLive -= _visuals[index].GlyphCount;
+        _clipsDirty = true;
+        // Preserve paint order: shift later visuals down.
+        Array.Copy(_visuals, index + 1, _visuals, index, _count - index - 1);
+        _count--;
+        _visuals[_count] = default;
+        for (int i = index; i < _count; i++) _indexById[_visuals[i].Id] = i;
+    }
+
+    private void SetProperty(in CompositorCommand cmd, double time)
+    {
+        if (!_indexById.TryGetValue(cmd.VisualId, out int index)) return;
+        ref Visual v = ref _visuals[index];
+        (int first, int n) = cmd.Property switch
+        {
+            VisualProperty.Bounds => (X, 4),
+            VisualProperty.Fill => (R, 4),
+            VisualProperty.CornerRadius => (Radius, 1),
+            VisualProperty.Opacity => (Opacity, 1),
+            VisualProperty.BorderWidth => (BorderW, 1),
+            VisualProperty.BorderColor => (BR, 4),
+            VisualProperty.TextColor => (TR, 4),
+            VisualProperty.ScrollOffset => (SX, 2),
+            _ => (0, 0),
+        };
+
+        bool animate = cmd.SpringDuration > 0;
+        SpringSpec spec = animate ? new SpringSpec(cmd.SpringDuration, cmd.SpringBounce) : default;
+        // Colours are animated premultiplied, so a fade to or from transparent changes only coverage. Straight
+        // RGBA would pass through darker shades: transparent is (0, 0, 0, 0), so a hover fill fading in from
+        // it is half as bright at half alpha, darker than what is behind it (a dark flash on every hover change).
+        bool color = cmd.Property is VisualProperty.Fill or VisualProperty.BorderColor or VisualProperty.TextColor;
+        for (int i = 0; i < n; i++)
+        {
+            ref SpringTrack track = ref v.Tracks[first + i];
+            double target = color && i < 3 ? cmd.Value[i] * cmd.Value[3] : cmd.Value[i];
+            if (animate)
+            {
+                track.AnimateTo(target, spec, time);
+                if (track.IsActive) _activeTracks++; // corrected on next Tick
+            }
+            else
+            {
+                track.Snap(target);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Advances all springs to <paramref name="time"/> and retires settled ones.
+    /// Returns true if anything is still animating (another frame will be needed).
+    /// </summary>
+    public bool Tick(double time)
+    {
+        int active = 0;
+        for (int i = 0; i < _count; i++)
+        {
+            ref Visual v = ref _visuals[i];
+            if (!v.Live && !v.Overscrolled) continue;
+            if (v.Overscrolled)
+            {
+                if (time - v.LastScrollInput >= OverscrollRelease)
+                {
+                    v.Overscrolled = false;
+                    ClampScroll(ref v, time, BounceBackSpring);
+                    v.Live = true;
+                }
+                else active++; // keep frames coming until the release check fires
+            }
+            ref Channels tracks = ref v.Tracks;
+            bool any = false;
+            for (int c = 0; c < ChannelCount; c++)
+            {
+                ref SpringTrack t = ref tracks[c];
+                if (t.IsActive && t.Update(time)) { active++; any = true; }
+            }
+            if (!any && !v.Overscrolled)
+            {
+                v.Live = false;
+                v.Resample = true;
+            }
+        }
+        _activeTracks = active;
+        _lastSampleTime = time;
+        return active > 0;
+    }
+
+    /// <summary>Stable insertion sort by paint order; cheap when nearly sorted (the common case).</summary>
+    private void EnsureOrder()
+    {
+        if (!_orderDirty) return;
+        _orderDirty = false;
+        int firstMoved = int.MaxValue;
+        for (int i = 1; i < _count; i++)
+        {
+            if (_visuals[i - 1].Order <= _visuals[i].Order) continue;
+            Visual moving = _visuals[i];
+            int j = i - 1;
+            while (j >= 0 && _visuals[j].Order > moving.Order)
+            {
+                _visuals[j + 1] = _visuals[j];
+                j--;
+            }
+            _visuals[j + 1] = moving;
+            firstMoved = Math.Min(firstMoved, j + 1);
+        }
+        for (int i = firstMoved; i < _count; i++) _indexById[_visuals[i].Id] = i;
+        _clipsDirty = true;
+    }
+
+    // Text --------------------------------------------------------------------------------------
+
+    private void BeginText(ref Visual v, int count, int font, float size)
+    {
+        _glyphLive -= v.GlyphCount;
+        v.GlyphCount = v.GlyphFill = 0;
+        v.Font = font;
+        v.FontSize = size;
+        if (count <= 0) return;
+        if (_glyphTop + count > _glyphs.Length) CompactGlyphs(count);
+        v.GlyphStart = _glyphTop;
+        v.GlyphCount = count;
+        _glyphTop += count;
+        _glyphLive += count;
+    }
+
+    /// <summary>Copies live runs into the spare buffer (no allocation unless the live set itself outgrew it).</summary>
+    private void CompactGlyphs(int needed)
+    {
+        if (_glyphLive + needed > _glyphs.Length / 2)
+        {
+            int size = _glyphs.Length;
+            while (_glyphLive + needed > size / 2) size *= 2;
+            _glyphsSpare = new GlyphRef[size];
+            CapacityGrowths++;
+        }
+        int top = 0;
+        for (int i = 0; i < _count; i++)
+        {
+            ref Visual v = ref _visuals[i];
+            if (v.GlyphCount == 0) continue;
+            Array.Copy(_glyphs, v.GlyphStart, _glyphsSpare, top, v.GlyphCount);
+            v.GlyphStart = top;
+            top += v.GlyphCount;
+        }
+        (_glyphs, _glyphsSpare) = (_glyphsSpare, _glyphs);
+        if (_glyphsSpare.Length != _glyphs.Length)
+        {
+            _glyphsSpare = new GlyphRef[_glyphs.Length];
+            CapacityGrowths++;
+        }
+        _glyphTop = top;
+    }
+
+    // Scrolling ---------------------------------------------------------------------------------
+
+    private static double MaxScroll(ref Visual v, int axis) =>
+        Math.Max(0, (axis == 0 ? v.ScrollExtent.X : v.ScrollExtent.Y) - v.Tracks[axis == 0 ? W : H].Target);
+
+    /// <summary>
+    /// Scroll chaining: the container under the pointer takes as much of the delta as it can without
+    /// overscrolling, then the remainder moves to the next scrolling ancestor, and so on. Whatever is left
+    /// at the ends of every container rubber-bands the innermost one. A container that is mid-bounce
+    /// keeps the gesture.
+    /// </summary>
+    private void ScrollChain(int index, float dx, float dy, double time)
+    {
+        if (!_visuals[index].Scrollable) return;
+        double rx = dx, ry = dy;
+        for (int i = index; i >= 0 && (rx != 0 || ry != 0); i = ScrollParent(i))
+        {
+            ref Visual v = ref _visuals[i];
+            if (v.Overscrolled) break;
+            bool moved = Consume(ref v, 0, ref rx, time);
+            moved |= Consume(ref v, 1, ref ry, time);
+            if (moved)
+            {
+                v.Live = true;
+                v.LastScrollInput = time;
+            }
+        }
+        if (rx != 0 || ry != 0) ScrollBy(ref _visuals[index], (float)rx, (float)ry, time);
+    }
+
+    /// <summary>Nearest scrollable ancestor (through the clip chain), or -1.</summary>
+    private int ScrollParent(int index)
+    {
+        int id = _visuals[index].ClipId;
+        while (id != 0 && _indexById.TryGetValue(id, out int p))
+        {
+            if (_visuals[p].Scrollable) return p;
+            id = _visuals[p].ClipId;
+        }
+        return -1;
+    }
+
+    /// <summary>Moves one axis within [0, max]; subtracts what was used from <paramref name="delta"/>.</summary>
+    private bool Consume(ref Visual v, int axis, ref double delta, double time)
+    {
+        if (delta == 0) return false;
+        ref SpringTrack track = ref v.Tracks[SX + axis];
+        double max = MaxScroll(ref v, axis), t = track.Target;
+        if (t < 0 || t > max) return false;
+        double next = Math.Clamp(t + delta, 0, max);
+        if (next == t) return false;
+        track.AnimateTo(next, ScrollSpring, time);
+        if (track.IsActive) _activeTracks++;
+        delta -= next - t;
+        if (Math.Abs(delta) < 1e-3) delta = 0;
+        return true;
+    }
+
+    private void ScrollBy(ref Visual v, float dx, float dy, double time)
+    {
+        if (!v.Scrollable) return;
+        bool any = false;
+        for (int axis = 0; axis < 2; axis++)
+        {
+            double d = axis == 0 ? dx : dy;
+            if (d == 0) continue;
+            ref SpringTrack track = ref v.Tracks[SX + axis];
+            double max = MaxScroll(ref v, axis);
+            if (max <= 0 && track.Target == 0) continue; // nothing to scroll on this axis
+            double t = track.Target, next = t + d;
+            // Only the part of the movement beyond an edge is resisted.
+            if (next > max) { double from = Math.Max(t, max); next = from + (next - from) * OverscrollResistance; }
+            else if (next < 0) { double from = Math.Min(t, 0); next = from + (next - from) * OverscrollResistance; }
+            next = Math.Clamp(next, -MaxOverscroll, max + MaxOverscroll);
+            track.AnimateTo(next, ScrollSpring, time);
+            if (track.IsActive) _activeTracks++;
+            if (next < 0 || next > max) v.Overscrolled = true;
+            any = true;
+        }
+        if (any) v.LastScrollInput = time;
+    }
+
+    private void Reveal(ref Visual v, Vector4 r, double time)
+    {
+        if (!v.Scrollable) return;
+        for (int axis = 0; axis < 2; axis++)
+        {
+            ref SpringTrack track = ref v.Tracks[SX + axis];
+            double view = v.Tracks[axis == 0 ? W : H].Target;
+            double start = axis == 0 ? r.X : r.Y, end = start + (axis == 0 ? r.Z : r.W);
+            double t = track.Target;
+            if (start < t) t = start;
+            else if (end > t + view) t = end - view;
+            t = Math.Clamp(t, 0, MaxScroll(ref v, axis));
+            if (t == track.Target) continue;
+            track.AnimateTo(t, ScrollSpring, time);
+            if (track.IsActive) _activeTracks++;
+        }
+    }
+
+    private void ScrollTo(ref Visual v, Vector4 value, double time)
+    {
+        if (!v.Scrollable) return;
+        var mode = (ScrollToMode)(int)value.Z;
+        v.ScrollbarDragging = value.W != 0;
+        for (int axis = 0; axis < 2; axis++)
+        {
+            double d = axis == 0 ? value.X : value.Y;
+            if (double.IsNaN(d)) continue;
+            ref SpringTrack track = ref v.Tracks[SX + axis];
+            double max = MaxScroll(ref v, axis);
+            double target = Math.Clamp(mode == ScrollToMode.AnimateBy ? Math.Clamp(track.Target, 0, max) + d : d, 0, max);
+            v.Overscrolled = false;
+            if (mode == ScrollToMode.Snap)
+            {
+                track.Snap(target);
+                continue;
+            }
+            if (target == track.Target) continue;
+            track.AnimateTo(target, ScrollSpring, time);
+            if (track.IsActive) _activeTracks++;
+        }
+    }
+
+    private void ClampScroll(ref Visual v, double time, in SpringSpec spring)
+    {
+        for (int axis = 0; axis < 2; axis++)
+        {
+            ref SpringTrack track = ref v.Tracks[SX + axis];
+            double clamped = Math.Clamp(track.Target, 0, MaxScroll(ref v, axis));
+            if (clamped == track.Target) continue;
+            track.AnimateTo(clamped, spring, time);
+            if (track.IsActive) _activeTracks++;
+        }
+    }
+
+    private void SnapScrollIntoRange(ref Visual v)
+    {
+        for (int axis = 0; axis < 2; axis++)
+        {
+            ref SpringTrack track = ref v.Tracks[SX + axis];
+            double clamped = Math.Clamp(track.Target, 0, MaxScroll(ref v, axis));
+            if (clamped != track.Target) track.Snap(clamped);
+        }
+    }
+
+    /// <summary>Scroll offset (presented) of a scroll container.</summary>
+    public Vector2 GetScrollOffset(int id, double time)
+    {
+        if (!_indexById.TryGetValue(id, out int i)) return default;
+        ref Channels t = ref _visuals[i].Tracks;
+        return new Vector2((float)t[SX].Value(time), (float)t[SY].Value(time));
+    }
+
+    // Placement (clip + scroll context) ---------------------------------------------------------
+
+    private void ResolveClips()
+    {
+        if (!_clipsDirty) return;
+        _clipsDirty = false;
+        for (int i = 0; i < _count; i++)
+        {
+            ref Visual v = ref _visuals[i];
+            // An ancestor must paint first (pre-order); anything else is treated as unclipped.
+            v.ClipIndex = v.ClipId != 0 && _indexById.TryGetValue(v.ClipId, out int c) && c < i ? c : -1;
+        }
+    }
+
+    private void ComputeFrame(double time)
+    {
+        EnsureOrder();
+        ResolveClips();
+        if (_frameTime == time && !NeedsRedraw) return;
+        if (_frame.Length < _count)
+        {
+            _frame = new Frame[_visuals.Length];
+            CapacityGrowths++;
+        }
+        bool scrollMoved = false;
+        for (int i = 0; i < _count; i++)
+        {
+            ref Visual v = ref _visuals[i];
+            if (v.Live || v.Resample)
+            {
+                ref Channels t = ref v.Tracks;
+                v.Base = new Vector4((float)t[X].Value(time), (float)t[Y].Value(time), (float)t[W].Value(time), (float)t[H].Value(time));
+                v.BaseOpacity = Math.Clamp((float)t[Opacity].Value(time), 0, 1);
+                if (v.Scrollable)
+                {
+                    double sx = t[SX].Value(time), sy = t[SY].Value(time);
+                    if (sx != v.BaseScrollX || sy != v.BaseScrollY) scrollMoved = true;
+                    v.BaseScrollX = sx;
+                    v.BaseScrollY = sy;
+                    v.BaseScroll = new Vector2((float)sx, (float)sy);
+                }
+                v.Resample = false;
+            }
+            double ox = 0, oy = 0;
+            RectF clip = RectF.Infinite;
+            if (v.ClipIndex >= 0)
+            {
+                ref Frame parent = ref _frame[v.ClipIndex];
+                ox = parent.ChildOffsetX;
+                oy = parent.ChildOffsetY;
+                clip = v.Unclipped ? RectF.Infinite : parent.ChildClip;
+            }
+            ref Frame f = ref _frame[i];
+            f.Rect = new RectF((float)(v.Base.X + ox), (float)(v.Base.Y + oy), v.Base.Z, v.Base.W);
+            f.Clip = clip;
+            f.Visible = f.Rect.Intersects(clip);
+            f.ChildOffsetX = ox - v.BaseScrollX;
+            f.ChildOffsetY = oy - v.BaseScrollY;
+            f.ChildClip = clip.Intersect(f.Rect);
+        }
+        _frameTime = time;
+        if (scrollMoved) ScrollVersion++;
+    }
+
+    /// <summary>Presented rect (after ancestors' scroll offsets) and the clip applied to it.</summary>
+    public bool TryGetPresented(int id, double time, out RectF rect, out RectF clip)
+    {
+        ComputeFrame(time);
+        if (!_indexById.TryGetValue(id, out int i)) { rect = clip = default; return false; }
+        rect = _frame[i].Rect;
+        clip = _frame[i].Clip;
+        return true;
+    }
+
+    /// <summary>Diagnostics only (allocates): lists still-moving channels as "id.channel=value→target".</summary>
+    public string DescribeActive(double time)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < _count; i++)
+            for (int c = 0; c < ChannelCount; c++)
+            {
+                ref SpringTrack t = ref _visuals[i].Tracks[c];
+                if (!t.IsActive) continue;
+                t.Sample(time, out double x, out double v);
+                sb.Append($"{_visuals[i].Id}.{c}={x:G6}→{t.Target:G6} (v {v:G3}, rest {t.RestDelta}) ");
+            }
+        return sb.ToString();
+    }
+
+    /// <summary>Samples every visual at <paramref name="time"/> into <paramref name="scene"/>.</summary>
+    public void BuildScene(global::GpuCs.Scene.Scene scene, double time)
+    {
+        ComputeFrame(time);
+        int resets = _glyphCache?.Resets ?? 0;
+        BuildSceneOnce(scene, time);
+        // The atlas was full and got cleared mid-frame: earlier glyphs point at stale texels. Redo once.
+        if (_glyphCache != null && _glyphCache.Resets != resets) BuildSceneOnce(scene, time);
+        NeedsRedraw = false;
+    }
+
+    private void BuildSceneOnce(global::GpuCs.Scene.Scene scene, double time)
+    {
+        scene.Clear();
+        int glyphs = 0, culled = 0;
+        float scale = Scale;
+        for (int i = 0; i < _count; i++)
+        {
+            ref Frame f = ref _frame[i];
+            if (!f.Visible) { culled++; continue; }
+            ref Visual v = ref _visuals[i];
+            float opacity = v.BaseOpacity;
+            if (opacity <= 0) continue;
+            ref Channels t = ref v.Tracks;
+            float w = MathF.Max(0, f.Rect.Width), h = MathF.Max(0, f.Rect.Height);
+
+            // Invisible containers (no fill, no border) exist for layout and hit testing only.
+            bool hasFill = t[A].Value(time) > 0 || (t[BA].Value(time) > 0 && t[BorderW].Value(time) > 0);
+            if (hasFill && w > 0 && h > 0)
+            {
+                ref QuadPrimitive q = ref scene.AddQuad();
+                q.Bounds = new Vector4(f.Rect.X, f.Rect.Y, w, h);
+                float radius = Math.Clamp((float)t[Radius].Value(time), 0, MathF.Min(w, h) * 0.5f);
+                q.CornerRadii = new Vector4(radius);
+                q.Background = Straight(ref t, R, time);
+                q.BorderColor = Straight(ref t, BR, time);
+                q.BorderWidth = MathF.Max(0, (float)t[BorderW].Value(time));
+                q.Opacity = opacity;
+                q.Clip = ToVector(f.Clip);
+                q.Kind = QuadPrimitive.KindRect;
+            }
+
+            bool decorated = v.Id == _decoVisual && _decoCount > 0;
+            if (decorated) EmitDecorations(scene, ref f, opacity, underlines: false, time);
+            if (v.GlyphFill > 0 && _glyphCache != null)
+                glyphs += EmitGlyphs(scene, ref v, ref f, opacity, scale, time);
+            if (decorated) EmitDecorations(scene, ref f, opacity, underlines: true, time);
+            if (v.Id == _caretVisual) EmitCaret(scene, ref f, opacity, scale, time);
+        }
+        // Scrollbars go over all content. (Drawn last rather than after each container's subtree: a
+        // popup over a scroll container would sit under its bar; good enough until there are layers.)
+        for (int i = 0; i < _count; i++)
+        {
+            ref Visual v = ref _visuals[i];
+            if (v.ScrollbarSize <= 0 || !v.Scrollable || !_frame[i].Visible || v.BaseOpacity <= 0) continue;
+            ref Frame f = ref _frame[i];
+            for (int axis = 0; axis < 2; axis++)
+            {
+                if (!Scrollbars.Thumb(f.Rect, v.ScrollExtent, v.ScrollbarSize, axis, axis == 0 ? v.BaseScrollX : v.BaseScrollY, out RectF thumb)) continue;
+                ref QuadPrimitive q = ref scene.AddQuad();
+                q.Bounds = new Vector4(thumb.X, thumb.Y, thumb.Width, thumb.Height);
+                q.CornerRadii = new Vector4(v.ScrollbarSize * 0.5f);
+                q.Background = (v.ScrollbarDragging ? Scrollbars.ActiveColor : Scrollbars.Color).ToVector4();
+                q.BorderColor = default;
+                q.BorderWidth = 0;
+                q.Opacity = v.BaseOpacity;
+                q.Clip = ToVector(f.Clip);
+                q.Kind = QuadPrimitive.KindRect;
+            }
+        }
+        LastGlyphCount = glyphs;
+        LastCulledCount = culled;
+    }
+
+    private int EmitGlyphs(global::GpuCs.Scene.Scene scene, ref Visual v, ref Frame f, float opacity, float scale, double time)
+    {
+        ref Channels t = ref v.Tracks;
+        Vector4 color = Straight(ref t, TR, time);
+        if (color.W <= 0) return 0;
+        GlyphCache cache = _glyphCache!;
+        var font = new FontId(v.Font);
+        float pixelSize = v.FontSize * scale;
+        Vector4 clip = ToVector(v.ClipText ? f.ChildClip : f.Clip);
+        float inv = 1 / scale;
+        int emitted = 0;
+        ReadOnlySpan<GlyphRef> run = _glyphs.AsSpan(v.GlyphStart, v.GlyphFill);
+        foreach (ref readonly GlyphRef g in run)
+        {
+            // Pen position in physical px: integer pixel + subpixel bin horizontally, whole-pixel baseline.
+            float px = (f.Rect.X + g.X) * scale;
+            float baseline = MathF.Round((f.Rect.Y + g.Y) * scale);
+            float ix = MathF.Floor(px);
+            int bin = Math.Min(GlyphCache.SubpixelBins - 1, (int)((px - ix) * GlyphCache.SubpixelBins));
+            GlyphEntry e = cache.Get(font, g.Glyph, pixelSize, bin);
+            if (e.Width == 0) continue;
+            ref QuadPrimitive q = ref scene.AddQuad();
+            q.Bounds = new Vector4((ix + e.Left) * inv, (baseline - e.Top) * inv, e.Width * inv, e.Height * inv);
+            q.CornerRadii = new Vector4(e.X, e.Y, e.Width, e.Height);
+            q.Background = color;
+            q.Opacity = opacity;
+            q.Clip = clip;
+            q.Kind = QuadPrimitive.KindGlyph;
+            emitted++;
+        }
+        return emitted;
+    }
+
+    // A colour track group (r, g, b, a premultiplied) as straight RGBA, clamped.
+    private static Vector4 Straight(ref Channels t, int first, double time)
+    {
+        float a = Math.Clamp((float)t[first + 3].Value(time), 0, 1);
+        if (a <= 0) return default;
+        float inv = 1 / a;
+        return Clamp01(new Vector4((float)t[first].Value(time) * inv, (float)t[first + 1].Value(time) * inv, (float)t[first + 2].Value(time) * inv, a));
+    }
+
+    private void EmitDecorations(global::GpuCs.Scene.Scene scene, ref Frame f, float opacity, bool underlines, double time)
+    {
+        int vi = _indexById[_decoVisual];
+        ref Channels t = ref _visuals[vi].Tracks;
+        Vector4 color = underlines
+            ? Straight(ref t, TR, time)
+            : SelectionColor.ToVector4();
+        Vector4 clip = ToVector(f.ChildClip);
+        for (int i = 0; i < _decoCount; i++)
+        {
+            if (_decoUnderline[i] != underlines) continue;
+            Vector4 r = _decoRects[i];
+            ref QuadPrimitive q = ref scene.AddQuad();
+            q.Bounds = new Vector4(f.Rect.X + r.X, f.Rect.Y + r.Y, r.Z, r.W);
+            q.Background = color;
+            q.Opacity = opacity;
+            q.Clip = clip;
+            q.Kind = QuadPrimitive.KindRect;
+        }
+    }
+
+    private long BlinkPhase(double time)
+    {
+        double age = time - _caretEpoch;
+        return age >= CaretBlinkTimeout ? long.MaxValue : (long)Math.Floor(Math.Max(0, age) / CaretBlinkHalfPeriod);
+    }
+
+    private void EmitCaret(global::GpuCs.Scene.Scene scene, ref Frame f, float opacity, float scale, double time)
+    {
+        long phase = BlinkPhase(time);
+        _drawnBlinkPhase = phase;
+        if (phase != long.MaxValue && (phase & 1) != 0) return; // the "off" half
+        int vi = _indexById[_caretVisual];
+        ref Channels t = ref _visuals[vi].Tracks;
+        float width = MathF.Max(1, MathF.Round(scale)) / scale; // one device pixel per logical px, never thinner than one
+        float x = MathF.Round((f.Rect.X + _caret.X) * scale) / scale;
+        float y = MathF.Round((f.Rect.Y + _caret.Y) * scale) / scale;
+        ref QuadPrimitive q = ref scene.AddQuad();
+        q.Bounds = new Vector4(x, y, width, MathF.Round(_caret.Z * scale) / scale);
+        // The text colour, opaque: an empty field's dimmed placeholder must not dim the caret.
+        q.Background = Straight(ref t, TR, time) with { W = 1 };
+        q.Opacity = opacity;
+        q.Clip = ToVector(f.ChildClip);
+        q.Kind = QuadPrimitive.KindRect;
+    }
+
+    /// <summary>
+    /// When the next timed redraw is due (a caret blink toggle), or +∞. The render loop sleeps until
+    /// then instead of forever; once the caret stops blinking there is no deadline and idle is zero frames again.
+    /// </summary>
+    public double NextDeadline(double now)
+    {
+        if (_caretVisual == 0 || now - _caretEpoch >= CaretBlinkTimeout) return double.PositiveInfinity;
+        long phase = BlinkPhase(now);
+        return _caretEpoch + (phase + 1) * CaretBlinkHalfPeriod;
+    }
+
+    /// <summary>Marks a redraw if a timed change (caret blink) happened since the last frame drew the caret.</summary>
+    public void CheckTimers(double now)
+    {
+        if (_caretVisual != 0 && _drawnBlinkPhase != BlinkPhase(now)) NeedsRedraw = true;
+    }
+
+    /// <summary>The caret's visual and rect relative to it (tests, IME placement); false if hidden.</summary>
+    public bool TryGetCaret(out int visualId, out Vector3 caret)
+    {
+        visualId = _caretVisual;
+        caret = _caret;
+        return _caretVisual != 0;
+    }
+
+    /// <summary>Visual whose decorations are shown, and how many (tests).</summary>
+    public int DecorationCount(int visualId) => _decoVisual == visualId ? _decoCount : 0;
+
+    private static Vector4 ToVector(RectF r) => new(r.X, r.Y, r.Width, r.Height);
+
+    /// <summary>Writes presented bounds and clips (for hit testing on the app side) at <paramref name="time"/>.</summary>
+    public void WriteSnapshot(PresentationSnapshot snapshot, double time)
+    {
+        ComputeFrame(time);
+        Span<PresentationSnapshot.Entry> entries = snapshot.BeginWrite(_count);
+        int n = 0;
+        for (int i = 0; i < _count; i++)
+        {
+            ref Frame f = ref _frame[i];
+            // Clipped-out visuals can't be hit; leaving them out keeps the app-side scan short.
+            if (_visuals[i].Scrollable) snapshot.AddScroll(_visuals[i].Id, _visuals[i].BaseScroll);
+            if (!f.Visible) continue;
+            entries[n++] = new PresentationSnapshot.Entry(_visuals[i].Id, f.Rect, _visuals[i].BaseOpacity, f.Clip);
+        }
+        snapshot.EndWrite(n);
+    }
+
+    /// <summary>Test/diagnostic access to a presented value.</summary>
+    public bool TryGetBounds(int id, double time, out RectF bounds)
+    {
+        if (!_indexById.TryGetValue(id, out int index))
+        {
+            bounds = default;
+            return false;
+        }
+        ref Channels t = ref _visuals[index].Tracks;
+        bounds = new RectF((float)t[X].Value(time), (float)t[Y].Value(time), (float)t[W].Value(time), (float)t[H].Value(time));
+        return true;
+    }
+
+    private static Vector4 Clamp01(Vector4 v) => Vector4.Clamp(v, Vector4.Zero, Vector4.One);
+}

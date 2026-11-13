@@ -1,0 +1,600 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using GpuCs.Motion;
+using GpuCs.Text;
+
+namespace GpuCs.UI;
+
+/// <summary>
+/// Short-lived description of one element, written into <see cref="Ui{TMsg}"/>'s reusable arena
+/// during a render pass. Never retained: the <see cref="ElementTree{TMsg}"/> copies what it needs.
+/// </summary>
+internal struct ElementDesc<TMsg> where TMsg : unmanaged
+{
+    public long Key;
+    public bool HasKey;
+    public int FirstChild;
+    public int LastChild;
+    public int NextSibling;
+    public LayoutStyle Layout;
+    public PaintStyle Paint;
+    public SpringSpec Spring;
+    public bool Animated;
+    public bool HasClick;
+    public TMsg Click;
+    public bool HasText;
+    public int TextStart;
+    public int TextLength;
+    public TextStyle Text;
+    public int Position;            // index among siblings (identity of unkeyed elements)
+    public int ChildCount;
+    public long Path;               // identity path (set when the element is opened)
+    public bool Virtual;
+    public int VirtualCount;
+    public float RowHeight;
+    public int VirtualFirst;
+    public int VirtualEnd;
+    public TextEditor? Editor;      // a TextField: the app's editor (text, caret, selection, composition)
+    public bool ShowsPlaceholder;   // a TextField whose text is empty, showing its placeholder
+    public bool Overlay;            // a Popup: laid out against its anchor, painted above everything, unclipped
+    public PopupPlacement Placement;
+    public bool MatchAnchorWidth;
+    public int AnchorVisual;        // explicit anchor (visual id); 0 = the parent
+    public bool HasDismiss;
+    public TMsg Dismiss;
+    public string? Tooltip;
+    public SliderState? Slider;     // a Slider: the app's value; Click holds its change message
+}
+
+/// <summary>Where a <see cref="Ui{TMsg}.Popup"/> opens relative to its anchor. It flips to the other side when it doesn't fit.</summary>
+public enum PopupPlacement : byte { Below, Above, Right, Left }
+
+/// <summary>Rows of a virtualised list to describe in this pass: indices [First, End).</summary>
+public readonly record struct VirtualWindow(int First, int End);
+
+/// <summary>Identity paths shared by the builder and the tree: (parent path, sibling key) mixed into 64 bits.</summary>
+internal static class ElementPath
+{
+    public const long Root = 0x5A17_C0DE_0000_0001;
+
+    public static long Mix(long parent, long key)
+    {
+        ulong h = (ulong)parent ^ ((ulong)key + 0x9E3779B97F4A7C15UL + ((ulong)parent << 6) + ((ulong)parent >> 2));
+        h ^= h >> 31;
+        h *= 0xBF58476D1CE4E5B9UL;
+        h ^= h >> 27;
+        return (long)h;
+    }
+}
+
+/// <summary>Supplies the realised row window of each virtualised list (the element tree, between passes).</summary>
+internal interface IVirtualWindows
+{
+    VirtualWindow WindowFor(long path, int count, float stride, float viewportGuess);
+}
+
+/// <summary>
+/// Immediate-mode builder for a UI description. Each render pass rewrites the arena from scratch;
+/// building allocates nothing once the arena has grown to the tree's size.
+/// </summary>
+/// <example>
+/// <code>
+/// using (ui.Row().Gap(8).Padding(12).Begin())
+/// {
+///     ui.Box().Size(24, 24).Fill(accent).Radius(6);
+///     ui.Box().Grow().Height(24).Fill(track).OnClick(Msg.Toggle);
+/// }
+/// </code>
+/// </example>
+public sealed class Ui<TMsg> where TMsg : unmanaged
+{
+    internal ElementDesc<TMsg>[] Items = new ElementDesc<TMsg>[256];
+    internal int Count;
+    private int[] _stack = new int[32];
+    private int _depth;
+    internal IVirtualWindows? Windows;
+    internal char[] Chars = new char[1024];
+    internal int CharCount;
+
+    /// <summary>Colour of text elements that don't set <c>TextColor</c>.</summary>
+    public static ColorF DefaultTextColor { get; set; } = new(0.93f, 0.93f, 0.95f);
+
+    /// <summary>Font size (logical px) of text elements that don't set <c>FontSize</c>.</summary>
+    public static float DefaultFontSize { get; set; } = 14;
+
+    /// <summary>Viewport size in logical pixels for this pass.</summary>
+    public float Width { get; private set; }
+    public float Height { get; private set; }
+
+    /// <summary>Starts a new description pass (custom hosts; <c>UiApp</c> does this for you). The root is sized to the viewport.</summary>
+    public void Reset(float width, float height)
+    {
+        Width = width;
+        Height = height;
+        Count = 0;
+        CharCount = 0;
+        _depth = 0;
+        int root = Add();
+        ref ElementDesc<TMsg> r = ref Items[root];
+        r.Layout.Width = Length.Px(width);
+        r.Layout.Height = Length.Px(height);
+        r.Path = ElementPath.Root;
+        _stack[_depth++] = root;
+    }
+
+    internal void Finish()
+    {
+        if (_depth != 1)
+            throw new InvalidOperationException($"Unbalanced Begin()/Dispose(): {_depth - 1} element(s) left open.");
+    }
+
+    /// <summary>The root element (fills the window). Style it like any other element.</summary>
+    public Element<TMsg> Root => new(this, 0);
+
+    /// <summary>Adds a child to the currently open element. Defaults: column, auto size, stretch, transparent.</summary>
+    public Element<TMsg> Box() => new(this, AddChild());
+
+    public Element<TMsg> Row() => Box().Direction(Axis.Row);
+    public Element<TMsg> Column() => Box().Direction(Axis.Column);
+
+    /// <summary>A flexible, invisible gap that takes remaining space along the parent's main axis.</summary>
+    public Element<TMsg> Spacer(float weight = 1) => Box().Grow(weight);
+
+    /// <summary>A text element. Its characters are copied into the pass's arena (no allocation once warm).</summary>
+    public Element<TMsg> Text(string text) => Text(text.AsSpan());
+
+    public Element<TMsg> Text(ReadOnlySpan<char> text)
+    {
+        int start = CharCount;
+        AppendChars(text);
+        return NewText(start);
+    }
+
+    /// <summary>Background, border and placeholder text colour of <see cref="TextField"/>s (override per field with Fill/Border).</summary>
+    public static ColorF FieldFill { get; set; } = new(0.11f, 0.11f, 0.14f);
+    public static ColorF FieldBorder { get; set; } = new(0.28f, 0.28f, 0.34f);
+
+    /// <summary>
+    /// An editable text field showing <paramref name="editor"/> (app state: the same instance every
+    /// render). Clicking focuses it; while focused it takes typing, IME composition, caret and
+    /// selection keys, clipboard and undo. Caret moves and selection need no re-render; text changes
+    /// re-render, re-shaping only this field. Single-line unless <see cref="TextEditor.Multiline"/>,
+    /// which also wraps. Give it a width (or <c>Grow</c>): an auto-width field sizes to its text.
+    /// </summary>
+    public Element<TMsg> TextField(TextEditor editor, string? placeholder = null)
+    {
+        int start = CharCount;
+        ReadOnlySpan<char> text = editor.Text, preedit = editor.Preedit;
+        bool showPlaceholder = text.IsEmpty && preedit.IsEmpty && !string.IsNullOrEmpty(placeholder);
+        if (showPlaceholder) AppendChars(placeholder);
+        else if (preedit.IsEmpty) AppendChars(text);
+        else
+        {
+            // The composition is shown inline at the caret until the IME commits it.
+            AppendChars(text[..editor.Caret]);
+            AppendChars(preedit);
+            AppendChars(text[editor.Caret..]);
+        }
+        Element<TMsg> e = NewText(start);
+        ref ElementDesc<TMsg> d = ref Items[e.Index];
+        d.Editor = editor;
+        d.ShowsPlaceholder = showPlaceholder;
+        d.Text.Wrap = editor.Multiline;
+        d.Layout.Padding = Edges.Symmetric(8, 6);
+        d.Paint.Fill = FieldFill;
+        d.Paint.BorderWidth = 1;
+        d.Paint.BorderColor = FieldBorder;
+        d.Paint.Radius = 6;
+        return e;
+    }
+
+    // Controls -----------------------------------------------------------------------------------
+
+    /// <summary>Accent colour of checked boxes, switches that are on and slider fills.</summary>
+    public static ColorF AccentColor { get; set; } = new(0.30f, 0.55f, 1f);
+    /// <summary>Unfilled part of slider tracks and switches that are off.</summary>
+    public static ColorF TrackColor { get; set; } = new(0.26f, 0.27f, 0.32f);
+    /// <summary>Knobs and check marks.</summary>
+    public static ColorF KnobColor { get; set; } = new(0.96f, 0.96f, 0.98f);
+    /// <summary>Background and border of popups.</summary>
+    public static ColorF PopupFill { get; set; } = new(0.13f, 0.135f, 0.165f);
+    public static ColorF PopupBorder { get; set; } = new(0.30f, 0.31f, 0.37f);
+    /// <summary>Background and text colour of tooltips.</summary>
+    public static ColorF TooltipFill { get; set; } = new(0.06f, 0.06f, 0.075f, 0.96f);
+    public static ColorF TooltipTextColor { get; set; } = new(0.90f, 0.90f, 0.93f);
+    /// <summary>Hover tint of checkbox and switch rows.</summary>
+    public static ColorF ControlHoverFill { get; set; } = new(1, 1, 1, 0.05f);
+
+    /// <summary>Diameter of a slider's knob (logical px).</summary>
+    public const float SliderKnob = 16;
+
+    private static readonly SpringSpec ControlSpring = new(0.18, 0);
+
+    /// <summary>
+    /// A checkbox with an optional label. Clicking it, or Space/Enter while focused, delivers
+    /// <paramref name="toggle"/>; the app flips its state and the box animates to the new look.
+    /// </summary>
+    public Element<TMsg> Checkbox(bool isChecked, TMsg toggle, ReadOnlySpan<char> label = default)
+    {
+        Element<TMsg> row = Row().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(6)
+            .HoverFill(ControlHoverFill).OnClick(toggle);
+        using (row.Begin())
+        {
+            // Checked: a light square inside a thick accent border; unchecked: an empty field-coloured box.
+            Box().Size(18, 18).Radius(5).Animate(ControlSpring)
+                .Fill(isChecked ? KnobColor : FieldFill)
+                .Border(isChecked ? 5 : 1.5f, isChecked ? AccentColor : FieldBorder);
+            if (!label.IsEmpty) Text(label);
+        }
+        return row;
+    }
+
+    /// <summary>An on/off switch with an optional label; the knob slides when <paramref name="on"/> changes.</summary>
+    public Element<TMsg> Switch(bool on, TMsg toggle, ReadOnlySpan<char> label = default)
+    {
+        Element<TMsg> row = Row().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(6)
+            .HoverFill(ControlHoverFill).OnClick(toggle);
+        using (row.Begin())
+        {
+            using (Box().Size(36, 20).Radius(10).Fill(on ? AccentColor : TrackColor).Animate(ControlSpring).Begin())
+                Box().Absolute(on ? 18 : 2, 2).Size(16, 16).Radius(8).Fill(KnobColor).Animate(ControlSpring);
+            if (!label.IsEmpty) Text(label);
+        }
+        return row;
+    }
+
+    /// <summary>
+    /// A horizontal slider over <paramref name="state"/> (app state: the same instance every render).
+    /// Dragging, clicking the track, or the arrow, Page and Home/End keys while focused set
+    /// <see cref="SliderState.Value"/> and deliver <paramref name="changed"/>, at most once per presented frame.
+    /// Give it a width (or <c>Grow</c>).
+    /// </summary>
+    public Element<TMsg> Slider(SliderState state, TMsg changed)
+    {
+        float f = state.Fraction;
+        Element<TMsg> row = Row().Height(SliderKnob + 4).MinWidth(SliderKnob * 4).AlignItems(Align.Center).Radius(10);
+        ref ElementDesc<TMsg> d = ref Items[row.Index];
+        d.Slider = state;
+        d.Click = changed;
+        using (row.Begin())
+        {
+            Box().Grow(f).Height(4).Radius(2).Fill(AccentColor);
+            Box().Size(SliderKnob, SliderKnob).Radius(SliderKnob / 2).Fill(KnobColor);
+            Box().Grow(1 - f).Height(4).Radius(2).Fill(TrackColor);
+        }
+        return row;
+    }
+
+    /// <summary>
+    /// A popup anchored to the element it is described in (its parent): painted above everything,
+    /// not clipped by scroll containers, opened beside the anchor on <paramref name="placement"/>'s
+    /// side and flipped or shifted to stay in the window. Above/below popups are at least as wide as
+    /// the anchor. Describe it only while it is open; add <c>OnDismiss</c> to have a press outside it,
+    /// or Escape, close it.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// using (ui.Box().Padding(8).OnClick(Msg.Open).Begin())
+    /// {
+    ///     ui.Text(choices[selected]);
+    ///     if (open)
+    ///         using (ui.Popup().OnDismiss(Msg.Close).Begin())
+    ///             for (int i = 0; i &lt; choices.Length; i++) ui.Text(choices[i]).Key(i).OnClick(new Msg(i));
+    /// }
+    /// </code>
+    /// </example>
+    public Element<TMsg> Popup(PopupPlacement placement = PopupPlacement.Below)
+    {
+        Element<TMsg> e = Box();
+        ref ElementDesc<TMsg> d = ref Items[e.Index];
+        d.Overlay = true;
+        d.Placement = placement;
+        d.MatchAnchorWidth = placement is PopupPlacement.Below or PopupPlacement.Above;
+        d.Layout.Absolute = true;
+        d.Layout.Clip = true;
+        d.Layout.Padding = Edges.All(4);
+        d.Paint.Fill = PopupFill;
+        d.Paint.BorderWidth = 1;
+        d.Paint.BorderColor = PopupBorder;
+        d.Paint.Radius = 8;
+        return e;
+    }
+
+    /// <summary>
+    /// A tooltip bubble below the element with visual id <paramref name="anchorVisualId"/>. <c>UiApp</c>
+    /// adds it at the root after <c>Render</c> when a <c>Tooltip</c> is due; custom hosts can do the same.
+    /// </summary>
+    public void TooltipBubble(string text, int anchorVisualId)
+    {
+        Element<TMsg> e = Popup(PopupPlacement.Below).Key(TooltipKey).MaxWidth(320).Padding(8, 5).Radius(6)
+            .Fill(TooltipFill).Border(0, default);
+        ref ElementDesc<TMsg> d = ref Items[e.Index];
+        d.AnchorVisual = anchorVisualId;
+        d.MatchAnchorWidth = false;
+        using (e.Begin())
+            Text(text).FontSize(DefaultFontSize - 1).TextColor(TooltipTextColor).Wrap();
+    }
+
+    public const string TooltipKey = "gpu-cs.tooltip";
+
+    /// <summary>Formats an interpolated string straight into the arena: <c>ui.Text($"{count} items")</c> allocates nothing.</summary>
+    public Element<TMsg> Text([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text) => NewText(text.Start);
+
+    private Element<TMsg> NewText(int start)
+    {
+        var e = new Element<TMsg>(this, AddChild());
+        ref ElementDesc<TMsg> d = ref Items[e.Index];
+        d.HasText = true;
+        d.TextStart = start;
+        d.TextLength = CharCount - start;
+        d.Text.Size = DefaultFontSize;
+        d.Paint.TextColor = DefaultTextColor;
+        return e;
+    }
+
+    internal Span<char> FreeChars => Chars.AsSpan(CharCount);
+
+    internal void EnsureChars(int extra)
+    {
+        if (CharCount + extra <= Chars.Length) return;
+        int size = Chars.Length * 2;
+        while (size < CharCount + extra) size *= 2;
+        Array.Resize(ref Chars, size);
+    }
+
+    internal void GrowChars() => EnsureChars(Chars.Length);
+
+    internal void AppendChars(ReadOnlySpan<char> text)
+    {
+        EnsureChars(text.Length);
+        text.CopyTo(Chars.AsSpan(CharCount));
+        CharCount += text.Length;
+    }
+
+    private int AddChild()
+    {
+        int parent = _stack[_depth - 1];
+        int index = Add();
+        ref ElementDesc<TMsg> p = ref Items[parent];
+        if (p.LastChild < 0) p.FirstChild = index;
+        else Items[p.LastChild].NextSibling = index;
+        p.LastChild = index;
+        Items[index].Position = p.ChildCount++;
+        return index;
+    }
+
+    private int Add()
+    {
+        if (Count == Items.Length) Array.Resize(ref Items, Items.Length * 2);
+        int index = Count++;
+        ref ElementDesc<TMsg> d = ref Items[index];
+        d = default;
+        d.FirstChild = d.LastChild = d.NextSibling = -1;
+        d.Paint.Opacity = 1;
+        return index;
+    }
+
+    internal VirtualWindow Push(int index)
+    {
+        ref ElementDesc<TMsg> d = ref Items[index];
+        if (index != 0)
+            d.Path = ElementPath.Mix(Items[_stack[_depth - 1]].Path, d.HasKey ? d.Key : d.Position);
+        if (_depth == _stack.Length) Array.Resize(ref _stack, _stack.Length * 2);
+        _stack[_depth++] = index;
+        if (!d.Virtual) return default;
+        float stride = d.RowHeight + d.Layout.Gap;
+        VirtualWindow w = Windows?.WindowFor(d.Path, d.VirtualCount, stride, Height)
+            ?? new VirtualWindow(0, Math.Min(d.VirtualCount, (int)MathF.Ceiling(Height / stride) * 2));
+        d.VirtualFirst = w.First;
+        d.VirtualEnd = w.End;
+        return w;
+    }
+
+    internal void Pop()
+    {
+        if (_depth <= 1) throw new InvalidOperationException("Scope disposed more times than opened.");
+        _depth--;
+    }
+}
+
+/// <summary>Disposing closes the element opened by <see cref="Element{TMsg}.Begin"/>.</summary>
+public readonly struct ChildScope<TMsg> : IDisposable where TMsg : unmanaged
+{
+    private readonly Ui<TMsg> _ui;
+
+    internal ChildScope(Ui<TMsg> ui, VirtualWindow window)
+    {
+        _ui = ui;
+        First = window.First;
+        End = window.End;
+    }
+
+    /// <summary>For a <see cref="Element{TMsg}.Virtualize"/> list: the first row index to describe.</summary>
+    public int First { get; }
+
+    /// <summary>For a virtualised list: one past the last row index to describe.</summary>
+    public int End { get; }
+
+    public void Dispose() => _ui.Pop();
+}
+
+/// <summary>Fluent, allocation-free handle to an element being described in the current pass.</summary>
+public readonly struct Element<TMsg> where TMsg : unmanaged
+{
+    private readonly Ui<TMsg> _ui;
+    private readonly int _index;
+
+    internal Element(Ui<TMsg> ui, int index)
+    {
+        _ui = ui;
+        _index = index;
+    }
+
+    private ref ElementDesc<TMsg> D => ref _ui.Items[_index];
+    internal int Index => _index;
+
+    /// <summary>Opens this element so subsequent elements become its children, until the scope is disposed.</summary>
+    public ChildScope<TMsg> Begin() => new(_ui, _ui.Push(_index));
+
+    // Identity -------------------------------------------------------------------------------
+
+    /// <summary>Stable identity among siblings. Without a key, identity is the position among siblings.</summary>
+    public Element<TMsg> Key(int key) { D.Key = (1L << 62) | (uint)key; D.HasKey = true; return this; }
+
+    public Element<TMsg> Key(string key)
+    {
+        ulong h = 14695981039346656037UL; // FNV-1a 64
+        foreach (char c in key) { h ^= c; h *= 1099511628211UL; }
+        D.Key = (long)((2UL << 62) | (h & 0x3FFF_FFFF_FFFF_FFFFUL));
+        D.HasKey = true;
+        return this;
+    }
+
+    // Layout ---------------------------------------------------------------------------------
+
+    public Element<TMsg> Width(Length width) { D.Layout.Width = width; return this; }
+    public Element<TMsg> Height(Length height) { D.Layout.Height = height; return this; }
+    public Element<TMsg> Size(Length width, Length height) { D.Layout.Width = width; D.Layout.Height = height; return this; }
+    public Element<TMsg> MinWidth(float v) { D.Layout.MinWidth = v; return this; }
+    public Element<TMsg> MinHeight(float v) { D.Layout.MinHeight = v; return this; }
+    public Element<TMsg> MaxWidth(float v) { D.Layout.MaxWidth = v; return this; }
+    public Element<TMsg> MaxHeight(float v) { D.Layout.MaxHeight = v; return this; }
+    public Element<TMsg> FillWidth() { D.Layout.Width = Length.Fill(); return this; }
+    public Element<TMsg> FillHeight() { D.Layout.Height = Length.Fill(); return this; }
+    public Element<TMsg> Grow(float weight = 1) { D.Layout.Grow = weight; return this; }
+    public Element<TMsg> Padding(float all) { D.Layout.Padding = Edges.All(all); return this; }
+    public Element<TMsg> Padding(float horizontal, float vertical) { D.Layout.Padding = Edges.Symmetric(horizontal, vertical); return this; }
+    public Element<TMsg> Padding(Edges padding) { D.Layout.Padding = padding; return this; }
+    public Element<TMsg> Gap(float gap) { D.Layout.Gap = gap; return this; }
+    public Element<TMsg> Direction(Axis axis) { D.Layout.Direction = axis; return this; }
+    public Element<TMsg> AlignItems(Align align) { D.Layout.AlignItems = align; return this; }
+    public Element<TMsg> Justify(Justify justify) { D.Layout.Justify = justify; return this; }
+    public Element<TMsg> Center() { D.Layout.AlignItems = Align.Center; D.Layout.Justify = UI.Justify.Center; return this; }
+
+    /// <summary>Removes the element from flow and places it at (x, y) within the parent's padding box.</summary>
+    public Element<TMsg> Absolute(float x, float y) { D.Layout.Absolute = true; D.Layout.Offset = new Vector2(x, y); return this; }
+
+    // Paint ----------------------------------------------------------------------------------
+
+    public Element<TMsg> Fill(ColorF color) { D.Paint.Fill = color; return this; }
+    public Element<TMsg> Radius(float radius) { D.Paint.Radius = radius; return this; }
+    public Element<TMsg> Border(float width, ColorF color) { D.Paint.BorderWidth = width; D.Paint.BorderColor = color; return this; }
+    public Element<TMsg> Opacity(float opacity) { D.Paint.Opacity = opacity; return this; }
+    public Element<TMsg> HoverFill(ColorF color) { D.Paint.HoverFill = color; D.Paint.HasHoverFill = true; return this; }
+    public Element<TMsg> PressedFill(ColorF color) { D.Paint.PressedFill = color; D.Paint.HasPressedFill = true; return this; }
+
+    /// <summary>Clips descendants to this element's bounds.</summary>
+    public Element<TMsg> Clip() { D.Layout.Clip = true; return this; }
+
+    /// <summary>
+    /// Makes this a scroll container. Wheel/trackpad scrolling runs on the render thread (the app is
+    /// not called per scroll frame); content along the scroll axes doesn't size the element, so give
+    /// it a fixed size or let it grow.
+    /// </summary>
+    public Element<TMsg> Scroll(ScrollMode mode = ScrollMode.Vertical) { D.Layout.Scroll = mode; D.Layout.Clip = mode != ScrollMode.None || D.Layout.Clip; return this; }
+
+    /// <summary>
+    /// Shows overlay scrollbars on the axes whose content overflows. The compositor draws the thumb
+    /// from the presented offset every frame; dragging it, or clicking the track to page, needs no re-render.
+    /// </summary>
+    public Element<TMsg> Scrollbars(float thickness = 6) { D.Layout.Scrollbar = MathF.Max(0, thickness); return this; }
+
+    /// <summary>
+    /// Makes this a vertically scrolling list of <paramref name="count"/> rows, each
+    /// <paramref name="rowHeight"/> tall (plus <c>Gap</c>). Only rows near the visible range are
+    /// described: open it with <c>Begin()</c> and describe rows <c>scope.First</c> to <c>scope.End - 1</c>,
+    /// in order, keyed by index. Scrolling stays on the render thread; the app re-renders only when the
+    /// realised window moves by a page.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// using (var rows = ui.Column().Grow().Virtualize(items.Length, 40).Begin())
+    ///     for (int i = rows.First; i &lt; rows.End; i++)
+    ///         ui.Text(items[i]).Key(i);
+    /// </code>
+    /// </example>
+    public Element<TMsg> Virtualize(int count, float rowHeight)
+    {
+        ref ElementDesc<TMsg> d = ref D;
+        d.Virtual = true;
+        d.VirtualCount = Math.Max(0, count);
+        d.RowHeight = MathF.Max(1, rowHeight);
+        d.Layout.Scroll = ScrollMode.Vertical;
+        d.Layout.Clip = true;
+        d.Layout.Direction = Axis.Column;
+        return this;
+    }
+
+    // Text -----------------------------------------------------------------------------------
+
+    public Element<TMsg> FontSize(float size) { D.Text.Size = size; return this; }
+    public Element<TMsg> Font(FontId font) { D.Text.Font = font; return this; }
+    public Element<TMsg> Bold() { D.Text.Font = FontId.Bold; return this; }
+    public Element<TMsg> TextColor(ColorF color) { D.Paint.TextColor = color; return this; }
+    public Element<TMsg> TextAlign(TextAlign align) { D.Text.Align = align; return this; }
+    /// <summary>Wraps at spaces to the element's fixed width or max width.</summary>
+    public Element<TMsg> Wrap(bool wrap = true) { D.Text.Wrap = wrap; return this; }
+    /// <summary>Truncates lines that don't fit the arranged width with "…".</summary>
+    public Element<TMsg> Ellipsis(bool ellipsis = true) { D.Text.Ellipsis = ellipsis; return this; }
+    /// <summary>Line height as a multiple of the font size (0 = the font's own).</summary>
+    public Element<TMsg> LineHeight(float multiple) { D.Text.LineHeight = multiple; return this; }
+
+    // Behaviour ------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Changes to this element's bounds and paint (from re-render or re-layout) spring to their new
+    /// values on the render thread instead of snapping.
+    /// </summary>
+    public Element<TMsg> Animate(in SpringSpec spring) { D.Spring = spring; D.Animated = true; return this; }
+
+    /// <summary>Message delivered to the app's Update when this element is clicked (pressed and released over it).</summary>
+    public Element<TMsg> OnClick(TMsg message) { D.Click = message; D.HasClick = true; return this; }
+
+    /// <summary>For a <see cref="Ui{TMsg}.Popup"/>: message delivered when the user presses outside it or presses Escape.</summary>
+    public Element<TMsg> OnDismiss(TMsg message) { D.Dismiss = message; D.HasDismiss = true; return this; }
+
+    /// <summary>Text shown in a bubble below this element after the pointer rests on it for <c>UiApp.TooltipDelay</c>.</summary>
+    public Element<TMsg> Tooltip(string text) { D.Tooltip = text; return this; }
+}
+
+/// <summary>Formats <c>ui.Text($"...")</c> directly into the <see cref="Ui{TMsg}"/> character arena.</summary>
+[InterpolatedStringHandler]
+public ref struct UiTextHandler<TMsg> where TMsg : unmanaged
+{
+    private readonly Ui<TMsg> _ui;
+    internal readonly int Start;
+
+    public UiTextHandler(int literalLength, int formattedCount, Ui<TMsg> ui)
+    {
+        _ui = ui;
+        Start = ui.CharCount;
+        ui.EnsureChars(literalLength + formattedCount * 8);
+    }
+
+    public void AppendLiteral(string value) => _ui.AppendChars(value);
+    public void AppendFormatted(string? value) => _ui.AppendChars(value);
+    public void AppendFormatted(ReadOnlySpan<char> value) => _ui.AppendChars(value);
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    public void AppendFormatted<T>(T value) => AppendFormatted(value, null);
+
+    // AggressiveOptimization: the box-free `is ISpanFormattable` pattern relies on the optimising
+    // compiler; tier-0 JIT code would box every value type (24 bytes each). NativeAOT is unaffected.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    public void AppendFormatted<T>(T value, string? format)
+    {
+        // Value types implementing ISpanFormattable (numbers, dates, ...) format without boxing.
+        if (value is ISpanFormattable)
+        {
+            while (true)
+            {
+                if (((ISpanFormattable)value).TryFormat(_ui.FreeChars, out int written, format, null))
+                {
+                    _ui.CharCount += written;
+                    return;
+                }
+                _ui.GrowChars();
+            }
+        }
+        _ui.AppendChars(value?.ToString());
+    }
+}

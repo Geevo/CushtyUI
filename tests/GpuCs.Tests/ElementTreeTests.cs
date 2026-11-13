@@ -1,0 +1,473 @@
+using GpuCs.Compositing;
+using GpuCs.Motion;
+using GpuCs.UI;
+using SceneT = GpuCs.Scene.Scene;
+
+namespace GpuCs.Tests;
+
+public enum Msg { None, Toggle, Remove, Inner }
+
+/// <summary>Applies commands straight to a compositor (no thread hop) and counts them by kind.</summary>
+internal sealed class CompositorSink : ICompositorSink
+{
+    public readonly Compositor Compositor = new();
+    public int Creates, Removes, Orders, Sets, Animates;
+
+    public void Send(in CompositorCommand c)
+    {
+        Compositor.Apply(c);
+        switch (c.Kind)
+        {
+            case CommandKind.CreateVisual: Creates++; break;
+            case CommandKind.RemoveVisual: Removes++; break;
+            case CommandKind.SetOrder: Orders++; break;
+            case CommandKind.SetProperty when c.SpringDuration > 0: Animates++; break;
+            case CommandKind.SetProperty: Sets++; break;
+        }
+    }
+
+    public void ResetCounts() => Creates = Removes = Orders = Sets = Animates = 0;
+}
+
+public class ElementTreeTests
+{
+    private static (ElementTree<Msg> Tree, Ui<Msg> Ui, CompositorSink Sink) Make()
+    {
+        var sink = new CompositorSink();
+        return (new ElementTree<Msg>(sink), new Ui<Msg>(), sink);
+    }
+
+    private static RectF Rect(ElementTree<Msg> tree, params int[] path)
+    {
+        int id = ElementTree<Msg>.RootVisualId;
+        foreach (int i in path) id = tree.ChildAt(id, i);
+        return tree.LayoutRect(id);
+    }
+
+    [Test]
+    public async Task ColumnStacksChildrenWithPaddingAndGap()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(400, 300);
+        ui.Root.Padding(10).Gap(5);
+        ui.Box().Height(20);
+        ui.Box().Height(30);
+        ui.Box().Height(40).Width(100);
+        tree.Update(ui, 0);
+
+        await Assert.That(Rect(tree, 0)).IsEqualTo(new RectF(10, 10, 380, 20)); // stretched
+        await Assert.That(Rect(tree, 1)).IsEqualTo(new RectF(10, 35, 380, 30));
+        await Assert.That(Rect(tree, 2)).IsEqualTo(new RectF(10, 70, 100, 40)); // fixed width wins over stretch
+    }
+
+    [Test]
+    public async Task RowDistributesFreeSpaceByGrowWeight()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(400, 100);
+        using (ui.Row().FillWidth().Height(50).Begin())
+        {
+            ui.Box().Width(100);
+            ui.Box().Grow(1);
+            ui.Box().Width(Length.Fill(2));
+        }
+        tree.Update(ui, 0);
+
+        await Assert.That(Rect(tree, 0, 0)).IsEqualTo(new RectF(0, 0, 100, 50));
+        await Assert.That(Rect(tree, 0, 1)).IsEqualTo(new RectF(100, 0, 100, 50));
+        await Assert.That(Rect(tree, 0, 2)).IsEqualTo(new RectF(200, 0, 200, 50));
+    }
+
+    [Test]
+    public async Task JustifyAndAlignPlaceChildren()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(300, 100);
+        using (ui.Row().FillWidth().FillHeight().Justify(Justify.SpaceBetween).AlignItems(Align.Center).Begin())
+        {
+            ui.Box().Size(50, 20);
+            ui.Box().Size(50, 40);
+            ui.Box().Size(50, 60);
+        }
+        tree.Update(ui, 0);
+
+        await Assert.That(Rect(tree, 0, 0)).IsEqualTo(new RectF(0, 40, 50, 20));
+        await Assert.That(Rect(tree, 0, 1)).IsEqualTo(new RectF(125, 30, 50, 40));
+        await Assert.That(Rect(tree, 0, 2)).IsEqualTo(new RectF(250, 20, 50, 60));
+    }
+
+    [Test]
+    public async Task AutoSizedContainerWrapsContent()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(500, 500);
+        ui.Root.AlignItems(Align.Start);
+        using (ui.Row().Padding(8).Gap(4).Begin())
+        {
+            ui.Box().Size(10, 30);
+            ui.Box().Size(20, 10);
+        }
+        tree.Update(ui, 0);
+        await Assert.That(Rect(tree, 0)).IsEqualTo(new RectF(0, 0, 8 + 10 + 4 + 20 + 8, 8 + 30 + 8));
+    }
+
+    [Test]
+    public async Task AbsoluteChildIsOutOfFlow()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(200, 200);
+        using (ui.Column().Padding(10).FillWidth().Begin())
+        {
+            ui.Box().Size(15, 15).Absolute(30, 40);
+            ui.Box().Height(10);
+        }
+        tree.Update(ui, 0);
+        await Assert.That(Rect(tree, 0, 0)).IsEqualTo(new RectF(40, 50, 15, 15));
+        await Assert.That(Rect(tree, 0, 1)).IsEqualTo(new RectF(10, 10, 180, 10)); // unaffected by the absolute sibling
+        await Assert.That(Rect(tree, 0).Height).IsEqualTo(30f);
+    }
+
+    [Test]
+    public async Task MinAndMaxClampSizes()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(1000, 100);
+        using (ui.Row().FillWidth().Begin())
+        {
+            ui.Box().Grow().MaxWidth(200).Height(10);
+            ui.Box().Width(5).MinWidth(50).Height(10);
+        }
+        tree.Update(ui, 0);
+        await Assert.That(Rect(tree, 0, 0).Width).IsEqualTo(200f);
+        await Assert.That(Rect(tree, 0, 1).Width).IsEqualTo(50f);
+    }
+
+    private static void RenderList(Ui<Msg> ui, IReadOnlyList<int> keys)
+    {
+        ui.Reset(400, 1000);
+        ui.Root.Gap(2);
+        foreach (int k in keys) ui.Box().Key(k).Height(10).Fill(new ColorF(k / 10f, 0, 0));
+    }
+
+    [Test]
+    public async Task KeyedReorderPreservesIdentity()
+    {
+        var (tree, ui, sink) = Make();
+        RenderList(ui, [1, 2, 3, 4]);
+        tree.Update(ui, 0);
+        int id3 = tree.FindChild(ElementTree<Msg>.RootVisualId, 3);
+        sink.ResetCounts();
+
+        RenderList(ui, [3, 1, 2, 4]);
+        tree.Update(ui, 0);
+
+        await Assert.That(tree.FindChild(ElementTree<Msg>.RootVisualId, 3)).IsEqualTo(id3);
+        await Assert.That(sink.Creates).IsEqualTo(0);
+        await Assert.That(sink.Removes).IsEqualTo(0);
+        await Assert.That(sink.Orders).IsGreaterThan(0);
+        await Assert.That(tree.LayoutRect(id3).Y).IsEqualTo(0f);
+    }
+
+    [Test]
+    public async Task InsertAndRemoveTouchOnlyAffectedNodes()
+    {
+        var (tree, ui, sink) = Make();
+        RenderList(ui, [1, 2, 3, 4]);
+        tree.Update(ui, 0);
+        sink.ResetCounts();
+
+        RenderList(ui, [1, 2, 9, 4]);
+        tree.Update(ui, 0);
+        await Assert.That(sink.Creates).IsEqualTo(1);
+        await Assert.That(sink.Removes).IsEqualTo(1);
+        await Assert.That(tree.NodeCount).IsEqualTo(5); // root + 4
+        await Assert.That(sink.Compositor.VisualCount).IsEqualTo(5);
+    }
+
+    [Test]
+    public async Task UnkeyedChildrenMatchByPosition()
+    {
+        var (tree, ui, sink) = Make();
+        ui.Reset(100, 100);
+        ui.Box().Height(10);
+        ui.Box().Height(10);
+        tree.Update(ui, 0);
+        sink.ResetCounts();
+
+        ui.Reset(100, 100);
+        ui.Box().Height(10);
+        ui.Box().Height(25);
+        tree.Update(ui, 0);
+        await Assert.That(sink.Creates).IsEqualTo(0);
+        await Assert.That(Rect(tree, 1).Height).IsEqualTo(25f);
+    }
+
+    [Test]
+    public async Task DuplicateKeysThrow()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(100, 100);
+        ui.Box().Key(1);
+        ui.Box().Key(1);
+        await Assert.That(() => tree.Update(ui, 0)).Throws<InvalidOperationException>();
+    }
+
+    [Test]
+    public async Task UnbalancedScopesThrow()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(100, 100);
+        ui.Box().Begin(); // never disposed
+        await Assert.That(() => tree.Update(ui, 0)).Throws<InvalidOperationException>();
+    }
+
+    // Incremental behaviour ---------------------------------------------------------------------
+
+    private static void RenderGrid(Ui<Msg> ui, int rows, int cols, int highlight = -1, float wideCell = -1)
+    {
+        ui.Reset(1600, 1200);
+        ui.Root.Padding(8).Gap(2);
+        for (int r = 0; r < rows; r++)
+        {
+            using (ui.Row().Key(r).Gap(2).Height(20).Begin())
+            {
+                for (int c = 0; c < cols; c++)
+                {
+                    int i = r * cols + c;
+                    var cell = ui.Box().Key(c).Grow().Radius(3)
+                        .Fill(i == highlight ? new ColorF(1, 0.5f, 0) : new ColorF(0.2f, 0.3f, 0.4f))
+                        .HoverFill(new ColorF(0.3f, 0.4f, 0.5f)).OnClick(Msg.Toggle);
+                    if (i == 0 && wideCell > 0) cell.MinWidth(wideCell);
+                }
+            }
+        }
+    }
+
+    [Test]
+    [NotInParallel] // allocation counters: a GC triggered by a parallel test skews the per-thread count
+    public async Task UnchangedThousandNodeTreeDoesNoWorkAndAllocatesNothing()
+    {
+        var (tree, ui, sink) = Make();
+        RenderGrid(ui, 40, 25); // 1,000 cells + 40 rows + root
+        tree.Update(ui, 0);
+        await Assert.That(tree.NodeCount).IsEqualTo(1041);
+        for (int i = 0; i < 3; i++) { RenderGrid(ui, 40, 25); tree.Update(ui, 0); } // warm-up
+
+        using var noGc = NoGc.Region();
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+        {
+            RenderGrid(ui, 40, 25);
+            tree.Update(ui, i);
+        }
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        await Assert.That(allocated).IsEqualTo(0L);
+        await Assert.That(tree.LastCommands).IsEqualTo(0);
+        await Assert.That(tree.LastMeasured).IsEqualTo(0);
+        await Assert.That(tree.LastArranged).IsEqualTo(0);
+    }
+
+    [Test]
+    [NotInParallel] // allocation counters: a GC triggered by a parallel test skews the per-thread count
+    public async Task ChangingAndToggling1000NodesAllocatesNothing()
+    {
+        var (tree, ui, _) = Make();
+        for (int i = 0; i < 4; i++) { RenderGrid(ui, 40, 25, highlight: i, wideCell: i % 2 == 0 ? 80 : -1); tree.Update(ui, i); }
+        using var noGc = NoGc.Region();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+        {
+            RenderGrid(ui, 40, 25, highlight: i * 7 % 1000, wideCell: i % 2 == 0 ? 80 : -1);
+            tree.Update(ui, i);
+            tree.PointerMove(tree.ChildAt(tree.ChildAt(1, i % 40), i % 25), i);
+        }
+        await Assert.That(GC.GetAllocatedBytesForCurrentThread() - before).IsEqualTo(0L);
+    }
+
+    [Test]
+    public async Task PaintChangeCausesNoLayout()
+    {
+        var (tree, ui, _) = Make();
+        RenderGrid(ui, 40, 25);
+        tree.Update(ui, 0);
+        RenderGrid(ui, 40, 25, highlight: 517);
+        tree.Update(ui, 1);
+        await Assert.That(tree.LastMeasured).IsEqualTo(0);
+        await Assert.That(tree.LastArranged).IsEqualTo(0);
+        await Assert.That(tree.LastCommands).IsEqualTo(1); // one fill
+    }
+
+    [Test]
+    public async Task LayoutChangeRemeasuresOnlyThePathToTheRoot()
+    {
+        var (tree, ui, _) = Make();
+        RenderGrid(ui, 40, 25);
+        tree.Update(ui, 0);
+        RenderGrid(ui, 40, 25, wideCell: 300);
+        tree.Update(ui, 1);
+        await Assert.That(tree.LastMeasured).IsEqualTo(3); // cell, its row, root (depth + 1)
+        // The cell's row re-arranges its 25 cells; the other 39 rows keep their rects and are skipped.
+        await Assert.That(tree.LastArranged).IsLessThanOrEqualTo(1 + 1 + 25);
+    }
+
+    // Animation ---------------------------------------------------------------------------------
+
+    [Test]
+    public async Task AnimatedElementsSpringToNewLayoutAndChildrenFollow()
+    {
+        var (tree, ui, sink) = Make();
+        void Render(float h)
+        {
+            ui.Reset(400, 400);
+            using (ui.Column().Key(1).Height(h).Animate(SpringSpec.Snappy).Begin())
+                ui.Box().Key(2).Height(10);
+            ui.Box().Key(3).Height(10); // pushed down by the animated sibling, not animated itself
+        }
+        Render(50);
+        tree.Update(ui, 0);
+        sink.ResetCounts();
+
+        Render(100);
+        tree.Update(ui, 0);
+        await Assert.That(sink.Animates).IsEqualTo(1); // the column's own bounds; its child's rect is unchanged
+        await Assert.That(sink.Sets).IsEqualTo(1);     // the unanimated sibling snaps
+
+        sink.ResetCounts();
+        ui.Reset(400, 400);
+        ui.Root.Padding(20);
+        using (ui.Column().Key(1).Height(100).Animate(SpringSpec.Snappy).Begin())
+            ui.Box().Key(2).Height(10);
+        ui.Box().Key(3).Height(10);
+        tree.Update(ui, 0);
+        await Assert.That(sink.Animates).IsEqualTo(2); // column moves and its child inherits the spring
+    }
+
+    [Test]
+    public async Task ResizeUpdatesSnapEvenForAnimatedElements()
+    {
+        var (tree, ui, sink) = Make();
+        ui.Reset(400, 400);
+        ui.Box().FillWidth().Height(10).Animate(SpringSpec.Smooth);
+        tree.Update(ui, 0);
+        sink.ResetCounts();
+        ui.Reset(500, 400);
+        ui.Box().FillWidth().Height(10).Animate(SpringSpec.Smooth);
+        tree.Update(ui, 0, animate: false);
+        await Assert.That(sink.Animates).IsEqualTo(0);
+    }
+
+    // Interaction -------------------------------------------------------------------------------
+
+    private static void RenderButton(Ui<Msg> ui)
+    {
+        ui.Reset(400, 400);
+        using (ui.Row().Key(1).Size(100, 40).Fill(ColorF.White).HoverFill(ColorF.Black).OnClick(Msg.Toggle).Begin())
+            ui.Box().Key(2).Size(10, 10).Fill(new ColorF(1, 0, 0)); // inner child: clicks bubble to the row
+        ui.Box().Key(3).Size(50, 50).OnClick(Msg.Remove);
+    }
+
+    [Test]
+    public async Task ClickBubblesToNearestHandler()
+    {
+        var (tree, ui, _) = Make();
+        RenderButton(ui);
+        tree.Update(ui, 0);
+        int row = tree.FindChild(1, 1), inner = tree.FindChild(row, 2);
+
+        await Assert.That(tree.PointerDown(inner, 0)).IsTrue();
+        await Assert.That(tree.PressedVisualId).IsEqualTo(row);
+        await Assert.That(tree.PointerUp(inner, 0, out Msg m)).IsTrue();
+        await Assert.That(m).IsEqualTo(Msg.Toggle);
+    }
+
+    [Test]
+    public async Task ReleasingOutsideCancelsClick()
+    {
+        var (tree, ui, _) = Make();
+        RenderButton(ui);
+        tree.Update(ui, 0);
+        int row = tree.FindChild(1, 1), other = tree.FindChild(1, 3);
+        tree.PointerDown(row, 0);
+        await Assert.That(tree.PointerUp(other, 0, out _)).IsFalse();
+        await Assert.That(tree.PointerUp(row, 0, out _)).IsFalse(); // nothing pressed any more
+    }
+
+    [Test]
+    public async Task HoverAnimatesFillWithoutReRender()
+    {
+        var (tree, ui, sink) = Make();
+        RenderButton(ui);
+        tree.Update(ui, 0);
+        int row = tree.FindChild(1, 1), inner = tree.FindChild(row, 2);
+        sink.ResetCounts();
+
+        await Assert.That(tree.PointerMove(inner, 0)).IsTrue();
+        await Assert.That(tree.HoveredVisualId).IsEqualTo(row);
+        await Assert.That(sink.Animates).IsEqualTo(1);
+        await Assert.That(tree.PointerMove(row, 0)).IsFalse(); // same hover target: nothing to do
+
+        // A re-render while hovered keeps the hover fill instead of resetting it.
+        sink.ResetCounts();
+        RenderButton(ui);
+        tree.Update(ui, 0);
+        await Assert.That(tree.LastCommands).IsEqualTo(0);
+
+        tree.PointerLeave(0);
+        await Assert.That(tree.HoveredVisualId).IsEqualTo(-1);
+    }
+
+    // End to end through the compositor -----------------------------------------------------------
+
+    [Test]
+    public async Task CompositorDrawsVisibleNodesInTreeOrder()
+    {
+        var (tree, ui, sink) = Make();
+        ui.Reset(200, 200);
+        using (ui.Column().Key(1).Padding(10).Begin()) // transparent container: not drawn, still hit-testable
+        {
+            ui.Box().Key(2).Height(20).Fill(new ColorF(1, 0, 0));
+            ui.Box().Key(3).Height(20).Fill(new ColorF(0, 1, 0)).Border(1, ColorF.White);
+        }
+        tree.Update(ui, 0);
+        var scene = new SceneT();
+        sink.Compositor.BuildScene(scene, 0);
+        await Assert.That(scene.QuadCount).IsEqualTo(2);
+        await Assert.That(scene.Quads[0].Bounds.Y).IsEqualTo(10f);
+        await Assert.That(scene.Quads[1].Bounds.Y).IsEqualTo(30f);
+
+        // Move the green box before the red one: paint order and positions follow.
+        ui.Reset(200, 200);
+        using (ui.Column().Key(1).Padding(10).Begin())
+        {
+            ui.Box().Key(3).Height(20).Fill(new ColorF(0, 1, 0)).Border(1, ColorF.White);
+            ui.Box().Key(2).Height(20).Fill(new ColorF(1, 0, 0));
+        }
+        tree.Update(ui, 0);
+        sink.Compositor.BuildScene(scene, 0);
+        await Assert.That(scene.Quads[0].Background.Y).IsEqualTo(1f); // green first
+        await Assert.That(scene.Quads[0].Bounds.Y).IsEqualTo(10f);
+
+        var snapshot = new PresentationSnapshot();
+        sink.Compositor.WriteSnapshot(snapshot, 0);
+        int hit = snapshot.HitTest(15, 15);
+        await Assert.That(hit).IsEqualTo(tree.FindChild(tree.FindChild(1, 1), 3));
+    }
+
+    [Test]
+    public async Task BoundsSnapToDevicePixels()
+    {
+        var (tree, ui, _) = Make();
+        tree.PixelScale = 2;
+        ui.Reset(100, 100);
+        using (ui.Row().FillWidth().Height(10).Begin())
+        {
+            ui.Box().Grow();
+            ui.Box().Grow();
+            ui.Box().Grow();
+        }
+        tree.Update(ui, 0);
+        await Assert.That(Rect(tree, 0, 1).X).IsEqualTo(100f / 3); // layout keeps exact values
+    }
+}

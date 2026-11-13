@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="GpuCs.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GpuCs\GpuCs.csproj" />
+    <ProjectReference Include="..\GpuCs.Platform.Sdl3\GpuCs.Platform.Sdl3.csproj" />
+    <ProjectReference Include="..\GpuCs.Graphics.WebGpu\GpuCs.Graphics.WebGpu.csproj" />
+    <ProjectReference Include="..\GpuCs.Text.FreeType\GpuCs.Text.FreeType.csproj" />
+  </ItemGroup>
+</Project>
