@@ -200,6 +200,7 @@ internal static unsafe partial class Sdl
     [LibraryImport(Lib)] public static partial byte SDL_GetWindowSizeInPixels(nint window, int* w, int* h);
     [LibraryImport(Lib)] public static partial float SDL_GetWindowDisplayScale(nint window);
     [LibraryImport(Lib)] public static partial float SDL_GetWindowPixelDensity(nint window);
+    [LibraryImport(Lib)] public static partial byte SDL_SetWindowSize(nint window, int w, int h);
     [LibraryImport(Lib)] public static partial uint SDL_GetDisplayForWindow(nint window);
     [LibraryImport(Lib)] public static partial SdlDisplayMode* SDL_GetCurrentDisplayMode(uint displayId);
     [LibraryImport(Lib)] public static partial ushort SDL_GetModState();

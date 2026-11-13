@@ -34,6 +34,13 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
             _window = Sdl.SDL_CreateWindow(t, width, height, flags);
         }
         if (_window == 0) throw new InvalidOperationException("SDL_CreateWindow failed: " + Sdl.GetError());
+        // The size asked for is logical. Where window units are physical pixels (X11, Windows) the
+        // pixel density is 1 even on a scaled display, so scale the window up to keep its logical size;
+        // otherwise a 900x640 window at 200% gave a 450x320 layout. (Wayland and macOS report a density
+        // equal to the scale and size windows in logical units already.)
+        float scale = Scale, density = Sdl.SDL_GetWindowPixelDensity(_window);
+        if (scale != 1 && MathF.Abs(density - 1) < 0.01f)
+            Sdl.SDL_SetWindowSize(_window, (int)MathF.Round(width * scale), (int)MathF.Round(height * scale));
         _wakeType = Sdl.SDL_RegisterEvents(1);
     }
 
