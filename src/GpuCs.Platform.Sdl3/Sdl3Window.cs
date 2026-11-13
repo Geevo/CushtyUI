@@ -159,6 +159,9 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         }
     }
 
+    /// <summary>SDL's id of the display the window is on (on Wayland, the primary one's until the window is shown on one).</summary>
+    public uint DisplayId => Sdl.SDL_GetDisplayForWindow(_window);
+
     /// <summary>Name of the display the window is on (on Wayland, the primary one until the window is shown on one).</summary>
     public string DisplayName => Marshal.PtrToStringUTF8((nint)Sdl.SDL_GetDisplayName(Sdl.SDL_GetDisplayForWindow(_window))) ?? "?";
 

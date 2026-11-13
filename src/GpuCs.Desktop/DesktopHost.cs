@@ -40,6 +40,7 @@ public static class DesktopHost
         // one until then: the display is reported once the window is on it (a DisplayChanged event, or shortly
         // after the first frame if it landed on the primary display and SDL had nothing to change).
         bool displayPending = window.VideoDriver == "wayland";
+        uint displayShown = displayPending ? 0 : window.DisplayId;
         Console.WriteLine(displayPending
             ? $"[gpu-cs] scale {window.Scale:F2}, drawable {pw}x{ph} px"
             : $"[gpu-cs] display {window.DisplayName}, {window.RefreshRate:F2} Hz, scale {window.Scale:F2}, drawable {pw}x{ph} px");
@@ -65,7 +66,7 @@ public static class DesktopHost
             if (displayPending)
             {
                 double shown = render.FirstPresentTime;
-                if (!double.IsNaN(shown) && ui.Now - shown >= DisplaySettleSeconds) PrintDisplay(window, ref displayPending);
+                if (!double.IsNaN(shown) && ui.Now - shown >= DisplaySettleSeconds) PrintDisplay(window, ref displayPending, ref displayShown);
                 else timeout = timeout < 0 ? DisplayPollMs : Math.Min(timeout, DisplayPollMs);
             }
             bool got = Sdl3Window.WaitAny(out PlatformEvent ev, timeout);
@@ -78,7 +79,7 @@ public static class DesktopHost
                 {
                     w.HadEvents = true;
                     if (ev.Kind == PlatformEventKind.PresentationChanged) w.Render.AcknowledgePresentationChanged();
-                    else if (ev.Kind == PlatformEventKind.DisplayChanged && w == main) PrintDisplay(window, ref displayPending);
+                    else if (ev.Kind == PlatformEventKind.DisplayChanged && w == main) PrintDisplay(window, ref displayPending, ref displayShown);
                     else if (ev.Kind is PlatformEventKind.Activated or PlatformEventKind.Deactivated)
                     {
                         w.Handle.IsActive = ev.Kind == PlatformEventKind.Activated;
@@ -127,9 +128,13 @@ public static class DesktopHost
     private const double DisplaySettleSeconds = 0.05;
     private const int DisplayPollMs = 20;
 
-    private static void PrintDisplay(Sdl3Window window, ref bool pending)
+    /// <summary>Prints the display line unless it was already printed for this display (the fallback can run before SDL's event).</summary>
+    private static void PrintDisplay(Sdl3Window window, ref bool pending, ref uint shown)
     {
         pending = false;
+        uint id = window.DisplayId;
+        if (id == shown) return;
+        shown = id;
         Console.WriteLine($"[gpu-cs] display {window.DisplayName}, {window.RefreshRate:F2} Hz");
     }
 
