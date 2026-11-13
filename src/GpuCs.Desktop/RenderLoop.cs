@@ -109,7 +109,7 @@ internal sealed class RenderLoop
         Feedback = WaylandPresentationFeedback.TryCreate(_surface);
         _snapshot.PaceAtFrameStart = Feedback != null && !WaylandPresentationFeedback.PacingDisabled;
         if (_options.LiveStats && Feedback != null)
-            Console.WriteLine($"[gpu-cs] presentation feedback: wp_presentation{(WaylandPresentationFeedback.PacingDisabled ? ", pacing off (GPUCS_PACING=fifo)" : WaylandPresentationFeedback.PacingForced ? ", frames paced to it at any refresh rate" : ", frames paced to it at 100 Hz or less")}");
+            Console.WriteLine($"[gpu-cs] presentation feedback: wp_presentation{(WaylandPresentationFeedback.PacingDisabled ? ", pacing off (GPUCS_PACING=fifo)" : ", frames paced to it")}");
 
         try
         {
@@ -238,11 +238,7 @@ internal sealed class RenderLoop
             // 3a. With the compositor's presentation times, a frame starts just before the refresh that will show
             //     it, with nothing queued ahead, instead of as soon as the swapchain has an image: under FIFO
             //     that ran two frames ahead of the display while anything animated or a drag streamed in.
-            if (Feedback != null)
-            {
-                _snapshot.PaceAtFrameStart = Feedback.Pacing; // known once the refresh period is
-                Feedback.Pace(_stopping, _beforeFrameStart);
-            }
+            Feedback?.Pace(_stopping, _beforeFrameStart);
 
             bool wasAnimating = _compositor.IsAnimating;
             long tAcquire = Stopwatch.GetTimestamp();
