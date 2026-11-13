@@ -4,6 +4,14 @@ namespace GpuCs.Compositing;
 /// Double-buffered copy of what was last presented (ids, bounds, opacity), written by the render
 /// thread and read by the application thread for hit testing. Hit tests therefore match what the
 /// user actually sees, including mid-animation, without the app evaluating springs itself.
+/// <para>
+/// Lock-free (a sequence lock): the render thread never waits for a reader. Publishing bumps
+/// <c>_seq</c> to odd, swaps the buffers and bumps it to even; a reader retries if the sequence was odd
+/// or changed while it scanned. The render thread only writes into the back buffer after the swap that
+/// made it the back buffer, so a reader still scanning it sees the sequence change and retries. (A
+/// <see cref="Lock"/> here allocated 120 B on the render thread the first time it had to block on an
+/// app-thread hit test, which happened in about one scroll bench in four.)
+/// </para>
 /// </summary>
 public sealed class PresentationSnapshot
 {
@@ -18,7 +26,7 @@ public sealed class PresentationSnapshot
     private ScrollEntry[] _scrollFront = new ScrollEntry[8];
     private ScrollEntry[] _scrollBack = new ScrollEntry[8];
     private int _scrollFrontCount, _scrollBackCount;
-    private readonly Lock _lock = new();
+    private int _seq;
 
     private long _frame;
     private long _paceTick;
@@ -73,13 +81,12 @@ public sealed class PresentationSnapshot
 
     internal void EndWrite(int count)
     {
-        lock (_lock)
-        {
-            (_front, _back) = (_back, _front);
-            _frontCount = count;
-            (_scrollFront, _scrollBack) = (_scrollBack, _scrollFront);
-            _scrollFrontCount = _scrollBackCount;
-        }
+        Interlocked.Increment(ref _seq); // odd: readers retry (full fence)
+        (_front, _back) = (_back, _front);
+        _frontCount = count;
+        (_scrollFront, _scrollBack) = (_scrollBack, _scrollFront);
+        _scrollFrontCount = _scrollBackCount;
+        Interlocked.Increment(ref _seq); // even again; the fence also keeps the next frame's writes after it
         Volatile.Write(ref _frame, _frame + 1);
         Interlocked.Increment(ref _paceTick);
     }
@@ -87,46 +94,81 @@ public sealed class PresentationSnapshot
     /// <summary>Presented scroll offset of scroll container <paramref name="id"/>; false if it has not been presented.</summary>
     public bool TryGetScrollOffset(int id, out System.Numerics.Vector2 offset)
     {
-        lock (_lock)
+        var spin = new SpinWait();
+        while (true)
         {
-            for (int i = 0; i < _scrollFrontCount; i++)
+            int seq = BeginRead();
+            ScrollEntry[] front = _scrollFront;
+            int count = Math.Min(_scrollFrontCount, front.Length);
+            bool found = false;
+            offset = default;
+            for (int i = 0; i < count; i++)
             {
-                if (_scrollFront[i].Id != id) continue;
-                offset = _scrollFront[i].Offset;
-                return true;
+                if (front[i].Id != id) continue;
+                offset = front[i].Offset;
+                found = true;
+                break;
             }
+            if (EndRead(seq)) return found;
+            spin.SpinOnce(sleep1Threshold: -1);
         }
-        offset = default;
-        return false;
     }
 
     /// <summary>Presented bounds of visual <paramref name="id"/> (linear scan: for pointer presses, not per frame).</summary>
     public bool TryGetBounds(int id, out RectF bounds)
     {
-        lock (_lock)
+        var spin = new SpinWait();
+        while (true)
         {
-            for (int i = 0; i < _frontCount; i++)
+            int seq = BeginRead();
+            Entry[] front = _front;
+            int count = Math.Min(_frontCount, front.Length);
+            bool found = false;
+            bounds = default;
+            for (int i = 0; i < count; i++)
             {
-                if (_front[i].Id != id) continue;
-                bounds = _front[i].Bounds;
-                return true;
+                if (front[i].Id != id) continue;
+                bounds = front[i].Bounds;
+                found = true;
+                break;
             }
+            if (EndRead(seq)) return found;
+            spin.SpinOnce(sleep1Threshold: -1);
         }
-        bounds = default;
-        return false;
     }
 
     /// <summary>Returns the id of the top-most visible visual under the point, or -1.</summary>
     public int HitTest(float x, float y)
     {
-        lock (_lock)
+        var spin = new SpinWait();
+        while (true)
         {
-            for (int i = _frontCount - 1; i >= 0; i--)
+            int seq = BeginRead();
+            Entry[] front = _front;
+            int hit = -1;
+            for (int i = Math.Min(_frontCount, front.Length) - 1; i >= 0; i--)
             {
-                ref readonly Entry e = ref _front[i];
-                if (e.Opacity > 0.01f && e.Bounds.Contains(x, y) && e.Clip.Contains(x, y)) return e.Id;
+                ref readonly Entry e = ref front[i];
+                if (e.Opacity > 0.01f && e.Bounds.Contains(x, y) && e.Clip.Contains(x, y)) { hit = e.Id; break; }
             }
-            return -1;
+            if (EndRead(seq)) return hit;
+            spin.SpinOnce(sleep1Threshold: -1);
         }
+    }
+
+    /// <summary>Waits out a publish in progress and returns the (even) sequence the read starts at.</summary>
+    private int BeginRead()
+    {
+        var spin = new SpinWait();
+        int seq;
+        while (((seq = Volatile.Read(ref _seq)) & 1) != 0) spin.SpinOnce(sleep1Threshold: -1);
+        return seq;
+    }
+
+    /// <summary>True if no publish happened since <see cref="BeginRead"/> (the scan saw one consistent buffer).</summary>
+    private bool EndRead(int seq)
+    {
+        Interlocked.MemoryBarrier(); // the scan's loads complete before the sequence is read again
+        return Volatile.Read(ref _seq) == seq;
     }
 }

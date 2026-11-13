@@ -124,4 +124,46 @@ public class CompositorTests
         await Assert.That(scene.Quads[0].Bounds.X).IsEqualTo(10f);
         await Assert.That(scene.Quads[1].Bounds.X).IsEqualTo(30f);
     }
+
+    [Test]
+    public async Task SnapshotPublishesWithoutBlockingOrAllocatingWhileTheAppThreadReads()
+    {
+        // Frame k publishes k % 50 + 1 entries with ids k * 64 + i, all under the point; the top-most hit
+        // must therefore satisfy id % 64 == (id / 64) % 50. A torn read (one frame's count with another
+        // frame's entries) breaks that.
+        var snap = new PresentationSnapshot();
+        const int Frames = 200_000;
+        void Publish(int k)
+        {
+            int n = k % 50 + 1;
+            Span<PresentationSnapshot.Entry> e = snap.BeginWrite(n);
+            for (int i = 0; i < n; i++)
+                e[i] = new PresentationSnapshot.Entry(k * 64 + i, new RectF(0, 0, 10, 10), 1, RectF.Infinite);
+            snap.EndWrite(n);
+        }
+        for (int k = 0; k < 64; k++) Publish(k); // reach the buffers' high-water mark
+
+        long writerBytes = -1;
+        int done = 0;
+        var writer = new Thread(() =>
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int k = 64; k < Frames; k++) Publish(k);
+            writerBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            Volatile.Write(ref done, 1);
+        });
+        writer.Start();
+        int reads = 0, torn = 0;
+        while (Volatile.Read(ref done) == 0)
+        {
+            int id = snap.HitTest(5, 5);
+            reads++;
+            if (id < 0 || id % 64 != id / 64 % 50) torn++;
+        }
+        writer.Join();
+        await Assert.That(torn).IsEqualTo(0);
+        await Assert.That(reads).IsGreaterThan(100);
+        await Assert.That(writerBytes).IsEqualTo(0L);
+        await Assert.That(snap.HitTest(5, 5)).IsEqualTo((Frames - 1) * 64 + (Frames - 1) % 50);
+    }
 }
