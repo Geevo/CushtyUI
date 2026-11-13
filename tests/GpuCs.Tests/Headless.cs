@@ -1,0 +1,74 @@
+using System.Runtime.CompilerServices;
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Text.FreeType;
+
+namespace GpuCs.Tests;
+
+/// <summary>Shared pieces for headless tests: the bundled fonts and golden-image checks.</summary>
+internal static class Headless
+{
+    private static string FontDir => Path.Combine(AppContext.BaseDirectory, "Fonts");
+
+    /// <summary>Noto Sans Regular (id 0) and SemiBold (id 1) and Noto Emoji as the only fallback, from the test project: goldens don't move with system fonts.</summary>
+    public static FontLibrary BundledFonts()
+    {
+        var fonts = new FontLibrary();
+        fonts.Add(Path.Combine(FontDir, "NotoSans-Regular.ttf"));
+        fonts.Add(Path.Combine(FontDir, "NotoSans-SemiBold.ttf"));
+        fonts.AddFallback(Path.Combine(FontDir, "NotoEmoji-Regular.ttf"), emoji: true); // ✔ and monochrome emoji
+        fonts.DiscoverFallbacks = false;
+        return fonts;
+    }
+
+    public static string GoldenDir([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "Goldens");
+
+    /// <summary>Where a failing comparison writes the actual and diff images.</summary>
+    public static string FailureDir => Path.Combine(AppContext.BaseDirectory, "golden-failures");
+
+    /// <summary>
+    /// Compares <paramref name="actual"/> with Goldens/<paramref name="name"/>.png: at most
+    /// <paramref name="tolerance"/> levels per channel, no pixel over it. GPUCS_UPDATE_GOLDENS=1 (re)writes the
+    /// golden. A missing golden is written and reported as a failure, so a new golden is always looked at.
+    /// </summary>
+    public static ImageDiff CheckGolden(HeadlessHost host, string name, int tolerance = 2)
+    {
+        ImageDiff diff = CheckGolden(host.Capture(), name, tolerance);
+        lock (ReportGate)
+            File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "golden-report.txt"),
+                $"{DateTime.Now:HH:mm:ss} {name}: {host.RendererDescription}: {diff}\n");
+        return diff;
+    }
+
+    private static readonly object ReportGate = new();
+
+    public static ImageDiff CheckGolden(RgbaImage actual, string name, int tolerance = 2)
+    {
+        string path = Path.Combine(GoldenDir(), name + ".png");
+        bool update = Environment.GetEnvironmentVariable("GPUCS_UPDATE_GOLDENS") == "1";
+        if (update || !File.Exists(path))
+        {
+            Png.Save(actual, path);
+            if (update) return new ImageDiff(true, 0, 0, -1, -1);
+            throw new InvalidOperationException($"Golden {name}.png did not exist; wrote it to {path}. Check it by eye and re-run.");
+        }
+        RgbaImage expected = Png.Load(path);
+        var diffImage = new RgbaImage(expected.Width, expected.Height);
+        ImageDiff diff = ImageDiff.Compare(expected, actual, tolerance, diffImage);
+        if (!diff.Within)
+        {
+            Directory.CreateDirectory(FailureDir);
+            Png.Save(actual, Path.Combine(FailureDir, name + ".actual.png"));
+            if (diff.SameSize) Png.Save(diffImage, Path.Combine(FailureDir, name + ".diff.png"));
+        }
+        return diff;
+    }
+
+    /// <summary>Writes a pair of images that should have matched to <see cref="FailureDir"/>.</summary>
+    public static void SaveFailure(string name, RgbaImage expected, RgbaImage actual)
+    {
+        Directory.CreateDirectory(FailureDir);
+        Png.Save(expected, Path.Combine(FailureDir, name + ".expected.png"));
+        Png.Save(actual, Path.Combine(FailureDir, name + ".actual.png"));
+    }
+}

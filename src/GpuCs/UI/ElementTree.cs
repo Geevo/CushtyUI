@@ -77,6 +77,8 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         public int AnchorNode;          // explicit anchor node (-1 = the parent)
         public bool HasDismiss;
         public bool SentUnclipped;
+        public bool SentPassThrough;
+        public bool AlphaGroup;     // has had an opacity other than 1: its children are placed under it to inherit it
     }
 
     private readonly record struct NodeKey(int Parent, long Key);
@@ -202,6 +204,8 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
 
     // Reconciliation -----------------------------------------------------------------------------
 
+    private static bool ClipsChildren(in ElementDesc<TMsg> desc) => desc.Overlay || desc.Layout.Clip || desc.Layout.Scroll != ScrollMode.None;
+
     private void Reconcile(ElementDesc<TMsg>[] items, int d, int n, bool parentAnimated, SpringSpec parentSpring, int clipAncestor)
     {
         ref ElementDesc<TMsg> desc = ref items[d];
@@ -238,11 +242,16 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
                 _overlays[_overlayCount++] = n;
             }
             // A popup keeps its clip ancestor for the scroll offset it moves with, but isn't clipped by it.
-            if (node.SentClip != clipAncestor || node.SentUnclipped != overlay)
+            // Opacity other than 1 makes the node a group for good (an animation ending at 1 doesn't re-place
+            // the subtree); a group that doesn't clip passes opacity through without clipping.
+            if (desc.Paint.Opacity != 1) node.AlphaGroup = true;
+            bool passThrough = node.AlphaGroup && !ClipsChildren(in desc);
+            if (node.SentClip != clipAncestor || node.SentUnclipped != overlay || node.SentPassThrough != passThrough)
             {
                 node.SentClip = clipAncestor;
                 node.SentUnclipped = overlay;
-                Send(CompositorCommand.Clip(n + 1, clipAncestor + 1, _now, unclipped: overlay));
+                node.SentPassThrough = passThrough;
+                Send(CompositorCommand.Clip(n + 1, clipAncestor + 1, _now, unclipped: overlay, passThrough: passThrough));
             }
             if (desc.Virtual)
             {
@@ -272,7 +281,7 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
                 SyncPaint(n, interaction: false);
             }
         }
-        int childClip = desc.Overlay || desc.Layout.Clip || desc.Layout.Scroll != ScrollMode.None ? n : clipAncestor;
+        int childClip = ClipsChildren(in desc) || _nodes[n].AlphaGroup ? n : clipAncestor;
 
         // Remember the previous child order, then rebuild the child list from the description.
         int oldStart = _scratchTop;
@@ -760,8 +769,8 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         if (node.Virtual && node.VCount > 0) // every row counts, realised or not
             bottom = node.Rect.Y + node.Layout.Padding.Top + node.VCount * (node.VRowHeight + node.Layout.Gap) - node.Layout.Gap;
         var extent = new Vector2(
-            MathF.Round((right - node.Rect.X + node.Layout.Padding.Right) * PixelScale) / PixelScale,
-            MathF.Round((bottom - node.Rect.Y + node.Layout.Padding.Bottom) * PixelScale) / PixelScale);
+            PixelSnap.Round((right - node.Rect.X + node.Layout.Padding.Right) * PixelScale) / PixelScale,
+            PixelSnap.Round((bottom - node.Rect.Y + node.Layout.Padding.Bottom) * PixelScale) / PixelScale);
         float bar = node.Layout.Scrollbar;
         if (node.HasSentExtent && node.SentExtent == extent && node.SentScrollbar == bar) return;
         node.HasSentExtent = true;
@@ -802,8 +811,8 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
     private RectF SnapToPixels(RectF r)
     {
         float s = PixelScale;
-        float x0 = MathF.Round(r.X * s) / s, y0 = MathF.Round(r.Y * s) / s;
-        float x1 = MathF.Round(r.Right * s) / s, y1 = MathF.Round(r.Bottom * s) / s;
+        float x0 = PixelSnap.Round(r.X * s) / s, y0 = PixelSnap.Round(r.Y * s) / s;
+        float x1 = PixelSnap.Round(r.Right * s) / s, y1 = PixelSnap.Round(r.Bottom * s) / s;
         return new RectF(x0, y0, x1 - x0, y1 - y0);
     }
 
@@ -1203,7 +1212,7 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
             if (cx - scroll > contentW - caretW) scroll = cx - contentW + caretW;
             if (cx < scroll) scroll = cx;
             scroll = Math.Clamp(scroll, 0, MathF.Max(0, MathF.Max(layout.Width, cx) + caretW - contentW)); // trailing spaces count
-            scroll = MathF.Round(scroll * PixelScale) / PixelScale;
+            scroll = PixelSnap.Round(scroll * PixelScale) / PixelScale;
         }
         node.EditScrollX = scroll;
         SyncText(n);
@@ -1264,7 +1273,7 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
             if (kind == CommandKind.Highlight && end > line.CharEnd) x1 += MathF.Max(4, lh * 0.25f);
             if (x1 <= x0) continue;
             RectF r = kind == CommandKind.Underline
-                ? new RectF(ox + x0, oy + top + lh - 2 * px - MathF.Round(lh * 0.08f * PixelScale) / PixelScale, x1 - x0, MathF.Max(1, MathF.Round(PixelScale)) / PixelScale)
+                ? new RectF(ox + x0, oy + top + lh - 2 * px - PixelSnap.Round(lh * 0.08f * PixelScale) / PixelScale, x1 - x0, MathF.Max(1, MathF.Round(PixelScale)) / PixelScale)
                 : new RectF(ox + x0, oy + top, x1 - x0, lh);
             Send(CompositorCommand.Decoration(n + 1, kind, r, _now));
         }

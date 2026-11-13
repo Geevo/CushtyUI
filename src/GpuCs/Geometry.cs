@@ -45,3 +45,14 @@ public readonly record struct ColorF(float R, float G, float B, float A = 1f)
 
     public Vector4 ToVector4() => new(R, G, B, A);
 }
+
+/// <summary>Pixel snapping.</summary>
+public static class PixelSnap
+{
+    /// <summary>
+    /// Rounds to the nearest whole number with halves going up. Unlike <see cref="MathF.Round(float)"/>
+    /// (halves to even), this commutes with integer shifts: an edge at 365.5 and one at 372.5 both round up,
+    /// so a box moved by whole pixels keeps its snapped size.
+    /// </summary>
+    public static float Round(float v) => MathF.Floor(v + 0.5f);
+}

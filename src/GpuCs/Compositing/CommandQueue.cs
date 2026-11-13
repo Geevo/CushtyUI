@@ -13,8 +13,9 @@ namespace GpuCs.Compositing;
 /// </summary>
 public sealed class CommandQueue : IDisposable
 {
-    private readonly CompositorCommand[] _ring;
-    private readonly int _mask;
+    private CompositorCommand[] _ring;
+    private int _mask;
+    private readonly bool _growable;
     private long _head; // next slot to read (consumer-owned)
     private long _tail; // next slot to write (producer-owned)
     private long _committed; // end of the last committed batch (written by the producer)
@@ -24,8 +25,13 @@ public sealed class CommandQueue : IDisposable
     private volatile bool _overflowing;
     private readonly AutoResetEvent _signal = new(false);
 
-    public CommandQueue(int capacityPowerOfTwo = 16384)
+    /// <param name="growable">
+    /// For a host where one thread both produces and consumes (headless): a full ring doubles instead of
+    /// waiting for a consumer that can never run. Never set this with two threads.
+    /// </param>
+    public CommandQueue(int capacityPowerOfTwo = 16384, bool growable = false)
     {
+        _growable = growable;
         if (capacityPowerOfTwo <= 0 || (capacityPowerOfTwo & (capacityPowerOfTwo - 1)) != 0)
             throw new ArgumentException("Capacity must be a power of two.", nameof(capacityPowerOfTwo));
         _ring = new CompositorCommand[capacityPowerOfTwo];
@@ -40,6 +46,7 @@ public sealed class CommandQueue : IDisposable
     public void Enqueue(in CompositorCommand command)
     {
         long tail = _tail;
+        if (_growable && tail - _head >= _ring.Length) Grow();
         if (tail - Volatile.Read(ref _head) >= _ring.Length)
         {
             _overflowing = true; // let the consumer drain past the last commit until Commit
@@ -49,6 +56,15 @@ public sealed class CommandQueue : IDisposable
         }
         _ring[tail & _mask] = command;
         Volatile.Write(ref _tail, tail + 1);
+    }
+
+    private void Grow()
+    {
+        var bigger = new CompositorCommand[_ring.Length * 2];
+        int biggerMask = bigger.Length - 1;
+        for (long i = _head; i < _tail; i++) bigger[i & biggerMask] = _ring[i & _mask];
+        _ring = bigger;
+        _mask = biggerMask;
     }
 
     /// <summary>Producer only. Publishes a batch: wakes the consumer if it is idle.</summary>

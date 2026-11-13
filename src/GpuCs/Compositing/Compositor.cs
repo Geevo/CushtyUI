@@ -73,7 +73,8 @@ public sealed class Compositor
         public double BaseScrollX, BaseScrollY;
         public int ClipId;          // visual id of the clipping/scrolling ancestor, 0 = none
         public int ClipIndex;       // resolved index of ClipId (-1 = none); see ResolveClips
-        public bool Unclipped;      // follows ClipId's scroll offset but is not clipped by it (popups); its opacity applies to its subtree
+        public bool Unclipped;      // follows ClipId's scroll offset but is not clipped by it (popups)
+        public bool PassThrough;    // an opacity group: visuals placed under it inherit its opacity but are not clipped to it
         public int RetireGroup;     // != 0: closed popup fading out under a ghost id; the group root's ghost id
         public int GlyphStart, GlyphCount, GlyphFill;
         public int Font;
@@ -109,7 +110,8 @@ public sealed class Compositor
         public RectF ChildClip;
         public bool Visible;        // intersects its clip (else culled from drawing and hit testing)
         public float Opacity;       // own opacity times the inherited group opacity
-        public float ChildAlpha;    // group opacity passed to visuals clipped under this one
+        public float ChildAlpha;    // group opacity passed to visuals placed under this one (= Opacity)
+        public float HitAlpha;      // opacity targets multiplied down the chain: what hit testing goes by
     }
 
     private Visual[] _visuals = new Visual[64];
@@ -223,6 +225,7 @@ public sealed class Compositor
                 {
                     _visuals[ci].ClipId = (int)cmd.Value.X;
                     _visuals[ci].Unclipped = cmd.Value.Y != 0;
+                    _visuals[ci].PassThrough = cmd.Value.Z != 0;
                     _clipsDirty = true;
                 }
                 break;
@@ -795,7 +798,7 @@ public sealed class Compositor
             }
             double ox = 0, oy = 0;
             RectF clip = RectF.Infinite;
-            float alpha = 1;
+            float alpha = 1, hitAlpha = 1;
             if (v.ClipIndex >= 0)
             {
                 ref Frame parent = ref _frame[v.ClipIndex];
@@ -803,16 +806,19 @@ public sealed class Compositor
                 oy = parent.ChildOffsetY;
                 clip = v.Unclipped ? RectF.Infinite : parent.ChildClip;
                 alpha = parent.ChildAlpha;
+                hitAlpha = parent.HitAlpha;
             }
             ref Frame f = ref _frame[i];
             f.Opacity = v.BaseOpacity * alpha;
-            f.ChildAlpha = v.Unclipped ? f.Opacity : alpha;
+            // Opacity applies to the subtree (as CSS opacity does): every link in the chain passes its own on.
+            f.ChildAlpha = f.Opacity;
+            f.HitAlpha = hitAlpha * (float)Math.Clamp(v.Tracks[Opacity].Target, 0, 1);
             f.Rect = new RectF((float)(v.Base.X + ox), (float)(v.Base.Y + oy), v.Base.Z, v.Base.W);
             f.Clip = clip;
             f.Visible = f.Rect.Intersects(clip);
             f.ChildOffsetX = ox - v.BaseScrollX;
             f.ChildOffsetY = oy - v.BaseScrollY;
-            f.ChildClip = clip.Intersect(f.Rect);
+            f.ChildClip = v.PassThrough ? clip : clip.Intersect(f.Rect);
         }
         _frameTime = time;
         if (scrollMoved) ScrollVersion++;
@@ -935,7 +941,7 @@ public sealed class Compositor
         {
             // Pen position in physical px: integer pixel + subpixel bin horizontally, whole-pixel baseline.
             float px = (f.Rect.X + g.X) * scale;
-            float baseline = MathF.Round((f.Rect.Y + g.Y) * scale);
+            float baseline = PixelSnap.Round((f.Rect.Y + g.Y) * scale);
             float ix = MathF.Floor(px);
             int bin = Math.Min(GlyphCache.SubpixelBins - 1, (int)((px - ix) * GlyphCache.SubpixelBins));
             GlyphEntry e = cache.Get(GlyphIds.Font(g.Glyph, font), GlyphIds.Glyph(g.Glyph), pixelSize, bin);
@@ -1034,10 +1040,10 @@ public sealed class Compositor
         int vi = _indexById[_caretVisual];
         ref Channels t = ref _visuals[vi].Tracks;
         float width = MathF.Max(1, MathF.Round(scale)) / scale; // one device pixel per logical px, never thinner than one
-        float x = MathF.Round((f.Rect.X + _caret.X) * scale) / scale;
-        float y = MathF.Round((f.Rect.Y + _caret.Y) * scale) / scale;
+        float x = PixelSnap.Round((f.Rect.X + _caret.X) * scale) / scale;
+        float y = PixelSnap.Round((f.Rect.Y + _caret.Y) * scale) / scale;
         ref QuadPrimitive q = ref scene.AddQuad();
-        q.Bounds = new Vector4(x, y, width, MathF.Round(_caret.Z * scale) / scale);
+        q.Bounds = new Vector4(x, y, width, PixelSnap.Round(_caret.Z * scale) / scale);
         // The text colour, opaque: an empty field's dimmed placeholder must not dim the caret.
         q.Background = Straight(ref t, TR, time) with { W = 1 };
         q.Opacity = opacity;
@@ -1095,8 +1101,9 @@ public sealed class Compositor
             if (_visuals[i].Scrollable) snapshot.AddScroll(_visuals[i].Id, _visuals[i].BaseScroll);
             ref Visual v = ref _visuals[i];
             if (!f.Visible || v.RetireGroup != 0) continue; // a closing popup can't be hit
-            // Hit testing follows where opacity is heading: an opening popup is clickable from its first frame.
-            entries[n++] = new PresentationSnapshot.Entry(v.Id, f.Rect, (float)v.Tracks[Opacity].Target, f.Clip);
+            // Hit testing follows where opacity is heading: an opening popup is clickable from its first frame,
+            // and anything under a group fading to 0 stops taking clicks at once.
+            entries[n++] = new PresentationSnapshot.Entry(v.Id, f.Rect, f.HitAlpha, f.Clip);
         }
         snapshot.EndWrite(n);
     }

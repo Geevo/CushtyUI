@@ -86,7 +86,7 @@ public static class DesktopHost
         return render.Error == null ? 0 : 1;
     }
 
-    private static void Handle(DesktopApp app, UiContext ui, in PlatformEvent ev)
+    internal static void Handle(DesktopApp app, UiContext ui, in PlatformEvent ev)
     {
         switch (ev.Kind)
         {
@@ -122,7 +122,7 @@ public static class DesktopHost
         }
     }
 
-    private static void ApplySize(UiContext ui, int pixelWidth, int pixelHeight, float scale)
+    internal static void ApplySize(UiContext ui, int pixelWidth, int pixelHeight, float scale)
     {
         ui.Scale = scale;
         ui.Width = pixelWidth / scale;

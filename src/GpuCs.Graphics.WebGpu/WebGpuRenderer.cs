@@ -130,6 +130,35 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     private readonly PresentPacing _pacing;
     private string _adapterName = "unknown", _backendName = "unknown";
 
+    // Offscreen mode: no surface; frames render into _targetH (RGBA8Unorm) and ReadPixels copies them out.
+    private readonly bool _offscreen;
+    private TextureHandle _targetH;
+
+    /// <summary>True for a renderer made by <see cref="CreateOffscreen"/>.</summary>
+    public bool IsOffscreen => _offscreen;
+
+    /// <summary>
+    /// A renderer with no window: frames render into an RGBA8Unorm texture of the given size, and
+    /// <see cref="ReadPixels"/> copies the last one out. For tests and headless hosts. The adapter is
+    /// whatever Dawn picks without a surface (on Vulkan, <c>VK_DRIVER_FILES</c> selects the driver, e.g.
+    /// lavapipe for software rendering).
+    /// </summary>
+    public static WebGpuRenderer CreateOffscreen(int pixelWidth, int pixelHeight) => new(pixelWidth, pixelHeight);
+
+    private WebGpuRenderer(int pixelWidth, int pixelHeight)
+    {
+        DawnRuntime.EnsureLoaded();
+        _instance = WebGPU.CreateInstance() ?? throw new InvalidOperationException("wgpuCreateInstance failed (Dawn not loadable?).");
+        _instanceH = WebGPUMarshal.GetHandle(_instance);
+        _offscreen = true;
+        _self = GCHandle.Alloc(this);
+        _pacing = PresentPacing.Fifo;
+        CreateDeviceResources();
+        AdapterName = _adapterName;
+        BackendName = _backendName;
+        Resize(pixelWidth, pixelHeight);
+    }
+
     /// <summary>
     /// Everything that belongs to a device: adapter, device, queue, pipeline, buffers, atlas, timing.
     /// The instance and the surface outlive devices: a window gets one surface for its lifetime (a
@@ -153,12 +182,20 @@ public sealed unsafe class WebGpuRenderer : IDisposable
             && Environment.GetEnvironmentVariable("GPUCS_GPU_TIMING") != "0";
         _deviceH = CreateDevice(_instanceH, _adapterH, wantTiming);
 
-        SurfaceCapabilitiesFFI caps = default;
-        if (WebGPU_FFI.SurfaceGetCapabilities(_surfaceH, _adapterH, &caps) != Status.Success || caps.FormatCount == 0)
-            throw new InvalidOperationException("Surface has no capabilities for this adapter.");
-        _format = PickFormat(new ReadOnlySpan<TextureFormat>(caps.Formats, (int)caps.FormatCount));
-        _presentMode = PickPresentMode(new ReadOnlySpan<PresentMode>(caps.PresentModes, (int)caps.PresentModeCount), _pacing);
-        WebGPU_FFI.SurfaceCapabilitiesFreeMembers(caps);
+        if (_offscreen)
+        {
+            _format = TextureFormat.RGBA8Unorm;
+            _presentMode = PresentMode.Fifo;
+        }
+        else
+        {
+            SurfaceCapabilitiesFFI caps = default;
+            if (WebGPU_FFI.SurfaceGetCapabilities(_surfaceH, _adapterH, &caps) != Status.Success || caps.FormatCount == 0)
+                throw new InvalidOperationException("Surface has no capabilities for this adapter.");
+            _format = PickFormat(new ReadOnlySpan<TextureFormat>(caps.Formats, (int)caps.FormatCount));
+            _presentMode = PickPresentMode(new ReadOnlySpan<PresentMode>(caps.PresentModes, (int)caps.PresentModeCount), _pacing);
+            WebGPU_FFI.SurfaceCapabilitiesFreeMembers(caps);
+        }
         _alphaMode = CompositeAlphaMode.Auto; // WebGPUSharp 0.5.8 does not expose supported alpha modes
 
         _queueH = WebGPU_FFI.DeviceGetQueue(_deviceH);
@@ -175,6 +212,7 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     private void ReleaseDeviceResources()
     {
         // Callers release the surface first (ReleaseSurface).
+        ReleaseTarget();
         ReleaseQuadResources();
         _quadCapacity = 0;
         ReleaseAtlas();
@@ -219,8 +257,11 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         WebGPU_FFI.InstanceProcessEvents(_instanceH);
         _lossReason = null;
         _deviceError = null;
-        _surfaceH = CreateSurface(_instanceH, _native);
-        if ((nuint)_surfaceH == 0) throw new InvalidOperationException($"Failed to recreate the {_native.Kind} surface.");
+        if (!_offscreen)
+        {
+            _surfaceH = CreateSurface(_instanceH, _native);
+            if ((nuint)_surfaceH == 0) throw new InvalidOperationException($"Failed to recreate the {_native.Kind} surface.");
+        }
         CreateDeviceResources();
         _needsReconfigure = true;
     }
@@ -731,6 +772,23 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     private void Configure()
     {
         _needsReconfigure = false;
+        if (_offscreen)
+        {
+            ReleaseTarget();
+            if (_width == 0 || _height == 0) return;
+            var desc = new TextureDescriptorFFI
+            {
+                Usage = TextureUsage.RenderAttachment | TextureUsage.CopySrc,
+                Dimension = TextureDimension.D2,
+                Size = new Extent3D { Width = _width, Height = _height, DepthOrArrayLayers = 1 },
+                Format = _format,
+                MipLevelCount = 1,
+                SampleCount = 1,
+            };
+            _targetH = WebGPU_FFI.DeviceCreateTexture(_deviceH, &desc);
+            _configured = true;
+            return;
+        }
         if (_width == 0 || _height == 0)
         {
             if (_configured) { _surfaceH.Unconfigure(); _configured = false; }
@@ -764,6 +822,11 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         if (_lossReason != null) return FrameStatus.DeviceLost;
         if (_needsReconfigure) Configure();
         if (!_configured) return FrameStatus.Skipped;
+        if (_offscreen)
+        {
+            _frameTexture = _targetH;
+            return FrameStatus.Presented;
+        }
 
         SurfaceTextureFFI st = default;
         _surfaceH.GetCurrentTexture(&st);
@@ -860,10 +923,93 @@ public sealed unsafe class WebGpuRenderer : IDisposable
             WebGPU_FFI.BufferMapAsync(_readbackH[slot], MapMode.Read, 0, 16, info);
         }
 
+        if (_offscreen)
+        {
+            _frameTexture = default; // _targetH keeps the frame for ReadPixels
+            return;
+        }
         _surfaceH.Present();
         _frameTexture.Release();
         _frameTexture = default;
     }
+
+    private void ReleaseTarget()
+    {
+        if ((nuint)_targetH == 0) return;
+        WebGPU_FFI.TextureDestroy(_targetH);
+        WebGPU_FFI.TextureRelease(_targetH);
+        _targetH = default;
+        _configured = false;
+    }
+
+    private struct ReadbackState { public int Done; public MapAsyncStatus Status; }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    private static void OnReadbackMapped(MapAsyncStatus status, StringViewFFI message, void* state, void* unused)
+    {
+        var s = (ReadbackState*)state;
+        s->Status = status;
+        s->Done = 1;
+    }
+
+    /// <summary>
+    /// Offscreen only: copies the last rendered frame into <paramref name="rgba"/> (width × height × 4 bytes,
+    /// rows top to bottom, premultiplied RGBA as rendered). Waits for the GPU. Allocates a staging buffer per
+    /// call: for tests, not per frame.
+    /// </summary>
+    public void ReadPixels(Span<byte> rgba)
+    {
+        if (!_offscreen) throw new InvalidOperationException("ReadPixels needs an offscreen renderer.");
+        if ((nuint)_targetH == 0) throw new InvalidOperationException("Nothing has been rendered.");
+        int w = (int)_width, h = (int)_height;
+        if (rgba.Length < w * h * 4) throw new ArgumentException("Buffer too small.", nameof(rgba));
+        uint stride = (uint)((w * 4 + 255) & ~255); // copies need 256-byte row alignment
+        ulong size = (ulong)stride * (ulong)h;
+        var bdesc = new BufferDescriptorFFI { Usage = BufferUsage.MapRead | BufferUsage.CopyDst, Size = size };
+        BufferHandle staging = WebGPU_FFI.DeviceCreateBuffer(_deviceH, &bdesc);
+        try
+        {
+            CommandEncoderHandle encoder = WebGPU_FFI.DeviceCreateCommandEncoder(_deviceH, null);
+            var src = new TexelCopyTextureInfoFFI { Texture = _targetH, MipLevel = 0, Aspect = TextureAspect.All };
+            var dst = new TexelCopyBufferInfoFFI
+            {
+                Layout = new TexelCopyBufferLayout { Offset = 0, BytesPerRow = stride, RowsPerImage = (uint)h },
+                Buffer = staging,
+            };
+            var extent = new Extent3D { Width = (uint)w, Height = (uint)h, DepthOrArrayLayers = 1 };
+            WebGPU_FFI.CommandEncoderCopyTextureToBuffer(encoder, &src, &dst, &extent);
+            CommandBufferHandle commands = WebGPU_FFI.CommandEncoderFinish(encoder, null);
+            WebGPU_FFI.QueueSubmit(_queueH, 1, &commands);
+            WebGPU_FFI.CommandBufferRelease(commands);
+            WebGPU_FFI.CommandEncoderRelease(encoder);
+
+            ReadbackState state = default;
+            var info = new BufferMapCallbackInfoFFI { Mode = CallbackMode.AllowProcessEvents, Callback = &OnReadbackMapped, Userdata1 = &state };
+            WebGPU_FFI.BufferMapAsync(staging, MapMode.Read, 0, (nuint)size, info);
+            long deadline = System.Diagnostics.Stopwatch.GetTimestamp() + 30 * System.Diagnostics.Stopwatch.Frequency;
+            while (Volatile.Read(ref state.Done) == 0)
+            {
+                WebGPU_FFI.InstanceProcessEvents(_instanceH);
+                if (Volatile.Read(ref state.Done) != 0) break;
+                if (System.Diagnostics.Stopwatch.GetTimestamp() > deadline) throw new TimeoutException("GPU readback did not finish in 30 s.");
+                Thread.Yield();
+            }
+            if (state.Status != MapAsyncStatus.Success) throw new InvalidOperationException($"GPU readback failed ({state.Status}).");
+            var mapped = (byte*)WebGPU_FFI.BufferGetConstMappedRange(staging, 0, (nuint)size);
+            for (int y = 0; y < h; y++)
+                new ReadOnlySpan<byte>(mapped + (long)y * stride, w * 4).CopyTo(rgba.Slice(y * w * 4, w * 4));
+            WebGPU_FFI.BufferUnmap(staging);
+        }
+        finally
+        {
+            WebGPU_FFI.BufferDestroy(staging);
+            WebGPU_FFI.BufferRelease(staging);
+        }
+    }
+
+    /// <summary>Drawable size in pixels (offscreen: the target's size).</summary>
+    public int PixelWidth => (int)_width;
+    public int PixelHeight => (int)_height;
 
     /// <summary>
     /// Releases the surface before its device is destroyed: the Surface's destructor detaches its last
@@ -872,7 +1018,7 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     private void ReleaseSurface()
     {
         if ((nuint)_frameTexture != 0) { _frameTexture.Release(); _frameTexture = default; }
-        if (_configured) _surfaceH.Unconfigure();
+        if (_configured && !_offscreen) _surfaceH.Unconfigure();
         _configured = false;
         if ((nuint)_surfaceH != 0) { _surfaceH.Release(); _surfaceH = default; }
     }

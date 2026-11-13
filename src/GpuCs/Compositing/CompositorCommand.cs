@@ -127,8 +127,13 @@ public struct CompositorCommand
     /// Sets the visual's clipping/scrolling ancestor. With <paramref name="unclipped"/> it moves with that
     /// ancestor's scroll offset but is not clipped by it (a popup anchored inside a scroll container).
     /// </summary>
-    public static CompositorCommand Clip(int id, int clipVisualId, double time, bool unclipped = false) =>
-        new() { Kind = CommandKind.SetClip, VisualId = id, Value = new(clipVisualId, unclipped ? 1 : 0, 0, 0), Time = time };
+    /// <summary>
+    /// Places a visual under <paramref name="clipVisualId"/>: it moves with that visual's scroll offset, takes its
+    /// opacity and is clipped to it, unless <paramref name="unclipped"/> (popups). A <paramref name="passThrough"/>
+    /// visual is an opacity group: what is placed under it takes its opacity but is not clipped to it.
+    /// </summary>
+    public static CompositorCommand Clip(int id, int clipVisualId, double time, bool unclipped = false, bool passThrough = false) =>
+        new() { Kind = CommandKind.SetClip, VisualId = id, Value = new(clipVisualId, unclipped ? 1 : 0, passThrough ? 1 : 0, 0), Time = time };
 
     public static CompositorCommand Text(int id, int glyphCount, int font, float size, double time, bool clip = false) =>
         new() { Kind = CommandKind.SetText, VisualId = id, Value = new(glyphCount, font, size, clip ? 1 : 0), Time = time };
