@@ -119,6 +119,7 @@ public sealed class Compositor
         // sweeping thousands of off-screen visuals never touches their spring tracks.
         public int Id;
         public int Order;
+        public bool Dead;           // removed; Compact closes the hole
         public bool Live;           // tracks may be animating or changed since the last sample
         public bool Resample;       // settled since the last sample: sample once more
         public Vector4 Base;        // sampled x, y, w, h (before ancestors' scroll offsets)
@@ -174,6 +175,7 @@ public sealed class Compositor
 
     private Visual[] _visuals = new Visual[64];
     private int _count;
+    private int _dead; // removed visuals not yet compacted away (see Compact)
     private readonly Dictionary<int, int> _indexById = new(64);
     private double _lastSampleTime = double.NegativeInfinity;
     private double _sizeSettleAt;
@@ -236,7 +238,7 @@ public sealed class Compositor
 
     public int ScrollVersion { get; private set; }
 
-    public int VisualCount => _count;
+    public int VisualCount => _count - _dead;
 
     /// <summary>Number of spring channels that were still moving after the last <see cref="Tick"/>.</summary>
     public int ActiveTrackCount => _activeTracks;
@@ -381,6 +383,7 @@ public sealed class Compositor
     private void CreateVisual(int id)
     {
         if (_indexById.ContainsKey(id)) return;
+        if (_count == _visuals.Length) Compact();
         if (_count == _visuals.Length)
         {
             Array.Resize(ref _visuals, _count * 2);
@@ -417,14 +420,38 @@ public sealed class Compositor
         if (!_indexById.Remove(id, out int index)) return;
         if (_caretVisual == id) _caretVisual = 0;
         if (_decoVisual == id) _decoCount = 0;
-        _glyphLive -= _visuals[index].GlyphCount;
-        FreeExtra(ref _visuals[index]);
+        ref Visual v = ref _visuals[index];
+        _glyphLive -= v.GlyphCount;
+        FreeExtra(ref v);
+        // Leave a hole and close the holes once, before anything next walks the visuals: a list window
+        // shift removes hundreds of rows in one batch, and shifting the array down for each of them
+        // (to keep paint order) cost 15 µs a row, 4.5 ms of a 240 Hz scrollbar drag's frame.
+        v = default;
+        v.Dead = true;
+        v.ClipIndex = -1;
+        _dead++;
         _clipsDirty = true;
-        // Preserve paint order: shift later visuals down.
-        Array.Copy(_visuals, index + 1, _visuals, index, _count - index - 1);
-        _count--;
-        _visuals[_count] = default;
-        for (int i = index; i < _count; i++) _indexById[_visuals[i].Id] = i;
+    }
+
+    /// <summary>Closes the holes <see cref="RemoveVisual"/> left, keeping paint order. One pass for any number of them.</summary>
+    private void Compact()
+    {
+        if (_dead == 0) return;
+        int w = 0;
+        for (int r = 0; r < _count; r++)
+        {
+            if (_visuals[r].Dead) continue;
+            if (w != r)
+            {
+                _visuals[w] = _visuals[r];
+                _indexById[_visuals[w].Id] = w;
+            }
+            w++;
+        }
+        Array.Clear(_visuals, w, _count - w);
+        _count = w;
+        _dead = 0;
+        _clipsDirty = true;
     }
 
     /// <summary>Fade used when a popup closes.</summary>
@@ -439,6 +466,7 @@ public sealed class Compositor
 
     private void RetireVisual(int id, double time)
     {
+        Compact();
         if (!_indexById.TryGetValue(id, out int root)) return;
         int group = _nextGhostId;
         int n = 0;
@@ -486,6 +514,7 @@ public sealed class Compositor
 
     private void SweepRetired()
     {
+        Compact();
         for (int i = 0; i < _count; i++)
         {
             ref Visual v = ref _visuals[i];
@@ -601,6 +630,7 @@ public sealed class Compositor
     /// </summary>
     public bool Tick(double time)
     {
+        Compact();
         int active = 0;
         for (int i = 0; i < _count; i++)
         {
@@ -647,6 +677,7 @@ public sealed class Compositor
     /// <summary>Stable insertion sort by paint order; cheap when nearly sorted (the common case).</summary>
     private void EnsureOrder()
     {
+        Compact();
         if (!_orderDirty) return;
         _orderDirty = false;
         int firstMoved = int.MaxValue;
@@ -700,6 +731,7 @@ public sealed class Compositor
     /// <summary>Copies live runs into the spare buffer (no allocation unless the live set itself outgrew it).</summary>
     private void CompactGlyphs(int needed)
     {
+        Compact();
         if (_glyphLive + needed > _glyphs.Length / 2)
         {
             int size = _glyphs.Length;
@@ -883,6 +915,7 @@ public sealed class Compositor
 
     private void ResolveClips()
     {
+        Compact();
         if (!_clipsDirty) return;
         _clipsDirty = false;
         for (int i = 0; i < _count; i++)
@@ -963,6 +996,7 @@ public sealed class Compositor
     /// <summary>Diagnostics only (allocates): lists still-moving channels as "id.channel=value→target".</summary>
     public string DescribeActive(double time)
     {
+        Compact();
         var sb = new System.Text.StringBuilder();
         for (int i = 0; i < _count; i++)
             for (int c = 0; c < ChannelCount; c++)

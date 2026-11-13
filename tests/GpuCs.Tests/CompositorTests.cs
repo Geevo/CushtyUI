@@ -96,6 +96,37 @@ public class CompositorTests
     }
 
     [Test]
+    public async Task RemovingManyVisualsInABatchKeepsPaintOrderAndIds()
+    {
+        // Removals leave holes that are closed once before the next frame (a list window shift removes
+        // hundreds of rows at a time); commands after a removal, and an id reused at once, must still land.
+        var c = new Compositor();
+        var scene = new SceneT();
+        c.Apply(CompositorCommand.Viewport(800, 600, 1, 0));
+        for (int id = 1; id <= 10; id++)
+        {
+            c.Apply(CompositorCommand.Create(id, 0));
+            c.Apply(CompositorCommand.Set(id, VisualProperty.Bounds, new Vector4(id * 10, 0, 5, 5), 0));
+            c.Apply(CompositorCommand.Set(id, VisualProperty.Fill, new Vector4(1, 1, 1, 1), 0));
+        }
+        for (int id = 1; id <= 10; id += 2) c.Apply(CompositorCommand.Remove(id, 0));
+        c.Apply(CompositorCommand.Set(4, VisualProperty.Bounds, new Vector4(400, 0, 5, 5), 0));
+        c.Apply(CompositorCommand.Create(3, 0)); // reused: paints last
+        c.Apply(CompositorCommand.Set(3, VisualProperty.Bounds, new Vector4(300, 0, 5, 5), 0));
+        c.Apply(CompositorCommand.Set(3, VisualProperty.Fill, new Vector4(1, 1, 1, 1), 0));
+        c.Apply(CompositorCommand.Remove(7, 0)); // already gone: ignored
+        await Assert.That(c.VisualCount).IsEqualTo(6);
+        c.Tick(0);
+        c.BuildScene(scene, 0);
+        var xs = new List<float>();
+        foreach (var q in scene.Quads) xs.Add(q.Bounds.X);
+        await Assert.That(string.Join(",", xs)).IsEqualTo("20,400,60,80,100,300");
+        await Assert.That(c.TryGetBounds(4, 0, out RectF b4)).IsTrue();
+        await Assert.That(b4.X).IsEqualTo(400f);
+        await Assert.That(c.TryGetBounds(5, 0, out _)).IsFalse();
+    }
+
+    [Test]
     public async Task SnapshotHitTestsTopMostVisible()
     {
         var c = WithBox(out _);
