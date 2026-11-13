@@ -204,6 +204,46 @@ public sealed class GlyphCache
 
     public int GlyphCount => _entries.Count;
 
+    private readonly Dictionary<(int Path, int ScaleQ), GlyphEntry> _paths = new();
+    private GpuCs.Imaging.PathRasterizer? _pathRasterizer;
+
+    /// <summary>Vector paths rasterized and cached (one per path and size).</summary>
+    public int PathCount => _paths.Count;
+
+    /// <summary>
+    /// Looks up or rasterizes a <see cref="GpuCs.Imaging.VectorPath"/> at <paramref name="scale"/> physical px per
+    /// view-box unit into the coverage page. The entry's Left and -Top are the bitmap's offset from the view box's
+    /// origin in pixels. An unknown path or one that draws nothing gives an empty entry.
+    /// </summary>
+    public GlyphEntry GetPath(int pathId, float scale)
+    {
+        var key = (pathId, (int)MathF.Round(scale * 64));
+        if (_paths.TryGetValue(key, out GlyphEntry entry)) return entry;
+        entry = default;
+        if (GpuCs.Imaging.VectorPath.Find(pathId) is { } path && key.Item2 > 0)
+        {
+            _pathRasterizer ??= new GpuCs.Imaging.PathRasterizer();
+            GpuCs.Imaging.PathRasterizer r = _pathRasterizer;
+            if (r.Rasterize(path, key.Item2 / 64f, out int left, out int top))
+            {
+                if (!Gray.CanEverFit(r.Width, r.Height)) Oversized++;
+                else
+                {
+                    if (!Gray.Allocate(r.Width, r.Height, out int x, out int y))
+                    {
+                        Clear();
+                        if (!Gray.Allocate(r.Width, r.Height, out x, out y))
+                            throw new InvalidOperationException("Path did not fit an empty atlas page.");
+                    }
+                    Gray.Blit(r.Coverage.AsSpan(0, r.Width * r.Height), r.Width, r.Height, x, y);
+                    entry = new GlyphEntry((ushort)x, (ushort)y, (ushort)r.Width, (ushort)r.Height, (short)left, (short)-top);
+                }
+            }
+        }
+        _paths[key] = entry;
+        return entry;
+    }
+
     /// <summary>Looks up or rasterizes a glyph. <paramref name="pixelSize"/> is the physical font size.</summary>
     public GlyphEntry Get(FontId font, uint glyph, float pixelSize, int bin)
     {
@@ -248,6 +288,7 @@ public sealed class GlyphCache
     private void Clear()
     {
         _entries.Clear();
+        _paths.Clear();
         Gray.Clear();
         Color?.Clear();
         Resets++;

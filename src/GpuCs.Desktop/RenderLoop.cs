@@ -52,7 +52,7 @@ internal sealed class RenderLoop
     /// <param name="rasterizer">Used only on the render thread (FreeType state is not shared with the shaper).</param>
     public RenderLoop(CommandQueue queue, PresentationSnapshot snapshot, AnimationClock clock, NativeSurface surface, DesktopOptions options, IGlyphRasterizer? rasterizer)
     {
-        _glyphs = rasterizer == null ? null : new GlyphCache(rasterizer);
+        _glyphs = new GlyphCache(rasterizer ?? (IGlyphRasterizer)NoGlyphs.Instance); // paths need it without fonts too
         _compositor = new Compositor(_glyphs);
         _queue = queue;
         _snapshot = snapshot;

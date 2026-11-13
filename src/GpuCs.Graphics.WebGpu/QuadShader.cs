@@ -18,7 +18,7 @@ struct Quad {
     background: vec4f,   // straight rgba
     border_color: vec4f, // straight rgba
     clip: vec4f,         // logical x, y, w, h
-    params: vec4f,       // border width, opacity, kind (0 rect, 1 glyph, 2 colour glyph, 3 image), glyph scale (0 = 1:1)
+    params: vec4f,       // border width, opacity, kind (0 rect, 1 glyph, 2 colour glyph, 3 image, 4 shadow, 5 gradient), glyph scale (0 = 1:1)
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;
@@ -45,7 +45,10 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     let corner = vec2f(f32(vi & 1u), f32(vi >> 1u));
     // 1:1 glyphs are pixel-aligned bitmaps; resampled glyphs (animating size) need the fringe like rects.
     let glyph = q.params.z > 0.5 && q.params.z < 2.5 && q.params.w == 0.0;
-    let fringe = select(1.0, 0.0, glyph);
+    var fringe = select(1.0, 0.0, glyph);
+    if (q.params.z > 3.5 && q.params.z < 4.5) {
+        fringe = ceil(3.0 * q.params.x * s) + 1.0; // a shadow reaches 3 sigma past its shape
+    }
     // Glyph origins were snapped to whole physical pixels on the CPU; bounds * scale only recovers that
     // up to float error, so round it back (the fragment stage indexes texels from the same value).
     let origin = select(q.bounds.xy * s, round(q.bounds.xy * s), glyph) - vec2f(fringe);
@@ -106,6 +109,47 @@ fn image_sample(src: vec4f, uv: vec2f) -> vec4f {
     return mix(top, bottom, f.y);
 }
 
+// Shadow of a rounded box (Evan Wallace's method): the Gaussian is integrated exactly along x with erf and
+// sampled along y; p is relative to the box centre, everything in physical px.
+fn erf2(x: vec2f) -> vec2f {
+    let s = sign(x);
+    let a = abs(x);
+    var r = 1.0 + (0.278393 + (0.230389 + 0.078108 * (a * a)) * a) * a;
+    r = r * r;
+    return s - s / (r * r);
+}
+
+fn gaussian(x: f32, sigma: f32) -> f32 {
+    return exp(-(x * x) / (2.0 * sigma * sigma)) / (2.50662827 * sigma);
+}
+
+fn shadow_x(x: f32, y: f32, sigma: f32, corner: f32, half_size: vec2f) -> f32 {
+    let delta = min(half_size.y - corner - abs(y), 0.0);
+    let curved = half_size.x - corner + sqrt(max(0.0, corner * corner - delta * delta));
+    let integral = 0.5 + 0.5 * erf2((x + vec2f(-curved, curved)) * (0.70710678 / sigma));
+    return integral.y - integral.x;
+}
+
+fn box_shadow(p: vec2f, half_size: vec2f, sigma: f32, corner: f32) -> f32 {
+    let low = p.y - half_size.y;
+    let high = p.y + half_size.y;
+    let start = clamp(-3.0 * sigma, low, high);
+    let end = clamp(3.0 * sigma, low, high);
+    let step = (end - start) / 6.0;
+    var y = start + step * 0.5;
+    var value = 0.0;
+    for (var i = 0; i < 6; i++) {
+        value += shadow_x(p.x, p.y - y, sigma, corner, half_size) * gaussian(y, sigma) * step;
+        y += step;
+    }
+    return value;
+}
+
+// Interleaved gradient noise in [-0.5, 0.5) / 255: dithers gradients so 8-bit output doesn't band.
+fn dither(pixel: vec2f) -> f32 {
+    return (fract(52.9829189 * fract(dot(floor(pixel), vec2f(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4f {
     let q = quads[in.instance];
@@ -115,6 +159,51 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     let clip_max = clip_min + q.clip.zw * s;
     if (any(in.pixel < clip_min) || any(in.pixel >= clip_max)) {
         discard;
+    }
+
+    if (q.params.z > 3.5) {
+        let half_size = q.bounds.zw * s * 0.5;
+        let p = in.pixel - (q.bounds.xy * s + half_size);
+        if (q.params.z > 4.5) {
+            // Gradient fill.
+            let coverage = clamp(0.5 - rounded_box_sdf(p, half_size, corner_radius(q, p, half_size, s)), 0.0, 1.0);
+            if (coverage <= 0.0) {
+                discard;
+            }
+            var t: f32;
+            if (q.params.w > 0.5) {
+                t = length(p / max(half_size * 1.41421356, vec2f(1e-4)));
+            } else {
+                let dir = vec2f(sin(q.params.x), -cos(q.params.x));
+                let len = abs(2.0 * half_size.x * dir.x) + abs(2.0 * half_size.y * dir.y);
+                t = dot(p, dir) / max(len, 1e-4) + 0.5;
+            }
+            t = clamp(t, 0.0, 1.0);
+            let a = vec4f(q.background.rgb * q.background.a, q.background.a);
+            let b = vec4f(q.border_color.rgb * q.border_color.a, q.border_color.a);
+            var c = mix(a, b, t);
+            c = vec4f(clamp(c.rgb + vec3f(dither(in.pixel)) * c.a, vec3f(0.0), vec3f(c.a)), c.a);
+            return c * (coverage * q.params.y);
+        }
+        // Shadow, cut out under the element's own box (the casting shape minus offset and spread).
+        let sigma = q.params.x * s;
+        let corner = corner_radius(q, p, half_size, s);
+        var a: f32;
+        if (sigma < 0.05) {
+            a = clamp(0.5 - rounded_box_sdf(p, half_size, corner), 0.0, 1.0);
+        } else {
+            a = box_shadow(p, half_size, sigma, corner);
+        }
+        let spread = q.border_color.z * s;
+        let box_half = max(half_size - vec2f(spread), vec2f(0.0));
+        let bp = p + q.border_color.xy * s;
+        let box_corner = max(corner - spread, 0.0);
+        let inside = clamp(0.5 - rounded_box_sdf(bp, box_half, min(box_corner, min(box_half.x, box_half.y))), 0.0, 1.0);
+        a = a * (1.0 - inside) * q.background.a * q.params.y;
+        if (a <= 0.0) {
+            discard;
+        }
+        return vec4f(q.background.rgb * a, a);
     }
 
     if (q.params.z > 2.5) {

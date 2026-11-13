@@ -51,6 +51,11 @@ public enum CommandKind : byte
     /// a version that changes when the image finishes loading). Id 0 removes it. It paints above the fill, below text.
     /// </summary>
     SetImage,
+    /// <summary>
+    /// Draws a vector path in the visual's text colour: Value.X = <see cref="GpuCs.Imaging.VectorPath.Id"/> (0 removes
+    /// it). Its view box is fitted into the visual (aspect kept, centred). It paints above the fill and any image.
+    /// </summary>
+    SetPath,
 }
 
 public enum ScrollToMode : byte
@@ -82,6 +87,14 @@ public enum VisualProperty : byte
     TextColor,
     /// <summary>Scroll offset x, y of a scroll container (logical px).</summary>
     ScrollOffset,
+    /// <summary>Drop shadow geometry: offset x, offset y, blur radius, spread (logical px).</summary>
+    Shadow,
+    /// <summary>Drop shadow r, g, b, a (alpha 0 = none).</summary>
+    ShadowColor,
+    /// <summary>Gradient: angle in radians in x (animated); kind in y (<see cref="GpuCs.UI.GradientKind"/>, set at once).</summary>
+    Gradient,
+    /// <summary>The gradient's end colour r, g, b, a; the fill is its start.</summary>
+    GradientColor,
 }
 
 /// <summary>
@@ -170,6 +183,9 @@ public struct CompositorCommand
 
     public static CompositorCommand Image(int id, int imageId, GpuCs.Imaging.ImageFit fit, int version, double time) =>
         new() { Kind = CommandKind.SetImage, VisualId = id, Value = new(imageId, (float)fit, version, 0), Time = time };
+
+    public static CompositorCommand Path(int id, int pathId, double time) =>
+        new() { Kind = CommandKind.SetPath, VisualId = id, Value = new(pathId, 0, 0, 0), Time = time };
 
     public static CompositorCommand Background(ColorF color, double time) =>
         new() { Kind = CommandKind.SetBackground, Value = color.ToVector4(), Time = time };

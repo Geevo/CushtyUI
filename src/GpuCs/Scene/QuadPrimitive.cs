@@ -36,4 +36,16 @@ public struct QuadPrimitive
     /// rounded by <see cref="CornerRadii"/>, faded by <see cref="Background"/>.W and <see cref="Opacity"/>.
     /// </summary>
     public const float KindImage = 3;
+    /// <summary>
+    /// A blurred rounded-rect shadow: <see cref="Bounds"/> and <see cref="CornerRadii"/> are the casting shape (offset and
+    /// spread applied), <see cref="Background"/> its colour, <see cref="BorderWidth"/> the Gaussian sigma (logical px), and
+    /// <see cref="BorderColor"/> = (offset x, offset y, spread, 0) so the element's own box can be cut out of it.
+    /// </summary>
+    public const float KindShadow = 4;
+    /// <summary>
+    /// A gradient-filled rounded rect: <see cref="Background"/> to <see cref="BorderColor"/> (straight RGBA),
+    /// <see cref="BorderWidth"/> the angle in radians (0 = to top, clockwise, as in CSS), <see cref="GlyphScale"/>
+    /// 0 for linear or 1 for radial (from the centre to the farthest corner). No border: one is drawn over it.
+    /// </summary>
+    public const float KindGradient = 5;
 }

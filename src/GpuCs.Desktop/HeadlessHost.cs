@@ -162,6 +162,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             _glyphs = new GlyphCache(_rasterizer);
             Ui.Shaper = _shaper;
         }
+        _glyphs ??= new GlyphCache(NoGlyphs.Instance); // vector paths need it without fonts too
         Compositor = new Compositor(_glyphs);
         GpuCs.Imaging.ImageSource.InstallDefaultDecoder(GpuCs.Platform.Sdl3.SdlImage.TryCreate());
         int pw = (int)MathF.Round(options.Width * options.Scale), ph = (int)MathF.Round(options.Height * options.Scale);

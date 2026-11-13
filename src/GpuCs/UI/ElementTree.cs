@@ -49,6 +49,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public float SentBorderWidth;
         public float SentRadius;
         public float SentOpacity;
+        public BoxShadow SentShadow;
+        public GradientKind SentGradient;
+        public ColorF SentGradientTo;
+        public float SentGradientAngle;
         public bool HasText;
         public int TextVersion;         // bumped whenever the shaped layout changes
         public bool HasSentText;
@@ -87,6 +91,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int SentImageId;
         public ImageFit SentFit;
         public ImageState SentImageState;
+        public int SentPathId;
+        public Vector2 PathSize;        // an Icon's view box size: its natural size in logical px
         public bool HasContextMenu;
         public KeyChord Shortcut;
         public bool HasPoint;           // a popup at Point (window px) instead of beside its anchor
@@ -279,6 +285,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.HasFileDrop = desc.HasFileDrop;
             _fileDrops[n] = desc.FileDrop;
             SyncImage(n, ref desc);
+            bool pathToggled = SyncPath(n, ref desc); // an icon is drawn in the text colour
             bool overlay = desc.Overlay;
             if (overlay != node.Overlay || (overlay && (node.Placement != desc.Placement || node.MatchAnchorWidth != desc.MatchAnchorWidth
                 || node.HasPoint != desc.HasPoint || node.Point != desc.Point || node.Follow != desc.Follow)))
@@ -335,7 +342,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (desc.HasText) ReconcileText(n, ref desc);
             else if (node.HasText) ClearText(n);
             bool disabledToggled = node.OwnDisabled != desc.Disabled;
-            if (node.IsNew || textToggled || disabledToggled || !node.Paint.Equals(desc.Paint))
+            if (node.IsNew || textToggled || pathToggled || disabledToggled || !node.Paint.Equals(desc.Paint))
             {
                 node.Paint = desc.Paint;
                 node.OwnDisabled = desc.Disabled;
@@ -473,6 +480,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.SentImageState = state;
         node.SentFit = desc.Fit;
         Send(CompositorCommand.Image(n + 1, id, desc.Fit, (int)state, _now));
+    }
+
+    /// <summary>Sends the icon's path when it changed; a new view box size lays out again.</summary>
+    /// <returns>Whether it became or stopped being an icon.</returns>
+    private bool SyncPath(int n, ref ElementDesc<TMsg> desc)
+    {
+        ref Node node = ref _nodes[n];
+        GpuCs.Imaging.VectorPath? path = desc.IconPath;
+        int id = path?.Id ?? 0;
+        if (id == node.SentPathId) return false;
+        bool toggled = (id == 0) != (node.SentPathId == 0);
+        Vector2 size = path == null ? default : new Vector2(path.ViewBox.Width, path.ViewBox.Height);
+        if (size != node.PathSize) MarkDirty(n);
+        node.PathSize = size;
+        node.SentPathId = id;
+        Send(CompositorCommand.Path(n + 1, id, _now));
+        return toggled;
     }
 
     /// <summary>After an update: a disabled element loses hover, press, focus and any drag in progress.</summary>
@@ -654,6 +678,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         float w = l.Width.Kind == SizeKind.Fixed ? l.Width.Value : contentW + l.Padding.Horizontal;
         float h = l.Height.Kind == SizeKind.Fixed ? l.Height.Value : contentH + l.Padding.Vertical;
         if (_images[n] is { State: ImageState.Ready } image) (w, h) = ImageSize(in l, image.Size, w, h);
+        else if (node.PathSize.X > 0) (w, h) = ImageSize(in l, node.PathSize, w, h);
         node.Measured = new Vector2(Clamp(w, l.MinWidth, l.MaxWidth), Clamp(h, l.MinHeight, l.MaxHeight));
         node.MeasureDirty = false;
         return node.Measured;
@@ -974,8 +999,32 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SendPaint(n, VisualProperty.Opacity, new Vector4(opacity, 0, 0, 0), true, PopupFadeIn);
         }
         else if (first || node.SentOpacity != opacity) SendPaint(n, VisualProperty.Opacity, new Vector4(opacity, 0, 0, 0), animate, spec);
+        if (first)
+        {
+            node.SentShadow = default; // the slot may have held another node
+            node.SentGradient = GradientKind.None;
+        }
+        ref readonly BoxShadow shadow = ref p.Shadow;
+        if (first ? !shadow.IsNone : node.SentShadow != shadow)
+        {
+            // Fading a shadow in or out keeps its geometry: only the colour animates from or to transparent.
+            BoxShadow geometry = shadow.IsNone && !first ? node.SentShadow : shadow;
+            bool animShadow = animate && !node.SentShadow.IsNone;
+            SendPaint(n, VisualProperty.Shadow, new Vector4(geometry.OffsetX, geometry.OffsetY, geometry.Blur, geometry.Spread), animShadow, spec);
+            SendPaint(n, VisualProperty.ShadowColor, shadow.Color.ToVector4(), animate, spec);
+            node.SentShadow = shadow.IsNone ? default : shadow;
+        }
+        if (first ? p.Gradient != GradientKind.None : node.SentGradient != p.Gradient || node.SentGradientTo != p.GradientTo || node.SentGradientAngle != p.GradientAngle)
+        {
+            bool sameKind = !first && node.SentGradient == p.Gradient;
+            SendPaint(n, VisualProperty.Gradient, new Vector4(p.GradientAngle * (MathF.PI / 180), (float)p.Gradient, 0, 0), animate && sameKind, spec);
+            SendPaint(n, VisualProperty.GradientColor, p.GradientTo.ToVector4(), animate && sameKind, spec);
+            node.SentGradient = p.Gradient;
+            node.SentGradientTo = p.GradientTo;
+            node.SentGradientAngle = p.GradientAngle;
+        }
         ColorF textColor = node.ShowsPlaceholder ? p.TextColor with { A = p.TextColor.A * PlaceholderAlpha } : p.TextColor;
-        if (node.HasText && (!node.HasSentTextColor || node.SentTextColor != textColor))
+        if ((node.HasText || node.SentPathId != 0) && (!node.HasSentTextColor || node.SentTextColor != textColor))
         {
             SendPaint(n, VisualProperty.TextColor, textColor.ToVector4(), animate && node.HasSentTextColor, spec);
             node.SentTextColor = textColor;

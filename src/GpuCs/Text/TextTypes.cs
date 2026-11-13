@@ -122,6 +122,20 @@ public interface IGlyphRasterizer
     bool TryRasterize(FontId font, uint glyph, float pixelSize, float subpixelX, out GlyphImage image);
 }
 
+/// <summary>Rasterizes no glyphs: a <see cref="GlyphCache"/> for vector paths alone when there are no fonts.</summary>
+public sealed class NoGlyphs : IGlyphRasterizer
+{
+    public static readonly NoGlyphs Instance = new();
+
+    private NoGlyphs() { }
+
+    public bool TryRasterize(FontId font, uint glyph, float pixelSize, float subpixelX, out GlyphImage image)
+    {
+        image = default;
+        return false;
+    }
+}
+
 public enum TextAlign : byte { Start, Center, End }
 
 /// <summary>Layout-affecting text properties (colour lives in <see cref="UI.PaintStyle"/>).</summary>

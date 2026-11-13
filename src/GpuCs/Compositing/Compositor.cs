@@ -60,6 +60,59 @@ public sealed class Compositor
         private SpringTrack _element0;
     }
 
+    // Shadow and gradient channels live in a side table: only visuals that use them pay for the tracks.
+    private const int ExtraChannelCount = 13;
+    private const int ShX = 0, ShY = 1, ShBlur = 2, ShSpread = 3, ShR = 4, GR = 8, GAngle = 12;
+
+    [InlineArray(ExtraChannelCount)]
+    private struct ExtraChannels
+    {
+        private SpringTrack _element0;
+    }
+
+    private struct Extra
+    {
+        public ExtraChannels Tracks;
+        public GpuCs.UI.GradientKind Gradient;
+    }
+
+    private Extra[] _extras = new Extra[8];
+    private int _extraTop;
+    private int[] _freeExtras = new int[8];
+    private int _freeExtraCount;
+
+    private int AllocExtra()
+    {
+        int i;
+        if (_freeExtraCount > 0) i = _freeExtras[--_freeExtraCount];
+        else
+        {
+            if (_extraTop == _extras.Length)
+            {
+                Array.Resize(ref _extras, _extraTop * 2);
+                CapacityGrowths++;
+            }
+            i = _extraTop++;
+        }
+        ref Extra e = ref _extras[i];
+        e = default;
+        for (int c = 0; c < ExtraChannelCount; c++)
+            e.Tracks[c].RestDelta = c <= ShSpread ? GeometryRestDelta : ColorRestDelta;
+        return i + 1;
+    }
+
+    private void FreeExtra(ref Visual v)
+    {
+        if (v.Extra == 0) return;
+        if (_freeExtraCount == _freeExtras.Length)
+        {
+            Array.Resize(ref _freeExtras, _freeExtraCount * 2);
+            CapacityGrowths++;
+        }
+        _freeExtras[_freeExtraCount++] = v.Extra - 1;
+        v.Extra = 0;
+    }
+
     private struct Visual
     {
         // Hot header: everything a frame needs for a resting visual sits in the first cache line, so
@@ -80,8 +133,10 @@ public sealed class Compositor
         public int GlyphStart, GlyphCount, GlyphFill;
         public int Font;
         public float FontSize;
+        public int Extra;               // shadow/gradient slot in _extras + 1, 0 = none
         public int ImageId;             // GpuCs.Imaging.ImageSource.Id, 0 = none
         public ImageFit ImageFit;
+        public int PathId;              // GpuCs.Imaging.VectorPath.Id, 0 = none
         public double SizeChangedAt;    // when FontSize last changed (valid once HasSizeChange)
         public bool HasSizeChange;
         public double SizeBucketUntil;  // drawn from size buckets until then (its size is animating)
@@ -257,6 +312,9 @@ public sealed class Compositor
                     _visuals[ii].ImageFit = (ImageFit)(int)cmd.Value.Y;
                 }
                 break;
+            case CommandKind.SetPath:
+                if (_indexById.TryGetValue(cmd.VisualId, out int pi)) _visuals[pi].PathId = (int)cmd.Value.X;
+                break;
             case CommandKind.SetCaret:
                 if (cmd.Value.Z > 0)
                 {
@@ -360,6 +418,7 @@ public sealed class Compositor
         if (_caretVisual == id) _caretVisual = 0;
         if (_decoVisual == id) _decoCount = 0;
         _glyphLive -= _visuals[index].GlyphCount;
+        FreeExtra(ref _visuals[index]);
         _clipsDirty = true;
         // Preserve paint order: shift later visuals down.
         Array.Copy(_visuals, index + 1, _visuals, index, _count - index - 1);
@@ -441,6 +500,7 @@ public sealed class Compositor
                 {
                     _indexById.Remove(x.Id);
                     _glyphLive -= x.GlyphCount;
+                    FreeExtra(ref x);
                     RetiringVisualCount--;
                     continue;
                 }
@@ -464,6 +524,11 @@ public sealed class Compositor
     {
         if (!_indexById.TryGetValue(cmd.VisualId, out int index)) return;
         ref Visual v = ref _visuals[index];
+        if (cmd.Property >= VisualProperty.Shadow)
+        {
+            SetExtraProperty(ref v, cmd, time);
+            return;
+        }
         (int first, int n) = cmd.Property switch
         {
             VisualProperty.Bounds => (X, 4),
@@ -499,6 +564,37 @@ public sealed class Compositor
         }
     }
 
+    private void SetExtraProperty(ref Visual v, in CompositorCommand cmd, double time)
+    {
+        if (v.Extra == 0) v.Extra = AllocExtra();
+        ref Extra e = ref _extras[v.Extra - 1];
+        (int first, int n) = cmd.Property switch
+        {
+            VisualProperty.Shadow => (ShX, 4),
+            VisualProperty.ShadowColor => (ShR, 4),
+            VisualProperty.GradientColor => (GR, 4),
+            _ => (GAngle, 1),
+        };
+        if (cmd.Property == VisualProperty.Gradient) e.Gradient = (GpuCs.UI.GradientKind)(int)cmd.Value.Y;
+        bool animate = cmd.SpringDuration > 0;
+        SpringSpec spec = animate ? new SpringSpec(cmd.SpringDuration, cmd.SpringBounce) : default;
+        bool color = cmd.Property is VisualProperty.ShadowColor or VisualProperty.GradientColor;
+        for (int i = 0; i < n; i++)
+        {
+            ref SpringTrack track = ref e.Tracks[first + i];
+            double target = color && i < 3 ? cmd.Value[i] * cmd.Value[3] : cmd.Value[i];
+            if (animate)
+            {
+                track.AnimateTo(target, spec, time);
+                if (track.IsActive) _activeTracks++;
+            }
+            else
+            {
+                track.Snap(target);
+            }
+        }
+    }
+
     /// <summary>
     /// Advances all springs to <paramref name="time"/> and retires settled ones.
     /// Returns true if anything is still animating (another frame will be needed).
@@ -526,6 +622,15 @@ public sealed class Compositor
             {
                 ref SpringTrack t = ref tracks[c];
                 if (t.IsActive && t.Update(time)) { active++; any = true; }
+            }
+            if (v.Extra != 0)
+            {
+                ref ExtraChannels extra = ref _extras[v.Extra - 1].Tracks;
+                for (int c = 0; c < ExtraChannelCount; c++)
+                {
+                    ref SpringTrack t = ref extra[c];
+                    if (t.IsActive && t.Update(time)) { active++; any = true; }
+                }
             }
             if (!any && !v.Overscrolled)
             {
@@ -896,23 +1001,44 @@ public sealed class Compositor
             ref Channels t = ref v.Tracks;
             float w = MathF.Max(0, f.Rect.Width), h = MathF.Max(0, f.Rect.Height);
 
+            ref Extra extra = ref v.Extra != 0 ? ref _extras[v.Extra - 1] : ref _noExtra;
+            if (v.Extra != 0) EmitShadow(scene, ref extra, ref t, ref f, w, h, opacity, time);
+
             // Invisible containers (no fill, no border) exist for layout and hit testing only.
-            bool hasFill = t[A].Value(time) > 0 || (t[BA].Value(time) > 0 && t[BorderW].Value(time) > 0);
-            if (hasFill && w > 0 && h > 0)
+            bool gradient = extra.Gradient != GpuCs.UI.GradientKind.None && w > 0 && h > 0
+                && (t[A].Value(time) > 0 || extra.Tracks[GR + 3].Value(time) > 0);
+            if (gradient)
             {
                 ref QuadPrimitive q = ref scene.AddQuad();
                 q.Bounds = new Vector4(f.Rect.X, f.Rect.Y, w, h);
                 float radius = Math.Clamp((float)t[Radius].Value(time), 0, MathF.Min(w, h) * 0.5f);
                 q.CornerRadii = new Vector4(radius);
                 q.Background = Straight(ref t, R, time);
+                q.BorderColor = Straight(ref extra.Tracks, GR, time);
+                q.BorderWidth = (float)extra.Tracks[GAngle].Value(time);
+                q.GlyphScale = extra.Gradient == GpuCs.UI.GradientKind.Radial ? 1 : 0;
+                q.Opacity = opacity;
+                q.Clip = ToVector(f.Clip);
+                q.Kind = QuadPrimitive.KindGradient;
+            }
+            bool hasFill = (!gradient && t[A].Value(time) > 0) || (t[BA].Value(time) > 0 && t[BorderW].Value(time) > 0);
+            if (hasFill && w > 0 && h > 0)
+            {
+                ref QuadPrimitive q = ref scene.AddQuad();
+                q.Bounds = new Vector4(f.Rect.X, f.Rect.Y, w, h);
+                float radius = Math.Clamp((float)t[Radius].Value(time), 0, MathF.Min(w, h) * 0.5f);
+                q.CornerRadii = new Vector4(radius);
+                q.Background = gradient ? default : Straight(ref t, R, time);
                 q.BorderColor = Straight(ref t, BR, time);
                 q.BorderWidth = MathF.Max(0, (float)t[BorderW].Value(time));
+                q.GlyphScale = 0;
                 q.Opacity = opacity;
                 q.Clip = ToVector(f.Clip);
                 q.Kind = QuadPrimitive.KindRect;
             }
 
             if (v.ImageId != 0 && w > 0 && h > 0 && EmitImage(scene, ref v, ref f, opacity, scale, time)) images++;
+            if (v.PathId != 0 && w > 0 && h > 0 && _glyphCache != null) glyphs += EmitPath(scene, ref v, ref f, opacity, scale, time);
 
             bool decorated = v.Id == _decoVisual && _decoCount > 0;
             if (decorated) EmitDecorations(scene, ref f, opacity, underlines: false, time);
@@ -1011,6 +1137,45 @@ public sealed class Compositor
         return true;
     }
 
+    /// <summary>
+    /// Draws the visual's vector path in its text colour: the view box fitted into the visual (aspect kept, centred),
+    /// its origin on a whole device pixel, rasterized once per path and size into the coverage atlas.
+    /// </summary>
+    private int EmitPath(global::GpuCs.Scene.Scene scene, ref Visual v, ref Frame f, float opacity, float scale, double time)
+    {
+        Vector4 color = Straight(ref v.Tracks, TR, time);
+        if (color.W <= 0) return 0;
+        VectorPathInfo info = PathInfo(v.PathId);
+        if (info.Width <= 0) return 0;
+        RectF r = f.Rect;
+        float k = MathF.Min(r.Width / info.Width, r.Height / info.Height);
+        float ox = PixelSnap.Round((r.X + (r.Width - info.Width * k) * 0.5f) * scale);
+        float oy = PixelSnap.Round((r.Y + (r.Height - info.Height * k) * 0.5f) * scale);
+        GlyphEntry e = _glyphCache!.GetPath(v.PathId, k * scale);
+        if (e.Width == 0) return 0;
+        float inv = 1 / scale;
+        ref QuadPrimitive q = ref scene.AddQuad();
+        q.Bounds = new Vector4((ox + e.Left) * inv, (oy - e.Top) * inv, e.Width * inv, e.Height * inv);
+        q.CornerRadii = new Vector4(e.X, e.Y, e.Width, e.Height);
+        q.Background = color;
+        q.Opacity = opacity;
+        q.Clip = ToVector(f.Clip);
+        q.Kind = QuadPrimitive.KindGlyph;
+        return 1;
+    }
+
+    private readonly record struct VectorPathInfo(float Width, float Height);
+    private readonly Dictionary<int, VectorPathInfo> _pathInfo = new();
+
+    /// <summary>A path's view box size, looked up once (the registry takes a lock).</summary>
+    private VectorPathInfo PathInfo(int id)
+    {
+        if (_pathInfo.TryGetValue(id, out VectorPathInfo info)) return info;
+        info = GpuCs.Imaging.VectorPath.Find(id) is { } p ? new VectorPathInfo(p.ViewBox.Width, p.ViewBox.Height) : default;
+        _pathInfo[id] = info;
+        return info;
+    }
+
     private int EmitGlyphs(global::GpuCs.Scene.Scene scene, ref Visual v, ref Frame f, float opacity, float scale, double time)
     {
         ref Channels t = ref v.Tracks;
@@ -1082,6 +1247,41 @@ public sealed class Compositor
     {
         float n = MathF.Ceiling(MathF.Log2(pixelSize) * 4 - 1e-3f);
         return MathF.Pow(2, n / 4);
+    }
+
+    private static Extra _noExtra; // never written: Gradient stays None
+
+    /// <summary>The visual's drop shadow, behind its fill: the casting shape is its rect offset and grown by the spread.</summary>
+    private static void EmitShadow(global::GpuCs.Scene.Scene scene, ref Extra extra, ref Channels t, ref Frame f, float w, float h, float opacity, double time)
+    {
+        ref ExtraChannels e = ref extra.Tracks;
+        Vector4 color = Straight(ref e, ShR, time);
+        if (color.W <= 0) return;
+        float spread = (float)e[ShSpread].Value(time);
+        float sw = w + 2 * spread, sh = h + 2 * spread;
+        if (sw <= 0 || sh <= 0) return;
+        float ox = (float)e[ShX].Value(time), oy = (float)e[ShY].Value(time);
+        float blur = MathF.Max(0, (float)e[ShBlur].Value(time));
+        float radius = Math.Clamp((float)t[Radius].Value(time), 0, MathF.Min(w, h) * 0.5f);
+        if (radius > 0) radius = Math.Clamp(radius + spread, 0, MathF.Min(sw, sh) * 0.5f);
+        ref QuadPrimitive q = ref scene.AddQuad();
+        q.Bounds = new Vector4(f.Rect.X + ox - spread, f.Rect.Y + oy - spread, sw, sh);
+        q.CornerRadii = new Vector4(radius);
+        q.Background = color;
+        q.BorderColor = new Vector4(ox, oy, spread, 0);
+        q.BorderWidth = blur * 0.5f; // sigma
+        q.GlyphScale = 0;
+        q.Opacity = opacity;
+        q.Clip = ToVector(f.Clip);
+        q.Kind = QuadPrimitive.KindShadow;
+    }
+
+    private static Vector4 Straight(ref ExtraChannels t, int first, double time)
+    {
+        float a = Math.Clamp((float)t[first + 3].Value(time), 0, 1);
+        if (a <= 0) return default;
+        float inv = 1 / a;
+        return Clamp01(new Vector4((float)t[first].Value(time) * inv, (float)t[first + 1].Value(time) * inv, (float)t[first + 2].Value(time) * inv, a));
     }
 
     // A colour track group (r, g, b, a premultiplied) as straight RGBA, clamped.

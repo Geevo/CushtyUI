@@ -72,6 +72,18 @@ public record struct LayoutStyle
     public float Scrollbar;
 }
 
+/// <summary>
+/// A drop shadow (CSS box-shadow): offset, blur radius (the Gaussian's sigma is half of it), spread (grows or shrinks
+/// the shape) and colour, in logical px. It is drawn behind the element and not under it, so it never shows through
+/// a translucent fill. Default: none.
+/// </summary>
+public readonly record struct BoxShadow(float OffsetX, float OffsetY, float Blur, ColorF Color, float Spread = 0)
+{
+    public bool IsNone => Color.A <= 0;
+}
+
+public enum GradientKind : byte { None, Linear, Radial }
+
 /// <summary>Paint-only properties. A change here never causes layout.</summary>
 public record struct PaintStyle
 {
@@ -86,4 +98,10 @@ public record struct PaintStyle
     public bool HasPressedFill;
     /// <summary>Glyph colour of text elements.</summary>
     public ColorF TextColor;
+    public BoxShadow Shadow;
+    /// <summary>With a gradient, <see cref="Fill"/> is its start colour and <see cref="GradientTo"/> its end.</summary>
+    public GradientKind Gradient;
+    public ColorF GradientTo;
+    /// <summary>Linear gradients: degrees, 0 = towards the top, clockwise (CSS); 180 runs top to bottom.</summary>
+    public float GradientAngle;
 }

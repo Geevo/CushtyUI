@@ -55,6 +55,7 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public string? Description;
     public ImageSource? Image;      // an Image: drawn in the element's box
     public ImageFit Fit;
+    public GpuCs.Imaging.VectorPath? IconPath; // an Icon: drawn in the text colour, fitted into the element's box
     public bool Disabled;           // Disabled(): this element and its subtree take no input and are dimmed
     public bool HasContextMenu;
     public TMsg ContextMenu;        // OnContextMenu(): right click, Menu key, Shift+F10
@@ -234,6 +235,20 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         ArgumentNullException.ThrowIfNull(source);
         Element<TMsg> e = Box();
         Items[e.Index].Image = source;
+        return e;
+    }
+
+    /// <summary>
+    /// A vector icon drawn in the text colour (<c>TextColor</c>, animated like text), its view box fitted into the
+    /// element's box (aspect kept, centred). Its natural size is the view box size in logical px; with only a width
+    /// or a height set, the other follows the aspect ratio. Rasterized once per size on the render thread, so it is
+    /// sharp at any scale. Give it a <c>Label</c>, or <c>Role(Role.Decoration)</c> if it says nothing.
+    /// </summary>
+    public Element<TMsg> Icon(GpuCs.Imaging.VectorPath path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        Element<TMsg> e = Box();
+        Items[e.Index].IconPath = path;
         return e;
     }
 
@@ -620,6 +635,41 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
     public Element<TMsg> Opacity(float opacity) { D.Paint.Opacity = opacity; return this; }
     public Element<TMsg> HoverFill(ColorF color) { D.Paint.HoverFill = color; D.Paint.HasHoverFill = true; return this; }
     public Element<TMsg> PressedFill(ColorF color) { D.Paint.PressedFill = color; D.Paint.HasPressedFill = true; return this; }
+
+    /// <summary>
+    /// A drop shadow (CSS box-shadow): offset, blur radius and colour in logical px, and a spread that grows the shape.
+    /// It follows the corner radius, animates with the element's spring, and isn't drawn under the element.
+    /// </summary>
+    public Element<TMsg> Shadow(float offsetX, float offsetY, float blur, ColorF color, float spread = 0)
+    {
+        D.Paint.Shadow = new BoxShadow(offsetX, offsetY, blur, color, spread);
+        return this;
+    }
+
+    public Element<TMsg> Shadow(in BoxShadow shadow) { D.Paint.Shadow = shadow; return this; }
+
+    /// <summary>
+    /// Fills with a linear gradient from <paramref name="from"/> to <paramref name="to"/>. The angle is in degrees as in
+    /// CSS: 0 runs bottom to top, 90 left to right, 180 (the default) top to bottom; the ends reach the corners.
+    /// </summary>
+    public Element<TMsg> LinearGradient(ColorF from, ColorF to, float angleDegrees = 180)
+    {
+        D.Paint.Fill = from;
+        D.Paint.Gradient = GradientKind.Linear;
+        D.Paint.GradientTo = to;
+        D.Paint.GradientAngle = angleDegrees;
+        return this;
+    }
+
+    /// <summary>Fills with a radial gradient from <paramref name="inner"/> at the centre to <paramref name="outer"/> at the corners.</summary>
+    public Element<TMsg> RadialGradient(ColorF inner, ColorF outer)
+    {
+        D.Paint.Fill = inner;
+        D.Paint.Gradient = GradientKind.Radial;
+        D.Paint.GradientTo = outer;
+        D.Paint.GradientAngle = 0;
+        return this;
+    }
 
     /// <summary>Clips descendants to this element's bounds.</summary>
     public Element<TMsg> Clip() { D.Layout.Clip = true; return this; }

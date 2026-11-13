@@ -40,6 +40,30 @@ internal static class Scenes
                 ui.Box().Height(24).Fill(new ColorF(0.25f + i * 0.1f, 0.3f, 0.5f)).Radius(4);
     }
 
+    /// <summary>Drop shadows (blur, offset, spread, none-blur, on a translucent card) and linear and radial gradients.</summary>
+    public static void Effects(Ui<Msg> ui) => Effects(ui, 0, 0);
+
+    public static void Effects(Ui<Msg> ui, float dx, float dy)
+    {
+        ui.Root.Padding(new Edges(24 + dx, 24 + dy, 24, 24)).Gap(28).Fill(new ColorF(0.93f, 0.94f, 0.96f));
+        var ink = new ColorF(0.05f, 0.08f, 0.15f, 0.35f);
+        using (ui.Row().Gap(28).Begin())
+        {
+            ui.Box().Size(70, 60).Fill(ColorF.White).Radius(10).Shadow(0, 4, 16, ink);
+            ui.Box().Size(70, 60).Fill(ColorF.White).Radius(2).Shadow(6, 6, 0, ink);
+            ui.Box().Size(70, 60).Fill(ColorF.White).Radius(30).Shadow(0, 0, 8, new ColorF(0.3f, 0.55f, 1f, 0.8f), 4);
+            ui.Box().Size(70, 60).Fill(new ColorF(1, 1, 1, 0.3f)).Radius(10).Shadow(0, 8, 24, ink); // no shadow under it
+        }
+        using (ui.Row().Gap(28).Begin())
+        {
+            ui.Box().Size(70, 60).LinearGradient(new ColorF(0.30f, 0.55f, 1f), new ColorF(0.55f, 0.2f, 0.85f)).Radius(10);
+            ui.Box().Size(70, 60).LinearGradient(new ColorF(1f, 0.6f, 0.2f), new ColorF(0.9f, 0.2f, 0.4f, 0f), 90);
+            ui.Box().Size(70, 60).RadialGradient(ColorF.White, new ColorF(0.2f, 0.7f, 0.5f)).Radius(30).Border(2, new ColorF(0.1f, 0.4f, 0.3f));
+            ui.Box().Size(70, 60).LinearGradient(new ColorF(0.13f, 0.14f, 0.17f), new ColorF(0.25f, 0.27f, 0.33f), 45).Radius(8)
+                .Shadow(0, 6, 12, ink);
+        }
+    }
+
     /// <summary>Labels at several sizes and weights, a wrapped paragraph and an ellipsis.</summary>
     public static void Text(Ui<Msg> ui) => Text(ui, 0, 0);
 
@@ -84,6 +108,15 @@ public class HeadlessTests
         using var host = Host(Scenes.Shapes, null);
         host.Settle();
         ImageDiff diff = Headless.CheckGolden(host, "shapes");
+        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+    }
+
+    [Test]
+    public async Task ShadowsAndGradientsMatchTheirGolden()
+    {
+        using var host = Host(Scenes.Effects, null, 420, 220);
+        host.Settle();
+        ImageDiff diff = Headless.CheckGolden(host, "effects");
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
     }
 
