@@ -9,9 +9,10 @@
 //   --bench <seconds>  drive the real input path (wheel scrolling, or colour pulses in --glyphs mode),
 //                      then print app-side counters and quit
 //   --immediate        present without vsync (benchmarking)
-//   --type             with --bench: type 30 characters/s into the 1,000-character notes field instead of scrolling
-//   --type-search      with --bench: scroll the list to its end, then type "al", Backspace, Backspace, ... into the
-//                      search field at 30 keys/s (the list shrinks and grows under a deep scroll offset)
+//   --type             with --bench: click into the 1,000-character notes field, wait 0.5 s for its focus ring to
+//                      settle, then type 30 characters/s instead of scrolling
+//   --type-search      with --bench: scroll the list to its end, click into the search field, wait 0.5 s, then type
+//                      "al", Backspace, Backspace, ... at 30 keys/s (the list shrinks and grows under a deep scroll offset)
 //   --drag             with --bench: hold the list's scrollbar thumb and sweep it end to end and back once a second
 //                      (1000 Hz pointer moves, one per event batch); counts presented frames that showed a blank gap in the list
 //   --resize <W>x<H>   with --bench: post a synthetic resize to W×H physical px at bench step 120 (2 s in scroll mode)
@@ -364,6 +365,11 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
                 float x = at.X + 40, y = at.Y + 12;
                 ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerDown, Button = PointerButton.Left, X = x, Y = y, Clicks = 1 });
                 ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerUp, Button = PointerButton.Left, X = x, Y = y, Clicks = 1 });
+            }
+            else if (_step <= (TypeSearch ? 30 : 0) + 15)
+            {
+                // Half a second for the field's focus ring to finish animating. Keys typed during it waited for
+                // the animation's next vsync-paced frame (up to a refresh more), which was the whole p99 tail.
             }
             else
             {

@@ -215,6 +215,7 @@ internal sealed class RenderLoop
 
             // 3. Acquire a drawable. Under FIFO this blocks until the display can take a frame,
             //    which is what paces us to the refresh rate.
+            bool wasAnimating = _compositor.IsAnimating;
             long tAcquire = Stopwatch.GetTimestamp();
             FrameStatus status = renderer.BeginFrame();
             if (GpuCs.Diagnostics.ResizeTrace.Enabled)
@@ -234,6 +235,7 @@ internal sealed class RenderLoop
             // 4. Commands that arrived while we waited for vsync still make this frame.
             //    Committed batches only: this frame is already acquired and must not show half a batch.
             long aBegin = GC.GetAllocatedBytesForCurrentThread();
+            long beforeLateDrain = pendingInput;
             pendingInput = Drain(renderer, pendingInput, committedOnly: true);
             long aDrain = GC.GetAllocatedBytesForCurrentThread();
 
@@ -281,9 +283,15 @@ internal sealed class RenderLoop
             lastPresent = frameEnd;
             if (pendingInput != 0)
             {
+                // GPUCS_LAT_TRACE=1: why an input took longer than half a refresh to present (allocates; diagnostics only).
+                if (LatencyTrace && (frameEnd - pendingInput) * tickMs > 9)
+                    Console.WriteLine($"[latency] {(frameEnd - pendingInput) * tickMs:F2} ms: acquire began {(tAcquire - pendingInput) * tickMs:F2} ms after the input and waited {(frameStart - tAcquire) * tickMs:F2} ms; " +
+                        $"input {(beforeLateDrain != pendingInput ? "drained after the acquire" : "drained before it")}; previous present {(_previousPresent - pendingInput) * tickMs:F2} ms; " +
+                        $"animating {wasAnimating}: {_compositor.DescribeActive(_clock.Now)}");
                 Stats.InputLatencyMs.Add((frameEnd - pendingInput) * tickMs);
                 pendingInput = 0;
             }
+            _previousPresent = frameEnd;
             if (double.IsNaN(FirstPresentTime)) FirstPresentTime = _clock.FromStopwatchTimestamp(frameEnd);
             if (double.IsNaN(FirstTextPresentTime) && _compositor.LastGlyphCount > 0) FirstTextPresentTime = _clock.FromStopwatchTimestamp(frameEnd);
             if (_recoveryStart != 0)
@@ -344,6 +352,8 @@ internal sealed class RenderLoop
     }
 
     private long _commandsSinceReport;
+    private static readonly bool LatencyTrace = Environment.GetEnvironmentVariable("GPUCS_LAT_TRACE") == "1";
+    private long _previousPresent;
 
     // Reporting allocates (string formatting); it runs outside the measured frame body.
     private static readonly bool DebugActive = Environment.GetEnvironmentVariable("GPUCS_DEBUG_ACTIVE") == "1";
