@@ -417,10 +417,58 @@ public sealed unsafe partial class AtSpiBridge
             case "GetRelationSet":
             {
                 nint reply = NewReply(msg);
-                _w.EmptyArray("(ua(so))");
+                _w.Open(DBus.TypeArray, "(ua(so))");
+                if (i >= 0) WriteRelations(v, i);
+                _w.Close();
                 return reply;
             }
             default: return 0;
+        }
+    }
+
+    // AT-SPI relation types.
+    private const uint LabelFor = 1, LabelledBy = 2, DescriptionFor = 17, DescribedBy = 18;
+
+    /// <summary>LabelledBy() and DescribedBy() both ways: this node's targets, and the nodes that point at it.</summary>
+    private void WriteRelations(View v, int i)
+    {
+        SemanticNode n = v.Nodes[i];
+        Relation(v, LabelledBy, n.LabelledBy);
+        Relation(v, DescribedBy, n.DescribedBy);
+        Reverse(v, LabelFor, n.VisualId, static x => x.LabelledBy);
+        Reverse(v, DescriptionFor, n.VisualId, static x => x.DescribedBy);
+    }
+
+    private void Relation(View v, uint type, int visualId)
+    {
+        if (visualId == 0 || !v.Index.TryGetValue(visualId, out int target)) return; // not in the tree (a decoration)
+        _w.Open(DBus.TypeStruct, null);
+        _w.UInt32(type);
+        _w.Open(DBus.TypeArray, "(so)");
+        WriteRef(v, target);
+        _w.Close();
+        _w.Close();
+    }
+
+    private void Reverse(View v, uint type, int visualId, Func<SemanticNode, int> points)
+    {
+        bool open = false;
+        for (int k = 0; k < v.Nodes.Count; k++)
+        {
+            if (points(v.Nodes[k]) != visualId) continue;
+            if (!open)
+            {
+                _w.Open(DBus.TypeStruct, null);
+                _w.UInt32(type);
+                _w.Open(DBus.TypeArray, "(so)");
+                open = true;
+            }
+            WriteRef(v, k);
+        }
+        if (open)
+        {
+            _w.Close();
+            _w.Close();
         }
     }
 
@@ -470,7 +518,8 @@ public sealed unsafe partial class AtSpiBridge
         switch (iface, name)
         {
             case (Accessible, "Name"): _w.VariantString(NameOf(n)); return true;
-            case (Accessible, "Description" or "HelpText"): _w.VariantString(""); return true;
+            case (Accessible, "Description"): _w.VariantString(n?.Description ?? ""); return true;
+            case (Accessible, "HelpText"): _w.VariantString(""); return true;
             case (Accessible, "Locale"): _w.VariantString(Locale); return true;
             case (Accessible, "AccessibleId"): _w.VariantString(n?.Key is int key ? key.ToString(CultureInfo.InvariantCulture) : ""); return true;
             case (Accessible, "ChildCount"): _w.VariantInt32(v.ChildCount(i)); return true;
@@ -955,6 +1004,7 @@ public sealed unsafe partial class AtSpiBridge
             if (ReferenceEquals(o, n) || o == n) continue;
             string path = PathOf(now, k);
             if (o.Name != n.Name) Emit(path, EventObject, "PropertyChange", "accessible-name", 0, 0, 's', NameOf(n));
+            if (o.Description != n.Description) Emit(path, EventObject, "PropertyChange", "accessible-description", 0, 0, 's', n.Description);
             if (o.Is(SemanticState.Checked) != n.Is(SemanticState.Checked)) State(now, k, "checked", n.Is(SemanticState.Checked));
             if (o.Is(SemanticState.Visible) != n.Is(SemanticState.Visible)) State(now, k, "showing", n.Is(SemanticState.Visible));
             if (n.Role == Role.Slider && o.Value != n.Value)

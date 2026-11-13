@@ -126,6 +126,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private string?[] _tooltips = new string?[256];
     private SliderState?[] _sliders = new SliderState?[256];
     private string?[] _labels = new string?[256];
+    private A11y[] _a11y = new A11y[256]; // relations and description: read only when semantics are built
+
+    private struct A11y
+    {
+        public long LabelledBy, DescribedBy;
+        public string? Description;
+        public bool LabelIsFallback;
+    }
     private int[] _overlays = new int[8];
     private int _overlayCount;
     private LayoutGlyph[] _placed = new LayoutGlyph[256];
@@ -229,6 +237,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _tooltips[n] = desc.Tooltip;
             _sliders[n] = desc.Slider;
             _labels[n] = desc.Label;
+            _a11y[n] = new A11y { LabelledBy = desc.LabelledBy, DescribedBy = desc.DescribedBy, Description = desc.Description, LabelIsFallback = desc.LabelIsFallback };
             node.Role = desc.Role;
             node.Checked = desc.Checked;
             bool overlay = desc.Overlay;
@@ -366,6 +375,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Array.Resize(ref _tooltips, n * 2);
                 Array.Resize(ref _sliders, n * 2);
                 Array.Resize(ref _labels, n * 2);
+                Array.Resize(ref _a11y, n * 2);
             }
         }
 
@@ -381,6 +391,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _tooltips[n] = null;
         _sliders[n] = null;
         _labels[n] = null;
+        _a11y[n] = default;
         node.Alive = node.IsNew = node.MeasureDirty = node.ArrangeDirty = true;
         if (parent >= 0) _byKey.Add(new NodeKey(parent, key), n);
         NodeCount++;

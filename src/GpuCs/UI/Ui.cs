@@ -47,6 +47,10 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public Role Role;               // explicit or set by a control builder; None = worked out by the tree
     public bool Checked;            // a checkbox or switch that is on
     public string? Label;           // accessible name (Label(), or a text field's placeholder)
+    public bool LabelIsFallback;    // Label is the placeholder: LabelledBy beats it
+    public long LabelledBy;         // key of the element whose words name this one (0 = none)
+    public long DescribedBy;        // key of the element whose words describe this one (0 = none)
+    public string? Description;
 }
 
 /// <summary>Where a <see cref="Ui{TMsg}.Popup"/> opens relative to its anchor. It flips to the other side when it doesn't fit.</summary>
@@ -183,7 +187,8 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         d.Editor = editor;
         d.ShowsPlaceholder = showPlaceholder;
         d.Role = UI.Role.TextField;
-        d.Label = placeholder; // the name until Label() gives a better one
+        d.Label = placeholder; // the name until Label() or LabelledBy() gives a better one
+        d.LabelIsFallback = true;
         d.Text.Wrap = editor.Multiline;
         d.Layout.Padding = Edges.Symmetric(8, 6);
         d.Paint.Fill = FieldFill;
@@ -452,16 +457,9 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
     // Identity -------------------------------------------------------------------------------
 
     /// <summary>Stable identity among siblings. Without a key, identity is the position among siblings.</summary>
-    public Element<TMsg> Key(int key) { D.Key = (1L << 62) | (uint)key; D.HasKey = true; return this; }
+    public Element<TMsg> Key(int key) { D.Key = ElementKeys.Of(key); D.HasKey = true; return this; }
 
-    public Element<TMsg> Key(string key)
-    {
-        ulong h = 14695981039346656037UL; // FNV-1a 64
-        foreach (char c in key) { h ^= c; h *= 1099511628211UL; }
-        D.Key = (long)((2UL << 62) | (h & 0x3FFF_FFFF_FFFF_FFFFUL));
-        D.HasKey = true;
-        return this;
-    }
+    public Element<TMsg> Key(string key) { D.Key = ElementKeys.Of(key); D.HasKey = true; return this; }
 
     // Layout ---------------------------------------------------------------------------------
 
@@ -582,7 +580,45 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
     /// The element's accessible name, used instead of its text: for icon-only buttons, or a field described by
     /// a label elsewhere. Pass a string the app keeps (a literal or a field): it is stored, not copied.
     /// </summary>
-    public Element<TMsg> Label(string label) { D.Label = label; return this; }
+    public Element<TMsg> Label(string label) { D.Label = label; D.LabelIsFallback = false; return this; }
+
+    /// <summary>
+    /// Named by another element's text (ARIA <c>aria-labelledby</c>): a setting's title for its slider or
+    /// switch. The nearest element with that key counts: the first inside this one's parent, else inside its
+    /// grandparent, and so on, so each copy of a component finds its own. <see cref="Label"/> wins.
+    /// </summary>
+    public Element<TMsg> LabelledBy(int key) { D.LabelledBy = ElementKeys.Of(key); return this; }
+
+    /// <inheritdoc cref="LabelledBy(int)"/>
+    public Element<TMsg> LabelledBy(string key) { D.LabelledBy = ElementKeys.Of(key); return this; }
+
+    /// <summary>
+    /// Described by another element's text (ARIA <c>aria-describedby</c>): the hint under a field, the
+    /// explanation beside a switch. Found as <see cref="LabelledBy(int)"/> finds its element.
+    /// </summary>
+    public Element<TMsg> DescribedBy(int key) { D.DescribedBy = ElementKeys.Of(key); return this; }
+
+    /// <inheritdoc cref="DescribedBy(int)"/>
+    public Element<TMsg> DescribedBy(string key) { D.DescribedBy = ElementKeys.Of(key); return this; }
+
+    /// <summary>
+    /// What a screen reader says after the name and role, for a hint that isn't on screen. Beats
+    /// <see cref="DescribedBy(int)"/>; without either, a tooltip describes the element.
+    /// </summary>
+    public Element<TMsg> Description(string description) { D.Description = description; return this; }
+}
+
+/// <summary>How element keys are stored: an int key and a string key never collide with each other or with positions.</summary>
+internal static class ElementKeys
+{
+    public static long Of(int key) => (1L << 62) | (uint)key;
+
+    public static long Of(string key)
+    {
+        ulong h = 14695981039346656037UL; // FNV-1a 64
+        foreach (char c in key) { h ^= c; h *= 1099511628211UL; }
+        return (long)((2UL << 62) | (h & 0x3FFF_FFFF_FFFF_FFFFUL));
+    }
 }
 
 /// <summary>Formats <c>ui.Text($"...")</c> directly into the <see cref="Ui{TMsg}"/> character arena.</summary>

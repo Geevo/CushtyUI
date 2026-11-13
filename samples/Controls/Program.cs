@@ -123,14 +123,14 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
 
             using (ui.Row().Key(14).Gap(10).AlignItems(Align.Center).Padding(4, 6).Begin())
             {
-                ui.Text("Volume").Width(64);
-                ui.Slider(_volume, new Msg(Act.Volume)).Key(1).Grow();
+                ui.Text("Volume").Key("label").Width(64);
+                ui.Slider(_volume, new Msg(Act.Volume)).Key(1).LabelledBy("label").Grow();
                 ui.Text($"{_volume.Value:F0}").Width(36).TextAlign(TextAlign.End);
             }
             using (ui.Row().Key(15).Gap(10).AlignItems(Align.Center).Padding(4, 6).Begin())
             {
-                ui.Text("Zoom").Width(64);
-                ui.Slider(_zoom, new Msg(Act.Zoom)).Key(1).Grow();
+                ui.Text("Zoom").Key("label").Width(64);
+                ui.Slider(_zoom, new Msg(Act.Zoom)).Key(1).LabelledBy("label").Grow();
                 ui.Text($"{_zoom.Value:F0}%").Width(36).TextAlign(TextAlign.End);
             }
 

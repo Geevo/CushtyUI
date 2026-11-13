@@ -1,5 +1,5 @@
 # Drives a gpu-cs app over AT-SPI as a screen reader would, from outside the process.
-# Usage: python3 -I AtSpiCheck.py <bus name of the app>. Exit 77: no AT-SPI here (skip).
+# Usage: python3 -I AtSpiCheck.py <bus name of the app> [settings|naming]. Exit 77: no AT-SPI here (skip).
 import os, sys, time
 try:
     import gi, warnings
@@ -11,6 +11,7 @@ except Exception as e:
     sys.exit(77)
 
 bus = sys.argv[1]
+mode = sys.argv[2] if len(sys.argv) > 2 else "settings"
 events = []
 
 def ours(o):
@@ -89,6 +90,37 @@ walk(app, 0, dump)
 print("\n".join(dump))
 check(app.get_role_name() == "application", "the root is an application")
 check(app.get_toolkit_name() == "gpu-cs", "toolkit name")
+
+def related(o, kind):
+    for r in o.get_relation_set():
+        if r.get_relation_type() == kind:
+            return [r.get_target(i) for i in range(r.get_n_targets())]
+    return []
+
+if mode == "naming":
+    R = Atspi.RelationType
+    sliders = [find(app, "Volume", "slider"), find(app, "Zoom", "slider")]
+    check(all(s is not None for s in sliders), "both sliders are named by their own row's label")
+    for s, label in zip(sliders, ["Volume", "Zoom"]):
+        targets = related(s, R.LABELLED_BY)
+        check(len(targets) == 1 and targets[0].get_name() == label and targets[0].get_role_name() == "label",
+              f"{label} slider is labelled by its label")
+        back = related(targets[0], R.LABEL_FOR)
+        check(any(b.get_role_name() == "slider" and b.get_name() == label for b in back), f"{label} label is the label for its slider")
+    check(find(app, "Explicit", "slider") is not None, "Label() wins over LabelledBy")
+    check(find(app, "Full name", "entry") is not None, "LabelledBy wins over the placeholder")
+    check(find(app, "Search", "entry") is not None, "the placeholder is the fallback name")
+    icon = find(app, "Delete", "button")
+    check(icon is not None and icon.get_description() == "", "a tooltip names an icon button, and is not said twice")
+    check(find(app, "Help").get_description() == "Opens the manual", "a tooltip describes text")
+    save = find(app, "Save", "button")
+    check(save.get_description() == "Writes to disk", "DescribedBy gives the description")
+    d = related(save, R.DESCRIBED_BY)
+    check(len(d) == 1 and d[0].get_name() == "Writes to disk", "Save is described by the hint")
+    check(related(d[0], R.DESCRIPTION_FOR)[0].get_name() == "Save", "the hint is the description for Save")
+    check(find(app, "Go", "button").get_description() == "Starts the run", "Description() is the description")
+    print("OK")
+    sys.exit(0)
 
 wifi = find(app, "Wi-Fi", "check box")
 check(wifi is not None and "checked" in states(wifi), "Wi-Fi is a checked check box")

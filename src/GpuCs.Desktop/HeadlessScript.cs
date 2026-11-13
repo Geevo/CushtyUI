@@ -33,6 +33,7 @@ public static class HeadlessScript
           settle [max-seconds]          step frames until nothing moves (done after every input command)
           advance <seconds>             move the clock forward frame by frame (for tooltips, timers)
           capture <file.png>            render the window and save it (needs a GPU; not with GPUCS_HEADLESS_GPU=0)
+          names                         fail if a control has no name a screen reader could say (lists them)
           stats                         frames, clock time, renderer
           help                          this text
           quit
@@ -106,6 +107,17 @@ public static class HeadlessScript
             case "help": output.Write(Help); break;
             case "dump": output.Write(host.Dump()); break;
             case "find": output.Write(host.Find(t[Arg(t, 1)], RoleAt(t, 2)).ToString()); break;
+            case "names":
+            {
+                List<SemanticNode> unnamed = Semantics.FindUnnamed(host.Semantics());
+                if (unnamed.Count > 0)
+                {
+                    var sb = new System.Text.StringBuilder($"{unnamed.Count} control(s) with no name (give them text, Label() or LabelledBy()):");
+                    foreach (SemanticNode n in unnamed) sb.Append("\n  ").Append(n.ToString().TrimEnd());
+                    throw new InvalidOperationException(sb.ToString());
+                }
+                break;
+            }
             case "stats":
                 output.WriteLine($"frames {host.FramesRendered}, clock {host.Now:0.###} s, renderer {host.RendererDescription}");
                 break;

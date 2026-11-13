@@ -143,8 +143,15 @@ public sealed partial class ElementTree<TMsg>
             anchor = editor.Anchor;
         }
 
+        // Names, strongest first: Label(), LabelledBy(), a text field's placeholder, a menu's opener, the
+        // element's own text, and for a control with no text, its tooltip.
+        ref A11y a11y = ref _a11y[n];
+        int labelledBy = a11y.LabelledBy != 0 ? FindRelated(n, a11y.LabelledBy) : -1;
+        int describedBy = a11y.DescribedBy != 0 ? FindRelated(n, a11y.DescribedBy) : -1;
         string label;
-        if (_labels[n] is { } explicitLabel) label = explicitLabel;
+        if (_labels[n] is { } explicitLabel && !a11y.LabelIsFallback) label = explicitLabel;
+        else if (labelledBy >= 0 && WordsOf(labelledBy, name) is { Length: > 0 } words) label = words;
+        else if (_labels[n] is { } fallback) label = fallback;
         else if (role == Role.Menu && parent >= 0) label = list[parent].Name; // a menu is named by what opened it
         else if (_editors[n] != null || !IsLeaf(role)) label = ""; // containers are named only by Label()
         else
@@ -153,6 +160,13 @@ public sealed partial class ElementTree<TMsg>
             AppendText(n, name);
             label = name.ToString();
         }
+        if (label.Length == 0 && Semantics.NeedsName(role) && _tooltips[n] is { Length: > 0 } tip) label = tip; // an icon button
+
+        // Descriptions: Description(), DescribedBy(), or a tooltip that says more than the name.
+        string description = a11y.Description
+            ?? (describedBy >= 0 ? WordsOf(describedBy, name) : null)
+            ?? (_tooltips[n] is { Length: > 0 } t && (label.Length == 0 || !t.Trim().StartsWith(label.Trim(), StringComparison.Ordinal)) ? t : null)
+            ?? "";
 
         // Where it is: the presented entry (after scrolling, motion and clipping) if it was drawn.
         RectF bounds = node.HasSentRect ? node.SentRect : node.Rect; // laid out (snapped), then scrolled below
@@ -169,7 +183,42 @@ public sealed partial class ElementTree<TMsg>
             if (opacity > 0.01f && visible.Width > 0 && visible.Height > 0) state |= SemanticState.Visible;
         }
         int? key = (ulong)node.Key >> 62 == 1 ? (int)(uint)node.Key : null;
-        return new SemanticNode(n + 1, parent, depth, role, label, value, state, bounds, opacity, key, min, max, step, caret, anchor);
+        return new SemanticNode(n + 1, parent, depth, role, label, value, state, bounds, opacity, key, min, max, step, caret, anchor)
+        {
+            Description = description,
+            LabelledBy = labelledBy >= 0 ? labelledBy + 1 : 0,
+            DescribedBy = describedBy >= 0 ? describedBy + 1 : 0,
+        };
+    }
+
+    /// <summary>
+    /// The element a relation names: the first alive element with that key inside <paramref name="n"/>'s
+    /// parent (in document order), else inside its grandparent, and so on; never <paramref name="n"/> itself.
+    /// </summary>
+    private int FindRelated(int n, long key)
+    {
+        int searched = -1;
+        for (int p = _nodes[n].Parent; p >= 0; searched = p, p = _nodes[p].Parent)
+            for (int c = _nodes[p].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+                if (c != searched && FindKeyed(c, key, n) is var found and >= 0) return found;
+        return -1;
+    }
+
+    private int FindKeyed(int n, long key, int except)
+    {
+        if (n != except && _nodes[n].Key == key) return n;
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+            if (FindKeyed(c, key, except) is var found and >= 0) return found;
+        return -1;
+    }
+
+    /// <summary>What an element says when another names or describes itself by it: its label, else its text.</summary>
+    private string WordsOf(int n, StringBuilder sb)
+    {
+        if (_labels[n] is { } l && !_a11y[n].LabelIsFallback) return l;
+        sb.Clear();
+        AppendText(n, sb);
+        return sb.ToString();
     }
 
     /// <summary>The text of a node and its descendants (not popups or decorations), joined by spaces.</summary>

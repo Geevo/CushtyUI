@@ -69,6 +69,18 @@ public sealed record SemanticNode(
 {
     public bool Is(SemanticState state) => (State & state) == state;
 
+    /// <summary>What a screen reader says after the name: <c>Description()</c>, a <c>DescribedBy()</c> element's text, or a tooltip.</summary>
+    public string Description { get; init; } = "";
+
+    /// <summary>Visual id of the element whose text names this one (<c>LabelledBy()</c>), or 0.</summary>
+    public int LabelledBy { get; init; }
+
+    /// <summary>Visual id of the element whose text describes this one (<c>DescribedBy()</c>), or 0.</summary>
+    public int DescribedBy { get; init; }
+
+    /// <summary>A control that a screen reader can't name: it needs text, a <c>Label()</c> or a <c>LabelledBy()</c>.</summary>
+    public bool Unnamed => Name.Length == 0 && Semantics.NeedsName(Role);
+
     /// <summary>One line: role, quoted name, value, states, key, id and bounds.</summary>
     public override string ToString()
     {
@@ -148,11 +160,26 @@ public static class Semantics
         return sb.ToString();
     }
 
+    /// <summary>Roles a user operates, which a screen reader can't present without a name.</summary>
+    public static bool NeedsName(Role role) =>
+        role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider or Role.TextField or Role.MenuItem;
+
+    /// <summary>Every control in the tree that has no name, for a check that an app is usable with a screen reader.</summary>
+    public static List<SemanticNode> FindUnnamed(IReadOnlyList<SemanticNode> nodes)
+    {
+        var found = new List<SemanticNode>();
+        foreach (SemanticNode n in nodes)
+            if (n.Unnamed) found.Add(n);
+        return found;
+    }
+
     internal static void AppendLine(StringBuilder sb, SemanticNode n, bool indent)
     {
         if (indent) sb.Append(' ', n.Depth * 2);
         sb.Append(RoleName(n.Role));
         if (n.Name.Length > 0) sb.Append(' ').Append(Quote(n.Name));
+        else if (n.Unnamed) sb.Append(" unnamed");
+        if (n.Description.Length > 0) sb.Append(" description=").Append(Quote(n.Description));
         if (n.Value != null)
         {
             sb.Append(" value=");

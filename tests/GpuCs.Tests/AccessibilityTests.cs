@@ -23,13 +23,12 @@ public class AccessibilityTests
     /// (as Orca does): every control by role and name, actions, values, text editing, a menu, hit testing, and
     /// the events a screen reader follows. Skipped where there is no AT-SPI bus or no Python with Atspi.
     /// </summary>
-    [Test]
-    public async Task AScreenReaderCanReadAndDriveTheAppOverAtSpi()
+    /// <summary>
+    /// Runs AtSpiCheck.py in <paramref name="mode"/> against the app in <paramref name="host"/> on the real
+    /// accessibility bus, pumping the app thread while the client works. Skips the test where there is no bus or no Python.
+    /// </summary>
+    private static (int Code, string Log, AtSpiBridge Bridge, bool ListenedBefore) RunAtSpiCheck(HeadlessHost host, string mode)
     {
-        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new SettingsApp();
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 320, Height = 400, Fonts = fonts, Render = false, Accessibility = true });
         host.Settle();
         AtSpiBridge bridge = host.AccessibilityBridge ?? throw new InvalidOperationException("GPUCS_ACCESSIBILITY=0 turned the bridge off");
         var clock = Stopwatch.StartNew();
@@ -37,13 +36,13 @@ public class AccessibilityTests
         if (!bridge.Connected) Skip.Test($"no accessibility bus: {bridge.Problem}");
 
         bool listenedBefore = bridge.Listening; // a screen reader already running listens too
-        var psi = new ProcessStartInfo("python3", ["-I", Path.Combine(AppContext.BaseDirectory, "AtSpiCheck.py"), bridge.BusName])
+        var psi = new ProcessStartInfo("python3", ["-I", Path.Combine(AppContext.BaseDirectory, "AtSpiCheck.py"), bridge.BusName, mode])
         {
             RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
         };
         Process python;
         try { python = Process.Start(psi)!; }
-        catch (System.ComponentModel.Win32Exception) { Skip.Test("no python3"); return; }
+        catch (System.ComponentModel.Win32Exception) { Skip.Test("no python3"); throw; }
         var output = new System.Text.StringBuilder();
         python.OutputDataReceived += (_, e) => { lock (output) output.AppendLine(e.Data); };
         python.ErrorDataReceived += (_, e) => { lock (output) output.AppendLine(e.Data); };
@@ -62,8 +61,25 @@ public class AccessibilityTests
         string log;
         lock (output) log = output.ToString();
         if (python.ExitCode == 77) Skip.Test(log.Trim());
+        return (python.ExitCode, log, bridge, listenedBefore);
+    }
 
-        await Assert.That(python.ExitCode).IsEqualTo(0).Because(log);
+    /// <summary>
+    /// The settings app on the real accessibility bus, read and driven from another process through libatspi
+    /// (as Orca does): every control by role and name, actions, values, text editing, a menu, hit testing, and
+    /// the events a screen reader follows. Skipped where there is no AT-SPI bus or no Python with Atspi.
+    /// </summary>
+    [Test, NotInParallel("atspi")] // AtSpiCheck.py finds the app by process, so one app on the bus at a time
+    public async Task AScreenReaderCanReadAndDriveTheAppOverAtSpi()
+    {
+        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SettingsApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 320, Height = 400, Fonts = fonts, Render = false, Accessibility = true });
+        var (code, log, bridge, listenedBefore) = RunAtSpiCheck(host, "settings");
+        var clock = Stopwatch.StartNew();
+
+        await Assert.That(code).IsEqualTo(0).Because(log);
         await Assert.That(log).Contains("check box 'Wi-Fi' [checkable checked enabled focusable sensitive showing visible]");
         await Assert.That(log).Contains("entry 'Your name' [editable enabled focusable selectable-text sensitive showing single-line visible]");
         await Assert.That(app.WiFi).IsFalse();
@@ -84,11 +100,26 @@ public class AccessibilityTests
     }
 
     /// <summary>
+    /// Labelled-by and described-by reach a screen reader as AT-SPI relations (both ways), and descriptions
+    /// (from DescribedBy, Description or a tooltip) as the accessible description.
+    /// </summary>
+    [Test, NotInParallel("atspi")] // AtSpiCheck.py finds the app by process, so one app on the bus at a time
+    public async Task NamesDescriptionsAndRelationsReachAScreenReader()
+    {
+        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(new NamingApp(), new HeadlessOptions { Width = 320, Height = 400, Fonts = fonts, Render = false, Accessibility = true });
+        var (code, log, _, _) = RunAtSpiCheck(host, "naming");
+        await Assert.That(code).IsEqualTo(0).Because(log);
+        await Assert.That(log).Contains("OK");
+    }
+
+    /// <summary>
     /// Connected to the bus with no screen reader listening (the usual case on a desktop with accessibility on):
     /// the bridge costs the app thread nothing, on changes as on idle frames. (With one listening, a change costs
     /// about 2.4 KB to build and diff the view of this screen; idle frames stay at 0 B.)
     /// </summary>
-    [Test]
+    [Test, NotInParallel("atspi")] // AtSpiCheck.py finds the app by process, so one app on the bus at a time
     public async Task ABridgeWithNoListenersAllocatesNothingPerFrame()
     {
         if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
