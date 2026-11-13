@@ -61,6 +61,13 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public KeyChord Shortcut;       // Shortcut(): sends Click when pressed anywhere in the window
     public bool HasPoint;           // a Popup placed at Point (window logical px) instead of beside its anchor
     public Vector2 Point;
+    public bool Follow;             // a DragPreview: at Point, kept in the window without flipping, never hit
+    public bool Draggable;          // Draggable(): a drag source carrying Payload
+    public long Payload;
+    public bool HasDrop;
+    public TMsg Drop;               // OnDrop(): an in-app drag released over it
+    public bool HasFileDrop;
+    public TMsg FileDrop;           // OnFileDrop(): files or text dropped from another app
 }
 
 /// <summary>A keyboard shortcut bound with <see cref="Ui{TMsg}.Shortcut"/>, not tied to an element.</summary>
@@ -127,6 +134,37 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     /// focused element's bottom-left corner for the Menu key or Shift+F10. <see cref="ContextMenu"/> opens there.
     /// </summary>
     public Vector2 ContextPoint { get; set; }
+
+    /// <summary>The drag in progress, if any (see <see cref="DragState"/>). The host keeps it current.</summary>
+    public DragState Drag { get; } = new();
+
+    internal bool HasDragTarget;
+    internal TMsg DragTarget;
+
+    /// <summary>
+    /// True while a drag is over the drop target whose <c>OnDrop</c> (or <c>OnFileDrop</c>) message is
+    /// <paramref name="dropMessage"/>: highlight it, or draw an insertion line from <see cref="DragState.TargetPoint"/>.
+    /// </summary>
+    public bool IsDragOver(TMsg dropMessage) =>
+        Drag.Active && HasDragTarget && EqualityComparer<TMsg>.Default.Equals(DragTarget, dropMessage);
+
+    /// <summary>
+    /// An overlay that follows the pointer during a drag, at <c>Drag.Point - Drag.Grab</c>, kept inside the window.
+    /// Describe it (with whatever the preview should look like) while <c>Drag.Active</c>. It is never hit by the
+    /// pointer, so targets under it still see the drag, and it is left out of the semantic tree.
+    /// </summary>
+    public Element<TMsg> DragPreview()
+    {
+        Element<TMsg> e = Box();
+        ref ElementDesc<TMsg> d = ref Items[e.Index];
+        d.Overlay = true;
+        d.Follow = true;
+        d.HasPoint = true;
+        d.Point = Drag.Point - Drag.Grab;
+        d.Layout.Absolute = true;
+        d.Role = UI.Role.Decoration;
+        return e;
+    }
 
     /// <summary>Colour of text elements that don't set <c>TextColor</c>.</summary>
     public static ColorF DefaultTextColor { get; set; } = new(0.93f, 0.93f, 0.95f);
@@ -670,6 +708,26 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
 
     /// <inheritdoc cref="Shortcut(int, KeyModifiers)"/>
     public Element<TMsg> Shortcut(KeyChord chord) { D.Shortcut = chord; return this; }
+
+    /// <summary>
+    /// Makes the element a drag source: pressing on it and moving the pointer 4 px starts a drag that carries
+    /// <paramref name="payload"/> (an id of the app's choosing, read back from <see cref="DragState.Payload"/>).
+    /// A press that doesn't move still clicks. Not while disabled.
+    /// </summary>
+    public Element<TMsg> Draggable(long payload) { D.Draggable = true; D.Payload = payload; return this; }
+
+    /// <summary>
+    /// Makes the element a drop target for drags inside the app: releasing a drag over it (or over anything in it
+    /// that isn't a target itself) sends <paramref name="message"/>, with <see cref="Ui{TMsg}.Drag"/> describing
+    /// the drop while <c>Update</c> runs. Not while disabled.
+    /// </summary>
+    public Element<TMsg> OnDrop(TMsg message) { D.Drop = message; D.HasDrop = true; return this; }
+
+    /// <summary>
+    /// Makes the element a target for files or text dragged in from another app: <paramref name="message"/> is sent
+    /// on the drop, with <see cref="DragState.Files"/> or <see cref="DragState.Text"/> holding what was dropped.
+    /// </summary>
+    public Element<TMsg> OnFileDrop(TMsg message) { D.FileDrop = message; D.HasFileDrop = true; return this; }
 
     /// <summary>For a <see cref="Ui{TMsg}.Popup"/>: opens at this window point (logical px) rather than beside its anchor.</summary>
     public Element<TMsg> At(float x, float y) { D.HasPoint = true; D.Point = new Vector2(x, y); D.MatchAnchorWidth = false; return this; }

@@ -19,6 +19,19 @@ internal struct SdlEvent
     [FieldOffset(0)] public SdlMouseWheelEvent Wheel;
     [FieldOffset(0)] public SdlTextEditingEvent Edit;
     [FieldOffset(0)] public SdlTextInputEvent TextInput;
+    [FieldOffset(0)] public SdlDropEvent Drop;
+}
+
+/// <summary>SDL_DropEvent: begin, position, file, text, complete.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct SdlDropEvent
+{
+    public uint Type, Reserved;
+    public ulong Timestamp;
+    public uint WindowId;
+    public float X, Y;      // window coordinates
+    public byte* Source;    // the source app, if known
+    public byte* Data;      // a file path or text (UTF-8, owned by SDL); null for begin, position and complete
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -163,6 +176,11 @@ internal static class SdlEventType
     public const uint MouseButtonDown = 0x401;
     public const uint MouseWheel = 0x403;
     public const uint MouseButtonUp = 0x402;
+    public const uint DropFile = 0x1000;
+    public const uint DropText = 0x1001;
+    public const uint DropBegin = 0x1002;
+    public const uint DropComplete = 0x1003;
+    public const uint DropPosition = 0x1004;
 }
 
 internal static unsafe partial class Sdl

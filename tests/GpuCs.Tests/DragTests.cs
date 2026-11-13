@@ -1,0 +1,370 @@
+using System.Numerics;
+using GpuCs.Desktop;
+using GpuCs.Platform;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+public enum DAct : byte { None, Open, OnRow, OnList, Files }
+
+public readonly record struct DMsg(DAct Act, int List = 0, int Index = 0);
+
+/// <summary>Two lists whose rows can be dragged within and between them, and a box that takes files from other apps.</summary>
+internal sealed class DragApp : UiApp<DMsg>
+{
+    public static readonly string[] Names = Enumerable.Range(0, 200).Select(i => $"Item {i}").ToArray();
+    public readonly List<int>[] Lists = [Enumerable.Range(0, 30).ToList(), Enumerable.Range(100, 5).ToList()];
+    public int Opens, Drops, FileDrops, DisabledId = 3;
+    public bool ArchiveOff;
+    public (long Payload, int List, int Index) LastDrop = (-1, -1, -1);
+    public List<string> Files = [];
+    public string? Text;
+    // What Render saw during the last drag (drawn as the preview and the insertion highlight).
+    public int RendersDragging, OverRow = -1, OverRowList = -1, OverList = -1;
+    public bool OverFiles;
+
+    public new ElementTree<DMsg> Tree => base.Tree;
+    public new DragState Drag => base.Drag;
+
+    public void SetArchiveOff(bool off)
+    {
+        ArchiveOff = off;
+        Invalidate();
+    }
+
+    protected override void Render(Ui<DMsg> ui)
+    {
+        ui.Root.Padding(0).Gap(8).Direction(Axis.Row).AlignItems(Align.Start);
+        if (ui.Drag.Active) RendersDragging++;
+        OverRow = OverRowList = OverList = -1;
+        OverFiles = false;
+        for (int l = 0; l < 2; l++)
+        {
+            var listDrop = new DMsg(DAct.OnList, l);
+            if (ui.IsDragOver(listDrop)) OverList = l;
+            using (ui.Column().Key(l + 1).Width(200).Height(300).Scroll().Gap(0).Fill(Scenes.Panel)
+                .OnDrop(listDrop).Label(l == 0 ? "Inbox" : "Archive").Disabled(l == 1 && ArchiveOff).Begin())
+            {
+                List<int> items = Lists[l];
+                for (int i = 0; i < items.Count; i++)
+                {
+                    int id = items[i];
+                    var rowDrop = new DMsg(DAct.OnRow, l, i);
+                    bool over = ui.IsDragOver(rowDrop);
+                    if (over) (OverRow, OverRowList) = (i, l);
+                    ui.Text(Names[id]).Key(id).Height(30).Padding(8, 6).Fill(over ? Scenes.Accent : Scenes.Panel)
+                        .Draggable(id).OnClick(new DMsg(DAct.Open, l, id)).OnDrop(rowDrop).Disabled(id == DisabledId);
+                }
+            }
+        }
+        var files = new DMsg(DAct.Files);
+        OverFiles = ui.IsDragOver(files);
+        using (ui.Box().Key(3).Size(150, 100).Fill(OverFiles ? Scenes.Accent : Scenes.Panel).OnFileDrop(files).Label("Attachments").Begin())
+            ui.Text("Drop files here");
+
+        if (ui.Drag.Active && !ui.Drag.External)
+            using (ui.DragPreview().Key("preview").Size(ui.Drag.SourceSize.X, ui.Drag.SourceSize.Y).Opacity(0.85f).Fill(Scenes.Accent).Begin())
+                ui.Text(Names[(int)ui.Drag.Payload]).Padding(8, 6);
+    }
+
+    protected override void Update(UiContext ui, DMsg m)
+    {
+        switch (m.Act)
+        {
+            case DAct.Open: Opens++; break;
+            case DAct.OnRow or DAct.OnList:
+            {
+                Drops++;
+                int id = (int)Drag.Payload;
+                List<int> to = Lists[m.List];
+                int at = m.Act == DAct.OnList ? to.Count : Drag.InUpperHalf ? m.Index : m.Index + 1;
+                for (int l = 0; l < 2; l++)
+                {
+                    int was = Lists[l].IndexOf(id);
+                    if (was < 0) continue;
+                    Lists[l].RemoveAt(was);
+                    if (l == m.List && was < at) at--;
+                }
+                to.Insert(at, id);
+                LastDrop = (Drag.Payload, m.List, at);
+                break;
+            }
+            case DAct.Files:
+                FileDrops++;
+                Files = [.. Drag.Files];
+                Text = Drag.Text;
+                break;
+        }
+    }
+}
+
+public class DragTests
+{
+    private static (HeadlessHost Host, DragApp App) Make(FontLibrary fonts)
+    {
+        var app = new DragApp();
+        var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 320, Fonts = fonts, Render = false });
+        host.Settle();
+        return (host, app);
+    }
+
+    private static Vector2 Mid(HeadlessHost host, string name)
+    {
+        RectF b = host.Find(name).Bounds;
+        return new Vector2(b.X + b.Width / 2, b.Y + b.Height / 2);
+    }
+
+    [Test]
+    public async Task DraggingARowReordersTheList()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            // A press that doesn't move (or moves less than the threshold) is still a click.
+            Vector2 a = Mid(host, "Item 0");
+            host.DragTo(a.X, a.Y, a.X + 2, a.Y + 2, steps: 2);
+            host.Settle();
+            await Assert.That((app.Opens, app.Drops, app.RendersDragging)).IsEqualTo((1, 0, 0));
+
+            // Drag it into the lower half of Item 5, holding: the preview follows and the row is highlighted.
+            Vector2 b = Mid(host, "Item 5");
+            host.DragTo(a.X, a.Y, b.X, b.Y + 8, release: false);
+            await Assert.That(app.Drag.Active).IsTrue();
+            await Assert.That(app.Drag.Payload).IsEqualTo(0L);
+            await Assert.That((app.OverRow, app.OverRowList)).IsEqualTo((5, 0));
+            await Assert.That(app.Drag.InUpperHalf).IsFalse();
+            await Assert.That(app.Drag.Grab.Y).IsEqualTo(15f).Within(0.5f);
+            await Assert.That(app.RendersDragging).IsGreaterThan(1);
+            await Assert.That(host.Find("Item 5").Is(SemanticState.Hovered)).IsTrue();
+            // The preview is drawn under the pointer, never hit, and not in the semantic tree.
+            await Assert.That(app.Tree.NoHitVisualIds.Length).IsGreaterThan(0);
+            host.Settle();
+            await Assert.That(host.Snapshot.TryGetBounds(app.Tree.NoHitVisualIds[0], out RectF preview)).IsTrue();
+            await Assert.That(preview.Y).IsEqualTo(b.Y + 8 - 15).Within(0.5f);
+            await Assert.That(host.Semantics().Count(n => n.Name == "Item 0")).IsEqualTo(1);
+
+            host.PointerUp(b.X, b.Y + 8);
+            host.Settle();
+            await Assert.That(app.Drops).IsEqualTo(1);
+            await Assert.That(app.Opens).IsEqualTo(1); // a drag is not a click
+            await Assert.That(app.LastDrop).IsEqualTo((0L, 0, 5));
+            await Assert.That(string.Join(",", app.Lists[0].Take(7))).IsEqualTo("1,2,3,4,5,0,6");
+            await Assert.That(app.Drag.Active).IsFalse();
+            await Assert.That(app.Tree.NoHitVisualIds.Length).IsEqualTo(0);
+
+            // Into the upper half of a row: before it.
+            Vector2 c = Mid(host, "Item 2"), d = Mid(host, "Item 0");
+            host.DragTo(c.X, c.Y, d.X, d.Y - 8);
+            host.Settle();
+            await Assert.That(string.Join(",", app.Lists[0].Take(7))).IsEqualTo("1,3,4,5,2,0,6");
+        }
+    }
+
+    [Test]
+    public async Task DroppingOntoAnotherListMovesTheItem()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            host.Drag("Item 7", "Item 101");
+            await Assert.That(app.LastDrop.Payload).IsEqualTo(7L);
+            await Assert.That(string.Join(",", app.Lists[1])).IsEqualTo("100,101,7,102,103,104");
+            await Assert.That(app.Lists[0].Contains(7)).IsFalse();
+
+            // Onto the list's empty space below its rows: appended.
+            RectF archive = host.Find("Archive").Bounds;
+            Vector2 a = Mid(host, "Item 8");
+            host.DragTo(a.X, a.Y, archive.X + 50, archive.Bottom - 20);
+            host.Settle();
+            await Assert.That(app.Lists[1][^1]).IsEqualTo(8);
+            await Assert.That(app.LastDrop).IsEqualTo((8L, 1, 6));
+        }
+    }
+
+    [Test]
+    public async Task EscapeReleaseOutsideAndDisabledCancel()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            Vector2 a = Mid(host, "Item 0"), b = Mid(host, "Item 102");
+            // Escape cancels and the window is described without the drag.
+            host.DragTo(a.X, a.Y, b.X, b.Y, release: false);
+            await Assert.That(app.OverRowList).IsEqualTo(1);
+            host.Key(Keys.Escape);
+            await Assert.That(app.Drag.Active).IsFalse();
+            await Assert.That(app.OverRowList).IsEqualTo(-1);
+            host.PointerUp(b.X, b.Y);
+            host.Settle();
+            await Assert.That((app.Drops, app.Opens)).IsEqualTo((0, 0));
+
+            // Released over no target (the window background): nothing.
+            host.DragTo(a.X, a.Y, 580, 300);
+            host.Settle();
+            await Assert.That(app.Drops).IsEqualTo(0);
+            await Assert.That(app.Drag.Active).IsFalse();
+
+            // A disabled row can't be dragged (and isn't clicked either).
+            Vector2 off = Mid(host, "Item 3");
+            int renders = app.RendersDragging;
+            host.DragTo(off.X, off.Y, b.X, b.Y);
+            host.Settle();
+            await Assert.That((app.Drops, app.Opens, app.RendersDragging)).IsEqualTo((0, 0, renders));
+
+            // A disabled list takes no drops, and nothing in it is a target.
+            app.SetArchiveOff(true);
+            host.Settle();
+            host.DragTo(a.X, a.Y, b.X, b.Y, release: false);
+            await Assert.That((app.OverRow, app.OverList, app.Drag.OverTarget)).IsEqualTo((-1, -1, false));
+            host.PointerUp(b.X, b.Y);
+            host.Settle();
+            await Assert.That(app.Drops).IsEqualTo(0);
+            await Assert.That(app.Lists[1].Count).IsEqualTo(5);
+        }
+    }
+
+    [Test]
+    public async Task DraggingToTheEdgeScrollsTheList()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            int inbox = host.Find("Inbox").VisualId;
+            Vector2 a = Mid(host, "Item 1");
+            // Hold the drag just above the bottom edge of the Inbox (300 tall): it scrolls by itself.
+            host.DragTo(a.X, a.Y, a.X, 296, release: false);
+            host.Advance(0.5);
+            host.Snapshot.TryGetScrollOffset(inbox, out Vector2 half);
+            await Assert.That(half.Y).IsGreaterThan(100f);
+            host.Advance(2);
+            host.Snapshot.TryGetScrollOffset(inbox, out Vector2 end);
+            await Assert.That(end.Y).IsEqualTo(30 * 30 - 300f).Within(1f); // to the end, and no further
+            // With nothing left to scroll, nothing ticks: the window goes idle while the drag is held.
+            int frames = host.FramesRendered;
+            host.Advance(0.5);
+            await Assert.That(host.FramesRendered).IsEqualTo(frames);
+
+            // Drop on the row now under the pointer, far below what was first on screen.
+            await Assert.That(app.OverRowList).IsEqualTo(0);
+            int target = app.OverRow;
+            await Assert.That(target).IsGreaterThan(20);
+            host.PointerUp(a.X, 296);
+            host.Settle();
+            await Assert.That(app.LastDrop.Payload).IsEqualTo(1L);
+            await Assert.That(app.Lists[0].IndexOf(1)).IsEqualTo(target); // after the row it was over (lower half), less the row it left
+        }
+    }
+
+    [Test]
+    public async Task FilesAndTextFromAnotherAppReachTheTargetUnderThePointer()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            Vector2 box = Mid(host, "Attachments");
+            string longPath = "/home/someone/Documents/" + new string('x', 150) + "/report final (2).pdf";
+            // Over the box, before the drop: the app sees the drag and highlights the target.
+            host.BeginExternalDrop(box.X, box.Y);
+            host.Settle();
+            await Assert.That(app.Drag.External).IsTrue();
+            await Assert.That(app.OverFiles).IsTrue();
+            await Assert.That(host.Find("Attachments").Is(SemanticState.Hovered)).IsTrue();
+            await Assert.That(app.Tree.NoHitVisualIds.Length).IsEqualTo(0); // the app draws no preview for external drags
+            host.Post(new PlatformEvent { Kind = PlatformEventKind.DropComplete }); // left without dropping
+            host.Settle();
+            await Assert.That((app.FileDrops, app.Drag.Active, app.OverFiles)).IsEqualTo((0, false, false));
+
+            host.DropFiles(box.X, box.Y, "/tmp/a.txt", longPath);
+            host.Settle();
+            await Assert.That(app.FileDrops).IsEqualTo(1);
+            await Assert.That(string.Join("|", app.Files)).IsEqualTo(string.Join("|", "/tmp/a.txt", longPath));
+            await Assert.That(app.Drag.Active).IsFalse();
+            await Assert.That(app.Drag.Files.Count).IsEqualTo(0);
+
+            host.DropText(box.X, box.Y, "hello from another app");
+            host.Settle();
+            await Assert.That((app.FileDrops, app.Text)).IsEqualTo((2, "hello from another app"));
+
+            // An empty item (SDL hands one over for some sources) is no data: the drop does nothing.
+            host.DropFiles(box.X, box.Y, "");
+            host.Settle();
+            await Assert.That((app.FileDrops, app.Drag.Active)).IsEqualTo((2, false));
+
+            // The lists only take in-app drags; the box only external ones.
+            Vector2 row = Mid(host, "Item 4");
+            host.DropFiles(row.X, row.Y, "/tmp/b.txt");
+            host.Settle();
+            await Assert.That((app.FileDrops, app.Drops)).IsEqualTo((2, 0));
+            Vector2 a = Mid(host, "Item 0");
+            host.DragTo(a.X, a.Y, box.X, box.Y);
+            host.Settle();
+            await Assert.That((app.FileDrops, app.Drops)).IsEqualTo((2, 0));
+        }
+    }
+
+    [Test]
+    public async Task TheDumpAndScriptShowDragAndDrop()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            string dump = host.Dump();
+            await Assert.That(dump).Contains("button \"Item 0\" draggable drop focusable");
+            await Assert.That(dump).Contains("button \"Item 3\" disabled draggable drop");
+            await Assert.That(dump).Contains("scrollview \"Inbox\" drop");
+            await Assert.That(dump).Contains("group \"Attachments\" drop");
+
+            string path = Path.Combine(Path.GetTempPath(), "gpu-cs-drop.txt");
+            var output = new StringWriter();
+            int code = HeadlessScript.Execute(host, new StringReader($"""
+                drag "Item 1" "Item 101"
+                dropfile "Attachments" "{path}"
+                droptext "Attachments" "some text"
+                """), output, interactive: false);
+            await Assert.That(code).IsEqualTo(0).Because(output.ToString());
+            await Assert.That(app.Lists[1].Contains(1)).IsTrue();
+            await Assert.That(app.FileDrops).IsEqualTo(2);
+            await Assert.That(app.Text).IsEqualTo("some text");
+        }
+    }
+
+    /// <summary>Under NativeAOT: dragging a row about, with its preview and highlight, and dropping it allocate nothing once warm.</summary>
+    [Test]
+    public async Task DraggingAllocatesNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            // Over to the Archive and back again, dropped where it started: the lists end as they began. The
+            // positions are found once (finding by name builds the semantic tree, which allocates).
+            Vector2 a = Mid(host, "Item 5"), b = Mid(host, "Item 103");
+            host.DragTo(a.X, a.Y, b.X, b.Y - 8, steps: 10);
+            host.Settle();
+            Vector2 from = Mid(host, "Item 5"), back = Mid(host, "Item 6");
+            host.DragTo(from.X, from.Y, back.X, back.Y - 8, steps: 10);
+            host.Settle();
+            void Round()
+            {
+                host.DragTo(a.X, a.Y, b.X, b.Y - 8, steps: 10);
+                host.Settle();
+                host.DragTo(from.X, from.Y, back.X, back.Y - 8, steps: 10);
+                host.Settle();
+            }
+            for (int i = 0; i < 5; i++) Round();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 20; i++) Round();
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            await Assert.That(app.Drops).IsEqualTo(52);
+            await Assert.That(app.Lists[0][5]).IsEqualTo(5);
+            await Allocations.AssertNone(bytes);
+        }
+    }
+}

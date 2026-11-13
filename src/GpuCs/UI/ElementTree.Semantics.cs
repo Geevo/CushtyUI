@@ -129,6 +129,8 @@ public sealed partial class ElementTree<TMsg>
         if (node.ShowsPlaceholder) state |= SemanticState.Placeholder;
         if (node.Disabled) state |= SemanticState.Disabled;
         if (node.HasContextMenu) state |= SemanticState.ContextMenu;
+        if (node.Draggable) state |= SemanticState.Draggable;
+        if (node.HasDrop || node.HasFileDrop) state |= SemanticState.DropTarget;
         if (_images[n] is { } image)
         {
             if (image.State == ImageState.Loading) state |= SemanticState.Busy;

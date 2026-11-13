@@ -58,6 +58,10 @@ public enum SemanticState : ushort
     Invalid = 512,
     /// <summary>Has a context menu (<c>OnContextMenu</c>): right click, the Menu key or Shift+F10 opens it.</summary>
     ContextMenu = 1024,
+    /// <summary>Can be dragged (<c>Draggable</c>).</summary>
+    Draggable = 2048,
+    /// <summary>Takes drops (<c>OnDrop</c> or <c>OnFileDrop</c>).</summary>
+    DropTarget = 4096,
 }
 
 /// <summary>One element of the semantic tree: what it is, what it is called, its state and where it is on screen.</summary>
@@ -209,6 +213,8 @@ public static class Semantics
         if (n.Is(SemanticState.Invalid)) sb.Append(" failed");
         if (!n.Shortcut.IsNone) sb.Append(" shortcut=").Append(n.Shortcut.ToString());
         if (n.Is(SemanticState.ContextMenu)) sb.Append(" menu");
+        if (n.Is(SemanticState.Draggable)) sb.Append(" draggable");
+        if (n.Is(SemanticState.DropTarget)) sb.Append(" drop");
         if (n.Is(SemanticState.Focused)) sb.Append(" focused");
         if (n.Is(SemanticState.Focusable) && !n.Is(SemanticState.Focused)) sb.Append(" focusable");
         if (n.Is(SemanticState.Hovered)) sb.Append(" hovered");

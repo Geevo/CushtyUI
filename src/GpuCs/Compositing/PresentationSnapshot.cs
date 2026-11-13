@@ -149,7 +149,10 @@ public sealed class PresentationSnapshot
     }
 
     /// <summary>Returns the id of the top-most visible visual under the point, or -1.</summary>
-    public int HitTest(float x, float y)
+    public int HitTest(float x, float y) => HitTest(x, y, []);
+
+    /// <summary>The top-most visible visual under the point that isn't one of <paramref name="skip"/> (a drag preview), or -1.</summary>
+    public int HitTest(float x, float y, ReadOnlySpan<int> skip)
     {
         var spin = new SpinWait();
         while (true)
@@ -160,7 +163,7 @@ public sealed class PresentationSnapshot
             for (int i = Math.Min(_frontCount, front.Length) - 1; i >= 0; i--)
             {
                 ref readonly Entry e = ref front[i];
-                if (e.Opacity > 0.01f && e.Bounds.Contains(x, y) && e.Clip.Contains(x, y)) { hit = e.Id; break; }
+                if (e.Opacity > 0.01f && e.Bounds.Contains(x, y) && e.Clip.Contains(x, y) && (skip.IsEmpty || skip.IndexOf(e.Id) < 0)) { hit = e.Id; break; }
             }
             if (EndRead(seq)) return hit;
             spin.SpinOnce(sleep1Threshold: -1);

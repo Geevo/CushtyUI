@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Numerics;
 using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.UI;
@@ -23,11 +24,19 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
     private long _pacedInputStamp;     // input timestamp of the oldest paced move not yet sent
     private bool _slidePending;        // a held slider's value changed; its message is not delivered yet
     private TMsg _slideMessage;
+    private bool _leftDown;            // the left button is held (a press on a Draggable may become a drag)
+    private bool _dragPending;         // a drag moved, or content scrolled under it: track its target at the next paced flush
+    private double _autoScrollAt = double.PositiveInfinity, _lastAutoScroll;
+    private char[] _dropChars = [];    // a dropped path or text arriving in pieces
+    private int _dropLength;
 
     // Tooltips: the element under the pointer that has one, when its bubble is due, and the one shown.
     private int _tooltipOwner = -1, _tooltipShown = -1;
     private string? _tooltipText;
     private double _tooltipDue = double.PositiveInfinity, _tooltipHiddenAt = double.NegativeInfinity;
+
+    /// <summary>The drag in progress, if any: read it in <see cref="Render"/> and while <see cref="Update"/> handles a drop.</summary>
+    protected DragState Drag => _ui.Drag;
 
     /// <summary>The retained tree (available from <see cref="Started"/> on).</summary>
     protected ElementTree<TMsg> Tree => _tree ?? throw new InvalidOperationException("The app has not started.");
@@ -130,6 +139,12 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                     _invalid = true;
                     WindowShifts++;
                 }
+                // Content scrolled under a drag (autoscroll): its target is tracked again at the next flush.
+                if (tree.DragActive)
+                {
+                    _dragPending = true;
+                    break;
+                }
                 // Content scrolled under a still pointer: hover follows what is now under it.
                 if (!_pointerInside) break;
                 int hovered = tree.HoveredVisualId;
@@ -138,6 +153,14 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 if (tree.HoveredVisualId != hovered) HoverChangesFromScroll++;
                 break;
             case PlatformEventKind.PointerMove:
+                if (tree.DragExternal) EndDrag(ui); // pointer events again: the external drag left without a drop
+                if (_leftDown && tree.DragMove(ev.X, ev.Y)) // a press on a Draggable that moved far enough, or a drag going on
+                {
+                    HideTooltip(ui);
+                    _dragPending = true;
+                    if (_pacedInputStamp == 0) _pacedInputStamp = ev.Timestamp;
+                    break;
+                }
                 if (tree.ScrollbarDragTo(ev.X, ev.Y)) // a held thumb owns the pointer; flushed in OnEventsHandled
                 {
                     // Latency is measured from the oldest move not yet sent.
@@ -160,6 +183,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             case PlatformEventKind.PointerDown:
             {
                 HideTooltip(ui);
+                if (tree.DragActive) EndDrag(ui); // a second button during a drag (or a stale external one) cancels it
+                if (ev.Button == PointerButton.Left) _leftDown = true;
                 int hit = ui.HitTest(ev.X, ev.Y);
                 // A press outside an open popup closes it and goes no further.
                 if (tree.TryDismissOutside(hit, out TMsg dismiss))
@@ -186,9 +211,19 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                     break;
                 }
                 tree.PointerDown(hit, ui.Now);
+                tree.DragPress(hit, ev.X, ev.Y);
                 break;
             }
             case PlatformEventKind.PointerUp when ev.Button == PointerButton.Left:
+                _leftDown = false;
+                if (tree.DragActive && !tree.DragExternal)
+                {
+                    tree.DragMove(ev.X, ev.Y);
+                    Drop(ui);
+                    tree.PointerMove(ui.HitTest(ev.X, ev.Y), ui.Now);
+                    break;
+                }
+                tree.DragEnd(); // forgets a press on a Draggable that never moved
                 if (tree.ScrollbarPointerUp(ui.Now)) break;
                 if (tree.EditorPointerUp()) break;
                 if (tree.SliderPointerUp())
@@ -204,6 +239,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 break;
             case PlatformEventKind.PointerLeave:
                 _pointerInside = false;
+                if (tree.DragActive) break; // the drag keeps its target until the button is released
                 tree.PointerLeave(ui.Now);
                 break;
             case PlatformEventKind.Wheel:
@@ -217,6 +253,40 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             }
             case PlatformEventKind.TextInput or PlatformEventKind.TextEditing:
                 if (tree.EditorText(in ev, ui.Now) == EditResult.TextChanged) _invalid = true;
+                break;
+            case PlatformEventKind.KeyDown when ev.Key == Keys.Escape && tree.DragActive && !tree.DragExternal:
+                EndDrag(ui);
+                tree.PointerMove(ui.HitTest(_pointerX, _pointerY), ui.Now);
+                break;
+            case PlatformEventKind.Deactivated when tree.DragActive && !tree.DragExternal:
+                EndDrag(ui);
+                break;
+            case PlatformEventKind.DropBegin:
+                tree.ExternalDragBegin();
+                _dropLength = 0;
+                break;
+            case PlatformEventKind.DropPosition:
+                tree.ExternalDragBegin();
+                tree.ExternalDragMove(ev.X, ev.Y);
+                _dragPending = true;
+                break;
+            case PlatformEventKind.DropFile or PlatformEventKind.DropText:
+            {
+                tree.ExternalDragBegin();
+                ReadOnlySpan<char> piece = PlatformEvent.GetText(in ev);
+                if (_dropChars.Length < _dropLength + piece.Length) Array.Resize(ref _dropChars, Math.Max(256, (_dropLength + piece.Length) * 2));
+                piece.CopyTo(_dropChars.AsSpan(_dropLength));
+                _dropLength += piece.Length;
+                if (ev.Continued) break;
+                if (_dropLength == 0) break; // SDL can hand over an empty item (seen from a GTK source offering a uri-list and text together)
+                string item = new(_dropChars, 0, _dropLength);
+                _dropLength = 0;
+                if (ev.Kind == PlatformEventKind.DropFile) tree.ExternalDropFile(item);
+                else tree.ExternalDropText(item);
+                break;
+            }
+            case PlatformEventKind.DropComplete:
+                if (tree.DragExternal) Drop(ui);
                 break;
             // A focused text field sees keys first (caret, selection, editing, clipboard, undo).
             case PlatformEventKind.KeyDown when Edit(tree, ui, in ev):
@@ -274,6 +344,25 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         _tooltipText = null;
         _tooltipHiddenAt = ui.Now;
         _invalid = true;
+    }
+
+    // The drag ends over its current target (tracked at the release point): the target's message goes to Update
+    // with Drag describing the drop, then the drag is cleared and the window described without it.
+    private void Drop(UiContext ui)
+    {
+        ElementTree<TMsg> tree = Tree;
+        Vector2 at = _ui.Drag.Point;
+        tree.DragTrack(ui.HitTest(at.X, at.Y, tree.NoHitVisualIds));
+        if (tree.TryDrop(out TMsg message)) Dispatch(ui, message);
+        EndDrag(ui);
+    }
+
+    private void EndDrag(UiContext ui)
+    {
+        if (Tree.DragEnd()) _invalid = true;
+        _dragPending = false;
+        _autoScrollAt = double.PositiveInfinity;
+        _dropLength = 0;
     }
 
     private static bool IsContextMenuKey(in PlatformEvent ev) =>
@@ -340,7 +429,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             _imageCompletions = completions;
             _invalid = true;
         }
-        if (!tree.ScrollbarDragPending && !_slidePending)
+        if (!tree.ScrollbarDragPending && !_slidePending && !_dragPending)
         {
             if (_invalid) AfterAction(ui);
             return;
@@ -364,6 +453,18 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             Update(ui, _slideMessage);
             _invalid = true;
         }
+        if (_dragPending)
+        {
+            // Where the drag is now: its target, and the window described again for the preview and highlight.
+            _dragPending = false;
+            Vector2 at = _ui.Drag.Point;
+            if (tree.DragTrack(ui.HitTest(at.X, at.Y, tree.NoHitVisualIds))) _invalid = true;
+            if (!tree.DragExternal && double.IsPositiveInfinity(_autoScrollAt))
+            {
+                _autoScrollAt = ui.Now;
+                _lastAutoScroll = ui.Now - 1.0 / 60;
+            }
+        }
         if (_invalid || tree.VirtualWindowsStale)
         {
             if (!_invalid) WindowShifts++;
@@ -375,7 +476,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         _pacedInputStamp = 0;
     }
 
-    public sealed override double NextTimer(UiContext ui) => Math.Min(NextTick(ui), _tooltipDue);
+    public sealed override double NextTimer(UiContext ui) => Math.Min(Math.Min(NextTick(ui), _tooltipDue), _autoScrollAt);
 
     public sealed override void OnTimer(UiContext ui)
     {
@@ -388,6 +489,14 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 _tooltipText = text;
                 _invalid = true;
             }
+        }
+        if (ui.Now >= _autoScrollAt)
+        {
+            // Dragging at a scroll container's edge: scroll a step per frame until the pointer moves away or it
+            // can't go further. What scrolls under the pointer is tracked from the PresentationChanged that follows.
+            float dt = (float)Math.Clamp(ui.Now - _lastAutoScroll, 0, 1.0 / 30);
+            _lastAutoScroll = ui.Now;
+            _autoScrollAt = Tree.DragAutoScroll(dt, ui.Now) ? ui.Now + 1.0 / 60 : double.PositiveInfinity;
         }
         if (ui.Now >= NextTick(ui)) OnTick(ui);
         if (_invalid) Rebuild(ui, animate: true);

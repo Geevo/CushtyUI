@@ -23,6 +23,9 @@ public static class HeadlessScript
           click "name" [role]           click the middle of an element
           click <x> <y>                 click at a point (logical px)
           menu "name" [role]            right-click an element (opens its context menu)
+          drag "from" "to"              drag one element onto another (the middle of each)
+          dropfile "name" <path>...     drop files from another app onto an element
+          droptext "name" "text"        drop text from another app onto an element
           hover "name" [role]           move the pointer over an element
           move <x> <y>                  move the pointer
           focus "name" [role]           press Tab until the element has focus
@@ -133,6 +136,16 @@ public static class HeadlessScript
                 host.Settle();
                 break;
             case "menu": host.ContextClick(t[Arg(t, 1)], RoleAt(t, 2)); break;
+            case "drag": host.Drag(t[Arg(t, 1)], t[Arg(t, 2)]); break;
+            case "dropfile" or "droptext":
+            {
+                SemanticNode n = host.Find(t[Arg(t, 1)]);
+                float x = n.Bounds.X + n.Bounds.Width / 2, y = n.Bounds.Y + n.Bounds.Height / 2;
+                if (cmd == "droptext") host.DropText(x, y, t[Arg(t, 2)]);
+                else host.DropFiles(x, y, t.GetRange(2, Math.Max(1, t.Count - 2)).ConvertAll(Path.GetFullPath).ToArray());
+                host.Settle();
+                break;
+            }
             case "hover":
             {
                 SemanticNode n = host.Find(t[Arg(t, 1)], RoleAt(t, 2));

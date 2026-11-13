@@ -110,6 +110,9 @@ public sealed class UiContext : ICompositorSink
     /// <summary>Top-most visual under a logical-pixel point, as last presented on screen; -1 if none.</summary>
     public int HitTest(float x, float y) => _snapshot.HitTest(x, y);
 
+    /// <summary>Like <see cref="HitTest(float, float)"/>, skipping the visuals in <paramref name="skip"/> (drag previews).</summary>
+    public int HitTest(float x, float y, ReadOnlySpan<int> skip) => _snapshot.HitTest(x, y, skip);
+
     internal PresentationSnapshot Snapshot => _snapshot;
 
     /// <summary>Frames the render thread has presented so far.</summary>

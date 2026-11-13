@@ -91,6 +91,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public KeyChord Shortcut;
         public bool HasPoint;           // a popup at Point (window px) instead of beside its anchor
         public Vector2 Point;
+        public bool Follow;             // a drag preview: at Point, clamped without flipping, never hit
+        public bool Draggable;
+        public long Payload;
+        public bool HasDrop;
+        public bool HasFileDrop;
     }
 
     private readonly record struct NodeKey(int Parent, long Key);
@@ -134,6 +139,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TextEditor?[] _editors = new TextEditor?[256];
     private TMsg[] _dismiss = new TMsg[256];
     private TMsg[] _contextMenus = new TMsg[256];
+    private TMsg[] _drops = new TMsg[256];
+    private TMsg[] _fileDrops = new TMsg[256];
     private string?[] _tooltips = new string?[256];
     private SliderState?[] _sliders = new SliderState?[256];
     private string?[] _labels = new string?[256];
@@ -171,7 +178,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     /// <summary>Lets <paramref name="ui"/> ask this tree which rows of each virtualised list to describe.</summary>
-    public void Attach(Ui<TMsg> ui) => ui.Windows = this;
+    public void Attach(Ui<TMsg> ui)
+    {
+        ui.Windows = this;
+        _ui = ui;
+    }
+
+    private Ui<TMsg>? _ui;
 
     /// <summary>Device pixels per logical pixel; bounds are snapped to this grid for crisp edges.</summary>
     public float PixelScale { get; set; } = 1;
@@ -223,6 +236,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         if (_orderDirty) AssignOrder();
         TrackMenus();
+        CollectNoHit();
         if (_focused >= 0 && _editors[_focused] != null) SyncEditor(_focused);
         _semanticChanges++;
     }
@@ -258,16 +272,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.HasContextMenu = desc.HasContextMenu;
             _contextMenus[n] = desc.ContextMenu;
             node.Shortcut = desc.Shortcut;
+            node.Draggable = desc.Draggable;
+            node.Payload = desc.Payload;
+            node.HasDrop = desc.HasDrop;
+            _drops[n] = desc.Drop;
+            node.HasFileDrop = desc.HasFileDrop;
+            _fileDrops[n] = desc.FileDrop;
             SyncImage(n, ref desc);
             bool overlay = desc.Overlay;
             if (overlay != node.Overlay || (overlay && (node.Placement != desc.Placement || node.MatchAnchorWidth != desc.MatchAnchorWidth
-                || node.HasPoint != desc.HasPoint || node.Point != desc.Point)))
+                || node.HasPoint != desc.HasPoint || node.Point != desc.Point || node.Follow != desc.Follow)))
             {
                 node.Overlay = overlay;
                 node.Placement = desc.Placement;
                 node.MatchAnchorWidth = desc.MatchAnchorWidth;
                 node.HasPoint = desc.HasPoint;
                 node.Point = desc.Point;
+                node.Follow = desc.Follow;
                 node.ArrangeDirty = true;
                 _orderDirty = true;
             }
@@ -397,6 +418,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Array.Resize(ref _editors, n * 2);
                 Array.Resize(ref _dismiss, n * 2);
                 Array.Resize(ref _contextMenus, n * 2);
+                Array.Resize(ref _drops, n * 2);
+                Array.Resize(ref _fileDrops, n * 2);
                 Array.Resize(ref _tooltips, n * 2);
                 Array.Resize(ref _sliders, n * 2);
                 Array.Resize(ref _labels, n * 2);
@@ -489,6 +512,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_selecting == n) _selecting = -1;
         if (_sliding == n) _sliding = -1;
         if (_tooltipOwner == n) _tooltipOwner = -1;
+        if (_dragCandidate == n) _dragCandidate = -1;
+        if (_dragTarget == n) _dragTarget = -1;
+        if (_autoScroll == n) _autoScroll = -1;
         _editors[n] = null;
         _tooltips[n] = null;
         _sliders[n] = null;
@@ -1640,6 +1666,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         RectF win = _nodes[0].Rect;
 
         float w = node.Measured.X, h = node.Measured.Y;
+        if (node.Follow)
+        {
+            // A drag preview stays under the pointer: kept inside the window, never flipped to the other side.
+            float fx = MathF.Max(win.X, MathF.Min(a.X, win.Right - w)), fy = MathF.Max(win.Y, MathF.Min(a.Y, win.Bottom - h));
+            Vector2 shift = PresentedShift(node.SentClip);
+            return new RectF(fx - shift.X, fy - shift.Y, w, h);
+        }
         if (node.MatchAnchorWidth) w = MathF.Max(w, a.Width);
         w = MathF.Min(w, MathF.Max(0, win.Width - 2 * Margin));
         float x, y;
@@ -2113,7 +2146,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             ref Node x = ref _nodes[n];
             if (x.Disabled) return -1;
-            if (x.HasClick || (pressable ? x.Paint.HasPressedFill : x.Paint.HasHoverFill)) return n;
+            if (x.HasClick || (pressable ? x.Paint.HasPressedFill || x.Draggable : x.Paint.HasHoverFill)) return n;
         }
         return -1;
     }

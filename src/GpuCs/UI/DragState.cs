@@ -1,0 +1,68 @@
+using System.Numerics;
+
+namespace GpuCs.UI;
+
+/// <summary>
+/// The drag in progress, if any: an element made <c>Draggable</c> being moved inside the app, or files or text
+/// being dragged in from another app. Read it in <c>Render</c> (to draw a preview, a target's highlight or
+/// an insertion line) and in <c>Update</c> while a drop message is handled. The host fills it in; one instance
+/// is reused, so reading it allocates nothing.
+/// </summary>
+public sealed class DragState
+{
+    private readonly List<string> _files = [];
+
+    /// <summary>A drag is in progress (or its drop is being handled).</summary>
+    public bool Active { get; internal set; }
+
+    /// <summary>Dragged in from another app (files or text) rather than from an element in this window.</summary>
+    public bool External { get; internal set; }
+
+    /// <summary>The source's <c>Draggable</c> payload (in-app drags).</summary>
+    public long Payload { get; internal set; }
+
+    /// <summary>The pointer, in window logical px.</summary>
+    public Vector2 Point { get; internal set; }
+
+    /// <summary>Where in the source the pointer pressed (from its top-left corner): a preview drawn at <c>Point - Grab</c> stays under the same spot.</summary>
+    public Vector2 Grab { get; internal set; }
+
+    /// <summary>The source's size as presented when the drag started.</summary>
+    public Vector2 SourceSize { get; internal set; }
+
+    /// <summary>A drop target (<c>OnDrop</c>, or <c>OnFileDrop</c> for external drags) is under the pointer.</summary>
+    public bool OverTarget { get; internal set; }
+
+    /// <summary>The pointer relative to the target's top-left corner as presented (scrolling included).</summary>
+    public Vector2 TargetPoint { get; internal set; }
+
+    /// <summary>The target's presented size.</summary>
+    public Vector2 TargetSize { get; internal set; }
+
+    /// <summary>True while <c>Update</c> handles the drop message; the other properties describe the drop.</summary>
+    public bool Dropped { get; internal set; }
+
+    /// <summary>Files dropped from another app (paths), while their drop message is handled.</summary>
+    public IReadOnlyList<string> Files => _files;
+
+    /// <summary>Text dropped from another app, while its drop message is handled (null if none).</summary>
+    public string? Text { get; internal set; }
+
+    /// <summary>The pointer is in the upper half of the target: an item dropped on a row goes before it.</summary>
+    public bool InUpperHalf => TargetPoint.Y < TargetSize.Y * 0.5f;
+
+    internal List<string> FileList => _files;
+
+    internal void Clear()
+    {
+        Active = External = OverTarget = Dropped = false;
+        Payload = 0;
+        Point = Grab = SourceSize = TargetPoint = TargetSize = default;
+        Text = null;
+        if (_files.Count > 0) _files.Clear();
+    }
+
+    public override string ToString() =>
+        !Active ? "no drag"
+        : $"{(External ? "external" : $"payload {Payload}")} at {Point.X:0.#},{Point.Y:0.#}{(OverTarget ? $" over target at {TargetPoint.X:0.#},{TargetPoint.Y:0.#} of {TargetSize.X:0.#}x{TargetSize.Y:0.#}" : "")}{(Dropped ? " dropped" : "")}";
+}

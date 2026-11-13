@@ -45,6 +45,19 @@ public enum PlatformEventKind : byte
     /// app thread to run. Hosts look at it after the batch.
     /// </summary>
     Wake,
+    /// <summary>Something is being dragged into the window from another app.</summary>
+    DropBegin,
+    /// <summary>The drag from another app is at (X, Y).</summary>
+    DropPosition,
+    /// <summary>
+    /// A dropped file's path (<see cref="PlatformEvent.GetText"/>). Paths longer than <see cref="PlatformEvent.MaxText"/>
+    /// arrive in pieces: <see cref="PlatformEvent.Continued"/> says more of the same path follows.
+    /// </summary>
+    DropFile,
+    /// <summary>Dropped text, in pieces like <see cref="DropFile"/>.</summary>
+    DropText,
+    /// <summary>The drag from another app ended: dropped (after its DropFile/DropText events) or left the window.</summary>
+    DropComplete,
 }
 
 [Flags]
@@ -74,6 +87,8 @@ public struct PlatformEvent
     public byte Clicks;
     /// <summary>Cursor inside a <see cref="PlatformEventKind.TextEditing"/> composition (UTF-16 index; -1 = at its end).</summary>
     public int EditCursor;
+    /// <summary>For <see cref="PlatformEventKind.DropFile"/>/<see cref="PlatformEventKind.DropText"/>: more of the same item follows in the next event.</summary>
+    public bool Continued;
 
     /// <summary>Characters carried inline, so text events allocate nothing. Longer commits arrive as several events.</summary>
     public const int MaxText = 64;

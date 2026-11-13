@@ -188,15 +188,18 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
     private long _pendingTimestamp;
     private byte[] _utf8 = new byte[256];
 
+    private PlatformEventKind _pendingKind = PlatformEventKind.TextInput;
+
     private bool TakePendingText(out PlatformEvent ev)
     {
         ev = default;
         if (_pendingLength == 0) return false;
-        ev.Kind = PlatformEventKind.TextInput;
+        ev.Kind = _pendingKind;
         ev.Timestamp = _pendingTimestamp;
         int n = ev.SetText(_text.AsSpan(_pendingOffset, _pendingLength));
         _pendingOffset += n;
         _pendingLength -= n;
+        ev.Continued = _pendingLength > 0 && _pendingKind != PlatformEventKind.TextInput;
         return true;
     }
 
@@ -352,6 +355,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
                 ev.Kind = PlatformEventKind.TextInput;
                 int n = ev.SetText(_text.AsSpan(0, length));
                 // The rest follows as further TextInput events, before SDL's next event.
+                _pendingKind = PlatformEventKind.TextInput;
                 _pendingOffset = n;
                 _pendingLength = length - n;
                 _pendingTimestamp = ev.Timestamp;
@@ -390,6 +394,35 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
                 ev.DeltaX = e.Wheel.X * flip * WheelLineHeight;
                 ev.DeltaY = -e.Wheel.Y * flip * WheelLineHeight;
                 ev.Modifiers = TranslateMods(Sdl.SDL_GetModState());
+                break;
+            }
+            case SdlEventType.DropBegin:
+                ev.Kind = PlatformEventKind.DropBegin;
+                break;
+            case SdlEventType.DropPosition:
+                ev.Kind = PlatformEventKind.DropPosition;
+                ev.X = e.Drop.X * toLogical;
+                ev.Y = e.Drop.Y * toLogical;
+                break;
+            case SdlEventType.DropComplete:
+                ev.Kind = PlatformEventKind.DropComplete;
+                ev.X = e.Drop.X * toLogical;
+                ev.Y = e.Drop.Y * toLogical;
+                break;
+            case SdlEventType.DropFile:
+            case SdlEventType.DropText:
+            {
+                // A path or text of any length: handed out MaxText characters at a time, Continued on all but the last.
+                int length = Decode(e.Drop.Data);
+                ev.Kind = e.Type == SdlEventType.DropFile ? PlatformEventKind.DropFile : PlatformEventKind.DropText;
+                ev.X = e.Drop.X * toLogical;
+                ev.Y = e.Drop.Y * toLogical;
+                int n = ev.SetText(_text.AsSpan(0, length));
+                _pendingKind = ev.Kind;
+                _pendingOffset = n;
+                _pendingLength = length - n;
+                _pendingTimestamp = ev.Timestamp;
+                ev.Continued = _pendingLength > 0;
                 break;
             }
             default:

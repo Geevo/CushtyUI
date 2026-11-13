@@ -290,6 +290,85 @@ public sealed class HeadlessHost : IDisposable
         Settle();
     }
 
+    /// <summary>Presses the left button at (x, y) (after moving there), and pumps.</summary>
+    public void PointerDown(float x, float y)
+    {
+        Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
+        Post(new PlatformEvent { Kind = PlatformEventKind.PointerDown, Button = PointerButton.Left, X = x, Y = y, Clicks = 1 });
+        Pump();
+    }
+
+    /// <summary>Releases the left button at (x, y), and pumps.</summary>
+    public void PointerUp(float x, float y)
+    {
+        Post(new PlatformEvent { Kind = PlatformEventKind.PointerUp, Button = PointerButton.Left, X = x, Y = y, Clicks = 1 });
+        Pump();
+    }
+
+    /// <summary>
+    /// Drags with the left button from (x0, y0) to (x1, y1): a press, <paramref name="steps"/> moves a frame apart
+    /// (pumping after each, as a person's drag arrives), and the release unless <paramref name="release"/> is false.
+    /// </summary>
+    public void DragTo(float x0, float y0, float x1, float y1, int steps = 8, bool release = true)
+    {
+        PointerDown(x0, y0);
+        for (int i = 1; i <= steps; i++)
+        {
+            float t = (float)i / steps;
+            Clock.Set(Now + 1.0 / 60);
+            Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x0 + (x1 - x0) * t, Y = y0 + (y1 - y0) * t });
+            Pump();
+        }
+        if (release) PointerUp(x1, y1);
+    }
+
+    /// <summary>Drags the element named <paramref name="from"/> onto the middle of <paramref name="to"/>, and settles.</summary>
+    public void Drag(string from, string to)
+    {
+        SemanticNode a = Find(from), b = Find(to);
+        DragTo(a.Bounds.X + a.Bounds.Width / 2, a.Bounds.Y + a.Bounds.Height / 2, b.Bounds.X + b.Bounds.Width / 2, b.Bounds.Y + b.Bounds.Height / 2);
+        Settle();
+    }
+
+    /// <summary>Files dragged in from another app and dropped at (x, y): the drop events SDL sends, then pumps.</summary>
+    public void DropFiles(float x, float y, params string[] paths)
+    {
+        BeginExternalDrop(x, y);
+        foreach (string path in paths) PostDropItem(PlatformEventKind.DropFile, path);
+        Post(new PlatformEvent { Kind = PlatformEventKind.DropComplete, X = x, Y = y });
+        Pump();
+    }
+
+    /// <summary>Text dragged in from another app and dropped at (x, y), then pumps.</summary>
+    public void DropText(float x, float y, string text)
+    {
+        BeginExternalDrop(x, y);
+        PostDropItem(PlatformEventKind.DropText, text);
+        Post(new PlatformEvent { Kind = PlatformEventKind.DropComplete, X = x, Y = y });
+        Pump();
+    }
+
+    /// <summary>The start of a drag from another app, moved over (x, y) (no drop yet): pumps after each step.</summary>
+    public void BeginExternalDrop(float x, float y)
+    {
+        Post(new PlatformEvent { Kind = PlatformEventKind.DropBegin });
+        Pump();
+        Post(new PlatformEvent { Kind = PlatformEventKind.DropPosition, X = x, Y = y });
+        Pump();
+    }
+
+    private void PostDropItem(PlatformEventKind kind, string item)
+    {
+        ReadOnlySpan<char> rest = item;
+        do
+        {
+            var ev = new PlatformEvent { Kind = kind };
+            rest = rest[ev.SetText(rest)..];
+            ev.Continued = rest.Length > 0;
+            Post(ev);
+        } while (rest.Length > 0);
+    }
+
     /// <summary>A wheel or trackpad scroll at (x, y) by (dx, dy) logical px; positive dy scrolls down (content moves up).</summary>
     public void Wheel(float x, float y, float dx, float dy)
     {
