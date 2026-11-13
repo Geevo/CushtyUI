@@ -43,6 +43,13 @@ public sealed class PresentationSnapshot
     /// </summary>
     public long PaceTick => Volatile.Read(ref _paceTick);
 
+    /// <summary>
+    /// Render thread: presents don't advance <see cref="PaceTick"/>; the render thread calls
+    /// <see cref="MarkCaughtUp"/> just before each frame starts instead (frames paced to the compositor's
+    /// presentation times), so paced app work lands in the frame about to start, not the one after it.
+    /// </summary>
+    public bool PaceAtFrameStart { get; set; }
+
     /// <summary>Render thread: it is idle with nothing to present; paced app work may go ahead.</summary>
     public void MarkCaughtUp() => Interlocked.Increment(ref _paceTick);
 
@@ -88,7 +95,7 @@ public sealed class PresentationSnapshot
         _scrollFrontCount = _scrollBackCount;
         Interlocked.Increment(ref _seq); // even again; the fence also keeps the next frame's writes after it
         Volatile.Write(ref _frame, _frame + 1);
-        Interlocked.Increment(ref _paceTick);
+        if (!PaceAtFrameStart) Interlocked.Increment(ref _paceTick);
     }
 
     /// <summary>Presented scroll offset of scroll container <paramref name="id"/>; false if it has not been presented.</summary>

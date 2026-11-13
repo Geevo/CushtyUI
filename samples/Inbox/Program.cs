@@ -13,6 +13,7 @@
 //                      settle, then type 30 characters/s instead of scrolling
 //   --type-search      with --bench: scroll the list to its end, click into the search field, wait 0.5 s, then type
 //                      "al", Backspace, Backspace, ... at 30 keys/s (the list shrinks and grows under a deep scroll offset)
+//   --busy             with --type: flip the accent colour every 0.4 s, so something is always animating while keys arrive
 //   --drag             with --bench: hold the list's scrollbar thumb and sweep it end to end and back once a second
 //                      (1000 Hz pointer moves, one per event batch); counts presented frames that showed a blank gap in the list
 //   --resize <W>x<H>   with --bench: post a synthetic resize to W×H physical px at bench step 120 (2 s in scroll mode)
@@ -33,7 +34,7 @@ using GpuCs.UI;
 
 int rows = 100_000, glyphs = 0, resizeW = 0, resizeH = 0;
 double bench = 0;
-bool eager = false, empty = false, type = false, typeSearch = false, drag = false;
+bool eager = false, empty = false, type = false, typeSearch = false, drag = false, busy = false;
 var pacing = GpuCs.Graphics.WebGpu.PresentPacing.Fifo;
 for (int i = 0; i < args.Length; i++)
 {
@@ -52,11 +53,12 @@ for (int i = 0; i < args.Length; i++)
         case "--type": type = true; break;
         case "--type-search": type = typeSearch = true; break;
         case "--drag": drag = true; break;
+        case "--busy": busy = true; break;
         case "--immediate": pacing = GpuCs.Graphics.WebGpu.PresentPacing.Immediate; break;
     }
 }
 
-return DesktopHost.Run(new InboxApp(rows, glyphs, bench, resizeW, resizeH) { Eager = eager, Empty = empty, TypeBench = type, TypeSearch = typeSearch, DragBench = drag },
+return DesktopHost.Run(new InboxApp(rows, glyphs, bench, resizeW, resizeH) { Eager = eager, Empty = empty, TypeBench = type, TypeSearch = typeSearch, DragBench = drag, Busy = busy },
     new DesktopOptions { Title = "gpu-cs · Inbox", Width = glyphs > 0 ? 1400 : 1100, Height = glyphs > 0 ? 940 : 720, Pacing = pacing });
 
 public enum Action : byte { None, Select, Count, Theme, Wrap }
@@ -89,6 +91,8 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
     public bool Empty { get; init; }
     public bool TypeBench { get; init; }
     public bool TypeSearch { get; init; }
+    /// <summary>--busy with --type: flip the accent every 0.4 s, so colours are always springing while keys arrive.</summary>
+    public bool Busy { get; init; }
     public bool DragBench { get; init; }
 
     // Text fields: app state like any other. The list shows the rows whose sender starts with the search.
@@ -373,6 +377,7 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
             }
             else
             {
+                if (Busy && _step % 12 == 0) Dispatch(ui, new Msg(Action.Theme));
                 // Allocation between keystrokes = handling the previous one (edit, render, layout, commands).
                 long now = GC.GetAllocatedBytesForCurrentThread();
                 if (_step > (int)(benchSeconds * 15) + 1)

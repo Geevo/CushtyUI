@@ -38,6 +38,11 @@ internal sealed class RenderLoop
     public double FirstTextPresentTime { get; private set; } = double.NaN;
     public GlyphCache? GlyphCache => _glyphs;
     public long RenderThreadTotalAllocatedBytes { get; private set; }
+    /// <summary>Wayland: when frames reached the screen (wp_presentation), and the pacing that uses it.</summary>
+    public WaylandPresentationFeedback? Feedback { get; private set; }
+    private bool _continuing; // the previous frame left something animating: this one continues a run
+    private readonly Func<bool> _stopping;
+    private readonly Action _beforeFrameStart; // answers the app's wake request just before a paced frame starts
 
     /// <summary>
     /// Called on the render thread after a frame whose scroll offsets moved. At most one call is in
@@ -60,6 +65,13 @@ internal sealed class RenderLoop
         _surface = surface;
         _options = options;
         _thread = new Thread(Run) { Name = "gpu-cs render", IsBackground = true };
+        _stopping = () => _stop; // delegates created once
+        _beforeFrameStart = () =>
+        {
+            if (!_snapshot.TakeWakeRequest()) return;
+            _snapshot.MarkCaughtUp();
+            NotifyPresentation();
+        };
     }
 
     /// <summary>Starts the thread and waits until the GPU device and surface are created.</summary>
@@ -94,10 +106,16 @@ internal sealed class RenderLoop
             return;
         }
         _ready.Set();
+        Feedback = WaylandPresentationFeedback.TryCreate(_surface);
+        _snapshot.PaceAtFrameStart = Feedback != null && !WaylandPresentationFeedback.PacingDisabled;
+        if (_options.LiveStats && Feedback != null)
+            Console.WriteLine($"[gpu-cs] presentation feedback: wp_presentation{(WaylandPresentationFeedback.PacingDisabled ? ", pacing off (GPUCS_PACING=fifo)" : ", frames paced to it")}");
 
         try
         {
             Loop(renderer);
+            Feedback?.Drain(200);
+            Feedback?.Dispose();
         }
         catch (Exception e)
         {
@@ -192,6 +210,8 @@ internal sealed class RenderLoop
             if (!_compositor.IsAnimating && !_compositor.NeedsRedraw)
             {
                 lastPresent = 0;
+                _continuing = false;
+                Feedback?.Poll();
                 // Input whose commands changed nothing on screen (a wheel at the end of a list, a hover
                 // that stayed put) has no present to measure. Without this, its timestamp was charged to
                 // whatever frame came next, seconds later.
@@ -215,6 +235,11 @@ internal sealed class RenderLoop
 
             // 3. Acquire a drawable. Under FIFO this blocks until the display can take a frame,
             //    which is what paces us to the refresh rate.
+            // 3a. With the compositor's presentation times, a frame starts just before the refresh that will show
+            //     it, with nothing queued ahead, instead of as soon as the swapchain has an image: under FIFO
+            //     that ran two frames ahead of the display while anything animated or a drag streamed in.
+            Feedback?.Pace(_stopping, _beforeFrameStart);
+
             bool wasAnimating = _compositor.IsAnimating;
             long tAcquire = Stopwatch.GetTimestamp();
             FrameStatus status = renderer.BeginFrame();
@@ -246,13 +271,16 @@ internal sealed class RenderLoop
             long aTick = GC.GetAllocatedBytesForCurrentThread();
             _compositor.BuildScene(_scene, now);
             long aBuild = GC.GetAllocatedBytesForCurrentThread();
+            Feedback?.BeforePresent(pendingInput, _continuing);
             renderer.EndFrame(_scene, _compositor.Background, _compositor.Scale, _glyphs, _compositor.Images);
+            Feedback?.AfterPresent(Stopwatch.GetTimestamp());
+            _continuing = _compositor.IsAnimating;
             long aEnd = GC.GetAllocatedBytesForCurrentThread();
             _compositor.WriteSnapshot(_snapshot, now);
             if (GpuCs.Diagnostics.ResizeTrace.Enabled) GpuCs.Diagnostics.ResizeTrace.Log("render", "presented");
             long aSnap = GC.GetAllocatedBytesForCurrentThread();
             long frameEnd = Stopwatch.GetTimestamp();
-            bool wake = _snapshot.TakeWakeRequest();
+            bool wake = !_snapshot.PaceAtFrameStart && _snapshot.TakeWakeRequest();
             if (_compositor.ScrollVersion != _lastScrollVersion || wake)
             {
                 _lastScrollVersion = _compositor.ScrollVersion;
