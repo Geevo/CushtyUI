@@ -45,8 +45,16 @@ public static class DesktopHost
         ui.Commit();
         window.Show();
 
+        // Whole-loop allocation check: frame and update counters miss whatever runs between them.
+        double loopBaselineAt = ui.Now + LoopWarmUpSeconds;
+        long mainBase = -1, processBase = 0;
         while (!ui.QuitRequested)
         {
+            if (mainBase < 0 && ui.Now >= loopBaselineAt)
+            {
+                mainBase = GC.GetAllocatedBytesForCurrentThread();
+                processBase = GC.GetTotalAllocatedBytes(precise: true);
+            }
             double timer = app.NextTimer(ui);
             int timeoutMs = ui.HasPostedEvents ? 0
                 : double.IsPositiveInfinity(timer) ? -1 : (int)Math.Clamp(Math.Ceiling((timer - ui.Now) * 1000), 0, int.MaxValue);
@@ -68,8 +76,12 @@ public static class DesktopHost
             if (render.Error != null) break;
         }
 
+        long mainLoop = mainBase < 0 ? -1 : GC.GetAllocatedBytesForCurrentThread() - mainBase;
+        long processAll = mainBase < 0 ? -1 : GC.GetTotalAllocatedBytes(precise: true) - processBase;
         bool joined = render.Stop(TimeSpan.FromSeconds(2));
         PrintSummary(render, processAge, joined);
+        if (mainBase >= 0)
+            Console.WriteLine($"  after {LoopWarmUpSeconds:F0} s warm-up   : main thread allocated {mainLoop} bytes, whole process {processAll} bytes");
         if (fonts != null) Console.WriteLine($"  fonts                 : {string.Join(", ", fonts.Paths.Select(Path.GetFileName))}");
         return render.Error == null ? 0 : 1;
     }
@@ -117,6 +129,8 @@ public static class DesktopHost
         ui.Height = pixelHeight / scale;
         ui.Send(CompositorCommand.Viewport(pixelWidth, pixelHeight, scale, ui.Now));
     }
+
+    private const double LoopWarmUpSeconds = 5;
 
     private static void PrintSummary(RenderLoop render, double processAgeAtMain, bool joined)
     {

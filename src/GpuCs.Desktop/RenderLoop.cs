@@ -340,20 +340,53 @@ internal sealed class RenderLoop
     private long _commandsSinceReport;
 
     // Reporting allocates (string formatting); it runs outside the measured frame body.
+    private static readonly bool DebugActive = Environment.GetEnvironmentVariable("GPUCS_DEBUG_ACTIVE") == "1";
+    private readonly System.Text.StringBuilder _line = new(512);
+    private byte[] _lineBytes = new byte[2048];
+    private Stream? _stdout;
+
+    // The live-stats line is built in a reused buffer and written straight to stdout: it runs on the
+    // render thread, outside the per-frame allocation window, and used to allocate about 1 KB a line.
     private void Report(ref long start, ref long frames, ref int gen0, bool idle)
     {
+        double seconds = Stopwatch.GetElapsedTime(start).TotalSeconds;
+        // Going idle after a short burst (a slider drag goes idle between moves, 180 times a second)
+        // folds into the next line instead of printing one line per burst.
+        if (idle && seconds < 1) return;
         if (_options.LiveStats)
         {
-            double seconds = Stopwatch.GetElapsedTime(start).TotalSeconds;
             int gcs = GC.CollectionCount(0) - gen0;
-            Console.WriteLine(
-                $"[frames] {frames,4} in {seconds,5:F2}s ({frames / seconds,6:F1} fps) | cpu {Stats.CpuMs.Compute()} | " +
-                $"interval {Stats.IntervalMs.Compute()} | gpu µs {(Stats.GpuTimingSupported ? Stats.GpuUs.Compute().ToString() : "unavailable")} | alloc-frames {Stats.AllocatingFrames} | gen0 +{gcs} | cmds {_commandsSinceReport} | springs {_compositor.ActiveTrackCount} | glyphs {_compositor.LastGlyphCount} culled {_compositor.LastCulledCount}{(idle ? " | -> idle" : "")}");
-            if (Environment.GetEnvironmentVariable("GPUCS_DEBUG_ACTIVE") == "1") Console.WriteLine("  active: " + _compositor.DescribeActive(_clock.Now));
+            var sb = _line.Clear();
+            sb.Append("[frames] ").AppendNumber(frames, null, 4).Append(" in ").AppendNumber(seconds, "F2", 5)
+              .Append("s (").AppendNumber(frames / seconds, "F1", 6).Append(" fps) | cpu ");
+            Stats.CpuMs.Compute().AppendTo(sb);
+            sb.Append(" | interval ");
+            Stats.IntervalMs.Compute().AppendTo(sb);
+            sb.Append(" | gpu µs ");
+            if (Stats.GpuTimingSupported) Stats.GpuUs.Compute().AppendTo(sb);
+            else sb.Append("unavailable");
+            sb.Append(" | alloc-frames ").AppendNumber(Stats.AllocatingFrames).Append(" | gen0 +").AppendNumber(gcs)
+              .Append(" | cmds ").AppendNumber(_commandsSinceReport).Append(" | springs ").AppendNumber(_compositor.ActiveTrackCount)
+              .Append(" | glyphs ").AppendNumber(_compositor.LastGlyphCount).Append(" culled ").AppendNumber(_compositor.LastCulledCount);
+            if (idle) sb.Append(" | -> idle");
+            sb.Append('\n');
+            WriteLine(sb);
+            if (DebugActive) Console.WriteLine("  active: " + _compositor.DescribeActive(_clock.Now));
         }
         start = Stopwatch.GetTimestamp();
         frames = 0;
         _commandsSinceReport = 0;
         gen0 = GC.CollectionCount(0);
+    }
+
+    private void WriteLine(System.Text.StringBuilder sb)
+    {
+        _stdout ??= Console.OpenStandardOutput();
+        int max = System.Text.Encoding.UTF8.GetMaxByteCount(sb.Length);
+        if (_lineBytes.Length < max) _lineBytes = new byte[max];
+        int n = 0;
+        foreach (ReadOnlyMemory<char> chunk in sb.GetChunks())
+            n += System.Text.Encoding.UTF8.GetBytes(chunk.Span, _lineBytes.AsSpan(n));
+        _stdout.Write(_lineBytes, 0, n);
     }
 }

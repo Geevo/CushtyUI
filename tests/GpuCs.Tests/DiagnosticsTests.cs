@@ -1,0 +1,46 @@
+using System.Text;
+using GpuCs.Diagnostics;
+
+namespace GpuCs.Tests;
+
+public class DiagnosticsTests
+{
+    [Test]
+    public async Task TheLiveStatsLineFormatsNumbersWithoutAllocating()
+    {
+        var sb = new StringBuilder(512);
+        var p = new Percentiles(10, 0.4567, 1.5, 2.25, 13.0);
+        long allocated = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            sb.Clear();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            sb.Append("[frames] ").AppendNumber(183L, null, 4).Append(" in ").AppendNumber(1.0012, "F2", 5).Append(" | cpu ");
+            p.AppendTo(sb);
+            sb.Append(" | gen0 +").AppendNumber(0);
+            if (i > 0) allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        await Assert.That(allocated).IsEqualTo(0);
+        await Assert.That(sb.ToString()).IsEqualTo("[frames]  183 in  1.00 | cpu p50 0.46 p95 1.50 p99 2.25 max 13.00 | gen0 +0");
+        await Assert.That(p.ToString()).IsEqualTo("p50 0.46 p95 1.50 p99 2.25 max 13.00");
+    }
+
+    [Test]
+    public async Task PercentilesMatchASortedCopyAndAllocateNothing()
+    {
+        var w = new SampleWindow(1000);
+        var rng = new Random(7);
+        var copy = new double[1000];
+        for (int i = 0; i < 1000; i++) w.Add(copy[i] = rng.NextDouble() * 10);
+        Array.Sort(copy);
+        w.Compute();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        Percentiles p = w.Compute();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(allocated).IsEqualTo(0);
+        await Assert.That(p.P50).IsEqualTo(copy[499]);
+        await Assert.That(p.P95).IsEqualTo(copy[949]);
+        await Assert.That(p.P99).IsEqualTo(copy[989]);
+        await Assert.That(p.Max).IsEqualTo(copy[999]);
+    }
+}
