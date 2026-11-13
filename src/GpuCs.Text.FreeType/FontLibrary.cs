@@ -10,7 +10,7 @@ namespace GpuCs.Text.FreeType;
 /// </summary>
 public sealed unsafe class FontLibrary : IDisposable
 {
-    internal readonly record struct FontData(nint Blob, nint Data, int Length, int FaceIndex, string Path, bool Fallback);
+    internal readonly record struct FontData(nint Blob, nint Data, int Length, int FaceIndex, string Path, bool Fallback, bool Emoji = false);
 
     private FontData[] _fonts = new FontData[8];
     private int _count;
@@ -37,12 +37,17 @@ public sealed unsafe class FontLibrary : IDisposable
     /// <summary>Registers a font used only for characters the requested font lacks. Returns false if it can't be read.</summary>
     public bool AddFallback(string path, int faceIndex = 0) => AddCore(path, faceIndex, fallback: true) >= 0;
 
-    private int AddCore(string path, int faceIndex, bool fallback)
+    private int AddCore(string path, int faceIndex, bool fallback, bool emoji = false)
     {
         lock (_gate)
         {
             for (int i = 0; i < _count; i++)
-                if (_fonts[i].Path == path && _fonts[i].FaceIndex == faceIndex) return i;
+                if (_fonts[i].Path == path && _fonts[i].FaceIndex == faceIndex)
+                {
+                    // Only the shaper (the thread calling this) reads Emoji; the other fields are unchanged.
+                    if (emoji && !_fonts[i].Emoji) _fonts[i] = _fonts[i] with { Emoji = true };
+                    return i;
+                }
             HB.EnsureResolver();
             int n = System.Text.Encoding.UTF8.GetByteCount(path);
             byte* name = stackalloc byte[n + 1];
@@ -62,7 +67,7 @@ public sealed unsafe class FontLibrary : IDisposable
                 _fonts.CopyTo(grown, 0);
                 Volatile.Write(ref _fonts, grown);
             }
-            _fonts[_count] = new FontData(blob, (nint)data, (int)length, faceIndex, path, fallback);
+            _fonts[_count] = new FontData(blob, (nint)data, (int)length, faceIndex, path, fallback, emoji);
             Volatile.Write(ref _count, _count + 1);
             return _count - 1;
         }
@@ -117,16 +122,27 @@ public sealed unsafe class FontLibrary : IDisposable
 
     private static bool s_fcInit;
 
+    /// <summary>
+    /// Emoji in the supplementary planes (faces, gestures, flags' regional indicators...). They are looked
+    /// up in an emoji font, which also joins ZWJ sequences, skin tones and flags into single glyphs.
+    /// </summary>
+    internal static bool IsEmoji(uint codepoint) => codepoint is >= 0x1F000 and <= 0x1FAFF;
+
+    // Fonts are asked for without colour (color=false): glyphs are drawn as coverage, and colour-only
+    // emoji fonts (COLRv1, bitmap) have no outlines to draw. Noto Emoji is the usual match.
     private void FontConfigLookup(uint codepoint)
     {
+        bool emoji = IsEmoji(codepoint);
         if (!s_fcInit) { Fc.FcInit(); s_fcInit = true; }
         nint pattern = Fc.FcPatternCreate();
         nint charset = Fc.FcCharSetCreate();
         try
         {
-            fixed (byte* family = "family\0"u8, sans = "sans-serif\0"u8, cs = "charset\0"u8, file = "file\0"u8, index = "index\0"u8)
+            fixed (byte* family = "family\0"u8, sans = "sans-serif\0"u8, emojiFamily = "emoji\0"u8, color = "color\0"u8,
+                cs = "charset\0"u8, file = "file\0"u8, index = "index\0"u8)
             {
-                Fc.FcPatternAddString(pattern, family, sans);
+                Fc.FcPatternAddString(pattern, family, emoji ? emojiFamily : sans);
+                Fc.FcPatternAddBool(pattern, color, 0);
                 Fc.FcCharSetAddChar(charset, codepoint);
                 Fc.FcPatternAddCharSet(pattern, cs, charset);
                 Fc.FcConfigSubstitute(0, pattern, Fc.MatchPattern);
@@ -142,7 +158,7 @@ public sealed unsafe class FontLibrary : IDisposable
                     if (Fc.FcPatternGetCharSet(match, cs, 0, &has) != Fc.ResultMatch || Fc.FcCharSetHasChar(has, codepoint) == 0) return;
                     if (Fc.FcPatternGetString(match, file, 0, &path) != Fc.ResultMatch) return;
                     Fc.FcPatternGetInteger(match, index, 0, &faceIndex);
-                    AddCore(new string((sbyte*)path), faceIndex & 0xFFFF, fallback: true);
+                    AddCore(new string((sbyte*)path), faceIndex & 0xFFFF, fallback: true, emoji);
                 }
                 finally { Fc.FcPatternDestroy(match); }
             }
@@ -231,7 +247,9 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
     private nint[] _blobs = [], _faces = [], _fonts = [];
     private readonly nint _buffer;
     private readonly nint _unicode;
-    private readonly bool _hasBidi, _hasBreaks;
+    private readonly bool _hasBidi, _hasBreaks, _hasThai;
+    private uint[] _thaiText = new uint[32];   // one Thai run, NUL-terminated (UTF-32, or UTF-16 on Windows)
+    private int[] _thaiBreaks = new int[32];
 
     // Per-paragraph scratch, indexed by codepoint.
     private uint[] _cps = new uint[64];
@@ -255,6 +273,7 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
         _unicode = HB.hb_unicode_funcs_get_default();
         _hasBidi = NativeResolver.Has("fribidi");
         _hasBreaks = NativeResolver.Has("unibreak");
+        _hasThai = NativeResolver.Has("thai");
         if (_hasBreaks)
             lock (s_breakInit)
                 if (!s_breaksReady) { UniBreak.InitLineBreak(); s_breaksReady = true; }
@@ -264,8 +283,30 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
     public bool SupportsBidi => _hasBidi;
     /// <summary>False when libunibreak could not be loaded: lines then break at spaces only.</summary>
     public bool SupportsLineBreaking => _hasBreaks;
+    /// <summary>False when libthai could not be loaded: Thai then breaks only at spaces.</summary>
+    public bool SupportsThaiBreaking => _hasThai;
 
     public bool LastParagraphRtl => _rtl;
+
+    // Tallest extents of the fonts the last paragraph used (in px at its size).
+    private float _ascent, _descent;
+    private int _extentsFont = -1;
+    private float _extentsSize, _primaryAscent, _primaryDescent;
+
+    public bool TryGetLastParagraphExtents(out float ascent, out float descent)
+    {
+        ascent = _ascent;
+        descent = _descent;
+        return true;
+    }
+
+    private void Extents(int font, float size, out float ascent, out float descent)
+    {
+        hb_font_extents_t e;
+        HB.hb_font_get_h_extents(Font(font, size), &e);
+        ascent = e.Ascender / 64f;
+        descent = -e.Descender / 64f;
+    }
 
     private nint HbFont(int i)
     {
@@ -354,16 +395,27 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
     private int FallbackFor(uint cp)
     {
         if (_fallback.TryGetValue(cp, out int font)) return font;
+        // Emoji prefer an emoji font (one that joins sequences) over any other fallback that covers them.
+        if (FontLibrary.IsEmoji(cp))
+        {
+            font = ScanFallbacks(cp, emojiOnly: true);
+            if (font < 0 && _library.TryDiscover(cp)) font = ScanFallbacks(cp, emojiOnly: true);
+            if (font >= 0)
+            {
+                _fallback[cp] = font;
+                return font;
+            }
+        }
         font = ScanFallbacks(cp);
         if (font < 0 && _library.TryDiscover(cp)) font = ScanFallbacks(cp);
         _fallback[cp] = font;
         return font;
     }
 
-    private int ScanFallbacks(uint cp)
+    private int ScanFallbacks(uint cp, bool emojiOnly = false)
     {
         for (int i = 0; i < _library.Count; i++)
-            if (_library[i].Fallback && Covers(i, cp)) return i;
+            if (_library[i].Fallback && (!emojiOnly || _library[i].Emoji) && Covers(i, cp)) return i;
         return -1;
     }
 
@@ -379,8 +431,16 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
     public int Shape(ReadOnlySpan<char> text, FontId font, float size, ref ShapedGlyph[] glyphs)
     {
         _rtl = false;
-        if (text.IsEmpty) return 0;
         int primary = Index(font);
+        if (_extentsFont != primary || _extentsSize != size)
+        {
+            Extents(primary, size, out _primaryAscent, out _primaryDescent);
+            _extentsFont = primary;
+            _extentsSize = size;
+        }
+        _ascent = _primaryAscent;
+        _descent = _primaryDescent;
+        if (text.IsEmpty) return 0;
 
         // Codepoints, and where each starts in the UTF-16 text.
         if (_cps.Length < text.Length)
@@ -470,6 +530,12 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
         if (script != HB.ScriptCommon) HB.hb_buffer_set_script(_buffer, script);
         HB.hb_buffer_guess_segment_properties(_buffer);
         HB.hb_shape(Font(font, size), _buffer, 0, 0);
+        if (font != primary)
+        {
+            Extents(font, size, out float ascent, out float descent);
+            _ascent = MathF.Max(_ascent, ascent);
+            _descent = MathF.Max(_descent, descent);
+        }
 
         uint n;
         hb_glyph_info_t* infos = HB.hb_buffer_get_glyph_infos(_buffer, &n);
@@ -496,13 +562,53 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
     public void LineBreaks(ReadOnlySpan<char> text, Span<byte> breaks)
     {
         if (!_hasBreaks || text.IsEmpty)
-        {
             for (int i = 0; i < text.Length; i++) breaks[i] = text[i] == ' ' ? LineBreak.Allow : LineBreak.No;
-            return;
+        else
+            fixed (char* p = text)
+            fixed (byte* b = breaks)
+                UniBreak.SetLineBreaksUtf16(p, (nuint)text.Length, null, b);
+        if (_hasThai) ThaiBreaks(text, breaks);
+    }
+
+    private static bool IsThai(char c) => c is >= '\u0E01' and <= '\u0E5B';
+
+    // UAX #14 gives Thai (class SA) no breaks between its letters: words come from libthai's dictionary.
+    // Each run of Thai characters (all in the BMP, so UTF-16 index = codepoint index) is broken on its own.
+    private void ThaiBreaks(ReadOnlySpan<char> text, Span<byte> breaks)
+    {
+        for (int i = 0; i < text.Length;)
+        {
+            if (!IsThai(text[i])) { i++; continue; }
+            int start = i;
+            while (i < text.Length && IsThai(text[i])) i++;
+            int length = i - start;
+            if (length < 2) continue;
+            if (_thaiText.Length <= length)
+            {
+                _thaiText = new uint[Math.Max(length + 1, _thaiText.Length * 2)];
+                _thaiBreaks = new int[_thaiText.Length];
+            }
+            int found;
+            if (OperatingSystem.IsWindows())
+            {
+                // wchar_t is UTF-16 there: pass the characters as they are, NUL-terminated.
+                Span<char> wide = System.Runtime.InteropServices.MemoryMarshal.Cast<uint, char>(_thaiText.AsSpan());
+                text.Slice(start, length).CopyTo(wide);
+                wide[length] = '\0';
+                fixed (uint* s = _thaiText) fixed (int* pos = _thaiBreaks) found = Thai.FindBreaks(0, s, pos, (nuint)_thaiBreaks.Length);
+            }
+            else
+            {
+                for (int j = 0; j < length; j++) _thaiText[j] = text[start + j];
+                _thaiText[length] = 0;
+                fixed (uint* s = _thaiText) fixed (int* pos = _thaiBreaks) found = Thai.FindBreaks(0, s, pos, (nuint)_thaiBreaks.Length);
+            }
+            for (int j = 0; j < found; j++)
+            {
+                int at = _thaiBreaks[j];
+                if (at > 0 && at < length) breaks[start + at - 1] = LineBreak.Allow;
+            }
         }
-        fixed (char* p = text)
-        fixed (byte* b = breaks)
-            UniBreak.SetLineBreaksUtf16(p, (nuint)text.Length, null, b);
     }
 
     public void Dispose()

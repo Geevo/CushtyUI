@@ -125,6 +125,92 @@ public class InternationalTextTests
     }
 
     [Test]
+    public async Task ThaiWrapsBetweenDictionaryWords()
+    {
+        using FontLibrary? fonts = FontLibrary.CreateDefault();
+        if (fonts is null) return;
+        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        if (!shaper.SupportsThaiBreaking) return;
+        const string text = "ภาษาไทยเขียนติดกัน"; // "Thai is written joined up": ภาษา|ไทย|เขียน|ติด|กัน
+        var breaks = new byte[text.Length];
+        shaper.LineBreaks(text, breaks);
+        var allowed = new List<int>();
+        for (int i = 0; i < breaks.Length - 1; i++) if (breaks[i] == LineBreak.Allow) allowed.Add(i + 1);
+        await Assert.That(string.Join(",", allowed)).IsEqualTo("4,7,12,15");
+
+        // Wrapped narrow, every line starts at a word.
+        var layout = new TextLayout();
+        layout.Layout(shaper, text, Style(wrap: true), 0);
+        layout.Layout(shaper, text, Style(wrap: true), layout.MaxContentWidth * 0.45f);
+        await Assert.That(layout.LineCount).IsGreaterThan(1);
+        for (int l = 1; l < layout.LineCount; l++) await Assert.That(allowed.Contains(layout.Lines[l].CharStart)).IsTrue();
+    }
+
+    [Test]
+    public async Task NaturalLineHeightFitsTheTallestFallbackFont()
+    {
+        using FontLibrary? fonts = FontLibrary.CreateDefault();
+        if (fonts is null) return;
+        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        var latin = new TextLayout();
+        var mixed = new TextLayout();
+        latin.Layout(shaper, "Hello", Style(), 0);
+        mixed.Layout(shaper, "Hello 日本", Style(), 0);
+        FontMetrics m = shaper.GetMetrics(FontId.Regular, 16);
+        await Assert.That(latin.LineHeight).IsEqualTo(m.LineHeight).Within(0.01f);
+        if (GlyphIds.Font(mixed.Glyphs[^1].Glyph, FontId.Regular) == FontId.Regular) return; // no CJK font installed
+        await Assert.That(mixed.LineHeight).IsGreaterThan(latin.LineHeight); // the CJK font is taller
+        await Assert.That(mixed.Glyphs[0].Y).IsGreaterThanOrEqualTo(latin.Glyphs[0].Y); // baseline moved down to fit it
+
+        // An explicit line height is kept.
+        TextStyle fixedHeight = Style() with { LineHeight = 1.2f };
+        mixed.Layout(shaper, "Hello 日本", fixedHeight, 0);
+        await Assert.That(mixed.LineHeight).IsEqualTo(16 * 1.2f).Within(0.01f);
+    }
+
+    [Test]
+    public async Task EmojiSequencesAndFlagsAreOneGlyphFromAnEmojiFont()
+    {
+        using FontLibrary? fonts = FontLibrary.CreateDefault();
+        if (fonts is null) return;
+        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        var glyphs = new ShapedGlyph[16];
+        int n = shaper.Shape("👨‍👩‍👧‍👦", FontId.Regular, 16, ref glyphs); // man ZWJ woman ZWJ girl ZWJ boy
+        if (GlyphIds.Font(glyphs[0].Glyph, FontId.Regular) == FontId.Regular) return; // no emoji font installed
+        string emojiFont = fonts.Paths.ElementAt(GlyphIds.Font(glyphs[0].Glyph, FontId.Regular).Value);
+        if (!emojiFont.Contains("Emoji", StringComparison.OrdinalIgnoreCase)) return; // only a symbol font: sequences can't join
+        await Assert.That(n).IsEqualTo(1);
+        await Assert.That(RasterWidth(raster, GlyphIds.Font(glyphs[0].Glyph, FontId.Regular), GlyphIds.Glyph(glyphs[0].Glyph))).IsGreaterThan(8);
+        n = shaper.Shape("🇯🇵", FontId.Regular, 16, ref glyphs);
+        await Assert.That(n).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ArabicBrokenMidWordKeepsItsJoinedForms()
+    {
+        using FontLibrary? fonts = FontLibrary.CreateDefault();
+        if (fonts is null) return;
+        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        const string word = "بببببببببببب"; // one long word of joining letters
+        var whole = new ShapedGlyph[32];
+        int n = shaper.Shape(word, FontId.Regular, 16, ref whole);
+        var layout = new TextLayout();
+        layout.Layout(shaper, word, Style(wrap: true), 0);
+        layout.Layout(shaper, word, Style(wrap: true), layout.MaxContentWidth * 0.5f);
+        await Assert.That(layout.LineCount).IsGreaterThan(1);
+        // The paragraph is shaped whole and then broken (CSS Text: shaping is kept across a soft wrap), so
+        // every glyph keeps the medial/final form it has in the unbroken word.
+        for (int i = 0; i < layout.GlyphCount; i++)
+        {
+            LayoutGlyph g = layout.Glyphs[i];
+            uint expected = 0;
+            for (int j = 0; j < n; j++) if (whole[j].Cluster == g.Cluster) expected = whole[j].Glyph;
+            await Assert.That(g.Glyph).IsEqualTo(expected);
+        }
+    }
+
+    [Test]
     public async Task EllipsisKeepsTheStartOfRightToLeftText()
     {
         using FontLibrary? fonts = FontLibrary.CreateDefault();

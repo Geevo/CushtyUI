@@ -168,6 +168,56 @@ public class TextEditorTests
     }
 
     [Test]
+    public async Task CaretAndDeleteStepOverWholeGraphemeClusters()
+    {
+        // Family emoji (4 people joined by ZWJ: 11 UTF-16 units), a flag (2 regional indicators: 4 units),
+        // e + combining acute (2 units), CRLF (2 units).
+        const string family = "👨‍👩‍👧‍👦", flag = "🇯🇵", accented = "é";
+        var ed = new TextEditor { Multiline = true };
+        ed.SetText("a" + family + flag + accented + "\r\nb");
+        ed.MoveTo(0);
+        int[] expected = [1, 1 + family.Length, 1 + family.Length + 4, 1 + family.Length + 6, 1 + family.Length + 8, 1 + family.Length + 9];
+        foreach (int stop in expected)
+        {
+            ed.Move(CaretMove.Right);
+            await Assert.That(ed.Caret).IsEqualTo(stop);
+        }
+        for (int i = expected.Length - 2; i >= 0; i--)
+        {
+            ed.Move(CaretMove.Left);
+            await Assert.That(ed.Caret).IsEqualTo(expected[i]);
+        }
+
+        // Delete removes the whole family; Backspace after the flag removes both indicators.
+        ed.MoveTo(1);
+        ed.DeleteForward();
+        await Assert.That(ed.Text.ToString()).IsEqualTo("a" + flag + accented + "\r\nb");
+        ed.MoveTo(5);
+        ed.DeleteBackward();
+        await Assert.That(ed.Text.ToString()).IsEqualTo("a" + accented + "\r\nb");
+
+        // Backspace after a combining mark removes just the mark; after an emoji's VS16, the whole emoji.
+        ed.MoveTo(3);
+        ed.DeleteBackward();
+        await Assert.That(ed.Text.ToString()).IsEqualTo("ae\r\nb");
+        ed.SetText("x❤️");
+        ed.DeleteBackward();
+        await Assert.That(ed.Text.ToString()).IsEqualTo("x");
+    }
+
+    [Test]
+    public async Task GraphemeStepsAllocateNothing()
+    {
+        var ed = new TextEditor("👨‍👩‍👧‍👦 café 🇯🇵 é " + new string('q', 2000));
+        for (int i = 0; i < 2; i++) { ed.Move(CaretMove.Start); while (ed.Caret < ed.Length) ed.Move(CaretMove.Right); while (ed.Caret > 0) ed.Move(CaretMove.Left); }
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        ed.Move(CaretMove.Start);
+        while (ed.Caret < ed.Length) ed.Move(CaretMove.Right);
+        while (ed.Caret > 0) ed.Move(CaretMove.Left);
+        await Assert.That(GC.GetAllocatedBytesForCurrentThread() - before).IsEqualTo(0L);
+    }
+
+    [Test]
     public async Task SelectWordPicksTheRunUnderTheIndex()
     {
         var ed = new TextEditor("foo, bar_baz qux");

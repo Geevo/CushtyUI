@@ -141,10 +141,10 @@ public sealed class TextLayout
     private void Shape(ITextShaper shaper)
     {
         FontMetrics m = shaper.GetMetrics(Style.Font, Style.Size);
-        LineHeight = Style.LineHeight > 0 ? Style.Size * Style.LineHeight : m.LineHeight;
-        _baseline = m.Ascent + (LineHeight - (m.Ascent + m.Descent)) * 0.5f;
         _shapedCount = _paragraphCount = 0;
         MaxContentWidth = 0;
+        _ascent = m.Ascent;
+        _descent = m.Descent;
 
         ReadOnlySpan<char> all = Text;
         int paraStart = 0;
@@ -156,7 +156,22 @@ public sealed class TextLayout
             if (nl < 0) break;
             paraStart = paraEnd + 1;
         }
+
+        // A natural line height fits the tallest font used, so characters drawn with a fallback font
+        // (CJK, Arabic, symbols) don't overlap the next line. An explicit line height is kept as is.
+        if (Style.LineHeight > 0)
+        {
+            LineHeight = Style.Size * Style.LineHeight;
+            _baseline = m.Ascent + (LineHeight - (m.Ascent + m.Descent)) * 0.5f;
+        }
+        else
+        {
+            LineHeight = _ascent + _descent + m.LineGap;
+            _baseline = _ascent + m.LineGap * 0.5f;
+        }
     }
+
+    private float _ascent, _descent;
 
     private void ShapeParagraph(ITextShaper shaper, ReadOnlySpan<char> all, int start, int end)
     {
@@ -164,6 +179,11 @@ public sealed class TextLayout
         scratch ??= new ShapedGlyph[64];
         int count = start == end ? 0 : shaper.Shape(all[start..end], Style.Font, Style.Size, ref scratch!);
         bool rtl = count > 0 && shaper.LastParagraphRtl;
+        if (count > 0 && shaper.TryGetLastParagraphExtents(out float ascent, out float descent))
+        {
+            _ascent = MathF.Max(_ascent, ascent);
+            _descent = MathF.Max(_descent, descent);
+        }
         // Break opportunities only matter when wrapping (Wrap is part of Style, so toggling it reshapes).
         if (Style.Wrap && start < end) shaper.LineBreaks(all[start..end], _breaks.AsSpan(start, end - start));
         if (_shapedCount + count > _shaped.Length) Array.Resize(ref _shaped, GrowTo(_shaped.Length, _shapedCount + count));

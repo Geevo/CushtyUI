@@ -165,6 +165,20 @@ internal static unsafe partial class UniBreak
     [LibraryImport(Lib, EntryPoint = "set_linebreaks_utf16")] public static partial void SetLineBreaksUtf16(char* text, nuint length, byte* language, byte* breaks);
 }
 
+/// <summary>
+/// libthai: dictionary word breaking for Thai, which is written without spaces between words (UAX #14
+/// leaves it to a dictionary). <c>thwchar_t</c> is <c>wchar_t</c>: 32-bit on Linux and macOS, 16-bit on Windows.
+/// </summary>
+internal static unsafe partial class Thai
+{
+    private const string Lib = "thai";
+
+    static Thai() => NativeResolver.Ensure();
+
+    /// <summary>Finds word break positions (indices a break goes before) in a NUL-terminated string. NULL = the shared breaker.</summary>
+    [LibraryImport(Lib, EntryPoint = "th_brk_wc_find_breaks")] public static partial int FindBreaks(nint breaker, void* text, int* positions, nuint capacity);
+}
+
 /// <summary>Fontconfig, for finding a fallback font that covers a character (Linux).</summary>
 internal static unsafe partial class Fc
 {
@@ -202,7 +216,7 @@ internal static class NativeResolver
 
     private static readonly Dictionary<string, bool> s_available = new();
 
-    /// <summary>Whether an optional native library (fribidi, unibreak, fontconfig) can be loaded.</summary>
+    /// <summary>Whether an optional native library (fribidi, unibreak, fontconfig, thai) can be loaded.</summary>
     public static bool Has(string name)
     {
         lock (s_available)
@@ -231,6 +245,9 @@ internal static class NativeResolver
             "fontconfig" => OperatingSystem.IsWindows() ? ["fontconfig-1.dll", "fontconfig.dll"]
                 : OperatingSystem.IsMacOS() ? ["libfontconfig.1.dylib", "libfontconfig.dylib"]
                 : ["libfontconfig.so.1", "libfontconfig.so"],
+            "thai" => OperatingSystem.IsWindows() ? ["libthai-0.dll", "thai.dll"]
+                : OperatingSystem.IsMacOS() ? ["libthai.0.dylib", "libthai.dylib"]
+                : ["libthai.so.0", "libthai.so"],
             _ => [],
         };
         foreach (string candidate in candidates)

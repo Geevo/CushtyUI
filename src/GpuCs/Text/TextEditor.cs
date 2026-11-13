@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace GpuCs.Text;
 
 /// <summary>Caret movements that need no layout (the element tree handles visual lines: Up/Down, Home/End in multi-line fields).</summary>
@@ -143,9 +145,48 @@ public sealed class TextEditor
         _ => _length,
     };
 
-    // Never put the caret between the halves of a surrogate pair.
-    private int PreviousStop(int i) => i <= 0 ? 0 : i >= 2 && char.IsLowSurrogate(_text[i - 1]) && char.IsHighSurrogate(_text[i - 2]) ? i - 2 : i - 1;
-    private int NextStop(int i) => i >= _length ? _length : i + 1 < _length && char.IsHighSurrogate(_text[i]) && char.IsLowSurrogate(_text[i + 1]) ? i + 2 : i + 1;
+    // Caret stops are grapheme cluster boundaries (UAX #29, via the runtime's StringInfo): Left/Right and
+    // Delete step over a whole user-perceived character (an emoji ZWJ sequence, a flag, a letter with
+    // its accents, CRLF), never into the middle of one or between the halves of a surrogate pair.
+    // No allocation: StringInfo's span overload walks the text in place.
+    private const int GraphemeWindow = 512;
+
+    private int NextStop(int i) =>
+        i >= _length ? _length : i + Math.Max(1, StringInfo.GetNextTextElementLength(_text.AsSpan(i, _length - i)));
+
+    private int PreviousStop(int i)
+    {
+        if (i <= 0) return 0;
+        if (i > _length) i = _length;
+        // Boundaries are found scanning forward from a known one: the start of the line (or of a window
+        // before i, so a huge paragraph doesn't cost O(n) per key; a cluster longer than the window
+        // is then stepped through in pieces).
+        int from = Math.Max(0, i - GraphemeWindow);
+        int newline = _text.AsSpan(from, i - 1 - from).LastIndexOf('\n');
+        if (newline >= 0) from += newline + 1;
+        else if (from > 0 && char.IsLowSurrogate(_text[from])) from++;
+        int stop = from;
+        while (true)
+        {
+            int next = stop + Math.Max(1, StringInfo.GetNextTextElementLength(_text.AsSpan(stop, _length - stop)));
+            if (next >= i) return stop;
+            stop = next;
+        }
+    }
+
+    // Backspace removes the previous cluster, except that a trailing combining mark goes on its own
+    // (e + U+0301, a Devanagari vowel sign), so typing a mark and then Backspace takes back just
+    // the mark. Variation selectors and the keycap mark stay part of their emoji.
+    private int BackspaceStop(int i)
+    {
+        int stop = PreviousStop(i);
+        if (i - stop < 2) return stop;
+        int last = char.IsLowSurrogate(_text[i - 1]) && char.IsHighSurrogate(_text[i - 2]) ? i - 2 : i - 1;
+        int cp = i - last == 2 ? char.ConvertToUtf32(_text[last], _text[last + 1]) : _text[last];
+        bool mark = CharUnicodeInfo.GetUnicodeCategory(cp) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
+        bool emojiPart = cp is (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0100 and <= 0xE01EF) or 0x20E3;
+        return mark && !emojiPart ? last : stop;
+    }
 
     // 0 = space, 1 = word character, 2 = punctuation/symbol.
     private static int Kind(char c) => char.IsWhiteSpace(c) ? 0 : char.IsLetterOrDigit(c) || c == '_' || char.IsSurrogate(c) ? 1 : 2;
@@ -186,7 +227,7 @@ public sealed class TextEditor
     public void DeleteBackward(bool word = false)
     {
         if (HasSelection) { Replace(SelectionStart, SelectionEnd - SelectionStart, default, typing: false); return; }
-        int from = word ? WordStart(Caret) : PreviousStop(Caret);
+        int from = word ? WordStart(Caret) : BackspaceStop(Caret);
         if (from == Caret) return;
         Replace(from, Caret - from, default, typing: false, deleting: !word);
     }
