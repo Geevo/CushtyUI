@@ -451,4 +451,107 @@ public class ControlsTests
         await Assert.That(partial).IsGreaterThan(10); // both items were caught mid-fade
         await Assert.That(worst).IsLessThan(0.002f);  // in colour: only coverage changed
     }
+
+    private sealed class KeyMenuApp : UiApp<Msg>
+    {
+        public bool Open;
+        public int Picked;
+        public ElementTree<Msg> T => Tree;
+        protected override void Render(Ui<Msg> ui)
+        {
+            ui.Root.Padding(20).Gap(8).AlignItems(Align.Start);
+            using (ui.Row().Key(2).Width(200).Height(30).OnClick(Msg.Toggle).Begin())
+            {
+                ui.Text("Font").Grow();
+                if (Open)
+                    using (ui.Popup().Key(3).OnDismiss(Msg.Remove).Begin())
+                        for (int i = 0; i < 5; i++)
+                            ui.Text("Item").Key(i).Padding(8, 6).OnClick(Msg.Inner);
+            }
+            ui.Text("Reset").Key(5).Padding(14, 7).OnClick(Msg.None);
+        }
+        protected override void Update(UiContext ui, Msg message)
+        {
+            switch (message)
+            {
+                case Msg.Toggle: Open = !Open; break;
+                case Msg.Remove: Open = false; break;
+                case Msg.Inner: Picked++; Open = false; break;
+            }
+        }
+    }
+
+    [Test]
+    public async Task AMenuOpenedFromTheKeyboardIsNavigatedWithArrowsAndTabAndGivesFocusBack()
+    {
+        var host = new Host();
+        var app = new KeyMenuApp();
+        app.OnStart(host.Ui);
+        host.Frame();
+        void Key(int key, KeyModifiers mods = KeyModifiers.None)
+        {
+            app.OnEvent(host.Ui, new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = key, Modifiers = mods });
+            app.OnEventsHandled(host.Ui);
+            host.Frame();
+        }
+        int opener = Child(app.T, 2);
+        int Item(int i) => Child(app.T, 2, 3, i);
+
+        Key(Keys.Tab);
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(opener);
+        Key(Keys.Enter);
+        await Assert.That(app.Open).IsTrue();
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(Item(0)); // opened by keyboard: first item focused
+
+        Key(Keys.Down);
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(Item(1));
+        Key(Keys.Up);
+        Key(Keys.Up); // wraps
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(Item(4));
+        Key(Keys.Home);
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(Item(0));
+        Key(Keys.End);
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(Item(4));
+        Key(Keys.Tab); // Tab stays inside the menu
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(Item(0));
+        Key(Keys.Tab, KeyModifiers.Shift);
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(Item(4));
+        Key(Keys.Up);
+        Key(Keys.Enter); // picks item 3, which closes the menu
+        await Assert.That(app.Picked).IsEqualTo(1);
+        await Assert.That(app.Open).IsFalse();
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(opener); // focus goes back to the opener
+
+        Key(Keys.Enter);
+        Key(Keys.Escape);
+        await Assert.That(app.Open).IsFalse();
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(opener);
+    }
+
+    [Test]
+    public async Task AMenuOpenedWithThePointerTakesFocusOnTheFirstArrowKey()
+    {
+        var host = new Host();
+        var app = new KeyMenuApp();
+        app.OnStart(host.Ui);
+        host.Frame();
+        RectF opener = app.T.LayoutRect(Child(app.T, 2));
+        host.Send(app, PlatformEventKind.PointerDown, opener.X + 10, opener.Y + 10);
+        host.Send(app, PlatformEventKind.PointerUp, opener.X + 10, opener.Y + 10);
+        host.Frame();
+        await Assert.That(app.Open).IsTrue();
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(-1); // no focus ring for a pointer user
+
+        host.Send(app, PlatformEventKind.KeyDown, 0, 0, Keys.Down);
+        host.Frame();
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(Child(app.T, 2, 3, 0));
+        host.Send(app, PlatformEventKind.KeyDown, 0, 0, Keys.Up);
+        host.Frame();
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(Child(app.T, 2, 3, 4));
+
+        host.Send(app, PlatformEventKind.KeyDown, 0, 0, Keys.Escape);
+        host.Frame();
+        await Assert.That(app.Open).IsFalse();
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(-1); // nothing had focus before it opened
+    }
 }

@@ -210,6 +210,8 @@ public abstract class UiApp<TMsg> : DesktopApp where TMsg : unmanaged
             case PlatformEventKind.KeyDown when tree.SliderKey(ev.Key, out bool stepped, out TMsg stepMessage):
                 if (stepped) Dispatch(ui, stepMessage);
                 break;
+            case PlatformEventKind.KeyDown when tree.MenuKey(ev.Key, (ev.Modifiers & KeyModifiers.Shift) != 0, ui.Now):
+                break;
             case PlatformEventKind.KeyDown when ev.Key == Keys.Tab:
                 tree.FocusNext((ev.Modifiers & KeyModifiers.Shift) != 0, ui.Now);
                 break;

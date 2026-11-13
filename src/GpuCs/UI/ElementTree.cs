@@ -178,6 +178,7 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
             LayoutPasses++;
         }
         if (_orderDirty) AssignOrder();
+        TrackMenus();
         if (_focused >= 0 && _editors[_focused] != null) SyncEditor(_focused);
     }
 
@@ -363,6 +364,11 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         if (_hovered == n) _hovered = -1;
         if (_pressed == n) _pressed = -1;
         if (_focused == n) _focused = -1;
+        for (int i = 0; i < _menuDepth; i++)
+        {
+            if (_menuReturn[i] == n) _menuReturn[i] = -1;
+            if (_menuPopup[i] == n) _menuPopup[i] = -1;
+        }
         if (_selecting == n) _selecting = -1;
         if (_sliding == n) _sliding = -1;
         if (_tooltipOwner == n) _tooltipOwner = -1;
@@ -1534,6 +1540,120 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         int o = TopDismissible();
         message = o >= 0 ? _dismiss[o] : default;
         return o >= 0;
+    }
+
+    // Menu keyboard navigation --------------------------------------------------------------------
+    // A dismissible popup is modal for the keyboard: Tab and the arrow keys move focus only among its
+    // focusable elements. Opening one with the keyboard (focus was on the opener, since any pointer
+    // press clears focus) focuses its first item; closing it puts focus back where it was.
+
+    // Open dismissible popups, outermost first, with the element that had focus when each opened.
+    private int[] _menuPopup = new int[4];
+    private int[] _menuReturn = new int[4];
+    private int _menuDepth;
+
+    private bool IsInside(int n, int ancestor)
+    {
+        for (; n >= 0; n = _nodes[n].Parent)
+            if (n == ancestor) return true;
+        return false;
+    }
+
+    private void TrackMenus()
+    {
+        // Closed ones (removed, or no longer dismissible popups): unwind, restoring focus.
+        int restore = -1;
+        bool closed = false;
+        while (_menuDepth > 0)
+        {
+            int p = _menuPopup[_menuDepth - 1];
+            if (p >= 0 && _nodes[p].Alive && _nodes[p].Overlay && _nodes[p].HasDismiss) break;
+            restore = _menuReturn[--_menuDepth];
+            closed = true;
+        }
+        int top = TopDismissible();
+        if (closed)
+        {
+            bool focusLost = _focused < 0 || (top >= 0 && !IsInside(_focused, top));
+            if (focusLost && restore >= 0 && _nodes[restore].Alive && (top < 0 || IsInside(restore, top))) SetFocus(restore);
+        }
+        // A newly opened one.
+        if (top >= 0 && (_menuDepth == 0 || _menuPopup[_menuDepth - 1] != top))
+        {
+            if (_menuDepth == _menuPopup.Length)
+            {
+                Array.Resize(ref _menuPopup, _menuDepth * 2);
+                Array.Resize(ref _menuReturn, _menuDepth * 2);
+            }
+            _menuPopup[_menuDepth] = top;
+            _menuReturn[_menuDepth++] = _focused;
+            if (_focused >= 0) MenuEdge(top, last: false);
+        }
+    }
+
+    private bool MenuEdge(int menu, bool last)
+    {
+        int target = -1;
+        int end = NextOutside(menu);
+        for (int n = _nodes[menu].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
+        {
+            if (!IsFocusable(n)) continue;
+            target = n;
+            if (!last) break;
+        }
+        if (target < 0) return false;
+        SetFocus(target);
+        return true;
+    }
+
+    // The first node after n's subtree in pre-order, or -1.
+    private int NextOutside(int n)
+    {
+        for (; n >= 0; n = _nodes[n].Parent)
+            if (_nodes[n].NextSibling >= 0) return _nodes[n].NextSibling;
+        return -1;
+    }
+
+    /// <summary>
+    /// Keys while a dismissible popup is open: Up/Down move focus to the previous/next item (wrapping),
+    /// Home/End to the first/last, Tab/Shift+Tab cycle without leaving the popup. Returns false for
+    /// other keys and when no such popup is open.
+    /// </summary>
+    public bool MenuKey(int key, bool shift, double now)
+    {
+        int menu = TopDismissible();
+        if (menu < 0) return false;
+        _now = now;
+        LastCommands = 0;
+        bool inside = _focused >= 0 && IsInside(_focused, menu);
+        switch (key)
+        {
+            case Keys.Home: return MenuEdge(menu, last: false);
+            case Keys.End: return MenuEdge(menu, last: true);
+            case Keys.Up:
+            case Keys.Down:
+            case Keys.Tab:
+            {
+                bool backward = key == Keys.Up || (key == Keys.Tab && shift);
+                if (!inside) return MenuEdge(menu, last: backward);
+                int end = NextOutside(menu), prev = -1, first = -1, last = -1, next = -1;
+                bool passed = false;
+                for (int n = _nodes[menu].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
+                {
+                    if (n == _focused) { passed = true; continue; }
+                    if (!IsFocusable(n)) continue;
+                    if (first < 0) first = n;
+                    last = n;
+                    if (!passed) prev = n;
+                    else if (next < 0) next = n;
+                }
+                int target = backward ? (prev >= 0 ? prev : last) : (next >= 0 ? next : first);
+                if (target >= 0) SetFocus(target);
+                return true;
+            }
+            default:
+                return false;
+        }
     }
 
     // Tooltips -------------------------------------------------------------------------------------
