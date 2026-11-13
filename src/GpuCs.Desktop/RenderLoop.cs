@@ -109,7 +109,7 @@ internal sealed class RenderLoop
         Feedback = WaylandPresentationFeedback.TryCreate(_surface);
         _snapshot.PaceAtFrameStart = Feedback != null && !WaylandPresentationFeedback.PacingDisabled;
         if (_options.LiveStats && Feedback != null)
-            Console.WriteLine($"[gpu-cs] presentation feedback: wp_presentation{(WaylandPresentationFeedback.PacingDisabled ? ", pacing off (GPUCS_PACING=fifo)" : ", frames paced to it")}");
+            Console.WriteLine($"[gpu-cs] presentation feedback: wp_presentation{(WaylandPresentationFeedback.PacingDisabled ? ", pacing off (GPUCS_PACING=fifo)" : WaylandPresentationFeedback.PacingForced ? ", frames paced to it at any refresh rate" : ", frames paced to it at 100 Hz or less")}");
 
         try
         {
@@ -238,11 +238,16 @@ internal sealed class RenderLoop
             // 3a. With the compositor's presentation times, a frame starts just before the refresh that will show
             //     it, with nothing queued ahead, instead of as soon as the swapchain has an image: under FIFO
             //     that ran two frames ahead of the display while anything animated or a drag streamed in.
-            Feedback?.Pace(_stopping, _beforeFrameStart);
+            if (Feedback != null)
+            {
+                _snapshot.PaceAtFrameStart = Feedback.Pacing; // known once the refresh period is
+                Feedback.Pace(_stopping, _beforeFrameStart);
+            }
 
             bool wasAnimating = _compositor.IsAnimating;
             long tAcquire = Stopwatch.GetTimestamp();
             FrameStatus status = renderer.BeginFrame();
+            Feedback?.Acquired(Stopwatch.GetTimestamp());
             if (GpuCs.Diagnostics.ResizeTrace.Enabled)
                 GpuCs.Diagnostics.ResizeTrace.Log("render", $"acquire {status} in {Stopwatch.GetElapsedTime(tAcquire).TotalMilliseconds:F2} ms (viewport {_compositor.ViewportPixelWidth}x{_compositor.ViewportPixelHeight})");
             if (status == FrameStatus.DeviceLost)

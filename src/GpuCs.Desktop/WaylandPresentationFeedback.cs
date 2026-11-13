@@ -13,18 +13,32 @@ namespace GpuCs.Desktop;
 /// submit to screen at 60 Hz in KWin, so a key typed during an animation took 45 ms to appear against 11 ms
 /// when idle). The compositor tells us when each frame was shown and the refresh period, so the render loop
 /// can instead start each frame of an animation, drag or burst of typing just before the refresh that will show
-/// it, with no frame queued ahead: <see cref="Pace"/>. The lead before the refresh is the recent peak of a frame's
-/// start to submit (decaying 1/32 a frame) plus a margin for the compositor: a frame shown a refresh later than
-/// planned (the compositor had already composed) widens the margin by 1 ms, each 60 frames on time in a row
-/// narrow it by 0.25 ms (2 ms at least, half a refresh at most; the lead 3/4 of a refresh at most).
+/// it, with no two frames queued for the same refresh: <see cref="Pace"/>. The lead before the refresh is the
+/// recent peak of a frame's start to submit (a quarter of the way up to a slower frame, 1/32 of the way down to a faster one) plus a margin for the compositor (how long
+/// before a refresh it needs the frame; KWin at 240 Hz needed more than a refresh): a frame shown a refresh later
+/// than planned, though submitted on schedule with the refresh before it free, widens the margin by 1 ms; each
+/// 2 s without one narrows it by 0.25 ms (1 to 50 ms).
 /// </para>
 /// The compositor reports CLOCK_MONOTONIC, which is what <see cref="Stopwatch"/> reads on Linux. Each window has
 /// its own event queue, dispatched on its render thread. Allocation-free after creation.
-/// GPUCS_PACING=fifo turns the pacing off (feedback is still measured).
+/// Pacing runs at refreshes of 10 ms or more (100 Hz or less); GPUCS_PACING=always paces at any rate and
+/// GPUCS_PACING=fifo turns it off (feedback is still measured either way).
 /// </summary>
 internal sealed unsafe class WaylandPresentationFeedback : IDisposable
 {
     public static readonly bool PacingDisabled = Environment.GetEnvironmentVariable("GPUCS_PACING") == "fifo";
+    /// <summary>GPUCS_PACING=always: pace at any refresh rate, not only at 100 Hz or less.</summary>
+    public static readonly bool PacingForced = Environment.GetEnvironmentVariable("GPUCS_PACING") == "always";
+
+    /// <summary>
+    /// Pacing pays where FIFO's queue is long: two frames queued at 60 Hz is 33 ms. At 240 Hz it is 8 ms, and
+    /// KWin needed 5-7 ms from commit to screen; paced frames then cut input to screen from 15 to 9-10 ms but
+    /// repeated 1-12% of refreshes (FIFO: none), and a drag got slower. So refreshes shorter than this run FIFO.
+    /// </summary>
+    private static readonly long MinPacedRefresh = Stopwatch.Frequency / 100;
+
+    /// <summary>Frames are paced (Wayland, not turned off, and a refresh of 10 ms or more, or GPUCS_PACING=always).</summary>
+    public bool Pacing => !PacingDisabled && (PacingForced || _refresh == 0 || _refresh >= MinPacedRefresh);
 
     private const string Lib = "libwayland-client.so.0";
     private const int Slots = 16;
@@ -50,7 +64,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IDisposable
     {
         public nint Proxy;
         public long Input, Submit, Target; // Stopwatch ticks; Target 0 = not paced
-        public bool Continuing, Lost;
+        public bool Continuing, Lost; public long Work, Margin;
     }
 
     [DllImport(Lib)] private static extern nint wl_display_create_queue(nint display);
@@ -94,10 +108,10 @@ internal sealed unsafe class WaylandPresentationFeedback : IDisposable
 
     // Pacing.
     private long _lead;             // ticks before the refresh a paced frame starts: _work + _margin
-    private long _work;             // recent peak of a frame's start to its submit (decays 1/32 a frame)
+    private long _work;             // upper estimate of a frame's start to its submit
     private long _margin;           // what the compositor needs after our submit: grows with late frames
     private long _frameStart;       // when the frame being made started (Pace returned)
-    private int _onTimeRun;
+    private long _lastLate;         // when a paced frame was last late (the margin narrows after 2 s without one)
     private long _plannedTarget;    // the refresh the frame being made is for
 
     /// <summary>Input to on-screen, for frames that carried input.</summary>
@@ -270,15 +284,19 @@ internal sealed unsafe class WaylandPresentationFeedback : IDisposable
             self.PacedFrames++;
             if (shown - p.Target > self._refresh / 2)
             {
-                // Composed after we were ready: start earlier.
                 self.LateFrames++;
-                self._margin = Math.Min(self._margin + Stopwatch.Frequency / 1000, self._refresh / 2);
-                self._onTimeRun = 0;
+                // Our own fault only if the refresh before ours had already gone by: otherwise a late frame
+                // ahead of this one held it back, and widening the margin for that ran it away.
+                // And only if it was submitted on schedule: a frame that overran its own work time was late for that,
+                // which the work peak already takes in; counting it too ratcheted the margin up on every slow frame.
+                if (self._lastShown < p.Target - self._refresh / 2 && p.Submit <= p.Target - p.Margin)
+                    self._margin = Math.Min(self._margin + Stopwatch.Frequency / 1000, MaxMargin);
+                self._lastLate = shown;
             }
-            else if (++self._onTimeRun >= 60)
+            else if (shown - self._lastLate >= 2 * Stopwatch.Frequency)
             {
-                self._margin = Math.Max(self._margin - Stopwatch.Frequency / 4000, Stopwatch.Frequency * 2 / 1000);
-                self._onTimeRun = 0;
+                self._margin = Math.Max(self._margin - Stopwatch.Frequency / 4000, Stopwatch.Frequency / 1000);
+                self._lastLate = shown;
             }
         }
         self._lastSeq = seq;
@@ -299,11 +317,11 @@ internal sealed unsafe class WaylandPresentationFeedback : IDisposable
     }
 
     /// <summary>
-    /// Waits until the frame about to be made should start. With a frame still in flight (an animation, a drag,
-    /// typing faster than the display) it first waits until that frame has been shown, so none is queued ahead of
-    /// this one (a late frame then costs one repeated refresh instead of a frame of latency from then on), then
-    /// until <see cref="LeadMs"/> before the next refresh. With nothing in flight it starts at once: nothing is
-    /// queued ahead, and the frame is shown at the next refresh either way.
+    /// Waits until the frame about to be made should start: <see cref="LeadMs"/> (its own work plus the
+    /// compositor's margin) before the first refresh it can make that no frame in flight is expected at. Frames in
+    /// flight are allowed (a compositor that takes longer than a refresh from commit to screen, as KWin does at
+    /// 240 Hz, needs two), but never two for the same refresh: that is the queue FIFO builds, where every frame
+    /// waits behind the ones before it. With nothing in flight it starts at once.
     /// <paramref name="beforeStart"/> runs once, <see cref="AppMarginMs"/> before the frame starts (or at once,
     /// if that has passed): the app thread's paced work (one drag flush per frame) goes there, so the frame shows
     /// the pointer as it was just before it started rather than a refresh earlier.
@@ -314,20 +332,32 @@ internal sealed unsafe class WaylandPresentationFeedback : IDisposable
         Poll();
         long now = Stopwatch.GetTimestamp();
         _frameStart = now;
-        if (PacingDisabled) return;
-        if (_refresh > 0) _lead = Math.Min(_work + _margin, _refresh * 3 / 4);
-        if (_refresh <= 0 || _lastShown == 0 || !AnyInFlight(now)) { beforeStart(); return; }
+        if (!Pacing) return;
+        if (_refresh <= 0 || _lastShown == 0) { beforeStart(); return; }
+        _lead = _work + _margin;
 
-        long deadline = now + 3 * _refresh; // a compositor that stops presenting (hidden window) can't hold us longer
-        while (AnyInFlight(Stopwatch.GetTimestamp()) && !stop())
+        // The refresh the latest frame in flight is expected at; ours comes after it.
+        // Each frame in flight takes a refresh of its own after the last one shown, however it was planned: a
+        // frame that slipped a refresh pushes those behind it along, and planning by their targets alone kept
+        // every later frame a refresh late (KWin at 240 Hz, after one late frame).
+        long latest = 0;
+        int inFlight = 0;
+        for (int i = 0; i < Slots; i++)
         {
-            long left = deadline - Stopwatch.GetTimestamp();
-            if (left <= 0) { beforeStart(); return; }
-            WaitForEvents((int)Math.Max(1, left * 1000 / Stopwatch.Frequency));
+            ref Pending p = ref _pending[i];
+            if (p.Proxy == 0 || p.Lost) continue;
+            if (p.Submit != 0 && now - p.Submit > Stopwatch.Frequency / 2) { p.Lost = true; continue; } // never answered
+            long expected = p.Target != 0 ? p.Target : NextRefresh((p.Submit != 0 ? p.Submit : now) + _margin);
+            latest = Math.Max(latest, expected);
+            inFlight++;
         }
-
-        long target = NextRefresh(Stopwatch.GetTimestamp() + _lead);
+        if (inFlight > 0) latest = Math.Max(latest, _lastShown + inFlight * _refresh);
+        long target = NextRefresh(now + _lead);
         _plannedTarget = target;
+        if (latest == 0) { beforeStart(); return; } // nothing in flight: nothing to queue behind
+        while (target <= latest) target += _refresh;
+        _plannedTarget = target;
+
         long msTicks = Stopwatch.Frequency / 1000;
         long start = target - _lead, wakeApp = start - AppMarginMs * msTicks;
         bool woken = false;
@@ -343,23 +373,11 @@ internal sealed unsafe class WaylandPresentationFeedback : IDisposable
         _frameStart = Stopwatch.GetTimestamp();
     }
 
+    /// <summary>The compositor's margin never grows past this (50 ms: a compositor three refreshes deep at 60 Hz).</summary>
+    private static readonly long MaxMargin = Stopwatch.Frequency / 20;
+
     /// <summary>How long before a paced frame starts the app is woken for its paced work (a drag flush took 1.5-3 ms in the Inbox).</summary>
     public const int AppMarginMs = 3;
-
-    /// <summary>Frames submitted and not yet shown (ones the compositor has said nothing about for half a second are given up on).</summary>
-    private bool AnyInFlight(long now)
-    {
-        for (int i = 0; i < Slots; i++)
-        {
-            ref Pending p = ref _pending[i];
-            if (p.Proxy != 0 && !p.Lost)
-            {
-                if (p.Submit != 0 && now - p.Submit > Stopwatch.Frequency / 2) { p.Lost = true; continue; }
-                return true;
-            }
-        }
-        return false;
-    }
 
     /// <summary>Blocks on the display's socket for up to <paramref name="ms"/> and dispatches what arrived.</summary>
     private void WaitForEvents(int ms)
@@ -381,6 +399,12 @@ internal sealed unsafe class WaylandPresentationFeedback : IDisposable
         return _lastShown + n * _refresh;
     }
 
+    /// <summary>Right after the swapchain image was acquired: the frame's work is timed from here, not from a wait for an image.</summary>
+    public void Acquired(long time)
+    {
+        if (_frameStart != 0) _frameStart = Math.Max(_frameStart, time);
+    }
+
     /// <summary>Right before the frame is presented: asks for feedback on the surface's next commit.</summary>
     public void BeforePresent(long inputStamp, bool continuing)
     {
@@ -395,7 +419,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IDisposable
         args[1].P = 0;
         nint fb = wl_proxy_marshal_array_flags(_presentation, 1, s_feedbackIface, 1, 0, args);
         wl_proxy_add_listener(fb, s_feedbackListener, _index << 8 | slot);
-        _pending[slot] = new Pending { Proxy = fb, Input = inputStamp, Continuing = continuing, Target = _plannedTarget };
+        _pending[slot] = new Pending { Proxy = fb, Input = inputStamp, Continuing = continuing, Target = _plannedTarget, Margin = _margin };
         _plannedTarget = 0;
         wl_display_flush(_display);
     }
@@ -403,9 +427,16 @@ internal sealed unsafe class WaylandPresentationFeedback : IDisposable
     /// <summary>Right after the present: the submit time.</summary>
     public void AfterPresent(long submit)
     {
-        if (_submitSlot >= 0) _pending[_submitSlot].Submit = submit;
+        if (_submitSlot >= 0) { _pending[_submitSlot].Submit = submit; _pending[_submitSlot].Work = submit - _frameStart; }
         _submitSlot = -1;
-        if (_frameStart != 0 && _refresh > 0) _work = Math.Max(Math.Min(submit - _frameStart, _refresh), _work - _work / 32);
+        if (_frameStart != 0 && _refresh > 0)
+        {
+            // An upper estimate that one slow frame moves a quarter of the way: a peak held the lead up through a
+            // drag, whose every other frame drains a list window described again, and cost more than the odd
+            // overrun (which costs a refresh and does not widen the margin).
+            long w = Math.Min(submit - _frameStart, Stopwatch.Frequency / 30);
+            _work += w > _work ? (w - _work) / 4 : (w - _work) / 32;
+        }
         _frameStart = 0;
     }
 

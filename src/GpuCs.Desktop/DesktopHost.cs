@@ -190,7 +190,7 @@ public static class DesktopHost
         {
             Console.WriteLine($"  input->screen ms      : {fb.InputToScreenMs.Compute()} (wp_presentation)");
             Console.WriteLine($"  submit->screen ms     : {fb.SubmitToScreenMs.Compute()}");
-            Console.WriteLine($"  animation             : {fb.ContinuingFrames} continuing frames, {fb.RepeatedRefreshes} refreshes showed no new frame; {fb.PacedFrames} paced, {fb.LateFrames} a refresh late, lead {fb.LeadMs:F2} ms (frame {fb.WorkMs:F2} + margin {fb.MarginMs:F2}), refresh {fb.RefreshMs:F2} ms; {fb.Discarded} discarded");
+            Console.WriteLine($"  animation             : {fb.ContinuingFrames} continuing frames, {fb.RepeatedRefreshes} refreshes showed no new frame; {(fb.PacedFrames == 0 ? "not paced" : $"{fb.PacedFrames} paced, {fb.LateFrames} a refresh late, lead {fb.LeadMs:F2} ms (frame {fb.WorkMs:F2} + margin {fb.MarginMs:F2})")}, refresh {fb.RefreshMs:F2} ms; {fb.Discarded} discarded");
         }
         Console.WriteLine($"  gpu pass µs           : {(s.GpuTimingSupported ? s.GpuUs.Compute().ToString() : "unavailable (no timestamp-query feature, or GPUCS_GPU_TIMING=0)")}");
         Console.WriteLine($"  frame allocations     : {s.FrameAllocatedBytes} bytes total, {s.AllocatingFrames} allocating frames (after 30 warm-up)");
