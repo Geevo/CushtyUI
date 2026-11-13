@@ -203,6 +203,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_orderDirty) AssignOrder();
         TrackMenus();
         if (_focused >= 0 && _editors[_focused] != null) SyncEditor(_focused);
+        _semanticChanges++;
     }
 
     // Reconciliation -----------------------------------------------------------------------------
@@ -1910,6 +1911,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int old = _focused;
         if (old == n) return;
         _focused = n;
+        _semanticChanges++;
         _stickyX = float.NaN;
         if (old >= 0 && _nodes[old].Alive)
         {

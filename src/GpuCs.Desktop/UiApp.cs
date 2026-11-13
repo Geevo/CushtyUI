@@ -11,8 +11,9 @@ namespace GpuCs.Desktop;
 /// compositor commands; motion then runs on the render thread without calling back into the app.
 /// </summary>
 /// <typeparam name="TMsg">An unmanaged message type (enum or small struct), so handlers allocate nothing.</typeparam>
-public abstract class UiApp<TMsg> : DesktopApp where TMsg : unmanaged
+public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : unmanaged
 {
+    private UiContext? _context;
     private readonly Ui<TMsg> _ui = new();
     private ElementTree<TMsg>? _tree;
     private bool _invalid = true;
@@ -30,6 +31,8 @@ public abstract class UiApp<TMsg> : DesktopApp where TMsg : unmanaged
     protected ElementTree<TMsg> Tree => _tree ?? throw new InvalidOperationException("The app has not started.");
 
     public override ISemanticTree? SemanticTree => _tree;
+
+    public override ISemanticActions? SemanticActions => this;
 
     /// <summary>Wall time of the last render + reconcile + layout pass, in milliseconds.</summary>
     public double LastUpdateMs { get; private set; }
@@ -93,6 +96,7 @@ public abstract class UiApp<TMsg> : DesktopApp where TMsg : unmanaged
 
     public sealed override void OnStart(UiContext ui)
     {
+        _context = ui;
         _tree = new ElementTree<TMsg>(ui) { PixelScale = ui.Scale, Shaper = ui.Shaper, Snapshot = ui.Snapshot };
         _tree.Attach(_ui);
         Started(ui);
@@ -337,6 +341,58 @@ public abstract class UiApp<TMsg> : DesktopApp where TMsg : unmanaged
             }
         }
         if (ui.Now >= NextTick(ui)) OnTick(ui);
+        if (_invalid) Rebuild(ui, animate: true);
+        SyncTextInput(ui);
+    }
+
+    // Assistive technology actions: each applies at once, as the input it stands for would, and re-renders.
+
+    bool ISemanticActions.Focus(int visualId)
+    {
+        if (_context is not { } ui) return false;
+        Tree.Focus(visualId, ui.Now);
+        AfterAction(ui);
+        return Tree.FocusedVisualId == visualId;
+    }
+
+    bool ISemanticActions.Activate(int visualId)
+    {
+        if (_context is not { } ui || !Tree.TryGetClick(visualId, out TMsg message)) return false;
+        HideTooltip(ui);
+        Dispatch(ui, message);
+        AfterAction(ui);
+        return true;
+    }
+
+    bool ISemanticActions.SetValue(int visualId, double value)
+    {
+        if (_context is not { } ui || !Tree.TrySetSlider(visualId, (float)value, out bool changed, out TMsg message)) return false;
+        if (changed) Dispatch(ui, message);
+        AfterAction(ui);
+        return true;
+    }
+
+    bool ISemanticActions.SetText(int visualId, string text)
+    {
+        if (_context is not { } ui || Tree.EditorOf(visualId) is not { } editor) return false;
+        editor.SelectAll();
+        editor.Insert(text);
+        _invalid = true;
+        AfterAction(ui);
+        return true;
+    }
+
+    bool ISemanticActions.Select(int visualId, int anchor, int caret)
+    {
+        if (_context is not { } ui || Tree.EditorOf(visualId) is not { } editor) return false;
+        editor.Select(anchor, caret);
+        if (Tree.FocusedEditor == editor) Tree.SyncFocusedEditor(ui.Now);
+        AfterAction(ui);
+        return true;
+    }
+
+    private void AfterAction(UiContext ui)
+    {
         if (_invalid) Rebuild(ui, animate: true);
         SyncTextInput(ui);
     }

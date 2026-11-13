@@ -8,6 +8,7 @@
   <Folder Name="/src/">
     <Project Path="src/GpuCs.Desktop/GpuCs.Desktop.csproj" />
     <Project Path="src/GpuCs.Graphics.WebGpu/GpuCs.Graphics.WebGpu.csproj" />
+    <Project Path="src/GpuCs.Platform.AtSpi/GpuCs.Platform.AtSpi.csproj" />
     <Project Path="src/GpuCs.Platform.Sdl3/GpuCs.Platform.Sdl3.csproj" />
     <Project Path="src/GpuCs.Text.FreeType/GpuCs.Text.FreeType.csproj" />
     <Project Path="src/GpuCs/GpuCs.csproj" />

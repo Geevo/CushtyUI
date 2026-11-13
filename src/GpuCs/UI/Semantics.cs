@@ -58,9 +58,14 @@ public enum SemanticState : ushort
 /// <param name="Bounds">Presented rect in logical px (after scrolling and motion), clipped to what is visible.</param>
 /// <param name="Opacity">Where its opacity is heading, ancestors included (what hit testing goes by).</param>
 /// <param name="Key">The element's integer key, if it was given one.</param>
+/// <param name="Min">A slider's minimum.</param>
+/// <param name="Max">A slider's maximum.</param>
+/// <param name="Step">A slider's key step.</param>
+/// <param name="Caret">A text field's caret (UTF-16 index into <see cref="Value"/>), or -1.</param>
+/// <param name="Anchor">A text field's selection anchor (the selection runs between it and the caret), or -1.</param>
 public sealed record SemanticNode(
     int VisualId, int Parent, int Depth, Role Role, string Name, string? Value, SemanticState State,
-    RectF Bounds, float Opacity, int? Key, float Min = 0, float Max = 0)
+    RectF Bounds, float Opacity, int? Key, float Min = 0, float Max = 0, float Step = 0, int Caret = -1, int Anchor = -1)
 {
     public bool Is(SemanticState state) => (State & state) == state;
 
@@ -81,6 +86,34 @@ public interface ISemanticTree
 
     /// <summary>Visual id of the keyboard-focused element, or -1.</summary>
     int FocusedVisualId { get; }
+
+    /// <summary>
+    /// Changes whenever the tree may describe itself differently: a render, a focus move, a caret or
+    /// selection move. Presented bounds can move (scrolling, motion) without it changing.
+    /// </summary>
+    long SemanticVersion { get; }
+}
+
+/// <summary>
+/// What an assistive technology (a screen reader, a test driver) can do to elements, by visual id. Called on
+/// the app thread between event batches; each returns false if the element is gone or can't do it.
+/// </summary>
+public interface ISemanticActions
+{
+    /// <summary>Moves keyboard focus to a focusable element.</summary>
+    bool Focus(int visualId);
+
+    /// <summary>Does what a click does: presses a button or menu item, toggles a checkbox or switch.</summary>
+    bool Activate(int visualId);
+
+    /// <summary>Sets a slider's value (clamped and stepped as the slider does).</summary>
+    bool SetValue(int visualId, double value);
+
+    /// <summary>Replaces a text field's text (an undoable edit).</summary>
+    bool SetText(int visualId, string text);
+
+    /// <summary>Sets a text field's selection (UTF-16 indexes; equal for a plain caret).</summary>
+    bool Select(int visualId, int anchor, int caret);
 }
 
 /// <summary>Formatting and lookup over a semantic tree.</summary>

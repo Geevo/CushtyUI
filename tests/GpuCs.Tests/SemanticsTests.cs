@@ -133,6 +133,7 @@ public class SemanticsTests
         host.Key(Keys.Enter);
         host.Settle();
         await Assert.That(Semantics.FindAll(host.Semantics(), null, Role.MenuItem).Count).IsEqualTo(3);
+        await Assert.That(host.Find("Font", Role.Menu).Depth).IsEqualTo(2); // named by the button that opened it
         await Assert.That(host.Focused?.Name).IsEqualTo("Inter");
         host.Key(Keys.Down);
         host.Key(Keys.Down);

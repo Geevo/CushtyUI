@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using GpuCs.Compositing;
+using GpuCs.Text;
 
 namespace GpuCs.UI;
 
@@ -15,6 +16,43 @@ public sealed partial class ElementTree<TMsg>
         var name = new StringBuilder();
         if (_highWater > 0 && _nodes[0].Alive) Describe(0, -1, 0, inMenu: false, list, name);
         return list;
+    }
+
+    private int _semanticChanges;
+
+    /// <inheritdoc/>
+    public long SemanticVersion => ((long)_semanticChanges << 32) | (uint)(FocusedEditor?.Version ?? 0);
+
+    /// <summary>The click message of a live clickable element (what Enter on it would deliver).</summary>
+    public bool TryGetClick(int visualId, out TMsg message)
+    {
+        int n = NodeOf(visualId);
+        if (n >= 0 && _nodes[n].Alive && _nodes[n].HasClick)
+        {
+            message = _clicks[n];
+            return true;
+        }
+        message = default;
+        return false;
+    }
+
+    /// <summary>Sets a slider's value; <paramref name="changed"/> and its message if the value moved.</summary>
+    public bool TrySetSlider(int visualId, float value, out bool changed, out TMsg message)
+    {
+        int n = NodeOf(visualId);
+        changed = false;
+        message = default;
+        if (n < 0 || !_nodes[n].Alive || _sliders[n] is not { } state) return false;
+        changed = state.Set(value);
+        message = _clicks[n];
+        return true;
+    }
+
+    /// <summary>The editor of a live text field, or null.</summary>
+    public TextEditor? EditorOf(int visualId)
+    {
+        int n = NodeOf(visualId);
+        return n >= 0 && _nodes[n].Alive ? _editors[n] : null;
     }
 
     /// <summary>The semantic tree as indented text (see <see cref="Semantics.Dump"/>).</summary>
@@ -54,7 +92,7 @@ public sealed partial class ElementTree<TMsg>
         if (emit)
         {
             self = list.Count;
-            list.Add(SemanticOf(n, parent, depth, role, name));
+            list.Add(SemanticOf(n, parent, depth, role, name, list));
             depth++;
         }
         bool childMenu = role == Role.Menu || (inMenu && role != Role.Popup);
@@ -77,7 +115,7 @@ public sealed partial class ElementTree<TMsg>
         }
     }
 
-    private SemanticNode SemanticOf(int n, int parent, int depth, Role role, StringBuilder name)
+    private SemanticNode SemanticOf(int n, int parent, int depth, Role role, StringBuilder name, List<SemanticNode> list)
     {
         ref Node node = ref _nodes[n];
         var state = SemanticState.None;
@@ -89,17 +127,25 @@ public sealed partial class ElementTree<TMsg>
         if (node.ShowsPlaceholder) state |= SemanticState.Placeholder;
 
         string? value = null;
-        float min = 0, max = 0;
+        float min = 0, max = 0, step = 0;
+        int caret = -1, anchor = -1;
         if (_sliders[n] is { } slider)
         {
             value = MathF.Round(slider.Value, 3).ToString("0.###", CultureInfo.InvariantCulture);
             min = slider.Min;
             max = slider.Max;
+            step = slider.KeyStep;
         }
-        else if (_editors[n] is { } editor) value = editor.Text.ToString();
+        else if (_editors[n] is { } editor)
+        {
+            value = editor.Text.ToString();
+            caret = editor.Caret;
+            anchor = editor.Anchor;
+        }
 
         string label;
         if (_labels[n] is { } explicitLabel) label = explicitLabel;
+        else if (role == Role.Menu && parent >= 0) label = list[parent].Name; // a menu is named by what opened it
         else if (_editors[n] != null || !IsLeaf(role)) label = ""; // containers are named only by Label()
         else
         {
@@ -123,7 +169,7 @@ public sealed partial class ElementTree<TMsg>
             if (opacity > 0.01f && visible.Width > 0 && visible.Height > 0) state |= SemanticState.Visible;
         }
         int? key = (ulong)node.Key >> 62 == 1 ? (int)(uint)node.Key : null;
-        return new SemanticNode(n + 1, parent, depth, role, label, value, state, bounds, opacity, key, min, max);
+        return new SemanticNode(n + 1, parent, depth, role, label, value, state, bounds, opacity, key, min, max, step, caret, anchor);
     }
 
     /// <summary>The text of a node and its descendants (not popups or decorations), joined by spaces.</summary>

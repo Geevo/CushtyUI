@@ -1,0 +1,150 @@
+# Drives a gpu-cs app over AT-SPI as a screen reader would, from outside the process.
+# Usage: python3 -I AtSpiCheck.py <bus name of the app>. Exit 77: no AT-SPI here (skip).
+import os, sys, time
+try:
+    import gi, warnings
+    warnings.simplefilter("ignore", DeprecationWarning)
+    gi.require_version('Atspi', '2.0')
+    from gi.repository import Atspi, GLib
+except Exception as e:
+    print("skip:", e)
+    sys.exit(77)
+
+bus = sys.argv[1]
+events = []
+
+def ours(o):
+    try:
+        return o.get_process_id() == os.getppid()
+    except Exception:
+        return False
+
+def on_event(e):
+    try:
+        name = e.source.get_name()
+    except Exception:
+        name = "?"
+    if ours(e.source):
+        line = f"{e.type} {e.detail1} {name!r}"
+        if isinstance(e.any_data, str):
+            line += f" {e.any_data!r}"
+        events.append(line)
+
+listener = Atspi.EventListener.new(on_event)
+for t in ["object:state-changed:focused", "object:state-changed:checked", "object:property-change:accessible-value",
+          "object:text-changed", "object:children-changed", "object:text-caret-moved"]:
+    listener.register(t)
+
+def pump(seconds=0.3):
+    ctx = GLib.MainContext.default()
+    end = time.time() + seconds
+    while time.time() < end:
+        while ctx.iteration(False):
+            pass
+        time.sleep(0.01)
+
+def owner(a):
+    # libatspi has no getter for an application's bus name; the D-Bus daemon maps it to a process,
+    # and the app is the process that started this script.
+    try:
+        return bus if a.get_process_id() == os.getppid() else None
+    except GLib.Error:
+        return None
+
+def find_app():
+    for _ in range(100):
+        desk = Atspi.get_desktop(0)
+        for i in range(desk.get_child_count()):
+            a = desk.get_child_at_index(i)
+            if a is not None and owner(a) == bus:
+                return a
+        time.sleep(0.05)
+    raise SystemExit(f"app {bus} never appeared on the desktop")
+
+def states(o):
+    return " ".join(sorted(s.value_nick for s in o.get_state_set().get_states()))
+
+def walk(o, d, out):
+    out.append("  " * d + f"{o.get_role_name()} {o.get_name()!r} [{states(o)}]")
+    for i in range(o.get_child_count()):
+        walk(o.get_child_at_index(i), d + 1, out)
+
+def find(o, name, role=None):
+    if o.get_name() == name and (role is None or o.get_role_name() == role):
+        return o
+    for i in range(o.get_child_count()):
+        r = find(o.get_child_at_index(i), name, role)
+        if r is not None:
+            return r
+    return None
+
+def check(cond, what):
+    if not cond:
+        print("FAIL:", what)
+        sys.exit(1)
+
+app = find_app()
+dump = []
+walk(app, 0, dump)
+print("\n".join(dump))
+check(app.get_role_name() == "application", "the root is an application")
+check(app.get_toolkit_name() == "gpu-cs", "toolkit name")
+
+wifi = find(app, "Wi-Fi", "check box")
+check(wifi is not None and "checked" in states(wifi), "Wi-Fi is a checked check box")
+check(Atspi.Action.get_action_name(wifi.get_action_iface(), 0) == "toggle", "Wi-Fi toggles")
+check(wifi.get_component_iface().grab_focus(), "Wi-Fi takes focus")  # as a user would, so Orca speaks the change
+pump()
+wifi.get_action_iface().do_action(0)
+pump()
+check("checked" not in states(find(app, "Wi-Fi", "check box")), "Wi-Fi unchecked by its action")
+
+dark = find(app, "Dark mode", "switch")
+check(dark.get_component_iface().grab_focus(), "Dark mode takes focus")
+pump()
+check("focused" in states(dark), "Dark mode focused")
+
+volume = find(app, "Volume", "slider")
+volume.get_component_iface().grab_focus()
+pump()
+v = volume.get_value_iface()
+check((v.get_minimum_value(), v.get_maximum_value(), v.get_current_value()) == (0, 100, 35), "slider range and value")
+check(v.set_current_value(70), "set the slider")
+pump()
+check(volume.get_value_iface().get_current_value() == 70, "slider moved to 70")
+
+name = find(app, "Your name", "entry")
+check("editable" in states(name), "the field is editable")
+name.get_component_iface().grab_focus()
+pump()
+check(name.get_editable_text_iface().set_text_contents("Ada"), "set the text")
+pump()
+check(name.get_editable_text_iface().insert_text(3, " Lovelace", 9), "insert text")
+pump()
+t = name.get_text_iface()
+check(Atspi.Text.get_text(t, 0, -1) == "Ada Lovelace", "text reads back")
+check(Atspi.Text.get_character_count(t) == 12, "character count")
+check(Atspi.Text.set_caret_offset(t, 4), "move the caret")
+pump()
+check(Atspi.Text.get_caret_offset(t) == 4, "caret at 4")
+word = Atspi.Text.get_string_at_offset(t, 5, Atspi.TextGranularity.WORD)
+check((word.content, word.start_offset, word.end_offset) == ("Lovelace", 4, 12), f"word at 5: {word.content!r}")
+
+font = find(app, "Font", "button")
+font.get_action_iface().do_action(0)
+pump()
+items = [find(app, f) for f in ["Inter", "Noto Sans", "Source Serif"]]
+check(all(i is not None and i.get_role_name() == "menu item" for i in items), "the menu opened with three items")
+check(items[0].get_parent().get_role_name() == "menu" and items[0].get_parent().get_name() == "Font", "the menu is named by its opener")
+items[2].get_action_iface().do_action(0)
+pump()
+check(find(app, "Inter", "menu item") is None, "the menu closed after a pick")
+
+save = find(app, "Save", "button")
+e = save.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+hit = app.get_child_at_index(0).get_component_iface().get_accessible_at_point(e.x + e.width // 2, e.y + e.height // 2, Atspi.CoordType.WINDOW)
+check(hit is not None and hit.get_name() == "Save", "hit test finds Save")
+pump(0.5)
+for line in events:
+    print("event", line)
+print("OK")

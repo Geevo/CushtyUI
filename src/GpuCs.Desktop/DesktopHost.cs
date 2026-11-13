@@ -2,6 +2,7 @@ using System.Diagnostics;
 using GpuCs.Compositing;
 using GpuCs.Motion;
 using GpuCs.Platform;
+using GpuCs.Platform.AtSpi;
 using GpuCs.Platform.Sdl3;
 using GpuCs.Text.FreeType;
 
@@ -44,6 +45,8 @@ public static class DesktopHost
         ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
         app.OnStart(ui);
         ui.Commit();
+        // Accessibility connects in the background; requests are answered on this thread between batches.
+        using AtSpiBridge? a11y = app.SemanticTree is { } tree ? AtSpiBridge.Start(tree, app.SemanticActions, options.Title, window.WakePlain) : null;
         window.Show();
 
         // Whole-loop allocation check: frame and update counters miss whatever runs between them.
@@ -65,14 +68,21 @@ public static class DesktopHost
             while (got)
             {
                 if (ev.Kind == PlatformEventKind.PresentationChanged) render.AcknowledgePresentationChanged();
+                else if (a11y != null && ev.Kind is PlatformEventKind.Activated or PlatformEventKind.Deactivated)
+                {
+                    a11y.WindowActive = ev.Kind == PlatformEventKind.Activated;
+                    a11y.WindowOrigin = window.Position;
+                }
                 Handle(app, ui, in ev);
                 if (ui.QuitRequested) break;
                 got = window.PollEvent(out ev);
             }
             while (!ui.QuitRequested && ui.TryTakePostedEvent(out PlatformEvent posted)) Handle(app, ui, in posted);
+            a11y?.Pump();
             if (!ui.QuitRequested) app.OnEventsHandled(ui);
             if (ui.Now >= app.NextTimer(ui)) app.OnTimer(ui);
             ui.Commit();
+            a11y?.AfterCommit();
             if (GpuCs.Diagnostics.ResizeTrace.Enabled && got) GpuCs.Diagnostics.ResizeTrace.Log("main", "committed");
             if (render.Error != null) break;
         }
@@ -92,6 +102,9 @@ public static class DesktopHost
         switch (ev.Kind)
         {
             case PlatformEventKind.None:
+            case PlatformEventKind.Wake:
+            case PlatformEventKind.Activated:
+            case PlatformEventKind.Deactivated:
                 return;
             case PlatformEventKind.Quit:
             case PlatformEventKind.CloseRequested:

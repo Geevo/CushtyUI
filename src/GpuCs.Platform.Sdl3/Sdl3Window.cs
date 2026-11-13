@@ -41,7 +41,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         float scale = Scale, density = Sdl.SDL_GetWindowPixelDensity(_window);
         if (scale != 1 && MathF.Abs(density - 1) < 0.01f)
             Sdl.SDL_SetWindowSize(_window, (int)MathF.Round(width * scale), (int)MathF.Round(height * scale));
-        _wakeType = Sdl.SDL_RegisterEvents(1);
+        _wakeType = Sdl.SDL_RegisterEvents(2); // presentation changed, plain wake
     }
 
     private readonly uint _wakeType;
@@ -57,6 +57,30 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         e.Type = _wakeType;
         e.Timestamp = Sdl.SDL_GetTicksNS();
         Sdl.SDL_PushEvent(&e);
+    }
+
+    /// <summary>
+    /// Thread-safe: queues a <see cref="PlatformEventKind.Wake"/> event, waking <see cref="WaitEvent"/>
+    /// with nothing else to do. Allocation-free.
+    /// </summary>
+    public void WakePlain()
+    {
+        if (_wakeType == 0) return;
+        SdlEvent e = default;
+        e.Type = _wakeType + 1;
+        e.Timestamp = Sdl.SDL_GetTicksNS();
+        Sdl.SDL_PushEvent(&e);
+    }
+
+    /// <summary>The window's top-left in screen coordinates (0, 0 where the platform doesn't say, as on Wayland).</summary>
+    public (int X, int Y) Position
+    {
+        get
+        {
+            int x = 0, y = 0;
+            Sdl.SDL_GetWindowPosition(_window, &x, &y);
+            return (x, y);
+        }
     }
 
     public static int SdlVersion
@@ -251,6 +275,11 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
             ev.Kind = PlatformEventKind.PresentationChanged;
             return ev;
         }
+        if (e.Type == _wakeType + 1 && _wakeType != 0)
+        {
+            ev.Kind = PlatformEventKind.Wake;
+            return ev;
+        }
         if (GpuCs.Diagnostics.ResizeTrace.Enabled && e.Type >= 0x200 && e.Type < 0x300)
         {
             (int tw, int th) = PixelSize;
@@ -291,6 +320,12 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
                 ev.Scale = scale;
                 break;
             }
+            case SdlEventType.WindowFocusGained:
+                ev.Kind = PlatformEventKind.Activated;
+                break;
+            case SdlEventType.WindowFocusLost:
+                ev.Kind = PlatformEventKind.Deactivated;
+                break;
             case SdlEventType.WindowHidden:
             case SdlEventType.WindowMinimized:
                 ev.Kind = PlatformEventKind.Hidden;

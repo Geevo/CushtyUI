@@ -3,6 +3,7 @@ using GpuCs.Diagnostics;
 using GpuCs.Graphics.WebGpu;
 using GpuCs.Motion;
 using GpuCs.Platform;
+using GpuCs.Platform.AtSpi;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
@@ -27,6 +28,12 @@ public sealed record HeadlessOptions
 
     /// <summary>Clock time at start (seconds).</summary>
     public double StartTime { get; init; }
+
+    /// <summary>
+    /// Puts the app on the AT-SPI accessibility bus (Linux), so pyatspi or a screen reader can read and drive it
+    /// while the caller pumps. Off by default: tests don't touch the session's buses unless they ask to.
+    /// </summary>
+    public bool Accessibility { get; init; }
 }
 
 /// <summary>Text input for a headless host: records what the app asked for and keeps an in-memory clipboard.</summary>
@@ -99,7 +106,12 @@ public sealed class HeadlessHost : IDisposable
         _app.OnStart(Ui);
         Ui.Commit();
         Frame();
+        if (options.Accessibility && app.SemanticTree is { } tree)
+            AccessibilityBridge = AtSpiBridge.Start(tree, app.SemanticActions, "gpu-cs headless", static () => { }, windowActive: true);
     }
+
+    /// <summary>The AT-SPI bridge when <see cref="HeadlessOptions.Accessibility"/> asked for one (it connects in the background).</summary>
+    public AtSpiBridge? AccessibilityBridge { get; }
 
     public UiContext Ui { get; }
     public ManualAnimationClock Clock { get; }
@@ -136,9 +148,11 @@ public sealed class HeadlessHost : IDisposable
             if (ev.Kind == PlatformEventKind.PresentationChanged) _presentationPending = false;
             DesktopHost.Handle(_app, Ui, in ev);
         }
+        AccessibilityBridge?.Pump();
         if (!Ui.QuitRequested) _app.OnEventsHandled(Ui);
         if (Now >= _app.NextTimer(Ui)) _app.OnTimer(Ui);
         Ui.Commit();
+        AccessibilityBridge?.AfterCommit();
         Frame();
     }
 
@@ -335,6 +349,7 @@ public sealed class HeadlessHost : IDisposable
 
     public void Dispose()
     {
+        AccessibilityBridge?.Dispose();
         _renderer?.Dispose();
         _rasterizer?.Dispose();
         _shaper?.Dispose();

@@ -36,6 +36,15 @@ public enum PlatformEventKind : byte
     /// and <see cref="PlatformEvent.EditCursor"/> the cursor inside it.
     /// </summary>
     TextEditing,
+    /// <summary>The window got keyboard focus (it is the active window).</summary>
+    Activated,
+    /// <summary>The window lost keyboard focus.</summary>
+    Deactivated,
+    /// <summary>
+    /// Nothing happened in the window: something outside the event queue (the accessibility bridge) asked the
+    /// app thread to run. Hosts look at it after the batch.
+    /// </summary>
+    Wake,
 }
 
 [Flags]
