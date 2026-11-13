@@ -29,6 +29,8 @@ public enum Role : byte
     Menu,
     MenuItem,
     Tooltip,
+    /// <summary>An <c>Image</c>. Named by its <c>Label</c>; one that says nothing should be a <see cref="Decoration"/>.</summary>
+    Image,
 }
 
 [Flags]
@@ -47,6 +49,12 @@ public enum SemanticState : ushort
     Visible = 32,
     /// <summary>A text field showing its placeholder (its value is empty).</summary>
     Placeholder = 64,
+    /// <summary>Turned off with <c>Disabled()</c> (its own or an ancestor's): takes no input, not focusable.</summary>
+    Disabled = 128,
+    /// <summary>An image still loading.</summary>
+    Busy = 256,
+    /// <summary>An image that failed to load (nothing is drawn).</summary>
+    Invalid = 512,
 }
 
 /// <summary>One element of the semantic tree: what it is, what it is called, its state and where it is on screen.</summary>
@@ -160,9 +168,9 @@ public static class Semantics
         return sb.ToString();
     }
 
-    /// <summary>Roles a user operates, which a screen reader can't present without a name.</summary>
+    /// <summary>Roles a user operates, which a screen reader can't present without a name, and images (which need alt text or <c>Role(Decoration)</c>).</summary>
     public static bool NeedsName(Role role) =>
-        role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider or Role.TextField or Role.MenuItem;
+        role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider or Role.TextField or Role.MenuItem or Role.Image;
 
     /// <summary>Every control in the tree that has no name, for a check that an app is usable with a screen reader.</summary>
     public static List<SemanticNode> FindUnnamed(IReadOnlyList<SemanticNode> nodes)
@@ -190,6 +198,9 @@ public static class Semantics
         if (n.Role is Role.Checkbox) sb.Append(n.Is(SemanticState.Checked) ? " checked" : " unchecked");
         if (n.Role is Role.Switch) sb.Append(n.Is(SemanticState.Checked) ? " on" : " off");
         if (n.Is(SemanticState.Placeholder)) sb.Append(" placeholder");
+        if (n.Is(SemanticState.Disabled)) sb.Append(" disabled");
+        if (n.Is(SemanticState.Busy)) sb.Append(" loading");
+        if (n.Is(SemanticState.Invalid)) sb.Append(" failed");
         if (n.Is(SemanticState.Focused)) sb.Append(" focused");
         if (n.Is(SemanticState.Focusable) && !n.Is(SemanticState.Focused)) sb.Append(" focusable");
         if (n.Is(SemanticState.Hovered)) sb.Append(" hovered");

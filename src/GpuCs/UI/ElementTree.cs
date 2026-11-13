@@ -1,3 +1,4 @@
+using GpuCs.Imaging;
 using System.Numerics;
 using GpuCs.Compositing;
 using GpuCs.Motion;
@@ -81,6 +82,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool AlphaGroup;     // has had an opacity other than 1: its children are placed under it to inherit it
         public Role Role;               // as described (None = worked out when the semantic tree is read)
         public bool Checked;
+        public bool OwnDisabled;        // Disabled() on this element (dimmed)
+        public bool Disabled;           // effective: its own or an ancestor's
+        public int SentImageId;
+        public ImageFit SentFit;
+        public ImageState SentImageState;
     }
 
     private readonly record struct NodeKey(int Parent, long Key);
@@ -126,6 +132,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private string?[] _tooltips = new string?[256];
     private SliderState?[] _sliders = new SliderState?[256];
     private string?[] _labels = new string?[256];
+    private ImageSource?[] _images = new ImageSource?[256];
     private A11y[] _a11y = new A11y[256]; // relations and description: read only when semantics are built
 
     private struct A11y
@@ -194,7 +201,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _chars = ui.Chars;
         _overlayCount = 0;
 
-        Reconcile(ui.Items, 0, 0, parentAnimated: false, parentSpring: default, clipAncestor: -1);
+        Reconcile(ui.Items, 0, 0, parentAnimated: false, parentSpring: default, clipAncestor: -1, parentDisabled: false);
+        DropDisabledInteraction();
 
         // Wrapping text is measured at its unwrapped width, then re-broken at the width it is
         // arranged to. When that changes a label's height, layout runs again (bounded: heights only
@@ -218,9 +226,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private static bool ClipsChildren(in ElementDesc<TMsg> desc) => desc.Overlay || desc.Layout.Clip || desc.Layout.Scroll != ScrollMode.None;
 
-    private void Reconcile(ElementDesc<TMsg>[] items, int d, int n, bool parentAnimated, SpringSpec parentSpring, int clipAncestor)
+    private void Reconcile(ElementDesc<TMsg>[] items, int d, int n, bool parentAnimated, SpringSpec parentSpring, int clipAncestor, bool parentDisabled)
     {
         ref ElementDesc<TMsg> desc = ref items[d];
+        bool disabled = desc.Disabled || parentDisabled;
         bool animated = desc.Animated || parentAnimated;
         SpringSpec spring = desc.Animated ? desc.Spring : parentSpring;
         {
@@ -240,6 +249,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _a11y[n] = new A11y { LabelledBy = desc.LabelledBy, DescribedBy = desc.DescribedBy, Description = desc.Description, LabelIsFallback = desc.LabelIsFallback };
             node.Role = desc.Role;
             node.Checked = desc.Checked;
+            node.Disabled = disabled;
+            SyncImage(n, ref desc);
             bool overlay = desc.Overlay;
             if (overlay != node.Overlay || (overlay && (node.Placement != desc.Placement || node.MatchAnchorWidth != desc.MatchAnchorWidth)))
             {
@@ -260,7 +271,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // A popup keeps its clip ancestor for the scroll offset it moves with, but isn't clipped by it.
             // Opacity other than 1 makes the node a group for good (an animation ending at 1 doesn't re-place
             // the subtree); a group that doesn't clip passes opacity through without clipping.
-            if (desc.Paint.Opacity != 1) node.AlphaGroup = true;
+            if (desc.Paint.Opacity != 1 || desc.Disabled) node.AlphaGroup = true;
             bool passThrough = node.AlphaGroup && !ClipsChildren(in desc);
             if (node.SentClip != clipAncestor || node.SentUnclipped != overlay || node.SentPassThrough != passThrough)
             {
@@ -291,10 +302,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.ShowsPlaceholder = desc.ShowsPlaceholder;
             if (desc.HasText) ReconcileText(n, ref desc);
             else if (node.HasText) ClearText(n);
-            if (node.IsNew || textToggled || !node.Paint.Equals(desc.Paint))
+            bool disabledToggled = node.OwnDisabled != desc.Disabled;
+            if (node.IsNew || textToggled || disabledToggled || !node.Paint.Equals(desc.Paint))
             {
                 node.Paint = desc.Paint;
-                SyncPaint(n, interaction: false);
+                node.OwnDisabled = desc.Disabled;
+                SyncPaint(n, interaction: disabledToggled && !node.IsNew);
             }
         }
         int childClip = ClipsChildren(in desc) || _nodes[n].AlphaGroup ? n : clipAncestor;
@@ -339,7 +352,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _nodes[cn].NextSibling = -1;
             prev = cn;
 
-            Reconcile(items, dc, cn, animated, spring, childClip);
+            Reconcile(items, dc, cn, animated, spring, childClip, disabled);
         }
         if (prev < 0) _nodes[n].FirstChild = -1;
         if (cursor != oldEnd) orderChanged = true;
@@ -376,6 +389,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Array.Resize(ref _sliders, n * 2);
                 Array.Resize(ref _labels, n * 2);
                 Array.Resize(ref _a11y, n * 2);
+                Array.Resize(ref _images, n * 2);
             }
         }
 
@@ -392,6 +406,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _sliders[n] = null;
         _labels[n] = null;
         _a11y[n] = default;
+        _images[n] = null;
         node.Alive = node.IsNew = node.MeasureDirty = node.ArrangeDirty = true;
         if (parent >= 0) _byKey.Add(new NodeKey(parent, key), n);
         NodeCount++;
@@ -404,6 +419,36 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     /// <summary>Fade-in of an opening popup.</summary>
     public static readonly SpringSpec PopupFadeIn = new(0.12);
+
+    /// <summary>
+    /// Sends the image (and its fit) when it, its fit or its loading state changed. A load finishing changes the
+    /// natural size, so layout runs again.
+    /// </summary>
+    private void SyncImage(int n, ref ElementDesc<TMsg> desc)
+    {
+        ref Node node = ref _nodes[n];
+        ImageSource? image = desc.Image;
+        _images[n] = image;
+        int id = image?.Id ?? 0;
+        ImageState state = image?.State ?? ImageState.Loading;
+        bool changed = id != node.SentImageId || state != node.SentImageState;
+        if (!changed && (id == 0 || desc.Fit == node.SentFit)) return;
+        if (changed) MarkDirty(n);
+        node.SentImageId = id;
+        node.SentImageState = state;
+        node.SentFit = desc.Fit;
+        Send(CompositorCommand.Image(n + 1, id, desc.Fit, (int)state, _now));
+    }
+
+    /// <summary>After an update: a disabled element loses hover, press, focus and any drag in progress.</summary>
+    private void DropDisabledInteraction()
+    {
+        if (_focused >= 0 && _nodes[_focused].Disabled) SetFocus(-1);
+        if (_hovered >= 0 && _nodes[_hovered].Disabled) { int h = _hovered; _hovered = -1; SyncPaint(h, interaction: true); }
+        if (_pressed >= 0 && _nodes[_pressed].Disabled) { int p = _pressed; _pressed = -1; SyncPaint(p, interaction: true); }
+        if (_sliding >= 0 && _nodes[_sliding].Disabled) _sliding = -1;
+        if (_selecting >= 0 && _nodes[_selecting].Disabled) _selecting = -1;
+    }
 
     private void RemoveSubtree(int n)
     {
@@ -435,6 +480,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _editors[n] = null;
         _tooltips[n] = null;
         _sliders[n] = null;
+        _images[n] = null;
         node.Overlay = false;
         if (_freeCount == _free.Length) Array.Resize(ref _free, _free.Length * 2);
         _free[_freeCount++] = n;
@@ -569,9 +615,27 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         float w = l.Width.Kind == SizeKind.Fixed ? l.Width.Value : contentW + l.Padding.Horizontal;
         float h = l.Height.Kind == SizeKind.Fixed ? l.Height.Value : contentH + l.Padding.Vertical;
+        if (_images[n] is { State: ImageState.Ready } image) (w, h) = ImageSize(in l, image.Size, w, h);
         node.Measured = new Vector2(Clamp(w, l.MinWidth, l.MaxWidth), Clamp(h, l.MinHeight, l.MaxHeight));
         node.MeasureDirty = false;
         return node.Measured;
+    }
+
+    /// <summary>
+    /// An image element's size: the natural size, scaled down (aspect kept) to its max width and height; with
+    /// one side fixed, the other from the aspect ratio. Both fixed: as given. Never smaller than its content.
+    /// </summary>
+    private static (float W, float H) ImageSize(in LayoutStyle l, Vector2 natural, float w, float h)
+    {
+        if (natural.X <= 0 || natural.Y <= 0) return (w, h);
+        bool fixedW = l.Width.Kind == SizeKind.Fixed, fixedH = l.Height.Kind == SizeKind.Fixed;
+        if (fixedW && fixedH) return (w, h);
+        if (fixedW) return (w, MathF.Max(h, w * natural.Y / natural.X));
+        if (fixedH) return (MathF.Max(w, h * natural.X / natural.Y), h);
+        float k = 1;
+        if (l.MaxWidth > 0) k = MathF.Min(k, l.MaxWidth / natural.X);
+        if (l.MaxHeight > 0) k = MathF.Min(k, l.MaxHeight / natural.Y);
+        return (MathF.Max(w, natural.X * k), MathF.Max(h, natural.Y * k));
     }
 
     private void Arrange(int n, RectF rect)
@@ -857,6 +921,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             borderWidth = MathF.Max(2, borderWidth);
         }
 
+        float opacity = node.OwnDisabled ? p.Opacity * Ui<TMsg>.DisabledOpacity : p.Opacity;
         bool first = !node.HasSentPaint;
         bool animate = !first && (node.Animated || interaction);
         SpringSpec spec = node.Animated ? node.Spring : InteractionSpring;
@@ -868,9 +933,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (first && node.Overlay && PopupTransitions)
         {
             SendPaint(n, VisualProperty.Opacity, default, false, spec);
-            SendPaint(n, VisualProperty.Opacity, new Vector4(p.Opacity, 0, 0, 0), true, PopupFadeIn);
+            SendPaint(n, VisualProperty.Opacity, new Vector4(opacity, 0, 0, 0), true, PopupFadeIn);
         }
-        else if (first || node.SentOpacity != p.Opacity) SendPaint(n, VisualProperty.Opacity, new Vector4(p.Opacity, 0, 0, 0), animate, spec);
+        else if (first || node.SentOpacity != opacity) SendPaint(n, VisualProperty.Opacity, new Vector4(opacity, 0, 0, 0), animate, spec);
         ColorF textColor = node.ShowsPlaceholder ? p.TextColor with { A = p.TextColor.A * PlaceholderAlpha } : p.TextColor;
         if (node.HasText && (!node.HasSentTextColor || node.SentTextColor != textColor))
         {
@@ -883,7 +948,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.SentBorderColor = borderColor;
         node.SentBorderWidth = borderWidth;
         node.SentRadius = p.Radius;
-        node.SentOpacity = p.Opacity;
+        node.SentOpacity = opacity;
         node.HasSentPaint = true;
         node.IsNew = false;
     }
@@ -1308,7 +1373,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int EditorAbove(int n)
     {
         for (; n >= 0; n = _nodes[n].Parent)
-            if (_editors[n] != null) return n;
+            if (_editors[n] != null) return _nodes[n].Disabled ? -1 : n;
         return -1;
     }
 
@@ -1780,7 +1845,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int SliderAbove(int n)
     {
         for (; n >= 0; n = _nodes[n].Parent)
-            if (_sliders[n] != null) return n;
+            if (_sliders[n] != null) return _nodes[n].Disabled ? -1 : n;
         return -1;
     }
 
@@ -1867,7 +1932,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Visual id of the keyboard-focused element, or -1.</summary>
     public int FocusedVisualId => _focused < 0 ? -1 : _focused + 1;
 
-    private bool IsFocusable(int n) => _nodes[n].Alive && (_nodes[n].HasClick || _editors[n] != null || _sliders[n] != null);
+    private bool IsFocusable(int n) => _nodes[n].Alive && !_nodes[n].Disabled && (_nodes[n].HasClick || _editors[n] != null || _sliders[n] != null);
 
     private int NextPreOrder(int n)
     {
@@ -1951,7 +2016,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Enter/Space on the focused element: returns its click message.</summary>
     public bool TryActivateFocused(out TMsg message)
     {
-        if (_focused >= 0 && _nodes[_focused].Alive && _nodes[_focused].HasClick)
+        if (_focused >= 0 && _nodes[_focused].Alive && _nodes[_focused].HasClick && !_nodes[_focused].Disabled)
         {
             message = _clicks[_focused];
             return true;
@@ -1967,6 +2032,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         for (; n >= 0; n = _nodes[n].Parent)
         {
             ref Node x = ref _nodes[n];
+            if (x.Disabled) return -1;
             if (x.HasClick || (pressable ? x.Paint.HasPressedFill : x.Paint.HasHoverFill)) return n;
         }
         return -1;

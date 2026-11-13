@@ -35,10 +35,13 @@ public static class DesktopHost
         NativeSurface surface = window.GetNativeSurface();
         var render = new RenderLoop(queue, snapshot, clock, surface, options, rasterizer);
         render.PresentationChanged = window.Wake; // one delegate, created once
+        GpuCs.Imaging.ImageSource.InstallDefaultDecoder(SdlImage.TryCreate());
+        GpuCs.Imaging.ImageSource.Loaded = window.WakePlain; // a finished decode wakes the loop to lay it out
         render.Start(pw, ph);
 
         int v = Sdl3Window.SdlVersion;
         Console.WriteLine($"[gpu-cs] SDL {v / 1000000}.{v / 1000 % 1000}.{v % 1000} ({window.VideoDriver}, {surface.Kind}) | {render.RendererDescription}");
+        Console.WriteLine($"[gpu-cs] images: {GpuCs.Imaging.ImageSource.Decoder.Name}");
         Console.WriteLine($"[gpu-cs] display {window.RefreshRate:F2} Hz, scale {scale:F2}, drawable {pw}x{ph} px");
 
         ApplySize(ui, pw, ph, scale);

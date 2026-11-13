@@ -98,6 +98,7 @@ public sealed class HeadlessHost : IDisposable
             Ui.Shaper = _shaper;
         }
         Compositor = new Compositor(_glyphs);
+        GpuCs.Imaging.ImageSource.InstallDefaultDecoder(GpuCs.Platform.Sdl3.SdlImage.TryCreate());
         int pw = (int)MathF.Round(options.Width * options.Scale), ph = (int)MathF.Round(options.Height * options.Scale);
         if (options.Render) _renderer = WebGpuRenderer.CreateOffscreen(pw, ph);
 
@@ -176,9 +177,19 @@ public sealed class HeadlessHost : IDisposable
     public double Settle(double maxSeconds = 10, double frameInterval = 1.0 / 60)
     {
         double start = Now;
+        var waited = System.Diagnostics.Stopwatch.StartNew();
         Pump();
-        while (Compositor.IsAnimating || Compositor.NeedsRedraw || Ui.HasPostedEvents)
+        while (Compositor.IsAnimating || Compositor.NeedsRedraw || Ui.HasPostedEvents || GpuCs.Imaging.ImageSource.Pending > 0)
         {
+            // Decodes run on worker threads in real time: wait for them without moving the clock.
+            if (!Compositor.IsAnimating && !Compositor.NeedsRedraw && !Ui.HasPostedEvents)
+            {
+                if (waited.Elapsed.TotalSeconds > maxSeconds)
+                    throw new TimeoutException($"{GpuCs.Imaging.ImageSource.Pending} image(s) still loading after {maxSeconds} s");
+                Thread.Sleep(1);
+                Pump();
+                continue;
+            }
             if (Now - start > maxSeconds)
                 throw new TimeoutException($"Still animating after {maxSeconds} s: {Compositor.DescribeActive(Now)}");
             Clock.Set(Now + frameInterval);
@@ -224,7 +235,7 @@ public sealed class HeadlessHost : IDisposable
         {
             FrameStatus status = _renderer.BeginFrame();
             if (status == FrameStatus.DeviceLost) throw new InvalidOperationException("GPU device lost: " + _renderer.DeviceLossReason);
-            if (status == FrameStatus.Presented) _renderer.EndFrame(_scene, Compositor.Background, Compositor.Scale, _glyphs);
+            if (status == FrameStatus.Presented) _renderer.EndFrame(_scene, Compositor.Background, Compositor.Scale, _glyphs, Compositor.Images);
             if (_renderer.DeviceError is { } err) throw new InvalidOperationException("GPU error: " + err);
         }
         Compositor.WriteSnapshot(Snapshot, now);

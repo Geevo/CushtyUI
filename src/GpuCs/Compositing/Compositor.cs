@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Scene;
 using GpuCs.Text;
@@ -79,6 +80,8 @@ public sealed class Compositor
         public int GlyphStart, GlyphCount, GlyphFill;
         public int Font;
         public float FontSize;
+        public int ImageId;             // GpuCs.Imaging.ImageSource.Id, 0 = none
+        public ImageFit ImageFit;
         public double SizeChangedAt;    // when FontSize last changed (valid once HasSizeChange)
         public bool HasSizeChange;
         public double SizeBucketUntil;  // drawn from size buckets until then (its size is animating)
@@ -129,6 +132,7 @@ public sealed class Compositor
     private GlyphRef[] _glyphs = new GlyphRef[1024], _glyphsSpare = new GlyphRef[1024];
     private int _glyphTop, _glyphLive;
     private readonly GlyphCache? _glyphCache;
+    private readonly ImageCache _imageCache;
 
     // The text caret and the focused field's decorations (selection, composition underline).
     private int _caretVisual;           // 0 = none
@@ -148,7 +152,17 @@ public sealed class Compositor
     public static ColorF SelectionColor { get; set; } = new(0.30f, 0.50f, 0.95f, 0.45f);
 
     /// <param name="glyphCache">Rasterizes text runs; without one, text visuals draw only their background.</param>
-    public Compositor(GlyphCache? glyphCache = null) => _glyphCache = glyphCache;
+    public Compositor(GlyphCache? glyphCache = null, ImageCache? imageCache = null)
+    {
+        _glyphCache = glyphCache;
+        _imageCache = imageCache ?? new ImageCache();
+    }
+
+    /// <summary>The image atlas this compositor fills (the renderer mirrors <see cref="ImageCache.Page"/>).</summary>
+    public ImageCache Images => _imageCache;
+
+    /// <summary>Image quads emitted by the last <see cref="BuildScene"/>.</summary>
+    public int LastImageCount { get; private set; }
 
     public GlyphCache? Glyphs => _glyphCache;
 
@@ -234,6 +248,13 @@ public sealed class Compositor
                 {
                     BeginText(ref _visuals[ti], (int)cmd.Value.X, (int)cmd.Value.Y, cmd.Value.Z, time);
                     _visuals[ti].ClipText = cmd.Value.W != 0;
+                }
+                break;
+            case CommandKind.SetImage:
+                if (_indexById.TryGetValue(cmd.VisualId, out int ii))
+                {
+                    _visuals[ii].ImageId = (int)cmd.Value.X;
+                    _visuals[ii].ImageFit = (ImageFit)(int)cmd.Value.Y;
                 }
                 break;
             case CommandKind.SetCaret:
@@ -853,17 +874,17 @@ public sealed class Compositor
     public void BuildScene(global::GpuCs.Scene.Scene scene, double time)
     {
         ComputeFrame(time);
-        int resets = _glyphCache?.Resets ?? 0;
+        int resets = _glyphCache?.Resets ?? 0, imageResets = _imageCache.Resets;
         BuildSceneOnce(scene, time);
-        // The atlas was full and got cleared mid-frame: earlier glyphs point at stale texels. Redo once.
-        if (_glyphCache != null && _glyphCache.Resets != resets) BuildSceneOnce(scene, time);
+        // An atlas was full and got cleared mid-frame: earlier glyphs or images point at stale texels. Redo once.
+        if ((_glyphCache != null && _glyphCache.Resets != resets) || _imageCache.Resets != imageResets) BuildSceneOnce(scene, time);
         NeedsRedraw = false;
     }
 
     private void BuildSceneOnce(global::GpuCs.Scene.Scene scene, double time)
     {
         scene.Clear();
-        int glyphs = 0, culled = 0;
+        int glyphs = 0, culled = 0, images = 0;
         float scale = Scale;
         for (int i = 0; i < _count; i++)
         {
@@ -890,6 +911,8 @@ public sealed class Compositor
                 q.Clip = ToVector(f.Clip);
                 q.Kind = QuadPrimitive.KindRect;
             }
+
+            if (v.ImageId != 0 && w > 0 && h > 0 && EmitImage(scene, ref v, ref f, opacity, scale, time)) images++;
 
             bool decorated = v.Id == _decoVisual && _decoCount > 0;
             if (decorated) EmitDecorations(scene, ref f, opacity, underlines: false, time);
@@ -920,7 +943,72 @@ public sealed class Compositor
             }
         }
         LastGlyphCount = glyphs;
+        LastImageCount = images;
         LastCulledCount = culled;
+    }
+
+    /// <summary>
+    /// Draws the visual's image with its fit: the drawn rect (snapped to device pixels) and the part of the image
+    /// shown in it, from the mip level nearest above the size the whole image is drawn at.
+    /// </summary>
+    private bool EmitImage(global::GpuCs.Scene.Scene scene, ref Visual v, ref Frame f, float opacity, float scale, double time)
+    {
+        ImageSource? source = _imageCache.Resolve(v.ImageId);
+        if (source == null) return false;
+        RectF r = f.Rect;
+        float iw = source.Size.X, ih = source.Size.Y;
+        if (iw <= 0 || ih <= 0 || r.Width <= 0 || r.Height <= 0) return false;
+        // k: logical px per natural px. (u0, v0, u1, v1): the part of the image shown, as fractions.
+        float k, u0 = 0, v0 = 0, u1 = 1, v1 = 1;
+        RectF dst;
+        switch (v.ImageFit)
+        {
+            case ImageFit.Fill:
+                dst = r;
+                k = MathF.Max(r.Width / iw, r.Height / ih);
+                break;
+            case ImageFit.Cover:
+            {
+                k = MathF.Max(r.Width / iw, r.Height / ih);
+                float sw = r.Width / (iw * k), sh = r.Height / (ih * k); // fraction shown
+                (u0, u1) = ((1 - sw) * 0.5f, (1 + sw) * 0.5f);
+                (v0, v1) = ((1 - sh) * 0.5f, (1 + sh) * 0.5f);
+                dst = r;
+                break;
+            }
+            case ImageFit.None:
+            {
+                k = 1;
+                float x = r.X + (r.Width - iw) * 0.5f, y = r.Y + (r.Height - ih) * 0.5f;
+                float x0 = MathF.Max(x, r.X), y0 = MathF.Max(y, r.Y);
+                float x1 = MathF.Min(x + iw, r.Right), y1 = MathF.Min(y + ih, r.Bottom);
+                dst = new RectF(x0, y0, x1 - x0, y1 - y0);
+                (u0, u1) = ((x0 - x) / iw, (x1 - x) / iw);
+                (v0, v1) = ((y0 - y) / ih, (y1 - y) / ih);
+                break;
+            }
+            default: // Contain
+                k = MathF.Min(r.Width / iw, r.Height / ih);
+                dst = new RectF(r.X + (r.Width - iw * k) * 0.5f, r.Y + (r.Height - ih * k) * 0.5f, iw * k, ih * k);
+                break;
+        }
+        // Whole device pixels: a letterboxed image otherwise starts mid-pixel and every edge is soft.
+        float l = PixelSnap.Round(dst.X * scale), t = PixelSnap.Round(dst.Y * scale);
+        float rr = PixelSnap.Round(dst.Right * scale), b = PixelSnap.Round(dst.Bottom * scale);
+        if (rr <= l || b <= t) return false;
+
+        int level = _imageCache.ChooseLevel(source, iw * k * scale, ih * k * scale);
+        ImageEntry e = _imageCache.Get(source, level);
+        ref QuadPrimitive q = ref scene.AddQuad();
+        q.Bounds = new Vector4(l / scale, t / scale, (rr - l) / scale, (b - t) / scale);
+        float radius = Math.Clamp((float)v.Tracks[Radius].Value(time), 0, MathF.Min(q.Bounds.Z, q.Bounds.W) * 0.5f);
+        q.CornerRadii = new Vector4(radius);
+        q.Background = Vector4.One;
+        q.BorderColor = new Vector4(e.X + u0 * e.Width, e.Y + v0 * e.Height, (u1 - u0) * e.Width, (v1 - v0) * e.Height);
+        q.Opacity = opacity;
+        q.Clip = ToVector(f.Clip);
+        q.Kind = QuadPrimitive.KindImage;
+        return true;
     }
 
     private int EmitGlyphs(global::GpuCs.Scene.Scene scene, ref Visual v, ref Frame f, float opacity, float scale, double time)

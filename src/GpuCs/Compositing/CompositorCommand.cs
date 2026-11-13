@@ -46,6 +46,11 @@ public enum CommandKind : byte
     /// (the ids can be reused straight away) and keep painting until the fade settles, then are removed.
     /// </summary>
     RetireVisual,
+    /// <summary>
+    /// Draws an image in the visual: Value = (<see cref="GpuCs.Imaging.ImageSource.Id"/>, <see cref="GpuCs.Imaging.ImageFit"/>,
+    /// a version that changes when the image finishes loading). Id 0 removes it. It paints above the fill, below text.
+    /// </summary>
+    SetImage,
 }
 
 public enum ScrollToMode : byte
@@ -162,6 +167,9 @@ public struct CompositorCommand
 
     public static CompositorCommand Reveal(int id, RectF contentRect, double time) =>
         new() { Kind = CommandKind.ScrollIntoView, VisualId = id, Value = new(contentRect.X, contentRect.Y, contentRect.Width, contentRect.Height), Time = time };
+
+    public static CompositorCommand Image(int id, int imageId, GpuCs.Imaging.ImageFit fit, int version, double time) =>
+        new() { Kind = CommandKind.SetImage, VisualId = id, Value = new(imageId, (float)fit, version, 0), Time = time };
 
     public static CompositorCommand Background(ColorF color, double time) =>
         new() { Kind = CommandKind.SetBackground, Value = color.ToVector4(), Time = time };

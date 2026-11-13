@@ -30,4 +30,10 @@ public struct QuadPrimitive
     public const float KindRect = 0;
     public const float KindGlyph = 1;
     public const float KindColorGlyph = 2;
+    /// <summary>
+    /// A premultiplied RGBA image from the image atlas: <see cref="BorderColor"/> is the source rect in atlas
+    /// texels (x, y, w, h; fractional when cropped), stretched over <see cref="Bounds"/> with bilinear filtering,
+    /// rounded by <see cref="CornerRadii"/>, faded by <see cref="Background"/>.W and <see cref="Opacity"/>.
+    /// </summary>
+    public const float KindImage = 3;
 }

@@ -18,7 +18,7 @@ struct Quad {
     background: vec4f,   // straight rgba
     border_color: vec4f, // straight rgba
     clip: vec4f,         // logical x, y, w, h
-    params: vec4f,       // border width, opacity, kind (0 rect, 1 glyph, 2 colour glyph), glyph scale (0 = 1:1)
+    params: vec4f,       // border width, opacity, kind (0 rect, 1 glyph, 2 colour glyph, 3 image), glyph scale (0 = 1:1)
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;
@@ -27,6 +27,8 @@ struct Quad {
 @group(0) @binding(2) var atlas: texture_2d<f32>;
 // Premultiplied BGRA colour glyph atlas (emoji), same addressing.
 @group(0) @binding(3) var color_atlas: texture_2d<f32>;
+// Premultiplied RGBA image atlas; for image quads border_color = source rect in texels.
+@group(0) @binding(4) var image_atlas: texture_2d<f32>;
 
 struct VsOut {
     @builtin(position) position: vec4f,
@@ -42,7 +44,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     // off; glyph quads are already pixel-aligned bitmaps.
     let corner = vec2f(f32(vi & 1u), f32(vi >> 1u));
     // 1:1 glyphs are pixel-aligned bitmaps; resampled glyphs (animating size) need the fringe like rects.
-    let glyph = q.params.z > 0.5 && q.params.w == 0.0;
+    let glyph = q.params.z > 0.5 && q.params.z < 2.5 && q.params.w == 0.0;
     let fringe = select(1.0, 0.0, glyph);
     // Glyph origins were snapped to whole physical pixels on the CPU; bounds * scale only recovers that
     // up to float error, so round it back (the fragment stage indexes texels from the same value).
@@ -80,6 +82,30 @@ fn glyph_bilinear(t: texture_2d<f32>, base: vec2i, size: vec2i, uv: vec2f) -> ve
     return mix(top, bottom, f.y);
 }
 
+// Corner radius for the quadrant p (relative to the centre) is in, clamped to the box.
+fn corner_radius(q: Quad, p: vec2f, half_size: vec2f, s: f32) -> f32 {
+    var r = select(q.radii.w, q.radii.z, p.x >= 0.0);   // bottom: bl / br
+    if (p.y < 0.0) {
+        r = select(q.radii.x, q.radii.y, p.x >= 0.0);   // top: tl / tr
+    }
+    return min(r * s, min(half_size.x, half_size.y));
+}
+
+// Bilinear read of the image atlas at texel-space uv, clamped to the source rect so neighbours never bleed in
+// (its edges repeat, and the rounded-rect coverage does the anti-aliasing).
+fn image_sample(src: vec4f, uv: vec2f) -> vec4f {
+    let lo = src.xy + vec2f(0.5);
+    let hi = max(lo, src.xy + src.zw - vec2f(0.5));
+    let p = clamp(uv, lo, hi) - vec2f(0.5);
+    let i = vec2i(floor(p));
+    let f = p - floor(p);
+    let last = vec2i(floor(hi - vec2f(0.5)));
+    let j = min(i + vec2i(1), last);
+    let top = mix(textureLoad(image_atlas, i, 0), textureLoad(image_atlas, vec2i(j.x, i.y), 0), f.x);
+    let bottom = mix(textureLoad(image_atlas, vec2i(i.x, j.y), 0), textureLoad(image_atlas, j, 0), f.x);
+    return mix(top, bottom, f.y);
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4f {
     let q = quads[in.instance];
@@ -89,6 +115,19 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     let clip_max = clip_min + q.clip.zw * s;
     if (any(in.pixel < clip_min) || any(in.pixel >= clip_max)) {
         discard;
+    }
+
+    if (q.params.z > 2.5) {
+        // Image: the source rect stretched over the bounds, rounded like a rect.
+        let half_size = q.bounds.zw * s * 0.5;
+        let p = in.pixel - (q.bounds.xy * s + half_size);
+        let coverage = clamp(0.5 - rounded_box_sdf(p, half_size, corner_radius(q, p, half_size, s)), 0.0, 1.0);
+        if (coverage <= 0.0) {
+            discard;
+        }
+        let t = (in.pixel - q.bounds.xy * s) / (q.bounds.zw * s);
+        let c = image_sample(q.border_color, q.border_color.xy + t * q.border_color.zw);
+        return c * (coverage * q.params.y * q.background.a);
     }
 
     if (q.params.z > 0.5 && q.params.w != 0.0) {
@@ -133,12 +172,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     let half_size = q.bounds.zw * s * 0.5;
     let p = in.pixel - (q.bounds.xy * s + half_size);
 
-    // Pick the corner radius for this quadrant.
-    var r = select(q.radii.w, q.radii.z, p.x >= 0.0);   // bottom: bl / br
-    if (p.y < 0.0) {
-        r = select(q.radii.x, q.radii.y, p.x >= 0.0);   // top: tl / tr
-    }
-    r = min(r * s, min(half_size.x, half_size.y));
+    let r = corner_radius(q, p, half_size, s);
 
     let outer = rounded_box_sdf(p, half_size, r);
     let coverage = clamp(0.5 - outer, 0.0, 1.0);

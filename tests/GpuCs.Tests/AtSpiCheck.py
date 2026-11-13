@@ -1,5 +1,5 @@
 # Drives a gpu-cs app over AT-SPI as a screen reader would, from outside the process.
-# Usage: python3 -I AtSpiCheck.py <bus name of the app> [settings|naming]. Exit 77: no AT-SPI here (skip).
+# Usage: python3 -I AtSpiCheck.py <bus name of the app> [settings|naming|disabled]. Exit 77: no AT-SPI here (skip).
 import os, sys, time
 try:
     import gi, warnings
@@ -119,6 +119,26 @@ if mode == "naming":
     check(len(d) == 1 and d[0].get_name() == "Writes to disk", "Save is described by the hint")
     check(related(d[0], R.DESCRIPTION_FOR)[0].get_name() == "Save", "the hint is the description for Save")
     check(find(app, "Go", "button").get_description() == "Starts the run", "Description() is the description")
+    print("OK")
+    sys.exit(0)
+
+if mode == "disabled":
+    save = find(app, "Save", "button")
+    st = states(save).split()
+    check("enabled" not in st and "sensitive" not in st and "focusable" not in st, f"Save is disabled: {st}")
+    check("enabled" in states(find(app, "Cancel", "button")).split(), "Cancel is enabled")
+    try:
+        acted = save.get_action_iface().do_action(0)
+    except GLib.Error:
+        acted = False
+    check(not acted, "pressing Save is refused")
+    vol = find(app, "Volume", "slider").get_value_iface()
+    vol.set_current_value(9)
+    pump()
+    check(vol.get_current_value() == 5, "setting the disabled slider has no effect")
+    check(not find(app, "Save", "button").get_component_iface().grab_focus(), "Save can't take focus")
+    logo = find(app, "Logo")
+    check(logo is not None and logo.get_role_name() == "image", "the image has the image role")
     print("OK")
     sys.exit(0)
 

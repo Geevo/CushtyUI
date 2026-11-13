@@ -284,20 +284,22 @@ public sealed unsafe partial class AtSpiBridge
             Role.Menu => (33, "menu"),
             Role.MenuItem => (35, "menu item"),
             Role.Tooltip => (64, "tool tip"),
+            Role.Image => (27, "image"),
             Role.Group => (39, "panel"),
             _ => (67, "unknown"),
         };
     }
 
     // AT-SPI state numbers.
-    private const int Active = 1, Checkable = 41, Checked = 4, Editable = 7, Enabled = 8, Focusable = 11, Focused = 12,
+    private const int Active = 1, Busy = 3, Checkable = 41, Checked = 4, Editable = 7, Enabled = 8, Focusable = 11, Focused = 12,
         Horizontal = 14, Pressed = 20, Sensitive = 24, Showing = 25, SingleLine = 26, Visible = 30, SelectableText = 38;
 
     private ulong StatesOf(View v, int i)
     {
         if (i < 0) return 0;
         SemanticNode n = v.Nodes[i];
-        ulong s = Bit(Enabled) | Bit(Sensitive);
+        ulong s = n.Is(SemanticState.Disabled) ? 0 : Bit(Enabled) | Bit(Sensitive);
+        if (n.Is(SemanticState.Busy)) s |= Bit(Busy);
         if (n.Is(SemanticState.Visible)) s |= Bit(Visible) | Bit(Showing);
         if (n.Is(SemanticState.Focusable)) s |= Bit(Focusable);
         if (n.Is(SemanticState.Focused)) s |= Bit(Focused);
@@ -555,6 +557,8 @@ public sealed unsafe partial class AtSpiBridge
                 _applicationId = _r.Int32();
                 break;
             case (ValueIface, "CurrentValue"):
+                // Refused (a disabled slider) is still a plain reply: libatspi aborts on an error reply to a
+                // property Set (it unrefs a null reply), which would take the screen reader down with it.
                 _actions?.SetValue(v.Nodes[i].VisualId, _r.Double());
                 _view = null;
                 break;
@@ -1007,6 +1011,12 @@ public sealed unsafe partial class AtSpiBridge
             if (o.Description != n.Description) Emit(path, EventObject, "PropertyChange", "accessible-description", 0, 0, 's', n.Description);
             if (o.Is(SemanticState.Checked) != n.Is(SemanticState.Checked)) State(now, k, "checked", n.Is(SemanticState.Checked));
             if (o.Is(SemanticState.Visible) != n.Is(SemanticState.Visible)) State(now, k, "showing", n.Is(SemanticState.Visible));
+            if (o.Is(SemanticState.Disabled) != n.Is(SemanticState.Disabled))
+            {
+                State(now, k, "enabled", !n.Is(SemanticState.Disabled));
+                State(now, k, "sensitive", !n.Is(SemanticState.Disabled));
+            }
+            if (o.Is(SemanticState.Busy) != n.Is(SemanticState.Busy)) State(now, k, "busy", n.Is(SemanticState.Busy));
             if (n.Role == Role.Slider && o.Value != n.Value)
                 Emit(path, EventObject, "PropertyChange", "accessible-value", 0, 0, 'd',
                     double.TryParse(n.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : 0.0);

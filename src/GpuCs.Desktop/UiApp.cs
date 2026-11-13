@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.UI;
 
@@ -17,6 +18,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
     private readonly Ui<TMsg> _ui = new();
     private ElementTree<TMsg>? _tree;
     private bool _invalid = true;
+    private int _imageCompletions;     // ImageSource.Completions when last rendered
     private long _pacedFrame = -1;     // UiContext.PaceTick when paced pointer work (thumb or slider drag) was last flushed
     private long _pacedInputStamp;     // input timestamp of the oldest paced move not yet sent
     private bool _slidePending;        // a held slider's value changed; its message is not delivered yet
@@ -295,7 +297,19 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
     public sealed override void OnEventsHandled(UiContext ui)
     {
         ElementTree<TMsg> tree = Tree;
-        if (!tree.ScrollbarDragPending && !_slidePending) return;
+        // An image finished loading on a worker (the host was woken for it): describe again, so it lays out
+        // at its natural size and is drawn.
+        int completions = ImageSource.Completions;
+        if (completions != _imageCompletions)
+        {
+            _imageCompletions = completions;
+            _invalid = true;
+        }
+        if (!tree.ScrollbarDragPending && !_slidePending)
+        {
+            if (_invalid) AfterAction(ui);
+            return;
+        }
         // A thumb or slider drag moved. Send the latest position (with the rows for it, if a thumb drag
         // crossed a page) at most once per presented frame. A mouse can deliver 1000 moves/s, and a
         // window re-render is thousands of commands: re-rendering per move, or even per event batch,

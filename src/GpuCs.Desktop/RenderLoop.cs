@@ -145,7 +145,7 @@ internal sealed class RenderLoop
                 renderer.RecreateDevice();
                 renderer.Resize(_compositor.ViewportPixelWidth, _compositor.ViewportPixelHeight);
                 long uploaded = renderer.AtlasUploadBytes;
-                renderer.Prepare(_scene.Capacity, _glyphs);
+                renderer.Prepare(_scene.Capacity, _glyphs, _compositor.Images);
                 Stats.RecoveryAtlasBytes += renderer.AtlasUploadBytes - uploaded;
                 Stats.GpuTimingSupported = renderer.GpuTimingSupported;
                 Stats.DeviceLosses++;
@@ -244,7 +244,7 @@ internal sealed class RenderLoop
             long aTick = GC.GetAllocatedBytesForCurrentThread();
             _compositor.BuildScene(_scene, now);
             long aBuild = GC.GetAllocatedBytesForCurrentThread();
-            renderer.EndFrame(_scene, _compositor.Background, _compositor.Scale, _glyphs);
+            renderer.EndFrame(_scene, _compositor.Background, _compositor.Scale, _glyphs, _compositor.Images);
             long aEnd = GC.GetAllocatedBytesForCurrentThread();
             _compositor.WriteSnapshot(_snapshot, now);
             if (GpuCs.Diagnostics.ResizeTrace.Enabled) GpuCs.Diagnostics.ResizeTrace.Log("render", "presented");

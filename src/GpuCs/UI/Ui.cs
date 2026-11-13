@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Text;
 
@@ -51,6 +52,9 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public long LabelledBy;         // key of the element whose words name this one (0 = none)
     public long DescribedBy;        // key of the element whose words describe this one (0 = none)
     public string? Description;
+    public ImageSource? Image;      // an Image: drawn in the element's box
+    public ImageFit Fit;
+    public bool Disabled;           // Disabled(): this element and its subtree take no input and are dimmed
 }
 
 /// <summary>Where a <see cref="Ui{TMsg}.Popup"/> opens relative to its anchor. It flips to the other side when it doesn't fit.</summary>
@@ -156,6 +160,25 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         AppendChars(text);
         return NewText(start);
     }
+
+    /// <summary>
+    /// An image (<paramref name="source"/> is app state: create it once, not in Render). Its natural size is the
+    /// image's size in logical px; with only a width or a height set, the other follows the aspect ratio.
+    /// Drawn in the element's whole box (padding doesn't inset it) by <c>Fit</c> (default
+    /// <see cref="ImageFit.Contain"/>), clipped to <c>Radius</c>. Nothing is drawn while it loads or if it
+    /// failed; it lays out again when it finishes. Give it a <c>Label</c>, or <c>Role(Role.Decoration)</c> if it
+    /// says nothing.
+    /// </summary>
+    public Element<TMsg> Image(ImageSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        Element<TMsg> e = Box();
+        Items[e.Index].Image = source;
+        return e;
+    }
+
+    /// <summary>Opacity multiplier of <c>Disabled()</c> elements.</summary>
+    public static float DisabledOpacity { get; set; } = 0.45f;
 
     /// <summary>Background, border and placeholder text colour of <see cref="TextField"/>s (override per field with Fill/Border).</summary>
     public static ColorF FieldFill { get; set; } = new(0.11f, 0.11f, 0.14f);
@@ -563,6 +586,16 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
 
     /// <summary>For a <see cref="Ui{TMsg}.Popup"/>: message delivered when the user presses outside it or presses Escape.</summary>
     public Element<TMsg> OnDismiss(TMsg message) { D.Dismiss = message; D.HasDismiss = true; return this; }
+
+    /// <summary>
+    /// Turns the element and everything in it off: clicks, hover, presses, drags, typing and assistive
+    /// actions are ignored, Tab skips it, it loses focus, and it is dimmed by <see cref="Ui{TMsg}.DisabledOpacity"/>.
+    /// Tooltips still show. Reported as disabled in the semantic tree.
+    /// </summary>
+    public Element<TMsg> Disabled(bool disabled = true) { D.Disabled = disabled; return this; }
+
+    /// <summary>For an <see cref="Ui{TMsg}.Image"/>: how the image is fitted into the element's box.</summary>
+    public Element<TMsg> Fit(ImageFit fit) { D.Fit = fit; return this; }
 
     /// <summary>Text shown in a bubble below this element after the pointer rests on it for <c>UiApp.TooltipDelay</c>.</summary>
     public Element<TMsg> Tooltip(string text) { D.Tooltip = text; return this; }

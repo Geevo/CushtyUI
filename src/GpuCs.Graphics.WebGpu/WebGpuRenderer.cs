@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Scene;
 using GpuCs.Text;
@@ -50,6 +51,10 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     private int _colorAtlasSize;
     private int _colorAtlasVersion = -1;
     private AtlasPage? _colorAtlasSource;
+    private TextureHandle _imageAtlasH;
+    private TextureViewHandle _imageAtlasViewH;
+    private int _imageAtlasVersion = -1;
+    private AtlasPage? _imageAtlasSource;
 
     // Raw handles we hold our own reference on; released explicitly in Dispose.
     private SurfaceHandle _surfaceH;
@@ -206,6 +211,7 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         _globalsH = WebGPU_FFI.DeviceCreateBuffer(_deviceH, &globals);
         CreateAtlas(1);
         CreateColorAtlas(1);
+        CreateImageAtlas(1);
         EnsureQuadCapacity(256);
     }
 
@@ -223,6 +229,9 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         _colorAtlasSize = 0;
         _colorAtlasVersion = -1;
         _colorAtlasSource = null;
+        ReleaseImageAtlas();
+        _imageAtlasVersion = -1;
+        _imageAtlasSource = null;
         ReleaseTiming();
         if ((nuint)_globalsH != 0) { WebGPU_FFI.BufferDestroy(_globalsH); _globalsH.Release(); _globalsH = default; }
         if ((nuint)_pipelineH != 0) { _pipelineH.Release(); _pipelineH = default; }
@@ -537,6 +546,48 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         _colorAtlasSize = size;
     }
 
+    private void CreateImageAtlas(int size)
+    {
+        ReleaseImageAtlas();
+        var desc = new TextureDescriptorFFI
+        {
+            Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
+            Dimension = TextureDimension.D2,
+            Size = new Extent3D { Width = (uint)size, Height = (uint)size, DepthOrArrayLayers = 1 },
+            Format = TextureFormat.RGBA8Unorm,
+            MipLevelCount = 1,
+            SampleCount = 1,
+        };
+        _imageAtlasH = WebGPU_FFI.DeviceCreateTexture(_deviceH, &desc);
+        _imageAtlasViewH = WebGPU_FFI.TextureCreateView(_imageAtlasH, null);
+    }
+
+    private void ReleaseImageAtlas()
+    {
+        if ((nuint)_imageAtlasViewH != 0) { WebGPU_FFI.TextureViewRelease(_imageAtlasViewH); _imageAtlasViewH = default; }
+        if ((nuint)_imageAtlasH != 0) { WebGPU_FFI.TextureDestroy(_imageAtlasH); _imageAtlasH.Release(); _imageAtlasH = default; }
+    }
+
+    /// <summary>Mirrors the image atlas page like the glyph pages: recreate and upload the used rows after growth or a clear, else the dirty rect.</summary>
+    private void SyncImages(ImageCache? images)
+    {
+        AtlasPage? page = images?.Page;
+        if (page == null) return;
+        if (!ReferenceEquals(page, _imageAtlasSource) || page.Version != _imageAtlasVersion)
+        {
+            if (page.UsedHeight == 0 && _imageAtlasSource == null) return; // nothing drawn yet: keep the 1×1 texture
+            _imageAtlasSource = page;
+            _imageAtlasVersion = page.Version;
+            CreateImageAtlas(page.Size);
+            RebuildBindGroup();
+            page.TryTakeDirty(out _, out _, out _, out _);
+            UploadPage(_imageAtlasH, page, 0, 0, page.Size, page.UsedHeight);
+            return;
+        }
+        if (page.TryTakeDirty(out int x, out int y, out int w, out int h))
+            UploadPage(_imageAtlasH, page, x, y, w, h);
+    }
+
     private void ReleaseColorAtlas()
     {
         if ((nuint)_colorAtlasViewH != 0) { WebGPU_FFI.TextureViewRelease(_colorAtlasViewH); _colorAtlasViewH = default; }
@@ -618,12 +669,13 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     /// Sizes the quad buffer and uploads the whole glyph atlas ahead of the first frame, so a renderer
     /// created to replace a lost one doesn't grow (and allocate) inside measured frames.
     /// </summary>
-    public void Prepare(int quadCapacity, GlyphCache? glyphs)
+    public void Prepare(int quadCapacity, GlyphCache? glyphs, ImageCache? images = null)
     {
         int before = QuadBufferGrowths;
         EnsureQuadCapacity(quadCapacity);
         QuadBufferGrowths = before;
         SyncAtlas(glyphs);
+        SyncImages(images);
     }
 
     /// <summary>Times the GPU quad buffer was replaced by a larger one (not counting the first).</summary>
@@ -648,12 +700,13 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     {
         if ((nuint)_quadH == 0) return;
         if ((nuint)_bindGroupH != 0) { _bindGroupH.Release(); _bindGroupH = default; }
-        BindGroupEntryFFI* entries = stackalloc BindGroupEntryFFI[4];
+        BindGroupEntryFFI* entries = stackalloc BindGroupEntryFFI[5];
         entries[0] = new BindGroupEntryFFI { Binding = 0, Buffer = _globalsH, Size = (ulong)sizeof(Globals) };
         entries[1] = new BindGroupEntryFFI { Binding = 1, Buffer = _quadH, Size = _quadCapacity * QuadPrimitive.SizeInBytes };
         entries[2] = new BindGroupEntryFFI { Binding = 2, TextureView = _atlasViewH };
         entries[3] = new BindGroupEntryFFI { Binding = 3, TextureView = _colorAtlasViewH };
-        var desc = new BindGroupDescriptorFFI { Layout = _bindGroupLayoutH, EntryCount = 4, Entries = entries };
+        entries[4] = new BindGroupEntryFFI { Binding = 4, TextureView = _imageAtlasViewH };
+        var desc = new BindGroupDescriptorFFI { Layout = _bindGroupLayoutH, EntryCount = 5, Entries = entries };
         _bindGroupH = WebGPU_FFI.DeviceCreateBindGroup(_deviceH, &desc);
     }
 
@@ -850,12 +903,13 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     }
 
     /// <summary>Encodes the scene into the acquired drawable, submits and presents. Allocation-free.</summary>
-    public void EndFrame(global::GpuCs.Scene.Scene scene, ColorF clear, float scale, GlyphCache? glyphs = null)
+    public void EndFrame(global::GpuCs.Scene.Scene scene, ColorF clear, float scale, GlyphCache? glyphs = null, ImageCache? images = null)
     {
         if ((nuint)_frameTexture == 0) return;
         ReadOnlySpan<QuadPrimitive> quads = scene.Quads;
         EnsureQuadCapacity(quads.Length);
         SyncAtlas(glyphs);
+        SyncImages(images);
         int slot = -1;
         if ((nuint)_querySetH != 0)
         {

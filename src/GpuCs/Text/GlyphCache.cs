@@ -125,6 +125,18 @@ public sealed class AtlasPage
         ResetDirty();
     }
 
+    /// <summary>Copies tightly packed rows (<paramref name="width"/> × <see cref="BytesPerPixel"/> bytes each) to (x, y).</summary>
+    internal void Blit(ReadOnlySpan<byte> pixels, int width, int height, int x, int y)
+    {
+        int rowBytes = width * BytesPerPixel;
+        for (int row = 0; row < height; row++)
+            pixels.Slice(row * rowBytes, rowBytes).CopyTo(Pixels.AsSpan(((y + row) * Size + x) * BytesPerPixel, rowBytes));
+        _dirtyX0 = Math.Min(_dirtyX0, x);
+        _dirtyY0 = Math.Min(_dirtyY0, y);
+        _dirtyX1 = Math.Max(_dirtyX1, x + width);
+        _dirtyY1 = Math.Max(_dirtyY1, y + height);
+    }
+
     internal void Blit(in GlyphImage image, int x, int y)
     {
         int bpp = BytesPerPixel;

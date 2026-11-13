@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using GpuCs.Compositing;
+using GpuCs.Imaging;
 using GpuCs.Text;
 
 namespace GpuCs.UI;
@@ -27,7 +28,7 @@ public sealed partial class ElementTree<TMsg>
     public bool TryGetClick(int visualId, out TMsg message)
     {
         int n = NodeOf(visualId);
-        if (n >= 0 && _nodes[n].Alive && _nodes[n].HasClick)
+        if (n >= 0 && _nodes[n].Alive && _nodes[n].HasClick && !_nodes[n].Disabled)
         {
             message = _clicks[n];
             return true;
@@ -42,7 +43,7 @@ public sealed partial class ElementTree<TMsg>
         int n = NodeOf(visualId);
         changed = false;
         message = default;
-        if (n < 0 || !_nodes[n].Alive || _sliders[n] is not { } state) return false;
+        if (n < 0 || !_nodes[n].Alive || _nodes[n].Disabled || _sliders[n] is not { } state) return false;
         changed = state.Set(value);
         message = _clicks[n];
         return true;
@@ -52,14 +53,14 @@ public sealed partial class ElementTree<TMsg>
     public TextEditor? EditorOf(int visualId)
     {
         int n = NodeOf(visualId);
-        return n >= 0 && _nodes[n].Alive ? _editors[n] : null;
+        return n >= 0 && _nodes[n].Alive && !_nodes[n].Disabled ? _editors[n] : null;
     }
 
     /// <summary>The semantic tree as indented text (see <see cref="Semantics.Dump"/>).</summary>
     public string DumpSemantics() => Semantics.Dump(GetSemantics());
 
     private static bool IsLeaf(Role role) => role is Role.Text or Role.Button or Role.MenuItem or Role.Checkbox
-        or Role.Switch or Role.Slider or Role.TextField or Role.Tooltip;
+        or Role.Switch or Role.Slider or Role.TextField or Role.Tooltip or Role.Image;
 
     private Role EffectiveRole(int n, bool inMenu)
     {
@@ -72,6 +73,7 @@ public sealed partial class ElementTree<TMsg>
         if (node.Virtual) return Role.List;
         if (node.Layout.Scroll != ScrollMode.None) return Role.ScrollView;
         if (node.HasClick) return inMenu ? Role.MenuItem : Role.Button;
+        if (_images[n] != null) return Role.Image;
         if (node.HasText) return Role.Text;
         return Role.Group;
     }
@@ -125,6 +127,12 @@ public sealed partial class ElementTree<TMsg>
         if (_hovered == n) state |= SemanticState.Hovered;
         if (_pressed == n) state |= SemanticState.Pressed;
         if (node.ShowsPlaceholder) state |= SemanticState.Placeholder;
+        if (node.Disabled) state |= SemanticState.Disabled;
+        if (_images[n] is { } image)
+        {
+            if (image.State == ImageState.Loading) state |= SemanticState.Busy;
+            else if (image.State == ImageState.Failed) state |= SemanticState.Invalid;
+        }
 
         string? value = null;
         float min = 0, max = 0, step = 0;

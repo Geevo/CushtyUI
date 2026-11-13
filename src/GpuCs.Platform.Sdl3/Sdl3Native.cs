@@ -41,6 +41,19 @@ internal unsafe struct SdlTextInputEvent
     public byte* Text;
 }
 
+/// <summary>SDL_Surface (SDL 3.4): only the fields read here.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct SdlSurface
+{
+    public uint Flags;
+    public uint Format;
+    public int W, H;
+    public int Pitch;
+    public byte* Pixels;
+    public int RefCount;
+    public void* Reserved;
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct SdlRect
 {
@@ -169,11 +182,18 @@ internal static unsafe partial class Sdl
 
     private static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
     {
-        if (name != Lib) return 0;
-        string[] candidates =
-            OperatingSystem.IsWindows() ? ["SDL3.dll"] :
-            OperatingSystem.IsMacOS() ? ["libSDL3.dylib", "libSDL3.0.dylib"] :
-            ["libSDL3.so.0", "libSDL3.so"];
+        string[] candidates;
+        if (name == Lib)
+            candidates =
+                OperatingSystem.IsWindows() ? ["SDL3.dll"] :
+                OperatingSystem.IsMacOS() ? ["libSDL3.dylib", "libSDL3.0.dylib"] :
+                ["libSDL3.so.0", "libSDL3.so"];
+        else if (name == SdlImage.Lib)
+            candidates =
+                OperatingSystem.IsWindows() ? ["SDL3_image.dll"] :
+                OperatingSystem.IsMacOS() ? ["libSDL3_image.dylib", "libSDL3_image.0.dylib"] :
+                ["libSDL3_image.so.0", "libSDL3_image.so"];
+        else return 0;
         foreach (string candidate in candidates)
         {
             // Prefer a copy shipped next to the executable, then the system loader path.
@@ -225,6 +245,9 @@ internal static unsafe partial class Sdl
     [LibraryImport(Lib)] public static partial byte SDL_SetClipboardText(byte* text);
     [LibraryImport(Lib)] public static partial byte* SDL_GetClipboardText();
     [LibraryImport(Lib)] public static partial void SDL_free(void* memory);
+    [LibraryImport(Lib)] public static partial nint SDL_IOFromConstMem(void* mem, nuint size);
+    [LibraryImport(Lib)] public static partial SdlSurface* SDL_ConvertSurface(SdlSurface* surface, uint format);
+    [LibraryImport(Lib)] public static partial void SDL_DestroySurface(SdlSurface* surface);
 
     public static string GetError() => Marshal.PtrToStringUTF8((nint)SDL_GetError()) ?? "unknown SDL error";
 }
