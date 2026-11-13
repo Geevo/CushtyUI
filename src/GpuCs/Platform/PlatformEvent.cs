@@ -58,6 +58,8 @@ public enum PlatformEventKind : byte
     DropText,
     /// <summary>The drag from another app ended: dropped (after its DropFile/DropText events) or left the window.</summary>
     DropComplete,
+    /// <summary>The window is now on another display (or, on Wayland, on its first one once shown).</summary>
+    DisplayChanged,
 }
 
 [Flags]

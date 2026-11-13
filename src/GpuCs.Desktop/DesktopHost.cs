@@ -36,7 +36,13 @@ public static class DesktopHost
         (int pw, int ph) = window.PixelSize;
         Console.WriteLine($"[gpu-cs] SDL {v / 1000000}.{v / 1000 % 1000}.{v % 1000} ({window.VideoDriver}, {main.Surface.Kind}) | {render.RendererDescription}");
         Console.WriteLine($"[gpu-cs] images: {GpuCs.Imaging.ImageSource.Decoder.Name}");
-        Console.WriteLine($"[gpu-cs] display {window.RefreshRate:F2} Hz, scale {window.Scale:F2}, drawable {pw}x{ph} px");
+        // On Wayland a window is on no display until the compositor shows it, and SDL answers with the primary
+        // one until then: the display is reported once the window is on it (a DisplayChanged event, or shortly
+        // after the first frame if it landed on the primary display and SDL had nothing to change).
+        bool displayPending = window.VideoDriver == "wayland";
+        Console.WriteLine(displayPending
+            ? $"[gpu-cs] scale {window.Scale:F2}, drawable {pw}x{ph} px"
+            : $"[gpu-cs] display {window.DisplayName}, {window.RefreshRate:F2} Hz, scale {window.Scale:F2}, drawable {pw}x{ph} px");
 
         // Accessibility connects in the background; requests are answered on this thread between batches.
         using AtSpiBridge? a11y = app.SemanticTree != null
@@ -55,7 +61,14 @@ public static class DesktopHost
                 mainBase = GC.GetAllocatedBytesForCurrentThread();
                 processBase = GC.GetTotalAllocatedBytes(precise: true);
             }
-            bool got = Sdl3Window.WaitAny(out PlatformEvent ev, windows.TimeoutMs());
+            int timeout = windows.TimeoutMs();
+            if (displayPending)
+            {
+                double shown = render.FirstPresentTime;
+                if (!double.IsNaN(shown) && ui.Now - shown >= DisplaySettleSeconds) PrintDisplay(window, ref displayPending);
+                else timeout = timeout < 0 ? DisplayPollMs : Math.Min(timeout, DisplayPollMs);
+            }
+            bool got = Sdl3Window.WaitAny(out PlatformEvent ev, timeout);
             if (GpuCs.Diagnostics.ResizeTrace.Enabled && got && ev.Kind == PlatformEventKind.Resized) GpuCs.Diagnostics.ResizeTrace.Log("main", "woke with a resize");
             // Handle the whole batch of pending events (of every window) before publishing once.
             while (got)
@@ -65,6 +78,7 @@ public static class DesktopHost
                 {
                     w.HadEvents = true;
                     if (ev.Kind == PlatformEventKind.PresentationChanged) w.Render.AcknowledgePresentationChanged();
+                    else if (ev.Kind == PlatformEventKind.DisplayChanged && w == main) PrintDisplay(window, ref displayPending);
                     else if (ev.Kind is PlatformEventKind.Activated or PlatformEventKind.Deactivated)
                     {
                         w.Handle.IsActive = ev.Kind == PlatformEventKind.Activated;
@@ -110,11 +124,21 @@ public static class DesktopHost
         return windows.RenderError == null ? 0 : 1;
     }
 
+    private const double DisplaySettleSeconds = 0.05;
+    private const int DisplayPollMs = 20;
+
+    private static void PrintDisplay(Sdl3Window window, ref bool pending)
+    {
+        pending = false;
+        Console.WriteLine($"[gpu-cs] display {window.DisplayName}, {window.RefreshRate:F2} Hz");
+    }
+
     internal static void Handle(DesktopApp app, UiContext ui, in PlatformEvent ev)
     {
         switch (ev.Kind)
         {
             case PlatformEventKind.None:
+            case PlatformEventKind.DisplayChanged:
             case PlatformEventKind.Wake:
             case PlatformEventKind.Activated:
             case PlatformEventKind.Deactivated:

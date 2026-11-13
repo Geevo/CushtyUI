@@ -159,7 +159,10 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         }
     }
 
-    /// <summary>Refresh rate of the display the window is on, or 0 if unknown.</summary>
+    /// <summary>Name of the display the window is on (on Wayland, the primary one until the window is shown on one).</summary>
+    public string DisplayName => Marshal.PtrToStringUTF8((nint)Sdl.SDL_GetDisplayName(Sdl.SDL_GetDisplayForWindow(_window))) ?? "?";
+
+    /// <summary>Refresh rate of the display the window is on, or 0 if unknown (on Wayland, the primary display's until the window is shown on one).</summary>
     public float RefreshRate
     {
         get
@@ -414,6 +417,9 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
                 ev.Scale = scale;
                 break;
             }
+            case SdlEventType.WindowDisplayChanged:
+                ev.Kind = PlatformEventKind.DisplayChanged;
+                break;
             case SdlEventType.WindowFocusGained:
                 ev.Kind = PlatformEventKind.Activated;
                 break;

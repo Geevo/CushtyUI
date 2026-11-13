@@ -266,6 +266,7 @@ internal static unsafe partial class Sdl
     [LibraryImport(Lib)] public static partial byte SDL_SetBooleanProperty(uint props, byte* name, byte value);
     [LibraryImport(Lib)] public static partial uint SDL_GetDisplayForWindow(nint window);
     [LibraryImport(Lib)] public static partial SdlDisplayMode* SDL_GetCurrentDisplayMode(uint displayId);
+    [LibraryImport(Lib)] public static partial byte* SDL_GetDisplayName(uint displayId);
     [LibraryImport(Lib)] public static partial ushort SDL_GetModState();
 
     [LibraryImport(Lib)] public static partial uint SDL_GetWindowProperties(nint window);
