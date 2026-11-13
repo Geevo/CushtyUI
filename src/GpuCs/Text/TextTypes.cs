@@ -15,16 +15,45 @@ public readonly record struct FontMetrics(float Ascent, float Descent, float Lin
     public float LineHeight => Ascent + Descent + LineGap;
 }
 
-/// <summary>One shaped glyph of a single line. <see cref="X"/> is the pen position plus offset, in logical px.</summary>
+/// <summary>
+/// One shaped glyph of a paragraph, in logical (reading) order. <see cref="X"/> is the logical pen
+/// position plus <see cref="OffsetX"/>, in logical px.
+/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct ShapedGlyph
 {
+    /// <summary>
+    /// Glyph index in the low 16 bits. The high 16 bits are 0 for the run's font, or the
+    /// <see cref="FontId"/> + 1 of a fallback font (see <see cref="GlyphIds"/>).
+    /// </summary>
     public uint Glyph;
     public float X;
     public float Y;
     public float Advance;
     /// <summary>UTF-16 index of the first character this glyph came from.</summary>
     public int Cluster;
+    /// <summary>Horizontal offset from the pen (marks), already included in <see cref="X"/>.</summary>
+    public float OffsetX;
+    /// <summary>Bidi embedding level: even = left-to-right, odd = right-to-left.</summary>
+    public byte Level;
+}
+
+/// <summary>Packing of a fallback font into a glyph id (OpenType glyph ids are 16-bit).</summary>
+public static class GlyphIds
+{
+    public static uint Pack(uint glyph, FontId font, FontId runFont) =>
+        font == runFont ? glyph & 0xFFFF : (glyph & 0xFFFF) | (uint)(font.Value + 1) << 16;
+
+    /// <summary>The font a packed glyph is drawn with: its fallback font, else the run's font.</summary>
+    public static FontId Font(uint packed, FontId runFont) => packed >> 16 is var f and not 0 ? new FontId((int)f - 1) : runFont;
+
+    public static uint Glyph(uint packed) => packed & 0xFFFF;
+}
+
+/// <summary>Line-break opportunity after a UTF-16 code unit (UAX #14 classes, as libunibreak reports them).</summary>
+public static class LineBreak
+{
+    public const byte Must = 0, Allow = 1, No = 2, InsideChar = 3;
 }
 
 /// <summary>
@@ -40,6 +69,21 @@ public interface ITextShaper
     /// the glyph count. Pen positions start at 0.
     /// </summary>
     int Shape(ReadOnlySpan<char> text, FontId font, float size, ref ShapedGlyph[] glyphs);
+
+    /// <summary>
+    /// Whether the paragraph last passed to <see cref="Shape"/> runs right to left (its first strong
+    /// character is right-to-left).
+    /// </summary>
+    bool LastParagraphRtl => false;
+
+    /// <summary>
+    /// Fills <paramref name="breaks"/> (one entry per UTF-16 unit of <paramref name="text"/>) with the
+    /// <see cref="LineBreak"/> class of the position after it. The default allows breaks after spaces only.
+    /// </summary>
+    void LineBreaks(ReadOnlySpan<char> text, Span<byte> breaks)
+    {
+        for (int i = 0; i < text.Length; i++) breaks[i] = text[i] == ' ' ? LineBreak.Allow : LineBreak.No;
+    }
 }
 
 /// <summary>An 8-bit coverage bitmap produced by a rasterizer, valid until its next call.</summary>

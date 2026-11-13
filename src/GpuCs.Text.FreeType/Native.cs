@@ -124,6 +124,72 @@ internal static unsafe partial class HB
     [LibraryImport(Lib)] public static partial void hb_shape(nint font, nint buffer, nint features, uint numFeatures);
     [LibraryImport(Lib)] public static partial hb_glyph_info_t* hb_buffer_get_glyph_infos(nint buffer, uint* length);
     [LibraryImport(Lib)] public static partial hb_glyph_position_t* hb_buffer_get_glyph_positions(nint buffer, uint* length);
+    [LibraryImport(Lib)] public static partial void hb_buffer_set_direction(nint buffer, int direction);
+    [LibraryImport(Lib)] public static partial void hb_buffer_set_script(nint buffer, uint script);
+    [LibraryImport(Lib)] public static partial int hb_font_get_nominal_glyph(nint font, uint unicode, uint* glyph);
+    [LibraryImport(Lib)] public static partial nint hb_unicode_funcs_get_default();
+    [LibraryImport(Lib)] public static partial int hb_unicode_general_category(nint ufuncs, uint unicode);
+    [LibraryImport(Lib)] public static partial uint hb_unicode_script(nint ufuncs, uint unicode);
+    [LibraryImport(Lib)] public static partial nint hb_blob_create_from_file(byte* fileName);
+    [LibraryImport(Lib)] public static partial byte* hb_blob_get_data(nint blob, uint* length);
+
+    public const int DirectionLtr = 4, DirectionRtl = 5;
+    public const int CategoryEnclosingMark = 11, CategoryNonSpacingMark = 12, CategorySpacingMark = 10, CategoryFormat = 1;
+    public static readonly uint ScriptCommon = Tag('Z', 'y', 'y', 'y'), ScriptInherited = Tag('Z', 'i', 'n', 'h'), ScriptUnknown = Tag('Z', 'z', 'z', 'z');
+    private static uint Tag(char a, char b, char c, char d) => (uint)a << 24 | (uint)b << 16 | (uint)c << 8 | d;
+}
+
+/// <summary>FriBiDi: the Unicode bidirectional algorithm (UAX #9).</summary>
+internal static unsafe partial class FriBidi
+{
+    private const string Lib = "fribidi";
+    public const uint ParOn = 0x40, ParLtr = 0x110, ParRtl = 0x111;
+
+    static FriBidi() => NativeResolver.Ensure();
+
+    [LibraryImport(Lib, EntryPoint = "fribidi_get_bidi_types")] public static partial void GetBidiTypes(uint* text, int length, uint* types);
+    [LibraryImport(Lib, EntryPoint = "fribidi_get_bracket_types")] public static partial void GetBracketTypes(uint* text, int length, uint* types, uint* brackets);
+    /// <summary>Returns the highest level + 1, or 0 on failure.</summary>
+    [LibraryImport(Lib, EntryPoint = "fribidi_get_par_embedding_levels_ex")] public static partial sbyte GetParEmbeddingLevels(uint* types, uint* brackets, int length, uint* baseDirection, sbyte* levels);
+}
+
+/// <summary>libunibreak: Unicode line breaking (UAX #14).</summary>
+internal static unsafe partial class UniBreak
+{
+    private const string Lib = "unibreak";
+    public const byte MustBreak = 0, AllowBreak = 1, NoBreak = 2, InsideAChar = 3;
+
+    static UniBreak() => NativeResolver.Ensure();
+
+    [LibraryImport(Lib, EntryPoint = "init_linebreak")] public static partial void InitLineBreak();
+    [LibraryImport(Lib, EntryPoint = "set_linebreaks_utf16")] public static partial void SetLineBreaksUtf16(char* text, nuint length, byte* language, byte* breaks);
+}
+
+/// <summary>Fontconfig, for finding a fallback font that covers a character (Linux).</summary>
+internal static unsafe partial class Fc
+{
+    private const string Lib = "fontconfig";
+    public const int MatchPattern = 0, ResultMatch = 0;
+
+    static Fc() => NativeResolver.Ensure();
+
+    [LibraryImport(Lib)] public static partial int FcInit();
+    [LibraryImport(Lib)] public static partial nint FcPatternCreate();
+    [LibraryImport(Lib)] public static partial void FcPatternDestroy(nint pattern);
+    [LibraryImport(Lib)] public static partial int FcPatternAddString(nint pattern, byte* obj, byte* value);
+    [LibraryImport(Lib)] public static partial int FcPatternAddInteger(nint pattern, byte* obj, int value);
+    [LibraryImport(Lib)] public static partial int FcPatternAddBool(nint pattern, byte* obj, int value);
+    [LibraryImport(Lib)] public static partial int FcPatternAddCharSet(nint pattern, byte* obj, nint charset);
+    [LibraryImport(Lib)] public static partial int FcPatternGetString(nint pattern, byte* obj, int n, byte** value);
+    [LibraryImport(Lib)] public static partial int FcPatternGetInteger(nint pattern, byte* obj, int n, int* value);
+    [LibraryImport(Lib)] public static partial int FcPatternGetCharSet(nint pattern, byte* obj, int n, nint* charset);
+    [LibraryImport(Lib)] public static partial nint FcCharSetCreate();
+    [LibraryImport(Lib)] public static partial void FcCharSetDestroy(nint charset);
+    [LibraryImport(Lib)] public static partial int FcCharSetAddChar(nint charset, uint ucs4);
+    [LibraryImport(Lib)] public static partial int FcCharSetHasChar(nint charset, uint ucs4);
+    [LibraryImport(Lib)] public static partial int FcConfigSubstitute(nint config, nint pattern, int kind);
+    [LibraryImport(Lib)] public static partial void FcDefaultSubstitute(nint pattern);
+    [LibraryImport(Lib)] public static partial nint FcFontMatch(nint config, nint pattern, int* result);
 }
 
 internal static class NativeResolver
@@ -133,6 +199,18 @@ internal static class NativeResolver
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void Ensure() { }
+
+    private static readonly Dictionary<string, bool> s_available = new();
+
+    /// <summary>Whether an optional native library (fribidi, unibreak, fontconfig) can be loaded.</summary>
+    public static bool Has(string name)
+    {
+        lock (s_available)
+        {
+            if (!s_available.TryGetValue(name, out bool ok)) s_available[name] = ok = Resolve(name, typeof(NativeResolver).Assembly, null) != 0;
+            return ok;
+        }
+    }
 
     public static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
     {
@@ -144,6 +222,15 @@ internal static class NativeResolver
             "harfbuzz" => OperatingSystem.IsWindows() ? ["harfbuzz.dll"]
                 : OperatingSystem.IsMacOS() ? ["libharfbuzz.0.dylib", "libharfbuzz.dylib"]
                 : ["libharfbuzz.so.0", "libharfbuzz.so"],
+            "fribidi" => OperatingSystem.IsWindows() ? ["fribidi-0.dll", "fribidi.dll"]
+                : OperatingSystem.IsMacOS() ? ["libfribidi.0.dylib", "libfribidi.dylib"]
+                : ["libfribidi.so.0", "libfribidi.so"],
+            "unibreak" => OperatingSystem.IsWindows() ? ["unibreak.dll", "libunibreak-6.dll"]
+                : OperatingSystem.IsMacOS() ? ["libunibreak.6.dylib", "libunibreak.dylib"]
+                : ["libunibreak.so.6", "libunibreak.so.5", "libunibreak.so"],
+            "fontconfig" => OperatingSystem.IsWindows() ? ["fontconfig-1.dll", "fontconfig.dll"]
+                : OperatingSystem.IsMacOS() ? ["libfontconfig.1.dylib", "libfontconfig.dylib"]
+                : ["libfontconfig.so.1", "libfontconfig.so"],
             _ => [],
         };
         foreach (string candidate in candidates)

@@ -21,10 +21,22 @@ public sealed class PresentationSnapshot
     private readonly Lock _lock = new();
 
     private long _frame;
+    private long _paceTick;
     private int _wakeRequested;
 
     /// <summary>Frames presented so far (incremented when a snapshot is published).</summary>
     public long Frame => Volatile.Read(ref _frame);
+
+    /// <summary>
+    /// Advances on every present and whenever the render thread answers a wake request while idle (it
+    /// had nothing to present). Paced work (one drag flush per frame) waits for this, not for
+    /// <see cref="Frame"/>: a flush that changed nothing on screen produces no present, and waiting for
+    /// one kept the next flush back forever while the two threads woke each other in a tight loop.
+    /// </summary>
+    public long PaceTick => Volatile.Read(ref _paceTick);
+
+    /// <summary>Render thread: it is idle with nothing to present; paced app work may go ahead.</summary>
+    public void MarkCaughtUp() => Interlocked.Increment(ref _paceTick);
 
     /// <summary>
     /// App thread: asks the render thread to signal the app (PresentationChanged) after its next
@@ -69,6 +81,7 @@ public sealed class PresentationSnapshot
             _scrollFrontCount = _scrollBackCount;
         }
         Volatile.Write(ref _frame, _frame + 1);
+        Interlocked.Increment(ref _paceTick);
     }
 
     /// <summary>Presented scroll offset of scroll container <paramref name="id"/>; false if it has not been presented.</summary>

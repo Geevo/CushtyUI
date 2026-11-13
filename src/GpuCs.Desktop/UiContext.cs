@@ -116,6 +116,13 @@ public sealed class UiContext : ICompositorSink
     public long PresentedFrame => _snapshot.Frame;
 
     /// <summary>
+    /// Advances on every present and when the render thread is idle with nothing to present. Pace
+    /// once-per-frame work on this: waiting for <see cref="PresentedFrame"/> after work that changed
+    /// nothing on screen waits forever.
+    /// </summary>
+    public long PaceTick => _snapshot.PaceTick;
+
+    /// <summary>
     /// Delivers a PresentationChanged event after the render thread's next present (or at once if it is
     /// idle). For work paced to one per frame: do it now if a frame was presented since the last time,
     /// otherwise call this and do it on the wake-up.

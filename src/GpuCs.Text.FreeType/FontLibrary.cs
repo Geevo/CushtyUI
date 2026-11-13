@@ -3,34 +3,76 @@ using System.Runtime.InteropServices;
 namespace GpuCs.Text.FreeType;
 
 /// <summary>
-/// The set of fonts an app can use, loaded once into native memory and shared read-only by the
-/// application-thread shaper and the render-thread rasterizer (each keeps its own FreeType/HarfBuzz
-/// objects, so neither needs locks). Register fonts before the host starts.
+/// The set of fonts an app can use, memory-mapped once and shared read-only by the application-thread
+/// shaper and the render-thread rasterizer (each keeps its own FreeType/HarfBuzz objects, so neither
+/// needs locks). Fonts are only ever appended: the shaper may add a fallback font while the render
+/// thread draws, and a glyph never reaches the render thread before the font it names is published.
 /// </summary>
 public sealed unsafe class FontLibrary : IDisposable
 {
-    internal readonly record struct FontData(nint Data, int Length, string Path);
+    internal readonly record struct FontData(nint Blob, nint Data, int Length, int FaceIndex, string Path, bool Fallback);
 
-    private readonly List<FontData> _fonts = new();
+    private FontData[] _fonts = new FontData[8];
+    private int _count;
+    private readonly object _gate = new();
 
-    internal int Count => _fonts.Count;
-    internal FontData this[int index] => _fonts[index];
+    internal int Count => Volatile.Read(ref _count);
+    internal FontData this[int index] => Volatile.Read(ref _fonts)[index];
 
     /// <summary>Font file paths in registration order (index = <see cref="FontId"/>).</summary>
-    public IEnumerable<string> Paths => _fonts.Select(f => f.Path);
-
-    public FontId Add(string path)
+    public IEnumerable<string> Paths
     {
-        byte[] bytes = File.ReadAllBytes(path);
-        nint data = (nint)NativeMemory.Alloc((nuint)bytes.Length);
-        bytes.CopyTo(new Span<byte>((void*)data, bytes.Length));
-        _fonts.Add(new FontData(data, bytes.Length, path));
-        return new FontId(_fonts.Count - 1);
+        get
+        {
+            var paths = new List<string>(Count);
+            for (int i = 0; i < Count; i++) paths.Add(this[i].Path);
+            return paths;
+        }
+    }
+
+    /// <summary>Registers a font an app names directly (regular, bold, ...).</summary>
+    public FontId Add(string path, int faceIndex = 0) =>
+        AddCore(path, faceIndex, fallback: false) is int id and >= 0 ? new FontId(id) : throw new FileNotFoundException("Font not found or empty.", path);
+
+    /// <summary>Registers a font used only for characters the requested font lacks. Returns false if it can't be read.</summary>
+    public bool AddFallback(string path, int faceIndex = 0) => AddCore(path, faceIndex, fallback: true) >= 0;
+
+    private int AddCore(string path, int faceIndex, bool fallback)
+    {
+        lock (_gate)
+        {
+            for (int i = 0; i < _count; i++)
+                if (_fonts[i].Path == path && _fonts[i].FaceIndex == faceIndex) return i;
+            HB.EnsureResolver();
+            int n = System.Text.Encoding.UTF8.GetByteCount(path);
+            byte* name = stackalloc byte[n + 1];
+            System.Text.Encoding.UTF8.GetBytes(path, new Span<byte>(name, n));
+            name[n] = 0;
+            nint blob = HB.hb_blob_create_from_file(name); // memory-mapped where the platform allows
+            uint length;
+            byte* data = HB.hb_blob_get_data(blob, &length);
+            if (data == null || length == 0)
+            {
+                HB.hb_blob_destroy(blob);
+                return -1;
+            }
+            if (_count == _fonts.Length)
+            {
+                var grown = new FontData[_fonts.Length * 2];
+                _fonts.CopyTo(grown, 0);
+                Volatile.Write(ref _fonts, grown);
+            }
+            _fonts[_count] = new FontData(blob, (nint)data, (int)length, faceIndex, path, fallback);
+            Volatile.Write(ref _count, _count + 1);
+            return _count - 1;
+        }
     }
 
     /// <summary>
     /// Registers a regular (id 0) and bold (id 1) UI sans-serif from well-known system locations.
     /// <c>GPUCS_FONT</c> / <c>GPUCS_FONT_BOLD</c> override them. Returns null if none is found.
+    /// Characters these fonts lack are drawn with fallback fonts found on demand (fontconfig on Linux,
+    /// a list of well-known fonts elsewhere); <c>GPUCS_FONT_FALLBACK=0</c> turns that off.
     /// </summary>
     public static FontLibrary? CreateDefault()
     {
@@ -40,7 +82,76 @@ public sealed unsafe class FontLibrary : IDisposable
         var library = new FontLibrary();
         library.Add(regular);
         library.Add(bold);
+        library.DiscoverFallbacks = Environment.GetEnvironmentVariable("GPUCS_FONT_FALLBACK") != "0";
         return library;
+    }
+
+    /// <summary>Whether <see cref="TryDiscover"/> may look for system fonts. Off for libraries built by hand.</summary>
+    public bool DiscoverFallbacks { get; set; }
+
+    private readonly Dictionary<uint, bool> _discovered = new();
+    private bool _candidatesAdded;
+
+    /// <summary>
+    /// Looks for a system font covering <paramref name="codepoint"/> and registers it as a fallback.
+    /// Returns true if a font was added (the caller then re-checks the fallbacks). Each codepoint is
+    /// looked up once.
+    /// </summary>
+    public bool TryDiscover(uint codepoint)
+    {
+        if (!DiscoverFallbacks) return false;
+        lock (_gate)
+        {
+            if (_discovered.ContainsKey(codepoint)) return false;
+            int before = _count;
+            if (NativeResolver.Has("fontconfig")) FontConfigLookup(codepoint);
+            else if (!_candidatesAdded)
+            {
+                _candidatesAdded = true;
+                foreach (string path in FallbackCandidates) if (File.Exists(path)) AddCore(path, 0, fallback: true);
+            }
+            _discovered[codepoint] = _count > before;
+            return _count > before;
+        }
+    }
+
+    private static bool s_fcInit;
+
+    private void FontConfigLookup(uint codepoint)
+    {
+        if (!s_fcInit) { Fc.FcInit(); s_fcInit = true; }
+        nint pattern = Fc.FcPatternCreate();
+        nint charset = Fc.FcCharSetCreate();
+        try
+        {
+            fixed (byte* family = "family\0"u8, sans = "sans-serif\0"u8, cs = "charset\0"u8, file = "file\0"u8, index = "index\0"u8)
+            {
+                Fc.FcPatternAddString(pattern, family, sans);
+                Fc.FcCharSetAddChar(charset, codepoint);
+                Fc.FcPatternAddCharSet(pattern, cs, charset);
+                Fc.FcConfigSubstitute(0, pattern, Fc.MatchPattern);
+                Fc.FcDefaultSubstitute(pattern);
+                int result;
+                nint match = Fc.FcFontMatch(0, pattern, &result);
+                if (match == 0) return;
+                try
+                {
+                    nint has;
+                    byte* path;
+                    int faceIndex = 0;
+                    if (Fc.FcPatternGetCharSet(match, cs, 0, &has) != Fc.ResultMatch || Fc.FcCharSetHasChar(has, codepoint) == 0) return;
+                    if (Fc.FcPatternGetString(match, file, 0, &path) != Fc.ResultMatch) return;
+                    Fc.FcPatternGetInteger(match, index, 0, &faceIndex);
+                    AddCore(new string((sbyte*)path), faceIndex & 0xFFFF, fallback: true);
+                }
+                finally { Fc.FcPatternDestroy(match); }
+            }
+        }
+        finally
+        {
+            Fc.FcCharSetDestroy(charset);
+            Fc.FcPatternDestroy(pattern);
+        }
     }
 
     private static string? FirstExisting(string[] paths)
@@ -74,6 +185,24 @@ public sealed unsafe class FontLibrary : IDisposable
         "/Library/Fonts/Arial Bold.ttf",
     ];
 
+    // Used where fontconfig is not available (Windows, macOS): unverified paths, registered on first need.
+    private static readonly string[] FallbackCandidates =
+    [
+        @"C:\Windows\Fonts\seguisym.ttf",
+        @"C:\Windows\Fonts\arial.ttf",
+        @"C:\Windows\Fonts\msyh.ttc",
+        @"C:\Windows\Fonts\YuGothM.ttc",
+        @"C:\Windows\Fonts\malgun.ttf",
+        @"C:\Windows\Fonts\Nirmala.ttc",
+        @"C:\Windows\Fonts\tahoma.ttf",
+        "/System/Library/Fonts/Apple Symbols.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+        "/System/Library/Fonts/PingFang.ttc",
+        "/System/Library/Fonts/Hiragino Sans GB.ttc",
+        "/System/Library/Fonts/Supplemental/GeezaPro.ttc",
+        "/System/Library/Fonts/Supplemental/Devanagari Sangam MN.ttc",
+    ];
+
     /// <summary>Creates a shaper for one thread (the application thread).</summary>
     public HarfBuzzShaper CreateShaper() => new(this);
 
@@ -82,31 +211,67 @@ public sealed unsafe class FontLibrary : IDisposable
 
     public void Dispose()
     {
-        foreach (FontData f in _fonts) NativeMemory.Free((void*)f.Data);
-        _fonts.Clear();
+        lock (_gate)
+        {
+            for (int i = 0; i < _count; i++) HB.hb_blob_destroy(_fonts[i].Blob);
+            _count = 0;
+        }
     }
 }
 
-/// <summary>HarfBuzz shaping with HarfBuzz's built-in OpenType font functions. One instance per thread.</summary>
+/// <summary>
+/// HarfBuzz shaping with HarfBuzz's built-in OpenType font functions, plus the steps around it: the
+/// bidi algorithm (FriBiDi), splitting a paragraph into runs of one direction, script and font (falling
+/// back to other fonts for characters the requested one lacks), and line-break opportunities
+/// (libunibreak). One instance per thread; allocates nothing once its buffers have grown.
+/// </summary>
 public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
 {
     private readonly FontLibrary _library;
     private nint[] _blobs = [], _faces = [], _fonts = [];
     private readonly nint _buffer;
+    private readonly nint _unicode;
+    private readonly bool _hasBidi, _hasBreaks;
+
+    // Per-paragraph scratch, indexed by codepoint.
+    private uint[] _cps = new uint[64];
+    private int[] _cpAt = new int[64];
+    private uint[] _types = new uint[64], _brackets = new uint[64];
+    private sbyte[] _levels = new sbyte[64];
+    private bool _rtl;
+    private int _cpCount;
+
+    // Fallback font per codepoint the requested font lacks (-1: none found). Bounded by the characters used.
+    private readonly Dictionary<uint, int> _fallback = new();
+
+    private static readonly object s_breakInit = new();
+    private static bool s_breaksReady;
 
     internal HarfBuzzShaper(FontLibrary library)
     {
         HB.EnsureResolver();
         _library = library;
         _buffer = HB.hb_buffer_create();
+        _unicode = HB.hb_unicode_funcs_get_default();
+        _hasBidi = NativeResolver.Has("fribidi");
+        _hasBreaks = NativeResolver.Has("unibreak");
+        if (_hasBreaks)
+            lock (s_breakInit)
+                if (!s_breaksReady) { UniBreak.InitLineBreak(); s_breaksReady = true; }
     }
 
-    private nint Font(FontId id, float size)
+    /// <summary>False when FriBiDi could not be loaded: all text is then laid out left to right.</summary>
+    public bool SupportsBidi => _hasBidi;
+    /// <summary>False when libunibreak could not be loaded: lines then break at spaces only.</summary>
+    public bool SupportsLineBreaking => _hasBreaks;
+
+    public bool LastParagraphRtl => _rtl;
+
+    private nint HbFont(int i)
     {
-        int i = (uint)id.Value < (uint)_library.Count ? id.Value : 0;
         if (i >= _fonts.Length)
         {
-            int n = _library.Count;
+            int n = Math.Max(_library.Count, i + 1);
             Array.Resize(ref _blobs, n);
             Array.Resize(ref _faces, n);
             Array.Resize(ref _fonts, n);
@@ -115,45 +280,229 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
         {
             FontLibrary.FontData data = _library[i];
             _blobs[i] = HB.hb_blob_create((byte*)data.Data, (uint)data.Length, HB.MemoryModeReadonly, 0, 0);
-            _faces[i] = HB.hb_face_create(_blobs[i], 0);
+            _faces[i] = HB.hb_face_create(_blobs[i], (uint)data.FaceIndex);
             _fonts[i] = HB.hb_font_create(_faces[i]);
         }
-        int scale = (int)MathF.Round(size * 64);
-        HB.hb_font_set_scale(_fonts[i], scale, scale);
         return _fonts[i];
+    }
+
+    private int Index(FontId id) => (uint)id.Value < (uint)_library.Count ? id.Value : 0;
+
+    private nint Font(int i, float size)
+    {
+        nint font = HbFont(i);
+        int scale = (int)MathF.Round(size * 64);
+        HB.hb_font_set_scale(font, scale, scale);
+        return font;
+    }
+
+    // Per-codepoint caches for U+0000–U+2FFF (alphabets, Indic, Thai, general punctuation, arrows,
+    // dingbats). Most UI text lives here; each replaces a native call per character with an array read.
+    // Coverage per font: 0 unknown, 1 yes, 2 no. Script: 0 unknown. Category: -1 unknown.
+    private const int CoverageCacheSize = 0x3000;
+    private readonly uint[] _scriptCache = new uint[CoverageCacheSize];
+    private readonly sbyte[] _categoryCache = CreateCategoryCache();
+
+    private static sbyte[] CreateCategoryCache()
+    {
+        var cache = new sbyte[CoverageCacheSize];
+        cache.AsSpan().Fill(-1);
+        return cache;
+    }
+
+    private uint Script(uint cp)
+    {
+        if (cp >= CoverageCacheSize) return HB.hb_unicode_script(_unicode, cp);
+        uint s = _scriptCache[cp];
+        if (s == 0) _scriptCache[cp] = s = HB.hb_unicode_script(_unicode, cp);
+        return s;
+    }
+
+    private int Category(uint cp)
+    {
+        if (cp >= CoverageCacheSize) return HB.hb_unicode_general_category(_unicode, cp);
+        int c = _categoryCache[cp];
+        if (c < 0) _categoryCache[cp] = (sbyte)(c = HB.hb_unicode_general_category(_unicode, cp));
+        return c;
+    }
+    private byte[][] _coverage = [];
+
+    private bool Covers(int font, uint cp)
+    {
+        if (cp < CoverageCacheSize)
+        {
+            if (font >= _coverage.Length) Array.Resize(ref _coverage, Math.Max(font + 1, _coverage.Length * 2));
+            byte[] cache = _coverage[font] ??= new byte[CoverageCacheSize];
+            if (cache[cp] != 0) return cache[cp] == 1;
+            bool has = CoversNative(font, cp);
+            cache[cp] = has ? (byte)1 : (byte)2;
+            return has;
+        }
+        return CoversNative(font, cp);
+    }
+
+    private bool CoversNative(int font, uint cp)
+    {
+        uint glyph;
+        return HB.hb_font_get_nominal_glyph(HbFont(font), cp, &glyph) != 0;
+    }
+
+    /// <summary>Whether a registered font has a glyph for <paramref name="codepoint"/> (directly or by fallback).</summary>
+    public bool CanRender(uint codepoint, FontId font) => Covers(Index(font), codepoint) || FallbackFor(codepoint) >= 0;
+
+    // The fallback font for a codepoint the requested font lacks, or -1.
+    private int FallbackFor(uint cp)
+    {
+        if (_fallback.TryGetValue(cp, out int font)) return font;
+        font = ScanFallbacks(cp);
+        if (font < 0 && _library.TryDiscover(cp)) font = ScanFallbacks(cp);
+        _fallback[cp] = font;
+        return font;
+    }
+
+    private int ScanFallbacks(uint cp)
+    {
+        for (int i = 0; i < _library.Count; i++)
+            if (_library[i].Fallback && Covers(i, cp)) return i;
+        return -1;
     }
 
     public FontMetrics GetMetrics(FontId font, float size)
     {
         hb_font_extents_t e;
-        HB.hb_font_get_h_extents(Font(font, size), &e);
+        HB.hb_font_get_h_extents(Font(Index(font), size), &e);
         return new FontMetrics(e.Ascender / 64f, -e.Descender / 64f, e.LineGap / 64f);
     }
 
+    private static bool IsJoiner(uint cp) => cp is 0x200C or 0x200D or (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0100 and <= 0xE01EF) or (>= 0x1F3FB and <= 0x1F3FF);
+
     public int Shape(ReadOnlySpan<char> text, FontId font, float size, ref ShapedGlyph[] glyphs)
     {
-        nint hbFont = Font(font, size);
-        HB.hb_buffer_clear_contents(_buffer);
-        fixed (char* p = text) HB.hb_buffer_add_utf16(_buffer, p, text.Length, 0, text.Length);
-        HB.hb_buffer_guess_segment_properties(_buffer);
-        HB.hb_shape(hbFont, _buffer, 0, 0);
+        _rtl = false;
+        if (text.IsEmpty) return 0;
+        int primary = Index(font);
 
-        uint count;
-        hb_glyph_info_t* infos = HB.hb_buffer_get_glyph_infos(_buffer, &count);
-        hb_glyph_position_t* positions = HB.hb_buffer_get_glyph_positions(_buffer, &count);
-        if (glyphs.Length < count) Array.Resize(ref glyphs, Math.Max((int)count, glyphs.Length * 2));
-        float pen = 0;
-        for (int i = 0; i < count; i++)
+        // Codepoints, and where each starts in the UTF-16 text.
+        if (_cps.Length < text.Length)
         {
-            ref ShapedGlyph g = ref glyphs[i];
-            g.Glyph = infos[i].Codepoint;
+            int n = Math.Max(text.Length, _cps.Length * 2);
+            _cps = new uint[n];
+            _cpAt = new int[n];
+            _types = new uint[n];
+            _brackets = new uint[n];
+            _levels = new sbyte[n];
+        }
+        int count = 0;
+        bool maybeRtl = false;
+        for (int i = 0; i < text.Length; i++)
+        {
+            uint cp = text[i];
+            int at = i;
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                cp = (uint)char.ConvertToUtf32(text[i], text[++i]);
+            maybeRtl |= cp >= 0x0590;
+            _cps[count] = cp;
+            _cpAt[count++] = at;
+        }
+        _cpCount = count;
+
+        // Bidi levels (skipped for text that can't contain right-to-left characters).
+        if (maybeRtl && _hasBidi)
+        {
+            uint baseDir = FriBidi.ParOn;
+            fixed (uint* cps = _cps, types = _types, brackets = _brackets)
+            fixed (sbyte* levels = _levels)
+            {
+                FriBidi.GetBidiTypes(cps, count, types);
+                FriBidi.GetBracketTypes(cps, count, types, brackets);
+                if (FriBidi.GetParEmbeddingLevels(types, brackets, count, &baseDir, levels) == 0)
+                    new Span<sbyte>(levels, count).Clear();
+            }
+            _rtl = baseDir == FriBidi.ParRtl;
+        }
+        else _levels.AsSpan(0, count).Clear();
+
+        // Runs of one level, script and font, shaped one at a time and appended in logical order.
+        int total = 0;
+        float pen = 0;
+        int k = 0;
+        while (k < count)
+        {
+            int runStart = k;
+            sbyte level = _levels[k];
+            int runFont = -1;
+            uint runScript = HB.ScriptCommon;
+            for (; k < count; k++)
+            {
+                uint cp = _cps[k];
+                if (_levels[k] != level) break;
+                uint script = Script(cp);
+                bool neutral = script == HB.ScriptCommon || script == HB.ScriptInherited || script == HB.ScriptUnknown;
+                int cat = Category(cp);
+                bool attaches = cat is HB.CategoryNonSpacingMark or HB.CategoryEnclosingMark or HB.CategorySpacingMark || IsJoiner(cp);
+                int f;
+                if (runFont >= 0 && (attaches || cat == HB.CategoryFormat)) f = runFont;            // marks stay with their base
+                else if (runFont >= 0 && runFont != primary && neutral && Covers(runFont, cp)) f = runFont; // spaces, punctuation inside a fallback run
+                else if (cp < 0x20 || Covers(primary, cp)) f = primary;
+                else f = FallbackFor(cp) is int fb and >= 0 ? fb : primary;
+                if (runFont < 0) runFont = f;
+                else if (f != runFont) break;
+                if (!neutral)
+                {
+                    if (runScript == HB.ScriptCommon) runScript = script;
+                    else if (script != runScript) break;
+                }
+            }
+            total = ShapeRun(text, runStart, k, level, runFont, runScript, primary, size, ref glyphs, total, ref pen);
+        }
+        return total;
+    }
+
+    private int ShapeRun(ReadOnlySpan<char> text, int cpStart, int cpEnd, sbyte level, int font, uint script, int primary,
+        float size, ref ShapedGlyph[] glyphs, int total, ref float pen)
+    {
+        int start = _cpAt[cpStart];
+        int end = cpEnd < _cpCount ? _cpAt[cpEnd] : text.Length;
+        bool rtl = (level & 1) != 0;
+        HB.hb_buffer_clear_contents(_buffer);
+        fixed (char* p = text) HB.hb_buffer_add_utf16(_buffer, p, text.Length, (uint)start, end - start);
+        HB.hb_buffer_set_direction(_buffer, rtl ? HB.DirectionRtl : HB.DirectionLtr);
+        if (script != HB.ScriptCommon) HB.hb_buffer_set_script(_buffer, script);
+        HB.hb_buffer_guess_segment_properties(_buffer);
+        HB.hb_shape(Font(font, size), _buffer, 0, 0);
+
+        uint n;
+        hb_glyph_info_t* infos = HB.hb_buffer_get_glyph_infos(_buffer, &n);
+        hb_glyph_position_t* positions = HB.hb_buffer_get_glyph_positions(_buffer, &n);
+        if (glyphs.Length < total + n) Array.Resize(ref glyphs, Math.Max(total + (int)n, glyphs.Length * 2));
+        var runFont = new FontId(font);
+        var styleFont = new FontId(primary);
+        for (int j = 0; j < n; j++)
+        {
+            int i = rtl ? (int)n - 1 - j : j; // HarfBuzz returns right-to-left runs in visual order
+            ref ShapedGlyph g = ref glyphs[total++];
+            g.Glyph = GlyphIds.Pack(infos[i].Codepoint, runFont, styleFont);
             g.Cluster = (int)infos[i].Cluster;
             g.Advance = positions[i].XAdvance / 64f;
-            g.X = pen + positions[i].XOffset / 64f;
+            g.OffsetX = positions[i].XOffset / 64f;
+            g.X = pen + g.OffsetX;
             g.Y = -positions[i].YOffset / 64f;
+            g.Level = (byte)level;
             pen += g.Advance;
         }
-        return (int)count;
+        return total;
+    }
+
+    public void LineBreaks(ReadOnlySpan<char> text, Span<byte> breaks)
+    {
+        if (!_hasBreaks || text.IsEmpty)
+        {
+            for (int i = 0; i < text.Length; i++) breaks[i] = text[i] == ' ' ? LineBreak.Allow : LineBreak.No;
+            return;
+        }
+        fixed (char* p = text)
+        fixed (byte* b = breaks)
+            UniBreak.SetLineBreaksUtf16(p, (nuint)text.Length, null, b);
     }
 
     public void Dispose()
@@ -198,7 +547,7 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
         {
             FontLibrary.FontData data = _library[i];
             FT_FaceRec* f;
-            if (FT.FT_New_Memory_Face(_ft, (byte*)data.Data, new CLong(data.Length), new CLong(0), &f) != 0) return null;
+            if (FT.FT_New_Memory_Face(_ft, (byte*)data.Data, new CLong(data.Length), new CLong(data.FaceIndex), &f) != 0) return null;
             _faces[i] = (nint)f;
         }
         var face = (FT_FaceRec*)_faces[i];

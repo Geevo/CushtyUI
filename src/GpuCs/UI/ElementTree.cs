@@ -1170,7 +1170,7 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         float dy = layout.PlaceOffsetY(contentH);
         int caret = DisplayCaret(n);
         int line = layout.LineOf(caret);
-        float cx = layout.CaretX(caret, line);
+        float cx = layout.CaretX(caret, line) + layout.AlignOffset(line, contentW);
 
         float scroll = 0;
         if (!ed.Multiline)
@@ -1198,10 +1198,10 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         if (!ed.Preedit.IsEmpty)
         {
             int start = ed.Caret;
-            AddRanges(n, layout, start, start + ed.Preedit.Length, ox, oy, CommandKind.Underline);
+            AddRanges(n, layout, start, start + ed.Preedit.Length, ox, oy, contentW, CommandKind.Underline);
         }
         else if (ed.HasSelection && !node.ShowsPlaceholder)
-            AddRanges(n, layout, ed.SelectionStart, ed.SelectionEnd, ox, oy, CommandKind.Highlight);
+            AddRanges(n, layout, ed.SelectionStart, ed.SelectionEnd, ox, oy, contentW, CommandKind.Highlight);
 
         // Keep the caret visible inside an enclosing scroll container (multi-line fields grow).
         if (ed.Multiline && (!node.HasSentCaret || node.SentCaret != caretRect))
@@ -1222,7 +1222,7 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
     }
 
     // One rect per visual line that [start, end) (display indices) covers.
-    private void AddRanges(int n, TextLayout layout, int start, int end, float ox, float oy, CommandKind kind)
+    private void AddRanges(int n, TextLayout layout, int start, int end, float ox, float oy, float contentW, CommandKind kind)
     {
         ReadOnlySpan<TextLine> lines = layout.Lines;
         float lh = layout.LineHeight;
@@ -1233,7 +1233,9 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
             if (end < line.CharStart || start > line.CharEnd || (start == end)) continue;
             if (end == line.CharStart && i > 0) continue; // ends at the start of this line: nothing on it
             int a = Math.Max(start, line.CharStart), b = Math.Min(end, line.CharEnd);
-            float x0 = layout.CaretX(a, i), x1 = layout.CaretX(b, i);
+            float align = layout.AlignOffset(i, contentW);
+            float x0 = layout.CaretX(a, i) + align, x1 = layout.CaretX(b, i) + align;
+            if (x1 < x0) (x0, x1) = (x1, x0); // right-to-left text runs the other way
             // A selection running past the line's end (its newline or wrap) shows a sliver there.
             if (kind == CommandKind.Highlight && end > line.CharEnd) x1 += MathF.Max(4, lh * 0.25f);
             if (x1 <= x0) continue;
@@ -1264,7 +1266,8 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         float dy = layout.PlaceOffsetY(MathF.Max(0, node.Rect.Height - l.Padding.Vertical));
         float lx = x - rect.X - l.Padding.Left + node.EditScrollX;
         float ly = y - rect.Y - l.Padding.Top - dy;
-        return FromDisplay(ed, layout.HitTest(lx, ly));
+        int line = Math.Clamp((int)MathF.Floor(ly / MathF.Max(1, layout.LineHeight)), 0, Math.Max(0, layout.LineCount - 1));
+        return FromDisplay(ed, layout.HitTestLine(line, lx - layout.AlignOffset(line, MathF.Max(0, node.Rect.Width - l.Padding.Horizontal))));
     }
 
     /// <summary>
@@ -1333,8 +1336,15 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         bool vertical = false;
         switch (ev.Key)
         {
-            case Keys.Left: ed.Move(ctrl ? CaretMove.WordLeft : CaretMove.Left, shift); break;
-            case Keys.Right: ed.Move(ctrl ? CaretMove.WordRight : CaretMove.Right, shift); break;
+            case Keys.Left:
+            case Keys.Right:
+            {
+                // In a right-to-left paragraph Left moves forward through the text (towards its end).
+                bool forward = ev.Key == Keys.Right;
+                if (_texts[n] is { LineCount: > 0 } bidi && bidi.Lines[bidi.LineOf(DisplayCaret(n))].Rtl) forward = !forward;
+                ed.Move(forward ? (ctrl ? CaretMove.WordRight : CaretMove.Right) : (ctrl ? CaretMove.WordLeft : CaretMove.Left), shift);
+                break;
+            }
             case Keys.Home:
             case Keys.End:
             {
@@ -1350,11 +1360,12 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
                 bool up = ev.Key == Keys.Up;
                 if (!ed.Multiline || _texts[n] is not { } layout) { ed.Move(up ? CaretMove.Start : CaretMove.End, shift); break; }
                 int caret = DisplayCaret(n), line = layout.LineOf(caret);
-                if (float.IsNaN(_stickyX)) _stickyX = layout.CaretX(caret, line);
+                float width = MathF.Max(0, _nodes[n].Rect.Width - _nodes[n].Layout.Padding.Horizontal);
+                if (float.IsNaN(_stickyX)) _stickyX = layout.CaretX(caret, line) + layout.AlignOffset(line, width);
                 int target = line + (up ? -1 : 1);
                 if (target < 0) ed.Move(CaretMove.Start, shift);
                 else if (target >= layout.LineCount) ed.Move(CaretMove.End, shift);
-                else ed.MoveTo(FromDisplay(ed, layout.HitTestLine(target, _stickyX)), shift);
+                else ed.MoveTo(FromDisplay(ed, layout.HitTestLine(target, _stickyX - layout.AlignOffset(target, width))), shift);
                 vertical = true;
                 break;
             }

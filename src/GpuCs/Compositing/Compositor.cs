@@ -907,7 +907,7 @@ public sealed class Compositor
             float baseline = MathF.Round((f.Rect.Y + g.Y) * scale);
             float ix = MathF.Floor(px);
             int bin = Math.Min(GlyphCache.SubpixelBins - 1, (int)((px - ix) * GlyphCache.SubpixelBins));
-            GlyphEntry e = cache.Get(font, g.Glyph, pixelSize, bin);
+            GlyphEntry e = cache.Get(GlyphIds.Font(g.Glyph, font), GlyphIds.Glyph(g.Glyph), pixelSize, bin);
             if (e.Width == 0) continue;
             ref QuadPrimitive q = ref scene.AddQuad();
             q.Bounds = new Vector4((ix + e.Left) * inv, (baseline - e.Top) * inv, e.Width * inv, e.Height * inv);

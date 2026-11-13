@@ -299,6 +299,30 @@ public class ControlsTests
     }
 
     [Test]
+    public async Task AHeldBackSliderMoveGoesOutWhenTheRenderThreadIsIdleInsteadOfPresenting()
+    {
+        // A flush that changes nothing on screen produces no present. The held-back move must still go
+        // out once the render thread says it is idle; waiting for a present left the two threads waking
+        // each other ~120,000 times a second with the move never applied (seen after a display-scale change).
+        var (host, app) = Start();
+        RectF slider = app.T.LayoutRect(Child(app.T, 1));
+        float y = slider.Y + slider.Height / 2;
+        host.Send(app, PlatformEventKind.PointerDown, 18, y);
+        host.Frame();
+        host.Send(app, PlatformEventKind.PointerMove, 68, y);
+        await Assert.That(app.Received[(int)Msg.None]).IsEqualTo(1);
+
+        host.Send(app, PlatformEventKind.PointerMove, 118, y); // no present since the last flush: held back
+        await Assert.That(app.Received[(int)Msg.None]).IsEqualTo(1);
+        await Assert.That(host.Snapshot.TakeWakeRequest()).IsTrue();
+        host.Snapshot.MarkCaughtUp(); // the render thread's answer when it has nothing to present
+        app.OnEventsHandled(host.Ui);
+        await Assert.That(app.Received[(int)Msg.None]).IsEqualTo(2);
+        await Assert.That(app.Volume.Value).IsEqualTo(50f);
+        await Assert.That(host.Snapshot.TakeWakeRequest()).IsFalse(); // flushed, not re-requested
+    }
+
+    [Test]
     public async Task APressOutsideAnOpenPopupClosesItWithoutClickingWhatIsUnderIt()
     {
         var (host, app) = Start();

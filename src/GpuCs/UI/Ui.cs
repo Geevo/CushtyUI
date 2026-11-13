@@ -220,10 +220,16 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
             .HoverFill(ControlHoverFill).OnClick(toggle);
         using (row.Begin())
         {
-            // Checked: a light square inside a thick accent border; unchecked: an empty field-coloured box.
-            Box().Size(18, 18).Radius(5).Animate(ControlSpring)
-                .Fill(isChecked ? KnobColor : FieldFill)
-                .Border(isChecked ? 5 : 1.5f, isChecked ? AccentColor : FieldBorder);
+            // Checked: an accent square with a heavy check mark (U+2714, drawn from a fallback font when the
+            // UI font lacks it); unchecked: an empty field-coloured box.
+            using (Box().Size(18, 18).Radius(5).Animate(ControlSpring)
+                .Fill(isChecked ? AccentColor : FieldFill)
+                .Border(isChecked ? 0 : 1.5f, isChecked ? AccentColor : FieldBorder)
+                .Justify(Justify.Center).AlignItems(Align.Center).Begin())
+            {
+                // Always present (clear when unchecked), so toggling only animates and creates no visuals.
+                Text("\u2714").FontSize(14).TextColor(isChecked ? KnobColor : ColorF.Transparent);
+            }
             if (!label.IsEmpty) Text(label);
         }
         return row;

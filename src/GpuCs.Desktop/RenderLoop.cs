@@ -196,7 +196,11 @@ internal sealed class RenderLoop
                 if (pendingInput != 0) { Stats.InputsWithoutPresent++; pendingInput = 0; }
                 if (reportFrames > 0) Report(ref reportStart, ref reportFrames, ref gen0AtReport, idle: true);
                 // Nothing to present: answer a pending wake request now rather than after a present.
-                if (_snapshot.TakeWakeRequest()) NotifyPresentation();
+                if (_snapshot.TakeWakeRequest())
+                {
+                    _snapshot.MarkCaughtUp();
+                    NotifyPresentation();
+                }
                 double now0 = _clock.Now, deadline = _compositor.NextDeadline(now0);
                 if (double.IsPositiveInfinity(deadline)) _queue.WaitForWork();
                 else _queue.WaitForWork((int)Math.Clamp(Math.Ceiling((deadline - now0) * 1000), 1, int.MaxValue));

@@ -16,7 +16,7 @@ public abstract class UiApp<TMsg> : DesktopApp where TMsg : unmanaged
     private readonly Ui<TMsg> _ui = new();
     private ElementTree<TMsg>? _tree;
     private bool _invalid = true;
-    private long _pacedFrame = -1;     // presented-frame count when paced pointer work (thumb or slider drag) was last flushed
+    private long _pacedFrame = -1;     // UiContext.PaceTick when paced pointer work (thumb or slider drag) was last flushed
     private long _pacedInputStamp;     // input timestamp of the oldest paced move not yet sent
     private bool _slidePending;        // a held slider's value changed; its message is not delivered yet
     private TMsg _slideMessage;
@@ -294,13 +294,14 @@ public abstract class UiApp<TMsg> : DesktopApp where TMsg : unmanaged
         // crossed a page) at most once per presented frame. A mouse can deliver 1000 moves/s, and a
         // window re-render is thousands of commands: re-rendering per move, or even per event batch,
         // produced commands faster than the render thread could apply them, and it stopped presenting.
-        // If nothing was presented since the last flush, ask to be woken after the next present.
-        if (ui.PresentedFrame == _pacedFrame)
+        // If nothing was presented since the last flush, ask to be woken after the next present (or at once,
+        // if the render thread is idle because the last flush changed nothing on screen).
+        if (ui.PaceTick == _pacedFrame)
         {
             ui.WakeAfterNextPresent();
             return;
         }
-        _pacedFrame = ui.PresentedFrame;
+        _pacedFrame = ui.PaceTick;
         ui.BeginInput(_pacedInputStamp);
         if (_slidePending)
         {
@@ -368,7 +369,7 @@ public abstract class UiApp<TMsg> : DesktopApp where TMsg : unmanaged
         // or a frame could show these rows at the old offset.
         if (Tree.ScrollbarDragPending)
         {
-            _pacedFrame = ui.PresentedFrame;
+            _pacedFrame = ui.PaceTick;
             Tree.FlushScrollbarDrag(ui.Now);
             _pacedInputStamp = 0; // sent within this rebuild's own input, if any
         }
