@@ -125,6 +125,19 @@ public interface ISemanticTree
 }
 
 /// <summary>
+/// Where an app with several windows has them, for accessibility: each window is a root of the semantic tree
+/// (a node with no parent), named by its visual id.
+/// </summary>
+public interface IWindowFrames
+{
+    /// <summary>Visual id of the window with keyboard focus, or -1 if none has it.</summary>
+    int ActiveFrame { get; }
+
+    /// <summary>Where the window's top-left is on screen (logical px); (0, 0) if unknown (Wayland).</summary>
+    (int X, int Y) FrameOrigin(int frameVisualId);
+}
+
+/// <summary>
 /// What an assistive technology (a screen reader, a test driver) can do to elements, by visual id. Called on
 /// the app thread between event batches; each returns false if the element is gone or can't do it.
 /// </summary>

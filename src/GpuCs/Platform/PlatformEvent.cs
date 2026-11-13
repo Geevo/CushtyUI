@@ -69,6 +69,8 @@ public enum PointerButton : byte { None = 0, Left = 1, Middle = 2, Right = 3 }
 public struct PlatformEvent
 {
     public PlatformEventKind Kind;
+    /// <summary>The window the event belongs to (0: none, or the only one). Hosts with several windows route by it.</summary>
+    public uint WindowId;
     public PointerButton Button;
     public bool Repeat;
     public float X;

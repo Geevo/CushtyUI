@@ -11,7 +11,7 @@ namespace GpuCs.Desktop;
 /// <summary>Runs a <see cref="DesktopApp"/> in an SDL3 window rendered with Dawn.</summary>
 public static class DesktopHost
 {
-    /// <summary>Must be called from the process main thread.</summary>
+    /// <summary>Must be called from the process main thread. Returns when the app quits (or its main window closes).</summary>
     public static int Run(DesktopApp app, DesktopOptions? options = null)
     {
         options ??= new DesktopOptions();
@@ -19,42 +19,35 @@ public static class DesktopHost
         var clock = new SystemAnimationClock();
         double processAge = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds;
 
-        using var window = new Sdl3Window(options.Title, options.Width, options.Height);
-        using var queue = new CommandQueue();
-        var snapshot = new PresentationSnapshot();
-        var ui = new UiContext(queue, snapshot, clock);
         using FontLibrary? fonts = FontLibrary.CreateDefault();
-        using HarfBuzzShaper? shaper = fonts?.CreateShaper();
-        using FreeTypeRasterizer? rasterizer = fonts?.CreateRasterizer();
-        ui.Shaper = shaper;
-        ui.TextInput = window;
+        using HarfBuzzShaper? shaper = fonts?.CreateShaper(); // one shaper on the app thread serves every window
         if (fonts == null) Console.Error.WriteLine("[gpu-cs] warning: no font found (set GPUCS_FONT); text will not render.");
-
-        (int pw, int ph) = window.PixelSize;
-        float scale = window.Scale;
-        NativeSurface surface = window.GetNativeSurface();
-        var render = new RenderLoop(queue, snapshot, clock, surface, options, rasterizer);
-        render.PresentationChanged = window.Wake; // one delegate, created once
         GpuCs.Imaging.ImageSource.InstallDefaultDecoder(SdlImage.TryCreate());
+
+        using var windows = new DesktopWindows(options, clock, fonts, shaper);
+        var mainHandle = new AppWindow(app, new WindowOptions { Title = options.Title, Width = options.Width, Height = options.Height }, null, windows) { IsOpen = true };
+        DesktopWindow main = windows.Create(mainHandle, show: false);
+        UiContext ui = main.Ui;
+        Sdl3Window window = main.Window;
+        RenderLoop render = main.Render;
         GpuCs.Imaging.ImageSource.Loaded = window.WakePlain; // a finished decode wakes the loop to lay it out
-        render.Start(pw, ph);
 
         int v = Sdl3Window.SdlVersion;
-        Console.WriteLine($"[gpu-cs] SDL {v / 1000000}.{v / 1000 % 1000}.{v % 1000} ({window.VideoDriver}, {surface.Kind}) | {render.RendererDescription}");
+        (int pw, int ph) = window.PixelSize;
+        Console.WriteLine($"[gpu-cs] SDL {v / 1000000}.{v / 1000 % 1000}.{v % 1000} ({window.VideoDriver}, {main.Surface.Kind}) | {render.RendererDescription}");
         Console.WriteLine($"[gpu-cs] images: {GpuCs.Imaging.ImageSource.Decoder.Name}");
-        Console.WriteLine($"[gpu-cs] display {window.RefreshRate:F2} Hz, scale {scale:F2}, drawable {pw}x{ph} px");
+        Console.WriteLine($"[gpu-cs] display {window.RefreshRate:F2} Hz, scale {window.Scale:F2}, drawable {pw}x{ph} px");
 
-        ApplySize(ui, pw, ph, scale);
-        ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
-        app.OnStart(ui);
-        ui.Commit();
         // Accessibility connects in the background; requests are answered on this thread between batches.
-        using AtSpiBridge? a11y = app.SemanticTree is { } tree ? AtSpiBridge.Start(tree, app.SemanticActions, options.Title, window.WakePlain) : null;
+        using AtSpiBridge? a11y = app.SemanticTree != null
+            ? AtSpiBridge.Start(windows.Semantics, windows.Semantics, options.Title, window.WakePlain, frames: windows.Semantics) : null;
+        windows.ApplyPending(); // windows opened from OnStart
         window.Show();
 
         // Whole-loop allocation check: frame and update counters miss whatever runs between them.
         double loopBaselineAt = ui.Now + LoopWarmUpSeconds;
         long mainBase = -1, processBase = 0;
+        List<DesktopWindow> open = windows.Open;
         while (!ui.QuitRequested)
         {
             if (mainBase < 0 && ui.Now >= loopBaselineAt)
@@ -62,42 +55,59 @@ public static class DesktopHost
                 mainBase = GC.GetAllocatedBytesForCurrentThread();
                 processBase = GC.GetTotalAllocatedBytes(precise: true);
             }
-            double timer = app.NextTimer(ui);
-            int timeoutMs = ui.HasPostedEvents ? 0
-                : double.IsPositiveInfinity(timer) ? -1 : (int)Math.Clamp(Math.Ceiling((timer - ui.Now) * 1000), 0, int.MaxValue);
-            bool got = window.WaitEvent(out PlatformEvent ev, timeoutMs);
+            bool got = Sdl3Window.WaitAny(out PlatformEvent ev, windows.TimeoutMs());
             if (GpuCs.Diagnostics.ResizeTrace.Enabled && got && ev.Kind == PlatformEventKind.Resized) GpuCs.Diagnostics.ResizeTrace.Log("main", "woke with a resize");
-            // Handle the whole batch of pending events before publishing once.
+            // Handle the whole batch of pending events (of every window) before publishing once.
             while (got)
             {
-                if (ev.Kind == PlatformEventKind.PresentationChanged) render.AcknowledgePresentationChanged();
-                else if (a11y != null && ev.Kind is PlatformEventKind.Activated or PlatformEventKind.Deactivated)
+                DesktopWindow? w = ev.WindowId == 0 ? main : windows.Find(ev.WindowId);
+                if (w != null)
                 {
-                    a11y.WindowActive = ev.Kind == PlatformEventKind.Activated;
-                    a11y.WindowOrigin = window.Position;
+                    w.HadEvents = true;
+                    if (ev.Kind == PlatformEventKind.PresentationChanged) w.Render.AcknowledgePresentationChanged();
+                    else if (ev.Kind is PlatformEventKind.Activated or PlatformEventKind.Deactivated)
+                    {
+                        w.Handle.IsActive = ev.Kind == PlatformEventKind.Activated;
+                        w.Handle.Origin = w.Window.Position;
+                    }
+                    Handle(w.App, w.Ui, in ev);
                 }
-                Handle(app, ui, in ev);
                 if (ui.QuitRequested) break;
-                got = window.PollEvent(out ev);
+                got = Sdl3Window.PollAny(out ev);
             }
-            while (!ui.QuitRequested && ui.TryTakePostedEvent(out PlatformEvent posted)) Handle(app, ui, in posted);
+            windows.DeliverDialogs();
+            for (int i = 0; i < open.Count && !ui.QuitRequested; i++)
+            {
+                DesktopWindow w = open[i];
+                while (!ui.QuitRequested && w.Ui.TryTakePostedEvent(out PlatformEvent posted)) Handle(w.App, w.Ui, in posted);
+            }
             a11y?.Pump();
-            if (!ui.QuitRequested) app.OnEventsHandled(ui);
-            if (ui.Now >= app.NextTimer(ui)) app.OnTimer(ui);
-            ui.Commit();
+            for (int i = 0; i < open.Count; i++)
+            {
+                DesktopWindow w = open[i];
+                if (!ui.QuitRequested) w.App.OnEventsHandled(w.Ui);
+                if (w.Ui.Now >= w.App.NextTimer(w.Ui)) w.App.OnTimer(w.Ui);
+                // The main window publishes every batch (as it always has); others only when they have something.
+                if (w == main || w.HadEvents || w.Ui.HasUncommitted) w.Ui.Commit();
+                w.HadEvents = false;
+            }
+            windows.ApplyPending();
             a11y?.AfterCommit();
             if (GpuCs.Diagnostics.ResizeTrace.Enabled && got) GpuCs.Diagnostics.ResizeTrace.Log("main", "committed");
-            if (render.Error != null) break;
+            if (windows.RenderError != null) break;
         }
 
         long mainLoop = mainBase < 0 ? -1 : GC.GetAllocatedBytesForCurrentThread() - mainBase;
         long processAll = mainBase < 0 ? -1 : GC.GetTotalAllocatedBytes(precise: true) - processBase;
+        windows.CloseAll(except: main);
         bool joined = render.Stop(TimeSpan.FromSeconds(2));
         PrintSummary(render, processAge, joined);
         if (mainBase >= 0)
             Console.WriteLine($"  after {LoopWarmUpSeconds:F0} s warm-up   : main thread allocated {mainLoop} bytes, whole process {processAll} bytes");
         if (fonts != null) Console.WriteLine($"  fonts                 : {string.Join(", ", fonts.Paths.Select(Path.GetFileName))}");
-        return render.Error == null ? 0 : 1;
+        if (windows.RenderError is { } error && error != render.Error) Console.WriteLine($"  error in another window: {error.Message}");
+        app.OnClosed(ui);
+        return windows.RenderError == null ? 0 : 1;
     }
 
     internal static void Handle(DesktopApp app, UiContext ui, in PlatformEvent ev)
@@ -110,8 +120,11 @@ public static class DesktopHost
             case PlatformEventKind.Deactivated:
                 return;
             case PlatformEventKind.Quit:
-            case PlatformEventKind.CloseRequested:
                 ui.Quit();
+                return;
+            case PlatformEventKind.CloseRequested:
+                if (ui.Blocked) { ui.Window!.ModalChild?.Raise(); return; } // a dialog is open over it
+                if (app.OnCloseRequested(ui)) ui.CloseWindow();
                 return;
             case PlatformEventKind.Resized:
             {
@@ -132,12 +145,23 @@ public static class DesktopHost
                 app.OnEvent(ui, in ev); // not user input: no latency stamp
                 return;
             default:
+                if (ui.Blocked && BlockedByModal(ev.Kind))
+                {
+                    if (ev.Kind == PlatformEventKind.PointerDown) ui.Window!.ModalChild?.Raise();
+                    return;
+                }
                 ui.BeginInput(ev.Timestamp);
                 app.OnEvent(ui, in ev);
                 ui.EndInput();
                 return;
         }
     }
+
+    /// <summary>Input a window with a modal child open does not get (leaving, focus and size changes still arrive).</summary>
+    internal static bool BlockedByModal(PlatformEventKind kind) => kind is PlatformEventKind.PointerMove or PlatformEventKind.PointerDown
+        or PlatformEventKind.PointerUp or PlatformEventKind.Wheel or PlatformEventKind.KeyDown or PlatformEventKind.KeyUp
+        or PlatformEventKind.TextInput or PlatformEventKind.TextEditing or PlatformEventKind.DropBegin or PlatformEventKind.DropPosition
+        or PlatformEventKind.DropFile or PlatformEventKind.DropText or PlatformEventKind.DropComplete;
 
     internal static void ApplySize(UiContext ui, int pixelWidth, int pixelHeight, float scale)
     {

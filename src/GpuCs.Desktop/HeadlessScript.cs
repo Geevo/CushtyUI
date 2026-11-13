@@ -36,6 +36,11 @@ public static class HeadlessScript
           expect "name" [role] <check>  fail unless: checked, unchecked, focused, visible, hidden, value=TEXT
           settle [max-seconds]          step frames until nothing moves (done after every input command)
           advance <seconds>             move the clock forward frame by frame (for tooltips, timers)
+          windows                       list the open windows (the active one gets the commands)
+          window "title"                send the commands to another window
+          close                         press the active window's close button (the app may refuse)
+          dialog                        list the file dialogs waiting for an answer
+          dialog <path>... | cancel     answer the oldest file dialog with paths, or cancel it
           capture <file.png>            render the window and save it (needs a GPU; not with GPUCS_HEADLESS_GPU=0)
           names                         fail if a control has no name a screen reader could say (lists them)
           stats                         frames, clock time, renderer
@@ -67,7 +72,7 @@ public static class HeadlessScript
         float scale = float.TryParse(Environment.GetEnvironmentVariable("GPUCS_HEADLESS_SCALE"), NumberStyles.Float, CultureInfo.InvariantCulture, out float s) ? s : 1;
         using var host = new HeadlessHost(app, new HeadlessOptions
         {
-            Width = options.Width, Height = options.Height, Scale = scale, Fonts = fonts, Render = gpu,
+            Title = options.Title, Width = options.Width, Height = options.Height, Scale = scale, Fonts = fonts, Render = gpu,
         });
         Console.WriteLine($"[gpu-cs] headless {options.Width}x{options.Height} at {scale:0.##}x | {host.RendererDescription}{(interactive ? " | type help" : "")}");
         try { return Execute(host, input, Console.Out, interactive); }
@@ -103,11 +108,37 @@ public static class HeadlessScript
         return 0;
     }
 
-    private static void Execute(HeadlessHost host, List<string> t, TextWriter output)
+    private static void Execute(HeadlessHost root, List<string> t, TextWriter output)
     {
+        HeadlessHost host = root.Active; // commands go to the window a user would be looking at
         string cmd = t[0].ToLowerInvariant();
         switch (cmd)
         {
+            case "windows":
+                foreach (HeadlessHost w in root.Windows)
+                {
+                    string flags = (w == host ? " active" : "") + (w.Window.Options.Modal ? " modal" : "") + (w.Ui.Blocked ? " blocked" : "");
+                    output.WriteLine($"window \"{w.Title}\"{flags} [{w.Ui.Width:0.#}x{w.Ui.Height:0.#}]");
+                }
+                break;
+            case "window": root.Activate(t[Arg(t, 1)]); root.Settle(); break;
+            case "close": host.RequestClose(); root.Settle(); break;
+            case "dialog":
+            {
+                HeadlessFileDialogs dialogs = root.FileDialogs;
+                if (t.Count == 1)
+                {
+                    foreach (FileDialog d in dialogs.Pending)
+                        output.WriteLine($"{d.Kind.ToString().ToLowerInvariant()} dialog{(d.Title != null ? $" \"{d.Title}\"" : "")}{(d.AllowMany ? " many" : "")}"
+                            + (d.Filters.Length > 0 ? " filters=" + string.Join(";", Array.ConvertAll(d.Filters, f => $"{f.Name}:{f.Pattern}")) : ""));
+                    if (dialogs.Count == 0) output.WriteLine("no file dialog open");
+                    break;
+                }
+                if (t[1] == "cancel") dialogs.Cancel();
+                else dialogs.Answer(t.GetRange(1, t.Count - 1).ConvertAll(Path.GetFullPath).ToArray());
+                root.Settle();
+                break;
+            }
             case "help": output.Write(Help); break;
             case "dump": output.Write(host.Dump()); break;
             case "find": output.Write(host.Find(t[Arg(t, 1)], RoleAt(t, 2)).ToString()); break;

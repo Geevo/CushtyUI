@@ -31,6 +31,18 @@ public abstract class DesktopApp
 
     public virtual void OnTimer(UiContext ui) { }
 
+    /// <summary>
+    /// The user asked to close the window (its close button, Alt+F4). Return false to keep it open (to ask about
+    /// unsaved changes first, say); true closes it, which for the main window quits.
+    /// </summary>
+    public virtual bool OnCloseRequested(UiContext ui) => true;
+
+    /// <summary>The window closed (by the app, the user, its parent closing or quitting). Its context still works, but nothing it sends is shown.</summary>
+    public virtual void OnClosed(UiContext ui) { }
+
+    /// <summary>A file dialog this window showed (<see cref="UiContext.ShowFileDialog"/>) was answered.</summary>
+    public virtual void OnFileDialog(UiContext ui, GpuCs.Platform.FileDialogResult result) { }
+
     /// <summary>The app's elements as a semantic tree (roles, names, state), or null if it has none.</summary>
     public virtual GpuCs.UI.ISemanticTree? SemanticTree => null;
 

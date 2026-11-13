@@ -1,0 +1,377 @@
+using GpuCs.Desktop;
+using GpuCs.Platform;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+public enum WAct : byte { None, OpenSettings, OpenDialog, OpenFile, SaveAs, Count, Applied, Confirmed, FileAnswered, SaveAnswered }
+
+public readonly record struct WMsg(WAct Act);
+
+/// <summary>A main window that opens a settings window, a modal dialog and file dialogs.</summary>
+internal sealed class MainWindowApp : UiApp<WMsg>
+{
+    public int Clicks, Applied, Confirmed, Cancelled, Closes;
+    public bool Dirty;
+    public string[] Opened = [];
+    public string? SavedTo;
+    public AppWindow? Settings, Dialog;
+    public SettingsWindowApp? SettingsApp;
+
+    protected override void Render(Ui<WMsg> ui)
+    {
+        ui.Root.Padding(8).Gap(4);
+        ui.Text("Open settings").Height(24).OnClick(new WMsg(WAct.OpenSettings));
+        ui.Text("Open dialog").Height(24).OnClick(new WMsg(WAct.OpenDialog));
+        ui.Text("Open file").Height(24).OnClick(new WMsg(WAct.OpenFile));
+        ui.Text("Save as").Height(24).OnClick(new WMsg(WAct.SaveAs));
+        ui.Text("Count").Height(24).OnClick(new WMsg(WAct.Count));
+        ui.Text($"Clicks {Clicks}").Height(24);
+        ui.Text($"Applied {Applied}").Height(24);
+    }
+
+    protected override void Update(UiContext ui, WMsg m)
+    {
+        switch (m.Act)
+        {
+            case WAct.OpenSettings:
+                SettingsApp = new SettingsWindowApp(this);
+                Settings = ui.OpenWindow(SettingsApp, new WindowOptions { Title = "Settings", Width = 300, Height = 200 });
+                break;
+            case WAct.OpenDialog:
+                Dialog = ui.OpenWindow(new ConfirmApp(this), new WindowOptions { Title = "Confirm", Width = 240, Height = 120, Modal = true });
+                break;
+            case WAct.OpenFile:
+                ShowFileDialog(ui, new FileDialog
+                {
+                    Kind = FileDialogKind.Open, Title = "Open image", AllowMany = true,
+                    Filters = [new FileFilter("Images", "png;jpg"), new FileFilter("All files", "*")],
+                }, new WMsg(WAct.FileAnswered));
+                break;
+            case WAct.SaveAs:
+                ShowFileDialog(ui, new FileDialog { Kind = FileDialogKind.Save, Title = "Save as" }, new WMsg(WAct.SaveAnswered));
+                break;
+            case WAct.Count: Clicks++; break;
+            case WAct.Applied: Applied++; break;
+            case WAct.Confirmed: Confirmed++; break;
+            case WAct.FileAnswered:
+                if (FileDialogAnswer.Cancelled) Cancelled++;
+                else Opened = FileDialogAnswer.Paths;
+                break;
+            case WAct.SaveAnswered: SavedTo = FileDialogAnswer.Path; break;
+        }
+    }
+
+    public override bool OnCloseRequested(UiContext ui)
+    {
+        Closes++;
+        return !Dirty;
+    }
+}
+
+public enum SetAct : byte { None, Apply, Toggle, About, Close }
+
+public readonly record struct SetMsg(SetAct Act);
+
+internal sealed class SettingsWindowApp(MainWindowApp main) : UiApp<SetMsg>
+{
+    public bool On, Closed;
+    public int Toggles;
+    public AppWindow? About;
+    public AboutApp? AboutApp;
+
+    protected override void Render(Ui<SetMsg> ui)
+    {
+        ui.Root.Padding(8).Gap(4);
+        ui.Switch(On, new SetMsg(SetAct.Toggle), "Dark mode");
+        ui.Text("Apply").Height(24).OnClick(new SetMsg(SetAct.Apply));
+        ui.Text("About").Height(24).OnClick(new SetMsg(SetAct.About));
+        ui.Text("Close").Height(24).OnClick(new SetMsg(SetAct.Close));
+    }
+
+    protected override void Update(UiContext ui, SetMsg m)
+    {
+        switch (m.Act)
+        {
+            case SetAct.Toggle: On = !On; Toggles++; break;
+            case SetAct.Apply: main.Post(new WMsg(WAct.Applied)); break; // the main window's app, delivered after this batch
+            case SetAct.About: About = ui.OpenWindow(AboutApp = new AboutApp(), new WindowOptions { Title = "About" }); break;
+            case SetAct.Close: ui.CloseWindow(); break;
+        }
+    }
+
+    public override void OnClosed(UiContext ui) => Closed = true;
+}
+
+internal sealed class AboutApp : UiApp<SetMsg>
+{
+    public bool Closed;
+    protected override void Render(Ui<SetMsg> ui) => ui.Text("gpu-cs");
+    protected override void Update(UiContext ui, SetMsg m) { }
+    public override void OnClosed(UiContext ui) => Closed = true;
+}
+
+internal sealed class ConfirmApp(MainWindowApp main) : UiApp<SetMsg>
+{
+    protected override void Render(Ui<SetMsg> ui)
+    {
+        ui.Root.Padding(8);
+        ui.Text("OK").Height(24).OnClick(new SetMsg(SetAct.Apply));
+    }
+
+    protected override void Update(UiContext ui, SetMsg m)
+    {
+        main.Post(new WMsg(WAct.Confirmed));
+        ui.CloseWindow();
+    }
+}
+
+public class WindowTests
+{
+    private static (HeadlessHost Host, MainWindowApp App) Make(FontLibrary fonts)
+    {
+        var app = new MainWindowApp();
+        var host = new HeadlessHost(app, new HeadlessOptions { Title = "Main", Width = 400, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        return (host, app);
+    }
+
+    private static string Titles(HeadlessHost host) => string.Join(",", host.Windows.Select(w => w.Title));
+
+    [Test]
+    public async Task AWindowRunsItsOwnAppAndTalksToTheMainOne()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            host.Click("Open settings");
+            host.Settle();
+            await Assert.That(Titles(host)).IsEqualTo("Main,Settings");
+            HeadlessHost settings = host.Active;
+            await Assert.That(settings.Title).IsEqualTo("Settings");
+            await Assert.That(app.Settings!.IsOpen).IsTrue();
+            await Assert.That(app.Settings.Ui!.Width).IsEqualTo(300f);
+            // Each window has its own tree: the main one has no "Apply", the settings window no "Count".
+            await Assert.That(host.Dump()).DoesNotContain("Apply");
+            await Assert.That(settings.Dump()).DoesNotContain("Count");
+
+            settings.Click("Dark mode", Role.Switch);
+            settings.Settle();
+            await Assert.That(app.SettingsApp!.On).IsTrue();
+            settings.Click("Apply");
+            settings.Settle();
+            await Assert.That(app.Applied).IsEqualTo(1);
+            await Assert.That(host.Find("Applied 1").Role).IsEqualTo(Role.Text); // the main window re-rendered
+
+            // The main window still takes input while a non-modal window is open.
+            host.Click("Count");
+            host.Settle();
+            await Assert.That(app.Clicks).IsEqualTo(1);
+
+            settings.Click("Close");
+            settings.Settle();
+            await Assert.That(Titles(host)).IsEqualTo("Main");
+            await Assert.That(app.Settings.IsOpen).IsFalse();
+            await Assert.That(app.SettingsApp.Closed).IsTrue();
+            await Assert.That(host.Active).IsEqualTo(host);
+            await Assert.That(host.QuitRequested).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task AModalDialogBlocksItsOwnerUntilItCloses()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            SemanticNode count = host.Find("Count");
+            host.Click("Open dialog");
+            host.Settle();
+            HeadlessHost dialog = host.Active;
+            await Assert.That(dialog.Title).IsEqualTo("Confirm");
+            await Assert.That(host.Ui.Blocked).IsTrue();
+            await Assert.That(app.Dialog!.Parent).IsEqualTo(host.Window);
+
+            // Pointer, keys and assistive actions on the owner do nothing; a click raises the dialog.
+            host.Activate("Main");
+            host.Click(count.Bounds.X + 4, count.Bounds.Y + 4);
+            host.Key(Keys.Tab);
+            host.Settle();
+            await Assert.That(app.Clicks).IsEqualTo(0);
+            await Assert.That(host.Active).IsEqualTo(dialog);
+            await Assert.That(((ISemanticActions)app).Activate(count.VisualId)).IsFalse();
+            await Assert.That(host.Find("Count").Is(SemanticState.Hovered)).IsFalse();
+            // Its close button raises the dialog too.
+            host.RequestClose();
+            await Assert.That(app.Closes).IsEqualTo(0);
+            await Assert.That(host.QuitRequested).IsFalse();
+
+            dialog.Click("OK");
+            dialog.Settle();
+            await Assert.That(app.Confirmed).IsEqualTo(1);
+            await Assert.That(Titles(host)).IsEqualTo("Main");
+            await Assert.That(host.Ui.Blocked).IsFalse();
+            await Assert.That(host.Active).IsEqualTo(host);
+            host.Click("Count");
+            host.Settle();
+            await Assert.That(app.Clicks).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task ClosingAWindowClosesItsChildrenAndTheMainWindowMayRefuse()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            host.Click("Open settings");
+            host.Settle();
+            host.Active.Click("About");
+            host.Active.Settle();
+            await Assert.That(Titles(host)).IsEqualTo("Main,Settings,About");
+            await Assert.That(host.Active.Title).IsEqualTo("About");
+            await Assert.That(app.SettingsApp!.About!.Parent).IsEqualTo(app.Settings);
+
+            // The settings window's close button: it and its About window go.
+            host.Activate("Settings").RequestClose();
+            host.Settle();
+            await Assert.That(Titles(host)).IsEqualTo("Main");
+            await Assert.That(app.SettingsApp.Closed).IsTrue();
+            await Assert.That(app.SettingsApp.AboutApp!.Closed).IsTrue();
+            await Assert.That(app.SettingsApp.About.IsOpen).IsFalse();
+
+            // The main window asks the app; unsaved changes keep it open.
+            app.Dirty = true;
+            host.RequestClose();
+            await Assert.That(app.Closes).IsEqualTo(1);
+            await Assert.That(host.QuitRequested).IsFalse();
+            app.Dirty = false;
+            host.RequestClose();
+            await Assert.That(host.QuitRequested).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task FileDialogAnswersComeBackAsMessages()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            host.Click("Open file");
+            host.Settle();
+            await Assert.That(host.FileDialogs.Count).IsEqualTo(1);
+            FileDialog shown = host.FileDialogs.Pending[0];
+            await Assert.That(shown.Title).IsEqualTo("Open image");
+            await Assert.That(shown.Filters.Length).IsEqualTo(2);
+            host.AnswerFileDialog("/tmp/a.png", "/tmp/b.jpg");
+            await Assert.That(string.Join(",", app.Opened)).IsEqualTo("/tmp/a.png,/tmp/b.jpg");
+
+            host.Click("Open file");
+            host.Settle();
+            host.CancelFileDialog();
+            await Assert.That(app.Cancelled).IsEqualTo(1);
+
+            host.Click("Save as");
+            host.Settle();
+            await Assert.That(() => host.FileDialogs.Answer("/tmp/x", "/tmp/y")).Throws<ArgumentException>();
+            host.Click("Save as");
+            host.Settle();
+            host.AnswerFileDialog("/tmp/out.txt");
+            await Assert.That(app.SavedTo).IsEqualTo("/tmp/out.txt");
+            await Assert.That(host.FileDialogs.Count).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    public async Task TheScriptListsSwitchesAndClosesWindowsAndAnswersDialogs()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            const string script = """
+                click "Open settings"
+                windows
+                click "Apply"
+                window "Main"
+                expect "Applied 1" visible
+                click "Open dialog"
+                windows
+                click "OK"
+                click "Open file"
+                dialog
+                dialog a.png
+                window "Settings"
+                close
+                windows
+                """;
+            var output = new StringWriter();
+            int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
+            string text = output.ToString();
+            await Assert.That(code).IsEqualTo(0).Because(text);
+            await Assert.That(text).Contains("window \"Main\" [400x300]\nwindow \"Settings\" active [300x200]");
+            await Assert.That(text).Contains("window \"Main\" blocked [400x300]");
+            await Assert.That(text).Contains("window \"Confirm\" active modal [240x120]");
+            await Assert.That(text).Contains("open dialog \"Open image\" many filters=Images:png;jpg;All files:*");
+            await Assert.That(text).EndsWith("> windows\nwindow \"Main\" active [400x300]\nok\n");
+            await Assert.That(app.Confirmed).IsEqualTo(1);
+            await Assert.That(app.Opened[0]).IsEqualTo(Path.GetFullPath("a.png"));
+        }
+    }
+
+    [Test]
+    public async Task UsingASecondWindowAllocatesNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            host.Click("Open settings");
+            host.Settle();
+            HeadlessHost settings = host.Active;
+            // Positions found once: finding by name builds the semantic tree, which allocates.
+            RectF toggle = settings.Find("Dark mode", Role.Switch).Bounds, apply = settings.Find("Apply").Bounds, count = host.Find("Count").Bounds;
+            void Round()
+            {
+                settings.Click(toggle.X + 4, toggle.Y + 4);
+                settings.Click(apply.X + 4, apply.Y + 4);
+                host.Click(count.X + 4, count.Y + 4);
+                host.Settle();
+            }
+            for (int i = 0; i < 5; i++) Round();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 20; i++) Round();
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            await Assert.That(app.SettingsApp!.Toggles).IsEqualTo(25);
+            await Assert.That(app.Applied).IsEqualTo(25);
+            await Assert.That(app.Clicks).IsEqualTo(25);
+            await Allocations.AssertNone(bytes);
+        }
+    }
+
+    /// <summary>
+    /// Each window is a frame of the one application on the AT-SPI bus: a screen reader sees the settings window and
+    /// the dialog appear and go, drives controls in either, and gets nothing done in a window a dialog blocks.
+    /// </summary>
+    [Test, NotInParallel("atspi")]
+    public async Task EachWindowIsAFrameOnTheAccessibilityBus()
+    {
+        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new MainWindowApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Title = "Main", Width = 400, Height = 300, Fonts = fonts, Render = false, Accessibility = true });
+        var (code, log) = AccessibilityTests.RunAtSpi(host, "windows");
+        await Assert.That(code).IsEqualTo(0).Because(log);
+        await Assert.That(app.SettingsApp!.On).IsTrue();
+        await Assert.That(app.Applied).IsEqualTo(1);
+        await Assert.That(app.Confirmed).IsEqualTo(1);
+        await Assert.That(app.Clicks).IsEqualTo(1);
+        await Assert.That(log).Contains("event object:children-changed:add 1 'gpu-cs headless'\nevent object:state-changed:checked 1 'Dark mode'\n"
+            + "event object:children-changed:add 2 'gpu-cs headless'\nevent object:children-changed:remove 2 'gpu-cs headless'");
+    }
+}

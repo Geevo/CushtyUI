@@ -40,8 +40,69 @@ public sealed class UiContext : ICompositorSink
     /// <summary>Reduced-motion preference: when true, animated property changes snap instead.</summary>
     public bool ReducedMotion { get; set; }
 
-    internal bool QuitRequested { get; private set; }
-    public void Quit() => QuitRequested = true;
+    internal bool QuitRequested => _quit.Value;
+    private QuitFlag _quit = new();
+
+    /// <summary>Quits the app: every window closes.</summary>
+    public void Quit() => _quit.Value = true;
+
+    /// <summary>Shared by the windows of one app, so a quit in any of them ends the loop.</summary>
+    internal sealed class QuitFlag { public bool Value; }
+    internal QuitFlag SharedQuit { get => _quit; set => _quit = value; }
+
+    // Windows ------------------------------------------------------------------------------------
+
+    internal IWindowSystem? Windows { get; set; }
+
+    /// <summary>This context's window (null for a host with no window system).</summary>
+    public AppWindow? Window { get; internal set; }
+
+    /// <summary>
+    /// Opens another window for <paramref name="app"/>, owned by this one (kept above it, closed with it). It
+    /// opens after the current batch of events: its <see cref="AppWindow.Ui"/> exists from then on, when
+    /// <paramref name="app"/>'s OnStart runs. Every window's callbacks run on this same thread.
+    /// </summary>
+    public AppWindow OpenWindow(DesktopApp app, WindowOptions? options = null)
+    {
+        IWindowSystem system = Windows ?? throw new InvalidOperationException("This host can't open windows.");
+        var window = new AppWindow(app, options ?? new WindowOptions(), Window, system) { IsOpen = true };
+        system.Open(window);
+        return window;
+    }
+
+    /// <summary>Closes this window after the current batch of events. For the main window that quits.</summary>
+    public void CloseWindow()
+    {
+        if (Window != null) Window.Close();
+        else Quit();
+    }
+
+    /// <summary>
+    /// Asks the host for another pass over every window after this batch: for state changed in another window's
+    /// app (its <c>OnEventsHandled</c> may already have run in this batch).
+    /// </summary>
+    public void WakeWindows() => Window?.WakeAll();
+
+    /// <summary>A modal child is open: this window takes no input.</summary>
+    public bool Blocked => Window is { ModalChildren: > 0 };
+
+    // File dialogs --------------------------------------------------------------------------------
+
+    internal GpuCs.Platform.IFileDialogHost? FileDialogs { get; set; }
+    internal Action<UiContext, GpuCs.Platform.FileDialogResult>? DeliverFileDialog { get; set; }
+    private static int s_dialogIds;
+
+    /// <summary>
+    /// Shows a native file dialog over this window and returns at once with the request's id. The answer comes
+    /// to this window's app as <see cref="DesktopApp.OnFileDialog"/>, on the app thread.
+    /// </summary>
+    public int ShowFileDialog(GpuCs.Platform.FileDialog dialog)
+    {
+        GpuCs.Platform.IFileDialogHost host = FileDialogs ?? throw new InvalidOperationException("This host has no file dialogs.");
+        int id = Interlocked.Increment(ref s_dialogIds);
+        host.Show(dialog, id, result => DeliverFileDialog?.Invoke(this, result));
+        return id;
+    }
 
     /// <summary>Marks subsequent commands as caused by an input event (for latency measurement).</summary>
     internal void BeginInput(long stopwatchTimestamp) => _inputTimestamp = stopwatchTimestamp;
@@ -106,6 +167,8 @@ public sealed class UiContext : ICompositorSink
 
     /// <summary>Publishes all commands sent since the last commit and wakes the render thread.</summary>
     public void Commit() => _queue.Commit();
+
+    internal bool HasUncommitted => _queue.HasUncommitted;
 
     /// <summary>Top-most visual under a logical-pixel point, as last presented on screen; -1 if none.</summary>
     public int HitTest(float x, float y) => _snapshot.HitTest(x, y);

@@ -98,6 +98,45 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
     /// <summary>Requests a re-render after the current event batch.</summary>
     protected void Invalidate() => _invalid = true;
 
+    // Messages posted from outside the batch (another window's app) and file dialogs waiting for an answer.
+    private readonly List<TMsg> _posted = [];
+    private readonly List<(int Id, TMsg Message)> _dialogs = [];
+    private FileDialogResult? _dialogResult;
+
+    /// <summary>
+    /// Queues a message for this app, delivered (to <see cref="Update"/>, then a re-render) after the current batch
+    /// of events. For other windows' apps: an editor window telling the main window a document was saved, say.
+    /// App thread only.
+    /// </summary>
+    public void Post(TMsg message)
+    {
+        _posted.Add(message);
+        _context?.WakeWindows();
+    }
+
+    /// <summary>
+    /// Shows a native file dialog over this window. When the user answers (or cancels), <paramref name="onAnswer"/>
+    /// is delivered to <see cref="Update"/> with the answer in <see cref="FileDialogAnswer"/>.
+    /// </summary>
+    protected void ShowFileDialog(UiContext ui, FileDialog dialog, TMsg onAnswer) => _dialogs.Add((ui.ShowFileDialog(dialog), onAnswer));
+
+    /// <summary>The file dialog answer being delivered: read it while <see cref="Update"/> handles the dialog's message.</summary>
+    protected FileDialogResult FileDialogAnswer => _dialogResult ?? throw new InvalidOperationException("No file dialog answer is being delivered.");
+
+    public sealed override void OnFileDialog(UiContext ui, FileDialogResult result)
+    {
+        for (int i = 0; i < _dialogs.Count; i++)
+        {
+            if (_dialogs[i].Id != result.Id) continue;
+            TMsg message = _dialogs[i].Message;
+            _dialogs.RemoveAt(i);
+            _dialogResult = result;
+            try { Dispatch(ui, message); }
+            finally { _dialogResult = null; }
+            return;
+        }
+    }
+
     /// <summary>Delivers a message as if an element had been clicked.</summary>
     protected void Dispatch(UiContext ui, TMsg message)
     {
@@ -421,6 +460,13 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
     public sealed override void OnEventsHandled(UiContext ui)
     {
         ElementTree<TMsg> tree = Tree;
+        if (_posted.Count > 0)
+        {
+            // Index loop: Update may post more (they are delivered in this pass too).
+            for (int i = 0; i < _posted.Count; i++) Update(ui, _posted[i]);
+            _posted.Clear();
+            _invalid = true;
+        }
         // An image finished loading on a worker (the host was woken for it): describe again, so it lays out
         // at its natural size and is drawn.
         int completions = ImageSource.Completions;
@@ -507,7 +553,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
 
     bool ISemanticActions.Focus(int visualId)
     {
-        if (_context is not { } ui) return false;
+        if (_context is not { Blocked: false } ui) return false;
         Tree.Focus(visualId, ui.Now);
         AfterAction(ui);
         return Tree.FocusedVisualId == visualId;
@@ -515,7 +561,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
 
     bool ISemanticActions.Activate(int visualId)
     {
-        if (_context is not { } ui || !Tree.TryGetClick(visualId, out TMsg message)) return false;
+        if (_context is not { Blocked: false } ui || !Tree.TryGetClick(visualId, out TMsg message)) return false;
         HideTooltip(ui);
         Dispatch(ui, message);
         AfterAction(ui);
@@ -524,7 +570,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
 
     bool ISemanticActions.SetValue(int visualId, double value)
     {
-        if (_context is not { } ui || !Tree.TrySetSlider(visualId, (float)value, out bool changed, out TMsg message)) return false;
+        if (_context is not { Blocked: false } ui || !Tree.TrySetSlider(visualId, (float)value, out bool changed, out TMsg message)) return false;
         if (changed) Dispatch(ui, message);
         AfterAction(ui);
         return true;
@@ -532,7 +578,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
 
     bool ISemanticActions.SetText(int visualId, string text)
     {
-        if (_context is not { } ui || Tree.EditorOf(visualId) is not { } editor) return false;
+        if (_context is not { Blocked: false } ui || Tree.EditorOf(visualId) is not { } editor) return false;
         editor.SelectAll();
         editor.Insert(text);
         _invalid = true;
@@ -542,7 +588,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
 
     bool ISemanticActions.Select(int visualId, int anchor, int caret)
     {
-        if (_context is not { } ui || Tree.EditorOf(visualId) is not { } editor) return false;
+        if (_context is not { Blocked: false } ui || Tree.EditorOf(visualId) is not { } editor) return false;
         editor.Select(anchor, caret);
         if (Tree.FocusedEditor == editor) Tree.SyncFocusedEditor(ui.Now);
         AfterAction(ui);

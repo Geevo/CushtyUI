@@ -12,6 +12,9 @@ internal struct SdlEvent
 {
     [FieldOffset(0)] public uint Type;
     [FieldOffset(8)] public ulong Timestamp; // ns, SDL_GetTicksNS clock
+    // Window, keyboard, text, mouse, drop and user events all keep their window id here (SDL_events.h);
+    // read it only for those (see Sdl3Window.HasWindowId).
+    [FieldOffset(16)] public uint WindowId;
     [FieldOffset(0)] public SdlWindowEvent Window;
     [FieldOffset(0)] public SdlKeyboardEvent Key;
     [FieldOffset(0)] public SdlMouseMotionEvent Motion;
@@ -146,6 +149,13 @@ internal struct SdlDisplayMode
     public nint Internal;
 }
 
+/// <summary>SDL_DialogFileFilter: a display name and patterns such as "png;jpg" or "*".</summary>
+internal unsafe struct SdlDialogFileFilter
+{
+    public byte* Name;
+    public byte* Pattern;
+}
+
 internal static class SdlEventType
 {
     public const uint Quit = 0x100;
@@ -240,6 +250,20 @@ internal static unsafe partial class Sdl
     [LibraryImport(Lib)] public static partial float SDL_GetWindowDisplayScale(nint window);
     [LibraryImport(Lib)] public static partial float SDL_GetWindowPixelDensity(nint window);
     [LibraryImport(Lib)] public static partial byte SDL_SetWindowSize(nint window, int w, int h);
+    [LibraryImport(Lib)] public static partial uint SDL_GetWindowID(nint window);
+    [LibraryImport(Lib)] public static partial byte SDL_SetWindowParent(nint window, nint parent);
+    [LibraryImport(Lib)] public static partial byte SDL_SetWindowModal(nint window, byte modal);
+    [LibraryImport(Lib)] public static partial byte SDL_RaiseWindow(nint window);
+    [LibraryImport(Lib)] public static partial byte SDL_SetWindowMinimumSize(nint window, int w, int h);
+
+    // SDL_dialog.h. The callback runs on whatever thread SDL finishes the dialog on.
+    [LibraryImport(Lib)] public static partial void SDL_ShowFileDialogWithProperties(int type, delegate* unmanaged[Cdecl]<void*, byte**, int, void> callback, void* userdata, uint props);
+    [LibraryImport(Lib)] public static partial uint SDL_CreateProperties();
+    [LibraryImport(Lib)] public static partial void SDL_DestroyProperties(uint props);
+    [LibraryImport(Lib)] public static partial byte SDL_SetStringProperty(uint props, byte* name, byte* value);
+    [LibraryImport(Lib)] public static partial byte SDL_SetPointerProperty(uint props, byte* name, nint value);
+    [LibraryImport(Lib)] public static partial byte SDL_SetNumberProperty(uint props, byte* name, long value);
+    [LibraryImport(Lib)] public static partial byte SDL_SetBooleanProperty(uint props, byte* name, byte value);
     [LibraryImport(Lib)] public static partial uint SDL_GetDisplayForWindow(nint window);
     [LibraryImport(Lib)] public static partial SdlDisplayMode* SDL_GetCurrentDisplayMode(uint displayId);
     [LibraryImport(Lib)] public static partial ushort SDL_GetModState();

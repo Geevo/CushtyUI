@@ -48,28 +48,32 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
 
     private int _applicationId;
     private bool _active;
-    private bool _activeSent;
+    private int _activeFrameSent = int.MinValue; // the frame last announced active (-1 none; MinValue: nothing announced)
+    private int _mainFrameId = -1;               // visual id of the first root, for a single-window app
+    private readonly IWindowFrames? _frames;
 
     /// <summary>
     /// Starts connecting in the background and returns at once. Null if accessibility is turned off
     /// (<c>GPUCS_ACCESSIBILITY=0</c>) or this isn't Linux. <paramref name="wake"/> is called from another thread
     /// when the app thread should call <see cref="Pump"/>.
     /// </summary>
-    public static AtSpiBridge? Start(ISemanticTree tree, ISemanticActions? actions, string appName, Action wake, bool windowActive = false)
+    /// <param name="frames">For an app with several windows (several roots in <paramref name="tree"/>): which is active and where each is. Null: one window, described by <see cref="WindowActive"/> and <see cref="WindowOrigin"/>.</param>
+    public static AtSpiBridge? Start(ISemanticTree tree, ISemanticActions? actions, string appName, Action wake, bool windowActive = false, IWindowFrames? frames = null)
     {
         string? setting = Environment.GetEnvironmentVariable("GPUCS_ACCESSIBILITY");
         if (!OperatingSystem.IsLinux() || setting == "0") return null;
-        return new AtSpiBridge(tree, actions, appName, wake, force: setting == "1", windowActive);
+        return new AtSpiBridge(tree, actions, appName, wake, force: setting == "1", windowActive, frames);
     }
 
-    private AtSpiBridge(ISemanticTree tree, ISemanticActions? actions, string appName, Action wake, bool force, bool windowActive)
+    private AtSpiBridge(ISemanticTree tree, ISemanticActions? actions, string appName, Action wake, bool force, bool windowActive, IWindowFrames? frames)
     {
+        _frames = frames;
         _tree = tree;
         _actions = actions;
         _appName = appName;
         _wake = wake;
         _force = force;
-        _active = _activeSent = windowActive;
+        _active = windowActive;
         _trace = Environment.GetEnvironmentVariable("GPUCS_ACCESSIBILITY_TRACE") == "1";
         _self = GCHandle.Alloc(this);
         _watcher = new Thread(Watch) { IsBackground = true, Name = "gpu-cs AT-SPI" };
@@ -360,7 +364,7 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
     public void AfterCommit()
     {
         if (!_listening || _state != Ready) return;
-        if (_active != _activeSent) AnnounceActive();
+        if (ActiveFrameNow != _activeFrameSent) AnnounceActive();
         long version = _tree.SemanticVersion;
         if (version == _publishedVersion && _published != null) return;
         _publishedVersion = version;

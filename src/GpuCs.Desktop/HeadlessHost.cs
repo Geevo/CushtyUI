@@ -12,6 +12,9 @@ namespace GpuCs.Desktop;
 
 public sealed record HeadlessOptions
 {
+    /// <summary>The main window's title (what <c>windows</c> lists).</summary>
+    public string Title { get; init; } = "gpu-cs";
+
     /// <summary>Viewport size in logical pixels.</summary>
     public int Width { get; init; } = 960;
     public int Height { get; init; } = 640;
@@ -64,6 +67,42 @@ public sealed class HeadlessTextInput : ITextInputHost
 }
 
 /// <summary>
+/// File dialogs for a headless host: nothing is shown; requests wait in <see cref="Pending"/> until the test or
+/// script answers them (oldest first), as a user would.
+/// </summary>
+public sealed class HeadlessFileDialogs : IFileDialogHost
+{
+    private readonly List<(FileDialog Dialog, int Id, Action<FileDialogResult> Done)> _pending = [];
+
+    /// <summary>Dialogs shown and not answered yet, oldest first.</summary>
+    public IReadOnlyList<FileDialog> Pending => _pending.ConvertAll(p => p.Dialog);
+
+    public int Count => _pending.Count;
+
+    void IFileDialogHost.Show(FileDialog dialog, int id, Action<FileDialogResult> done) => _pending.Add((dialog, id, done));
+
+    /// <summary>Answers the oldest dialog with these paths (the first filter counts as selected); none cancels it.</summary>
+    public FileDialog Answer(params string[] paths) => Finish(paths, null);
+
+    /// <summary>The user dismissed the oldest dialog.</summary>
+    public FileDialog Cancel() => Finish([], null);
+
+    /// <summary>The oldest dialog could not be shown (no portal, say).</summary>
+    public FileDialog Fail(string error) => Finish([], error);
+
+    private FileDialog Finish(string[] paths, string? error)
+    {
+        if (_pending.Count == 0) throw new InvalidOperationException("No file dialog is open.");
+        var (dialog, id, done) = _pending[0];
+        _pending.RemoveAt(0);
+        if (dialog.Kind != FileDialogKind.Folder && !dialog.AllowMany && paths.Length > 1)
+            throw new ArgumentException($"The dialog takes one {(dialog.Kind == FileDialogKind.Save ? "file name" : "file")}, not {paths.Length}.");
+        done(new FileDialogResult(id, paths, paths.Length > 0 && dialog.Filters.Length > 0 ? 0 : -1, error));
+        return dialog;
+    }
+}
+
+/// <summary>
 /// Runs a <see cref="DesktopApp"/> with no window, display or second thread: events go in through the
 /// same dispatch the desktop host uses, and each <see cref="Pump"/> applies the app's commands to the
 /// compositor and produces a frame at the manual clock's time. Time only moves when the caller moves
@@ -71,9 +110,17 @@ public sealed class HeadlessTextInput : ITextInputHost
 /// Dawn pipeline into an offscreen texture that <see cref="Capture"/> reads back.
 /// <para>For tests, benchmarks and agents that drive and inspect an app.</para>
 /// </summary>
-public sealed class HeadlessHost : IDisposable
+public sealed class HeadlessHost : IDisposable, IWindowSystem
 {
     private readonly DesktopApp _app;
+    private readonly HeadlessHost _root;
+    private readonly HeadlessOptions _options;
+    // Root only: every open window (the main one first), what the batch asked to open and close, answered dialogs.
+    private readonly List<HeadlessHost> _windows = [];
+    private readonly List<AppWindow> _toOpen = [], _toClose = [];
+    private readonly Queue<(UiContext Ui, FileDialogResult Result)> _dialogResults = new();
+    private readonly WindowSemantics _semantics = new();
+    private bool _wake;
     private readonly CommandQueue _queue = new(16384, growable: true);
     private readonly HarfBuzzShaper? _shaper;
     private readonly FreeTypeRasterizer? _rasterizer;
@@ -83,13 +130,31 @@ public sealed class HeadlessHost : IDisposable
     private bool _presentationPending;
     private int _lastScrollVersion;
 
-    public HeadlessHost(DesktopApp app, HeadlessOptions? options = null)
+    public HeadlessHost(DesktopApp app, HeadlessOptions? options = null) : this(app, options ?? new HeadlessOptions(), null, null) { }
+
+    private HeadlessHost(DesktopApp app, HeadlessOptions options, HeadlessHost? root, AppWindow? handle)
     {
-        options ??= new HeadlessOptions();
         _app = app;
-        Clock = new ManualAnimationClock(options.StartTime);
+        _root = root ?? this;
+        _options = options;
+        Clock = root?.Clock ?? new ManualAnimationClock(options.StartTime);
         Snapshot = new PresentationSnapshot();
-        Ui = new UiContext(_queue, Snapshot, Clock) { TextInput = TextInput };
+        FileDialogs = root?.FileDialogs ?? new HeadlessFileDialogs();
+        handle ??= new AppWindow(app, new WindowOptions { Title = options.Title, Width = options.Width, Height = options.Height }, null, this) { IsOpen = true };
+        Ui = new UiContext(_queue, Snapshot, Clock)
+        {
+            TextInput = TextInput,
+            Windows = _root,
+            Window = handle,
+            FileDialogs = FileDialogs,
+            DeliverFileDialog = static (ui, result) => ((HeadlessHost)ui.Windows!)._dialogResults.Enqueue((ui, result)),
+        };
+        if (root != null) Ui.SharedQuit = root.Ui.SharedQuit;
+        handle.Ui = Ui;
+        _root._windows.Add(this);
+        _root._semantics.Add(handle);
+        if (root != null) root.Active = this;
+        else handle.IsActive = true;
         if (options.Fonts is { } fonts)
         {
             _shaper = fonts.CreateShaper();
@@ -107,14 +172,48 @@ public sealed class HeadlessHost : IDisposable
         _app.OnStart(Ui);
         Ui.Commit();
         Frame();
-        if (options.Accessibility && app.SemanticTree is { } tree)
-            AccessibilityBridge = AtSpiBridge.Start(tree, app.SemanticActions, "gpu-cs headless", static () => { }, windowActive: true);
+        if (root == null) ApplyPending(); // windows opened from OnStart
+        if (root == null && options.Accessibility && app.SemanticTree is { } tree)
+            AccessibilityBridge = AtSpiBridge.Start(_semantics, _semantics, "gpu-cs headless", static () => { }, frames: _semantics);
     }
 
     /// <summary>The AT-SPI bridge when <see cref="HeadlessOptions.Accessibility"/> asked for one (it connects in the background).</summary>
     public AtSpiBridge? AccessibilityBridge { get; }
 
     public UiContext Ui { get; }
+
+    /// <summary>This host's window (the main one, or one the app opened).</summary>
+    public AppWindow Window => Ui.Window!;
+    public string Title => Window.Title;
+
+    /// <summary>Every open window's host, the main one first.</summary>
+    public IReadOnlyList<HeadlessHost> Windows => _root._windows;
+
+    /// <summary>
+    /// The window a user would be looking at: the last one opened (or raised, or picked with <see cref="Activate"/>);
+    /// when it closes, the one that opened it. Scripts send their commands here.
+    /// </summary>
+    public HeadlessHost Active
+    {
+        get => _root._active ?? _root;
+        private set
+        {
+            _root._active = value;
+            foreach (HeadlessHost w in _root._windows) w.Window.IsActive = w == value;
+        }
+    }
+    private HeadlessHost? _active;
+
+    /// <summary>Makes the window with this title <see cref="Active"/>.</summary>
+    public HeadlessHost Activate(string title)
+    {
+        foreach (HeadlessHost w in _root._windows)
+            if (w.Title == title) return Active = w;
+        throw new InvalidOperationException($"No window \"{title}\". Open: {string.Join(", ", _root._windows.ConvertAll(w => "\"" + w.Title + "\""))}");
+    }
+
+    /// <summary>File dialogs the app showed, waiting for an answer (shared by all windows).</summary>
+    public HeadlessFileDialogs FileDialogs { get; }
     public ManualAnimationClock Clock { get; }
     public double Now => Clock.Now;
     public Compositor Compositor { get; }
@@ -143,6 +242,19 @@ public sealed class HeadlessHost : IDisposable
     /// paced drag may go on) are queued as events for the next pump, as the desktop host delivers them.
     /// </summary>
     public void Pump()
+    {
+        HeadlessHost root = _root;
+        for (int round = 0; round < 8; round++)
+        {
+            root._wake = false;
+            while (root._dialogResults.TryDequeue(out var d))
+                if (d.Ui.Window is not { IsOpen: false }) d.Ui.Window!.App.OnFileDialog(d.Ui, d.Result);
+            for (int i = 0; i < root._windows.Count; i++) root._windows[i].PumpOne();
+            if (!root.ApplyPending() && !root._wake) break;
+        }
+    }
+
+    private void PumpOne()
     {
         while (!Ui.QuitRequested && Ui.TryTakePostedEvent(out PlatformEvent ev))
         {
@@ -179,10 +291,10 @@ public sealed class HeadlessHost : IDisposable
         double start = Now;
         var waited = System.Diagnostics.Stopwatch.StartNew();
         Pump();
-        while (Compositor.IsAnimating || Compositor.NeedsRedraw || Ui.HasPostedEvents || GpuCs.Imaging.ImageSource.Pending > 0)
+        while (AnyMoving() || GpuCs.Imaging.ImageSource.Pending > 0)
         {
             // Decodes run on worker threads in real time: wait for them without moving the clock.
-            if (!Compositor.IsAnimating && !Compositor.NeedsRedraw && !Ui.HasPostedEvents)
+            if (!AnyMoving())
             {
                 if (waited.Elapsed.TotalSeconds > maxSeconds)
                     throw new TimeoutException($"{GpuCs.Imaging.ImageSource.Pending} image(s) still loading after {maxSeconds} s");
@@ -191,11 +303,118 @@ public sealed class HeadlessHost : IDisposable
                 continue;
             }
             if (Now - start > maxSeconds)
-                throw new TimeoutException($"Still animating after {maxSeconds} s: {Compositor.DescribeActive(Now)}");
+                throw new TimeoutException($"Still animating after {maxSeconds} s: {DescribeMoving()}");
             Clock.Set(Now + frameInterval);
             Pump();
         }
         return Now - start;
+    }
+
+    private bool AnyMoving()
+    {
+        foreach (HeadlessHost w in _root._windows)
+            if (w.Compositor.IsAnimating || w.Compositor.NeedsRedraw || w.Ui.HasPostedEvents) return true;
+        return _root._dialogResults.Count > 0;
+    }
+
+    private string DescribeMoving()
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (HeadlessHost w in _root._windows)
+            if (w.Compositor.IsAnimating) sb.Append(_root._windows.Count > 1 ? $"[{w.Title}] " : "").Append(w.Compositor.DescribeActive(Now)).Append(' ');
+        return sb.ToString().TrimEnd();
+    }
+
+    // Windows ------------------------------------------------------------------------------------
+
+    void IWindowSystem.Open(AppWindow window) => _toOpen.Add(window);
+
+    void IWindowSystem.Close(AppWindow window)
+    {
+        if (!_toClose.Contains(window)) _toClose.Add(window);
+    }
+
+    void IWindowSystem.Wake() => _wake = true;
+
+    void IWindowSystem.Raise(AppWindow window)
+    {
+        if (HostOf(window) is { } w) Active = w;
+    }
+
+    private HeadlessHost? HostOf(AppWindow window)
+    {
+        foreach (HeadlessHost w in _windows)
+            if (w.Window == window) return w;
+        return null;
+    }
+
+    /// <summary>Root only: opens and closes what the last batch asked for; true if any window opened or closed.</summary>
+    private bool ApplyPending()
+    {
+        bool changed = _toClose.Count > 0 || _toOpen.Count > 0;
+        for (int i = 0; i < _toClose.Count; i++) CloseTree(_toClose[i]);
+        _toClose.Clear();
+        for (int i = 0; i < _toOpen.Count; i++)
+        {
+            AppWindow handle = _toOpen[i];
+            if (!handle.IsOpen) continue;
+            HeadlessHost? owner = handle.Parent == null ? null : HostOf(handle.Parent);
+            if (owner == null) { handle.IsOpen = false; continue; }
+            WindowOptions o = handle.Options;
+            _ = new HeadlessHost(handle.App, _options with { Title = o.Title, Width = o.Width, Height = o.Height, Accessibility = false }, this, handle);
+            if (o.Modal)
+            {
+                owner.Window.ModalChildren++;
+                owner.Window.ModalChild = handle;
+                owner.Ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerLeave });
+            }
+        }
+        _toOpen.Clear();
+        return changed;
+    }
+
+    private void CloseTree(AppWindow handle)
+    {
+        if (handle.IsMain) { Ui.Quit(); return; }
+        for (int i = _windows.Count - 1; i >= 0; i--)
+            if (i < _windows.Count && _windows[i].Window.Parent == handle) CloseTree(_windows[i].Window);
+        foreach (AppWindow pending in _toOpen)
+            if (pending.Parent == handle) pending.IsOpen = false;
+        if (HostOf(handle) is not { } w) return;
+        _windows.Remove(w);
+        _semantics.Remove(handle);
+        handle.IsOpen = false;
+        handle.IsActive = false;
+        w._app.OnClosed(w.Ui);
+        w.Dispose();
+        HeadlessHost? owner = handle.Parent == null ? null : HostOf(handle.Parent);
+        if (handle.Options.Modal && handle.Parent is { } parent)
+        {
+            parent.ModalChildren--;
+            if (parent.ModalChild == handle) parent.ModalChild = null;
+        }
+        if (_active == w) Active = owner ?? this;
+    }
+
+    /// <summary>Answers the oldest open file dialog with these paths (as the user picking them) and pumps.</summary>
+    public void AnswerFileDialog(params string[] paths)
+    {
+        FileDialogs.Answer(paths);
+        Pump();
+    }
+
+    /// <summary>Cancels the oldest open file dialog and pumps.</summary>
+    public void CancelFileDialog()
+    {
+        FileDialogs.Cancel();
+        Pump();
+    }
+
+    /// <summary>Asks to close this window as its close button would (the app may refuse), and pumps.</summary>
+    public void RequestClose()
+    {
+        Post(new PlatformEvent { Kind = PlatformEventKind.CloseRequested });
+        Pump();
     }
 
     /// <summary>Renders the current state (at the current clock time) and reads it back. Needs <see cref="HeadlessOptions.Render"/>.</summary>
@@ -456,6 +675,8 @@ public sealed class HeadlessHost : IDisposable
 
     public void Dispose()
     {
+        if (_root == this)
+            for (int i = _windows.Count - 1; i > 0; i--) _windows[i].Dispose();
         AccessibilityBridge?.Dispose();
         _renderer?.Dispose();
         _rasterizer?.Dispose();

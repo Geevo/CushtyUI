@@ -6,6 +6,9 @@ namespace GpuCs.Platform.Sdl3;
 /// <summary>
 /// An SDL3 desktop window. Must be created, pumped and disposed on the process main thread
 /// (an SDL/OS requirement). It exposes only platform-neutral types to the rest of the framework.
+/// <para>SDL has one event queue for the process: <see cref="WaitAny"/>/<see cref="PollAny"/> take the next event
+/// of any window, translated by the window it belongs to (its scale, its text state) and stamped with its
+/// <see cref="PlatformEvent.WindowId"/>. Events of no window (quit) carry 0.</para>
 /// </summary>
 public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
 {
@@ -17,23 +20,44 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
 
     public string VideoDriver { get; }
 
-    public Sdl3Window(string title, int width, int height)
+    /// <summary>SDL's id for this window: <see cref="PlatformEvent.WindowId"/> of its events.</summary>
+    public uint Id { get; }
+
+    // Main thread only (SDL's rule for windows and events).
+    private static readonly Dictionary<uint, Sdl3Window> s_windows = [];
+    private static int s_initCount;
+    private static uint s_wakeType;
+    private static Sdl3Window? s_pending; // the window whose text event is still being handed out in pieces
+
+    /// <summary>Windows open now.</summary>
+    public static int OpenCount => s_windows.Count;
+
+    public Sdl3Window(string title, int width, int height, bool resizable = true)
     {
         Sdl.EnsureResolver();
         // Let the window manager compositor stay in charge on X11; keep the screensaver policy default.
         SetHint("SDL_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR", "0");
         // We draw the composition (preedit) ourselves at the caret; the IME draws only its candidate list.
         SetHint("SDL_IME_IMPLEMENTED_UI", "composition");
-        if (Sdl.SDL_Init(Sdl.InitVideo) == 0) throw new InvalidOperationException("SDL_Init failed: " + Sdl.GetError());
+        // Closing a window is the app's decision (it may keep it open, or close the others first): no automatic quit.
+        SetHint("SDL_QUIT_ON_LAST_WINDOW_CLOSE", "0");
+        if (s_initCount == 0 && Sdl.SDL_Init(Sdl.InitVideo) == 0) throw new InvalidOperationException("SDL_Init failed: " + Sdl.GetError());
+        s_initCount++;
 
         VideoDriver = Marshal.PtrToStringUTF8((nint)Sdl.SDL_GetCurrentVideoDriver()) ?? "?";
-        ulong flags = Sdl.WindowResizable | Sdl.WindowHighPixelDensity | Sdl.WindowHidden;
+        ulong flags = (resizable ? Sdl.WindowResizable : 0) | Sdl.WindowHighPixelDensity | Sdl.WindowHidden;
         if (OperatingSystem.IsMacOS()) flags |= 0x20000000; // SDL_WINDOW_METAL
         fixed (byte* t = Utf8(title))
         {
             _window = Sdl.SDL_CreateWindow(t, width, height, flags);
         }
-        if (_window == 0) throw new InvalidOperationException("SDL_CreateWindow failed: " + Sdl.GetError());
+        if (_window == 0)
+        {
+            if (--s_initCount == 0) Sdl.SDL_Quit();
+            throw new InvalidOperationException("SDL_CreateWindow failed: " + Sdl.GetError());
+        }
+        Id = Sdl.SDL_GetWindowID(_window);
+        s_windows[Id] = this;
         // The size asked for is logical. Where window units are physical pixels (X11, Windows) the
         // pixel density is 1 even on a scaled display, so scale the window up to keep its logical size;
         // otherwise a 900x640 window at 200% gave a 450x320 layout. (Wayland and macOS report a density
@@ -41,10 +65,28 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         float scale = Scale, density = Sdl.SDL_GetWindowPixelDensity(_window);
         if (scale != 1 && MathF.Abs(density - 1) < 0.01f)
             Sdl.SDL_SetWindowSize(_window, (int)MathF.Round(width * scale), (int)MathF.Round(height * scale));
-        _wakeType = Sdl.SDL_RegisterEvents(2); // presentation changed, plain wake
+        if (s_wakeType == 0) s_wakeType = Sdl.SDL_RegisterEvents(2); // presentation changed, plain wake
+        _wakeType = s_wakeType;
     }
 
     private readonly uint _wakeType;
+
+    /// <summary>
+    /// Makes this window a child of <paramref name="parent"/> (kept above it, and closed with it by some
+    /// window managers); <paramref name="modal"/> also asks the platform to block the parent's input.
+    /// </summary>
+    public void SetParent(Sdl3Window? parent, bool modal)
+    {
+        Sdl.SDL_SetWindowParent(_window, parent?._window ?? 0);
+        if (parent != null) Sdl.SDL_SetWindowModal(_window, modal ? (byte)1 : (byte)0);
+    }
+
+    /// <summary>Asks the window manager to raise the window and give it focus.</summary>
+    public void Raise() => Sdl.SDL_RaiseWindow(_window);
+
+    public void SetMinimumSize(int width, int height) => Sdl.SDL_SetWindowMinimumSize(_window, width, height);
+
+    internal nint Handle => _window;
 
     /// <summary>
     /// Thread-safe: queues a <see cref="PlatformEventKind.PresentationChanged"/> event, waking
@@ -56,6 +98,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         SdlEvent e = default;
         e.Type = _wakeType;
         e.Timestamp = Sdl.SDL_GetTicksNS();
+        e.WindowId = Id;
         Sdl.SDL_PushEvent(&e);
     }
 
@@ -69,6 +112,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         SdlEvent e = default;
         e.Type = _wakeType + 1;
         e.Timestamp = Sdl.SDL_GetTicksNS();
+        e.WindowId = Id;
         Sdl.SDL_PushEvent(&e);
     }
 
@@ -152,33 +196,80 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
     }
 
     /// <summary>
-    /// Blocks until at least one event arrives (or the timeout elapses), then translates it.
+    /// Blocks until at least one event (of any window) arrives, or the timeout elapses, then translates it.
     /// Returns false on timeout. Use a negative timeout to wait forever: zero CPU while idle.
     /// </summary>
-    public bool WaitEvent(out PlatformEvent ev, int timeoutMs = -1)
+    public bool WaitEvent(out PlatformEvent ev, int timeoutMs = -1) => WaitAny(out ev, timeoutMs);
+
+    /// <summary>The next pending event of any window, if there is one.</summary>
+    public bool PollEvent(out PlatformEvent ev) => PollAny(out ev);
+
+    /// <inheritdoc cref="WaitEvent"/>
+    public static bool WaitAny(out PlatformEvent ev, int timeoutMs = -1)
     {
-        if (TakePendingText(out ev)) return true;
+        if (TakePending(out ev)) return true;
         SdlEvent e;
         if (Sdl.SDL_WaitEventTimeout(&e, timeoutMs) == 0)
         {
             ev = default;
             return false;
         }
-        ev = Translate(in e);
+        ev = Route(in e);
         return true;
     }
 
-    public bool PollEvent(out PlatformEvent ev)
+    /// <inheritdoc cref="PollEvent"/>
+    public static bool PollAny(out PlatformEvent ev)
     {
-        if (TakePendingText(out ev)) return true;
+        if (TakePending(out ev)) return true;
         SdlEvent e;
         if (Sdl.SDL_PollEvent(&e) == 0)
         {
             ev = default;
             return false;
         }
-        ev = Translate(in e);
+        ev = Route(in e);
         return true;
+    }
+
+    private static bool TakePending(out PlatformEvent ev)
+    {
+        ev = default;
+        if (s_pending == null) return false;
+        if (s_pending.TakePendingText(out ev))
+        {
+            ev.WindowId = s_pending.Id;
+            if (s_pending._pendingLength == 0) s_pending = null;
+            return true;
+        }
+        s_pending = null;
+        return false;
+    }
+
+    // Window, keyboard (keys and text), mouse (motion, buttons, wheel), drop and our own wake events say which
+    // window they belong to; device added/removed events put a device id in the same place.
+    private static bool HasWindowId(uint type) =>
+        type is >= 0x202 and < 0x300 or >= SdlEventType.KeyDown and <= SdlEventType.TextInput
+            or >= SdlEventType.MouseMotion and <= SdlEventType.MouseWheel or >= 0x1000 and <= 0x1004
+        || (s_wakeType != 0 && type - s_wakeType < 2);
+
+    private static PlatformEvent Route(in SdlEvent e)
+    {
+        Sdl3Window? w = null;
+        if (HasWindowId(e.Type))
+        {
+            // An event for a window already closed is dropped.
+            if (!s_windows.TryGetValue(e.WindowId, out w)) return default;
+        }
+        else
+        {
+            foreach (Sdl3Window any in s_windows.Values) { w = any; break; }
+            if (w == null) return e.Type == SdlEventType.Quit ? new PlatformEvent { Kind = PlatformEventKind.Quit } : default;
+        }
+        PlatformEvent ev = w.Translate(in e);
+        ev.WindowId = HasWindowId(e.Type) ? w.Id : 0;
+        if (w._pendingLength > 0) s_pending = w;
+        return ev;
     }
 
     // Text input ----------------------------------------------------------------------------------
@@ -462,8 +553,16 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
 
     public void Dispose()
     {
+        if (_window == 0) return;
         if (_metalView != 0) { Sdl.SDL_Metal_DestroyView(_metalView); _metalView = 0; }
-        if (_window != 0) { Sdl.SDL_DestroyWindow(_window); _window = 0; }
-        Sdl.SDL_Quit();
+        s_windows.Remove(Id);
+        if (s_pending == this) s_pending = null;
+        Sdl.SDL_DestroyWindow(_window);
+        _window = 0;
+        if (--s_initCount == 0)
+        {
+            Sdl.SDL_Quit();
+            s_wakeType = 0;
+        }
     }
 }

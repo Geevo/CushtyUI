@@ -122,6 +122,46 @@ if mode == "naming":
     print("OK")
     sys.exit(0)
 
+if mode == "windows":
+    def frames():
+        return [app.get_child_at_index(i) for i in range(app.get_child_count())]
+    def names():
+        return [f.get_name() for f in frames()]
+    def wait(cond, seconds=3):
+        end = time.time() + seconds
+        while time.time() < end and not cond():
+            pump(0.05)
+    def act(frame, name):
+        return find(frame, name, "button").get_action_iface().do_action(0)
+    check(names() == ["Main"], f"one frame, the main window: {names()}")
+    check(frames()[0].get_role_name() == "frame", "it is a frame")
+    check("active" in states(frames()[0]), "the main window is active")
+    act(frames()[0], "Open settings")
+    wait(lambda: names() == ["Main", "Settings"])
+    check(names() == ["Main", "Settings"], f"a second frame for the settings window: {names()}")
+    main, settings = frames()
+    check(find(main, "Apply") is None and find(settings, "Apply") is not None, "each frame holds its own window's elements")
+    check("active" in states(settings) and "active" not in states(main), "the new window is the active one")
+    check(settings.get_index_in_parent() == 1, "the settings frame is the application's second child")
+    toggle = find(settings, "Dark mode", "toggle button") or find(settings, "Dark mode")
+    check(toggle is not None and toggle.get_action_iface().do_action(0), "Dark mode toggled in the second window")
+    check(act(settings, "Apply"), "Apply pressed in the second window")
+    wait(lambda: find(frames()[0], "Applied 1") is not None)
+    check(find(frames()[0], "Applied 1") is not None, "the main window heard about it")
+    act(frames()[0], "Open dialog")
+    wait(lambda: len(frames()) == 3)
+    check(names() == ["Main", "Settings", "Confirm"], f"the dialog's frame: {names()}")
+    check(not act(frames()[0], "Count"), "the main window takes no actions while the dialog is open")
+    check(act(frames()[2], "OK"), "OK pressed in the dialog")
+    wait(lambda: len(frames()) == 2)
+    check(names() == ["Main", "Settings"], f"the dialog's frame went: {names()}")
+    check(act(frames()[0], "Count"), "the main window takes actions again")
+    pump(0.5)
+    for line in events:
+        print("event", line)
+    print("OK")
+    sys.exit(0)
+
 if mode == "shortcuts":
     save = find(app, "Save", "button")
     act = save.get_action_iface()

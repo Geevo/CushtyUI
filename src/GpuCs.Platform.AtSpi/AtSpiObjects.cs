@@ -23,6 +23,7 @@ public sealed unsafe partial class AtSpiBridge
         public readonly Dictionary<int, int> Index;
         public readonly List<int>?[] Children;
         public readonly int[] IndexInParent;
+        public readonly List<int> Roots = []; // the windows: the application's children
         public readonly int Focused = -1;
 
         public View(IReadOnlyList<SemanticNode> nodes)
@@ -36,22 +37,46 @@ public sealed unsafe partial class AtSpiBridge
                 SemanticNode n = nodes[i];
                 Index[n.VisualId] = i;
                 if (n.Is(SemanticState.Focused)) Focused = i;
-                if (n.Parent < 0) continue; // the window: the application's only child
+                if (n.Parent < 0)
+                {
+                    IndexInParent[i] = Roots.Count;
+                    Roots.Add(i);
+                    continue;
+                }
                 List<int> siblings = Children[n.Parent] ??= [];
                 IndexInParent[i] = siblings.Count;
                 siblings.Add(i);
             }
         }
 
-        public int ChildCount(int i) => i < 0 ? (Nodes.Count > 0 ? 1 : 0) : Children[i]?.Count ?? 0;
+        public int ChildCount(int i) => i < 0 ? Roots.Count : Children[i]?.Count ?? 0;
 
-        public int Child(int i, int k) => i < 0 ? (k == 0 && Nodes.Count > 0 ? 0 : -2) : Children[i] is { } c && (uint)k < (uint)c.Count ? c[k] : -2;
+        public int Child(int i, int k)
+        {
+            List<int>? c = i < 0 ? Roots : Children[i];
+            return c != null && (uint)k < (uint)c.Count ? c[k] : -2;
+        }
+
+        /// <summary>The window an element is in (its root).</summary>
+        public int RootOf(int i)
+        {
+            while (Nodes[i].Parent >= 0) i = Nodes[i].Parent;
+            return i;
+        }
     }
 
     private View? _view, _published;
     private long _publishedVersion = long.MinValue;
 
-    private View BuildView() => new(_tree.GetSemantics());
+    private View BuildView()
+    {
+        var v = new View(_tree.GetSemantics());
+        if (v.Nodes.Count > 0) _mainFrameId = v.Nodes[0].VisualId;
+        return v;
+    }
+
+    /// <summary>Visual id of the active window, or -1.</summary>
+    private int ActiveFrameNow => _frames?.ActiveFrame ?? (_active ? _mainFrameId : -1);
 
     private View CurrentView() => _view ??= BuildView();
 
@@ -134,7 +159,7 @@ public sealed unsafe partial class AtSpiBridge
             // Start from what is there now; changes from here on are announced.
             _published = BuildView();
             _publishedVersion = _tree.SemanticVersion;
-            _activeSent = !_active; // announce the window's state to the newcomer
+            _activeFrameSent = int.MinValue; // announce the windows' state to the newcomer
         }
         if (!_listening) _published = null;
         if (_trace) Console.Error.WriteLine($"[gpu-cs] accessibility: {member}, {_listeners.Count} listeners");
@@ -309,7 +334,7 @@ public sealed unsafe partial class AtSpiBridge
         {
             case Role.Window:
                 s |= Bit(Visible) | Bit(Showing);
-                if (_active) s |= Bit(Active);
+                if (n.VisualId == ActiveFrameNow) s |= Bit(Active);
                 break;
             case Role.Checkbox or Role.Switch:
                 s |= Bit(Checkable);
@@ -365,7 +390,7 @@ public sealed unsafe partial class AtSpiBridge
                 WriteRef(v, v.Child(i, k));
                 return reply;
             }
-            case "GetIndexInParent": return IntReply(msg, i < 0 ? -1 : v.Nodes[i].Parent < 0 ? 0 : v.IndexInParent[i]);
+            case "GetIndexInParent": return IntReply(msg, i < 0 ? -1 : v.IndexInParent[i]);
             case "GetRole":
             {
                 nint reply = NewReply(msg);
@@ -575,7 +600,12 @@ public sealed unsafe partial class AtSpiBridge
     {
         RectF b = v.Nodes[i].Bounds;
         float x = b.X, y = b.Y;
-        if (coords == 0) { x += WindowOrigin.X; y += WindowOrigin.Y; }
+        if (coords == 0)
+        {
+            (int X, int Y) origin = _frames?.FrameOrigin(v.Nodes[v.RootOf(i)].VisualId) ?? WindowOrigin;
+            x += origin.X;
+            y += origin.Y;
+        }
         else if (coords == 2 && v.Nodes[i].Parent >= 0) { x -= v.Nodes[v.Nodes[i].Parent].Bounds.X; y -= v.Nodes[v.Nodes[i].Parent].Bounds.Y; }
         return ((int)MathF.Round(x), (int)MathF.Round(y), (int)MathF.Round(b.Width), (int)MathF.Round(b.Height));
     }
@@ -967,12 +997,19 @@ public sealed unsafe partial class AtSpiBridge
 
     private void AnnounceActive()
     {
-        _activeSent = _active;
         View v = _published ?? BuildView();
+        int now = ActiveFrameNow, before = _activeFrameSent;
+        _activeFrameSent = now;
         if (v.Nodes.Count == 0) return;
-        string path = PathOf(v, 0);
-        Emit(path, "org.a11y.atspi.Event.Window", _active ? "Activate" : "Deactivate", "", 0, 0, 's', NameOf(v.Nodes[0]));
-        State(v, 0, "active", _active);
+        if (v.Index.TryGetValue(before, out int was) && before != now) WindowActivation(v, was, false);
+        else if (before == int.MinValue && now < 0) WindowActivation(v, 0, false); // a newcomer learns no window is active
+        if (now >= 0 && v.Index.TryGetValue(now, out int active)) WindowActivation(v, active, true);
+    }
+
+    private void WindowActivation(View v, int i, bool active)
+    {
+        Emit(PathOf(v, i), "org.a11y.atspi.Event.Window", active ? "Activate" : "Deactivate", "", 0, 0, 's', NameOf(v.Nodes[i]));
+        State(v, i, "active", active);
     }
 
     // Everything that differs between two reads of the tree, as the events a screen reader follows.
@@ -982,7 +1019,13 @@ public sealed unsafe partial class AtSpiBridge
         for (int j = 0; j < old.Nodes.Count; j++)
         {
             SemanticNode o = old.Nodes[j];
-            if (now.Index.ContainsKey(o.VisualId) || o.Parent < 0) continue;
+            if (now.Index.ContainsKey(o.VisualId)) continue;
+            if (o.Parent < 0)
+            {
+                // A window closed.
+                Emit(RootPath, EventObject, "ChildrenChanged", "remove", old.IndexInParent[j], 0, 'r', (_bus, PathOf(old, j)));
+                continue;
+            }
             if (!now.Index.ContainsKey(old.Nodes[o.Parent].VisualId)) continue;
             Emit(PathOf(now, now.Index[old.Nodes[o.Parent].VisualId]), EventObject, "ChildrenChanged", "remove",
                 old.IndexInParent[j], 0, 'r', (_bus, PathOf(old, j)));
@@ -990,7 +1033,13 @@ public sealed unsafe partial class AtSpiBridge
         for (int k = 0; k < now.Nodes.Count; k++)
         {
             SemanticNode n = now.Nodes[k];
-            if (old.Index.ContainsKey(n.VisualId) || n.Parent < 0) continue;
+            if (old.Index.ContainsKey(n.VisualId)) continue;
+            if (n.Parent < 0)
+            {
+                // A window opened.
+                Emit(RootPath, EventObject, "ChildrenChanged", "add", now.IndexInParent[k], 0, 'r', (_bus, PathOf(now, k)));
+                continue;
+            }
             if (!old.Index.ContainsKey(now.Nodes[n.Parent].VisualId)) continue;
             Emit(PathOf(now, n.Parent), EventObject, "ChildrenChanged", "add", now.IndexInParent[k], 0, 'r', (_bus, PathOf(now, k)));
         }
