@@ -29,6 +29,8 @@ public abstract class UiApp<TMsg> : DesktopApp where TMsg : unmanaged
     /// <summary>The retained tree (available from <see cref="Started"/> on).</summary>
     protected ElementTree<TMsg> Tree => _tree ?? throw new InvalidOperationException("The app has not started.");
 
+    public override ISemanticTree? SemanticTree => _tree;
+
     /// <summary>Wall time of the last render + reconcile + layout pass, in milliseconds.</summary>
     public double LastUpdateMs { get; private set; }
 

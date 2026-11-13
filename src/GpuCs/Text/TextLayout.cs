@@ -120,6 +120,16 @@ public sealed class TextLayout
     // Any width at or beyond the widest paragraph breaks exactly like "no wrapping".
     private float Effective(float wrap) => !Style.Wrap || wrap <= 0 || wrap >= MaxContentWidth - 0.01f ? 0 : wrap;
 
+    /// <summary>Records the text without shaping it (a tree with no shaper still reports its text).</summary>
+    public void KeepText(ReadOnlySpan<char> text)
+    {
+        if (Text.SequenceEqual(text)) return;
+        if (_text.Length < text.Length) _text = new char[GrowTo(_text.Length, text.Length)];
+        text.CopyTo(_text);
+        _textLength = text.Length;
+        _paragraphCount = 0; // not shaped for this text
+    }
+
     /// <summary>Shapes (if the text or style changed) and breaks lines. Allocates only to grow its buffers past their high-water mark.</summary>
     public void Layout(ITextShaper shaper, ReadOnlySpan<char> text, in TextStyle style, float wrapWidth)
     {

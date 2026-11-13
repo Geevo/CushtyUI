@@ -1,0 +1,243 @@
+using System.Globalization;
+using System.Text;
+using GpuCs.Diagnostics;
+using GpuCs.Platform;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Desktop;
+
+/// <summary>
+/// Runs any app headless from a line-based script, so a person or an agent can drive it and look at it with
+/// no window: <c>MyApp --headless script.txt</c>, or <c>--headless</c> alone (or <c>--headless -</c>) to read
+/// commands from stdin one at a time. <c>GPUCS_HEADLESS=script.txt</c> does the same without the argument.
+/// Every command prints its result and then <c>ok</c> or <c>error: ...</c>. A script file stops at the first
+/// error with exit code 1; stdin carries on. Run <c>help</c> for the commands.
+/// </summary>
+public static class HeadlessScript
+{
+    public const string Help = """
+        Commands (names are matched exactly; quote them; a role narrows the match):
+          dump                          print the semantic tree (role "name" value state key #id [x,y wxh])
+          find "name" [role]            print one element
+          click "name" [role]           click the middle of an element
+          click <x> <y>                 click at a point (logical px)
+          hover "name" [role]           move the pointer over an element
+          move <x> <y>                  move the pointer
+          focus "name" [role]           press Tab until the element has focus
+          key <combo>                   e.g. tab, shift+tab, enter, escape, space, down, ctrl+a, backspace, x
+          type "text"                   type text into the focused element
+          typeinto "name" "text"        focus a text field, select all, type over it
+          scroll "name" <dy>            wheel over an element (positive dy scrolls down)
+          expect "name" [role] <check>  fail unless: checked, unchecked, focused, visible, hidden, value=TEXT
+          settle [max-seconds]          step frames until nothing moves (done after every input command)
+          advance <seconds>             move the clock forward frame by frame (for tooltips, timers)
+          capture <file.png>            render the window and save it (needs a GPU; not with GPUCS_HEADLESS_GPU=0)
+          stats                         frames, clock time, renderer
+          help                          this text
+          quit
+        Lines starting with # are comments.
+        """;
+
+    /// <summary>True if the command line or environment asks for a headless run; <paramref name="source"/> is a file or "-".</summary>
+    public static bool Requested(out string source)
+    {
+        string[] args = Environment.GetCommandLineArgs();
+        for (int i = 1; i < args.Length; i++)
+        {
+            if (args[i] != "--headless") continue;
+            source = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? args[i + 1] : "-";
+            return true;
+        }
+        source = Environment.GetEnvironmentVariable("GPUCS_HEADLESS") ?? "";
+        return source.Length > 0;
+    }
+
+    public static int Run(DesktopApp app, DesktopOptions options, string source)
+    {
+        bool interactive = source == "-";
+        TextReader input = interactive ? Console.In : File.OpenText(source);
+        using FontLibrary? fonts = FontLibrary.CreateDefault();
+        bool gpu = Environment.GetEnvironmentVariable("GPUCS_HEADLESS_GPU") != "0";
+        float scale = float.TryParse(Environment.GetEnvironmentVariable("GPUCS_HEADLESS_SCALE"), NumberStyles.Float, CultureInfo.InvariantCulture, out float s) ? s : 1;
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = options.Width, Height = options.Height, Scale = scale, Fonts = fonts, Render = gpu,
+        });
+        Console.WriteLine($"[gpu-cs] headless {options.Width}x{options.Height} at {scale:0.##}x | {host.RendererDescription}{(interactive ? " | type help" : "")}");
+        try { return Execute(host, input, Console.Out, interactive); }
+        finally { if (!interactive) input.Dispose(); }
+    }
+
+    /// <summary>Runs commands from <paramref name="input"/> against <paramref name="host"/>; 1 if a script line failed.</summary>
+    public static int Execute(HeadlessHost host, TextReader input, TextWriter output, bool interactive)
+    {
+        host.Settle();
+        int lineNo = 0;
+        while (input.ReadLine() is { } line)
+        {
+            lineNo++;
+            string trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed[0] == '#') continue;
+            if (!interactive) output.WriteLine("> " + trimmed);
+            try
+            {
+                List<string> t = Tokenize(trimmed);
+                if (t[0] is "quit" or "exit") break;
+                Execute(host, t, output);
+                output.WriteLine("ok");
+            }
+            catch (Exception e) when (e is InvalidOperationException or ArgumentException or FormatException or IOException or TimeoutException)
+            {
+                output.WriteLine($"error: {(interactive ? "" : $"line {lineNo}: ")}{e.Message}");
+                if (!interactive) return 1;
+            }
+            output.Flush();
+            if (host.QuitRequested) break;
+        }
+        return 0;
+    }
+
+    private static void Execute(HeadlessHost host, List<string> t, TextWriter output)
+    {
+        string cmd = t[0].ToLowerInvariant();
+        switch (cmd)
+        {
+            case "help": output.Write(Help); break;
+            case "dump": output.Write(host.Dump()); break;
+            case "find": output.Write(host.Find(t[Arg(t, 1)], RoleAt(t, 2)).ToString()); break;
+            case "stats":
+                output.WriteLine($"frames {host.FramesRendered}, clock {host.Now:0.###} s, renderer {host.RendererDescription}");
+                break;
+            case "settle":
+                double took = host.Settle(t.Count > 1 ? Num(t[1]) : 10);
+                output.WriteLine($"settled after {took:0.###} s");
+                break;
+            case "advance": host.Advance(Num(t[Arg(t, 1)])); break;
+            case "click":
+                if (t.Count >= 3 && IsNumber(t[1]) && IsNumber(t[2])) host.Click(Num(t[1]), Num(t[2]));
+                else host.Click(t[Arg(t, 1)], RoleAt(t, 2));
+                host.Settle();
+                break;
+            case "hover":
+            {
+                SemanticNode n = host.Find(t[Arg(t, 1)], RoleAt(t, 2));
+                host.PointerMove(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+                host.Settle();
+                break;
+            }
+            case "move": host.PointerMove(Num(t[Arg(t, 1)]), Num(t[Arg(t, 2)])); host.Settle(); break;
+            case "focus": host.Focus(t[Arg(t, 1)], RoleAt(t, 2)); host.Settle(); break;
+            case "key":
+            {
+                (int key, KeyModifiers mods) = ParseKey(t[Arg(t, 1)]);
+                host.Key(key, mods);
+                host.Settle();
+                break;
+            }
+            case "type": host.Type(t[Arg(t, 1)]); host.Settle(); break;
+            case "typeinto": host.TypeInto(t[Arg(t, 1)], t[Arg(t, 2)]); host.Settle(); break;
+            case "scroll":
+            {
+                SemanticNode n = host.Find(t[Arg(t, 1)]);
+                host.Wheel(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2, 0, Num(t[Arg(t, 2)]));
+                host.Settle();
+                break;
+            }
+            case "expect": Expect(host, t); break;
+            case "capture":
+            {
+                string path = Path.GetFullPath(t[Arg(t, 1)]);
+                RgbaImage image = host.Capture();
+                Png.Save(image, path);
+                output.WriteLine($"saved {image.Width}x{image.Height} to {path}");
+                break;
+            }
+            default: throw new ArgumentException($"unknown command \"{t[0]}\" (try help)");
+        }
+    }
+
+    private static void Expect(HeadlessHost host, List<string> t)
+    {
+        Role role = RoleAt(t, 2);
+        int checkAt = role == Role.None ? 2 : 3;
+        SemanticNode n = host.Find(t[Arg(t, 1)], role);
+        string check = t[Arg(t, checkAt)];
+        bool pass = check switch
+        {
+            "checked" or "on" => n.Is(SemanticState.Checked),
+            "unchecked" or "off" => !n.Is(SemanticState.Checked),
+            "focused" => n.Is(SemanticState.Focused),
+            "visible" => n.Is(SemanticState.Visible),
+            "hidden" => !n.Is(SemanticState.Visible),
+            _ when check.StartsWith("value=", StringComparison.Ordinal) => n.Value == check[6..],
+            _ => throw new ArgumentException($"unknown check \"{check}\""),
+        };
+        if (!pass) throw new InvalidOperationException($"expected {check}, found: {n.ToString().TrimEnd()}");
+    }
+
+    private static int Arg(List<string> t, int i) =>
+        i < t.Count ? i : throw new ArgumentException($"\"{t[0]}\" needs more arguments (try help)");
+
+    private static Role RoleAt(List<string> t, int i) =>
+        i < t.Count && Semantics.TryParseRole(t[i], out Role role) ? role : Role.None;
+
+    private static bool IsNumber(string s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+
+    private static float Num(string s) => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
+
+    /// <summary>"ctrl+shift+tab" → (Tab, Ctrl|Shift). Single characters are their own key code.</summary>
+    internal static (int Key, KeyModifiers Mods) ParseKey(string combo)
+    {
+        var mods = KeyModifiers.None;
+        string[] parts = combo.ToLowerInvariant().Split('+');
+        for (int i = 0; i < parts.Length - 1; i++)
+            mods |= parts[i] switch
+            {
+                "ctrl" or "control" => KeyModifiers.Ctrl,
+                "shift" => KeyModifiers.Shift,
+                "alt" => KeyModifiers.Alt,
+                "meta" or "super" or "cmd" => KeyModifiers.Meta,
+                _ => throw new ArgumentException($"unknown modifier \"{parts[i]}\""),
+            };
+        string name = parts[^1];
+        int key = name switch
+        {
+            "tab" => Keys.Tab, "enter" or "return" => Keys.Enter, "escape" or "esc" => Keys.Escape,
+            "space" => Keys.Space, "backspace" => Keys.Backspace, "delete" or "del" => Keys.Delete,
+            "left" => Keys.Left, "right" => Keys.Right, "up" => Keys.Up, "down" => Keys.Down,
+            "home" => Keys.Home, "end" => Keys.End, "pageup" => Keys.PageUp, "pagedown" => Keys.PageDown,
+            _ when name.Length == 1 => name[0],
+            _ => throw new ArgumentException($"unknown key \"{name}\""),
+        };
+        return (key, mods);
+    }
+
+    /// <summary>
+    /// Splits on spaces like a shell: double quotes group anywhere in a word (<c>value="a b"</c> is one token,
+    /// <c>value=a b</c>), with \" and \\ escapes inside them.
+    /// </summary>
+    internal static List<string> Tokenize(string line)
+    {
+        var tokens = new List<string>();
+        var sb = new StringBuilder();
+        int i = 0;
+        while (true)
+        {
+            while (i < line.Length && char.IsWhiteSpace(line[i])) i++;
+            if (i >= line.Length) break;
+            sb.Clear();
+            bool quoted = false;
+            for (; i < line.Length && (quoted || !char.IsWhiteSpace(line[i])); i++)
+            {
+                char c = line[i];
+                if (c == '"') quoted = !quoted;
+                else if (quoted && c == '\\' && i + 1 < line.Length && line[i + 1] is '"' or '\\') sb.Append(line[++i]);
+                else sb.Append(c);
+            }
+            if (quoted) throw new FormatException("unclosed quote");
+            tokens.Add(sb.ToString());
+        }
+        return tokens;
+    }
+}

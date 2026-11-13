@@ -1,0 +1,145 @@
+using System.Globalization;
+using System.Text;
+using GpuCs.Compositing;
+
+namespace GpuCs.UI;
+
+// The semantic tree: roles, names and states read from the element tree on demand. Nothing here runs
+// per frame; it allocates the list it returns.
+public sealed partial class ElementTree<TMsg>
+{
+    /// <inheritdoc/>
+    public IReadOnlyList<SemanticNode> GetSemantics()
+    {
+        var list = new List<SemanticNode>();
+        var name = new StringBuilder();
+        if (_highWater > 0 && _nodes[0].Alive) Describe(0, -1, 0, inMenu: false, list, name);
+        return list;
+    }
+
+    /// <summary>The semantic tree as indented text (see <see cref="Semantics.Dump"/>).</summary>
+    public string DumpSemantics() => Semantics.Dump(GetSemantics());
+
+    private static bool IsLeaf(Role role) => role is Role.Text or Role.Button or Role.MenuItem or Role.Checkbox
+        or Role.Switch or Role.Slider or Role.TextField or Role.Tooltip;
+
+    private Role EffectiveRole(int n, bool inMenu)
+    {
+        ref Node node = ref _nodes[n];
+        if (node.Role != Role.None) return node.Role;
+        if (n == 0) return Role.Window;
+        if (node.Overlay) return HasClickableDescendant(n) ? Role.Menu : Role.Popup;
+        if (_editors[n] != null) return Role.TextField;
+        if (_sliders[n] != null) return Role.Slider;
+        if (node.Virtual) return Role.List;
+        if (node.Layout.Scroll != ScrollMode.None) return Role.ScrollView;
+        if (node.HasClick) return inMenu ? Role.MenuItem : Role.Button;
+        if (node.HasText) return Role.Text;
+        return Role.Group;
+    }
+
+    private bool HasClickableDescendant(int n)
+    {
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+            if (_nodes[c].HasClick || (!_nodes[c].Overlay && HasClickableDescendant(c))) return true;
+        return false;
+    }
+
+    private void Describe(int n, int parent, int depth, bool inMenu, List<SemanticNode> list, StringBuilder name)
+    {
+        Role role = EffectiveRole(n, inMenu);
+        if (role == Role.Decoration) return;
+        bool emit = role != Role.Group || _labels[n] != null;
+        int self = parent;
+        if (emit)
+        {
+            self = list.Count;
+            list.Add(SemanticOf(n, parent, depth, role, name));
+            depth++;
+        }
+        bool childMenu = role == Role.Menu || (inMenu && role != Role.Popup);
+        if (IsLeaf(role))
+        {
+            // A leaf's descendants make up its name; only popups opened from it appear under it.
+            DescribePopupsUnder(n, self, depth, list, name);
+            return;
+        }
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+            Describe(c, self, depth, childMenu, list, name);
+    }
+
+    private void DescribePopupsUnder(int n, int parent, int depth, List<SemanticNode> list, StringBuilder name)
+    {
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            if (_nodes[c].Overlay) Describe(c, parent, depth, inMenu: false, list, name);
+            else DescribePopupsUnder(c, parent, depth, list, name);
+        }
+    }
+
+    private SemanticNode SemanticOf(int n, int parent, int depth, Role role, StringBuilder name)
+    {
+        ref Node node = ref _nodes[n];
+        var state = SemanticState.None;
+        if (_focused == n) state |= SemanticState.Focused;
+        if (IsFocusable(n)) state |= SemanticState.Focusable;
+        if (node.Checked) state |= SemanticState.Checked;
+        if (_hovered == n) state |= SemanticState.Hovered;
+        if (_pressed == n) state |= SemanticState.Pressed;
+        if (node.ShowsPlaceholder) state |= SemanticState.Placeholder;
+
+        string? value = null;
+        float min = 0, max = 0;
+        if (_sliders[n] is { } slider)
+        {
+            value = MathF.Round(slider.Value, 3).ToString("0.###", CultureInfo.InvariantCulture);
+            min = slider.Min;
+            max = slider.Max;
+        }
+        else if (_editors[n] is { } editor) value = editor.Text.ToString();
+
+        string label;
+        if (_labels[n] is { } explicitLabel) label = explicitLabel;
+        else if (_editors[n] != null || !IsLeaf(role)) label = ""; // containers are named only by Label()
+        else
+        {
+            name.Clear();
+            AppendText(n, name);
+            label = name.ToString();
+        }
+
+        // Where it is: the presented entry (after scrolling, motion and clipping) if it was drawn.
+        RectF bounds = node.HasSentRect ? node.SentRect : node.Rect; // laid out (snapped), then scrolled below
+        if (Snapshot != null)
+            for (int p = node.Parent; p >= 0; p = _nodes[p].Parent)
+                if (_nodes[p].Layout.Scroll != ScrollMode.None && Snapshot.TryGetScrollOffset(p + 1, out System.Numerics.Vector2 offset))
+                    bounds = new RectF(bounds.X - offset.X, bounds.Y - offset.Y, bounds.Width, bounds.Height);
+        float opacity = 0;
+        if (Snapshot != null && Snapshot.TryGetEntry(n + 1, out PresentationSnapshot.Entry entry))
+        {
+            opacity = entry.Opacity;
+            RectF visible = entry.Bounds.Intersect(entry.Clip);
+            bounds = visible.Width > 0 && visible.Height > 0 ? visible : entry.Bounds;
+            if (opacity > 0.01f && visible.Width > 0 && visible.Height > 0) state |= SemanticState.Visible;
+        }
+        int? key = (ulong)node.Key >> 62 == 1 ? (int)(uint)node.Key : null;
+        return new SemanticNode(n + 1, parent, depth, role, label, value, state, bounds, opacity, key, min, max);
+    }
+
+    /// <summary>The text of a node and its descendants (not popups or decorations), joined by spaces.</summary>
+    private void AppendText(int n, StringBuilder sb)
+    {
+        if (_nodes[n].Role == Role.Decoration) return;
+        if (_nodes[n].HasText && _texts[n] is { } layout && !_nodes[n].ShowsPlaceholder)
+        {
+            ReadOnlySpan<char> text = layout.Text.Trim();
+            if (!text.IsEmpty)
+            {
+                if (sb.Length > 0) sb.Append(' ');
+                sb.Append(text);
+            }
+        }
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+            if (!_nodes[c].Overlay) AppendText(c, sb);
+    }
+}

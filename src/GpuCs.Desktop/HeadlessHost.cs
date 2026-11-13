@@ -5,6 +5,7 @@ using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;
+using GpuCs.UI;
 
 namespace GpuCs.Desktop;
 
@@ -247,6 +248,7 @@ public sealed class HeadlessHost : IDisposable
         Pump();
     }
 
+    /// <summary>A wheel or trackpad scroll at (x, y) by (dx, dy) logical px; positive dy scrolls down (content moves up).</summary>
     public void Wheel(float x, float y, float dx, float dy)
     {
         Post(new PlatformEvent { Kind = PlatformEventKind.Wheel, X = x, Y = y, DeltaX = dx, DeltaY = dy });
@@ -272,6 +274,63 @@ public sealed class HeadlessHost : IDisposable
             text = text[n..];
         }
         Pump();
+    }
+
+    // Semantics and scripted input by name -------------------------------------------------------
+
+    private ISemanticTree Tree => _app.SemanticTree ?? throw new InvalidOperationException("The app has no semantic tree (not a UiApp).");
+
+    /// <summary>The app's semantic tree as it is now presented (see <see cref="Semantics"/>).</summary>
+    public IReadOnlyList<SemanticNode> Semantics() => Tree.GetSemantics();
+
+    /// <summary>The semantic tree as indented text, one element per line.</summary>
+    public string Dump() => UI.Semantics.Dump(Tree.GetSemantics());
+
+    /// <summary>The one element with this name (and role); throws with the dump if none or several match.</summary>
+    public SemanticNode Find(string name, Role role = Role.None) => UI.Semantics.Find(Tree.GetSemantics(), name, role);
+
+    /// <summary>The element with keyboard focus, or null.</summary>
+    public SemanticNode? Focused
+    {
+        get
+        {
+            int id = Tree.FocusedVisualId;
+            foreach (SemanticNode n in Tree.GetSemantics())
+                if (n.VisualId == id) return n;
+            return null;
+        }
+    }
+
+    /// <summary>Clicks the middle of the visible part of the element with this name (and role).</summary>
+    public SemanticNode Click(string name, Role role = Role.None)
+    {
+        SemanticNode n = Find(name, role);
+        if (!n.Is(SemanticState.Visible))
+            throw new InvalidOperationException($"Can't click {n.Role} \"{name}\": it isn't visible.\nSemantic tree:\n{Dump()}");
+        Click(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+        return n;
+    }
+
+    /// <summary>Presses Tab (as a user would) until the element with this name (and role) has focus.</summary>
+    public SemanticNode Focus(string name, Role role = Role.None)
+    {
+        SemanticNode target = Find(name, role);
+        if (!target.Is(SemanticState.Focusable))
+            throw new InvalidOperationException($"{target.Role} \"{name}\" can't take focus.");
+        for (int i = 0; i <= Semantics().Count; i++)
+        {
+            if (Tree.FocusedVisualId == target.VisualId) return target;
+            Key(Keys.Tab);
+        }
+        throw new InvalidOperationException($"Tab never reached {target.Role} \"{name}\".\nSemantic tree:\n{Dump()}");
+    }
+
+    /// <summary>Focuses the text field with this name, selects all its text and types <paramref name="text"/> over it.</summary>
+    public void TypeInto(string name, string text)
+    {
+        Focus(name, Role.TextField);
+        Key('a', KeyModifiers.Ctrl);
+        Type(text);
     }
 
     public void Dispose()

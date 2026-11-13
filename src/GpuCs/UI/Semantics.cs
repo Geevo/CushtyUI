@@ -1,0 +1,194 @@
+using System.Globalization;
+using System.Text;
+
+namespace GpuCs.UI;
+
+/// <summary>
+/// What an element is, for accessibility and for tools that find elements by role and name. Most elements
+/// get theirs from how they were built (a <c>Checkbox</c> is a checkbox, a clickable box is a button, a
+/// <c>Virtualize</c> list is a list); <c>Role(...)</c> overrides it.
+/// </summary>
+public enum Role : byte
+{
+    /// <summary>Not set: worked out from the element (see <see cref="Role"/>).</summary>
+    None,
+    /// <summary>A plain container. Left out of the semantic tree unless it has a label; its children are kept.</summary>
+    Group,
+    /// <summary>Drawn but not meaningful (a check mark, an icon next to a label): left out with its subtree.</summary>
+    Decoration,
+    Window,
+    Text,
+    Button,
+    Checkbox,
+    Switch,
+    Slider,
+    TextField,
+    List,
+    ScrollView,
+    Popup,
+    Menu,
+    MenuItem,
+    Tooltip,
+}
+
+[Flags]
+public enum SemanticState : ushort
+{
+    None = 0,
+    /// <summary>Keyboard focus is on it.</summary>
+    Focused = 1,
+    /// <summary>Tab can reach it (clickable, a text field or a slider).</summary>
+    Focusable = 2,
+    /// <summary>A checkbox that is checked or a switch that is on.</summary>
+    Checked = 4,
+    Hovered = 8,
+    Pressed = 16,
+    /// <summary>Some of it is on screen: presented, inside its clips, and not under opacity 0.</summary>
+    Visible = 32,
+    /// <summary>A text field showing its placeholder (its value is empty).</summary>
+    Placeholder = 64,
+}
+
+/// <summary>One element of the semantic tree: what it is, what it is called, its state and where it is on screen.</summary>
+/// <param name="VisualId">The element's visual id (stable while the element lives).</param>
+/// <param name="Parent">Index of the parent in the list, or -1 for the window.</param>
+/// <param name="Depth">Depth in the semantic tree (the window is 0).</param>
+/// <param name="Name">The label, the text, or for a text field the placeholder; "" if none.</param>
+/// <param name="Value">A slider's value or a text field's text; null for other roles.</param>
+/// <param name="Bounds">Presented rect in logical px (after scrolling and motion), clipped to what is visible.</param>
+/// <param name="Opacity">Where its opacity is heading, ancestors included (what hit testing goes by).</param>
+/// <param name="Key">The element's integer key, if it was given one.</param>
+public sealed record SemanticNode(
+    int VisualId, int Parent, int Depth, Role Role, string Name, string? Value, SemanticState State,
+    RectF Bounds, float Opacity, int? Key, float Min = 0, float Max = 0)
+{
+    public bool Is(SemanticState state) => (State & state) == state;
+
+    /// <summary>One line: role, quoted name, value, states, key, id and bounds.</summary>
+    public override string ToString()
+    {
+        var sb = new StringBuilder();
+        Semantics.AppendLine(sb, this, indent: false);
+        return sb.ToString();
+    }
+}
+
+/// <summary>Something that can describe its elements as a semantic tree (an <see cref="ElementTree{TMsg}"/>).</summary>
+public interface ISemanticTree
+{
+    /// <summary>The semantic tree in pre-order, window first. Allocates: for tools, tests and accessibility, not per frame.</summary>
+    IReadOnlyList<SemanticNode> GetSemantics();
+
+    /// <summary>Visual id of the keyboard-focused element, or -1.</summary>
+    int FocusedVisualId { get; }
+}
+
+/// <summary>Formatting and lookup over a semantic tree.</summary>
+public static class Semantics
+{
+    private static string RoleName(Role role) => role switch
+    {
+        Role.TextField => "textfield",
+        Role.ScrollView => "scrollview",
+        Role.MenuItem => "menuitem",
+        _ => role.ToString().ToLowerInvariant(),
+    };
+
+    /// <summary>Parses a role name as <see cref="Dump"/> writes it ("checkbox", "menuitem"), case-insensitively.</summary>
+    public static bool TryParseRole(string text, out Role role)
+    {
+        foreach (Role r in Enum.GetValues<Role>())
+            if (string.Equals(RoleName(r), text, StringComparison.OrdinalIgnoreCase)) { role = r; return true; }
+        role = Role.None;
+        return false;
+    }
+
+    /// <summary>
+    /// The tree as indented text, one element per line:
+    /// <c>checkbox "Wi-Fi" checked focusable key=3 #12 [16,40 140x24]</c>. Stable across runs for the same
+    /// state, so it can be diffed or checked in.
+    /// </summary>
+    public static string Dump(IReadOnlyList<SemanticNode> nodes)
+    {
+        var sb = new StringBuilder();
+        foreach (SemanticNode n in nodes) AppendLine(sb, n, indent: true);
+        return sb.ToString();
+    }
+
+    internal static void AppendLine(StringBuilder sb, SemanticNode n, bool indent)
+    {
+        if (indent) sb.Append(' ', n.Depth * 2);
+        sb.Append(RoleName(n.Role));
+        if (n.Name.Length > 0) sb.Append(' ').Append(Quote(n.Name));
+        if (n.Value != null)
+        {
+            sb.Append(" value=");
+            if (n.Role == Role.Slider)
+                sb.Append(n.Value).Append(" range=").Append(Num(n.Min)).Append("..").Append(Num(n.Max));
+            else sb.Append(Quote(n.Value));
+        }
+        if (n.Role is Role.Checkbox) sb.Append(n.Is(SemanticState.Checked) ? " checked" : " unchecked");
+        if (n.Role is Role.Switch) sb.Append(n.Is(SemanticState.Checked) ? " on" : " off");
+        if (n.Is(SemanticState.Placeholder)) sb.Append(" placeholder");
+        if (n.Is(SemanticState.Focused)) sb.Append(" focused");
+        if (n.Is(SemanticState.Focusable) && !n.Is(SemanticState.Focused)) sb.Append(" focusable");
+        if (n.Is(SemanticState.Hovered)) sb.Append(" hovered");
+        if (n.Is(SemanticState.Pressed)) sb.Append(" pressed");
+        if (!n.Is(SemanticState.Visible)) sb.Append(" hidden");
+        else if (n.Opacity < 0.999f) sb.Append(" opacity=").Append(Num(n.Opacity));
+        if (n.Key is int key) sb.Append(" key=").Append(key.ToString(CultureInfo.InvariantCulture));
+        sb.Append(" #").Append(n.VisualId.ToString(CultureInfo.InvariantCulture));
+        RectF b = n.Bounds;
+        sb.Append(" [").Append(Num(b.X)).Append(',').Append(Num(b.Y)).Append(' ')
+          .Append(Num(b.Width)).Append('x').Append(Num(b.Height)).Append(']').Append('\n');
+    }
+
+    private static string Num(float v) => MathF.Round(v, 1).ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static string Quote(string s)
+    {
+        var sb = new StringBuilder(s.Length + 2).Append('"');
+        foreach (char c in s)
+        {
+            if (c == '"' || c == '\\') sb.Append('\\').Append(c);
+            else if (c == '\n') sb.Append("\\n");
+            else if (c < ' ') sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+            else sb.Append(c);
+        }
+        return sb.Append('"').ToString();
+    }
+
+    /// <summary>
+    /// Elements whose name is <paramref name="name"/> (ordinal; null matches any) and whose role is
+    /// <paramref name="role"/> (<see cref="Role.None"/> matches any).
+    /// </summary>
+    public static List<SemanticNode> FindAll(IReadOnlyList<SemanticNode> nodes, string? name, Role role = Role.None)
+    {
+        var found = new List<SemanticNode>();
+        foreach (SemanticNode n in nodes)
+            if ((role == Role.None || n.Role == role) && (name == null || n.Name == name)) found.Add(n);
+        return found;
+    }
+
+    /// <summary>
+    /// The one element with this name (and role). Throws with the whole dump if there is none, or if more
+    /// than one is visible, so a failing script shows what was on screen.
+    /// </summary>
+    public static SemanticNode Find(IReadOnlyList<SemanticNode> nodes, string name, Role role = Role.None)
+    {
+        List<SemanticNode> all = FindAll(nodes, name, role);
+        if (all.Count == 1) return all[0];
+        if (all.Count > 1)
+        {
+            SemanticNode? only = null;
+            int visible = 0;
+            foreach (SemanticNode n in all)
+                if (n.Is(SemanticState.Visible)) { only = n; visible++; }
+            if (visible == 1) return only!;
+        }
+        string what = role == Role.None ? Quote(name) : $"{RoleName(role)} {Quote(name)}";
+        throw new InvalidOperationException(
+            (all.Count == 0 ? $"No element {what}." : $"{all.Count} elements match {what}; give one a distinct label or key.")
+            + "\nSemantic tree:\n" + Dump(nodes));
+    }
+}

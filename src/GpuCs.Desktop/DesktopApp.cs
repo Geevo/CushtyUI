@@ -30,4 +30,7 @@ public abstract class DesktopApp
     public virtual double NextTimer(UiContext ui) => double.PositiveInfinity;
 
     public virtual void OnTimer(UiContext ui) { }
+
+    /// <summary>The app's elements as a semantic tree (roles, names, state), or null if it has none.</summary>
+    public virtual GpuCs.UI.ISemanticTree? SemanticTree => null;
 }

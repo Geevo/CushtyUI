@@ -15,7 +15,7 @@ public enum EditResult : byte { None, Handled, TextChanged }
 /// the compositor commands for what actually changed. Steady-state passes allocate nothing.
 /// </summary>
 /// <remarks>Application-thread only. One compositor visual per node; visual id = node index + 1.</remarks>
-public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
+public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree where TMsg : unmanaged
 {
     /// <summary>Spring used for hover/press fill changes on elements without their own <c>Animate</c>.</summary>
     public static readonly SpringSpec InteractionSpring = new(0.15, 0);
@@ -79,6 +79,8 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         public bool SentUnclipped;
         public bool SentPassThrough;
         public bool AlphaGroup;     // has had an opacity other than 1: its children are placed under it to inherit it
+        public Role Role;               // as described (None = worked out when the semantic tree is read)
+        public bool Checked;
     }
 
     private readonly record struct NodeKey(int Parent, long Key);
@@ -123,6 +125,7 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
     private TMsg[] _dismiss = new TMsg[256];
     private string?[] _tooltips = new string?[256];
     private SliderState?[] _sliders = new SliderState?[256];
+    private string?[] _labels = new string?[256];
     private int[] _overlays = new int[8];
     private int _overlayCount;
     private LayoutGlyph[] _placed = new LayoutGlyph[256];
@@ -224,6 +227,9 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
             _clicks[n] = desc.Click;
             _tooltips[n] = desc.Tooltip;
             _sliders[n] = desc.Slider;
+            _labels[n] = desc.Label;
+            node.Role = desc.Role;
+            node.Checked = desc.Checked;
             bool overlay = desc.Overlay;
             if (overlay != node.Overlay || (overlay && (node.Placement != desc.Placement || node.MatchAnchorWidth != desc.MatchAnchorWidth)))
             {
@@ -358,6 +364,7 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
                 Array.Resize(ref _dismiss, n * 2);
                 Array.Resize(ref _tooltips, n * 2);
                 Array.Resize(ref _sliders, n * 2);
+                Array.Resize(ref _labels, n * 2);
             }
         }
 
@@ -372,6 +379,7 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         _editors[n] = null;
         _tooltips[n] = null;
         _sliders[n] = null;
+        _labels[n] = null;
         node.Alive = node.IsNew = node.MeasureDirty = node.ArrangeDirty = true;
         if (parent >= 0) _byKey.Add(new NodeKey(parent, key), n);
         NodeCount++;
@@ -453,7 +461,12 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         // that, the best guess is a fixed or maximum width.
         float wrap = !desc.Text.Wrap ? 0 : node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
         // Unchanged label: one span compare and a struct compare, no allocation.
-        if (Shaper == null || !(node.IsNew || layout.NeedsLayout(text, desc.Text, wrap))) return;
+        if (Shaper == null)
+        {
+            layout.KeepText(text); // no fonts: nothing is shaped, but the semantic tree still has the text
+            return;
+        }
+        if (!(node.IsNew || layout.NeedsLayout(text, desc.Text, wrap))) return;
         layout.Layout(Shaper, text, desc.Text, wrap);
         node.TextVersion++;
         MarkDirty(n);

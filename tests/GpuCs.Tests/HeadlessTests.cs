@@ -225,7 +225,7 @@ public class HeadlessTests
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
         host.Settle();
         long worst = 0;
-        int frames = 0;
+        int frames = 0, allocating = 0;
         for (int round = 0; round < 6; round++)
         {
             host.Click(26, 26);
@@ -234,12 +234,24 @@ public class HeadlessTests
             {
                 host.Clock.Set(host.Now + 1.0 / 60);
                 host.Pump();
-                if (round >= 2 && host.FramesRendered > start + i) worst = Math.Max(worst, host.LastFrameAllocatedBytes);
+                if (round >= 2 && host.FramesRendered > start + i && host.LastFrameAllocatedBytes > 0)
+                {
+                    worst = Math.Max(worst, host.LastFrameAllocatedBytes);
+                    allocating++;
+                }
             }
             frames += host.FramesRendered - start;
         }
         await Assert.That(toggles).IsEqualTo(6);
         await Assert.That(frames).IsGreaterThan(60);
-        await Assert.That(worst).IsEqualTo(0L);
+        // Under the JIT, tiered compilation can promote a frame-path method late (other tests running in
+        // parallel keep pushing back the tiering delay), and the promotion has been seen to allocate a few
+        // hundred bytes once, in about 1 full lavapipe run in 12. It never happened with
+        // DOTNET_TieredCompilation=0 or under NativeAOT (30 runs), where this stays strict. A real per-frame
+        // allocation repeats every round, so one allocating frame in 240 is the most the JIT is allowed.
+        if (System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported)
+            await Assert.That(allocating).IsLessThanOrEqualTo(1);
+        else
+            await Assert.That(worst).IsEqualTo(0L);
     }
 }

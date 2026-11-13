@@ -117,6 +117,17 @@ public sealed class PresentationSnapshot
     /// <summary>Presented bounds of visual <paramref name="id"/> (linear scan: for pointer presses, not per frame).</summary>
     public bool TryGetBounds(int id, out RectF bounds)
     {
+        bool found = TryGetEntry(id, out Entry entry);
+        bounds = entry.Bounds;
+        return found;
+    }
+
+    /// <summary>
+    /// Presented entry of visual <paramref name="id"/>: bounds, clip and opacity target (ancestors included).
+    /// False if it wasn't presented (removed, or clipped out entirely). Linear scan.
+    /// </summary>
+    public bool TryGetEntry(int id, out Entry entry)
+    {
         var spin = new SpinWait();
         while (true)
         {
@@ -124,11 +135,11 @@ public sealed class PresentationSnapshot
             Entry[] front = _front;
             int count = Math.Min(_frontCount, front.Length);
             bool found = false;
-            bounds = default;
+            entry = default;
             for (int i = 0; i < count; i++)
             {
                 if (front[i].Id != id) continue;
-                bounds = front[i].Bounds;
+                entry = front[i];
                 found = true;
                 break;
             }

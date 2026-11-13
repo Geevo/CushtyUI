@@ -44,6 +44,9 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public TMsg Dismiss;
     public string? Tooltip;
     public SliderState? Slider;     // a Slider: the app's value; Click holds its change message
+    public Role Role;               // explicit or set by a control builder; None = worked out by the tree
+    public bool Checked;            // a checkbox or switch that is on
+    public string? Label;           // accessible name (Label(), or a text field's placeholder)
 }
 
 /// <summary>Where a <see cref="Ui{TMsg}.Popup"/> opens relative to its anchor. It flips to the other side when it doesn't fit.</summary>
@@ -179,6 +182,8 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         ref ElementDesc<TMsg> d = ref Items[e.Index];
         d.Editor = editor;
         d.ShowsPlaceholder = showPlaceholder;
+        d.Role = UI.Role.TextField;
+        d.Label = placeholder; // the name until Label() gives a better one
         d.Text.Wrap = editor.Multiline;
         d.Layout.Padding = Edges.Symmetric(8, 6);
         d.Paint.Fill = FieldFill;
@@ -217,7 +222,7 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     public Element<TMsg> Checkbox(bool isChecked, TMsg toggle, ReadOnlySpan<char> label = default)
     {
         Element<TMsg> row = Row().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(6)
-            .HoverFill(ControlHoverFill).OnClick(toggle);
+            .HoverFill(ControlHoverFill).OnClick(toggle).Role(UI.Role.Checkbox, isChecked);
         using (row.Begin())
         {
             // Checked: an accent square with a heavy check mark (U+2714, drawn from a fallback font when the
@@ -228,7 +233,7 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
                 .Justify(Justify.Center).AlignItems(Align.Center).Begin())
             {
                 // Always present (clear when unchecked), so toggling only animates and creates no visuals.
-                Text("\u2714").FontSize(14).TextColor(isChecked ? KnobColor : ColorF.Transparent);
+                Text("\u2714").FontSize(14).TextColor(isChecked ? KnobColor : ColorF.Transparent).Role(UI.Role.Decoration);
             }
             if (!label.IsEmpty) Text(label);
         }
@@ -239,7 +244,7 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     public Element<TMsg> Switch(bool on, TMsg toggle, ReadOnlySpan<char> label = default)
     {
         Element<TMsg> row = Row().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(6)
-            .HoverFill(ControlHoverFill).OnClick(toggle);
+            .HoverFill(ControlHoverFill).OnClick(toggle).Role(UI.Role.Switch, on);
         using (row.Begin())
         {
             using (Box().Size(36, 20).Radius(10).Fill(on ? AccentColor : TrackColor).Animate(ControlSpring).Begin())
@@ -262,6 +267,7 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         ref ElementDesc<TMsg> d = ref Items[row.Index];
         d.Slider = state;
         d.Click = changed;
+        d.Role = UI.Role.Slider;
         using (row.Begin())
         {
             Box().Grow(f).Height(4).Radius(2).Fill(AccentColor);
@@ -317,6 +323,7 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         ref ElementDesc<TMsg> d = ref Items[e.Index];
         d.AnchorVisual = anchorVisualId;
         d.MatchAnchorWidth = false;
+        d.Role = UI.Role.Tooltip;
         using (e.Begin())
             Text(text).FontSize(DefaultFontSize - 1).TextColor(TooltipTextColor).Wrap();
     }
@@ -561,6 +568,21 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
 
     /// <summary>Text shown in a bubble below this element after the pointer rests on it for <c>UiApp.TooltipDelay</c>.</summary>
     public Element<TMsg> Tooltip(string text) { D.Tooltip = text; return this; }
+
+    // Semantics ------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Sets what the element is for accessibility and tools, overriding the role worked out from how it was
+    /// built. <paramref name="isChecked"/> is the state of a checkbox or switch. <see cref="UI.Role.Decoration"/>
+    /// leaves the element and its subtree out of the semantic tree.
+    /// </summary>
+    public Element<TMsg> Role(Role role, bool isChecked = false) { D.Role = role; D.Checked = isChecked; return this; }
+
+    /// <summary>
+    /// The element's accessible name, used instead of its text: for icon-only buttons, or a field described by
+    /// a label elsewhere. Pass a string the app keeps (a literal or a field): it is stored, not copied.
+    /// </summary>
+    public Element<TMsg> Label(string label) { D.Label = label; return this; }
 }
 
 /// <summary>Formats <c>ui.Text($"...")</c> directly into the <see cref="Ui{TMsg}"/> character arena.</summary>
