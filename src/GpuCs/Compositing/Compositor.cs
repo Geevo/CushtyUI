@@ -24,6 +24,12 @@ public sealed class Compositor
     /// </summary>
     public const double ColorRestDelta = 0.5 / 255;
 
+    /// <summary>
+    /// A text visual whose font size changed again within this many seconds is drawn from size buckets;
+    /// this long after its last change it is redrawn sharp at its exact size.
+    /// </summary>
+    public const double FontSizeSettle = 0.1;
+
     /// <summary>Wheel scrolling: a short critically damped spring, retargeted by every wheel event.</summary>
     public static readonly SpringSpec ScrollSpring = new(0.18, 0);
 
@@ -72,6 +78,9 @@ public sealed class Compositor
         public int GlyphStart, GlyphCount, GlyphFill;
         public int Font;
         public float FontSize;
+        public double SizeChangedAt;    // when FontSize last changed (valid once HasSizeChange)
+        public bool HasSizeChange;
+        public double SizeBucketUntil;  // drawn from size buckets until then (its size is animating)
         public bool Scrollable;
         public bool Overscrolled;
         public bool ClipText;           // glyphs and decorations are clipped to the visual itself (text fields)
@@ -107,6 +116,8 @@ public sealed class Compositor
     private int _count;
     private readonly Dictionary<int, int> _indexById = new(64);
     private double _lastSampleTime = double.NegativeInfinity;
+    private double _sizeSettleAt;
+    private bool _sizeSettlePending;
     private int _activeTracks;
     private int _nextOrder;
     private bool _orderDirty;
@@ -218,7 +229,7 @@ public sealed class Compositor
             case CommandKind.SetText:
                 if (_indexById.TryGetValue(cmd.VisualId, out int ti))
                 {
-                    BeginText(ref _visuals[ti], (int)cmd.Value.X, (int)cmd.Value.Y, cmd.Value.Z);
+                    BeginText(ref _visuals[ti], (int)cmd.Value.X, (int)cmd.Value.Y, cmd.Value.Z, time);
                     _visuals[ti].ClipText = cmd.Value.W != 0;
                 }
                 break;
@@ -529,11 +540,25 @@ public sealed class Compositor
 
     // Text --------------------------------------------------------------------------------------
 
-    private void BeginText(ref Visual v, int count, int font, float size)
+    private void BeginText(ref Visual v, int count, int font, float size, double time)
     {
         _glyphLive -= v.GlyphCount;
         v.GlyphCount = v.GlyphFill = 0;
         v.Font = font;
+        if (v.FontSize != size && v.FontSize > 0)
+        {
+            // A second change soon after the first means the size is animating: every frame would
+            // otherwise rasterize a new set of glyphs and churn the atlas. Draw from size buckets until
+            // it has been still for FontSizeSettle, then once more sharp (a timed redraw).
+            if (v.HasSizeChange && time - v.SizeChangedAt < FontSizeSettle)
+            {
+                v.SizeBucketUntil = time + FontSizeSettle;
+                if (!_sizeSettlePending || v.SizeBucketUntil > _sizeSettleAt) _sizeSettleAt = v.SizeBucketUntil;
+                _sizeSettlePending = true;
+            }
+            v.SizeChangedAt = time;
+            v.HasSizeChange = true;
+        }
         v.FontSize = size;
         if (count <= 0) return;
         if (_glyphTop + count > _glyphs.Length) CompactGlyphs(count);
@@ -904,6 +929,8 @@ public sealed class Compositor
         float inv = 1 / scale;
         int emitted = 0;
         ReadOnlySpan<GlyphRef> run = _glyphs.AsSpan(v.GlyphStart, v.GlyphFill);
+        if (time < v.SizeBucketUntil && pixelSize > 0)
+            return EmitBucketedGlyphs(scene, run, ref f, font, pixelSize, color, opacity, clip, scale);
         foreach (ref readonly GlyphRef g in run)
         {
             // Pen position in physical px: integer pixel + subpixel bin horizontally, whole-pixel baseline.
@@ -923,6 +950,44 @@ public sealed class Compositor
             emitted++;
         }
         return emitted;
+    }
+
+    /// <summary>
+    /// Text whose size is animating: glyphs come from the next size bucket up (four per octave, so at most
+    /// about 19% larger than drawn) and are resampled to their exact size and unsnapped position. A
+    /// 12 → 48 px animation then rasterizes 9 sizes instead of one per frame.
+    /// </summary>
+    private int EmitBucketedGlyphs(global::GpuCs.Scene.Scene scene, ReadOnlySpan<GlyphRef> run, ref Frame f, FontId font,
+        float pixelSize, Vector4 color, float opacity, Vector4 clip, float scale)
+    {
+        float bucket = SizeBucket(pixelSize);
+        float k = pixelSize / bucket;
+        float inv = 1 / scale;
+        int emitted = 0;
+        foreach (ref readonly GlyphRef g in run)
+        {
+            float px = (f.Rect.X + g.X) * scale;
+            float py = (f.Rect.Y + g.Y) * scale;
+            GlyphEntry e = _glyphCache!.Get(GlyphIds.Font(g.Glyph, font), GlyphIds.Glyph(g.Glyph), bucket, 0);
+            if (e.Width == 0) continue;
+            ref QuadPrimitive q = ref scene.AddQuad();
+            q.Bounds = new Vector4((px + e.Left * k) * inv, (py - e.Top * k) * inv, e.Width * k * inv, e.Height * k * inv);
+            q.CornerRadii = new Vector4(e.X, e.Y, e.Width, e.Height);
+            q.Background = color;
+            q.Opacity = opacity;
+            q.Clip = clip;
+            q.Kind = e.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
+            q.GlyphScale = k;
+            emitted++;
+        }
+        return emitted;
+    }
+
+    /// <summary>The smallest size of the form 2^(n/4) at or above <paramref name="pixelSize"/>.</summary>
+    internal static float SizeBucket(float pixelSize)
+    {
+        float n = MathF.Ceiling(MathF.Log2(pixelSize) * 4 - 1e-3f);
+        return MathF.Pow(2, n / 4);
     }
 
     // A colour track group (r, g, b, a premultiplied) as straight RGBA, clamped.
@@ -986,15 +1051,22 @@ public sealed class Compositor
     /// </summary>
     public double NextDeadline(double now)
     {
-        if (_caretVisual == 0 || now - _caretEpoch >= CaretBlinkTimeout) return double.PositiveInfinity;
+        double due = _sizeSettlePending ? _sizeSettleAt : double.PositiveInfinity;
+        if (_caretVisual == 0 || now - _caretEpoch >= CaretBlinkTimeout) return due;
         long phase = BlinkPhase(now);
-        return _caretEpoch + (phase + 1) * CaretBlinkHalfPeriod;
+        return Math.Min(due, _caretEpoch + (phase + 1) * CaretBlinkHalfPeriod);
     }
 
     /// <summary>Marks a redraw if a timed change (caret blink) happened since the last frame drew the caret.</summary>
     public void CheckTimers(double now)
     {
         if (_caretVisual != 0 && _drawnBlinkPhase != BlinkPhase(now)) NeedsRedraw = true;
+        if (_sizeSettlePending && now >= _sizeSettleAt)
+        {
+            // Text whose size stopped animating is redrawn sharp at its exact size.
+            _sizeSettlePending = false;
+            NeedsRedraw = true;
+        }
     }
 
     /// <summary>The caret's visual and rect relative to it (tests, IME placement); false if hidden.</summary>

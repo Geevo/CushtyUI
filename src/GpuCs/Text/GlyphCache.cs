@@ -35,8 +35,17 @@ public sealed class AtlasPage
     /// <summary>Row-major texels, <see cref="Size"/>² × <see cref="BytesPerPixel"/> bytes.</summary>
     public byte[] Pixels { get; private set; }
 
-    /// <summary>Changes when the page is resized or cleared: the GPU texture must be recreated and fully uploaded.</summary>
+    /// <summary>
+    /// Changes when the page is resized or cleared: the GPU texture must be recreated and its used rows
+    /// (<see cref="UsedHeight"/>) uploaded.
+    /// </summary>
     public int Version { get; private set; }
+
+    /// <summary>
+    /// Rows from the top that hold glyphs; everything below is still zero. A fresh texture needs only
+    /// these rows (GPU textures start zeroed), not the whole page.
+    /// </summary>
+    public int UsedHeight => Math.Min(Size, _shelfY + _shelfHeight);
 
     /// <summary>Returns the region changed since the last call (texel rect), if any.</summary>
     public bool TryTakeDirty(out int x, out int y, out int width, out int height)

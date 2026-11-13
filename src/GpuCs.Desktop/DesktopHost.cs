@@ -140,7 +140,7 @@ public static class DesktopHost
         if (!double.IsNaN(render.FirstTextPresentTime))
             Console.WriteLine($"  first text present    : {processAgeAtMain * 1000 + render.FirstTextPresentTime * 1000:F0} ms after process start");
         if (render.GlyphCache is { } gc)
-            Console.WriteLine($"  glyph atlas           : {gc.Size}x{gc.Size} R8 ({gc.Size * gc.Size / 1024} KiB, max {gc.MaxSize}), {gc.GlyphCount} glyphs, {gc.Resets} resets");
+            Console.WriteLine($"  glyph atlas           : {gc.Size}x{gc.Size} R8 ({gc.Size * gc.Size / 1024} KiB, max {gc.MaxSize}), {gc.GlyphCount} glyphs, {gc.Resets} resets{(gc.Color is { } cp ? $"; colour page {cp.Size}x{cp.Size} BGRA ({cp.Size * cp.Size * 4 / 1024} KiB)" : "")}");
         Console.WriteLine($"  frames rendered       : {s.FramesRendered}, idle wake-ups {s.IdleWakeups}, deferred mid-batch {s.DeferredForBatch}");
         Console.WriteLine($"  frame cpu ms          : {s.CpuMs.Compute()}");
         Console.WriteLine($"  present interval ms   : {s.IntervalMs.Compute()}");
@@ -150,7 +150,7 @@ public static class DesktopHost
         Console.WriteLine($"    of which growth     : {s.GrowthFrames} frames, {s.GrowthBytes} bytes (new high-water marks; scene now {s.SceneQuadCapacity} quads)");
         Console.WriteLine($"    steady state        : {s.FrameAllocatedBytes - s.GrowthBytes} bytes in {s.AllocatingFrames - s.GrowthFrames} frames");
         if (s.DeviceLosses > 0)
-            Console.WriteLine($"  device losses         : {s.DeviceLosses} recovered, loss->present ms {s.RecoveryMs.Compute()}");
+            Console.WriteLine($"  device losses         : {s.DeviceLosses} recovered, loss->present ms {s.RecoveryMs.Compute()}; atlas re-upload {s.RecoveryAtlasBytes / 1024.0 / s.DeviceLosses:F1} KiB per loss");
         Console.WriteLine($"  GC collections        : gen0 {GC.CollectionCount(0)}, gen1 {GC.CollectionCount(1)}, gen2 {GC.CollectionCount(2)}");
         Console.WriteLine($"  working set           : {Environment.WorkingSet / (1024.0 * 1024.0):F1} MiB");
         if (!joined) Console.WriteLine("  warning: render thread did not stop within 2 s");

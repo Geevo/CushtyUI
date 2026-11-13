@@ -107,6 +107,8 @@ public sealed class FrameStats
     public long InputsWithoutPresent;
     /// <summary>GPU devices lost and replaced, and how long the last replacement took (dispose to first present).</summary>
     public int DeviceLosses;
+    /// <summary>Glyph atlas bytes uploaded while recovering from device losses, all losses together.</summary>
+    public long RecoveryAtlasBytes;
     public SampleWindow RecoveryMs { get; } = new(64);
 }
 

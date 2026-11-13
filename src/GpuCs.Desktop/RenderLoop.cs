@@ -144,7 +144,9 @@ internal sealed class RenderLoop
             {
                 renderer.RecreateDevice();
                 renderer.Resize(_compositor.ViewportPixelWidth, _compositor.ViewportPixelHeight);
+                long uploaded = renderer.AtlasUploadBytes;
                 renderer.Prepare(_scene.Capacity, _glyphs);
+                Stats.RecoveryAtlasBytes += renderer.AtlasUploadBytes - uploaded;
                 Stats.GpuTimingSupported = renderer.GpuTimingSupported;
                 Stats.DeviceLosses++;
                 _recoveryStart = t0;

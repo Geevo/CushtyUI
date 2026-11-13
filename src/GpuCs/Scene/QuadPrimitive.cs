@@ -20,7 +20,11 @@ public struct QuadPrimitive
     public float Opacity;
     /// <summary><see cref="KindRect"/>, <see cref="KindGlyph"/> (an 8-bit atlas coverage mask) or <see cref="KindColorGlyph"/> (a premultiplied colour atlas image).</summary>
     public float Kind;
-    private float _pad1;
+    /// <summary>
+    /// Glyphs only. 0: the atlas image is drawn 1:1 at a whole-pixel origin. Otherwise the image was
+    /// rasterized at a nearby size and is resampled to the quad's bounds (text whose size is animating).
+    /// </summary>
+    public float GlyphScale;
 
     public const int SizeInBytes = 96;
     public const float KindRect = 0;

@@ -18,7 +18,7 @@ struct Quad {
     background: vec4f,   // straight rgba
     border_color: vec4f, // straight rgba
     clip: vec4f,         // logical x, y, w, h
-    params: vec4f,       // border width, opacity, kind (0 rect, 1 glyph, 2 colour glyph), -
+    params: vec4f,       // border width, opacity, kind (0 rect, 1 glyph, 2 colour glyph), glyph scale (0 = 1:1)
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;
@@ -41,7 +41,8 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     // Triangle strip corners: (0,0) (1,0) (0,1) (1,1). Rects expand by 1px so the AA fringe isn't cut
     // off; glyph quads are already pixel-aligned bitmaps.
     let corner = vec2f(f32(vi & 1u), f32(vi >> 1u));
-    let glyph = q.params.z > 0.5;
+    // 1:1 glyphs are pixel-aligned bitmaps; resampled glyphs (animating size) need the fringe like rects.
+    let glyph = q.params.z > 0.5 && q.params.w == 0.0;
     let fringe = select(1.0, 0.0, glyph);
     // Glyph origins were snapped to whole physical pixels on the CPU; bounds * scale only recovers that
     // up to float error, so round it back (the fragment stage indexes texels from the same value).
@@ -61,6 +62,24 @@ fn rounded_box_sdf(p: vec2f, half_size: vec2f, radius: f32) -> f32 {
     return length(max(d, vec2f(0.0))) + min(max(d.x, d.y), 0.0) - radius;
 }
 
+// Bilinear read of a glyph image at texel-space position uv (texel centres at +0.5); texels outside
+// the image count as transparent, which gives resampled edges their anti-aliasing.
+fn glyph_texel(t: texture_2d<f32>, base: vec2i, size: vec2i, i: vec2i) -> vec4f {
+    if (any(i < vec2i(0)) || any(i >= size)) {
+        return vec4f(0.0);
+    }
+    return textureLoad(t, base + i, 0);
+}
+
+fn glyph_bilinear(t: texture_2d<f32>, base: vec2i, size: vec2i, uv: vec2f) -> vec4f {
+    let p = uv - vec2f(0.5);
+    let i = vec2i(floor(p));
+    let f = p - floor(p);
+    let top = mix(glyph_texel(t, base, size, i), glyph_texel(t, base, size, i + vec2i(1, 0)), f.x);
+    let bottom = mix(glyph_texel(t, base, size, i + vec2i(0, 1)), glyph_texel(t, base, size, i + vec2i(1, 1)), f.x);
+    return mix(top, bottom, f.y);
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4f {
     let q = quads[in.instance];
@@ -70,6 +89,25 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     let clip_max = clip_min + q.clip.zw * s;
     if (any(in.pixel < clip_min) || any(in.pixel >= clip_max)) {
         discard;
+    }
+
+    if (q.params.z > 0.5 && q.params.w != 0.0) {
+        // Glyph rasterized at a nearby size bucket while its size animates: resample it to the quad.
+        let uv = (in.position.xy - q.bounds.xy * s) * q.radii.zw / (q.bounds.zw * s);
+        let base = vec2i(q.radii.xy);
+        let size = vec2i(q.radii.zw);
+        if (q.params.z > 1.5) {
+            let c = glyph_bilinear(color_atlas, base, size, uv) * (q.background.a * q.params.y);
+            if (c.a <= 0.0) {
+                discard;
+            }
+            return c;
+        }
+        let a = glyph_bilinear(atlas, base, size, uv).r * q.background.a * q.params.y;
+        if (a <= 0.0) {
+            discard;
+        }
+        return vec4f(q.background.rgb * a, a);
     }
 
     if (q.params.z > 0.5) {

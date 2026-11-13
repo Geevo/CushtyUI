@@ -226,6 +226,59 @@ public class TextTreeTests
     }
 
     [Test]
+    public async Task AnimatedFontSizeRasterizesBucketsThenSettlesSharp()
+    {
+        // An app growing a paragraph from 12 to 48 px over 0.5 s, one size per 240 Hz frame.
+        var raster = new FakeRasterizer();
+        var cache = new GlyphCache(raster, 256, 1024);
+        var (tree, ui, sink) = Make(cache);
+        const string text = "the quick brown fox jumps over the lazy dog";
+        var scene = new SceneT();
+        double t = 0;
+        for (int frame = 0; frame <= 120; frame++)
+        {
+            t = frame / 240.0;
+            ui.Reset(400, 300);
+            ui.Text(text).FontSize(12 + 36 * frame / 120f);
+            tree.Update(ui, t);
+            sink.Compositor.BuildScene(scene, t);
+        }
+        Console.WriteLine($"[font-size animation] rasterizations {raster.Calls}, resets {cache.Resets}, glyphs cached {cache.GlyphCount}");
+        await Assert.That(cache.Resets).IsEqualTo(0);
+        await Assert.That(raster.Calls).IsLessThan(700);
+
+        // Still moving: drawn from a bucket, scaled and unsnapped.
+        int scaled = 0;
+        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph && q.GlyphScale != 0) scaled++;
+        await Assert.That(scaled).IsGreaterThan(0);
+
+        // Once it stops, one more frame comes due and draws every glyph at its exact size.
+        double due = sink.Compositor.NextDeadline(t);
+        await Assert.That(due).IsLessThanOrEqualTo(t + Compositor.FontSizeSettle + 1e-9);
+        sink.Compositor.CheckTimers(due);
+        await Assert.That(sink.Compositor.NeedsRedraw).IsTrue();
+        sink.Compositor.BuildScene(scene, due);
+        int unsharp = 0;
+        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph && q.GlyphScale != 0) unsharp++;
+        await Assert.That(unsharp).IsEqualTo(0);
+        await Assert.That(sink.Compositor.NextDeadline(due)).IsEqualTo(double.PositiveInfinity);
+    }
+
+    [Test]
+    public async Task AOneOffFontSizeChangeDrawsSharpAtOnce()
+    {
+        var cache = new GlyphCache(new FakeRasterizer(), 256, 1024);
+        var (tree, ui, sink) = Make(cache);
+        var scene = new SceneT();
+        ui.Reset(400, 300); ui.Text("abc").FontSize(14); tree.Update(ui, 0); sink.Compositor.BuildScene(scene, 0);
+        ui.Reset(400, 300); ui.Text("abc").FontSize(18); tree.Update(ui, 5); sink.Compositor.BuildScene(scene, 5);
+        int unsharp = 0;
+        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph && q.GlyphScale != 0) unsharp++;
+        await Assert.That(unsharp).IsEqualTo(0);
+        await Assert.That(sink.Compositor.NextDeadline(5)).IsEqualTo(double.PositiveInfinity);
+    }
+
+    [Test]
     public async Task CompositorEmitsGlyphQuadsFromTheAtlas()
     {
         var cache = new GlyphCache(new FakeRasterizer(), 64, 128);
@@ -255,6 +308,28 @@ public class TextTreeTests
         await Assert.That(cache.Get(FontId.Regular, 'a', 20, 0)).IsEqualTo(a); // still cached, atlas intact
         cache.Get(FontId.Regular, 'b', 400, 0);
         await Assert.That(cache.Oversized).IsEqualTo(1); // the miss is cached too
+    }
+
+    [Test]
+    public async Task OnlyTheUsedRowsOfAnAtlasPageHoldGlyphs()
+    {
+        // A recreated texture (growth, clear, device loss) is uploaded only down to UsedHeight; nothing
+        // below it may be non-zero.
+        var cache = new GlyphCache(new FakeRasterizer(), 64, 256);
+        await Assert.That(cache.Gray.UsedHeight).IsEqualTo(0);
+        cache.Get(FontId.Regular, 'a', 20, 0); // 8×14 texels plus padding
+        await Assert.That(cache.Gray.UsedHeight).IsEqualTo(15);
+        int version = cache.Gray.Version;
+        for (uint g = 'a'; g < 'a' + 60; g++) cache.Get(FontId.Regular, g, 20 + g % 7, (int)(g % 4));
+        await Assert.That(cache.Gray.Version).IsNotEqualTo(version); // it grew
+        await Assert.That(cache.Resets).IsEqualTo(0);
+        AtlasPage page = cache.Gray;
+        int lastInk = -1;
+        for (int y = 0; y < page.Size; y++)
+            for (int x = 0; x < page.Size; x++)
+                if (page.Pixels[y * page.Size + x] != 0) lastInk = y;
+        await Assert.That(lastInk).IsLessThan(page.UsedHeight);
+        await Assert.That(page.UsedHeight).IsLessThan(page.Size); // the upload is smaller than the page
     }
 
     [Test]

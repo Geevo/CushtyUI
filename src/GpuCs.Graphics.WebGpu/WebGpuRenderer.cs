@@ -508,7 +508,11 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         if ((nuint)_atlasH != 0) { WebGPU_FFI.TextureDestroy(_atlasH); _atlasH.Release(); _atlasH = default; }
     }
 
-    /// <summary>Mirrors the glyph cache into the GPU atlases: full upload after growth/reset, dirty rect otherwise.</summary>
+    /// <summary>
+    /// Mirrors the glyph cache into the GPU atlases. After growth, a clear or device loss the texture is
+    /// recreated (zeroed by the GPU) and only the page's used rows are uploaded; otherwise the dirty rect.
+    /// A full 2048² colour page is 16 MiB, mostly zeros right after a clear.
+    /// </summary>
     private void SyncAtlas(GlyphCache? cache)
     {
         if (cache == null) return;
@@ -517,13 +521,10 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         {
             _atlasSource = cache;
             _atlasVersion = gray.Version;
-            if (_atlasSize != gray.Size)
-            {
-                CreateAtlas(gray.Size);
-                RebuildBindGroup();
-            }
+            CreateAtlas(gray.Size);
+            RebuildBindGroup();
             gray.TryTakeDirty(out _, out _, out _, out _);
-            UploadPage(_atlasH, gray, 0, 0, gray.Size, gray.Size);
+            UploadPage(_atlasH, gray, 0, 0, gray.Size, gray.UsedHeight);
         }
         else if (gray.TryTakeDirty(out int x, out int y, out int w, out int h))
         {
@@ -539,18 +540,18 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         {
             _colorAtlasSource = page;
             _colorAtlasVersion = page.Version;
-            if (_colorAtlasSize != page.Size)
-            {
-                CreateColorAtlas(page.Size);
-                RebuildBindGroup();
-            }
+            CreateColorAtlas(page.Size);
+            RebuildBindGroup();
             page.TryTakeDirty(out _, out _, out _, out _);
-            UploadPage(_colorAtlasH, page, 0, 0, page.Size, page.Size);
+            UploadPage(_colorAtlasH, page, 0, 0, page.Size, page.UsedHeight);
             return;
         }
         if (page.TryTakeDirty(out int x, out int y, out int w, out int h))
             UploadPage(_colorAtlasH, page, x, y, w, h);
     }
+
+    /// <summary>Glyph atlas texels uploaded so far, in bytes (diagnostics).</summary>
+    public long AtlasUploadBytes { get; private set; }
 
     private void UploadPage(TextureHandle texture, AtlasPage page, int x, int y, int w, int h)
     {
@@ -567,6 +568,7 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         var layout = new TexelCopyBufferLayout { Offset = 0, BytesPerRow = (uint)rowBytes, RowsPerImage = (uint)h };
         var extent = new Extent3D { Width = (uint)w, Height = (uint)h, DepthOrArrayLayers = 1 };
         int start = (y * page.Size + x) * bpp;
+        AtlasUploadBytes += (long)w * h * bpp;
         fixed (byte* p = &page.Pixels[start])
             WebGPU_FFI.QueueWriteTexture(_queueH, &dst, p, (nuint)((h - 1) * rowBytes + w * bpp), &layout, &extent);
     }
