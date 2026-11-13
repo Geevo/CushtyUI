@@ -87,6 +87,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int SentImageId;
         public ImageFit SentFit;
         public ImageState SentImageState;
+        public bool HasContextMenu;
+        public KeyChord Shortcut;
+        public bool HasPoint;           // a popup at Point (window px) instead of beside its anchor
+        public Vector2 Point;
     }
 
     private readonly record struct NodeKey(int Parent, long Key);
@@ -129,6 +133,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TextLayout?[] _texts = new TextLayout?[256];
     private TextEditor?[] _editors = new TextEditor?[256];
     private TMsg[] _dismiss = new TMsg[256];
+    private TMsg[] _contextMenus = new TMsg[256];
     private string?[] _tooltips = new string?[256];
     private SliderState?[] _sliders = new SliderState?[256];
     private string?[] _labels = new string?[256];
@@ -250,13 +255,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Role = desc.Role;
             node.Checked = desc.Checked;
             node.Disabled = disabled;
+            node.HasContextMenu = desc.HasContextMenu;
+            _contextMenus[n] = desc.ContextMenu;
+            node.Shortcut = desc.Shortcut;
             SyncImage(n, ref desc);
             bool overlay = desc.Overlay;
-            if (overlay != node.Overlay || (overlay && (node.Placement != desc.Placement || node.MatchAnchorWidth != desc.MatchAnchorWidth)))
+            if (overlay != node.Overlay || (overlay && (node.Placement != desc.Placement || node.MatchAnchorWidth != desc.MatchAnchorWidth
+                || node.HasPoint != desc.HasPoint || node.Point != desc.Point)))
             {
                 node.Overlay = overlay;
                 node.Placement = desc.Placement;
                 node.MatchAnchorWidth = desc.MatchAnchorWidth;
+                node.HasPoint = desc.HasPoint;
+                node.Point = desc.Point;
                 node.ArrangeDirty = true;
                 _orderDirty = true;
             }
@@ -385,6 +396,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Array.Resize(ref _texts, n * 2);
                 Array.Resize(ref _editors, n * 2);
                 Array.Resize(ref _dismiss, n * 2);
+                Array.Resize(ref _contextMenus, n * 2);
                 Array.Resize(ref _tooltips, n * 2);
                 Array.Resize(ref _sliders, n * 2);
                 Array.Resize(ref _labels, n * 2);
@@ -1610,12 +1622,22 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private RectF PlaceOverlay(int o)
     {
         ref Node node = ref _nodes[o];
-        int anchor = node.AnchorNode >= 0 && _nodes[node.AnchorNode].Alive ? node.AnchorNode : node.Parent;
-        Vector2 anchorShift = PresentedShift(_nodes[anchor].SentClip);
-        RectF a = _nodes[anchor].Rect;
-        a = new RectF(a.X + anchorShift.X, a.Y + anchorShift.Y, a.Width, a.Height);
+        RectF a;
+        float Gap = PopupGap;
+        const float Margin = PopupGap;
+        if (node.HasPoint)
+        {
+            a = new RectF(node.Point.X, node.Point.Y, 0, 0); // already in window space; opens right at the point
+            Gap = 0;
+        }
+        else
+        {
+            int anchor = node.AnchorNode >= 0 && _nodes[node.AnchorNode].Alive ? node.AnchorNode : node.Parent;
+            Vector2 anchorShift = PresentedShift(_nodes[anchor].SentClip);
+            a = _nodes[anchor].Rect;
+            a = new RectF(a.X + anchorShift.X, a.Y + anchorShift.Y, a.Width, a.Height);
+        }
         RectF win = _nodes[0].Rect;
-        const float Gap = PopupGap, Margin = PopupGap;
 
         float w = node.Measured.X, h = node.Measured.Y;
         if (node.MatchAnchorWidth) w = MathF.Max(w, a.Width);
@@ -1687,6 +1709,64 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int o = TopDismissible();
         message = o >= 0 ? _dismiss[o] : default;
         return o >= 0;
+    }
+
+    // Context menus and shortcuts ----------------------------------------------------------------
+
+    /// <summary>
+    /// A right-button press on <paramref name="hitVisualId"/>: the context-menu message of the nearest
+    /// element at or above it that has one. False if there is none, or the element (or one above it) is disabled.
+    /// </summary>
+    public bool TryContextMenu(int hitVisualId, out TMsg message)
+    {
+        message = default;
+        for (int n = NodeOf(hitVisualId); n >= 0; n = _nodes[n].Parent)
+        {
+            if (_nodes[n].Disabled) return false;
+            if (!_nodes[n].HasContextMenu) continue;
+            message = _contextMenus[n];
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The Menu key or Shift+F10: the context-menu message of the focused element or the nearest element above it
+    /// with one, and where to open it (the focused element's presented bottom-left corner, window px).
+    /// </summary>
+    public bool TryContextMenuFocused(out TMsg message, out Vector2 point)
+    {
+        message = default;
+        point = default;
+        if (_focused < 0 || !_nodes[_focused].Alive) return false;
+        if (!TryContextMenu(_focused + 1, out message)) return false;
+        // On screen as a popup anchored to it would be: its layout rect moved with its clip ancestor's scrolling.
+        RectF r = _nodes[_focused].Rect;
+        Vector2 shift = PresentedShift(_nodes[_focused].SentClip);
+        point = new Vector2(r.X + shift.X, r.Bottom + shift.Y);
+        return true;
+    }
+
+    /// <summary>
+    /// A key press: the click message of the first live, enabled element whose <c>Shortcut</c> is this chord, in
+    /// tree order. While a dismissible popup (a menu) is open only elements inside it count, and
+    /// <paramref name="menuOpen"/> says so, so window-level shortcuts can be skipped too.
+    /// </summary>
+    public bool TryShortcut(int key, KeyModifiers modifiers, out TMsg message, out bool menuOpen)
+    {
+        message = default;
+        int top = TopDismissible();
+        menuOpen = top >= 0;
+        int start = top >= 0 ? top : 0, end = top >= 0 ? NextOutside(top) : -1;
+        if (_highWater == 0 || !_nodes[start].Alive) return false;
+        for (int n = start; n >= 0 && n != end; n = NextPreOrder(n))
+        {
+            ref Node node = ref _nodes[n];
+            if (!node.HasClick || node.Disabled || !node.Shortcut.Matches(key, modifiers)) continue;
+            message = _clicks[n];
+            return true;
+        }
+        return false;
     }
 
     // Menu keyboard navigation --------------------------------------------------------------------

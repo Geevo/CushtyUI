@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using GpuCs.Platform;
 using GpuCs.UI;
 
 namespace GpuCs.Platform.AtSpi;
@@ -670,6 +671,9 @@ public sealed unsafe partial class AtSpiBridge
     private nint HandleAction(nint msg, View v, int i, string member)
     {
         string name = ActionName(v, i)!;
+        // ATK's "mnemonic;sequence;accelerator" form, which Orca splits on ';' to speak the accelerator.
+        KeyChord chord = v.Nodes[i].Shortcut;
+        string binding = chord.IsNone ? "" : ";;" + chord.ToAccelerator();
         switch (member)
         {
             case "GetActions":
@@ -677,13 +681,14 @@ public sealed unsafe partial class AtSpiBridge
                 nint reply = NewReply(msg);
                 _w.Open(DBus.TypeArray, "(sss)");
                 _w.Open(DBus.TypeStruct);
-                _w.String(name); _w.String(""); _w.String("");
+                _w.String(name); _w.String(""); _w.String(binding);
                 _w.Close();
                 _w.Close();
                 return reply;
             }
             case "GetName" or "GetLocalizedName": return StringReply(msg, _r.Int32() == 0 ? name : "");
-            case "GetDescription" or "GetKeyBinding": _r.Int32(); return StringReply(msg, "");
+            case "GetKeyBinding": return StringReply(msg, _r.Int32() == 0 ? binding : "");
+            case "GetDescription": _r.Int32(); return StringReply(msg, "");
             case "DoAction":
             {
                 bool ok = _r.Int32() == 0 && (_actions?.Activate(v.Nodes[i].VisualId) ?? false);

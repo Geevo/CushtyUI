@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using GpuCs.Imaging;
 using GpuCs.Motion;
+using GpuCs.Platform;
 using GpuCs.Text;
 
 namespace GpuCs.UI;
@@ -55,6 +56,18 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public ImageSource? Image;      // an Image: drawn in the element's box
     public ImageFit Fit;
     public bool Disabled;           // Disabled(): this element and its subtree take no input and are dimmed
+    public bool HasContextMenu;
+    public TMsg ContextMenu;        // OnContextMenu(): right click, Menu key, Shift+F10
+    public KeyChord Shortcut;       // Shortcut(): sends Click when pressed anywhere in the window
+    public bool HasPoint;           // a Popup placed at Point (window logical px) instead of beside its anchor
+    public Vector2 Point;
+}
+
+/// <summary>A keyboard shortcut bound with <see cref="Ui{TMsg}.Shortcut"/>, not tied to an element.</summary>
+internal struct WindowShortcut<TMsg> where TMsg : unmanaged
+{
+    public KeyChord Chord;
+    public TMsg Message;
 }
 
 /// <summary>Where a <see cref="Ui{TMsg}.Popup"/> opens relative to its anchor. It flips to the other side when it doesn't fit.</summary>
@@ -106,6 +119,14 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     internal IVirtualWindows? Windows;
     internal char[] Chars = new char[1024];
     internal int CharCount;
+    internal WindowShortcut<TMsg>[] Shortcuts = new WindowShortcut<TMsg>[8];
+    internal int ShortcutCount;
+
+    /// <summary>
+    /// Where the last context menu was asked for, in window logical px: the pointer for a right click, the
+    /// focused element's bottom-left corner for the Menu key or Shift+F10. <see cref="ContextMenu"/> opens there.
+    /// </summary>
+    public Vector2 ContextPoint { get; set; }
 
     /// <summary>Colour of text elements that don't set <c>TextColor</c>.</summary>
     public static ColorF DefaultTextColor { get; set; } = new(0.93f, 0.93f, 0.95f);
@@ -124,6 +145,7 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         Height = height;
         Count = 0;
         CharCount = 0;
+        ShortcutCount = 0;
         _depth = 0;
         int root = Add();
         ref ElementDesc<TMsg> r = ref Items[root];
@@ -358,6 +380,50 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
 
     public const string TooltipKey = "gpu-cs.tooltip";
 
+    /// <summary>
+    /// A popup opened at <see cref="ContextPoint"/>, where the context menu was asked for: describe it while the
+    /// menu is open, with <c>OnDismiss</c>, in the element whose <c>OnContextMenu</c> opened it (or anywhere).
+    /// It opens below and to the right of the point and flips to stay in the window.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// using (ui.Row().Key(id).OnClick(new Msg(Act.Open, id)).OnContextMenu(new Msg(Act.Menu, id)).Begin())
+    /// {
+    ///     ui.Text(subject);
+    ///     if (menuFor == id)
+    ///         using (ui.ContextMenu().OnDismiss(new Msg(Act.CloseMenu)).Begin())
+    ///         {
+    ///             ui.Text("Archive").OnClick(new Msg(Act.Archive, id)).Shortcut(Keys.E);
+    ///             ui.Text("Delete").OnClick(new Msg(Act.Delete, id)).Shortcut(Keys.Delete);
+    ///         }
+    /// }
+    /// </code>
+    /// </example>
+    public Element<TMsg> ContextMenu() => Popup().At(ContextPoint.X, ContextPoint.Y).MinWidth(160);
+
+    /// <summary>
+    /// A keyboard shortcut with no element: <paramref name="message"/> is sent when the chord is pressed anywhere in
+    /// the window, after element shortcuts. Bound for as long as it is described, like an element.
+    /// </summary>
+    public void Shortcut(int key, KeyModifiers modifiers, TMsg message)
+    {
+        if (ShortcutCount == Shortcuts.Length) Array.Resize(ref Shortcuts, ShortcutCount * 2);
+        Shortcuts[ShortcutCount++] = new WindowShortcut<TMsg> { Chord = new KeyChord(key, modifiers), Message = message };
+    }
+
+    /// <summary>The message of the first window shortcut (<see cref="Shortcut"/>) bound to this chord in the last pass (hosts).</summary>
+    public bool TryShortcut(int key, KeyModifiers modifiers, out TMsg message)
+    {
+        for (int i = 0; i < ShortcutCount; i++)
+        {
+            if (!Shortcuts[i].Chord.Matches(key, modifiers)) continue;
+            message = Shortcuts[i].Message;
+            return true;
+        }
+        message = default;
+        return false;
+    }
+
     /// <summary>Formats an interpolated string straight into the arena: <c>ui.Text($"{count} items")</c> allocates nothing.</summary>
     public Element<TMsg> Text([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text) => NewText(text.Start);
 
@@ -586,6 +652,27 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
 
     /// <summary>For a <see cref="Ui{TMsg}.Popup"/>: message delivered when the user presses outside it or presses Escape.</summary>
     public Element<TMsg> OnDismiss(TMsg message) { D.Dismiss = message; D.HasDismiss = true; return this; }
+
+    /// <summary>
+    /// Message delivered for a right-button press on this element (or anything in it that has no menu of its own),
+    /// and for the Menu key or Shift+F10 while it or something in it has keyboard focus. Open a
+    /// <see cref="Ui{TMsg}.ContextMenu"/> in response: <see cref="Ui{TMsg}.ContextPoint"/> is set first.
+    /// </summary>
+    public Element<TMsg> OnContextMenu(TMsg message) { D.ContextMenu = message; D.HasContextMenu = true; return this; }
+
+    /// <summary>
+    /// Sends this element's <c>OnClick</c> message when <paramref name="key"/> with exactly <paramref name="modifiers"/>
+    /// is pressed anywhere in the window (not on key repeat, not while the element is disabled). While a text field
+    /// has focus only chords with Ctrl, Alt or Super, or a function key, are shortcuts; while a menu is open only
+    /// the menu's own shortcuts work. Reported to screen readers as the element's key binding.
+    /// </summary>
+    public Element<TMsg> Shortcut(int key, KeyModifiers modifiers = KeyModifiers.None) { D.Shortcut = new KeyChord(key, modifiers); return this; }
+
+    /// <inheritdoc cref="Shortcut(int, KeyModifiers)"/>
+    public Element<TMsg> Shortcut(KeyChord chord) { D.Shortcut = chord; return this; }
+
+    /// <summary>For a <see cref="Ui{TMsg}.Popup"/>: opens at this window point (logical px) rather than beside its anchor.</summary>
+    public Element<TMsg> At(float x, float y) { D.HasPoint = true; D.Point = new Vector2(x, y); D.MatchAnchorWidth = false; return this; }
 
     /// <summary>
     /// Turns the element and everything in it off: clicks, hover, presses, drags, typing and assistive

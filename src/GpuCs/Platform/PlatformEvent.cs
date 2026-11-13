@@ -134,4 +134,75 @@ public static class Keys
     public const int PageUp = Mask | 75;
     public const int End = Mask | 77;
     public const int PageDown = Mask | 78;
+    public const int Insert = Mask | 73;
+    public const int F1 = Mask | 58, F2 = Mask | 59, F3 = Mask | 60, F4 = Mask | 61, F5 = Mask | 62, F6 = Mask | 63;
+    public const int F7 = Mask | 64, F8 = Mask | 65, F9 = Mask | 66, F10 = Mask | 67, F11 = Mask | 68, F12 = Mask | 69;
+    /// <summary>The context-menu key on PC keyboards (SDL "Application").</summary>
+    public const int Application = Mask | 101;
+    /// <summary>The Menu key some keyboards have instead (SDL "Menu").</summary>
+    public const int Menu = Mask | 118;
+
+    // Letters and digits are their lower-case ASCII codes, whatever Shift or the keyboard layout.
+    public const int A = 'a', B = 'b', C = 'c', D = 'd', E = 'e', F = 'f', G = 'g', H = 'h', I = 'i', J = 'j', K = 'k', L = 'l', M = 'm';
+    public const int N = 'n', O = 'o', P = 'p', Q = 'q', R = 'r', S = 's', T = 't', U = 'u', V = 'v', W = 'w', X = 'x', Y = 'y', Z = 'z';
+    public const int D0 = '0', D1 = '1', D2 = '2', D3 = '3', D4 = '4', D5 = '5', D6 = '6', D7 = '7', D8 = '8', D9 = '9';
+
+    /// <summary>True for F1–F12.</summary>
+    public static bool IsFunctionKey(int key) => key >= F1 && key <= F12;
+
+    /// <summary>A short English name for a key code: "S", "F5", "Delete", "PageUp", "/".</summary>
+    public static string Name(int key) => key switch
+    {
+        Tab => "Tab", Enter => "Enter", Escape => "Escape", Space => "Space", Backspace => "Backspace",
+        Delete => "Delete", KeypadEnter => "Enter", Insert => "Insert", Right => "Right", Left => "Left",
+        Down => "Down", Up => "Up", Home => "Home", End => "End", PageUp => "PageUp", PageDown => "PageDown",
+        Application or Menu => "Menu",
+        >= F1 and <= F12 => "F" + (key - F1 + 1),
+        >= 'a' and <= 'z' => ((char)(key - 32)).ToString(),
+        > 0x20 and < 0x7F => ((char)key).ToString(),
+        _ => $"0x{key:X}",
+    };
+}
+
+/// <summary>
+/// A key with modifiers, for <c>Shortcut(...)</c>: "Ctrl+S" is <c>new KeyChord(Keys.S, KeyModifiers.Ctrl)</c>.
+/// Matches a key press with exactly these modifiers.
+/// </summary>
+public readonly record struct KeyChord(int Key, KeyModifiers Modifiers = KeyModifiers.None)
+{
+    public bool IsNone => Key == 0;
+
+    public bool Matches(int key, KeyModifiers modifiers) => Key != 0 && key == Key && modifiers == Modifiers;
+
+    /// <summary>"Ctrl+Shift+S": for a menu row or a tooltip. Allocates; keep the result.</summary>
+    public override string ToString()
+    {
+        if (Key == 0) return "";
+        string s = "";
+        if ((Modifiers & KeyModifiers.Ctrl) != 0) s += "Ctrl+";
+        if ((Modifiers & KeyModifiers.Alt) != 0) s += "Alt+";
+        if ((Modifiers & KeyModifiers.Shift) != 0) s += "Shift+";
+        if ((Modifiers & KeyModifiers.Meta) != 0) s += "Super+";
+        return s + Keys.Name(Key);
+    }
+
+    /// <summary>GTK accelerator syntax, as AT-SPI reports key bindings: "&lt;Control&gt;&lt;Shift&gt;s".</summary>
+    public string ToAccelerator()
+    {
+        if (Key == 0) return "";
+        string s = "";
+        if ((Modifiers & KeyModifiers.Ctrl) != 0) s += "<Control>";
+        if ((Modifiers & KeyModifiers.Alt) != 0) s += "<Alt>";
+        if ((Modifiers & KeyModifiers.Shift) != 0) s += "<Shift>";
+        if ((Modifiers & KeyModifiers.Meta) != 0) s += "<Super>";
+        string name = Key switch
+        {
+            >= 'a' and <= 'z' or >= '0' and <= '9' => ((char)Key).ToString(),
+            Keys.Enter or Keys.KeypadEnter => "Return",
+            Keys.Escape => "Escape", Keys.Tab => "Tab", Keys.Space => "space", Keys.Backspace => "BackSpace",
+            Keys.PageUp => "Page_Up", Keys.PageDown => "Page_Down", Keys.Application or Keys.Menu => "Menu",
+            _ => Keys.Name(Key),
+        };
+        return s + name;
+    }
 }

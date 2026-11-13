@@ -122,6 +122,17 @@ if mode == "naming":
     print("OK")
     sys.exit(0)
 
+if mode == "shortcuts":
+    save = find(app, "Save", "button")
+    act = save.get_action_iface()
+    binding = Atspi.Action.get_key_binding(act, 0)
+    check(binding == ";;<Control>s", f"Save's key binding: {binding!r}")
+    check(Atspi.Action.get_key_binding(find(app, "Message 0", "button").get_action_iface(), 0) == "", "a row has none")
+    check(act.do_action(0), "Save's action")
+    pump()
+    print("OK")
+    sys.exit(0)
+
 if mode == "disabled":
     save = find(app, "Save", "button")
     st = states(save).split()

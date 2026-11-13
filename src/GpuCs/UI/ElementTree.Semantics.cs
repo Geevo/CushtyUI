@@ -128,6 +128,7 @@ public sealed partial class ElementTree<TMsg>
         if (_pressed == n) state |= SemanticState.Pressed;
         if (node.ShowsPlaceholder) state |= SemanticState.Placeholder;
         if (node.Disabled) state |= SemanticState.Disabled;
+        if (node.HasContextMenu) state |= SemanticState.ContextMenu;
         if (_images[n] is { } image)
         {
             if (image.State == ImageState.Loading) state |= SemanticState.Busy;
@@ -196,6 +197,7 @@ public sealed partial class ElementTree<TMsg>
             Description = description,
             LabelledBy = labelledBy >= 0 ? labelledBy + 1 : 0,
             DescribedBy = describedBy >= 0 ? describedBy + 1 : 0,
+            Shortcut = node.HasClick ? node.Shortcut : default,
         };
     }
 

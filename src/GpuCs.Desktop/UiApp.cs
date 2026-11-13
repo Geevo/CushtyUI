@@ -167,6 +167,15 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                     Dispatch(ui, dismiss);
                     break;
                 }
+                if (ev.Button == PointerButton.Right)
+                {
+                    if (tree.TryContextMenu(hit, out TMsg menu))
+                    {
+                        _ui.ContextPoint = new System.Numerics.Vector2(ev.X, ev.Y);
+                        Dispatch(ui, menu);
+                    }
+                    break;
+                }
                 if (ev.Button != PointerButton.Left) break;
                 if (tree.ScrollbarPointerDown(hit, ev.X, ev.Y, ui.Snapshot, ui.Now)) break;
                 tree.PointerMove(hit, ui.Now);
@@ -215,6 +224,12 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             case PlatformEventKind.KeyDown when ev.Key == Keys.Escape && tree.TryDismissTop(out TMsg dismiss):
                 Dispatch(ui, dismiss);
                 break;
+            case PlatformEventKind.KeyDown when !ev.Repeat && IsContextMenuKey(in ev) && tree.TryContextMenuFocused(out TMsg menu, out System.Numerics.Vector2 at):
+                _ui.ContextPoint = at;
+                Dispatch(ui, menu);
+                break;
+            case PlatformEventKind.KeyDown when !ev.Repeat && Shortcut(tree, ui, in ev):
+                break;
             case PlatformEventKind.KeyDown when tree.SliderKey(ev.Key, out bool stepped, out TMsg stepMessage):
                 if (stepped) Dispatch(ui, stepMessage);
                 break;
@@ -259,6 +274,26 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         _tooltipText = null;
         _tooltipHiddenAt = ui.Now;
         _invalid = true;
+    }
+
+    private static bool IsContextMenuKey(in PlatformEvent ev) =>
+        ev.Key is Keys.Application or Keys.Menu ? ev.Modifiers == KeyModifiers.None
+        : ev.Key == Keys.F10 && ev.Modifiers == KeyModifiers.Shift;
+
+    // Element shortcuts first (only the open menu's while one is open), then the window's own. A focused text
+    // field keeps plain and shifted keys: only chords with Ctrl, Alt or Super, or a function key, get past it.
+    private bool Shortcut(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent ev)
+    {
+        if (tree.FocusedEditor != null && (ev.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0
+            && !Keys.IsFunctionKey(ev.Key)) return false;
+        if (tree.TryShortcut(ev.Key, ev.Modifiers, out TMsg message, out bool menuOpen))
+        {
+            Dispatch(ui, message);
+            return true;
+        }
+        if (menuOpen || !_ui.TryShortcut(ev.Key, ev.Modifiers, out message)) return false;
+        Dispatch(ui, message);
+        return true;
     }
 
     private bool Edit(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent ev)

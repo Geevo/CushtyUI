@@ -22,10 +22,11 @@ public static class HeadlessScript
           find "name" [role]            print one element
           click "name" [role]           click the middle of an element
           click <x> <y>                 click at a point (logical px)
+          menu "name" [role]            right-click an element (opens its context menu)
           hover "name" [role]           move the pointer over an element
           move <x> <y>                  move the pointer
           focus "name" [role]           press Tab until the element has focus
-          key <combo>                   e.g. tab, shift+tab, enter, escape, space, down, ctrl+a, backspace, x
+          key <combo>                   e.g. tab, shift+tab, enter, escape, space, down, ctrl+a, backspace, x, f5, shift+f10, menu
           type "text"                   type text into the focused element
           typeinto "name" "text"        focus a text field, select all, type over it
           scroll "name" <dy>            wheel over an element (positive dy scrolls down)
@@ -131,6 +132,7 @@ public static class HeadlessScript
                 else host.Click(t[Arg(t, 1)], RoleAt(t, 2));
                 host.Settle();
                 break;
+            case "menu": host.ContextClick(t[Arg(t, 1)], RoleAt(t, 2)); break;
             case "hover":
             {
                 SemanticNode n = host.Find(t[Arg(t, 1)], RoleAt(t, 2));
@@ -219,6 +221,8 @@ public static class HeadlessScript
             "space" => Keys.Space, "backspace" => Keys.Backspace, "delete" or "del" => Keys.Delete,
             "left" => Keys.Left, "right" => Keys.Right, "up" => Keys.Up, "down" => Keys.Down,
             "home" => Keys.Home, "end" => Keys.End, "pageup" => Keys.PageUp, "pagedown" => Keys.PageDown,
+            "insert" or "ins" => Keys.Insert, "menu" or "application" => Keys.Application,
+            _ when name.Length is 2 or 3 && name[0] == 'f' && int.TryParse(name.AsSpan(1), out int f) && f is >= 1 and <= 12 => Keys.F1 + f - 1,
             _ when name.Length == 1 => name[0],
             _ => throw new ArgumentException($"unknown key \"{name}\""),
         };

@@ -1,3 +1,4 @@
+using GpuCs.Platform;
 using System.Globalization;
 using System.Text;
 
@@ -55,6 +56,8 @@ public enum SemanticState : ushort
     Busy = 256,
     /// <summary>An image that failed to load (nothing is drawn).</summary>
     Invalid = 512,
+    /// <summary>Has a context menu (<c>OnContextMenu</c>): right click, the Menu key or Shift+F10 opens it.</summary>
+    ContextMenu = 1024,
 }
 
 /// <summary>One element of the semantic tree: what it is, what it is called, its state and where it is on screen.</summary>
@@ -85,6 +88,9 @@ public sealed record SemanticNode(
 
     /// <summary>Visual id of the element whose text describes this one (<c>DescribedBy()</c>), or 0.</summary>
     public int DescribedBy { get; init; }
+
+    /// <summary>The keyboard shortcut that does what activating it does (<c>Shortcut()</c>), or none.</summary>
+    public KeyChord Shortcut { get; init; }
 
     /// <summary>A control that a screen reader can't name: it needs text, a <c>Label()</c> or a <c>LabelledBy()</c>.</summary>
     public bool Unnamed => Name.Length == 0 && Semantics.NeedsName(Role);
@@ -201,6 +207,8 @@ public static class Semantics
         if (n.Is(SemanticState.Disabled)) sb.Append(" disabled");
         if (n.Is(SemanticState.Busy)) sb.Append(" loading");
         if (n.Is(SemanticState.Invalid)) sb.Append(" failed");
+        if (!n.Shortcut.IsNone) sb.Append(" shortcut=").Append(n.Shortcut.ToString());
+        if (n.Is(SemanticState.ContextMenu)) sb.Append(" menu");
         if (n.Is(SemanticState.Focused)) sb.Append(" focused");
         if (n.Is(SemanticState.Focusable) && !n.Is(SemanticState.Focused)) sb.Append(" focusable");
         if (n.Is(SemanticState.Hovered)) sb.Append(" hovered");

@@ -273,6 +273,23 @@ public sealed class HeadlessHost : IDisposable
         Pump();
     }
 
+    /// <summary>Moves to (x, y) and presses and releases the right button (a context menu), and pumps.</summary>
+    public void ContextClick(float x, float y)
+    {
+        Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
+        Post(new PlatformEvent { Kind = PlatformEventKind.PointerDown, Button = PointerButton.Right, X = x, Y = y, Clicks = 1 });
+        Post(new PlatformEvent { Kind = PlatformEventKind.PointerUp, Button = PointerButton.Right, X = x, Y = y, Clicks = 1 });
+        Pump();
+    }
+
+    /// <summary>Right-clicks the middle of the element with this name, and settles.</summary>
+    public void ContextClick(string name, Role role = Role.None)
+    {
+        SemanticNode n = Find(name, role);
+        ContextClick(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+        Settle();
+    }
+
     /// <summary>A wheel or trackpad scroll at (x, y) by (dx, dy) logical px; positive dy scrolls down (content moves up).</summary>
     public void Wheel(float x, float y, float dx, float dy)
     {
