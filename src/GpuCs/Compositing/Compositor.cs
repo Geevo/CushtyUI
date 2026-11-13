@@ -915,7 +915,7 @@ public sealed class Compositor
             q.Background = color;
             q.Opacity = opacity;
             q.Clip = clip;
-            q.Kind = QuadPrimitive.KindGlyph;
+            q.Kind = e.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
             emitted++;
         }
         return emitted;

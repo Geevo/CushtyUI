@@ -187,6 +187,72 @@ public class InternationalTextTests
     }
 
     [Test]
+    public async Task EmojiArePaintedInColourFromACOLRFont()
+    {
+        if (!FontLibrary.ColorGlyphsSupported) return; // no cairo
+        using FontLibrary? fonts = FontLibrary.CreateDefault();
+        if (fonts is null) return;
+        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        var glyphs = new ShapedGlyph[16];
+        int n = shaper.Shape("\U0001F600", FontId.Regular, 32, ref glyphs); // grinning face
+        FontId font = GlyphIds.Font(glyphs[0].Glyph, FontId.Regular);
+        if (!fonts.Paths.ElementAt(font.Value).Contains("COLR", StringComparison.OrdinalIgnoreCase)) return; // no COLR emoji font
+        await Assert.That(n).IsEqualTo(1);
+        var (ok, color, width, height, top, opaque, yellow, premultiplied) = Inspect(raster, font, GlyphIds.Glyph(glyphs[0].Glyph));
+        await Assert.That(ok && color && premultiplied).IsTrue();
+        // Roughly an em square, sitting on the baseline.
+        await Assert.That(width).IsBetween(26, 36);
+        await Assert.That(height).IsBetween(26, 36);
+        await Assert.That(top).IsBetween(22, 32);
+        // A yellow face: opaque pixels with red and green well above blue.
+        await Assert.That(opaque).IsGreaterThan(width * height / 3);
+        await Assert.That(yellow).IsGreaterThan(opaque / 3);
+    }
+
+    private static (bool Ok, bool Color, int Width, int Height, int Top, int Opaque, int Yellow, bool Premultiplied) Inspect(
+        FreeTypeRasterizer raster, FontId font, uint glyph)
+    {
+        if (!raster.TryRasterize(font, glyph, 32, 0, out GlyphImage image) || !image.Color) return default;
+        int yellow = 0, opaque = 0;
+        bool premultiplied = true;
+        for (int y = 0; y < image.Height; y++)
+            for (int x = 0; x < image.Width; x++)
+            {
+                int o = y * image.Pitch + x * 4; // BGRA
+                byte b = image.Pixels[o], g = image.Pixels[o + 1], r = image.Pixels[o + 2], a = image.Pixels[o + 3];
+                if (a == 255) opaque++;
+                if (a == 255 && r > 200 && g > 150 && b < 100) yellow++;
+                if (r > a || g > a || b > a) premultiplied = false;
+            }
+        return (true, true, image.Width, image.Height, image.Top, opaque, yellow, premultiplied);
+    }
+
+    [Test]
+    public async Task SpacesAndSymbolsNextToEmojiStayInTextFonts()
+    {
+        using FontLibrary? fonts = FontLibrary.CreateDefault();
+        if (fonts is null) return;
+        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        var glyphs = new ShapedGlyph[32];
+        // The emoji is seen first, so the emoji font is registered before any symbol font.
+        int n = shaper.Shape("\U0001F600 \u2714 \u2764\uFE0F", FontId.Regular, 16, ref glyphs); // 😀 ✔ ❤️
+        FontId emoji = GlyphIds.Font(glyphs[0].Glyph, FontId.Regular);
+        if (emoji == FontId.Regular || !fonts.Paths.ElementAt(emoji.Value).Contains("Emoji", StringComparison.OrdinalIgnoreCase)) return;
+        var spaceOnly = new ShapedGlyph[4];
+        shaper.Shape(" ", FontId.Regular, 16, ref spaceOnly);
+        await Assert.That(n).IsEqualTo(5); // 😀, space, ✔, space, ❤️ (the selector joins its base)
+        // The space after the emoji is the UI font's (an emoji font's space is emoji-wide).
+        await Assert.That(GlyphIds.Font(glyphs[1].Glyph, FontId.Regular)).IsEqualTo(FontId.Regular);
+        await Assert.That(glyphs[1].Advance).IsEqualTo(spaceOnly[0].Advance);
+        // ✔ defaults to text presentation: a text font, not the emoji font that also covers it.
+        FontId check = GlyphIds.Font(glyphs[2].Glyph, FontId.Regular);
+        await Assert.That(check).IsNotEqualTo(emoji);
+        // ❤ with U+FE0F asks for emoji presentation.
+        await Assert.That(GlyphIds.Font(glyphs[4].Glyph, FontId.Regular)).IsEqualTo(emoji);
+    }
+
+    [Test]
     public async Task ArabicBrokenMidWordKeepsItsJoinedForms()
     {
         using FontLibrary? fonts = FontLibrary.CreateDefault();

@@ -32,13 +32,21 @@ internal sealed class FakeRasterizer : IGlyphRasterizer
     private byte[] _pixels = new byte[64 * 64];
     public int Calls;
 
+    /// <summary>
+    /// Glyph ids at or above this come back as colour (BGRA) images, like emoji, and so do surrogates
+    /// (FakeShaper's glyphs for an emoji).
+    /// </summary>
+    public const uint FirstColorGlyph = 0x1F000;
+
     public bool TryRasterize(FontId font, uint glyph, float pixelSize, float subpixelX, out GlyphImage image)
     {
         Calls++;
         int w = glyph == ' ' ? 0 : Math.Max(1, (int)(pixelSize * 0.4f)), h = glyph == ' ' ? 0 : (int)(pixelSize * 0.7f);
-        if (_pixels.Length < w * h) _pixels = new byte[w * h];
+        bool color = glyph >= FirstColorGlyph || char.IsSurrogate((char)glyph);
+        int bpp = color ? 4 : 1;
+        if (_pixels.Length < w * h * bpp) _pixels = new byte[w * h * bpp];
         Array.Fill(_pixels, (byte)255);
-        image = new GlyphImage(_pixels.AsSpan(0, w * h), w, h, w, 0, h);
+        image = new GlyphImage(_pixels.AsSpan(0, w * h * bpp), w, h, w * bpp, 0, h, color);
         return true;
     }
 }
@@ -232,6 +240,52 @@ public class TextTreeTests
         foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph) glyphQuads++;
         await Assert.That(glyphQuads).IsEqualTo(4);
         await Assert.That(cache.GlyphCount).IsGreaterThanOrEqualTo(2);
+    }
+
+    [Test]
+    public async Task ColourGlyphsGoToTheColourPageAndColourQuads()
+    {
+        var cache = new GlyphCache(new FakeRasterizer(), 64, 128, 32, 64);
+        await Assert.That(cache.Color).IsNull(); // no colour page until a colour glyph is seen
+        GlyphEntry gray = cache.Get(FontId.Regular, 'a', 20, 0);
+        GlyphEntry color = cache.Get(FontId.Regular, FakeRasterizer.FirstColorGlyph + 1, 20, 0);
+        await Assert.That(gray.Color).IsFalse();
+        await Assert.That(color.Color).IsTrue();
+        await Assert.That(cache.Color).IsNotNull();
+        await Assert.That(cache.Color!.BytesPerPixel).IsEqualTo(4);
+        await Assert.That(cache.Color.Pixels.Length).IsEqualTo(32 * 32 * 4);
+        await Assert.That(cache.Color.TryTakeDirty(out _, out _, out int w, out int h)).IsTrue();
+        await Assert.That((w, h)).IsEqualTo((color.Width, color.Height));
+        // Both glyphs start at the origin of their own page.
+        await Assert.That((gray.X, gray.Y, color.X, color.Y)).IsEqualTo(((ushort)0, (ushort)0, (ushort)0, (ushort)0));
+
+        // Text with an emoji: a coverage quad, and colour quads for the emoji (FakeShaper gives a glyph a code unit).
+        var (tree, ui, sink) = Make(cache);
+        ui.Reset(400, 300);
+        ui.Text("a\U0001F600").FontSize(20);
+        tree.Update(ui, 0);
+        var scene = new SceneT();
+        sink.Compositor.BuildScene(scene, 0);
+        int glyphQuads = 0, colorQuads = 0;
+        foreach (ref readonly QuadPrimitive q in scene.Quads)
+        {
+            if (q.Kind == QuadPrimitive.KindGlyph) glyphQuads++;
+            if (q.Kind == QuadPrimitive.KindColorGlyph) colorQuads++;
+        }
+        await Assert.That((glyphQuads, colorQuads)).IsEqualTo((1, 2));
+    }
+
+    [Test]
+    public async Task AFullColourPageClearsBothPages()
+    {
+        var cache = new GlyphCache(new FakeRasterizer(), 64, 128, 32, 64);
+        cache.Get(FontId.Regular, 'a', 20, 0);
+        int grayVersion = cache.Gray.Version;
+        for (uint g = 0; g < 200; g++) cache.Get(FontId.Regular, FakeRasterizer.FirstColorGlyph + g, 24, 0);
+        await Assert.That(cache.Color!.Size).IsEqualTo(64);
+        await Assert.That(cache.Resets).IsGreaterThan(0);
+        await Assert.That(cache.Gray.Version).IsGreaterThan(grayVersion); // cleared with it: entries point into both
+        await Assert.That(cache.Gray.Size).IsEqualTo(64);
     }
 
     [Test]

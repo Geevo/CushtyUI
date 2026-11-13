@@ -44,6 +44,12 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     private int _atlasSize;
     private int _atlasVersion = -1;
     private GlyphCache? _atlasSource;
+    // Colour (emoji) page: a 1×1 placeholder until the cache has one.
+    private TextureHandle _colorAtlasH;
+    private TextureViewHandle _colorAtlasViewH;
+    private int _colorAtlasSize;
+    private int _colorAtlasVersion = -1;
+    private AtlasPage? _colorAtlasSource;
 
     // Raw handles we hold our own reference on; released explicitly in Dispose.
     private SurfaceHandle _surfaceH;
@@ -162,6 +168,7 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         var globals = new BufferDescriptorFFI { Usage = BufferUsage.Uniform | BufferUsage.CopyDst, Size = (ulong)sizeof(Globals) };
         _globalsH = WebGPU_FFI.DeviceCreateBuffer(_deviceH, &globals);
         CreateAtlas(1);
+        CreateColorAtlas(1);
         EnsureQuadCapacity(256);
     }
 
@@ -174,6 +181,10 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         _atlasSize = 0;
         _atlasVersion = -1;
         _atlasSource = null;
+        ReleaseColorAtlas();
+        _colorAtlasSize = 0;
+        _colorAtlasVersion = -1;
+        _colorAtlasSource = null;
         ReleaseTiming();
         if ((nuint)_globalsH != 0) { WebGPU_FFI.BufferDestroy(_globalsH); _globalsH.Release(); _globalsH = default; }
         if ((nuint)_pipelineH != 0) { _pipelineH.Release(); _pipelineH = default; }
@@ -468,48 +479,96 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         _atlasSize = size;
     }
 
+    private void CreateColorAtlas(int size)
+    {
+        ReleaseColorAtlas();
+        var desc = new TextureDescriptorFFI
+        {
+            Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
+            Dimension = TextureDimension.D2,
+            Size = new Extent3D { Width = (uint)size, Height = (uint)size, DepthOrArrayLayers = 1 },
+            Format = TextureFormat.BGRA8Unorm,
+            MipLevelCount = 1,
+            SampleCount = 1,
+        };
+        _colorAtlasH = WebGPU_FFI.DeviceCreateTexture(_deviceH, &desc);
+        _colorAtlasViewH = WebGPU_FFI.TextureCreateView(_colorAtlasH, null);
+        _colorAtlasSize = size;
+    }
+
+    private void ReleaseColorAtlas()
+    {
+        if ((nuint)_colorAtlasViewH != 0) { WebGPU_FFI.TextureViewRelease(_colorAtlasViewH); _colorAtlasViewH = default; }
+        if ((nuint)_colorAtlasH != 0) { WebGPU_FFI.TextureDestroy(_colorAtlasH); _colorAtlasH.Release(); _colorAtlasH = default; }
+    }
+
     private void ReleaseAtlas()
     {
         if ((nuint)_atlasViewH != 0) { WebGPU_FFI.TextureViewRelease(_atlasViewH); _atlasViewH = default; }
         if ((nuint)_atlasH != 0) { WebGPU_FFI.TextureDestroy(_atlasH); _atlasH.Release(); _atlasH = default; }
     }
 
-    /// <summary>Mirrors the glyph cache into the GPU atlas: full upload after growth/reset, dirty rect otherwise.</summary>
+    /// <summary>Mirrors the glyph cache into the GPU atlases: full upload after growth/reset, dirty rect otherwise.</summary>
     private void SyncAtlas(GlyphCache? cache)
     {
         if (cache == null) return;
-        if (!ReferenceEquals(cache, _atlasSource) || cache.Version != _atlasVersion)
+        AtlasPage gray = cache.Gray;
+        if (!ReferenceEquals(cache, _atlasSource) || gray.Version != _atlasVersion)
         {
             _atlasSource = cache;
-            _atlasVersion = cache.Version;
-            if (_atlasSize != cache.Size)
+            _atlasVersion = gray.Version;
+            if (_atlasSize != gray.Size)
             {
-                CreateAtlas(cache.Size);
+                CreateAtlas(gray.Size);
                 RebuildBindGroup();
             }
-            cache.TryTakeDirty(out _, out _, out _, out _);
-            UploadAtlas(cache, 0, 0, cache.Size, cache.Size);
-            return;
+            gray.TryTakeDirty(out _, out _, out _, out _);
+            UploadPage(_atlasH, gray, 0, 0, gray.Size, gray.Size);
         }
-        if (cache.TryTakeDirty(out int x, out int y, out int w, out int h))
-            UploadAtlas(cache, x, y, w, h);
+        else if (gray.TryTakeDirty(out int x, out int y, out int w, out int h))
+        {
+            UploadPage(_atlasH, gray, x, y, w, h);
+        }
+        SyncPage(cache.Color);
     }
 
-    private void UploadAtlas(GlyphCache cache, int x, int y, int w, int h)
+    private void SyncPage(AtlasPage? page)
+    {
+        if (page == null) return;
+        if (!ReferenceEquals(page, _colorAtlasSource) || page.Version != _colorAtlasVersion)
+        {
+            _colorAtlasSource = page;
+            _colorAtlasVersion = page.Version;
+            if (_colorAtlasSize != page.Size)
+            {
+                CreateColorAtlas(page.Size);
+                RebuildBindGroup();
+            }
+            page.TryTakeDirty(out _, out _, out _, out _);
+            UploadPage(_colorAtlasH, page, 0, 0, page.Size, page.Size);
+            return;
+        }
+        if (page.TryTakeDirty(out int x, out int y, out int w, out int h))
+            UploadPage(_colorAtlasH, page, x, y, w, h);
+    }
+
+    private void UploadPage(TextureHandle texture, AtlasPage page, int x, int y, int w, int h)
     {
         if (w <= 0 || h <= 0) return;
         var dst = new TexelCopyTextureInfoFFI
         {
-            Texture = _atlasH,
+            Texture = texture,
             MipLevel = 0,
             Origin = new Origin3D { X = (uint)x, Y = (uint)y, Z = 0 },
             Aspect = TextureAspect.All,
         };
-        var layout = new TexelCopyBufferLayout { Offset = 0, BytesPerRow = (uint)cache.Size, RowsPerImage = (uint)h };
+        int bpp = page.BytesPerPixel;
+        int rowBytes = page.Size * bpp;
+        var layout = new TexelCopyBufferLayout { Offset = 0, BytesPerRow = (uint)rowBytes, RowsPerImage = (uint)h };
         var extent = new Extent3D { Width = (uint)w, Height = (uint)h, DepthOrArrayLayers = 1 };
-        int start = y * cache.Size + x;
-        fixed (byte* p = &cache.Pixels[start])
-            WebGPU_FFI.QueueWriteTexture(_queueH, &dst, p, (nuint)((h - 1) * cache.Size + w), &layout, &extent);
+        int start = (y * page.Size + x) * bpp;
+        fixed (byte* p = &page.Pixels[start])
+            WebGPU_FFI.QueueWriteTexture(_queueH, &dst, p, (nuint)((h - 1) * rowBytes + w * bpp), &layout, &extent);
     }
 
     /// <summary>
@@ -546,11 +605,12 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     {
         if ((nuint)_quadH == 0) return;
         if ((nuint)_bindGroupH != 0) { _bindGroupH.Release(); _bindGroupH = default; }
-        BindGroupEntryFFI* entries = stackalloc BindGroupEntryFFI[3];
+        BindGroupEntryFFI* entries = stackalloc BindGroupEntryFFI[4];
         entries[0] = new BindGroupEntryFFI { Binding = 0, Buffer = _globalsH, Size = (ulong)sizeof(Globals) };
         entries[1] = new BindGroupEntryFFI { Binding = 1, Buffer = _quadH, Size = _quadCapacity * QuadPrimitive.SizeInBytes };
         entries[2] = new BindGroupEntryFFI { Binding = 2, TextureView = _atlasViewH };
-        var desc = new BindGroupDescriptorFFI { Layout = _bindGroupLayoutH, EntryCount = 3, Entries = entries };
+        entries[3] = new BindGroupEntryFFI { Binding = 3, TextureView = _colorAtlasViewH };
+        var desc = new BindGroupDescriptorFFI { Layout = _bindGroupLayoutH, EntryCount = 4, Entries = entries };
         _bindGroupH = WebGPU_FFI.DeviceCreateBindGroup(_deviceH, &desc);
     }
 

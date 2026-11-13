@@ -226,6 +226,13 @@ internal static class NativeResolver
         }
     }
 
+    /// <summary>Whether a native library loads and exports <paramref name="symbol"/>.</summary>
+    public static bool HasExport(string name, string symbol)
+    {
+        nint h = Resolve(name, typeof(NativeResolver).Assembly, null);
+        return h != 0 && NativeLibrary.TryGetExport(h, symbol, out _);
+    }
+
     public static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
     {
         string[] candidates = name switch
@@ -248,6 +255,9 @@ internal static class NativeResolver
             "thai" => OperatingSystem.IsWindows() ? ["libthai-0.dll", "thai.dll"]
                 : OperatingSystem.IsMacOS() ? ["libthai.0.dylib", "libthai.dylib"]
                 : ["libthai.so.0", "libthai.so"],
+            "cairo" => OperatingSystem.IsWindows() ? ["libcairo-2.dll", "cairo.dll"]
+                : OperatingSystem.IsMacOS() ? ["libcairo.2.dylib", "libcairo.dylib"]
+                : ["libcairo.so.2", "libcairo.so"],
             _ => [],
         };
         foreach (string candidate in candidates)

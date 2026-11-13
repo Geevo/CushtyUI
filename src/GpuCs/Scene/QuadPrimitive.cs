@@ -18,11 +18,12 @@ public struct QuadPrimitive
     public Vector4 Clip;         // x, y, width, height
     public float BorderWidth;
     public float Opacity;
-    /// <summary><see cref="KindRect"/> or <see cref="KindGlyph"/> (an 8-bit atlas coverage mask).</summary>
+    /// <summary><see cref="KindRect"/>, <see cref="KindGlyph"/> (an 8-bit atlas coverage mask) or <see cref="KindColorGlyph"/> (a premultiplied colour atlas image).</summary>
     public float Kind;
     private float _pad1;
 
     public const int SizeInBytes = 96;
     public const float KindRect = 0;
     public const float KindGlyph = 1;
+    public const float KindColorGlyph = 2;
 }

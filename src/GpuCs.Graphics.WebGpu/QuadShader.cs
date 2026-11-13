@@ -18,13 +18,15 @@ struct Quad {
     background: vec4f,   // straight rgba
     border_color: vec4f, // straight rgba
     clip: vec4f,         // logical x, y, w, h
-    params: vec4f,       // border width, opacity, kind (0 rect, 1 glyph), -
+    params: vec4f,       // border width, opacity, kind (0 rect, 1 glyph, 2 colour glyph), -
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;
 @group(0) @binding(1) var<storage, read> quads: array<Quad>;
 // R8 glyph coverage atlas; for glyph quads radii = atlas x, y, w, h in texels.
 @group(0) @binding(2) var atlas: texture_2d<f32>;
+// Premultiplied BGRA colour glyph atlas (emoji), same addressing.
+@group(0) @binding(3) var color_atlas: texture_2d<f32>;
 
 struct VsOut {
     @builtin(position) position: vec4f,
@@ -70,6 +72,14 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     if (q.params.z > 0.5) {
         // Glyph: one atlas texel per physical pixel.
         let local = clamp(vec2i(floor(in.pixel - q.bounds.xy * s)), vec2i(0), vec2i(q.radii.zw) - vec2i(1));
+        if (q.params.z > 1.5) {
+            // Colour glyph: its own colours, faded by the text alpha and opacity.
+            let c = textureLoad(color_atlas, vec2i(q.radii.xy) + local, 0) * (q.background.a * q.params.y);
+            if (c.a <= 0.0) {
+                discard;
+            }
+            return c;
+        }
         let a = textureLoad(atlas, vec2i(q.radii.xy) + local, 0).r * q.background.a * q.params.y;
         if (a <= 0.0) {
             discard;

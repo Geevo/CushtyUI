@@ -1,74 +1,42 @@
 namespace GpuCs.Text;
 
-/// <summary>Where a rasterized glyph lives in the atlas. Empty glyphs (spaces) have zero size.</summary>
-public readonly record struct GlyphEntry(ushort X, ushort Y, ushort Width, ushort Height, short Left, short Top);
+/// <summary>
+/// Where a rasterized glyph lives in the atlas. Empty glyphs (spaces) have zero size. Colour glyphs
+/// (<see cref="Color"/>) live in the colour page (premultiplied BGRA), the rest in the coverage page.
+/// </summary>
+public readonly record struct GlyphEntry(ushort X, ushort Y, ushort Width, ushort Height, short Left, short Top, bool Color = false);
 
 /// <summary>
-/// Render-thread glyph cache: rasterizes on first use into a CPU-side R8 atlas (shelf packed) and
-/// tracks the dirty region for upload. Memory is bounded: the atlas grows by doubling up to
-/// <see cref="MaxSize"/>, then is cleared and refilled from what is on screen.
+/// One shelf-packed CPU-side atlas texture with a dirty region for upload. Grows by doubling up to
+/// <see cref="MaxSize"/>.
 /// </summary>
-public sealed class GlyphCache
+public sealed class AtlasPage
 {
-    /// <summary>Horizontal subpixel positions per physical pixel.</summary>
-    public const int SubpixelBins = 4;
-
-    private readonly record struct Key(int Font, uint Glyph, int SizeQ, int Bin);
-
-    private readonly IGlyphRasterizer _rasterizer;
-    private readonly Dictionary<Key, GlyphEntry> _entries = new(1024);
     private int _shelfX, _shelfY, _shelfHeight;
     private int _dirtyX0, _dirtyY0, _dirtyX1, _dirtyY1;
 
-    public GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 512, int maxSize = 4096)
+    internal AtlasPage(int bytesPerPixel, int initialSize, int maxSize)
     {
-        _rasterizer = rasterizer;
+        BytesPerPixel = bytesPerPixel;
         Size = initialSize;
         MaxSize = Math.Max(initialSize, maxSize);
-        Pixels = new byte[initialSize * initialSize];
+        Pixels = new byte[initialSize * initialSize * bytesPerPixel];
         ResetDirty();
     }
 
+    /// <summary>1 for R8 coverage, 4 for premultiplied BGRA colour.</summary>
+    public int BytesPerPixel { get; }
+
     public int MaxSize { get; }
 
-    /// <summary>Atlas width and height in texels.</summary>
+    /// <summary>Width and height in texels.</summary>
     public int Size { get; private set; }
 
-    /// <summary>Row-major R8 coverage, <see cref="Size"/>² bytes.</summary>
+    /// <summary>Row-major texels, <see cref="Size"/>² × <see cref="BytesPerPixel"/> bytes.</summary>
     public byte[] Pixels { get; private set; }
 
-    /// <summary>Changes when the atlas is resized or cleared: the GPU texture must be recreated and fully uploaded.</summary>
+    /// <summary>Changes when the page is resized or cleared: the GPU texture must be recreated and fully uploaded.</summary>
     public int Version { get; private set; }
-
-    /// <summary>Times the atlas was full at <see cref="MaxSize"/> and cleared.</summary>
-    public int Resets { get; private set; }
-
-    public int GlyphCount => _entries.Count;
-
-    /// <summary>Looks up or rasterizes a glyph. <paramref name="pixelSize"/> is the physical font size.</summary>
-    public GlyphEntry Get(FontId font, uint glyph, float pixelSize, int bin)
-    {
-        var key = new Key(font.Value, glyph, (int)MathF.Round(pixelSize * 64), bin);
-        if (_entries.TryGetValue(key, out GlyphEntry entry)) return entry;
-
-        if (!_rasterizer.TryRasterize(font, glyph, key.SizeQ / 64f, bin / (float)SubpixelBins, out GlyphImage image) || image.Width == 0 || image.Height == 0)
-        {
-            entry = default;
-        }
-        else
-        {
-            if (!Allocate(image.Width, image.Height, out int x, out int y))
-            {
-                // Bounded memory: start over. Callers detect this via Resets and rebuild the frame.
-                Clear();
-                Allocate(image.Width, image.Height, out x, out y);
-            }
-            Blit(image, x, y);
-            entry = new GlyphEntry((ushort)x, (ushort)y, (ushort)image.Width, (ushort)image.Height, (short)image.Left, (short)image.Top);
-        }
-        _entries[key] = entry;
-        return entry;
-    }
 
     /// <summary>Returns the region changed since the last call (texel rect), if any.</summary>
     public bool TryTakeDirty(out int x, out int y, out int width, out int height)
@@ -87,7 +55,7 @@ public sealed class GlyphCache
         _dirtyX1 = _dirtyY1 = 0;
     }
 
-    private bool Allocate(int w, int h, out int x, out int y)
+    internal bool Allocate(int w, int h, out int x, out int y)
     {
         const int Pad = 1;
         while (true)
@@ -120,9 +88,10 @@ public sealed class GlyphCache
     {
         if (Size >= MaxSize) return false;
         int size = Size * 2;
-        byte[] pixels = new byte[size * size];
+        int bpp = BytesPerPixel;
+        byte[] pixels = new byte[size * size * bpp];
         for (int row = 0; row < Size; row++)
-            Buffer.BlockCopy(Pixels, row * Size, pixels, row * size, Size);
+            Buffer.BlockCopy(Pixels, row * Size * bpp, pixels, row * size * bpp, Size * bpp);
         // Existing shelves keep their coordinates; new space opens to the right and below.
         // Continue packing below the used area so old shelves are not revisited.
         _shelfY += _shelfHeight;
@@ -135,27 +104,112 @@ public sealed class GlyphCache
         return true;
     }
 
-    private void Clear()
+    internal void Clear()
     {
-        _entries.Clear();
         Array.Clear(Pixels);
         _shelfX = _shelfY = _shelfHeight = 0;
-        Resets++;
         Version++;
         ResetDirty();
     }
 
-    private void Blit(in GlyphImage image, int x, int y)
+    internal void Blit(in GlyphImage image, int x, int y)
     {
+        int bpp = BytesPerPixel;
         int pitch = Math.Abs(image.Pitch);
+        int rowBytes = image.Width * bpp;
         for (int row = 0; row < image.Height; row++)
         {
             int srcRow = image.Pitch >= 0 ? row : image.Height - 1 - row;
-            image.Pixels.Slice(srcRow * pitch, image.Width).CopyTo(Pixels.AsSpan((y + row) * Size + x, image.Width));
+            image.Pixels.Slice(srcRow * pitch, rowBytes).CopyTo(Pixels.AsSpan(((y + row) * Size + x) * bpp, rowBytes));
         }
         _dirtyX0 = Math.Min(_dirtyX0, x);
         _dirtyY0 = Math.Min(_dirtyY0, y);
         _dirtyX1 = Math.Max(_dirtyX1, x + image.Width);
         _dirtyY1 = Math.Max(_dirtyY1, y + image.Height);
+    }
+}
+
+/// <summary>
+/// Render-thread glyph cache: rasterizes on first use into CPU-side atlases (shelf packed) and tracks
+/// the dirty regions for upload. Coverage glyphs go to an R8 page; colour glyphs (emoji) to a BGRA page
+/// that is created on the first colour glyph. Memory is bounded: pages grow by doubling up to their
+/// maximum, then both are cleared and refilled from what is on screen.
+/// </summary>
+public sealed class GlyphCache
+{
+    /// <summary>Horizontal subpixel positions per physical pixel.</summary>
+    public const int SubpixelBins = 4;
+
+    private readonly record struct Key(int Font, uint Glyph, int SizeQ, int Bin);
+
+    private readonly IGlyphRasterizer _rasterizer;
+    private readonly Dictionary<Key, GlyphEntry> _entries = new(1024);
+    private readonly int _colorInitialSize, _colorMaxSize;
+
+    public GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 512, int maxSize = 4096, int colorInitialSize = 256, int colorMaxSize = 2048)
+    {
+        _rasterizer = rasterizer;
+        Gray = new AtlasPage(1, initialSize, maxSize);
+        _colorInitialSize = colorInitialSize;
+        _colorMaxSize = colorMaxSize;
+    }
+
+    /// <summary>The R8 coverage page.</summary>
+    public AtlasPage Gray { get; }
+
+    /// <summary>The premultiplied BGRA page, or null before the first colour glyph.</summary>
+    public AtlasPage? Color { get; private set; }
+
+    public int MaxSize => Gray.MaxSize;
+
+    /// <summary>Coverage atlas width and height in texels.</summary>
+    public int Size => Gray.Size;
+
+    /// <summary>Row-major R8 coverage, <see cref="Size"/>² bytes.</summary>
+    public byte[] Pixels => Gray.Pixels;
+
+    /// <summary>Changes when the coverage atlas is resized or cleared.</summary>
+    public int Version => Gray.Version;
+
+    /// <summary>Times a page was full at its maximum size and both were cleared.</summary>
+    public int Resets { get; private set; }
+
+    public int GlyphCount => _entries.Count;
+
+    /// <summary>Looks up or rasterizes a glyph. <paramref name="pixelSize"/> is the physical font size.</summary>
+    public GlyphEntry Get(FontId font, uint glyph, float pixelSize, int bin)
+    {
+        var key = new Key(font.Value, glyph, (int)MathF.Round(pixelSize * 64), bin);
+        if (_entries.TryGetValue(key, out GlyphEntry entry)) return entry;
+
+        if (!_rasterizer.TryRasterize(font, glyph, key.SizeQ / 64f, bin / (float)SubpixelBins, out GlyphImage image) || image.Width == 0 || image.Height == 0)
+        {
+            entry = default;
+        }
+        else
+        {
+            AtlasPage page = image.Color ? (Color ??= new AtlasPage(4, _colorInitialSize, _colorMaxSize)) : Gray;
+            if (!page.Allocate(image.Width, image.Height, out int x, out int y))
+            {
+                // Bounded memory: start over. Callers detect this via Resets and rebuild the frame.
+                Clear();
+                page.Allocate(image.Width, image.Height, out x, out y);
+            }
+            page.Blit(image, x, y);
+            entry = new GlyphEntry((ushort)x, (ushort)y, (ushort)image.Width, (ushort)image.Height, (short)image.Left, (short)image.Top, image.Color);
+        }
+        _entries[key] = entry;
+        return entry;
+    }
+
+    /// <summary>Returns the coverage page's region changed since the last call (texel rect), if any.</summary>
+    public bool TryTakeDirty(out int x, out int y, out int width, out int height) => Gray.TryTakeDirty(out x, out y, out width, out height);
+
+    private void Clear()
+    {
+        _entries.Clear();
+        Gray.Clear();
+        Color?.Clear();
+        Resets++;
     }
 }

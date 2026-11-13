@@ -96,10 +96,15 @@ public interface ITextShaper
     }
 }
 
-/// <summary>An 8-bit coverage bitmap produced by a rasterizer, valid until its next call.</summary>
+/// <summary>
+/// A bitmap produced by a rasterizer, valid until its next call: 8-bit coverage, or for colour glyphs
+/// (<see cref="Color"/>) premultiplied BGRA, 4 bytes a pixel.
+/// </summary>
 public readonly ref struct GlyphImage
 {
     public readonly ReadOnlySpan<byte> Pixels;
+    /// <summary>Premultiplied BGRA (emoji) rather than coverage.</summary>
+    public readonly bool Color;
     public readonly int Width;
     public readonly int Height;
     public readonly int Pitch;
@@ -108,9 +113,10 @@ public readonly ref struct GlyphImage
     /// <summary>Offset from the baseline up to the bitmap's top edge (physical px).</summary>
     public readonly int Top;
 
-    public GlyphImage(ReadOnlySpan<byte> pixels, int width, int height, int pitch, int left, int top)
+    public GlyphImage(ReadOnlySpan<byte> pixels, int width, int height, int pitch, int left, int top, bool color = false)
     {
         Pixels = pixels;
+        Color = color;
         Width = width;
         Height = height;
         Pitch = pitch;

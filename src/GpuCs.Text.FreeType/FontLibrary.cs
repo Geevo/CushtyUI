@@ -91,6 +91,12 @@ public sealed unsafe class FontLibrary : IDisposable
         return library;
     }
 
+    /// <summary>
+    /// Whether colour glyphs (COLR emoji) are painted in colour: needs cairo and HarfBuzz 7.0+, and is off
+    /// with <c>GPUCS_COLOR_EMOJI=0</c>. Otherwise emoji come from a monochrome emoji font.
+    /// </summary>
+    public static bool ColorGlyphsSupported => ColorGlyphPainter.Supported;
+
     /// <summary>Whether <see cref="TryDiscover"/> may look for system fonts. Off for libraries built by hand.</summary>
     public bool DiscoverFallbacks { get; set; }
 
@@ -113,6 +119,8 @@ public sealed unsafe class FontLibrary : IDisposable
             else if (!_candidatesAdded)
             {
                 _candidatesAdded = true;
+                if (ColorGlyphPainter.Supported)
+                    foreach (string path in ColorEmojiCandidates) if (File.Exists(path)) AddCore(path, 0, fallback: true, emoji: true);
                 foreach (string path in FallbackCandidates) if (File.Exists(path)) AddCore(path, 0, fallback: true);
             }
             _discovered[codepoint] = _count > before;
@@ -128,37 +136,69 @@ public sealed unsafe class FontLibrary : IDisposable
     /// </summary>
     internal static bool IsEmoji(uint codepoint) => codepoint is >= 0x1F000 and <= 0x1FAFF;
 
-    // Fonts are asked for without colour (color=false): glyphs are drawn as coverage, and colour-only
-    // emoji fonts (COLRv1, bitmap) have no outlines to draw. Noto Emoji is the usual match.
+    // Emoji are asked for in colour (color=true) when colour glyphs can be painted (cairo is present)
+    // and the match has COLR paint; otherwise without colour (color=false), so glyphs are drawn as
+    // coverage: colour-only fonts (CBDT bitmaps, or COLR without cairo) have no outlines to draw. Noto
+    // Color Emoji (COLRv1) and Noto Emoji are the usual matches.
     private void FontConfigLookup(uint codepoint)
     {
         bool emoji = IsEmoji(codepoint);
         if (!s_fcInit) { Fc.FcInit(); s_fcInit = true; }
+        if (emoji && ColorGlyphPainter.Supported && FontConfigMatch(codepoint, emoji, color: true, out string? path, out int faceIndex)
+            && HasColorPaint(path!, faceIndex))
+        {
+            AddCore(path!, faceIndex, fallback: true, emoji);
+            return;
+        }
+        if (FontConfigMatch(codepoint, emoji, color: false, out path, out faceIndex))
+            AddCore(path!, faceIndex, fallback: true, emoji);
+    }
+
+    private static bool HasColorPaint(string path, int faceIndex)
+    {
+        int n = System.Text.Encoding.UTF8.GetByteCount(path);
+        byte* name = stackalloc byte[n + 1];
+        System.Text.Encoding.UTF8.GetBytes(path, new Span<byte>(name, n));
+        name[n] = 0;
+        nint blob = HB.hb_blob_create_from_file(name);
+        nint face = HB.hb_face_create(blob, (uint)faceIndex);
+        bool color = ColorGlyphPainter.FaceHasColor(face);
+        HB.hb_face_destroy(face);
+        HB.hb_blob_destroy(blob);
+        return color;
+    }
+
+    private static bool FontConfigMatch(uint codepoint, bool emoji, bool color, out string? path, out int faceIndex)
+    {
+        path = null;
+        faceIndex = 0;
         nint pattern = Fc.FcPatternCreate();
         nint charset = Fc.FcCharSetCreate();
         try
         {
-            fixed (byte* family = "family\0"u8, sans = "sans-serif\0"u8, emojiFamily = "emoji\0"u8, color = "color\0"u8,
+            fixed (byte* family = "family\0"u8, sans = "sans-serif\0"u8, emojiFamily = "emoji\0"u8, colorKey = "color\0"u8,
                 cs = "charset\0"u8, file = "file\0"u8, index = "index\0"u8)
             {
                 Fc.FcPatternAddString(pattern, family, emoji ? emojiFamily : sans);
-                Fc.FcPatternAddBool(pattern, color, 0);
+                Fc.FcPatternAddBool(pattern, colorKey, color ? 1 : 0);
                 Fc.FcCharSetAddChar(charset, codepoint);
                 Fc.FcPatternAddCharSet(pattern, cs, charset);
                 Fc.FcConfigSubstitute(0, pattern, Fc.MatchPattern);
                 Fc.FcDefaultSubstitute(pattern);
                 int result;
                 nint match = Fc.FcFontMatch(0, pattern, &result);
-                if (match == 0) return;
+                if (match == 0) return false;
                 try
                 {
                     nint has;
-                    byte* path;
-                    int faceIndex = 0;
-                    if (Fc.FcPatternGetCharSet(match, cs, 0, &has) != Fc.ResultMatch || Fc.FcCharSetHasChar(has, codepoint) == 0) return;
-                    if (Fc.FcPatternGetString(match, file, 0, &path) != Fc.ResultMatch) return;
-                    Fc.FcPatternGetInteger(match, index, 0, &faceIndex);
-                    AddCore(new string((sbyte*)path), faceIndex & 0xFFFF, fallback: true, emoji);
+                    byte* p;
+                    int i = 0;
+                    if (Fc.FcPatternGetCharSet(match, cs, 0, &has) != Fc.ResultMatch || Fc.FcCharSetHasChar(has, codepoint) == 0) return false;
+                    if (Fc.FcPatternGetString(match, file, 0, &p) != Fc.ResultMatch) return false;
+                    Fc.FcPatternGetInteger(match, index, 0, &i);
+                    path = new string((sbyte*)p);
+                    faceIndex = i & 0xFFFF;
+                    return true;
                 }
                 finally { Fc.FcPatternDestroy(match); }
             }
@@ -199,6 +239,12 @@ public sealed unsafe class FontLibrary : IDisposable
         @"C:\Windows\Fonts\seguisb.ttf",
         "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
         "/Library/Fonts/Arial Bold.ttf",
+    ];
+
+    // COLR emoji fonts, used where fontconfig is not available and cairo is (unverified paths).
+    private static readonly string[] ColorEmojiCandidates =
+    [
+        @"C:\Windows\Fonts\seguiemj.ttf",
     ];
 
     // Used where fontconfig is not available (Windows, macOS): unverified paths, registered on first need.
@@ -398,24 +444,45 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
         // Emoji prefer an emoji font (one that joins sequences) over any other fallback that covers them.
         if (FontLibrary.IsEmoji(cp))
         {
-            font = ScanFallbacks(cp, emojiOnly: true);
-            if (font < 0 && _library.TryDiscover(cp)) font = ScanFallbacks(cp, emojiOnly: true);
+            font = ScanFallbacks(cp, emojiFonts: true);
+            if (font < 0 && _library.TryDiscover(cp)) font = ScanFallbacks(cp, emojiFonts: true);
             if (font >= 0)
             {
                 _fallback[cp] = font;
                 return font;
             }
         }
-        font = ScanFallbacks(cp);
-        if (font < 0 && _library.TryDiscover(cp)) font = ScanFallbacks(cp);
+        // Everything else prefers a text font: emoji fonts also cover symbols such as ✔ and ❤, but draw
+        // them emoji-sized (and in colour). They are the last resort.
+        font = ScanFallbacks(cp, emojiFonts: false);
+        if (font < 0 && _library.TryDiscover(cp)) font = ScanFallbacks(cp, emojiFonts: false);
+        if (font < 0) font = ScanFallbacks(cp, emojiFonts: true);
         _fallback[cp] = font;
         return font;
     }
 
-    private int ScanFallbacks(uint cp, bool emojiOnly = false)
+    // A character asked for in emoji presentation (followed by U+FE0F, or a keycap's U+20E3): an emoji
+    // font that has it, or -1. Rare, so not cached.
+    private int EmojiPresentationFont(uint cp)
+    {
+        int font = ScanFallbacks(cp, emojiFonts: true);
+        // No emoji font registered yet: discovering any emoji brings one in.
+        if (font < 0 && !_emojiDiscovered)
+        {
+            _emojiDiscovered = true;
+            FallbackFor(0x1F600);
+            font = ScanFallbacks(cp, emojiFonts: true);
+        }
+        return font;
+    }
+
+    private bool _emojiDiscovered;
+
+    // emojiFonts: true = only emoji fonts, false = only other fonts, null = any.
+    private int ScanFallbacks(uint cp, bool? emojiFonts)
     {
         for (int i = 0; i < _library.Count; i++)
-            if (_library[i].Fallback && (!emojiOnly || _library[i].Emoji) && Covers(i, cp)) return i;
+            if (_library[i].Fallback && (emojiFonts is not bool e || _library[i].Emoji == e) && Covers(i, cp)) return i;
         return -1;
     }
 
@@ -502,7 +569,10 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
                 bool attaches = cat is HB.CategoryNonSpacingMark or HB.CategoryEnclosingMark or HB.CategorySpacingMark || IsJoiner(cp);
                 int f;
                 if (runFont >= 0 && (attaches || cat == HB.CategoryFormat)) f = runFont;            // marks stay with their base
-                else if (runFont >= 0 && runFont != primary && neutral && Covers(runFont, cp)) f = runFont; // spaces, punctuation inside a fallback run
+                else if (k + 1 < count && _cps[k + 1] is 0xFE0F or 0x20E3 && EmojiPresentationFont(cp) is int ef and >= 0) f = ef;
+                // Spaces and punctuation inside a fallback run stay in it, except in an emoji font, whose
+                // spaces and symbols are emoji-sized.
+                else if (runFont >= 0 && runFont != primary && neutral && !_library[runFont].Emoji && Covers(runFont, cp)) f = runFont;
                 else if (cp < 0x20 || Covers(primary, cp)) f = primary;
                 else f = FallbackFor(cp) is int fb and >= 0 ? fb : primary;
                 if (runFont < 0) runFont = f;
@@ -631,11 +701,13 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
     private readonly nint _ft;
     private nint[] _faces = [];
     private float[] _sizes = [];
+    private readonly ColorGlyphPainter? _color;
 
     internal FreeTypeRasterizer(FontLibrary library)
     {
         FT.EnsureResolver();
         _library = library;
+        _color = ColorGlyphPainter.TryCreate(library);
         nint ft;
         if (FT.FT_Init_FreeType(&ft) != 0) throw new InvalidOperationException("FT_Init_FreeType failed.");
         _ft = ft;
@@ -669,6 +741,8 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
     public bool TryRasterize(FontId font, uint glyph, float pixelSize, float subpixelX, out GlyphImage image)
     {
         image = default;
+        // Colour (COLR) glyphs are painted; everything else is a FreeType outline.
+        if (_color != null && _color.TryPaint(font, glyph, pixelSize, subpixelX, out image)) return true;
         FT_FaceRec* face = Face(font, pixelSize);
         if (face == null) return false;
         var delta = new FT_Vector { X = new CLong((nint)MathF.Round(subpixelX * 64)), Y = new CLong(0) };
@@ -686,6 +760,7 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
     {
         foreach (nint f in _faces) if (f != 0) FT.FT_Done_Face((FT_FaceRec*)f);
         _faces = [];
+        _color?.Dispose();
         FT.FT_Done_FreeType(_ft);
     }
 }
