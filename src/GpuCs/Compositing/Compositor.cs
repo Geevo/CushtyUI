@@ -63,7 +63,8 @@ public sealed class Compositor
         public double BaseScrollX, BaseScrollY;
         public int ClipId;          // visual id of the clipping/scrolling ancestor, 0 = none
         public int ClipIndex;       // resolved index of ClipId (-1 = none); see ResolveClips
-        public bool Unclipped;      // follows ClipId's scroll offset but is not clipped by it (popups)
+        public bool Unclipped;      // follows ClipId's scroll offset but is not clipped by it (popups); its opacity applies to its subtree
+        public int RetireGroup;     // != 0: closed popup fading out under a ghost id; the group root's ghost id
         public int GlyphStart, GlyphCount, GlyphFill;
         public int Font;
         public float FontSize;
@@ -94,6 +95,8 @@ public sealed class Compositor
         public double ChildOffsetX, ChildOffsetY;
         public RectF ChildClip;
         public bool Visible;        // intersects its clip (else culled from drawing and hit testing)
+        public float Opacity;       // own opacity times the inherited group opacity
+        public float ChildAlpha;    // group opacity passed to visuals clipped under this one
     }
 
     private Visual[] _visuals = new Visual[64];
@@ -178,6 +181,9 @@ public sealed class Compositor
                 break;
             case CommandKind.RemoveVisual:
                 RemoveVisual(cmd.VisualId);
+                break;
+            case CommandKind.RetireVisual:
+                RetireVisual(cmd.VisualId, time);
                 break;
             case CommandKind.SetProperty:
                 SetProperty(cmd, time);
@@ -323,6 +329,98 @@ public sealed class Compositor
         for (int i = index; i < _count; i++) _indexById[_visuals[i].Id] = i;
     }
 
+    /// <summary>Fade used when a popup closes.</summary>
+    public static readonly SpringSpec RetireFade = new(0.12);
+
+    private int _nextGhostId = -1;
+    private int _retiringGroups;
+    private int[] _retireOld = new int[16], _retireNew = new int[16];
+
+    /// <summary>Visuals still painting after their popup closed (tests/diagnostics).</summary>
+    public int RetiringVisualCount { get; private set; }
+
+    private void RetireVisual(int id, double time)
+    {
+        if (!_indexById.TryGetValue(id, out int root)) return;
+        int group = _nextGhostId;
+        int n = 0;
+        RenameToGhost(root, group, ref n);
+        ref SpringTrack fade = ref _visuals[root].Tracks[Opacity];
+        fade.AnimateTo(0, RetireFade, time);
+        if (fade.IsActive) _activeTracks++;
+        _visuals[root].Live = true;
+        _retiringGroups++;
+        // Descendants paint after the root (pre-order); they are the visuals whose clip ancestor was renamed.
+        for (int j = root + 1; j < _count; j++)
+        {
+            ref Visual v = ref _visuals[j];
+            int k = Array.IndexOf(_retireOld, v.ClipId, 0, n);
+            if (k < 0) continue;
+            v.ClipId = _retireNew[k];
+            if (v.RetireGroup == 0) RenameToGhost(j, group, ref n);
+        }
+        _clipsDirty = true;
+        _orderDirty = true;
+    }
+
+    private void RenameToGhost(int index, int group, ref int n)
+    {
+        ref Visual v = ref _visuals[index];
+        if (n == _retireOld.Length)
+        {
+            Array.Resize(ref _retireOld, n * 2);
+            Array.Resize(ref _retireNew, n * 2);
+            CapacityGrowths++;
+        }
+        int ghost = _nextGhostId--;
+        if (_nextGhostId == int.MinValue) _nextGhostId = -1;
+        _retireOld[n] = v.Id;
+        _retireNew[n++] = ghost;
+        _indexById.Remove(v.Id);
+        if (_caretVisual == v.Id) _caretVisual = 0;
+        if (_decoVisual == v.Id) _decoCount = 0;
+        _indexById[ghost] = index;
+        v.Id = ghost;
+        v.RetireGroup = group;
+        v.Order += 1 << 28; // stay above live content until gone
+        RetiringVisualCount++;
+    }
+
+    private void SweepRetired()
+    {
+        for (int i = 0; i < _count; i++)
+        {
+            ref Visual v = ref _visuals[i];
+            if (v.RetireGroup != v.Id || v.Tracks[Opacity].IsActive) continue;
+            int group = v.Id;
+            _retiringGroups--;
+            int w = 0;
+            for (int r = 0; r < _count; r++)
+            {
+                ref Visual x = ref _visuals[r];
+                if (x.RetireGroup == group)
+                {
+                    _indexById.Remove(x.Id);
+                    _glyphLive -= x.GlyphCount;
+                    RetiringVisualCount--;
+                    continue;
+                }
+                if (w != r)
+                {
+                    _visuals[w] = x;
+                    _indexById[x.Id] = w;
+                }
+                w++;
+            }
+            for (int r = w; r < _count; r++) _visuals[r] = default;
+            _count = w;
+            _clipsDirty = true;
+            NeedsRedraw = true;
+            i = -1; // indices moved: rescan for other settled groups
+            if (_retiringGroups == 0) return;
+        }
+    }
+
     private void SetProperty(in CompositorCommand cmd, double time)
     {
         if (!_indexById.TryGetValue(cmd.VisualId, out int index)) return;
@@ -398,6 +496,7 @@ public sealed class Compositor
         }
         _activeTracks = active;
         _lastSampleTime = time;
+        if (_retiringGroups > 0) SweepRetired();
         return active > 0;
     }
 
@@ -667,14 +766,18 @@ public sealed class Compositor
             }
             double ox = 0, oy = 0;
             RectF clip = RectF.Infinite;
+            float alpha = 1;
             if (v.ClipIndex >= 0)
             {
                 ref Frame parent = ref _frame[v.ClipIndex];
                 ox = parent.ChildOffsetX;
                 oy = parent.ChildOffsetY;
                 clip = v.Unclipped ? RectF.Infinite : parent.ChildClip;
+                alpha = parent.ChildAlpha;
             }
             ref Frame f = ref _frame[i];
+            f.Opacity = v.BaseOpacity * alpha;
+            f.ChildAlpha = v.Unclipped ? f.Opacity : alpha;
             f.Rect = new RectF((float)(v.Base.X + ox), (float)(v.Base.Y + oy), v.Base.Z, v.Base.W);
             f.Clip = clip;
             f.Visible = f.Rect.Intersects(clip);
@@ -732,7 +835,7 @@ public sealed class Compositor
             ref Frame f = ref _frame[i];
             if (!f.Visible) { culled++; continue; }
             ref Visual v = ref _visuals[i];
-            float opacity = v.BaseOpacity;
+            float opacity = f.Opacity;
             if (opacity <= 0) continue;
             ref Channels t = ref v.Tracks;
             float w = MathF.Max(0, f.Rect.Width), h = MathF.Max(0, f.Rect.Height);
@@ -765,7 +868,7 @@ public sealed class Compositor
         for (int i = 0; i < _count; i++)
         {
             ref Visual v = ref _visuals[i];
-            if (v.ScrollbarSize <= 0 || !v.Scrollable || !_frame[i].Visible || v.BaseOpacity <= 0) continue;
+            if (v.ScrollbarSize <= 0 || !v.Scrollable || !_frame[i].Visible || _frame[i].Opacity <= 0) continue;
             ref Frame f = ref _frame[i];
             for (int axis = 0; axis < 2; axis++)
             {
@@ -776,7 +879,7 @@ public sealed class Compositor
                 q.Background = (v.ScrollbarDragging ? Scrollbars.ActiveColor : Scrollbars.Color).ToVector4();
                 q.BorderColor = default;
                 q.BorderWidth = 0;
-                q.Opacity = v.BaseOpacity;
+                q.Opacity = f.Opacity;
                 q.Clip = ToVector(f.Clip);
                 q.Kind = QuadPrimitive.KindRect;
             }
@@ -914,8 +1017,10 @@ public sealed class Compositor
             ref Frame f = ref _frame[i];
             // Clipped-out visuals can't be hit; leaving them out keeps the app-side scan short.
             if (_visuals[i].Scrollable) snapshot.AddScroll(_visuals[i].Id, _visuals[i].BaseScroll);
-            if (!f.Visible) continue;
-            entries[n++] = new PresentationSnapshot.Entry(_visuals[i].Id, f.Rect, _visuals[i].BaseOpacity, f.Clip);
+            ref Visual v = ref _visuals[i];
+            if (!f.Visible || v.RetireGroup != 0) continue; // a closing popup can't be hit
+            // Hit testing follows where opacity is heading: an opening popup is clickable from its first frame.
+            entries[n++] = new PresentationSnapshot.Entry(v.Id, f.Rect, (float)v.Tracks[Opacity].Target, f.Clip);
         }
         snapshot.EndWrite(n);
     }

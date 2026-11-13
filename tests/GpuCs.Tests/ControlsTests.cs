@@ -554,4 +554,55 @@ public class ControlsTests
         await Assert.That(app.Open).IsFalse();
         await Assert.That(app.T.FocusedVisualId).IsEqualTo(-1); // nothing had focus before it opened
     }
+
+    [Test]
+    public async Task APopupFadesInWhenItOpensAndOutWhenItClosesWithoutBlockingClicks()
+    {
+        var host = new Host();
+        var app = new KeyMenuApp();
+        app.OnStart(host.Ui);
+        host.Frame();
+        RectF opener = app.T.LayoutRect(Child(app.T, 2));
+        host.Send(app, PlatformEventKind.PointerDown, opener.X + 10, opener.Y + 10);
+        host.Send(app, PlatformEventKind.PointerUp, opener.X + 10, opener.Y + 10);
+        host.Frame();
+        RectF item = app.T.LayoutRect(Child(app.T, 2, 3, 0));
+
+        // It starts transparent but takes clicks from its first frame.
+        await Assert.That(host.Snapshot.HitTest(item.X + 4, item.Y + 4)).IsEqualTo(Child(app.T, 2, 3, 0));
+        host.Frame();
+        await Assert.That(LowestOpacity(host)).IsGreaterThan(0f).And.IsLessThan(0.5f);
+        for (int i = 0; i < 120 && host.Compositor.IsAnimating; i++) host.Frame();
+        await Assert.That(host.Compositor.IsAnimating).IsFalse();
+        await Assert.That(LowestOpacity(host)).IsEqualTo(1f);
+
+        // Escape closes it: the tree forgets it at once, the compositor keeps painting it while it fades.
+        host.Send(app, PlatformEventKind.KeyDown, 0, 0, Keys.Escape);
+        host.Frame();
+        await Assert.That(app.Open).IsFalse();
+        await Assert.That(host.Compositor.RetiringVisualCount).IsEqualTo(6); // the popup and its 5 items
+        host.Frame(); // the fade starts from fully opaque at the moment it closed
+        float fading = LowestOpacity(host);
+        await Assert.That(fading).IsGreaterThan(0f).And.IsLessThan(1f);
+        // Clicks go through a closing popup to what is under it.
+        await Assert.That(host.Snapshot.HitTest(item.X + 4, item.Y + 4)).IsNotEqualTo(Child(app.T, 2, 3, 0));
+
+        // Reopening straight away reuses the ids while the old one is still fading.
+        host.Send(app, PlatformEventKind.PointerDown, opener.X + 10, opener.Y + 10);
+        host.Send(app, PlatformEventKind.PointerUp, opener.X + 10, opener.Y + 10);
+        host.Frame();
+        await Assert.That(app.Open).IsTrue();
+        for (int i = 0; i < 120 && host.Compositor.IsAnimating; i++) host.Frame();
+        await Assert.That(host.Compositor.RetiringVisualCount).IsEqualTo(0);
+        await Assert.That(host.Compositor.TryGetPresented(Child(app.T, 2, 3), host.Clock.Now, out _, out _)).IsTrue();
+        await Assert.That(LowestOpacity(host)).IsEqualTo(1f);
+    }
+
+    /// <summary>Lowest opacity drawn: everything but a fading popup is opaque in this app.</summary>
+    private static float LowestOpacity(Host host)
+    {
+        float min = 1;
+        foreach (ref readonly var q in host.Scene.Quads) min = MathF.Min(min, q.Opacity);
+        return min;
+    }
 }

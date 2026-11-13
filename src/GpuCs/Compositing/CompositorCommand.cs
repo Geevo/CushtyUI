@@ -41,6 +41,11 @@ public enum CommandKind : byte
     Highlight,
     /// <summary>An underline over the visual's text (IME composition): Value = (x, y, w, h) relative to the visual.</summary>
     Underline,
+    /// <summary>
+    /// Closes a popup with a fade: the visual and every visual clipped under it leave the id space at once
+    /// (the ids can be reused straight away) and keep painting until the fade settles, then are removed.
+    /// </summary>
+    RetireVisual,
 }
 
 public enum ScrollToMode : byte
@@ -97,6 +102,9 @@ public struct CompositorCommand
 
     public static CompositorCommand Remove(int id, double time) =>
         new() { Kind = CommandKind.RemoveVisual, VisualId = id, Time = time };
+
+    public static CompositorCommand Retire(int id, double time) =>
+        new() { Kind = CommandKind.RetireVisual, VisualId = id, Time = time };
 
     public static CompositorCommand Set(int id, VisualProperty property, Vector4 value, double time) =>
         new() { Kind = CommandKind.SetProperty, VisualId = id, Property = property, Value = value, Time = time };

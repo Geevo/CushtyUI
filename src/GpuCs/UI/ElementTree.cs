@@ -347,8 +347,16 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         return n;
     }
 
+    /// <summary>Popups fade in when they open and out when they close.</summary>
+    public bool PopupTransitions { get; set; } = true;
+
+    /// <summary>Fade-in of an opening popup.</summary>
+    public static readonly SpringSpec PopupFadeIn = new(0.12);
+
     private void RemoveSubtree(int n)
     {
+        // A presented popup fades out under ghost ids in the compositor; the removals below then miss.
+        if (_nodes[n].Overlay && _nodes[n].HasSentPaint && PopupTransitions) Send(CompositorCommand.Retire(n + 1, _now));
         for (int c = _nodes[n].FirstChild; c >= 0;)
         {
             int next = _nodes[c].NextSibling;
@@ -800,7 +808,12 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         if (first || node.SentBorderColor != borderColor) SendPaint(n, VisualProperty.BorderColor, borderColor.ToVector4(), animate, spec);
         if (first || node.SentBorderWidth != borderWidth) SendPaint(n, VisualProperty.BorderWidth, new Vector4(borderWidth, 0, 0, 0), animate, spec);
         if (first || node.SentRadius != p.Radius) SendPaint(n, VisualProperty.CornerRadius, new Vector4(p.Radius, 0, 0, 0), animate, spec);
-        if (first || node.SentOpacity != p.Opacity) SendPaint(n, VisualProperty.Opacity, new Vector4(p.Opacity, 0, 0, 0), animate, spec);
+        if (first && node.Overlay && PopupTransitions)
+        {
+            SendPaint(n, VisualProperty.Opacity, default, false, spec);
+            SendPaint(n, VisualProperty.Opacity, new Vector4(p.Opacity, 0, 0, 0), true, PopupFadeIn);
+        }
+        else if (first || node.SentOpacity != p.Opacity) SendPaint(n, VisualProperty.Opacity, new Vector4(p.Opacity, 0, 0, 0), animate, spec);
         ColorF textColor = node.ShowsPlaceholder ? p.TextColor with { A = p.TextColor.A * PlaceholderAlpha } : p.TextColor;
         if (node.HasText && (!node.HasSentTextColor || node.SentTextColor != textColor))
         {
