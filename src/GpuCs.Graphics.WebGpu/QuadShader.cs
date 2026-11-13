@@ -41,9 +41,12 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     // Triangle strip corners: (0,0) (1,0) (0,1) (1,1). Rects expand by 1px so the AA fringe isn't cut
     // off; glyph quads are already pixel-aligned bitmaps.
     let corner = vec2f(f32(vi & 1u), f32(vi >> 1u));
-    let fringe = select(1.0, 0.0, q.params.z > 0.5);
-    let origin = q.bounds.xy * s - vec2f(fringe);
-    let size = q.bounds.zw * s + vec2f(2.0 * fringe);
+    let glyph = q.params.z > 0.5;
+    let fringe = select(1.0, 0.0, glyph);
+    // Glyph origins were snapped to whole physical pixels on the CPU; bounds * scale only recovers that
+    // up to float error, so round it back (the fragment stage indexes texels from the same value).
+    let origin = select(q.bounds.xy * s, round(q.bounds.xy * s), glyph) - vec2f(fringe);
+    let size = select(q.bounds.zw * s, round(q.bounds.zw * s), glyph) + vec2f(2.0 * fringe);
     let pixel = origin + corner * size;
     let ndc = pixel / globals.viewport * 2.0 - 1.0;
     var out: VsOut;
@@ -70,8 +73,10 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     }
 
     if (q.params.z > 0.5) {
-        // Glyph: one atlas texel per physical pixel.
-        let local = clamp(vec2i(floor(in.pixel - q.bounds.xy * s)), vec2i(0), vec2i(q.radii.zw) - vec2i(1));
+        // Glyph: one atlas texel per physical pixel. Index from the fragment's own pixel (the exact
+        // centre, x.5) minus the rounded origin, all in integers: an interpolated varying can land just
+        // below a texel boundary and floor() would then read the neighbouring atlas column.
+        let local = clamp(vec2i(in.position.xy) - vec2i(round(q.bounds.xy * s)), vec2i(0), vec2i(q.radii.zw) - vec2i(1));
         if (q.params.z > 1.5) {
             // Colour glyph: its own colours, faded by the text alpha and opacity.
             let c = textureLoad(color_atlas, vec2i(q.radii.xy) + local, 0) * (q.background.a * q.params.y);

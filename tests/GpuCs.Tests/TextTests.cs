@@ -243,6 +243,21 @@ public class TextTreeTests
     }
 
     [Test]
+    public async Task AGlyphLargerThanTheAtlasIsDroppedWithoutClearing()
+    {
+        var cache = new GlyphCache(new FakeRasterizer(), 64, 128);
+        GlyphEntry a = cache.Get(FontId.Regular, 'a', 20, 0);
+        // 400 px: 160×280 texels, more than a 128² page can ever hold.
+        GlyphEntry huge = cache.Get(FontId.Regular, 'b', 400, 0);
+        await Assert.That(huge.Width).IsEqualTo((ushort)0);
+        await Assert.That(cache.Oversized).IsEqualTo(1);
+        await Assert.That(cache.Resets).IsEqualTo(0);
+        await Assert.That(cache.Get(FontId.Regular, 'a', 20, 0)).IsEqualTo(a); // still cached, atlas intact
+        cache.Get(FontId.Regular, 'b', 400, 0);
+        await Assert.That(cache.Oversized).IsEqualTo(1); // the miss is cached too
+    }
+
+    [Test]
     public async Task ColourGlyphsGoToTheColourPageAndColourQuads()
     {
         var cache = new GlyphCache(new FakeRasterizer(), 64, 128, 32, 64);

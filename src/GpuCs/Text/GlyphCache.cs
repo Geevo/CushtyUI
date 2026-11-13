@@ -55,9 +55,13 @@ public sealed class AtlasPage
         _dirtyX1 = _dirtyY1 = 0;
     }
 
+    private const int Pad = 1;
+
+    /// <summary>Whether a glyph of this size fits in an empty page at the maximum size.</summary>
+    internal bool CanEverFit(int w, int h) => w + Pad <= MaxSize && h + Pad <= MaxSize;
+
     internal bool Allocate(int w, int h, out int x, out int y)
     {
-        const int Pad = 1;
         while (true)
         {
             if (w + Pad > Size || h + Pad > Size)
@@ -174,6 +178,9 @@ public sealed class GlyphCache
     /// <summary>Times a page was full at its maximum size and both were cleared.</summary>
     public int Resets { get; private set; }
 
+    /// <summary>Glyphs dropped because they are larger than their page's maximum size.</summary>
+    public int Oversized { get; private set; }
+
     public int GlyphCount => _entries.Count;
 
     /// <summary>Looks up or rasterizes a glyph. <paramref name="pixelSize"/> is the physical font size.</summary>
@@ -189,14 +196,26 @@ public sealed class GlyphCache
         else
         {
             AtlasPage page = image.Color ? (Color ??= new AtlasPage(4, _colorInitialSize, _colorMaxSize)) : Gray;
-            if (!page.Allocate(image.Width, image.Height, out int x, out int y))
+            if (!page.CanEverFit(image.Width, image.Height))
             {
-                // Bounded memory: start over. Callers detect this via Resets and rebuild the frame.
-                Clear();
-                page.Allocate(image.Width, image.Height, out x, out y);
+                // Larger than the page's maximum (a huge font size): draw nothing rather than clearing the
+                // atlas for a glyph that would not fit even in an empty page. Cached so it is not
+                // rasterized again every frame.
+                Oversized++;
+                entry = default;
             }
-            page.Blit(image, x, y);
-            entry = new GlyphEntry((ushort)x, (ushort)y, (ushort)image.Width, (ushort)image.Height, (short)image.Left, (short)image.Top, image.Color);
+            else
+            {
+                if (!page.Allocate(image.Width, image.Height, out int x, out int y))
+                {
+                    // Bounded memory: start over. Callers detect this via Resets and rebuild the frame.
+                    Clear();
+                    if (!page.Allocate(image.Width, image.Height, out x, out y))
+                        throw new InvalidOperationException("Glyph did not fit an empty atlas page.");
+                }
+                page.Blit(image, x, y);
+                entry = new GlyphEntry((ushort)x, (ushort)y, (ushort)image.Width, (ushort)image.Height, (short)image.Left, (short)image.Top, image.Color);
+            }
         }
         _entries[key] = entry;
         return entry;

@@ -83,6 +83,24 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
 
     private readonly ICompositorSink _sink;
     private readonly Dictionary<NodeKey, int> _byKey = new(256);
+
+    /// <summary>
+    /// Sibling elements seen with a key an earlier sibling already used, since the tree was created. They
+    /// are kept (with a derived key) rather than failing the update; the first is reported once on stderr.
+    /// </summary>
+    public int DuplicateKeys { get; private set; }
+
+    private long ResolveDuplicateKey(int parent, long key)
+    {
+        if (DuplicateKeys++ == 0)
+            Console.Error.WriteLine($"gpu-cs: duplicate element key {key} among siblings (parent visual {parent + 1}); later ones get derived keys and lose state when the order changes. Give siblings distinct Key()s.");
+        for (long d = 1; ; d++)
+        {
+            long candidate = ElementPath.Mix(key, unchecked((long)0x9E3779B97F4A7C15UL * d));
+            if (!_byKey.TryGetValue(new NodeKey(parent, candidate), out int other) || _nodes[other].Generation != _generation)
+                return candidate;
+        }
+    }
     private readonly Dictionary<long, int> _virtualByPath = new(4);
     private Node[] _nodes = new Node[256];
     private TMsg[] _clicks = new TMsg[256];
@@ -268,14 +286,19 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         for (int dc = desc.FirstChild; dc >= 0; dc = items[dc].NextSibling, position++)
         {
             long key = items[dc].HasKey ? items[dc].Key : position;
-            if (!_byKey.TryGetValue(new NodeKey(n, key), out int cn))
+            bool found = _byKey.TryGetValue(new NodeKey(n, key), out int cn);
+            if (found && _nodes[cn].Generation == _generation)
+            {
+                // A key already used by an earlier sibling this update (or a Key() equal to an unkeyed
+                // sibling's position). Don't fail the frame: the first keeps the key and this one gets a
+                // derived key, stable across updates as long as the sibling order is.
+                key = ResolveDuplicateKey(n, key);
+                found = _byKey.TryGetValue(new NodeKey(n, key), out cn);
+            }
+            if (!found)
             {
                 cn = CreateNode(n, key);
                 orderChanged = true;
-            }
-            else if (_nodes[cn].Generation == _generation)
-            {
-                throw new InvalidOperationException($"Duplicate key among siblings (parent visual {n + 1}). Give siblings distinct Key()s.");
             }
 
             if (!orderChanged)

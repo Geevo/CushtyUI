@@ -203,13 +203,40 @@ public class ElementTreeTests
     }
 
     [Test]
-    public async Task DuplicateKeysThrow()
+    public async Task DuplicateKeysKeepBothSiblingsAndStayStable()
+    {
+        var (tree, ui, sink) = Make();
+        ui.Reset(100, 100);
+        ui.Box().Key(1).Height(10);
+        ui.Box().Key(1).Height(20);
+        ui.Box().Key(2).Height(30);
+        tree.Update(ui, 0);
+        await Assert.That(tree.DuplicateKeys).IsEqualTo(1);
+        await Assert.That(Rect(tree, 0).Height).IsEqualTo(10f);
+        await Assert.That(Rect(tree, 1).Height).IsEqualTo(20f);
+        await Assert.That(Rect(tree, 2).Height).IsEqualTo(30f);
+
+        // Same order next update: the derived key finds the same node, nothing is created.
+        sink.ResetCounts();
+        ui.Reset(100, 100);
+        ui.Box().Key(1).Height(10);
+        ui.Box().Key(1).Height(25);
+        ui.Box().Key(2).Height(30);
+        tree.Update(ui, 0);
+        await Assert.That(sink.Creates).IsEqualTo(0);
+        await Assert.That(Rect(tree, 1).Height).IsEqualTo(25f);
+    }
+
+    [Test]
+    public async Task ExplicitKeyEqualToAnUnkeyedPositionDoesNotThrow()
     {
         var (tree, ui, _) = Make();
         ui.Reset(100, 100);
-        ui.Box().Key(1);
-        ui.Box().Key(1);
-        await Assert.That(() => tree.Update(ui, 0)).Throws<InvalidOperationException>();
+        ui.Box().Key(1).Height(10); // position 0, key 1
+        ui.Box().Height(20);        // position 1, implicit key 1
+        tree.Update(ui, 0);
+        await Assert.That(Rect(tree, 0).Height).IsEqualTo(10f);
+        await Assert.That(Rect(tree, 1).Height).IsEqualTo(20f);
     }
 
     [Test]
