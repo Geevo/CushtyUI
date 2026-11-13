@@ -77,16 +77,6 @@ public interface ITextShaper
     bool LastParagraphRtl => false;
 
     /// <summary>
-    /// The tallest ascent and descent among the fonts the paragraph last passed to <see cref="Shape"/>
-    /// used (the requested font and any fallback fonts). False if the shaper doesn't track them.
-    /// </summary>
-    bool TryGetLastParagraphExtents(out float ascent, out float descent)
-    {
-        ascent = descent = 0;
-        return false;
-    }
-
-    /// <summary>
     /// Fills <paramref name="breaks"/> (one entry per UTF-16 unit of <paramref name="text"/>) with the
     /// <see cref="LineBreak"/> class of the position after it. The default allows breaks after spaces only.
     /// </summary>

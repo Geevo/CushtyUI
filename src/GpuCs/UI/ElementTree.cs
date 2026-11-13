@@ -1214,8 +1214,9 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         var box = new Vector4(ox, oy, contentW, contentH);
         if (node.HasSentCaret && node.SentEditVersion == ed.Version && node.SentEditTextVersion == node.TextVersion && node.SentEditBox == box) return;
 
-        float lh = layout.LineHeight;
-        var caretRect = new Vector3(ox + cx, oy + line * lh, lh);
+        float lineTop = 0, lh = layout.LineHeight;
+        if (line < layout.LineCount) { lineTop = layout.Lines[line].Top; lh = layout.Lines[line].Height; }
+        var caretRect = new Vector3(ox + cx, oy + lineTop, lh);
         Send(CompositorCommand.Caret(n + 1, caretRect.X, caretRect.Y, caretRect.Z, _now)); // also restarts the blink
         Send(CompositorCommand.ClearDecorations(n + 1, _now));
         if (!ed.Preedit.IsEmpty)
@@ -1248,11 +1249,11 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
     private void AddRanges(int n, TextLayout layout, int start, int end, float ox, float oy, float contentW, CommandKind kind)
     {
         ReadOnlySpan<TextLine> lines = layout.Lines;
-        float lh = layout.LineHeight;
         float px = 1 / PixelScale;
         for (int i = 0; i < lines.Length; i++)
         {
             ref readonly TextLine line = ref lines[i];
+            float lh = line.Height, top = line.Top;
             if (end < line.CharStart || start > line.CharEnd || (start == end)) continue;
             if (end == line.CharStart && i > 0) continue; // ends at the start of this line: nothing on it
             int a = Math.Max(start, line.CharStart), b = Math.Min(end, line.CharEnd);
@@ -1263,8 +1264,8 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
             if (kind == CommandKind.Highlight && end > line.CharEnd) x1 += MathF.Max(4, lh * 0.25f);
             if (x1 <= x0) continue;
             RectF r = kind == CommandKind.Underline
-                ? new RectF(ox + x0, oy + (i + 1) * lh - 2 * px - MathF.Round(lh * 0.08f * PixelScale) / PixelScale, x1 - x0, MathF.Max(1, MathF.Round(PixelScale)) / PixelScale)
-                : new RectF(ox + x0, oy + i * lh, x1 - x0, lh);
+                ? new RectF(ox + x0, oy + top + lh - 2 * px - MathF.Round(lh * 0.08f * PixelScale) / PixelScale, x1 - x0, MathF.Max(1, MathF.Round(PixelScale)) / PixelScale)
+                : new RectF(ox + x0, oy + top, x1 - x0, lh);
             Send(CompositorCommand.Decoration(n + 1, kind, r, _now));
         }
     }
@@ -1289,7 +1290,7 @@ public sealed class ElementTree<TMsg> : IVirtualWindows where TMsg : unmanaged
         float dy = layout.PlaceOffsetY(MathF.Max(0, node.Rect.Height - l.Padding.Vertical));
         float lx = x - rect.X - l.Padding.Left + node.EditScrollX;
         float ly = y - rect.Y - l.Padding.Top - dy;
-        int line = Math.Clamp((int)MathF.Floor(ly / MathF.Max(1, layout.LineHeight)), 0, Math.Max(0, layout.LineCount - 1));
+        int line = layout.LineAt(ly);
         return FromDisplay(ed, layout.HitTestLine(line, lx - layout.AlignOffset(line, MathF.Max(0, node.Rect.Width - l.Padding.Horizontal))));
     }
 

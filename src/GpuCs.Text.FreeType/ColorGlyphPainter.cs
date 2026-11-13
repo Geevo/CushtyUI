@@ -44,6 +44,7 @@ internal static unsafe partial class HBColor
     static HBColor() => NativeResolver.Ensure();
 
     [LibraryImport(Lib)] public static partial nint hb_font_get_face(nint font);
+    [LibraryImport(Lib)] public static partial int hb_ot_color_has_png(nint face);
     [LibraryImport(Lib)] public static partial uint hb_face_get_upem(nint face);
     [LibraryImport(Lib)] public static partial int hb_ot_color_has_paint(nint face);
     [LibraryImport(Lib)] public static partial int hb_ot_color_has_layers(nint face);

@@ -34,8 +34,18 @@ public sealed unsafe class FontLibrary : IDisposable
     public FontId Add(string path, int faceIndex = 0) =>
         AddCore(path, faceIndex, fallback: false) is int id and >= 0 ? new FontId(id) : throw new FileNotFoundException("Font not found or empty.", path);
 
-    /// <summary>Registers a font used only for characters the requested font lacks. Returns false if it can't be read.</summary>
-    public bool AddFallback(string path, int faceIndex = 0) => AddCore(path, faceIndex, fallback: true) >= 0;
+    /// <summary>
+    /// Registers a font used only for characters the requested font lacks. Returns false if it can't be read.
+    /// <paramref name="emoji"/> marks an emoji font: emoji (and characters followed by U+FE0F) prefer it.
+    /// </summary>
+    public bool AddFallback(string path, int faceIndex = 0, bool emoji = false) => AddCore(path, faceIndex, fallback: true, emoji) >= 0;
+
+    /// <summary>
+    /// Whether colour bitmap glyphs (CBDT/CBLC as in Noto Color Emoji on many distributions, sbix as in Apple
+    /// Color Emoji) are drawn in colour. They need only FreeType (built with libpng); <c>GPUCS_COLOR_EMOJI=0</c>
+    /// turns them off along with COLR painting.
+    /// </summary>
+    public static bool ColorBitmapsSupported { get; } = Environment.GetEnvironmentVariable("GPUCS_COLOR_EMOJI") != "0";
 
     private int AddCore(string path, int faceIndex, bool fallback, bool emoji = false)
     {
@@ -121,6 +131,8 @@ public sealed unsafe class FontLibrary : IDisposable
                 _candidatesAdded = true;
                 if (ColorGlyphPainter.Supported)
                     foreach (string path in ColorEmojiCandidates) if (File.Exists(path)) AddCore(path, 0, fallback: true, emoji: true);
+                if (ColorBitmapsSupported)
+                    foreach (string path in ColorBitmapEmojiCandidates) if (File.Exists(path)) AddCore(path, 0, fallback: true, emoji: true);
                 foreach (string path in FallbackCandidates) if (File.Exists(path)) AddCore(path, 0, fallback: true);
             }
             _discovered[codepoint] = _count > before;
@@ -136,16 +148,17 @@ public sealed unsafe class FontLibrary : IDisposable
     /// </summary>
     internal static bool IsEmoji(uint codepoint) => codepoint is >= 0x1F000 and <= 0x1FAFF;
 
-    // Emoji are asked for in colour (color=true) when colour glyphs can be painted (cairo is present)
-    // and the match has COLR paint; otherwise without colour (color=false), so glyphs are drawn as
-    // coverage: colour-only fonts (CBDT bitmaps, or COLR without cairo) have no outlines to draw. Noto
-    // Color Emoji (COLRv1) and Noto Emoji are the usual matches.
+    // Emoji are asked for in colour (color=true) when the match can be drawn in colour: COLR paint when
+    // cairo is present, or colour bitmaps (CBDT, sbix), which need only FreeType. Otherwise without colour
+    // (color=false), so glyphs are drawn as coverage: COLR-only fonts without cairo have no outlines to
+    // draw. Noto Color Emoji (COLRv1 on Fedora, CBDT on Debian/Ubuntu) and Noto Emoji are the usual matches.
     private void FontConfigLookup(uint codepoint)
     {
         bool emoji = IsEmoji(codepoint);
         if (!s_fcInit) { Fc.FcInit(); s_fcInit = true; }
-        if (emoji && ColorGlyphPainter.Supported && FontConfigMatch(codepoint, emoji, color: true, out string? path, out int faceIndex)
-            && HasColorPaint(path!, faceIndex))
+        if (emoji && (ColorGlyphPainter.Supported || ColorBitmapsSupported)
+            && FontConfigMatch(codepoint, emoji, color: true, out string? path, out int faceIndex)
+            && HasDrawableColor(path!, faceIndex))
         {
             AddCore(path!, faceIndex, fallback: true, emoji);
             return;
@@ -154,7 +167,7 @@ public sealed unsafe class FontLibrary : IDisposable
             AddCore(path!, faceIndex, fallback: true, emoji);
     }
 
-    private static bool HasColorPaint(string path, int faceIndex)
+    private static bool HasDrawableColor(string path, int faceIndex)
     {
         int n = System.Text.Encoding.UTF8.GetByteCount(path);
         byte* name = stackalloc byte[n + 1];
@@ -162,7 +175,8 @@ public sealed unsafe class FontLibrary : IDisposable
         name[n] = 0;
         nint blob = HB.hb_blob_create_from_file(name);
         nint face = HB.hb_face_create(blob, (uint)faceIndex);
-        bool color = ColorGlyphPainter.FaceHasColor(face);
+        bool color = (ColorGlyphPainter.Supported && ColorGlyphPainter.FaceHasColor(face))
+            || (ColorBitmapsSupported && HBColor.hb_ot_color_has_png(face) != 0);
         HB.hb_face_destroy(face);
         HB.hb_blob_destroy(blob);
         return color;
@@ -247,6 +261,12 @@ public sealed unsafe class FontLibrary : IDisposable
         @"C:\Windows\Fonts\seguiemj.ttf",
     ];
 
+    // Colour bitmap (sbix) emoji, used where fontconfig is not available (unverified path).
+    private static readonly string[] ColorBitmapEmojiCandidates =
+    [
+        "/System/Library/Fonts/Apple Color Emoji.ttc",
+    ];
+
     // Used where fontconfig is not available (Windows, macOS): unverified paths, registered on first need.
     private static readonly string[] FallbackCandidates =
     [
@@ -296,6 +316,8 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
     private readonly bool _hasBidi, _hasBreaks, _hasThai;
     private uint[] _thaiText = new uint[32];   // one Thai run, NUL-terminated (UTF-32, or UTF-16 on Windows)
     private int[] _thaiBreaks = new int[32];
+    private nint _wordIterator;        // ICU, opened on the first Lao, Khmer or Myanmar run
+    private bool _wordIteratorFailed;
 
     // Per-paragraph scratch, indexed by codepoint.
     private uint[] _cps = new uint[64];
@@ -330,29 +352,14 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
     /// <summary>False when libunibreak could not be loaded: lines then break at spaces only.</summary>
     public bool SupportsLineBreaking => _hasBreaks;
     /// <summary>False when libthai could not be loaded: Thai then breaks only at spaces.</summary>
-    public bool SupportsThaiBreaking => _hasThai;
+    public bool SupportsThaiBreaking => _hasThai || Icu.Available;
+    /// <summary>
+    /// False when ICU could not be loaded: Lao, Khmer and Myanmar then break only at spaces (and Thai too,
+    /// unless libthai is present).
+    /// </summary>
+    public static bool SupportsDictionaryBreaking => Icu.Available;
 
     public bool LastParagraphRtl => _rtl;
-
-    // Tallest extents of the fonts the last paragraph used (in px at its size).
-    private float _ascent, _descent;
-    private int _extentsFont = -1;
-    private float _extentsSize, _primaryAscent, _primaryDescent;
-
-    public bool TryGetLastParagraphExtents(out float ascent, out float descent)
-    {
-        ascent = _ascent;
-        descent = _descent;
-        return true;
-    }
-
-    private void Extents(int font, float size, out float ascent, out float descent)
-    {
-        hb_font_extents_t e;
-        HB.hb_font_get_h_extents(Font(font, size), &e);
-        ascent = e.Ascender / 64f;
-        descent = -e.Descender / 64f;
-    }
 
     private nint HbFont(int i)
     {
@@ -499,14 +506,6 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
     {
         _rtl = false;
         int primary = Index(font);
-        if (_extentsFont != primary || _extentsSize != size)
-        {
-            Extents(primary, size, out _primaryAscent, out _primaryDescent);
-            _extentsFont = primary;
-            _extentsSize = size;
-        }
-        _ascent = _primaryAscent;
-        _descent = _primaryDescent;
         if (text.IsEmpty) return 0;
 
         // Codepoints, and where each starts in the UTF-16 text.
@@ -600,12 +599,6 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
         if (script != HB.ScriptCommon) HB.hb_buffer_set_script(_buffer, script);
         HB.hb_buffer_guess_segment_properties(_buffer);
         HB.hb_shape(Font(font, size), _buffer, 0, 0);
-        if (font != primary)
-        {
-            Extents(font, size, out float ascent, out float descent);
-            _ascent = MathF.Max(_ascent, ascent);
-            _descent = MathF.Max(_descent, descent);
-        }
 
         uint n;
         hb_glyph_info_t* infos = HB.hb_buffer_get_glyph_infos(_buffer, &n);
@@ -638,9 +631,59 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
             fixed (byte* b = breaks)
                 UniBreak.SetLineBreaksUtf16(p, (nuint)text.Length, null, b);
         if (_hasThai) ThaiBreaks(text, breaks);
+        DictionaryBreaks(text, breaks);
     }
 
     private static bool IsThai(char c) => c is >= '\u0E01' and <= '\u0E5B';
+
+    // Letters and marks of the other scripts written without spaces (UAX #14 class SA), by script; digits
+    // and punctuation end a run so ICU's boundaries next to them (which libunibreak already handles) are
+    // not taken as break opportunities. 0: not one of them.
+    private int DictionaryScript(char c) => c switch
+    {
+        >= '\u0E01' and <= '\u0E4E' => _hasThai ? 0 : 1,                       // Thai, when libthai is missing
+        >= '\u0E81' and <= '\u0ECE' => 2,                                       // Lao (letters, vowels, tones)
+        >= '\u0EDC' and <= '\u0EDF' => 2,
+        >= '\u1780' and <= '\u17D3' => 3,                                       // Khmer
+        '\u17D7' or '\u17DC' or '\u17DD' => 3,
+        >= '\u1000' and <= '\u103F' => 4,                                       // Myanmar
+        >= '\u1050' and <= '\u108F' => 4,
+        >= '\u109A' and <= '\u109D' => 4,
+        >= '\uA9E0' and <= '\uA9EF' => 4,
+        >= '\uA9FA' and <= '\uA9FE' => 4,
+        >= '\uAA60' and <= '\uAA76' => 4,
+        >= '\uAA7A' and <= '\uAA7F' => 4,
+        _ => 0,
+    };
+
+    // UAX #14 gives these scripts no breaks between letters; words come from ICU's dictionaries. Each run
+    // of one script (all BMP, so UTF-16 index = codepoint index) is given to the iterator on its own.
+    private void DictionaryBreaks(ReadOnlySpan<char> text, Span<byte> breaks)
+    {
+        if (_wordIteratorFailed) return;
+        for (int i = 0; i < text.Length;)
+        {
+            int script = DictionaryScript(text[i]);
+            if (script == 0) { i++; continue; }
+            int start = i;
+            while (i < text.Length && DictionaryScript(text[i]) == script) i++;
+            int length = i - start;
+            if (length < 2) continue;
+            if (_wordIterator == 0)
+            {
+                _wordIterator = Icu.OpenWordIterator();
+                if (_wordIterator == 0) { _wordIteratorFailed = true; return; }
+            }
+            fixed (char* p = text)
+            {
+                if (!Icu.SetText(_wordIterator, p + start, length)) continue;
+                Icu.First(_wordIterator);
+                for (int at = Icu.Next(_wordIterator); at != Icu.UbrkDone && at < length; at = Icu.Next(_wordIterator))
+                    if (at > 0) breaks[start + at - 1] = LineBreak.Allow;
+                Icu.SetText(_wordIterator, null, 0); // don't keep a pointer into unpinned memory
+            }
+        }
+    }
 
     // UAX #14 gives Thai (class SA) no breaks between its letters: words come from libthai's dictionary.
     // Each run of Thai characters (all in the BMP, so UTF-16 index = codepoint index) is broken on its own.
@@ -691,6 +734,8 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
         }
         _fonts = _faces = _blobs = [];
         HB.hb_buffer_destroy(_buffer);
+        Icu.Close(_wordIterator);
+        _wordIterator = 0;
     }
 }
 
@@ -702,6 +747,8 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
     private nint[] _faces = [];
     private float[] _sizes = [];
     private readonly ColorGlyphPainter? _color;
+    private byte[] _scaled = new byte[64 * 64 * 4];   // a colour bitmap scaled from its strike
+    private float[] _rowSums = new float[64 * 4];      // horizontal pass of the box filter, one source row
 
     internal FreeTypeRasterizer(FontLibrary library)
     {
@@ -745,6 +792,10 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
         if (_color != null && _color.TryPaint(font, glyph, pixelSize, subpixelX, out image)) return true;
         FT_FaceRec* face = Face(font, pixelSize);
         if (face == null) return false;
+        long flags = face->FaceFlags.Value;
+        if ((flags & FT.FaceFlagColor) != 0 && (flags & FT.FaceFlagFixedSizes) != 0 && face->NumFixedSizes > 0
+            && FontLibrary.ColorBitmapsSupported && TryColorBitmap(face, font, glyph, pixelSize, out image))
+            return true;
         var delta = new FT_Vector { X = new CLong((nint)MathF.Round(subpixelX * 64)), Y = new CLong(0) };
         FT.FT_Set_Transform(face, 0, &delta);
         if (FT.FT_Load_Glyph(face, glyph, FT.LoadRender | FT.LoadTargetLight) != 0) return false;
@@ -754,6 +805,83 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
         int pitch = Math.Abs(bmp.Pitch);
         image = new GlyphImage(new ReadOnlySpan<byte>(bmp.Buffer, pitch * (int)bmp.Rows), (int)bmp.Width, (int)bmp.Rows, bmp.Pitch, slot->BitmapLeft, slot->BitmapTop);
         return true;
+    }
+
+    // Colour bitmap glyphs (CBDT, sbix) come in fixed strikes (Noto Color Emoji: 109 ppem; Apple Color
+    // Emoji: 20 to 160). The smallest strike at least as large as the size is loaded as premultiplied BGRA
+    // and box-filtered down to it (bilinear-like stretch if every strike is smaller). Bitmaps are placed on
+    // whole pixels, so the subpixel offset is ignored.
+    private bool TryColorBitmap(FT_FaceRec* face, FontId font, uint glyph, float pixelSize, out GlyphImage image)
+    {
+        image = default;
+        var sizes = (FT_Bitmap_Size*)face->AvailableSizes;
+        int best = -1;
+        float bestPpem = 0;
+        for (int i = 0; i < face->NumFixedSizes; i++)
+        {
+            float ppem = sizes[i].YPpem.Value / 64f;
+            if (ppem <= 0) continue;
+            bool better = best < 0
+                || (bestPpem < pixelSize ? ppem > bestPpem : ppem >= pixelSize && ppem < bestPpem);
+            if (better) { best = i; bestPpem = ppem; }
+        }
+        if (best < 0 || FT.FT_Select_Size(face, best) != 0) return false;
+        // The next outline glyph must set its size again.
+        _sizes[(uint)font.Value < (uint)_library.Count ? font.Value : 0] = -1;
+        var zero = new FT_Vector();
+        FT.FT_Set_Transform(face, 0, &zero);
+        if (FT.FT_Load_Glyph(face, glyph, FT.LoadRender | FT.LoadColor) != 0) return false;
+        FT_GlyphSlotRec* slot = face->Glyph;
+        ref FT_Bitmap bmp = ref slot->Bitmap;
+        if (bmp.PixelMode != FT.PixelModeBgra || bmp.Buffer == null || bmp.Width == 0 || bmp.Rows == 0) return false;
+
+        float scale = pixelSize / bestPpem;
+        int sw = (int)bmp.Width, sh = (int)bmp.Rows, spitch = bmp.Pitch;
+        int dw = Math.Max(1, (int)MathF.Round(sw * scale)), dh = Math.Max(1, (int)MathF.Round(sh * scale));
+        if (_scaled.Length < dw * dh * 4) _scaled = new byte[Math.Max(dw * dh * 4, _scaled.Length * 2)];
+        if (_rowSums.Length < dw * 4) _rowSums = new float[Math.Max(dw * 4, _rowSums.Length * 2)];
+        Resample(bmp.Buffer, sw, sh, spitch, _scaled, dw, dh);
+        int left = (int)MathF.Round(slot->BitmapLeft * scale);
+        int top = (int)MathF.Round(slot->BitmapTop * scale);
+        image = new GlyphImage(_scaled.AsSpan(0, dw * dh * 4), dw, dh, dw * 4, left, top, color: true);
+        return true;
+    }
+
+    // Area-averaging resample of premultiplied BGRA (exact box filter when shrinking; when enlarging each
+    // destination pixel takes its one covering source pixel's share, i.e. nearest with blended edges).
+    private void Resample(byte* src, int sw, int sh, int spitch, byte[] dst, int dw, int dh)
+    {
+        float fx = (float)sw / dw, fy = (float)sh / dh;
+        Span<float> acc = stackalloc float[4];
+        float[] rows = _rowSums;
+        for (int y = 0; y < dh; y++)
+        {
+            float y0 = y * fy, y1 = y0 + fy;
+            Array.Clear(rows, 0, dw * 4);
+            for (int sy = (int)y0; sy < sh && sy < y1; sy++)
+            {
+                float wy = Math.Min(y1, sy + 1) - Math.Max(y0, sy);
+                if (wy <= 0) continue;
+                byte* row = spitch >= 0 ? src + sy * spitch : src + (sh - 1 - sy) * -spitch;
+                for (int x = 0; x < dw; x++)
+                {
+                    float x0 = x * fx, x1 = x0 + fx;
+                    acc.Clear();
+                    for (int sx = (int)x0; sx < sw && sx < x1; sx++)
+                    {
+                        float wx = Math.Min(x1, sx + 1) - Math.Max(x0, sx);
+                        if (wx <= 0) continue;
+                        byte* p = row + sx * 4;
+                        acc[0] += p[0] * wx; acc[1] += p[1] * wx; acc[2] += p[2] * wx; acc[3] += p[3] * wx;
+                    }
+                    int o = x * 4;
+                    rows[o] += acc[0] * wy; rows[o + 1] += acc[1] * wy; rows[o + 2] += acc[2] * wy; rows[o + 3] += acc[3] * wy;
+                }
+            }
+            float norm = 1f / (fx * fy);
+            int d = y * dw * 4;
+            for (int i = 0; i < dw * 4; i++) dst[d + i] = (byte)Math.Min(255f, rows[i] * norm + 0.5f);
+        }
     }
 
     public void Dispose()

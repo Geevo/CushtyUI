@@ -11,4 +11,7 @@
     <ProjectReference Include="..\..\src\GpuCs.Text.FreeType\GpuCs.Text.FreeType.csproj" />
     <PackageReference Include="TUnit" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Fonts\CbdtTest.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

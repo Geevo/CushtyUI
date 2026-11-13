@@ -147,7 +147,104 @@ public class InternationalTextTests
     }
 
     [Test]
-    public async Task NaturalLineHeightFitsTheTallestFallbackFont()
+    [Arguments("ພາສາລາວ", "4")]          // Lao "Lao language": ພາສາ|ລາວ
+    [Arguments("ខ្ញុំស្រលាញ់អ្នក", "5,12")]   // Khmer "I love you": ខ្ញុំ|ស្រលាញ់|អ្នក
+    [Arguments("ខ្ញុំទៅផ្សារ", "5,7")]       // Khmer "I go to the market": ខ្ញុំ|ទៅ|ផ្សារ
+    [Arguments("မြန်မာစာ", "6")]          // Myanmar "Burmese script": မြန်မာ|စာ
+    [Arguments("ພາສາລາວ ខ្ញុំទៅផ្សារ", "4,8,13,15")] // a space between runs still breaks // a space between runs breaks as usual
+    public async Task DictionaryScriptsWrapBetweenWords(string text, string expected)
+    {
+        using FontLibrary? fonts = FontLibrary.CreateDefault();
+        if (fonts is null || !HarfBuzzShaper.SupportsDictionaryBreaking) return;
+        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        var breaks = new byte[text.Length];
+        shaper.LineBreaks(text, breaks);
+        var allowed = new List<int>();
+        for (int i = 0; i < breaks.Length - 1; i++) if (breaks[i] == LineBreak.Allow) allowed.Add(i + 1);
+        await Assert.That(string.Join(",", allowed)).IsEqualTo(expected);
+    }
+
+    // A hand-made CBDT font (Fonts/make_cbdt_test_font.py): U+1F600 with a 32 ppem strike (left half red,
+    // right half blue) and a 64 ppem strike (green). Pixels are premultiplied BGRA.
+    private static readonly string CbdtFont = Path.Combine(AppContext.BaseDirectory, "Fonts", "CbdtTest.ttf");
+
+    private static (int W, int H, byte[] Pixels) Raster(FreeTypeRasterizer raster, FontId font, uint glyph, float size)
+    {
+        if (!raster.TryRasterize(font, glyph, size, 0, out GlyphImage image) || !image.Color) return (0, 0, []);
+        return (image.Width, image.Height, image.Pixels.ToArray());
+    }
+
+    [Test]
+    public async Task ColourBitmapEmojiComeFromTheNearestStrikeScaledToSize()
+    {
+        using FontLibrary? fonts = FontLibrary.CreateDefault();
+        if (fonts is null || !FontLibrary.ColorBitmapsSupported) return;
+        fonts.DiscoverFallbacks = false;
+        await Assert.That(fonts.AddFallback(CbdtFont, emoji: true)).IsTrue();
+        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+
+        var glyphs = new ShapedGlyph[8];
+        int n = shaper.Shape("a😀", FontId.Regular, 16, ref glyphs);
+        await Assert.That(n).IsEqualTo(2);
+        FontId font = GlyphIds.Font(glyphs[1].Glyph, FontId.Regular);
+        uint glyph = GlyphIds.Glyph(glyphs[1].Glyph);
+        await Assert.That(font).IsNotEqualTo(FontId.Regular);
+        await Assert.That(glyph).IsEqualTo(1u);
+        await Assert.That(glyphs[1].Advance).IsEqualTo(16f); // hmtx: 1 em
+
+        // 16 px: the 32 strike halved. Left column red (B,G,R,A = 0,0,255,255), right column blue.
+        var (w, h, px) = Raster(raster, font, glyph, 16);
+        await Assert.That(w).IsEqualTo(16);
+        await Assert.That(h).IsEqualTo(16);
+        await Assert.That(px[(8 * 16 + 0) * 4 + 2]).IsEqualTo((byte)255);
+        await Assert.That(px[(8 * 16 + 0) * 4 + 0]).IsEqualTo((byte)0);
+        await Assert.That(px[(8 * 16 + 15) * 4 + 0]).IsEqualTo((byte)255);
+        await Assert.That(px[(8 * 16 + 15) * 4 + 3]).IsEqualTo((byte)255);
+
+        // 12 px: a non-integer shrink averages the columns either side of the colour edge.
+        (w, h, px) = Raster(raster, font, glyph, 12);
+        await Assert.That(w).IsEqualTo(12);
+        await Assert.That(px[(6 * 12 + 0) * 4 + 2]).IsEqualTo((byte)255);
+        await Assert.That(px[(6 * 12 + 11) * 4 + 0]).IsEqualTo((byte)255);
+        await Assert.That(px[(6 * 12 + 5) * 4 + 3]).IsEqualTo((byte)255); // opaque throughout
+
+        // 40 px: the smallest strike at least that large (64, green).
+        (w, h, px) = Raster(raster, font, glyph, 40);
+        await Assert.That(w).IsEqualTo(40);
+        await Assert.That(px[(20 * 40 + 20) * 4 + 1]).IsEqualTo((byte)255);
+        await Assert.That(px[(20 * 40 + 20) * 4 + 2]).IsEqualTo((byte)0);
+
+        // 100 px: bigger than every strike, so the largest is stretched.
+        (w, _, px) = Raster(raster, font, glyph, 100);
+        await Assert.That(w).IsEqualTo(100);
+        await Assert.That(px[(50 * 100 + 50) * 4 + 1]).IsEqualTo((byte)255);
+
+        // An outline glyph after a bitmap one still gets its own size.
+        (w, _, _) = Raster(raster, font, glyph, 16);
+        await Assert.That(RasterWidth(raster, FontId.Regular, GlyphIds.Glyph(glyphs[0].Glyph))).IsGreaterThan(4);
+    }
+
+    [Test]
+    public async Task ColourBitmapGlyphsGoToTheColourAtlasPage()
+    {
+        using FontLibrary? fonts = FontLibrary.CreateDefault();
+        if (fonts is null || !FontLibrary.ColorBitmapsSupported) return;
+        fonts.DiscoverFallbacks = false;
+        fonts.AddFallback(CbdtFont, emoji: true);
+        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        var glyphs = new ShapedGlyph[8];
+        shaper.Shape("😀", FontId.Regular, 20, ref glyphs);
+        var cache = new GlyphCache(raster);
+        GlyphEntry e = cache.Get(GlyphIds.Font(glyphs[0].Glyph, FontId.Regular), GlyphIds.Glyph(glyphs[0].Glyph), 20, 0);
+        await Assert.That(e.Color).IsTrue();
+        await Assert.That((int)e.Width).IsEqualTo(20);
+        await Assert.That(cache.Color).IsNotNull();
+    }
+
+    [Test]
+    public async Task NaturalLineHeightFitsTheTallestFontOnEachLine()
     {
         using FontLibrary? fonts = FontLibrary.CreateDefault();
         if (fonts is null) return;
@@ -158,14 +255,40 @@ public class InternationalTextTests
         mixed.Layout(shaper, "Hello 日本", Style(), 0);
         FontMetrics m = shaper.GetMetrics(FontId.Regular, 16);
         await Assert.That(latin.LineHeight).IsEqualTo(m.LineHeight).Within(0.01f);
+        await Assert.That(latin.Lines[0].Height).IsEqualTo(m.LineHeight).Within(0.01f);
         if (GlyphIds.Font(mixed.Glyphs[^1].Glyph, FontId.Regular) == FontId.Regular) return; // no CJK font installed
-        await Assert.That(mixed.LineHeight).IsGreaterThan(latin.LineHeight); // the CJK font is taller
+        await Assert.That(mixed.Lines[0].Height).IsGreaterThan(latin.Lines[0].Height); // the CJK font is taller
+        await Assert.That(mixed.Height).IsEqualTo(mixed.Lines[0].Height);
         await Assert.That(mixed.Glyphs[0].Y).IsGreaterThanOrEqualTo(latin.Glyphs[0].Y); // baseline moved down to fit it
 
-        // An explicit line height is kept.
+        // Per line: a Latin line keeps the UI font's height, the CJK line is taller, and they stack.
+        var lines = new TextLayout();
+        lines.Layout(shaper, "Hello\n日本語\nWorld", Style(), 0);
+        await Assert.That(lines.LineCount).IsEqualTo(3);
+        TextLine a = lines.Lines[0], b = lines.Lines[1], c = lines.Lines[2];
+        await Assert.That(a.Height).IsEqualTo(m.LineHeight).Within(0.01f);
+        await Assert.That(c.Height).IsEqualTo(m.LineHeight).Within(0.01f);
+        await Assert.That(b.Height).IsEqualTo(mixed.Lines[0].Height).Within(0.01f);
+        await Assert.That(b.Top).IsEqualTo(a.Top + a.Height).Within(0.001f);
+        await Assert.That(c.Top).IsEqualTo(b.Top + b.Height).Within(0.001f);
+        await Assert.That(lines.Height).IsEqualTo(c.Top + c.Height).Within(0.001f);
+        foreach (TextLine l in lines.Lines.ToArray())
+        {
+            await Assert.That(l.Baseline).IsGreaterThan(l.Top);
+            await Assert.That(lines.Glyphs[l.Start].Y).IsEqualTo(l.Baseline).Within(0.001f);
+        }
+        // Hit testing follows the uneven lines.
+        await Assert.That(lines.LineAt(b.Top + 0.5f)).IsEqualTo(1);
+        await Assert.That(lines.LineAt(b.Top - 0.5f)).IsEqualTo(0);
+        await Assert.That(lines.LineAt(c.Top + 1)).IsEqualTo(2);
+        await Assert.That(lines.HitTest(0, c.Top + 1)).IsEqualTo(lines.Lines[2].CharStart);
+
+        // An explicit line height is kept, for every line.
         TextStyle fixedHeight = Style() with { LineHeight = 1.2f };
-        mixed.Layout(shaper, "Hello 日本", fixedHeight, 0);
-        await Assert.That(mixed.LineHeight).IsEqualTo(16 * 1.2f).Within(0.01f);
+        lines.Layout(shaper, "Hello\n日本語\nWorld", fixedHeight, 0);
+        await Assert.That(lines.LineHeight).IsEqualTo(16 * 1.2f).Within(0.01f);
+        foreach (TextLine l in lines.Lines.ToArray()) await Assert.That(l.Height).IsEqualTo(16 * 1.2f).Within(0.01f);
+        await Assert.That(lines.Height).IsEqualTo(3 * 16 * 1.2f).Within(0.01f);
     }
 
     [Test]

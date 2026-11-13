@@ -234,4 +234,24 @@ public class SpringTests
         await Assert.That(() => new SpringSpec(0.5, 1)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new SpringSpec(0.5, -1)).Throws<ArgumentOutOfRangeException>();
     }
+
+    [Test]
+    public async Task ColourFadesSettleWithinHalfAnEightBitStep()
+    {
+        // A 0.15 s interaction fade, stepped at 240 Hz. It must stop as soon as the remaining error is under
+        // half an 8-bit step (invisible), and never snap by more than that.
+        var track = new SpringTrack(0) { RestDelta = GpuCs.Compositing.Compositor.ColorRestDelta };
+        track.AnimateTo(1, new SpringSpec(0.15, 0), 0);
+        double t = 0, last = 0;
+        while (track.IsActive && t < 2)
+        {
+            t += 1 / 240.0;
+            last = track.Value(t);
+            track.Update(t);
+        }
+        await Assert.That(track.IsActive).IsFalse();
+        await Assert.That(1 - last).IsLessThan(0.5 / 255 + 1e-9);
+        // About 201 ms; a quarter-step threshold took about 220 ms.
+        await Assert.That(t).IsLessThan(0.205);
+    }
 }

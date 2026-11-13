@@ -26,6 +26,14 @@ public struct TextLine
     public int CharStart, CharEnd;
     /// <summary>The line's paragraph runs right to left: Start alignment means the right edge.</summary>
     public bool Rtl;
+    /// <summary>
+    /// Top edge and height in layout coordinates. With a natural line height each line fits the fonts it
+    /// uses (a line with CJK or Thai from a taller fallback font is taller than a Latin one); with an
+    /// explicit <see cref="TextStyle.LineHeight"/> every line has that height.
+    /// </summary>
+    public float Top, Height;
+    /// <summary>Baseline in layout coordinates (glyphs' <see cref="LayoutGlyph.Y"/> is relative to the layout too).</summary>
+    public float Baseline;
 }
 
 /// <summary>
@@ -68,7 +76,13 @@ public sealed class TextLayout
     private int[] _order = new int[16];     // line reordering scratch
     private Paragraph[] _paragraphs = new Paragraph[1];
     private int _paragraphCount;
-    private float _baseline;
+    private float _baseline;   // explicit line height: baseline within each line
+
+    // Vertical metrics of each font the shaped text uses; slot 0 is the requested font. Few per layout.
+    private int[] _slotFont = new int[2];
+    private float[] _slotAscent = new float[2], _slotDescent = new float[2];
+    private int _slotCount;
+    private float _lineGap, _nextTop;
 
     private LayoutGlyph[] _glyphs = new LayoutGlyph[16];
     private TextLine[] _lines = new TextLine[2];
@@ -90,6 +104,10 @@ public sealed class TextLayout
     /// <summary>Widest paragraph without wrapping (the intrinsic, max-content width).</summary>
     public float MaxContentWidth { get; private set; }
     public float Height { get; private set; }
+    /// <summary>
+    /// Height of a line drawn only in the requested font (or the explicit line height). Lines that use a
+    /// taller fallback font are taller: see <see cref="TextLine.Height"/>.
+    /// </summary>
     public float LineHeight { get; private set; }
 
     public ReadOnlySpan<LayoutGlyph> Glyphs => _glyphs.AsSpan(0, GlyphCount);
@@ -143,8 +161,11 @@ public sealed class TextLayout
         FontMetrics m = shaper.GetMetrics(Style.Font, Style.Size);
         _shapedCount = _paragraphCount = 0;
         MaxContentWidth = 0;
-        _ascent = m.Ascent;
-        _descent = m.Descent;
+        _slotFont[0] = Style.Font.Value;
+        _slotAscent[0] = m.Ascent;
+        _slotDescent[0] = m.Descent;
+        _slotCount = 1;
+        _lineGap = m.LineGap;
 
         ReadOnlySpan<char> all = Text;
         int paraStart = 0;
@@ -157,8 +178,9 @@ public sealed class TextLayout
             paraStart = paraEnd + 1;
         }
 
-        // A natural line height fits the tallest font used, so characters drawn with a fallback font
-        // (CJK, Arabic, symbols) don't overlap the next line. An explicit line height is kept as is.
+        // A natural line height is per line: each fits the tallest font it uses, so characters drawn with
+        // a fallback font (CJK, Arabic, Thai) don't overlap the next line, while Latin lines keep the
+        // requested font's height. An explicit line height is the same for every line.
         if (Style.LineHeight > 0)
         {
             LineHeight = Style.Size * Style.LineHeight;
@@ -166,12 +188,29 @@ public sealed class TextLayout
         }
         else
         {
-            LineHeight = _ascent + _descent + m.LineGap;
-            _baseline = _ascent + m.LineGap * 0.5f;
+            LineHeight = m.Ascent + m.Descent + m.LineGap;
         }
+        _shaper = null; // only needed while shaping
     }
 
-    private float _ascent, _descent;
+    private ITextShaper? _shaper;
+
+    // The metrics slot of a glyph's font, added on first use (shaping time only).
+    private int Slot(int font)
+    {
+        for (int s = 0; s < _slotCount; s++) if (_slotFont[s] == font) return s;
+        if (_slotCount == _slotFont.Length)
+        {
+            Array.Resize(ref _slotFont, _slotCount * 2);
+            Array.Resize(ref _slotAscent, _slotCount * 2);
+            Array.Resize(ref _slotDescent, _slotCount * 2);
+        }
+        FontMetrics m = _shaper!.GetMetrics(new FontId(font), Style.Size);
+        _slotFont[_slotCount] = font;
+        _slotAscent[_slotCount] = m.Ascent;
+        _slotDescent[_slotCount] = m.Descent;
+        return _slotCount++;
+    }
 
     private void ShapeParagraph(ITextShaper shaper, ReadOnlySpan<char> all, int start, int end)
     {
@@ -179,11 +218,13 @@ public sealed class TextLayout
         scratch ??= new ShapedGlyph[64];
         int count = start == end ? 0 : shaper.Shape(all[start..end], Style.Font, Style.Size, ref scratch!);
         bool rtl = count > 0 && shaper.LastParagraphRtl;
-        if (count > 0 && shaper.TryGetLastParagraphExtents(out float ascent, out float descent))
-        {
-            _ascent = MathF.Max(_ascent, ascent);
-            _descent = MathF.Max(_descent, descent);
-        }
+        _shaper = shaper;
+        if (Style.LineHeight <= 0)
+            for (int i = 0; i < count; i++)
+            {
+                int font = GlyphIds.Font(scratch[i].Glyph, Style.Font).Value;
+                if (font != _slotFont[0]) Slot(font);
+            }
         // Break opportunities only matter when wrapping (Wrap is part of Style, so toggling it reshapes).
         if (Style.Wrap && start < end) shaper.LineBreaks(all[start..end], _breaks.AsSpan(start, end - start));
         if (_shapedCount + count > _shaped.Length) Array.Resize(ref _shaped, GrowTo(_shaped.Length, _shapedCount + count));
@@ -232,6 +273,7 @@ public sealed class TextLayout
         bool changed = false;
         GlyphCount = LineCount = 0;
         Width = 0;
+        _nextTop = 0;
         float wrap = Effective(WrapWidth);
         ReadOnlySpan<char> text = Text;
         for (int p = 0; p < _paragraphCount; p++)
@@ -257,7 +299,7 @@ public sealed class TextLayout
             changed |= EmitLine(lineStart, end, para.CharStart, para.Rtl);
             _lines[LineCount - 1].CharEnd = para.CharEnd;
         }
-        Height = LineCount * LineHeight;
+        Height = _nextTop;
         return changed || LineCount != oldLineCount;
     }
 
@@ -265,7 +307,32 @@ public sealed class TextLayout
     // glyph range differs from the line previously stored at this index.
     private bool EmitLine(int start, int end, int paragraphCharStart, bool rtl)
     {
-        float y = LineCount * LineHeight + _baseline;
+        float top = _nextTop, height, y;
+        if (Style.LineHeight > 0)
+        {
+            height = LineHeight;
+            y = top + _baseline;
+        }
+        else
+        {
+            float ascent = _slotAscent[0], descent = _slotDescent[0];
+            if (_slotCount > 1)
+                for (int i = start; i < end; i++)
+                {
+                    int font = GlyphIds.Font(_shaped[i].Glyph, Style.Font).Value;
+                    if (font == _slotFont[0]) continue;
+                    for (int s = 1; s < _slotCount; s++)
+                        if (_slotFont[s] == font)
+                        {
+                            ascent = MathF.Max(ascent, _slotAscent[s]);
+                            descent = MathF.Max(descent, _slotDescent[s]);
+                            break;
+                        }
+                }
+            height = ascent + descent + _lineGap;
+            y = top + ascent + _lineGap * 0.5f;
+        }
+        _nextTop = top + height;
         int visibleEnd = VisibleEnd(start, end);
         int visible = visibleEnd - start;
 
@@ -327,7 +394,7 @@ public sealed class TextLayout
         if (LineCount == _lines.Length) Array.Resize(ref _lines, _lines.Length * 2);
         ref TextLine line = ref _lines[LineCount++];
         bool changed = line.Start != first || line.Count != end - start;
-        line = new TextLine { Start = first, Count = end - start, Width = width, CharStart = start < end ? _shaped[start].Cluster : paragraphCharStart, Rtl = rtl };
+        line = new TextLine { Start = first, Count = end - start, Width = width, CharStart = start < end ? _shaped[start].Cluster : paragraphCharStart, Rtl = rtl, Top = top, Height = height, Baseline = y };
         Width = MathF.Max(Width, width);
         return changed;
     }
@@ -412,8 +479,19 @@ public sealed class TextLayout
     public int HitTest(float x, float y)
     {
         if (LineCount == 0) return 0;
-        int line = Math.Clamp((int)MathF.Floor(y / MathF.Max(1, LineHeight)), 0, LineCount - 1);
-        return HitTestLine(line, x);
+        return HitTestLine(LineAt(y), x);
+    }
+
+    /// <summary>The line at height <paramref name="y"/> (layout coordinates), clamped to the first and last.</summary>
+    public int LineAt(float y)
+    {
+        int line = 0;
+        for (int l = 1; l < LineCount; l++)
+        {
+            if (_lines[l].Top > y) break;
+            line = l;
+        }
+        return line;
     }
 
     /// <summary>Character index nearest to <paramref name="x"/> on <paramref name="line"/> (Up/Down keep the caret's x).</summary>

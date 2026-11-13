@@ -17,8 +17,12 @@ public sealed class Compositor
     /// <summary>Settle threshold for geometry channels, in logical px (≤ 0.1 physical px at 2× scale).</summary>
     public const double GeometryRestDelta = 0.05;
 
-    /// <summary>Settle threshold for colour/opacity channels (≈ 1/4 of an 8-bit step).</summary>
-    public const double ColorRestDelta = 0.001;
+    /// <summary>
+    /// Settle threshold for colour/opacity channels: half an 8-bit step, so the final snap is at most one
+    /// rounding step on screen. A quarter step (0.001) kept a 0.15 s spring presenting for about 19 ms of
+    /// frames that changed nothing visible.
+    /// </summary>
+    public const double ColorRestDelta = 0.5 / 255;
 
     /// <summary>Wheel scrolling: a short critically damped spring, retargeted by every wheel event.</summary>
     public static readonly SpringSpec ScrollSpring = new(0.18, 0);

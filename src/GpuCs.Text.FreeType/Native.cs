@@ -52,6 +52,14 @@ internal unsafe struct FT_Bitmap
     public nint Palette;
 }
 
+/// <summary>One bitmap strike of a fixed-size (bitmap) face: <c>FT_Bitmap_Size</c>.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct FT_Bitmap_Size
+{
+    public short Height, Width;
+    public CLong Size, XPpem, YPpem; // 26.6
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct FT_Vector
 {
@@ -83,6 +91,11 @@ internal static unsafe partial class FT
     public const int LoadRender = 0x4;
     public const int LoadTargetLight = 1 << 16;
     public const byte PixelModeGray = 2;
+    public const byte PixelModeBgra = 7;
+    public const int LoadColor = 1 << 20;
+    public const long FaceFlagScalable = 1 << 0;
+    public const long FaceFlagFixedSizes = 1 << 1;
+    public const long FaceFlagColor = 1 << 14;
 
     static FT() => NativeResolver.Ensure();
 
@@ -96,6 +109,7 @@ internal static unsafe partial class FT
     [LibraryImport(Lib)] public static partial int FT_Set_Char_Size(FT_FaceRec* face, CLong width, CLong height, uint hres, uint vres);
     [LibraryImport(Lib)] public static partial void FT_Set_Transform(FT_FaceRec* face, nint matrix, FT_Vector* delta);
     [LibraryImport(Lib)] public static partial int FT_Load_Glyph(FT_FaceRec* face, uint glyphIndex, int loadFlags);
+    [LibraryImport(Lib)] public static partial int FT_Select_Size(FT_FaceRec* face, int strikeIndex);
 }
 
 internal static unsafe partial class HB
@@ -268,4 +282,99 @@ internal static class NativeResolver
         }
         return 0;
     }
+}
+
+/// <summary>
+/// ICU's word break iterator, used for the scripts written without spaces whose words come from a
+/// dictionary (UAX #14 class SA): Lao, Khmer and Myanmar (and Thai when libthai is missing). ICU ships with
+/// the OS: <c>icu.dll</c> on Windows 10+, <c>libicucore</c> on macOS, <c>libicuuc.so.NN</c> on Linux, where
+/// the exports carry the version as a suffix (<c>ubrk_open_77</c>), so everything is resolved at run time.
+/// </summary>
+internal static unsafe class Icu
+{
+    public const int UbrkWord = 1;
+    public const int UbrkDone = -1;
+
+    private static readonly object s_lock = new();
+    private static bool s_tried;
+    private static delegate* unmanaged<int, byte*, char*, int, int*, nint> s_open;
+    private static delegate* unmanaged<nint, char*, int, int*, void> s_setText;
+    private static delegate* unmanaged<nint, int> s_first;
+    private static delegate* unmanaged<nint, int> s_next;
+    private static delegate* unmanaged<nint, void> s_close;
+
+    public static bool Available
+    {
+        get
+        {
+            lock (s_lock)
+            {
+                if (!s_tried) { s_tried = true; Load(); }
+                return s_open != null;
+            }
+        }
+    }
+
+    private static void Load()
+    {
+        if (Environment.GetEnvironmentVariable("GPUCS_ICU") == "0") return;
+        if (OperatingSystem.IsWindows())
+        {
+            foreach (string name in (string[])["icu.dll", "icuuc.dll"])
+                if (NativeLibrary.TryLoad(name, out nint h) && Bind(h, "")) return;
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            foreach (string name in (string[])["libicucore.A.dylib", "/usr/lib/libicucore.A.dylib", "libicucore.dylib"])
+                if (NativeLibrary.TryLoad(name, out nint h) && Bind(h, "")) return;
+        }
+        else
+        {
+            if (NativeLibrary.TryLoad("libicuuc.so", out nint any))
+            {
+                if (Bind(any, "")) return;
+                for (int v = 99; v >= 50; v--) if (Bind(any, "_" + v)) return;
+            }
+            for (int v = 99; v >= 50; v--)
+                if (NativeLibrary.TryLoad("libicuuc.so." + v, out nint h) && (Bind(h, "_" + v) || Bind(h, ""))) return;
+        }
+    }
+
+    private static bool Bind(nint lib, string suffix)
+    {
+        if (!NativeLibrary.TryGetExport(lib, "ubrk_open" + suffix, out nint open)
+            || !NativeLibrary.TryGetExport(lib, "ubrk_setText" + suffix, out nint setText)
+            || !NativeLibrary.TryGetExport(lib, "ubrk_first" + suffix, out nint first)
+            || !NativeLibrary.TryGetExport(lib, "ubrk_next" + suffix, out nint next)
+            || !NativeLibrary.TryGetExport(lib, "ubrk_close" + suffix, out nint close))
+            return false;
+        s_setText = (delegate* unmanaged<nint, char*, int, int*, void>)setText;
+        s_first = (delegate* unmanaged<nint, int>)first;
+        s_next = (delegate* unmanaged<nint, int>)next;
+        s_close = (delegate* unmanaged<nint, void>)close;
+        s_open = (delegate* unmanaged<int, byte*, char*, int, int*, nint>)open;
+        return true;
+    }
+
+    /// <summary>A root-locale word iterator (dictionaries are chosen by script), or 0.</summary>
+    public static nint OpenWordIterator()
+    {
+        if (!Available) return 0;
+        int status = 0;
+        byte* locale = stackalloc byte[1];
+        locale[0] = 0;
+        nint it = s_open(UbrkWord, locale, null, 0, &status);
+        return status > 0 ? 0 : it; // U_FAILURE(status) is status > 0
+    }
+
+    public static bool SetText(nint it, char* text, int length)
+    {
+        int status = 0;
+        s_setText(it, text, length, &status);
+        return status <= 0;
+    }
+
+    public static int First(nint it) => s_first(it);
+    public static int Next(nint it) => s_next(it);
+    public static void Close(nint it) { if (it != 0) s_close(it); }
 }
