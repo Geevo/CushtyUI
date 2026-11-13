@@ -36,17 +36,11 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     }
 
     private Instance? _instance;
-    private Surface? _surface;
-    private Adapter? _adapter;
-    private Device? _device;
-    private RenderPipeline? _pipeline;
-    private BindGroupLayout? _bindGroupLayout;
-    private Buffer? _globalsBuffer;
-    private Buffer? _quadBuffer;
-    private BindGroup? _bindGroup;
-    private Texture? _atlas;
-    private TextureView? _atlasView;
+    private readonly NativeSurface _native;
+    private AdapterHandle _adapterH;
     private TextureHandle _atlasH;
+    private TextureViewHandle _atlasViewH;
+    private BindGroupLayoutHandle _bindGroupLayoutH;
     private int _atlasSize;
     private int _atlasVersion = -1;
     private GlyphCache? _atlasSource;
@@ -109,10 +103,15 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     {
         DawnRuntime.EnsureLoaded();
         _instance = WebGPU.CreateInstance() ?? throw new InvalidOperationException("wgpuCreateInstance failed (Dawn not loadable?).");
-        _surface = CreateSurface(_instance, native) ?? throw new InvalidOperationException($"Failed to create {native.Kind} surface.");
-
-        _surfaceH = WebGPUMarshal.GetHandle(_surface).AddRef();
+        _native = native;
         _instanceH = WebGPUMarshal.GetHandle(_instance);
+
+        // Every per-window and per-device object is made through the C API, so this renderer holds the
+        // only references and releasing one frees it now. WebGPUSharp's managed wrappers release their
+        // native references late (through a handle store, after finalization): with them, each device
+        // replacement leaked about 580 KB of native memory and the old Surface outlived its release.
+        _surfaceH = CreateSurface(_instanceH, native);
+        if ((nuint)_surfaceH == 0) throw new InvalidOperationException($"Failed to create {native.Kind} surface.");
         _self = GCHandle.Alloc(this);
         _pacing = pacing;
         CreateDeviceResources();
@@ -132,49 +131,43 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     /// </summary>
     private void CreateDeviceResources()
     {
-        _adapter = _instance!.RequestAdapterSync(new RequestAdapterOptions
-        {
-            CompatibleSurface = _surface!,
-            PowerPreference = PowerPreference.HighPerformance,
-        });
-        AdapterInfo info = _adapter.GetInfo();
-        _adapterName = (string.IsNullOrEmpty(info.Device) ? info.Description : info.Device) ?? "unknown";
+        _adapterH = RequestAdapter(_instanceH, _surfaceH);
+        AdapterInfoFFI info = default;
+        WebGPU_FFI.AdapterGetInfo(_adapterH, &info);
+        string device = System.Text.Encoding.UTF8.GetString(info.Device.AsSpan());
+        _adapterName = device.Length > 0 ? device : System.Text.Encoding.UTF8.GetString(info.Description.AsSpan());
+        if (_adapterName.Length == 0) _adapterName = "unknown";
         _backendName = info.BackendType.ToString();
         if (info.AdapterType == AdapterType.CPU)
             Console.Error.WriteLine("[gpu-cs] warning: Dawn selected a CPU adapter (software rendering).");
+        WebGPU_FFI.AdapterInfoFreeMembers(info);
 
         // GPU timing is optional: request timestamp queries only where the adapter has them.
-        bool wantTiming = _adapter.HasFeature(FeatureName.TimestampQuery)
+        bool wantTiming = WebGPU_FFI.AdapterHasFeature(_adapterH, FeatureName.TimestampQuery)
             && Environment.GetEnvironmentVariable("GPUCS_GPU_TIMING") != "0";
-        _device = CreateDevice(_instance, _adapter, wantTiming);
+        _deviceH = CreateDevice(_instanceH, _adapterH, wantTiming);
 
-        SurfaceCapabilities caps = _surface!.GetCapabilities(_adapter) ?? throw new InvalidOperationException("Surface has no capabilities for this adapter.");
-        _format = PickFormat(caps.Formats);
-        _presentMode = PickPresentMode(caps.PresentModes, _pacing);
+        SurfaceCapabilitiesFFI caps = default;
+        if (WebGPU_FFI.SurfaceGetCapabilities(_surfaceH, _adapterH, &caps) != Status.Success || caps.FormatCount == 0)
+            throw new InvalidOperationException("Surface has no capabilities for this adapter.");
+        _format = PickFormat(new ReadOnlySpan<TextureFormat>(caps.Formats, (int)caps.FormatCount));
+        _presentMode = PickPresentMode(new ReadOnlySpan<PresentMode>(caps.PresentModes, (int)caps.PresentModeCount), _pacing);
+        WebGPU_FFI.SurfaceCapabilitiesFreeMembers(caps);
         _alphaMode = CompositeAlphaMode.Auto; // WebGPUSharp 0.5.8 does not expose supported alpha modes
 
-        _deviceH = WebGPUMarshal.GetHandle(_device).AddRef();
         _queueH = WebGPU_FFI.DeviceGetQueue(_deviceH);
         if (wantTiming && WebGPU_FFI.DeviceHasFeature(_deviceH, FeatureName.TimestampQuery)) CreateTiming();
 
         CreatePipeline();
-        _globalsBuffer = _device.CreateBuffer(new BufferDescriptor
-        {
-            Label = "globals",
-            Usage = BufferUsage.Uniform | BufferUsage.CopyDst,
-            Size = (ulong)sizeof(Globals),
-        });
-        _globalsH = WebGPUMarshal.GetHandle(_globalsBuffer).AddRef();
+        var globals = new BufferDescriptorFFI { Usage = BufferUsage.Uniform | BufferUsage.CopyDst, Size = (ulong)sizeof(Globals) };
+        _globalsH = WebGPU_FFI.DeviceCreateBuffer(_deviceH, &globals);
         CreateAtlas(1);
         EnsureQuadCapacity(256);
     }
 
     private void ReleaseDeviceResources()
     {
-        if ((nuint)_frameTexture != 0) { _frameTexture.Release(); _frameTexture = default; }
-        // A lost device's swapchain is already gone; unconfiguring then is a Dawn validation error.
-        if (_configured && _lossReason == null) _surfaceH.Unconfigure();
-        _configured = false;
+        // Callers release the surface first (ReleaseSurface).
         ReleaseQuadResources();
         _quadCapacity = 0;
         ReleaseAtlas();
@@ -192,12 +185,8 @@ public sealed unsafe class WebGpuRenderer : IDisposable
             _deviceH = default;
         }
         WebGPU_FFI.InstanceProcessEvents(_instanceH); // deliver the device-lost callback while _self is valid
-        // Drop managed wrappers; their finalizers release the last references.
-        _bindGroupLayout = null;
-        _globalsBuffer = null;
-        _pipeline = null;
-        _device = null;
-        _adapter = null;
+        if ((nuint)_bindGroupLayoutH != 0) { WebGPU_FFI.BindGroupLayoutRelease(_bindGroupLayoutH); _bindGroupLayoutH = default; }
+        if ((nuint)_adapterH != 0) { WebGPU_FFI.AdapterRelease(_adapterH); _adapterH = default; }
     }
 
     /// <summary>
@@ -208,12 +197,23 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     /// </summary>
     public void RecreateDevice()
     {
+        // Order matters. Dawn's Surface keeps its last swapchain (and that swapchain's VkSurfaceKHR)
+        // even after Unconfigure, for reuse by the next Configure. Configuring it with another device
+        // makes a second VkSurfaceKHR on the same window while the first is still alive, and on Wayland
+        // NVIDIA's WSI then fails with "Surface already has a wp_surface_tearing_control_v1", a protocol
+        // error that closes the display connection. So drop the Surface first, while the old device can
+        // still run the deleter that frees its swapchain, then the device, then make a new Surface.
+        ReleaseSurface();
         ReleaseDeviceResources();
+        WebGPU_FFI.InstanceProcessEvents(_instanceH);
         _lossReason = null;
         _deviceError = null;
+        _surfaceH = CreateSurface(_instanceH, _native);
+        if ((nuint)_surfaceH == 0) throw new InvalidOperationException($"Failed to recreate the {_native.Kind} surface.");
         CreateDeviceResources();
         _needsReconfigure = true;
     }
+
 
     /// <summary>
     /// Creates the device through the C API rather than WebGPUSharp's managed descriptor, which has
@@ -221,7 +221,7 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     /// 2^16 ns (~65 µs) by default as a browser fingerprinting defence, which makes sub-millisecond
     /// pass times meaningless; a native app has no such concern, so it's disabled.
     /// </summary>
-    private Device CreateDevice(Instance instance, Adapter adapter, bool timestamps)
+    private DeviceHandle CreateDevice(InstanceHandle instanceH, AdapterHandle adapter, bool timestamps)
     {
         byte* quantization = stackalloc byte[] { (byte)'t', (byte)'i', (byte)'m', (byte)'e', (byte)'s', (byte)'t', (byte)'a', (byte)'m', (byte)'p', (byte)'_',
             (byte)'q', (byte)'u', (byte)'a', (byte)'n', (byte)'t', (byte)'i', (byte)'z', (byte)'a', (byte)'t', (byte)'i', (byte)'o', (byte)'n', 0 };
@@ -258,8 +258,7 @@ public sealed unsafe class WebGpuRenderer : IDisposable
             Callback = &OnDeviceRequested,
             Userdata1 = &request,
         };
-        InstanceHandle instanceH = WebGPUMarshal.GetHandle(instance);
-        WebGPU_FFI.AdapterRequestDevice(WebGPUMarshal.GetHandle(adapter), &desc, info);
+        WebGPU_FFI.AdapterRequestDevice(adapter, &desc, info);
         for (int i = 0; i < 10_000 && request.Done == 0; i++)
         {
             WebGPU_FFI.InstanceProcessEvents(instanceH);
@@ -267,7 +266,7 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         }
         if (request.Status != RequestDeviceStatus.Success || (nuint)request.Device == 0)
             throw new InvalidOperationException($"wgpuAdapterRequestDevice failed ({request.Status}).");
-        return request.Device.ToSafeHandle(instance) ?? throw new InvalidOperationException("Device handle wrap failed.");
+        return request.Device;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -313,7 +312,7 @@ public sealed unsafe class WebGpuRenderer : IDisposable
             r._lossReason ??= $"{reason}: {System.Text.Encoding.UTF8.GetString(message.AsSpan())}";
     }
 
-    private static Surface? CreateSurface(Instance instance, NativeSurface native)
+    private static SurfaceHandle CreateSurface(InstanceHandle instance, NativeSurface native)
     {
         switch (native.Kind)
         {
@@ -325,7 +324,7 @@ public sealed unsafe class WebGpuRenderer : IDisposable
                     Display = (void*)native.Display,
                     Surface = (void*)native.Window,
                 };
-                return instance.CreateSurface(new SurfaceDescriptor(ref src));
+                return Create(instance, &src.Chain);
             }
             case NativeSurfaceKind.Xlib:
             {
@@ -335,7 +334,7 @@ public sealed unsafe class WebGpuRenderer : IDisposable
                     Display = (void*)native.Display,
                     Window = (ulong)native.Window,
                 };
-                return instance.CreateSurface(new SurfaceDescriptor(ref src));
+                return Create(instance, &src.Chain);
             }
             case NativeSurfaceKind.Win32:
             {
@@ -345,7 +344,7 @@ public sealed unsafe class WebGpuRenderer : IDisposable
                     Hinstance = (void*)native.Display,
                     Hwnd = (void*)native.Window,
                 };
-                return instance.CreateSurface(new SurfaceDescriptor(ref src));
+                return Create(instance, &src.Chain);
             }
             case NativeSurfaceKind.MetalLayer:
             {
@@ -354,11 +353,51 @@ public sealed unsafe class WebGpuRenderer : IDisposable
                     Chain = new ChainedStruct { SType = SType.SurfaceSourceMetalLayer },
                     Layer = (void*)native.Window,
                 };
-                return instance.CreateSurface(new SurfaceDescriptor(ref src));
+                return Create(instance, &src.Chain);
             }
             default:
-                return null;
+                return default;
         }
+
+        static SurfaceHandle Create(InstanceHandle instance, ChainedStruct* source)
+        {
+            var desc = new SurfaceDescriptorFFI { NextInChain = source };
+            return WebGPU_FFI.InstanceCreateSurface(instance, &desc);
+        }
+    }
+
+    private struct AdapterRequest
+    {
+        public int Done;
+        public RequestAdapterStatus Status;
+        public AdapterHandle Adapter;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    private static void OnAdapterRequested(RequestAdapterStatus status, AdapterHandle adapter, StringViewFFI message, void* request, void* unused)
+    {
+        var r = (AdapterRequest*)request;
+        r->Status = status;
+        r->Adapter = adapter;
+        r->Done = 1;
+        if (status != RequestAdapterStatus.Success)
+            Console.Error.WriteLine($"[gpu-cs] adapter request failed: {System.Text.Encoding.UTF8.GetString(message.AsSpan())}");
+    }
+
+    private static AdapterHandle RequestAdapter(InstanceHandle instance, SurfaceHandle surface)
+    {
+        var options = new RequestAdapterOptionsFFI { CompatibleSurface = surface, PowerPreference = PowerPreference.HighPerformance };
+        AdapterRequest request = default;
+        var info = new RequestAdapterCallbackInfoFFI { Mode = CallbackMode.AllowProcessEvents, Callback = &OnAdapterRequested, Userdata1 = &request };
+        WebGPU_FFI.InstanceRequestAdapter(instance, &options, info);
+        for (int i = 0; i < 10_000 && request.Done == 0; i++)
+        {
+            WebGPU_FFI.InstanceProcessEvents(instance);
+            if (request.Done == 0) Thread.Sleep(1);
+        }
+        if (request.Status != RequestAdapterStatus.Success || (nuint)request.Adapter == 0)
+            throw new InvalidOperationException($"wgpuInstanceRequestAdapter failed ({request.Status}).");
+        return request.Adapter;
     }
 
     private static TextureFormat PickFormat(ReadOnlySpan<TextureFormat> formats)
@@ -382,53 +421,57 @@ public sealed unsafe class WebGpuRenderer : IDisposable
 
     private void CreatePipeline()
     {
-        ShaderModule module = _device!.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = QuadShader.Source });
+        byte[] code = System.Text.Encoding.UTF8.GetBytes(QuadShader.Source);
+        ShaderModuleHandle module;
+        fixed (byte* c = code)
+        {
+            var wgsl = new ShaderSourceWGSLFFI { Chain = new ChainedStruct { SType = SType.ShaderSourceWGSL }, Code = new StringViewFFI { Data = c, Length = (nuint)code.Length } };
+            var desc = new ShaderModuleDescriptorFFI { NextInChain = &wgsl.Chain };
+            module = WebGPU_FFI.DeviceCreateShaderModule(_deviceH, &desc);
+        }
+        // Premultiplied alpha "over".
         var blend = new BlendState
         {
-            // Premultiplied alpha "over".
             Color = new BlendComponent { SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha, Operation = BlendOperation.Add },
             Alpha = new BlendComponent { SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha, Operation = BlendOperation.Add },
         };
-        _pipeline = _device.CreateRenderPipelineSync(new RenderPipelineDescriptor
+        var target = new ColorTargetStateFFI { Format = _format, Blend = &blend, WriteMask = ColorWriteMask.All };
+        byte* vsMain = stackalloc byte[] { (byte)'v', (byte)'s', (byte)'_', (byte)'m', (byte)'a', (byte)'i', (byte)'n', 0 };
+        byte* fsMain = stackalloc byte[] { (byte)'f', (byte)'s', (byte)'_', (byte)'m', (byte)'a', (byte)'i', (byte)'n', 0 };
+        var fragment = new FragmentStateFFI { Module = module, EntryPoint = StringViewFFI.CreateNullTerminated(fsMain), TargetCount = 1, Targets = &target };
+        var pipeline = new RenderPipelineDescriptorFFI
         {
-            Label = "quad pipeline",
-            Layout = null, // derived from the shader
-            Vertex = new VertexState { Module = module, EntryPoint = "vs_main" },
-            Fragment = new FragmentState
-            {
-                Module = module,
-                EntryPoint = "fs_main",
-                Targets = new[] { new ColorTargetState { Format = _format, Blend = blend } },
-            },
-            Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleStrip },
-        });
-        _bindGroupLayout = _pipeline.GetBindGroupLayout(0);
-        _pipelineH = WebGPUMarshal.GetHandle(_pipeline).AddRef();
+            Vertex = new VertexStateFFI { Module = module, EntryPoint = StringViewFFI.CreateNullTerminated(vsMain) },
+            Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleStrip, FrontFace = FrontFace.CCW, CullMode = CullMode.None },
+            Multisample = new MultisampleState { Count = 1, Mask = 0xFFFFFFFF },
+            Fragment = &fragment,
+        };
+        _pipelineH = WebGPU_FFI.DeviceCreateRenderPipeline(_deviceH, &pipeline);
+        _bindGroupLayoutH = WebGPU_FFI.RenderPipelineGetBindGroupLayout(_pipelineH, 0);
+        WebGPU_FFI.ShaderModuleRelease(module);
     }
 
     private void CreateAtlas(int size)
     {
         ReleaseAtlas();
-        _atlas = _device!.CreateTexture(new TextureDescriptor
+        var desc = new TextureDescriptorFFI
         {
-            Label = "glyph atlas",
             Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
             Dimension = TextureDimension.D2,
             Size = new Extent3D { Width = (uint)size, Height = (uint)size, DepthOrArrayLayers = 1 },
             Format = TextureFormat.R8Unorm,
             MipLevelCount = 1,
             SampleCount = 1,
-        });
-        _atlasView = _atlas.CreateView();
-        _atlasH = WebGPUMarshal.GetHandle(_atlas).AddRef();
+        };
+        _atlasH = WebGPU_FFI.DeviceCreateTexture(_deviceH, &desc);
+        _atlasViewH = WebGPU_FFI.TextureCreateView(_atlasH, null);
         _atlasSize = size;
     }
 
     private void ReleaseAtlas()
     {
+        if ((nuint)_atlasViewH != 0) { WebGPU_FFI.TextureViewRelease(_atlasViewH); _atlasViewH = default; }
         if ((nuint)_atlasH != 0) { WebGPU_FFI.TextureDestroy(_atlasH); _atlasH.Release(); _atlasH = default; }
-        _atlasView = null;
-        _atlas = null;
     }
 
     /// <summary>Mirrors the glyph cache into the GPU atlas: full upload after growth/reset, dirty rect otherwise.</summary>
@@ -494,41 +537,27 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         if (_quadCapacity > 0) QuadBufferGrowths++;
         ReleaseQuadResources();
         _quadCapacity = capacity;
-        _quadBuffer = _device!.CreateBuffer(new BufferDescriptor
-        {
-            Label = "quad instances",
-            Usage = BufferUsage.Storage | BufferUsage.CopyDst,
-            Size = capacity * QuadPrimitive.SizeInBytes,
-        });
-        _quadH = WebGPUMarshal.GetHandle(_quadBuffer).AddRef();
+        var desc = new BufferDescriptorFFI { Usage = BufferUsage.Storage | BufferUsage.CopyDst, Size = capacity * QuadPrimitive.SizeInBytes };
+        _quadH = WebGPU_FFI.DeviceCreateBuffer(_deviceH, &desc);
         RebuildBindGroup();
     }
 
     private void RebuildBindGroup()
     {
-        if (_quadBuffer == null) return;
+        if ((nuint)_quadH == 0) return;
         if ((nuint)_bindGroupH != 0) { _bindGroupH.Release(); _bindGroupH = default; }
-        ulong capacity = _quadCapacity;
-        _bindGroup = _device!.CreateBindGroup(new BindGroupDescriptor
-        {
-            Label = "quad bind group",
-            Layout = _bindGroupLayout!,
-            Entries = new[]
-            {
-                new BindGroupEntry { Binding = 0, Buffer = _globalsBuffer!, Size = (ulong)sizeof(Globals) },
-                new BindGroupEntry { Binding = 1, Buffer = _quadBuffer, Size = capacity * QuadPrimitive.SizeInBytes },
-                new BindGroupEntry { Binding = 2, TextureView = _atlasView! },
-            },
-        });
-        _bindGroupH = WebGPUMarshal.GetHandle(_bindGroup).AddRef();
+        BindGroupEntryFFI* entries = stackalloc BindGroupEntryFFI[3];
+        entries[0] = new BindGroupEntryFFI { Binding = 0, Buffer = _globalsH, Size = (ulong)sizeof(Globals) };
+        entries[1] = new BindGroupEntryFFI { Binding = 1, Buffer = _quadH, Size = _quadCapacity * QuadPrimitive.SizeInBytes };
+        entries[2] = new BindGroupEntryFFI { Binding = 2, TextureView = _atlasViewH };
+        var desc = new BindGroupDescriptorFFI { Layout = _bindGroupLayoutH, EntryCount = 3, Entries = entries };
+        _bindGroupH = WebGPU_FFI.DeviceCreateBindGroup(_deviceH, &desc);
     }
 
     private void ReleaseQuadResources()
     {
         if ((nuint)_bindGroupH != 0) { _bindGroupH.Release(); _bindGroupH = default; }
         if ((nuint)_quadH != 0) { WebGPU_FFI.BufferDestroy(_quadH); _quadH.Release(); _quadH = default; }
-        _bindGroup = null;
-        _quadBuffer = null;
     }
 
     // ---- GPU timing ---------------------------------------------------------------------------
@@ -774,14 +803,24 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         _frameTexture = default;
     }
 
+    /// <summary>
+    /// Releases the surface before its device is destroyed: the Surface's destructor detaches its last
+    /// swapchain, which hands that swapchain's Vulkan objects to the device's deleter.
+    /// </summary>
+    private void ReleaseSurface()
+    {
+        if ((nuint)_frameTexture != 0) { _frameTexture.Release(); _frameTexture = default; }
+        if (_configured) _surfaceH.Unconfigure();
+        _configured = false;
+        if ((nuint)_surfaceH != 0) { _surfaceH.Release(); _surfaceH = default; }
+    }
+
     public void Dispose()
     {
-        if ((nuint)_surfaceH == 0) return;
+        if ((nuint)_deviceH == 0 && (nuint)_surfaceH == 0) return;
+        ReleaseSurface();
         ReleaseDeviceResources();
-        _surfaceH.Release();
-        _surfaceH = default;
         if (_self.IsAllocated) _self.Free();
-        _surface = null;
         _instance = null;
     }
 }
