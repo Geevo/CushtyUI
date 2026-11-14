@@ -123,7 +123,7 @@ internal sealed class RecordingSink : ICompositorSink
 
     public RecordingSink(GlyphCache? cache = null) => Compositor = new Compositor(cache);
 
-    private readonly int[] _byKind = new int[32];
+    private readonly int[] _byKind = new int[64];
 
     /// <summary>Commands of this kind sent so far.</summary>
     public int Count(CommandKind kind) => _byKind[(int)kind];
@@ -144,7 +144,7 @@ internal sealed class RecordingSink : ICompositorSink
         }
     }
 
-    public void Reset() => Commands = TextRuns = Glyphs = Scrolls = Reveals = 0;
+    public void Reset() { Commands = TextRuns = Glyphs = Scrolls = Reveals = 0; Array.Clear(_byKind); }
 }
 
 public class TextTreeTests

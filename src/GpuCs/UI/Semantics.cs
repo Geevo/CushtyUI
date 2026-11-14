@@ -32,6 +32,8 @@ public enum Role : byte
     Tooltip,
     /// <summary>An <c>Image</c>. Named by its <c>Label</c>; one that says nothing should be a <see cref="Decoration"/>.</summary>
     Image,
+    /// <summary>A <c>Span</c> with <c>OnClick</c>: an inline link, a child of its paragraph's text.</summary>
+    Link,
 }
 
 [Flags]
@@ -62,6 +64,8 @@ public enum SemanticState : ushort
     Draggable = 2048,
     /// <summary>Takes drops (<c>OnDrop</c> or <c>OnFileDrop</c>).</summary>
     DropTarget = 4096,
+    /// <summary>Text inside a <c>Selectable()</c> element: it can be selected and copied.</summary>
+    SelectableText = 8192,
 }
 
 /// <summary>One element of the semantic tree: what it is, what it is called, its state and where it is on screen.</summary>
@@ -92,6 +96,12 @@ public sealed record SemanticNode(
 
     /// <summary>Visual id of the element whose text describes this one (<c>DescribedBy()</c>), or 0.</summary>
     public int DescribedBy { get; init; }
+
+    /// <summary>A link's characters in its paragraph's text (its parent's name): UTF-16 start, or -1 when not a link.</summary>
+    public int LinkStart { get; init; } = -1;
+
+    /// <summary>A link's end (exclusive) in its paragraph's text.</summary>
+    public int LinkEnd { get; init; } = -1;
 
     /// <summary>The keyboard shortcut that does what activating it does (<c>Shortcut()</c>), or none.</summary>
     public KeyChord Shortcut { get; init; }
@@ -193,7 +203,7 @@ public static class Semantics
 
     /// <summary>Roles a user operates, which a screen reader can't present without a name, and images (which need alt text or <c>Role(Decoration)</c>).</summary>
     public static bool NeedsName(Role role) =>
-        role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider or Role.TextField or Role.MenuItem or Role.Image;
+        role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider or Role.TextField or Role.MenuItem or Role.Image or Role.Link;
 
     /// <summary>Every control in the tree that has no name, for a check that an app is usable with a screen reader.</summary>
     public static List<SemanticNode> FindUnnamed(IReadOnlyList<SemanticNode> nodes)

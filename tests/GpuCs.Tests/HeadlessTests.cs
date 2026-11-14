@@ -1,3 +1,4 @@
+using System.Numerics;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Platform;
@@ -79,6 +80,63 @@ internal static class Scenes
             .TextColor(new ColorF(0.7f, 0.75f, 0.85f));
     }
 
+    /// <summary>Paragraphs of styled runs: sizes, weights, italic, colours, lines, a wrapped link, right to left in left to right.</summary>
+    public static void RichText(Ui<Msg> ui)
+    {
+        ui.Root.Padding(16).Gap(12).Selectable();
+        var link = new ColorF(0.45f, 0.7f, 1f);
+        using (ui.Paragraph().Width(360).Wrap().Begin())
+        {
+            ui.Span("Mixed ");
+            ui.Span("large bold ").FontSize(24).Bold();
+            ui.Span("italic ").Italic();
+            ui.Span("bold italic ").Bold().Italic();
+            ui.Span("small ").FontSize(10);
+            ui.Span("coloured").TextColor(new ColorF(1f, 0.6f, 0.3f));
+            ui.Span(" and ");
+            ui.Span("struck out").Strikethrough();
+            ui.Span(" on one baseline.");
+        }
+        using (ui.Paragraph().Width(260).Wrap().Begin())
+        {
+            ui.Span("A paragraph with ");
+            ui.Span("an inline link that wraps onto the next line").Underline().TextColor(link).OnClick(Msg.Toggle)
+                .Fill(new ColorF(0.3f, 0.5f, 1f, 0.18f)).Radius(3);
+            ui.Span(" followed by plain text.");
+        }
+        using (ui.Paragraph().Width(360).FontSize(16).Begin())
+        {
+            ui.Span("Hebrew ");
+            ui.Span("שלום ").Bold();
+            ui.Span("עולם").Underline().TextColor(link);
+            ui.Span(" inside English.");
+        }
+        ui.Text("A label after the paragraphs").Key(20);
+        ui.Text("and another label below it").Key(21);
+    }
+
+    /// <summary>
+    /// Selects from inside the second paragraph to inside the last label: across a wrapped link, the right-to-left
+    /// paragraph and a label, as a drag does.
+    /// </summary>
+    public static void SelectAcrossRichText(HeadlessHost host, SceneApp app)
+    {
+        host.Settle();
+        int from = app.Tree.ChildAt(ElementTree<Msg>.RootVisualId, 1), to = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 21);
+        Vector2 a = PointAt(host, app, from, 6), b = PointAt(host, app, to, 7);
+        host.DragTo(a.X, a.Y, b.X, b.Y);
+        host.PointerMove(390, 290); // off the text, so nothing shows hover
+        host.Settle();
+    }
+
+    private static Vector2 PointAt(HeadlessHost host, SceneApp app, int visual, int i)
+    {
+        host.Compositor.TryGetBounds(visual, host.Now, out RectF r);
+        Text.TextLayout layout = app.Tree.GetTextLayout(visual)!;
+        int line = layout.LineOf(i);
+        return new Vector2(r.X + layout.CaretX(i, line), r.Y + layout.Lines[line].Top + layout.Lines[line].Height / 2);
+    }
+
     public static readonly SliderState Volume = new(0, 100, 35);
     public static readonly TextEditor Field = new("Typed text");
     public static readonly TextEditor Empty = new();
@@ -127,6 +185,28 @@ public class HeadlessTests
         using var host = Host(Scenes.Text, fonts);
         host.Settle();
         ImageDiff diff = Headless.CheckGolden(host, "text");
+        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+    }
+
+    [Test]
+    public async Task RichTextMatchesItsGolden()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(Scenes.RichText);
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        Scenes.SelectAcrossRichText(host, app);
+        ImageDiff diff = Headless.CheckGolden(host, "rich-text");
+        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+    }
+
+    [Test]
+    public async Task RichTextAtScaleTwoMatchesItsGolden()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(Scenes.RichText);
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Scale = 2, Fonts = fonts });
+        Scenes.SelectAcrossRichText(host, app);
+        ImageDiff diff = Headless.CheckGolden(host, "rich-text@2x");
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
     }
 

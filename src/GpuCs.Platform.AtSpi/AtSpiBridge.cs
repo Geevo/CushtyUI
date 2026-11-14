@@ -21,6 +21,8 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
     internal const string RootPath = "/org/a11y/atspi/accessible/root";
     internal const string NodePrefix = "/org/a11y/atspi/accessible/";
     internal const string NullPath = "/org/a11y/atspi/null";
+    /// <summary>A link's AT-SPI Hyperlink, apart from its accessible (libatspi keeps one object per path).</summary>
+    internal const string HyperlinkPrefix = "/org/a11y/atspi/hyperlink/";
     private const string RegistryBus = "org.a11y.atspi.Registry";
 
     private readonly ISemanticTree _tree;

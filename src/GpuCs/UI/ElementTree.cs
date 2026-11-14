@@ -102,6 +102,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public long Payload;
         public bool HasDrop;
         public bool HasFileDrop;
+        public bool IsParagraph;        // its children are spans: their text is laid out as its own
+        public bool IsSpan;             // a run of its parent paragraph: gets that paragraph's glyphs for its characters
+        public int SpanStart, SpanEnd;  // a span's characters in its paragraph's text
+        public TextDecoration Decoration;
+        public bool Selectable;
+        public int SelA, SelB;          // the part of the text selection in this text node
+        public bool SelMore;            // the selection runs on past its end (a sliver shows the break)
+        public uint SelStamp;
     }
 
     private readonly record struct NodeKey(int Parent, long Key);
@@ -162,6 +170,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int[] _overlays = new int[8];
     private int _overlayCount;
     private LayoutGlyph[] _placed = new LayoutGlyph[256];
+    private int[]? _lineEnds = new int[16];
+    private int[] _runCounts = new int[16], _runOrder = new int[256], _glyphRun = new int[256];
+    private TextRun[] _runScratch = new TextRun[16];
+    private int _paragraphStart;    // the paragraph being reconciled: its text's start in the description's chars
     private char[] _chars = [];
 
     /// <summary>Colour of the keyboard focus ring.</summary>
@@ -244,6 +256,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         TrackMenus();
         CollectNoHit();
         if (_focused >= 0 && _editors[_focused] != null) SyncEditor(_focused);
+        ValidateSelection();
         _semanticChanges++;
     }
 
@@ -339,8 +352,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             bool textToggled = node.HasText != desc.HasText || node.ShowsPlaceholder != desc.ShowsPlaceholder;
             _editors[n] = desc.Editor;
             node.ShowsPlaceholder = desc.ShowsPlaceholder;
-            if (desc.HasText) ReconcileText(n, ref desc);
+            if (desc.IsSpan) ReconcileSpan(n, ref desc);
+            else if (desc.HasText) ReconcileText(n, items, ref desc);
             else if (node.HasText) ClearText(n);
+            if (!desc.IsSpan && node.IsSpan) ClearSpan(n);
+            node.Selectable = desc.Selectable;
             bool disabledToggled = node.OwnDisabled != desc.Disabled;
             if (node.IsNew || textToggled || pathToggled || disabledToggled || !node.Paint.Equals(desc.Paint))
             {
@@ -571,9 +587,49 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return 0;
     }
 
-    private void ReconcileText(int n, ref ElementDesc<TMsg> desc)
+    /// <summary>
+    /// A span has no layout of its own: its paragraph shapes it with the others. A new span, or one whose lines
+    /// change, has the paragraph send its glyphs again (a changed run of text re-lays the paragraph out anyway).
+    /// </summary>
+    private void ReconcileSpan(int n, ref ElementDesc<TMsg> desc)
     {
         ref Node node = ref _nodes[n];
+        if (node.HasText) ClearText(n);
+        bool changed = node.IsNew || !node.IsSpan || node.Decoration != desc.Decoration;
+        node.IsSpan = true;
+        node.Decoration = desc.Decoration;
+        int parent = node.Parent;
+        int start = desc.TextStart - _paragraphStart;
+        if (node.SpanStart != start || node.SpanEnd != start + desc.TextLength) changed = true;
+        node.SpanStart = start;
+        node.SpanEnd = start + desc.TextLength;
+        if (changed && parent >= 0)
+        {
+            _nodes[parent].TextVersion++;
+            MarkDirty(parent);
+        }
+    }
+
+    private void ClearSpan(int n)
+    {
+        ref Node node = ref _nodes[n];
+        node.IsSpan = false;
+        if (node.HasSentText) Send(CompositorCommand.Text(n + 1, 0, 0, 0, _now));
+        if (node.HasSentText) Send(CompositorCommand.Rects(n + 1, 0, _now));
+        node.HasSentText = false;
+        node.HasSentTextColor = false;
+        MarkDirty(n);
+    }
+
+    private void ReconcileText(int n, ElementDesc<TMsg>[] items, ref ElementDesc<TMsg> desc)
+    {
+        ref Node node = ref _nodes[n];
+        if (desc.IsParagraph || node.IsParagraph)
+        {
+            node.IsParagraph = desc.IsParagraph;
+            _paragraphStart = desc.TextStart;
+            if (desc.IsParagraph) { ReconcileParagraph(n, items, ref desc); return; }
+        }
         node.HasText = true;
         ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
         TextLayout layout = _texts[n] ??= new TextLayout(); // per node slot, reused when the slot is
@@ -593,11 +649,47 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.ArrangeDirty = true;
     }
 
+    /// <summary>A paragraph is laid out like a label, with one style run per span.</summary>
+    private void ReconcileParagraph(int n, ElementDesc<TMsg>[] items, ref ElementDesc<TMsg> desc)
+    {
+        ref Node node = ref _nodes[n];
+        node.HasText = true;
+        ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
+        TextLayout layout = _texts[n] ??= new TextLayout();
+        int runs = 0;
+        for (int c = desc.FirstChild; c >= 0; c = items[c].NextSibling)
+        {
+            if (runs == _runScratch.Length) Array.Resize(ref _runScratch, runs * 2);
+            ref ElementDesc<TMsg> span = ref items[c];
+            _runScratch[runs++] = new TextRun(span.TextStart + span.TextLength - desc.TextStart, span.Text.Font, span.Text.Size);
+        }
+        if (runs == 0)
+        {
+            if (_runScratch.Length == 0) Array.Resize(ref _runScratch, 4);
+            _runScratch[runs++] = new TextRun(0, desc.Text.Font, desc.Text.Size);
+        }
+        ReadOnlySpan<TextRun> runSpan = _runScratch.AsSpan(0, runs);
+        float wrap = !desc.Text.Wrap ? 0 : node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
+        if (Shaper == null)
+        {
+            layout.KeepText(text);
+            return;
+        }
+        if (!(node.IsNew || layout.NeedsLayout(text, desc.Text, wrap, runSpan))) return;
+        layout.Layout(Shaper, text, desc.Text, wrap, runSpan);
+        node.TextVersion++;
+        MarkDirty(n);
+        node.ArrangeDirty = true;
+    }
+
     private void ClearText(int n)
     {
         ref Node node = ref _nodes[n];
         node.HasText = false;
         MarkDirty(n);
+        if (node.HasSentText && (node.SelB > node.SelA || node.SelMore)) Send(CompositorCommand.Rects(n + 1, 0, _now));
+        node.SelA = node.SelB = 0;
+        node.SelMore = false;
         if (node.HasSentText) Send(CompositorCommand.Text(n + 1, 0, 0, 0, _now));
         node.HasSentText = false;
         node.HasSentTextColor = false;
@@ -614,6 +706,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Rect.X + l.Padding.Left - node.SentRect.X - node.EditScrollX, node.Rect.Y + l.Padding.Top - node.SentRect.Y,
             MathF.Max(0, node.Rect.Width - l.Padding.Horizontal), MathF.Max(0, node.Rect.Height - l.Padding.Vertical));
         if (node.HasSentText && node.SentTextVersion == node.TextVersion && node.SentTextBox == box) return;
+        if (node.IsParagraph)
+        {
+            SyncParagraph(n, layout, box);
+            node.HasSentText = true;
+            node.SentTextVersion = node.TextVersion;
+            node.SentTextBox = box;
+            if (node.SelB > node.SelA || node.SelMore) SendSelectRects(n);
+            return;
+        }
 
         int count = layout.Place(Shaper, box.Z, box.W, ref _placed);
         TextStyle style = layout.Style;
@@ -626,7 +727,114 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.HasSentText = true;
         node.SentTextVersion = node.TextVersion;
         node.SentTextBox = box;
+        if (node.SelB > node.SelA || node.SelMore) SendSelectRects(n);
     }
+
+    /// <summary>
+    /// Sends a paragraph's glyphs to its spans, each with its own font and size, and each span's pieces of each
+    /// line as its box (fill, border, hit area) with its underline and strikethrough. Glyphs that belong to no span
+    /// (an ellipsis) stay on the paragraph's own visual. Spans share the paragraph's bounds, so positions are the same.
+    /// </summary>
+    private void SyncParagraph(int n, TextLayout layout, Vector4 box)
+    {
+        int count = layout.Place(Shaper!, box.Z, box.W, ref _placed, ref _lineEnds);
+        int runs = layout.Runs.Length;
+        if (_runCounts.Length < runs + 1) Array.Resize(ref _runCounts, Math.Max(_runCounts.Length * 2, runs + 1));
+        if (_runOrder.Length < count) Array.Resize(ref _runOrder, Math.Max(_runOrder.Length * 2, count));
+        if (_glyphRun.Length < count) Array.Resize(ref _glyphRun, Math.Max(_glyphRun.Length * 2, count));
+        // Bucket the placed glyphs by run (the last bucket: no run), keeping their order.
+        Array.Clear(_runCounts, 0, runs + 1);
+        for (int i = 0; i < count; i++)
+        {
+            int r = _placed[i].Cluster < 0 ? runs : layout.RunOf(_placed[i].Cluster);
+            _glyphRun[i] = r;
+            _runCounts[r]++;
+        }
+        int sum = 0;
+        for (int r = 0; r <= runs; r++) { int c = _runCounts[r]; _runCounts[r] = sum; sum += c; }
+        for (int i = 0; i < count; i++) _runOrder[_runCounts[_glyphRun[i]]++] = i;
+        // _runCounts[r] is now the end of run r's glyphs in _runOrder.
+
+        float dy = layout.PlaceOffsetY(box.W);
+        ReadOnlySpan<TextLine> lines = layout.Lines;
+        int k = 0;
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling, k++)
+        {
+            ref Node span = ref _nodes[c];
+            if (!span.IsSpan) continue;
+            int from = k == 0 ? 0 : _runCounts[k - 1], to = k < runs ? _runCounts[k] : from;
+            if (k >= runs) from = to;
+            TextRun run = k < runs ? layout.Runs[k] : default;
+            Send(CompositorCommand.Text(c + 1, to - from, run.Font.Value, run.Size, _now));
+            for (int j = from; j < to; j++)
+            {
+                ref LayoutGlyph g = ref _placed[_runOrder[j]];
+                Send(CompositorCommand.Glyph(c + 1, g.Glyph, box.X + g.X, box.Y + g.Y, _now));
+            }
+            SendSpanRects(c, k, run, count, lines, box, dy);
+            span.HasSentText = true;
+        }
+        int own = runs == 0 ? 0 : _runCounts[runs - 1];
+        int ownCount = count - own;
+        Send(CompositorCommand.Text(n + 1, ownCount, layout.Style.Font.Value, layout.Style.Size, _now));
+        for (int j = own; j < count; j++)
+        {
+            ref LayoutGlyph g = ref _placed[_runOrder[j]];
+            Send(CompositorCommand.Glyph(n + 1, g.Glyph, box.X + g.X, box.Y + g.Y, _now));
+        }
+    }
+
+    /// <summary>
+    /// A span's pieces: on each line, each stretch of consecutive glyphs from its run (right-to-left text inside
+    /// left-to-right text can split it) covering the line's height, plus a line under or through each piece.
+    /// </summary>
+    private void SendSpanRects(int c, int run, TextRun style, int count, ReadOnlySpan<TextLine> lines, Vector4 box, float dy)
+    {
+        TextDecoration deco = _nodes[c].Decoration;
+        DecorationMetrics m = deco != TextDecoration.None ? Shaper!.GetDecorationMetrics(style.Font, style.Size) : default;
+        int perPiece = 1 + ((deco & TextDecoration.Underline) != 0 ? 1 : 0) + ((deco & TextDecoration.Strikethrough) != 0 ? 1 : 0);
+        // Count first: the compositor reserves the rectangles up front.
+        int pieces = 0;
+        for (int l = 0, i = 0; l < lines.Length; l++)
+        {
+            int end = _lineEnds![l];
+            bool inPiece = false;
+            for (; i < end; i++)
+            {
+                bool mine = InPiece(i, run, in lines[l]);
+                if (mine && !inPiece) pieces++;
+                inPiece = mine;
+            }
+        }
+        Send(CompositorCommand.Rects(c + 1, pieces * perPiece, _now));
+        if (pieces == 0) return;
+        for (int l = 0, i = 0; l < lines.Length; l++)
+        {
+            int end = _lineEnds![l];
+            ref readonly TextLine line = ref lines[l];
+            float top = box.Y + dy + line.Top, baseline = box.Y + dy + line.Baseline;
+            while (i < end)
+            {
+                if (!InPiece(i, run, in line)) { i++; continue; }
+                float x0 = _placed[i].X, x1 = x0 + _placed[i].Advance;
+                for (i++; i < end && InPiece(i, run, in line); i++)
+                {
+                    x0 = MathF.Min(x0, _placed[i].X);
+                    x1 = MathF.Max(x1, _placed[i].X + _placed[i].Advance);
+                }
+                float x = box.X + x0, w = x1 - x0;
+                Send(CompositorCommand.Rect(c + 1, CommandKind.BoxRect, x, top, w, line.Height, _now));
+                if ((deco & TextDecoration.Underline) != 0)
+                    Send(CompositorCommand.Rect(c + 1, CommandKind.LineRect, x, baseline + m.UnderlineOffset - m.UnderlineThickness * 0.5f, w, m.UnderlineThickness, _now));
+                if ((deco & TextDecoration.Strikethrough) != 0)
+                    Send(CompositorCommand.Rect(c + 1, CommandKind.LineRect, x, baseline + m.StrikeOffset, w, m.StrikeThickness, _now));
+            }
+        }
+    }
+
+    // A placed glyph of this run that isn't the space a line wrapped at (which hangs past the line's end).
+    private bool InPiece(int i, int run, in TextLine line) =>
+        _glyphRun[i] == run && _placed[i].Cluster < line.CharEnd;
 
     /// <summary>Shaped layout of a text element (tests, tooling); null if none.</summary>
     public TextLayout? GetTextLayout(int visualId)
@@ -656,7 +864,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
         {
             Vector2 m = Measure(c);
-            if (_nodes[c].Layout.Absolute) continue;
+            if (_nodes[c].Layout.Absolute || _nodes[c].IsSpan) continue;
             main += row ? m.X : m.Y;
             cross = MathF.Max(cross, row ? m.Y : m.X);
             flow++;
@@ -734,7 +942,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
         {
             ref Node child = ref _nodes[c];
-            if (child.Layout.Absolute) continue;
+            if (child.Layout.Absolute || child.IsSpan) continue;
             float b = row ? child.Measured.X : child.Measured.Y;
             baseTotal += b;
             float g = GrowWeight(ref child.Layout, row);
@@ -766,6 +974,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             ref Node child = ref _nodes[c];
             ref LayoutStyle cl = ref child.Layout;
             if (child.Overlay) continue; // placed against its anchor by ArrangeOverlays
+            if (child.IsSpan)
+            {
+                Arrange(c, rect); // a span shares its paragraph's bounds; its glyphs and pieces came with the paragraph's
+                continue;
+            }
             if (cl.Absolute)
             {
                 float aw = cl.Width.Kind == SizeKind.Fill ? inner.Width : child.Measured.X;
@@ -1024,7 +1237,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.SentGradientAngle = p.GradientAngle;
         }
         ColorF textColor = node.ShowsPlaceholder ? p.TextColor with { A = p.TextColor.A * PlaceholderAlpha } : p.TextColor;
-        if ((node.HasText || node.SentPathId != 0) && (!node.HasSentTextColor || node.SentTextColor != textColor))
+        if ((node.HasText || node.IsSpan || node.SentPathId != 0) && (!node.HasSentTextColor || node.SentTextColor != textColor))
         {
             SendPaint(n, VisualProperty.TextColor, textColor.ToVector4(), animate && node.HasSentTextColor, spec);
             node.SentTextColor = textColor;
@@ -1487,10 +1700,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool EditorPointerDown(int hitVisualId, float x, float y, int clicks, KeyModifiers modifiers, PresentationSnapshot? snapshot, double now)
     {
-        int n = EditorAbove(NodeOf(hitVisualId));
-        if (n < 0) return false;
         _now = now;
         LastCommands = 0;
+        int n = EditorAbove(NodeOf(hitVisualId));
+        if (n < 0) return SelectionPointerDown(hitVisualId, x, y, clicks, modifiers, snapshot);
+        ClearTextSelection();
         TextEditor ed = _editors[n]!;
         SetFocus(n);
         int index = EditorIndexAt(n, x, y, snapshot);
@@ -1509,10 +1723,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>While a press that began in a field is held, extends its selection to the pointer. Returns true while selecting.</summary>
     public bool EditorPointerMove(float x, float y, PresentationSnapshot? snapshot, double now)
     {
-        int n = _selecting;
-        if (n < 0) return false;
-        if (!_nodes[n].Alive || _editors[n] == null) { _selecting = -1; return false; }
         _now = now;
+        int n = _selecting;
+        if (n < 0)
+        {
+            if (!_selDragging) return false;
+            LastCommands = 0;
+            return SelectionPointerMove(x, y, snapshot);
+        }
+        if (!_nodes[n].Alive || _editors[n] == null) { _selecting = -1; return false; }
         LastCommands = 0;
         _editors[n]!.MoveTo(EditorIndexAt(n, x, y, snapshot), extend: true);
         SyncEditor(n);
@@ -1522,7 +1741,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Ends a selection drag. Returns true if one was in progress.</summary>
     public bool EditorPointerUp()
     {
-        if (_selecting < 0) return false;
+        if (_selecting < 0) return SelectionPointerUp();
         _selecting = -1;
         return true;
     }
@@ -1535,9 +1754,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public EditResult EditorKey(in PlatformEvent ev, ITextInputHost? host, double now)
     {
-        TextEditor? ed = FocusedEditor;
-        if (ed == null) return EditResult.None;
         _now = now;
+        TextEditor? ed = FocusedEditor;
+        if (ed == null)
+        {
+            if (ev.Kind != PlatformEventKind.KeyDown) return EditResult.None;
+            LastCommands = 0;
+            return SelectionKey(in ev, host);
+        }
         LastCommands = 0;
         int n = _focused;
         bool shift = (ev.Modifiers & KeyModifiers.Shift) != 0;

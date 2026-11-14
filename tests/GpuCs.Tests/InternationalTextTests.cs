@@ -419,7 +419,7 @@ public class InternationalTextTests
             hasStart |= placed[i].Cluster == 0 && placed[i].Glyph != 0;
         }
         await Assert.That(hasStart).IsTrue();                          // the first letter survives
-        await Assert.That(placed[minX].Cluster).IsEqualTo(0);           // the ellipsis (cluster 0, leftmost)
+        await Assert.That(placed[minX].Cluster).IsEqualTo(-1);          // the ellipsis (no character of its own, leftmost)
         await Assert.That(placed[maxX].X + placed[maxX].Advance).IsLessThanOrEqualTo(width + 0.5f);
     }
 

@@ -114,13 +114,8 @@ public sealed class TextEditor
     /// <summary>Selects the word (or run of spaces/punctuation) around <paramref name="index"/>.</summary>
     public void SelectWord(int index)
     {
-        index = Math.Clamp(index, 0, _length);
         if (_length == 0) return;
-        int at = index == _length ? index - 1 : index;
-        int kind = Kind(_text[at]);
-        int start = at, end = at + 1;
-        while (start > 0 && Kind(_text[start - 1]) == kind && _text[start - 1] != '\n') start--;
-        while (end < _length && Kind(_text[end]) == kind && _text[end] != '\n') end++;
+        (int start, int end) = WordAt(_text.AsSpan(0, _length), index);
         Select(start, end);
     }
 
@@ -151,27 +146,75 @@ public sealed class TextEditor
     // No allocation: StringInfo's span overload walks the text in place.
     private const int GraphemeWindow = 512;
 
-    private int NextStop(int i) =>
-        i >= _length ? _length : i + Math.Max(1, StringInfo.GetNextTextElementLength(_text.AsSpan(i, _length - i)));
+    private int NextStop(int i) => NextStop(_text.AsSpan(0, _length), i);
 
-    private int PreviousStop(int i)
+    private int PreviousStop(int i) => PreviousStop(_text.AsSpan(0, _length), i);
+
+    /// <summary>The grapheme cluster boundary after <paramref name="i"/> in <paramref name="text"/>.</summary>
+    public static int NextStop(ReadOnlySpan<char> text, int i) =>
+        i >= text.Length ? text.Length : i + Math.Max(1, StringInfo.GetNextTextElementLength(text[i..]));
+
+    /// <summary>The grapheme cluster boundary before <paramref name="i"/> in <paramref name="text"/>.</summary>
+    public static int PreviousStop(ReadOnlySpan<char> text, int i)
     {
         if (i <= 0) return 0;
-        if (i > _length) i = _length;
+        if (i > text.Length) i = text.Length;
         // Boundaries are found scanning forward from a known one: the start of the line (or of a window
         // before i, so a huge paragraph doesn't cost O(n) per key; a cluster longer than the window
         // is then stepped through in pieces).
         int from = Math.Max(0, i - GraphemeWindow);
-        int newline = _text.AsSpan(from, i - 1 - from).LastIndexOf('\n');
+        int newline = text[from..(i - 1)].LastIndexOf('\n');
         if (newline >= 0) from += newline + 1;
-        else if (from > 0 && char.IsLowSurrogate(_text[from])) from++;
+        else if (from > 0 && char.IsLowSurrogate(text[from])) from++;
         int stop = from;
         while (true)
         {
-            int next = stop + Math.Max(1, StringInfo.GetNextTextElementLength(_text.AsSpan(stop, _length - stop)));
+            int next = stop + Math.Max(1, StringInfo.GetNextTextElementLength(text[stop..]));
             if (next >= i) return stop;
             stop = next;
         }
+    }
+
+    /// <summary>The grapheme cluster boundary nearest at or before <paramref name="i"/> (i itself if it is one).</summary>
+    public static int SnapStop(ReadOnlySpan<char> text, int i)
+    {
+        if (i <= 0) return 0;
+        if (i >= text.Length) return text.Length;
+        int before = PreviousStop(text, i);
+        return NextStop(text, before) == i ? i : before;
+    }
+
+    /// <summary>The word (or run of spaces/punctuation) around <paramref name="index"/>, within its line.</summary>
+    public static (int Start, int End) WordAt(ReadOnlySpan<char> text, int index)
+    {
+        if (text.IsEmpty) return (0, 0);
+        index = Math.Clamp(index, 0, text.Length);
+        int at = index == text.Length ? index - 1 : index;
+        int kind = Kind(text[at]);
+        int start = at, end = at + 1;
+        while (start > 0 && Kind(text[start - 1]) == kind && text[start - 1] != '\n') start--;
+        while (end < text.Length && Kind(text[end]) == kind && text[end] != '\n') end++;
+        return (start, end);
+    }
+
+    /// <summary>Start of the word before <paramref name="i"/> (skipping spaces first), like Ctrl+Left.</summary>
+    public static int WordStart(ReadOnlySpan<char> text, int i)
+    {
+        while (i > 0 && Kind(text[i - 1]) == 0) i--;
+        if (i == 0) return 0;
+        int kind = Kind(text[i - 1]);
+        while (i > 0 && Kind(text[i - 1]) == kind) i--;
+        return i;
+    }
+
+    /// <summary>End of the word after <paramref name="i"/> (skipping spaces first), like Ctrl+Right.</summary>
+    public static int WordEnd(ReadOnlySpan<char> text, int i)
+    {
+        while (i < text.Length && Kind(text[i]) == 0) i++;
+        if (i == text.Length) return text.Length;
+        int kind = Kind(text[i]);
+        while (i < text.Length && Kind(text[i]) == kind) i++;
+        return i;
     }
 
     // Backspace removes the previous cluster, except that a trailing combining mark goes on its own
@@ -192,24 +235,10 @@ public sealed class TextEditor
     private static int Kind(char c) => char.IsWhiteSpace(c) ? 0 : char.IsLetterOrDigit(c) || c == '_' || char.IsSurrogate(c) ? 1 : 2;
 
     /// <summary>Start of the word before <paramref name="i"/> (skipping spaces first), like Ctrl+Left.</summary>
-    public int WordStart(int i)
-    {
-        while (i > 0 && Kind(_text[i - 1]) == 0) i--;
-        if (i == 0) return 0;
-        int kind = Kind(_text[i - 1]);
-        while (i > 0 && Kind(_text[i - 1]) == kind) i--;
-        return i;
-    }
+    public int WordStart(int i) => WordStart(_text.AsSpan(0, _length), i);
 
     /// <summary>End of the word after <paramref name="i"/> (skipping spaces first), like Ctrl+Right.</summary>
-    public int WordEnd(int i)
-    {
-        while (i < _length && Kind(_text[i]) == 0) i++;
-        if (i == _length) return _length;
-        int kind = Kind(_text[i]);
-        while (i < _length && Kind(_text[i]) == kind) i++;
-        return i;
-    }
+    public int WordEnd(int i) => WordEnd(_text.AsSpan(0, _length), i);
 
     // Editing ----------------------------------------------------------------------------------
 

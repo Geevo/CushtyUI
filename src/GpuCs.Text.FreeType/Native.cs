@@ -130,6 +130,11 @@ internal static unsafe partial class HB
     [LibraryImport(Lib)] public static partial void hb_font_destroy(nint font);
     [LibraryImport(Lib)] public static partial void hb_font_set_scale(nint font, int xScale, int yScale);
     [LibraryImport(Lib)] public static partial int hb_font_get_h_extents(nint font, hb_font_extents_t* extents);
+    [LibraryImport(Lib)] public static partial int hb_ot_metrics_get_position(nint font, uint tag, int* position);
+    public const uint MetricsUnderlineSize = 'u' << 24 | 'n' << 16 | 'd' << 8 | 's';
+    public const uint MetricsUnderlineOffset = 'u' << 24 | 'n' << 16 | 'd' << 8 | 'o';
+    public const uint MetricsStrikeoutSize = 's' << 24 | 't' << 16 | 'r' << 8 | 's';
+    public const uint MetricsStrikeoutOffset = 's' << 24 | 't' << 16 | 'r' << 8 | 'o';
     [LibraryImport(Lib)] public static partial nint hb_buffer_create();
     [LibraryImport(Lib)] public static partial void hb_buffer_destroy(nint buffer);
     [LibraryImport(Lib)] public static partial void hb_buffer_clear_contents(nint buffer);

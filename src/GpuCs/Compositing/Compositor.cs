@@ -132,6 +132,8 @@ public sealed class Compositor
         public bool PassThrough;    // an opacity group: visuals placed under it inherit its opacity but are not clipped to it
         public int RetireGroup;     // != 0: closed popup fading out under a ghost id; the group root's ghost id
         public int GlyphStart, GlyphCount, GlyphFill;
+        public int RectStart, RectCount, RectFill;  // text rectangles in _rects (spans, underlines, selection)
+        public int BoxRects;            // how many of them are BoxRect: then the box is drawn and hit in those
         public int Font;
         public float FontSize;
         public int Extra;               // shadow/gradient slot in _extras + 1, 0 = none
@@ -188,6 +190,14 @@ public sealed class Compositor
     private double _frameTime = double.NaN;
     private GlyphRef[] _glyphs = new GlyphRef[1024], _glyphsSpare = new GlyphRef[1024];
     private int _glyphTop, _glyphLive;
+
+    private struct TextRect
+    {
+        public Vector4 Rect;
+        public CommandKind Kind;
+    }
+    private TextRect[] _rects = new TextRect[64], _rectsSpare = new TextRect[64];
+    private int _rectTop, _rectLive, _boxRectLive;
     private readonly GlyphCache? _glyphCache;
     private readonly ImageCache _imageCache;
 
@@ -351,6 +361,22 @@ public sealed class Compositor
                         _glyphs[tv.GlyphStart + tv.GlyphFill++] = new GlyphRef { Glyph = (uint)cmd.Value.X, X = cmd.Value.Y, Y = cmd.Value.Z };
                 }
                 break;
+            case CommandKind.SetRects:
+                if (_indexById.TryGetValue(cmd.VisualId, out int rbi)) BeginRects(ref _visuals[rbi], (int)cmd.Value.X);
+                break;
+            case CommandKind.BoxRect:
+            case CommandKind.LineRect:
+            case CommandKind.SelectRect:
+                if (_indexById.TryGetValue(cmd.VisualId, out int rr))
+                {
+                    ref Visual rv = ref _visuals[rr];
+                    if (rv.RectFill < rv.RectCount)
+                    {
+                        _rects[rv.RectStart + rv.RectFill++] = new TextRect { Rect = cmd.Value, Kind = cmd.Kind };
+                        if (cmd.Kind == CommandKind.BoxRect) { rv.BoxRects++; _boxRectLive++; }
+                    }
+                }
+                break;
             case CommandKind.SetScrollExtent:
                 if (_indexById.TryGetValue(cmd.VisualId, out int ei))
                 {
@@ -422,6 +448,8 @@ public sealed class Compositor
         if (_decoVisual == id) _decoCount = 0;
         ref Visual v = ref _visuals[index];
         _glyphLive -= v.GlyphCount;
+        _rectLive -= v.RectCount;
+        _boxRectLive -= v.BoxRects;
         FreeExtra(ref v);
         // Leave a hole and close the holes once, before anything next walks the visuals: a list window
         // shift removes hundreds of rows in one batch, and shifting the array down for each of them
@@ -529,6 +557,8 @@ public sealed class Compositor
                 {
                     _indexById.Remove(x.Id);
                     _glyphLive -= x.GlyphCount;
+                    _rectLive -= x.RectCount;
+                    _boxRectLive -= x.BoxRects;
                     FreeExtra(ref x);
                     RetiringVisualCount--;
                     continue;
@@ -726,6 +756,47 @@ public sealed class Compositor
         v.GlyphCount = count;
         _glyphTop += count;
         _glyphLive += count;
+    }
+
+    private void BeginRects(ref Visual v, int count)
+    {
+        _rectLive -= v.RectCount;
+        _boxRectLive -= v.BoxRects;
+        v.RectCount = v.RectFill = v.BoxRects = 0;
+        if (count <= 0) return;
+        if (_rectTop + count > _rects.Length) CompactRects(count);
+        v.RectStart = _rectTop;
+        v.RectCount = count;
+        _rectTop += count;
+        _rectLive += count;
+    }
+
+    private void CompactRects(int needed)
+    {
+        Compact();
+        if (_rectLive + needed > _rects.Length / 2)
+        {
+            int size = _rects.Length;
+            while (_rectLive + needed > size / 2) size *= 2;
+            _rectsSpare = new TextRect[size];
+            CapacityGrowths++;
+        }
+        int top = 0;
+        for (int i = 0; i < _count; i++)
+        {
+            ref Visual v = ref _visuals[i];
+            if (v.RectCount == 0) continue;
+            Array.Copy(_rects, v.RectStart, _rectsSpare, top, v.RectCount);
+            v.RectStart = top;
+            top += v.RectCount;
+        }
+        (_rects, _rectsSpare) = (_rectsSpare, _rects);
+        if (_rectsSpare.Length != _rects.Length)
+        {
+            _rectsSpare = new TextRect[_rects.Length];
+            CapacityGrowths++;
+        }
+        _rectTop = top;
     }
 
     /// <summary>Copies live runs into the spare buffer (no allocation unless the live set itself outgrew it).</summary>
@@ -1036,6 +1107,15 @@ public sealed class Compositor
             float w = MathF.Max(0, f.Rect.Width), h = MathF.Max(0, f.Rect.Height);
 
             ref Extra extra = ref v.Extra != 0 ? ref _extras[v.Extra - 1] : ref _noExtra;
+            if (v.BoxRects > 0)
+            {
+                // A span: its fill and border are drawn in its pieces of each line, not over the paragraph.
+                EmitRects(scene, ref v, ref f, opacity, CommandKind.BoxRect, time);
+                if (v.RectFill > v.BoxRects) EmitRects(scene, ref v, ref f, opacity, CommandKind.SelectRect, time);
+                if (v.GlyphFill > 0 && _glyphCache != null) glyphs += EmitGlyphs(scene, ref v, ref f, opacity, scale, time);
+                if (v.RectFill > v.BoxRects) EmitRects(scene, ref v, ref f, opacity, CommandKind.LineRect, time);
+                continue;
+            }
             if (v.Extra != 0) EmitShadow(scene, ref extra, ref t, ref f, w, h, opacity, time);
 
             // Invisible containers (no fill, no border) exist for layout and hit testing only.
@@ -1076,8 +1156,10 @@ public sealed class Compositor
 
             bool decorated = v.Id == _decoVisual && _decoCount > 0;
             if (decorated) EmitDecorations(scene, ref f, opacity, underlines: false, time);
+            if (v.RectFill > 0) EmitRects(scene, ref v, ref f, opacity, CommandKind.SelectRect, time);
             if (v.GlyphFill > 0 && _glyphCache != null)
                 glyphs += EmitGlyphs(scene, ref v, ref f, opacity, scale, time);
+            if (v.RectFill > 0) EmitRects(scene, ref v, ref f, opacity, CommandKind.LineRect, time);
             if (decorated) EmitDecorations(scene, ref f, opacity, underlines: true, time);
             if (v.Id == _caretVisual) EmitCaret(scene, ref f, opacity, scale, time);
         }
@@ -1327,6 +1409,52 @@ public sealed class Compositor
         return Clamp01(new Vector4((float)t[first].Value(time) * inv, (float)t[first + 1].Value(time) * inv, (float)t[first + 2].Value(time) * inv, a));
     }
 
+    /// <summary>
+    /// The visual's text rectangles of one kind: span boxes in its fill and border, selection in
+    /// <see cref="SelectionColor"/>, lines in its text colour. Clipped like its glyphs.
+    /// </summary>
+    private void EmitRects(global::GpuCs.Scene.Scene scene, ref Visual v, ref Frame f, float opacity, CommandKind kind, double time)
+    {
+        ref Channels t = ref v.Tracks;
+        Vector4 color, border = default;
+        float borderWidth = 0, radius = 0;
+        if (kind == CommandKind.BoxRect)
+        {
+            color = t[A].Value(time) > 0 ? Straight(ref t, R, time) : default;
+            borderWidth = t[BA].Value(time) > 0 ? MathF.Max(0, (float)t[BorderW].Value(time)) : 0;
+            if (borderWidth > 0) border = Straight(ref t, BR, time);
+            if (color.W <= 0 && borderWidth <= 0) return;
+            radius = MathF.Max(0, (float)t[Radius].Value(time));
+        }
+        else color = kind == CommandKind.SelectRect ? SelectionColor.ToVector4() : Straight(ref t, TR, time);
+        if (kind != CommandKind.BoxRect && color.W <= 0) return;
+        Vector4 clip = ToVector(v.ClipText ? f.ChildClip : f.Clip);
+        float scale = Scale;
+        ReadOnlySpan<TextRect> rects = _rects.AsSpan(v.RectStart, v.RectFill);
+        foreach (ref readonly TextRect r in rects)
+        {
+            if (r.Kind != kind) continue;
+            ref QuadPrimitive q = ref scene.AddQuad();
+            float x = f.Rect.X + r.Rect.X, y = f.Rect.Y + r.Rect.Y, w = r.Rect.Z, h = r.Rect.W;
+            if (kind == CommandKind.LineRect)
+            {
+                // Whole device pixels, at least one thick, so a thin underline stays crisp and even.
+                float y0 = PixelSnap.Round(y * scale), th = MathF.Max(1, MathF.Round(h * scale));
+                y = y0 / scale;
+                h = th / scale;
+            }
+            q.Bounds = new Vector4(x, y, w, h);
+            q.CornerRadii = new Vector4(Math.Clamp(radius, 0, MathF.Min(w, h) * 0.5f));
+            q.Background = color;
+            q.BorderColor = border;
+            q.BorderWidth = borderWidth;
+            q.GlyphScale = 0;
+            q.Opacity = opacity;
+            q.Clip = clip;
+            q.Kind = QuadPrimitive.KindRect;
+        }
+    }
+
     private void EmitDecorations(global::GpuCs.Scene.Scene scene, ref Frame f, float opacity, bool underlines, double time)
     {
         int vi = _indexById[_decoVisual];
@@ -1408,13 +1536,32 @@ public sealed class Compositor
     /// <summary>Visual whose decorations are shown, and how many (tests).</summary>
     public int DecorationCount(int visualId) => _decoVisual == visualId ? _decoCount : 0;
 
+    /// <summary>The visual's text rectangles of one kind (BoxRect, LineRect, SelectRect), relative to it; returns how many (tests).</summary>
+    public int GetTextRects(int visualId, CommandKind kind, Span<Vector4> output)
+    {
+        if (!_indexById.TryGetValue(visualId, out int i)) return 0;
+        ref Visual v = ref _visuals[i];
+        int n = 0;
+        for (int r = v.RectStart; r < v.RectStart + v.RectFill; r++)
+            if (_rects[r].Kind == kind)
+            {
+                if (n < output.Length) output[n] = _rects[r].Rect;
+                n++;
+            }
+        return n;
+    }
+
+    /// <summary>The visual's glyph count, font and size (tests).</summary>
+    public (int Count, int Font, float Size) GetTextRun(int visualId) =>
+        _indexById.TryGetValue(visualId, out int i) ? (_visuals[i].GlyphFill, _visuals[i].Font, _visuals[i].FontSize) : default;
+
     private static Vector4 ToVector(RectF r) => new(r.X, r.Y, r.Width, r.Height);
 
     /// <summary>Writes presented bounds and clips (for hit testing on the app side) at <paramref name="time"/>.</summary>
     public void WriteSnapshot(PresentationSnapshot snapshot, double time)
     {
         ComputeFrame(time);
-        Span<PresentationSnapshot.Entry> entries = snapshot.BeginWrite(_count);
+        Span<PresentationSnapshot.Entry> entries = snapshot.BeginWrite(_count + _boxRectLive);
         int n = 0;
         for (int i = 0; i < _count; i++)
         {
@@ -1425,6 +1572,15 @@ public sealed class Compositor
             if (!f.Visible || v.RetireGroup != 0) continue; // a closing popup can't be hit
             // Hit testing follows where opacity is heading: an opening popup is clickable from its first frame,
             // and anything under a group fading to 0 stops taking clicks at once.
+            if (v.BoxRects > 0)
+            {
+                // A span is hit only in its pieces of each line.
+                ReadOnlySpan<TextRect> rects = _rects.AsSpan(v.RectStart, v.RectFill);
+                foreach (ref readonly TextRect r in rects)
+                    if (r.Kind == CommandKind.BoxRect)
+                        entries[n++] = new PresentationSnapshot.Entry(v.Id, new RectF(f.Rect.X + r.Rect.X, f.Rect.Y + r.Rect.Y, r.Rect.Z, r.Rect.W), f.HitAlpha, f.Clip);
+                continue;
+            }
             entries[n++] = new PresentationSnapshot.Entry(v.Id, f.Rect, f.HitAlpha, f.Clip);
         }
         snapshot.EndWrite(n);

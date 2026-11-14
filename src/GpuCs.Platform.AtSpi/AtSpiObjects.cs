@@ -11,10 +11,11 @@ public sealed unsafe partial class AtSpiBridge
     private const string Accessible = "org.a11y.atspi.Accessible", Application = "org.a11y.atspi.Application",
         Component = "org.a11y.atspi.Component", ActionIface = "org.a11y.atspi.Action", ValueIface = "org.a11y.atspi.Value",
         TextIface = "org.a11y.atspi.Text", EditableText = "org.a11y.atspi.EditableText",
+        Hypertext = "org.a11y.atspi.Hypertext", Hyperlink = "org.a11y.atspi.Hyperlink",
         Properties = "org.freedesktop.DBus.Properties", EventObject = "org.a11y.atspi.Event.Object";
 
     [Flags]
-    private enum Ifaces : byte { Accessible = 1, Application = 2, Component = 4, Action = 8, Value = 16, Text = 32, EditableText = 64 }
+    private enum Ifaces : ushort { Accessible = 1, Application = 2, Component = 4, Action = 8, Value = 16, Text = 32, EditableText = 64, Hypertext = 128, Hyperlink = 256 }
 
     /// <summary>The semantic tree read once, with lookups by visual id and children per element.</summary>
     private sealed class View
@@ -189,8 +190,9 @@ public sealed unsafe partial class AtSpiBridge
             return reply;
         }
         View v = CurrentView();
-        int i = Resolve(v, path);
-        Ifaces has = InterfacesOf(v, i);
+        bool hyperlink = path.StartsWith(HyperlinkPrefix, StringComparison.Ordinal);
+        int i = hyperlink ? ResolveHyperlink(v, path) : Resolve(v, path);
+        Ifaces has = hyperlink ? Ifaces.Hyperlink : InterfacesOf(v, i);
         if (iface == Properties)
         {
             string target = member is "Get" or "GetAll" or "Set" ? _r.String() : "";
@@ -217,6 +219,8 @@ public sealed unsafe partial class AtSpiBridge
             ActionIface => HandleAction(msg, v, i, member),
             TextIface => HandleText(msg, v, i, member),
             EditableText => HandleEditable(msg, v, i, member),
+            Hypertext => HandleHypertext(msg, v, i, member),
+            Hyperlink => HandleHyperlink(msg, v, i, member),
             _ => 0,
         };
     }
@@ -236,6 +240,14 @@ public sealed unsafe partial class AtSpiBridge
         throw new DBusErrorException("org.freedesktop.DBus.Error.UnknownObject", $"{path} is gone");
     }
 
+    private static int ResolveHyperlink(View v, string path)
+    {
+        if (int.TryParse(path.AsSpan(HyperlinkPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int id)
+            && v.Index.TryGetValue(id, out int i) && v.Nodes[i].Role == Role.Link)
+            return i;
+        throw new DBusErrorException("org.freedesktop.DBus.Error.UnknownObject", $"{path} is gone");
+    }
+
     private static bool Has(Ifaces has, string iface) => iface switch
     {
         Accessible => (has & Ifaces.Accessible) != 0,
@@ -245,6 +257,8 @@ public sealed unsafe partial class AtSpiBridge
         ValueIface => (has & Ifaces.Value) != 0,
         TextIface => (has & Ifaces.Text) != 0,
         EditableText => (has & Ifaces.EditableText) != 0,
+        Hypertext => (has & Ifaces.Hypertext) != 0,
+        Hyperlink => (has & Ifaces.Hyperlink) != 0,
         _ => false,
     };
 
@@ -257,7 +271,7 @@ public sealed unsafe partial class AtSpiBridge
         {
             case Role.Slider: has |= Ifaces.Value; break;
             case Role.TextField: has |= Ifaces.Text | Ifaces.EditableText; break;
-            case Role.Text: has |= Ifaces.Text; break;
+            case Role.Text: has |= Ifaces.Text; if (LinkCount(v, i) > 0) has |= Ifaces.Hypertext; break;
         }
         if (ActionName(v, i) != null) has |= Ifaces.Action;
         return has;
@@ -311,6 +325,7 @@ public sealed unsafe partial class AtSpiBridge
             Role.MenuItem => (35, "menu item"),
             Role.Tooltip => (64, "tool tip"),
             Role.Image => (27, "image"),
+            Role.Link => (88, "link"),
             Role.Group => (39, "panel"),
             _ => (67, "unknown"),
         };
@@ -330,6 +345,7 @@ public sealed unsafe partial class AtSpiBridge
         if (n.Is(SemanticState.Focusable)) s |= Bit(Focusable);
         if (n.Is(SemanticState.Focused)) s |= Bit(Focused);
         if (n.Is(SemanticState.Pressed)) s |= Bit(Pressed);
+        if (n.Is(SemanticState.SelectableText)) s |= Bit(SelectableText);
         switch (n.Role)
         {
             case Role.Window:
@@ -360,6 +376,7 @@ public sealed unsafe partial class AtSpiBridge
         {
             Role.Checkbox or Role.Switch => "toggle",
             Role.Button or Role.MenuItem => "click",
+            Role.Link => "jump",
             _ => null,
         };
     }
@@ -437,7 +454,7 @@ public sealed unsafe partial class AtSpiBridge
                 Ifaces has = InterfacesOf(v, i);
                 nint reply = NewReply(msg);
                 _w.Open(DBus.TypeArray, "s");
-                foreach (string name in (ReadOnlySpan<string>)[Accessible, Application, Component, ActionIface, ValueIface, TextIface, EditableText])
+                foreach (string name in (ReadOnlySpan<string>)[Accessible, Application, Component, ActionIface, ValueIface, TextIface, EditableText, Hypertext, Hyperlink])
                     if (Has(has, name)) _w.String(name);
                 _w.Close();
                 return reply;
@@ -511,6 +528,8 @@ public sealed unsafe partial class AtSpiBridge
         [ActionIface] = ["NActions"],
         [Component] = [],
         [EditableText] = [],
+        [Hypertext] = [],
+        [Hyperlink] = ["NAnchors", "StartIndex", "EndIndex"],
     };
 
     private nint PropertyGet(nint msg, View v, int i, string iface, string name)
@@ -570,6 +589,9 @@ public sealed unsafe partial class AtSpiBridge
             case (TextIface, "CharacterCount"): _w.VariantInt32(CodePoints(TextOf(n!), int.MaxValue)); return true;
             case (TextIface, "CaretOffset"): _w.VariantInt32(n!.Caret < 0 ? 0 : CodePoints(TextOf(n), n.Caret)); return true;
             case (ActionIface, "NActions"): _w.VariantInt32(ActionName(v, i) != null ? 1 : 0); return true;
+            case (Hyperlink, "NAnchors"): _w.Open(DBus.TypeVariant, "n"); _w.Int16(1); _w.Close(); return true;
+            case (Hyperlink, "StartIndex"): _w.VariantInt32(LinkRange(v, i).Start); return true;
+            case (Hyperlink, "EndIndex"): _w.VariantInt32(LinkRange(v, i).End); return true;
             default: return false;
         }
     }
@@ -725,6 +747,81 @@ public sealed unsafe partial class AtSpiBridge
                 _view = null;
                 return BoolReply(msg, ok);
             }
+            default: return 0;
+        }
+    }
+
+    // Hypertext and hyperlinks -------------------------------------------------------------------------
+    // A paragraph's links are its children; each is its own hyperlink (anchor 0 is the link object itself).
+
+    private static int LinkCount(View v, int i)
+    {
+        int count = 0;
+        for (int k = 0, n = v.ChildCount(i); k < n; k++)
+            if (v.Nodes[v.Child(i, k)].Role == Role.Link) count++;
+        return count;
+    }
+
+    private static int LinkAt(View v, int i, int index)
+    {
+        for (int k = 0, n = v.ChildCount(i), seen = 0; k < n; k++)
+        {
+            int c = v.Child(i, k);
+            if (v.Nodes[c].Role != Role.Link) continue;
+            if (seen++ == index) return c;
+        }
+        return -2;
+    }
+
+    /// <summary>A link's characters in its paragraph's text, in code points.</summary>
+    private static (int Start, int End) LinkRange(View v, int i)
+    {
+        SemanticNode n = v.Nodes[i];
+        if (n.Parent < 0 || n.LinkStart < 0) return (0, 0);
+        string s = TextOf(v.Nodes[n.Parent]);
+        return (CodePoints(s, n.LinkStart), CodePoints(s, n.LinkEnd));
+    }
+
+    private nint HandleHypertext(nint msg, View v, int i, string member)
+    {
+        switch (member)
+        {
+            case "GetNLinks": return IntReply(msg, LinkCount(v, i));
+            case "GetLink":
+            {
+                int link = LinkAt(v, i, _r.Int32());
+                nint reply = NewReply(msg);
+                if (link < 0) WriteRef(v, -2);
+                else _w.Reference(_bus, HyperlinkPrefix + v.Nodes[link].VisualId.ToString(CultureInfo.InvariantCulture));
+                return reply;
+            }
+            case "GetLinkIndex":
+            {
+                int at = _r.Int32();
+                for (int k = 0, count = LinkCount(v, i); k < count; k++)
+                {
+                    (int start, int end) = LinkRange(v, LinkAt(v, i, k));
+                    if (at >= start && at < end) return IntReply(msg, k);
+                }
+                return IntReply(msg, -1);
+            }
+            default: return 0;
+        }
+    }
+
+    private nint HandleHyperlink(nint msg, View v, int i, string member)
+    {
+        switch (member)
+        {
+            case "GetObject":
+            {
+                int anchor = _r.Int32();
+                nint reply = NewReply(msg);
+                WriteRef(v, anchor == 0 ? i : -2);
+                return reply;
+            }
+            case "GetURI": _r.Int32(); return StringReply(msg, "");
+            case "IsValid": return BoolReply(msg, true);
             default: return 0;
         }
     }
@@ -1083,6 +1180,8 @@ public sealed unsafe partial class AtSpiBridge
                 if (o.Anchor != n.Anchor || (o.Caret != n.Caret && n.Caret != n.Anchor))
                     Emit(path, EventObject, "TextSelectionChanged", "", 0, 0, 'i', null);
             }
+            else if (n.Role == Role.Text && (o.Anchor != n.Anchor || o.Caret != n.Caret))
+                Emit(path, EventObject, "TextSelectionChanged", "", 0, 0, 'i', null);
         }
     }
 

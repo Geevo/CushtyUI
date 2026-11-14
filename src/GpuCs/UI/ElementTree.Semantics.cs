@@ -60,13 +60,14 @@ public sealed partial class ElementTree<TMsg>
     public string DumpSemantics() => Semantics.Dump(GetSemantics());
 
     private static bool IsLeaf(Role role) => role is Role.Text or Role.Button or Role.MenuItem or Role.Checkbox
-        or Role.Switch or Role.Slider or Role.TextField or Role.Tooltip or Role.Image;
+        or Role.Switch or Role.Slider or Role.TextField or Role.Tooltip or Role.Image or Role.Link;
 
     private Role EffectiveRole(int n, bool inMenu)
     {
         ref Node node = ref _nodes[n];
         if (node.Role != Role.None) return node.Role;
         if (n == 0) return Role.Window;
+        if (node.IsSpan) return node.HasClick ? Role.Link : Role.Decoration; // plain runs are part of the paragraph's text
         if (node.Overlay) return HasClickableDescendant(n) ? Role.Menu : Role.Popup;
         if (_editors[n] != null) return Role.TextField;
         if (_sliders[n] != null) return Role.Slider;
@@ -100,7 +101,10 @@ public sealed partial class ElementTree<TMsg>
         bool childMenu = role == Role.Menu || (inMenu && role != Role.Popup);
         if (IsLeaf(role))
         {
-            // A leaf's descendants make up its name; only popups opened from it appear under it.
+            // A leaf's descendants make up its name; only popups opened from it, and a paragraph's links, appear under it.
+            if (_nodes[n].IsParagraph)
+                for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+                    if (_nodes[c].IsSpan && _nodes[c].HasClick) Describe(c, self, depth, inMenu: false, list, name);
             DescribePopupsUnder(n, self, depth, list, name);
             return;
         }
@@ -130,6 +134,7 @@ public sealed partial class ElementTree<TMsg>
         if (node.Disabled) state |= SemanticState.Disabled;
         if (node.HasContextMenu) state |= SemanticState.ContextMenu;
         if (node.Draggable) state |= SemanticState.Draggable;
+        if (node.HasText && _editors[n] == null && SelectableRoot(n) >= 0) state |= SemanticState.SelectableText;
         if (node.HasDrop || node.HasFileDrop) state |= SemanticState.DropTarget;
         if (_images[n] is { } image)
         {
@@ -153,6 +158,14 @@ public sealed partial class ElementTree<TMsg>
             caret = editor.Caret;
             anchor = editor.Anchor;
         }
+        else if (node.SelB > node.SelA && _texts[n] is { } selected)
+        {
+            // Selected text, in the trimmed text the name gives; the caret is where the selection's focus is.
+            ReadOnlySpan<char> text = selected.Text;
+            int a = TrimmedOffset(text, node.SelA), b = TrimmedOffset(text, node.SelB);
+            bool focusFirst = n == _selFocusNode && _selFocus <= node.SelA && !(n == _selAnchorNode && _selAnchor < _selFocus);
+            (anchor, caret) = focusFirst ? (b, a) : (a, b);
+        }
 
         // Names, strongest first: Label(), LabelledBy(), a text field's placeholder, a menu's opener, the
         // element's own text, and for a control with no text, its tooltip.
@@ -165,6 +178,7 @@ public sealed partial class ElementTree<TMsg>
         else if (_labels[n] is { } fallback) label = fallback;
         else if (role == Role.Menu && parent >= 0) label = list[parent].Name; // a menu is named by what opened it
         else if (_editors[n] != null || !IsLeaf(role)) label = ""; // containers are named only by Label()
+        else if (node.IsSpan) label = SpanText(n).Trim().ToString();
         else
         {
             name.Clear();
@@ -200,7 +214,33 @@ public sealed partial class ElementTree<TMsg>
             LabelledBy = labelledBy >= 0 ? labelledBy + 1 : 0,
             DescribedBy = describedBy >= 0 ? describedBy + 1 : 0,
             Shortcut = node.HasClick ? node.Shortcut : default,
+            LinkStart = node.IsSpan ? LinkOffset(n, node.SpanStart) : -1,
+            LinkEnd = node.IsSpan ? LinkOffset(n, node.SpanEnd) : -1,
         };
+    }
+
+    /// <summary>A span's characters, from its paragraph's text.</summary>
+    private ReadOnlySpan<char> SpanText(int n)
+    {
+        ref Node node = ref _nodes[n];
+        int p = node.Parent;
+        if (p < 0 || _texts[p] is not { } layout) return default;
+        ReadOnlySpan<char> text = layout.Text;
+        int start = Math.Clamp(node.SpanStart, 0, text.Length), end = Math.Clamp(node.SpanEnd, start, text.Length);
+        return text[start..end];
+    }
+
+    // An offset in the span's paragraph as its name gives the text (with the leading whitespace AppendText trims).
+    private int LinkOffset(int n, int offset)
+    {
+        int p = _nodes[n].Parent;
+        return p < 0 || _texts[p] is not { } layout ? offset : TrimmedOffset(layout.Text, offset);
+    }
+
+    private static int TrimmedOffset(ReadOnlySpan<char> text, int offset)
+    {
+        int lead = text.Length - text.TrimStart().Length;
+        return Math.Clamp(offset - lead, 0, text.Trim().Length);
     }
 
     /// <summary>

@@ -7,7 +7,34 @@ public readonly record struct FontId(int Value)
 {
     public static FontId Regular => new(0);
     public static FontId Bold => new(1);
+    /// <summary>Registered by <c>FontLibrary.CreateDefault</c> (the regular font if no italic is found).</summary>
+    public static FontId Italic => new(2);
+    public static FontId BoldItalic => new(3);
+
+    /// <summary>The italic counterpart of the four default fonts (other fonts are returned unchanged).</summary>
+    public FontId WithItalic() => Value switch { 0 => Italic, 1 => BoldItalic, _ => this };
+
+    /// <summary>The bold counterpart of the four default fonts (other fonts become <see cref="Bold"/>).</summary>
+    public FontId WithBold() => Value is 2 or 3 ? BoldItalic : Bold;
 }
+
+/// <summary>
+/// One style run of a paragraph: characters up to <see cref="End"/> (UTF-16, exclusive) are shaped with this
+/// font and size. Runs are given in order and the last one ends at the text's length.
+/// </summary>
+public readonly record struct TextRun(int End, FontId Font, float Size);
+
+/// <summary>Underline and strikethrough position and thickness in logical px (offsets are below the baseline when positive).</summary>
+public readonly record struct DecorationMetrics(float UnderlineOffset, float UnderlineThickness, float StrikeOffset, float StrikeThickness)
+{
+    /// <summary>Common proportions when the font has none.</summary>
+    public static DecorationMetrics Approximate(float size) =>
+        new(size * 0.1f, MathF.Max(size / 14f, 0.5f), -size * 0.3f, MathF.Max(size / 14f, 0.5f));
+}
+
+/// <summary>Lines drawn with text, in the text colour.</summary>
+[Flags]
+public enum TextDecoration : byte { None = 0, Underline = 1, Strikethrough = 2 }
 
 /// <summary>Vertical metrics in logical pixels at a given size. <see cref="Descent"/> is positive (below the baseline).</summary>
 public readonly record struct FontMetrics(float Ascent, float Descent, float LineGap)
@@ -69,6 +96,42 @@ public interface ITextShaper
     /// the glyph count. Pen positions start at 0.
     /// </summary>
     int Shape(ReadOnlySpan<char> text, FontId font, float size, ref ShapedGlyph[] glyphs);
+
+    /// <summary>
+    /// Shapes <paramref name="text"/> as one line made of style runs (<paramref name="runs"/> cover the text in
+    /// order). Bidi levels are worked out over the whole text, so right-to-left text reorders across runs. A
+    /// glyph's packed font (see <see cref="GlyphIds"/>) is relative to its own run's font. The default shapes
+    /// each run on its own and lays them end to end (no bidi across runs).
+    /// </summary>
+    int Shape(ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, ref ShapedGlyph[] glyphs)
+    {
+        ShapedGlyph[] part = new ShapedGlyph[16];
+        int total = 0, start = 0;
+        float pen = 0;
+        bool rtl = false;
+        foreach (TextRun run in runs)
+        {
+            int end = Math.Min(run.End, text.Length);
+            int n = end > start ? Shape(text[start..end], run.Font, run.Size, ref part) : 0;
+            if (start == 0) rtl = LastParagraphRtl;
+            if (glyphs.Length < total + n) Array.Resize(ref glyphs, Math.Max(total + n, glyphs.Length * 2));
+            float width = 0;
+            for (int i = 0; i < n; i++)
+            {
+                ShapedGlyph g = part[i];
+                g.Cluster += start;
+                g.X += pen;
+                glyphs[total++] = g;
+                width += g.Advance;
+            }
+            pen += width;
+            start = end;
+        }
+        return total;
+    }
+
+    /// <summary>Underline and strikethrough metrics of <paramref name="font"/> at <paramref name="size"/>.</summary>
+    DecorationMetrics GetDecorationMetrics(FontId font, float size) => DecorationMetrics.Approximate(size);
 
     /// <summary>
     /// Whether the paragraph last passed to <see cref="Shape"/> runs right to left (its first strong

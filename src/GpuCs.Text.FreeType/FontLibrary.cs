@@ -84,8 +84,9 @@ public sealed unsafe class FontLibrary : IDisposable
     }
 
     /// <summary>
-    /// Registers a regular (id 0) and bold (id 1) UI sans-serif from well-known system locations.
-    /// <c>GPUCS_FONT</c> / <c>GPUCS_FONT_BOLD</c> override them. Returns null if none is found.
+    /// Registers a regular (id 0), bold (id 1), italic (id 2) and bold italic (id 3) UI sans-serif from well-known
+    /// system locations (a missing italic is the upright font). <c>GPUCS_FONT</c>, <c>GPUCS_FONT_BOLD</c>,
+    /// <c>GPUCS_FONT_ITALIC</c> and <c>GPUCS_FONT_BOLD_ITALIC</c> override them. Returns null if none is found.
     /// Characters these fonts lack are drawn with fallback fonts found on demand (fontconfig on Linux,
     /// a list of well-known fonts elsewhere); <c>GPUCS_FONT_FALLBACK=0</c> turns that off.
     /// </summary>
@@ -94,9 +95,13 @@ public sealed unsafe class FontLibrary : IDisposable
         string? regular = Environment.GetEnvironmentVariable("GPUCS_FONT") is { Length: > 0 } r && File.Exists(r) ? r : FirstExisting(RegularCandidates);
         if (regular == null) return null;
         string bold = Environment.GetEnvironmentVariable("GPUCS_FONT_BOLD") is { Length: > 0 } b && File.Exists(b) ? b : FirstExisting(BoldCandidates) ?? regular;
+        string italic = Environment.GetEnvironmentVariable("GPUCS_FONT_ITALIC") is { Length: > 0 } i && File.Exists(i) ? i : FirstExisting(ItalicCandidates) ?? regular;
+        string boldItalic = Environment.GetEnvironmentVariable("GPUCS_FONT_BOLD_ITALIC") is { Length: > 0 } bi && File.Exists(bi) ? bi : FirstExisting(BoldItalicCandidates) ?? bold;
         var library = new FontLibrary();
         library.Add(regular);
         library.Add(bold);
+        library.Add(italic);
+        library.Add(boldItalic);
         library.DiscoverFallbacks = Environment.GetEnvironmentVariable("GPUCS_FONT_FALLBACK") != "0";
         return library;
     }
@@ -253,6 +258,31 @@ public sealed unsafe class FontLibrary : IDisposable
         @"C:\Windows\Fonts\seguisb.ttf",
         "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
         "/Library/Fonts/Arial Bold.ttf",
+    ];
+
+    private static readonly string[] ItalicCandidates =
+    [
+        "/usr/share/fonts/google-noto/NotoSans-Italic.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Italic.ttf",
+        "/usr/share/fonts/noto/NotoSans-Italic.ttf",
+        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Oblique.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf",
+        @"C:\Windows\Fonts\segoeuii.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Italic.ttf",
+        "/Library/Fonts/Arial Italic.ttf",
+    ];
+
+    private static readonly string[] BoldItalicCandidates =
+    [
+        "/usr/share/fonts/google-noto/NotoSans-SemiBoldItalic.ttf",
+        "/usr/share/fonts/google-noto/NotoSans-BoldItalic.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-BoldItalic.ttf",
+        "/usr/share/fonts/noto/NotoSans-BoldItalic.ttf",
+        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-BoldOblique.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf",
+        @"C:\Windows\Fonts\seguisbi.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf",
+        "/Library/Fonts/Arial Bold Italic.ttf",
     ];
 
     // COLR emoji fonts, used where fontconfig is not available and cairo is (unverified paths).
@@ -502,11 +532,31 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
 
     private static bool IsJoiner(uint cp) => cp is 0x200C or 0x200D or (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0100 and <= 0xE01EF) or (>= 0x1F3FB and <= 0x1F3FF);
 
+    private readonly TextRun[] _oneRun = new TextRun[1];
+
     public int Shape(ReadOnlySpan<char> text, FontId font, float size, ref ShapedGlyph[] glyphs)
     {
+        _oneRun[0] = new TextRun(text.Length, font, size);
+        return Shape(text, _oneRun, ref glyphs);
+    }
+
+    public DecorationMetrics GetDecorationMetrics(FontId font, float size)
+    {
+        nint f = Font(Index(font), size);
+        DecorationMetrics d = DecorationMetrics.Approximate(size);
+        int uo, us, so, ss;
+        // hb_ot_metrics_get_position (HarfBuzz 2.6): font units scaled to 1/64 px, y up.
+        bool u = HB.hb_ot_metrics_get_position(f, HB.MetricsUnderlineOffset, &uo) != 0 & HB.hb_ot_metrics_get_position(f, HB.MetricsUnderlineSize, &us) != 0;
+        bool st = HB.hb_ot_metrics_get_position(f, HB.MetricsStrikeoutOffset, &so) != 0 & HB.hb_ot_metrics_get_position(f, HB.MetricsStrikeoutSize, &ss) != 0;
+        return new DecorationMetrics(
+            u && us > 0 ? -uo / 64f : d.UnderlineOffset, u && us > 0 ? us / 64f : d.UnderlineThickness,
+            st && ss > 0 ? -so / 64f : d.StrikeOffset, st && ss > 0 ? ss / 64f : d.StrikeThickness);
+    }
+
+    public int Shape(ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, ref ShapedGlyph[] glyphs)
+    {
         _rtl = false;
-        int primary = Index(font);
-        if (text.IsEmpty) return 0;
+        if (text.IsEmpty || runs.IsEmpty) return 0;
 
         // Codepoints, and where each starts in the UTF-16 text.
         if (_cps.Length < text.Length)
@@ -548,12 +598,16 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
         }
         else _levels.AsSpan(0, count).Clear();
 
-        // Runs of one level, script and font, shaped one at a time and appended in logical order.
+        // Runs of one level, script, font and style run, shaped one at a time and appended in logical order.
         int total = 0;
         float pen = 0;
-        int k = 0;
+        int k = 0, style = 0;
         while (k < count)
         {
+            while (style < runs.Length - 1 && _cpAt[k] >= runs[style].End) style++;
+            int primary = Index(runs[style].Font);
+            float size = runs[style].Size;
+            int styleEnd = style < runs.Length - 1 ? runs[style].End : int.MaxValue;
             int runStart = k;
             sbyte level = _levels[k];
             int runFont = -1;
@@ -561,7 +615,7 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
             for (; k < count; k++)
             {
                 uint cp = _cps[k];
-                if (_levels[k] != level) break;
+                if (_levels[k] != level || _cpAt[k] >= styleEnd) break;
                 uint script = Script(cp);
                 bool neutral = script == HB.ScriptCommon || script == HB.ScriptInherited || script == HB.ScriptUnknown;
                 int cat = Category(cp);

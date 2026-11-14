@@ -56,6 +56,20 @@ public enum CommandKind : byte
     /// it). Its view box is fitted into the visual (aspect kept, centred). It paints above the fill and any image.
     /// </summary>
     SetPath,
+    /// <summary>
+    /// Replaces the visual's text rectangles: Value.X = count, followed by that many <see cref="BoxRect"/>,
+    /// <see cref="LineRect"/> and <see cref="SelectRect"/>. Each is Value = (x, y, w, h) relative to the visual.
+    /// </summary>
+    SetRects,
+    /// <summary>
+    /// A piece of the visual's box (a span's part of one line): with any of these the visual's fill and border are
+    /// drawn in each piece instead of its bounds, and it is hit only inside them.
+    /// </summary>
+    BoxRect,
+    /// <summary>A line drawn over the visual's text in its text colour (underline, strikethrough).</summary>
+    LineRect,
+    /// <summary>A selection highlight drawn behind the visual's text.</summary>
+    SelectRect,
 }
 
 public enum ScrollToMode : byte
@@ -164,6 +178,13 @@ public struct CompositorCommand
 
     public static CompositorCommand Decoration(int id, CommandKind kind, RectF rect, double time) =>
         new() { Kind = kind, VisualId = id, Value = new(rect.X, rect.Y, rect.Width, rect.Height), Time = time };
+
+    public static CompositorCommand Rects(int id, int count, double time) =>
+        new() { Kind = CommandKind.SetRects, VisualId = id, Value = new(count, 0, 0, 0), Time = time };
+
+    /// <summary>One of the rectangles started by <see cref="Rects"/>: <paramref name="kind"/> is BoxRect, LineRect or SelectRect.</summary>
+    public static CompositorCommand Rect(int id, CommandKind kind, float x, float y, float w, float h, double time) =>
+        new() { Kind = kind, VisualId = id, Value = new(x, y, w, h), Time = time };
 
     public static CompositorCommand Glyph(int id, uint glyph, float x, float y, double time) =>
         new() { Kind = CommandKind.TextGlyph, VisualId = id, Value = new(glyph, x, y, 0), Time = time };

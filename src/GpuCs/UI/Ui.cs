@@ -69,6 +69,10 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public TMsg Drop;               // OnDrop(): an in-app drag released over it
     public bool HasFileDrop;
     public TMsg FileDrop;           // OnFileDrop(): files or text dropped from another app
+    public bool IsParagraph;        // Paragraph(): its text is its spans' text, shaped and broken as one
+    public bool IsSpan;             // Span(): a styled run of the enclosing paragraph
+    public TextDecoration Decoration;
+    public bool Selectable;         // Selectable(): the text inside it can be selected and copied
 }
 
 /// <summary>A keyboard shortcut bound with <see cref="Ui{TMsg}.Shortcut"/>, not tied to an element.</summary>
@@ -480,6 +484,60 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     /// <summary>Formats an interpolated string straight into the arena: <c>ui.Text($"{count} items")</c> allocates nothing.</summary>
     public Element<TMsg> Text([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text) => NewText(text.Start);
 
+    /// <summary>
+    /// A paragraph of styled runs: open it with <c>Begin()</c> and describe its text as <see cref="Span(string)"/>s.
+    /// The spans are shaped, ordered and broken into lines as one text, with their baselines lined up; each is its own
+    /// element, so its colour animates and, with <c>OnClick</c>, it is an inline link. Spans start with the paragraph's
+    /// font, size and colour.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// using (ui.Paragraph().Wrap().Begin())
+    /// {
+    ///     ui.Span("Read the ");
+    ///     ui.Span("release notes").Underline().TextColor(link).OnClick(Msg.OpenNotes);
+    ///     ui.Span(" before you ");
+    ///     ui.Span("upgrade").Bold();
+    /// }
+    /// </code>
+    /// </example>
+    public Element<TMsg> Paragraph()
+    {
+        Element<TMsg> e = NewText(CharCount);
+        Items[e.Index].IsParagraph = true;
+        return e;
+    }
+
+    /// <summary>A styled run of the enclosing <see cref="Paragraph"/>.</summary>
+    public Element<TMsg> Span(string text) => Span(text.AsSpan());
+
+    public Element<TMsg> Span(ReadOnlySpan<char> text)
+    {
+        int start = CharCount;
+        AppendChars(text);
+        return NewSpan(start);
+    }
+
+    /// <summary>Formats an interpolated string straight into the paragraph's text.</summary>
+    public Element<TMsg> Span([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text) => NewSpan(text.Start);
+
+    private Element<TMsg> NewSpan(int start)
+    {
+        int parent = _stack[_depth - 1];
+        if (!Items[parent].IsParagraph) throw new InvalidOperationException("Span() is only allowed directly inside a Paragraph().");
+        var e = new Element<TMsg>(this, AddChild());
+        ref ElementDesc<TMsg> d = ref Items[e.Index];
+        ref ElementDesc<TMsg> p = ref Items[parent];
+        d.HasText = true;
+        d.IsSpan = true;
+        d.TextStart = start;
+        d.TextLength = CharCount - start;
+        d.Text = p.Text;
+        d.Decoration = p.Decoration;
+        d.Paint.TextColor = p.Paint.TextColor;
+        return e;
+    }
+
     private Element<TMsg> NewText(int start)
     {
         var e = new Element<TMsg>(this, AddChild());
@@ -554,6 +612,14 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     {
         if (_depth <= 1) throw new InvalidOperationException("Scope disposed more times than opened.");
         _depth--;
+        ref ElementDesc<TMsg> d = ref Items[_stack[_depth]];
+        if (d.IsParagraph)
+        {
+            // Its text is the spans' text, which they appended one after another.
+            for (int c = d.FirstChild; c >= 0; c = Items[c].NextSibling)
+                if (!Items[c].IsSpan) throw new InvalidOperationException("A Paragraph() holds only Span()s.");
+            d.TextLength = CharCount - d.TextStart;
+        }
     }
 }
 
@@ -717,7 +783,20 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
 
     public Element<TMsg> FontSize(float size) { D.Text.Size = size; return this; }
     public Element<TMsg> Font(FontId font) { D.Text.Font = font; return this; }
-    public Element<TMsg> Bold() { D.Text.Font = FontId.Bold; return this; }
+    /// <summary>The bold face of the element's font (bold italic if it is italic).</summary>
+    public Element<TMsg> Bold() { D.Text.Font = D.Text.Font.WithBold(); return this; }
+    /// <summary>The italic face of the element's font (bold italic if it is bold).</summary>
+    public Element<TMsg> Italic() { D.Text.Font = D.Text.Font.WithItalic(); return this; }
+    /// <summary>Underlines the text, in its colour, at the font's underline position and thickness.</summary>
+    public Element<TMsg> Underline(bool on = true) { D.Decoration = on ? D.Decoration | TextDecoration.Underline : D.Decoration & ~TextDecoration.Underline; return this; }
+    /// <summary>Strikes the text through, in its colour, at the font's strikeout position and thickness.</summary>
+    public Element<TMsg> Strikethrough(bool on = true) { D.Decoration = on ? D.Decoration | TextDecoration.Strikethrough : D.Decoration & ~TextDecoration.Strikethrough; return this; }
+
+    /// <summary>
+    /// Makes the text inside this element selectable: drag, double-click a word, triple-click a paragraph, Shift+click
+    /// and Shift+arrows; Ctrl+A selects all of it and Ctrl+C copies. One selection can run across its labels and paragraphs.
+    /// </summary>
+    public Element<TMsg> Selectable(bool on = true) { D.Selectable = on; return this; }
     public Element<TMsg> TextColor(ColorF color) { D.Paint.TextColor = color; return this; }
     public Element<TMsg> TextAlign(TextAlign align) { D.Text.Align = align; return this; }
     /// <summary>Wraps at spaces to the element's fixed width or max width.</summary>

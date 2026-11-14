@@ -10,12 +10,15 @@ internal static class Headless
 {
     private static string FontDir => Path.Combine(AppContext.BaseDirectory, "Fonts");
 
-    /// <summary>Noto Sans Regular (id 0) and SemiBold (id 1) and Noto Emoji as the only fallback, from the test project: goldens don't move with system fonts.</summary>
+    /// <summary>Noto Sans Regular (id 0), SemiBold (id 1), Italic (2) and SemiBold Italic (3), with Noto Sans Hebrew and Noto Emoji as the only fallbacks, from the test project: goldens don't move with system fonts.</summary>
     public static FontLibrary BundledFonts()
     {
         var fonts = new FontLibrary();
         fonts.Add(Path.Combine(FontDir, "NotoSans-Regular.ttf"));
         fonts.Add(Path.Combine(FontDir, "NotoSans-SemiBold.ttf"));
+        fonts.Add(Path.Combine(FontDir, "NotoSans-Italic.ttf"));
+        fonts.Add(Path.Combine(FontDir, "NotoSans-SemiBoldItalic.ttf"));
+        fonts.AddFallback(Path.Combine(FontDir, "NotoSansHebrew.ttf"));
         fonts.AddFallback(Path.Combine(FontDir, "NotoEmoji-Regular.ttf"), emoji: true); // ✔ and monochrome emoji
         fonts.DiscoverFallbacks = false;
         return fonts;

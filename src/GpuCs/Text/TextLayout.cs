@@ -78,11 +78,20 @@ public sealed class TextLayout
     private int _paragraphCount;
     private float _baseline;   // explicit line height: baseline within each line
 
-    // Vertical metrics of each font the shaped text uses; slot 0 is the requested font. Few per layout.
+    // Vertical metrics of each (font, size) the shaped text uses; slot 0 is the requested font. Few per layout.
     private int[] _slotFont = new int[2];
+    private float[] _slotSize = new float[2];
     private float[] _slotAscent = new float[2], _slotDescent = new float[2];
     private int _slotCount;
     private float _lineGap, _nextTop;
+
+    // Style runs (rich text). _runCount 0: one run in Style's font and size. Per run: its own font's metrics
+    // (line gap, explicit line height), and per character the run it belongs to.
+    private TextRun[] _runs = new TextRun[1];
+    private int _runCount;
+    private float[] _runAscent = new float[1], _runDescent = new float[1], _runGap = new float[1];
+    private ushort[] _charRun = new ushort[16];
+    private TextRun[] _paraRuns = new TextRun[1];
 
     private LayoutGlyph[] _glyphs = new LayoutGlyph[16];
     private TextLine[] _lines = new TextLine[2];
@@ -115,7 +124,20 @@ public sealed class TextLayout
 
     /// <summary>True when the inputs differ from the last <see cref="Layout"/> (no allocation either way).</summary>
     public bool NeedsLayout(ReadOnlySpan<char> text, in TextStyle style, float wrapWidth) =>
-        !Text.SequenceEqual(text) || Style != style || Effective(wrapWidth) != Effective(WrapWidth);
+        NeedsLayout(text, style, wrapWidth, default);
+
+    /// <inheritdoc cref="NeedsLayout(ReadOnlySpan{char}, in TextStyle, float)"/>
+    public bool NeedsLayout(ReadOnlySpan<char> text, in TextStyle style, float wrapWidth, ReadOnlySpan<TextRun> runs) =>
+        !Text.SequenceEqual(text) || Style != style || Effective(wrapWidth) != Effective(WrapWidth) || !Runs.SequenceEqual(runs);
+
+    /// <summary>The style runs of the last layout (empty: the whole text in <see cref="Style"/>'s font and size).</summary>
+    public ReadOnlySpan<TextRun> Runs => _runs.AsSpan(0, _runCount);
+
+    /// <summary>The style run character <paramref name="index"/> belongs to (0 without runs).</summary>
+    public int RunOf(int index) => _runCount == 0 || (uint)index >= (uint)_textLength ? (_runCount == 0 ? 0 : _runCount - 1) : _charRun[index];
+
+    private FontId RunFont(int run) => _runCount == 0 ? Style.Font : _runs[run].Font;
+    private float RunSize(int run) => _runCount == 0 ? Style.Size : _runs[run].Size;
 
     // Any width at or beyond the widest paragraph breaks exactly like "no wrapping".
     private float Effective(float wrap) => !Style.Wrap || wrap <= 0 || wrap >= MaxContentWidth - 0.01f ? 0 : wrap;
@@ -128,11 +150,27 @@ public sealed class TextLayout
         text.CopyTo(_text);
         _textLength = text.Length;
         _paragraphCount = 0; // not shaped for this text
+        _runCount = 0;
     }
 
     /// <summary>Shapes (if the text or style changed) and breaks lines. Allocates only to grow its buffers past their high-water mark.</summary>
-    public void Layout(ITextShaper shaper, ReadOnlySpan<char> text, in TextStyle style, float wrapWidth)
+    public void Layout(ITextShaper shaper, ReadOnlySpan<char> text, in TextStyle style, float wrapWidth) =>
+        Layout(shaper, text, style, wrapWidth, default);
+
+    /// <summary>
+    /// Lays out rich text: <paramref name="runs"/> give each stretch of <paramref name="text"/> its font and size
+    /// (in order, the last ending at the text's length). The paragraph is shaped, bidi-ordered and broken as
+    /// one text; a line's height and baseline fit every run on it. Empty runs: as <see cref="Layout(ITextShaper, ReadOnlySpan{char}, in TextStyle, float)"/>.
+    /// </summary>
+    public void Layout(ITextShaper shaper, ReadOnlySpan<char> text, in TextStyle style, float wrapWidth, ReadOnlySpan<TextRun> runs)
     {
+        bool runsChanged = !Runs.SequenceEqual(runs);
+        if (runsChanged)
+        {
+            if (_runs.Length < runs.Length) _runs = new TextRun[Math.Max(runs.Length, _runs.Length * 2)];
+            runs.CopyTo(_runs);
+            _runCount = runs.Length;
+        }
         bool textChanged = !Text.SequenceEqual(text);
         if (textChanged)
         {
@@ -141,7 +179,7 @@ public sealed class TextLayout
             _textLength = text.Length;
             if (_breaks.Length < text.Length) _breaks = new byte[_text.Length];
         }
-        if (textChanged || Style != style || _paragraphCount == 0)
+        if (textChanged || runsChanged || Style != style || _paragraphCount == 0)
         {
             if (Style.Font != style.Font || Style.Size != style.Size) _hasEllipsis = false;
             Style = style;
@@ -172,10 +210,39 @@ public sealed class TextLayout
         _shapedCount = _paragraphCount = 0;
         MaxContentWidth = 0;
         _slotFont[0] = Style.Font.Value;
+        _slotSize[0] = Style.Size;
         _slotAscent[0] = m.Ascent;
         _slotDescent[0] = m.Descent;
         _slotCount = 1;
         _lineGap = m.LineGap;
+        _shaper = shaper;
+
+        int runs = Math.Max(1, _runCount);
+        if (_runAscent.Length < runs)
+        {
+            _runAscent = new float[Math.Max(runs, _runAscent.Length * 2)];
+            _runDescent = new float[_runAscent.Length];
+            _runGap = new float[_runAscent.Length];
+        }
+        for (int r = 0; r < runs; r++)
+        {
+            FontMetrics rm = _runCount == 0 ? m : shaper.GetMetrics(_runs[r].Font, _runs[r].Size);
+            _runAscent[r] = rm.Ascent;
+            _runDescent[r] = rm.Descent;
+            _runGap[r] = rm.LineGap;
+            if (_runCount > 0) Slot(_runs[r].Font.Value, _runs[r].Size);
+        }
+        if (_runCount > 0)
+        {
+            if (_charRun.Length < _textLength) _charRun = new ushort[GrowTo(_charRun.Length, _textLength)];
+            int at = 0;
+            for (int r = 0; r < _runCount; r++)
+            {
+                int end = Math.Min(_runs[r].End, _textLength);
+                for (; at < end; at++) _charRun[at] = (ushort)r;
+            }
+            for (; at < _textLength; at++) _charRun[at] = (ushort)(_runCount - 1);
+        }
 
         ReadOnlySpan<char> all = Text;
         int paraStart = 0;
@@ -205,18 +272,20 @@ public sealed class TextLayout
 
     private ITextShaper? _shaper;
 
-    // The metrics slot of a glyph's font, added on first use (shaping time only).
-    private int Slot(int font)
+    // The metrics slot of a glyph's font and size, added on first use (shaping time only).
+    private int Slot(int font, float size)
     {
-        for (int s = 0; s < _slotCount; s++) if (_slotFont[s] == font) return s;
+        for (int s = 0; s < _slotCount; s++) if (_slotFont[s] == font && _slotSize[s] == size) return s;
         if (_slotCount == _slotFont.Length)
         {
             Array.Resize(ref _slotFont, _slotCount * 2);
+            Array.Resize(ref _slotSize, _slotCount * 2);
             Array.Resize(ref _slotAscent, _slotCount * 2);
             Array.Resize(ref _slotDescent, _slotCount * 2);
         }
-        FontMetrics m = _shaper!.GetMetrics(new FontId(font), Style.Size);
+        FontMetrics m = _shaper!.GetMetrics(new FontId(font), size);
         _slotFont[_slotCount] = font;
+        _slotSize[_slotCount] = size;
         _slotAscent[_slotCount] = m.Ascent;
         _slotDescent[_slotCount] = m.Descent;
         return _slotCount++;
@@ -226,14 +295,30 @@ public sealed class TextLayout
     {
         ref ShapedGlyph[]? scratch = ref t_scratch;
         scratch ??= new ShapedGlyph[64];
-        int count = start == end ? 0 : shaper.Shape(all[start..end], Style.Font, Style.Size, ref scratch!);
+        int count;
+        if (start == end) count = 0;
+        else if (_runCount == 0) count = shaper.Shape(all[start..end], Style.Font, Style.Size, ref scratch!);
+        else
+        {
+            // This paragraph's runs, relative to its start.
+            int n = 0;
+            for (int r = _charRun[start]; r < _runCount; r++)
+            {
+                if (n == _paraRuns.Length) Array.Resize(ref _paraRuns, n * 2);
+                _paraRuns[n++] = _runs[r] with { End = Math.Min(_runs[r].End, end) - start };
+                if (_runs[r].End >= end) break;
+            }
+            _paraRuns[n - 1] = _paraRuns[n - 1] with { End = end - start };
+            count = shaper.Shape(all[start..end], _paraRuns.AsSpan(0, n), ref scratch!);
+        }
         bool rtl = count > 0 && shaper.LastParagraphRtl;
-        _shaper = shaper;
         if (Style.LineHeight <= 0)
             for (int i = 0; i < count; i++)
             {
-                int font = GlyphIds.Font(scratch[i].Glyph, Style.Font).Value;
-                if (font != _slotFont[0]) Slot(font);
+                int run = _runCount == 0 ? 0 : _charRun[start + scratch[i].Cluster];
+                int font = GlyphIds.Font(scratch[i].Glyph, RunFont(run)).Value;
+                float size = RunSize(run);
+                if (font != _slotFont[0] || size != _slotSize[0]) Slot(font, size);
             }
         // Break opportunities only matter when wrapping (Wrap is part of Style, so toggling it reshapes).
         if (Style.Wrap && start < end) shaper.LineBreaks(all[start..end], _breaks.AsSpan(start, end - start));
@@ -318,7 +403,9 @@ public sealed class TextLayout
     private bool EmitLine(int start, int end, int paragraphCharStart, bool rtl)
     {
         float top = _nextTop, height, y;
-        if (Style.LineHeight > 0)
+        if (_runCount > 0)
+            (height, y) = RichLineMetrics(start, end, paragraphCharStart, top);
+        else if (Style.LineHeight > 0)
         {
             height = LineHeight;
             y = top + _baseline;
@@ -407,6 +494,52 @@ public sealed class TextLayout
         line = new TextLine { Start = first, Count = end - start, Width = width, CharStart = start < end ? _shaped[start].Cluster : paragraphCharStart, Rtl = rtl, Top = top, Height = height, Baseline = y };
         Width = MathF.Max(Width, width);
         return changed;
+    }
+
+    // Height and baseline of a line of rich text: every run on it shares one baseline, and the line is as tall as
+    // the tallest run above it plus the deepest below. With a natural line height each run brings its glyphs'
+    // fonts' ascent and descent (fallbacks included) and its own font's line gap, split evenly above and below;
+    // with an explicit one each run is an inline box of Size × LineHeight centred on its font (as CSS does).
+    private (float Height, float Baseline) RichLineMetrics(int start, int end, int paragraphCharStart, float top)
+    {
+        float above = 0, below = 0;
+        int lastRun = -1;
+        int emptyRun = start < end ? -1 : _charRun[Math.Min(paragraphCharStart, Math.Max(0, _textLength - 1))];
+        for (int i = start; i < end || emptyRun >= 0; i++)
+        {
+            int run = emptyRun >= 0 ? emptyRun : _charRun[_shaped[i].Cluster];
+            if (Style.LineHeight > 0)
+            {
+                if (run != lastRun)
+                {
+                    float lh = _runs[run].Size * Style.LineHeight, a = _runAscent[run], d = _runDescent[run];
+                    float up = a + (lh - (a + d)) * 0.5f;
+                    above = MathF.Max(above, up);
+                    below = MathF.Max(below, lh - up);
+                }
+            }
+            else
+            {
+                float half = _runGap[run] * 0.5f, a = _runAscent[run], d = _runDescent[run];
+                if (emptyRun < 0)
+                {
+                    int font = GlyphIds.Font(_shaped[i].Glyph, _runs[run].Font).Value;
+                    float size = _runs[run].Size;
+                    for (int s = 0; s < _slotCount; s++)
+                        if (_slotFont[s] == font && _slotSize[s] == size)
+                        {
+                            a = _slotAscent[s];
+                            d = _slotDescent[s];
+                            break;
+                        }
+                }
+                above = MathF.Max(above, a + half);
+                below = MathF.Max(below, d + half);
+            }
+            lastRun = run;
+            if (emptyRun >= 0) break;
+        }
+        return (above + below, top + above);
     }
 
     // Caret geometry (layout coordinates: before Place's alignment and vertical centring) ---------
@@ -532,7 +665,18 @@ public sealed class TextLayout
     /// </summary>
     public int Place(ITextShaper shaper, float contentWidth, float contentHeight, ref LayoutGlyph[] output)
     {
+        int[]? none = null;
+        return Place(shaper, contentWidth, contentHeight, ref output, ref none);
+    }
+
+    /// <summary>
+    /// <see cref="Place(ITextShaper, float, float, ref LayoutGlyph[])"/> that also writes, for each line, the end of
+    /// its glyphs in <paramref name="output"/> into <paramref name="lineEnds"/> (grown if needed; not written when null).
+    /// </summary>
+    public int Place(ITextShaper shaper, float contentWidth, float contentHeight, ref LayoutGlyph[] output, ref int[]? lineEnds)
+    {
         if (output.Length < GlyphCount + LineCount) Array.Resize(ref output, Math.Max(output.Length * 2, GlyphCount + LineCount));
+        if (lineEnds != null && lineEnds.Length < LineCount) Array.Resize(ref lineEnds, Math.Max(lineEnds.Length * 2, LineCount));
         float dy = MathF.Max(0, (contentHeight - Height) * 0.5f);
         int n = 0;
         for (int l = 0; l < LineCount; l++)
@@ -576,8 +720,9 @@ public sealed class TextLayout
             if (ellipsis && _ellipsisGlyph != 0)
             {
                 float y = line.Count > 0 ? _glyphs[line.Start].Y : 0;
-                output[n++] = new LayoutGlyph { Glyph = _ellipsisGlyph, X = line.Rtl ? dx : dx + width - _ellipsisAdvance, Y = y + dy, Advance = _ellipsisAdvance, Level = line.Rtl ? (byte)1 : (byte)0 };
+                output[n++] = new LayoutGlyph { Glyph = _ellipsisGlyph, Cluster = -1, X = line.Rtl ? dx : dx + width - _ellipsisAdvance, Y = y + dy, Advance = _ellipsisAdvance, Level = line.Rtl ? (byte)1 : (byte)0 };
             }
+            if (lineEnds != null) lineEnds[l] = n;
         }
         return n;
     }
