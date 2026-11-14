@@ -105,6 +105,9 @@ public readonly record struct BoxShadow(float OffsetX, float OffsetY, float Blur
 
 public enum GradientKind : byte { None, Linear, Radial }
 
+/// <summary>How a <c>ui.Button</c> looks: on the raised surface, in the accent colour, or in the error colour.</summary>
+public enum ButtonKind : byte { Standard, Primary, Destructive }
+
 /// <summary>
 /// The look of glass (<c>.Glass()</c>): what is behind the element shows through, blurred, saturated and tinted, bent
 /// near the edge as by a rounded lens, with a light along the rim. Lengths are logical px.

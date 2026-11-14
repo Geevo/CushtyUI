@@ -150,7 +150,7 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     /// Where the last context menu was asked for, in window logical px: the pointer for a right click, the
     /// focused element's bottom-left corner for the Menu key or Shift+F10. <see cref="ContextMenu"/> opens there.
     /// </summary>
-    public Vector2 ContextPoint { get; set; }
+    public Vector2 ContextPoint { get; internal set; }
 
     /// <summary>The drag in progress, if any (see <see cref="DragState"/>). The host keeps it current.</summary>
     public DragState Drag { get; } = new();
@@ -187,23 +187,20 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     /// What the built-in controls draw with, and what the app's own elements can read their colours from. Set by the
     /// host before each pass (<c>UiApp.Theme</c>, resolved against the OS for <see cref="UI.Theme.System"/>).
     /// </summary>
-    public Theme Theme { get; set; } = Theme.Dark;
+    public Theme Theme { get; internal set; } = Theme.Dark;
 
     /// <summary>
     /// Reduced transparency: <c>.Glass()</c> draws the theme's solid <see cref="UI.Theme.Surface"/> instead. Set by the
-    /// host before each pass (<c>UiContext.ReducedTransparency</c>).
+    /// host before each pass (<c>UiApp.ReducedTransparency</c>).
     /// </summary>
-    public bool ReducedTransparency { get; set; }
-
-    /// <summary>Font size (logical px) of text elements that don't set <c>FontSize</c>.</summary>
-    public static float DefaultFontSize { get; set; } = 14;
+    public bool ReducedTransparency { get; internal set; }
 
     /// <summary>Viewport size in logical pixels for this pass.</summary>
     public float Width { get; private set; }
     public float Height { get; private set; }
 
-    /// <summary>Starts a new description pass (custom hosts; <c>UiApp</c> does this for you). The root is sized to the viewport.</summary>
-    public void Reset(float width, float height)
+    // Starts a new description pass (UiApp does this). The root is sized to the viewport.
+    internal void Reset(float width, float height)
     {
         Width = width;
         Height = height;
@@ -365,6 +362,32 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     private Element<TMsg> Knob(Element<TMsg> knob) => Theme.KnobShadow.A > 0 ? knob.Shadow(0, 1, 2.5f, Theme.KnobShadow) : knob;
 
     /// <summary>
+    /// A button: its label on the theme's raised surface (<see cref="ButtonKind.Standard"/>), in the accent colour
+    /// (<see cref="ButtonKind.Primary"/>) or in the error colour (<see cref="ButtonKind.Destructive"/>). Clicking it,
+    /// or Space/Enter while focused, delivers <paramref name="click"/>. Padding, size and the rest can be set after.
+    /// </summary>
+    public Element<TMsg> Button(TMsg click, ReadOnlySpan<char> label, ButtonKind kind = ButtonKind.Standard)
+    {
+        Element<TMsg> button = Text(label).Padding(14, 7).Radius(Theme.Radius).TextAlign(GpuCs.Text.TextAlign.Center)
+            .OnClick(click).Role(UI.Role.Button);
+        ColorF fill = kind switch
+        {
+            ButtonKind.Primary => Theme.Accent,
+            ButtonKind.Destructive => Theme.Error,
+            _ => Theme.RaisedSurface,
+        };
+        // Hover and pressed darken or lighten the button's own colour (the theme's are translucent overlays).
+        button.Fill(fill).HoverFill(Over(fill, Theme.Hover)).PressedFill(Over(fill, Theme.Pressed))
+            .TextColor(kind == ButtonKind.Standard ? Theme.Text : Theme.OnAccent);
+        if (kind == ButtonKind.Standard) button.Border(1, Theme.Border);
+        return button;
+    }
+
+    // b laid over a (source over).
+    private static ColorF Over(ColorF a, ColorF b) =>
+        new(a.R + (b.R - a.R) * b.A, a.G + (b.G - a.G) * b.A, a.B + (b.B - a.B) * b.A, a.A + b.A * (1 - a.A));
+
+    /// <summary>
     /// A checkbox with an optional label. Clicking it, or Space/Enter while focused, delivers
     /// <paramref name="toggle"/>; the app flips its state and the box animates to the new look.
     /// </summary>
@@ -406,8 +429,9 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     /// <summary>
     /// One option of a <see cref="RadioGroup"/>: a circle with an animated dot when <paramref name="selected"/>,
     /// and a label. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
+    /// Like every control: its state, then the message it sends, then its label.
     /// </summary>
-    public Element<TMsg> Radio(ReadOnlySpan<char> label, bool selected, TMsg select)
+    public Element<TMsg> Radio(bool selected, TMsg select, ReadOnlySpan<char> label = default)
     {
         Element<TMsg> row = Row().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(Theme.Radius)
             .HoverFill(Theme.Hover).OnClick(select).Role(UI.Role.RadioButton, selected);
@@ -446,7 +470,7 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     /// One tab of <see cref="Tabs"/>: its label, in the text colour when <paramref name="selected"/> and muted
     /// otherwise. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
     /// </summary>
-    public Element<TMsg> Tab(ReadOnlySpan<char> label, bool selected, TMsg select)
+    public Element<TMsg> Tab(bool selected, TMsg select, ReadOnlySpan<char> label)
     {
         // The list's underline is its first child, added with its first tab (Tabs() can't add children: it isn't open yet).
         ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
@@ -592,7 +616,7 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
                 using (Column().Key(2).Begin())
                 {
                     Text(option.Label);
-                    Text(secondary).FontSize(DefaultFontSize - 2).TextColor(Theme.MutedText);
+                    Text(secondary).FontSize(Theme.FontSize - 2).TextColor(Theme.MutedText);
                 }
             }
             else Text(option.Label).Key(3);
@@ -674,9 +698,9 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
 
     /// <summary>
     /// A tooltip bubble below the element with visual id <paramref name="anchorVisualId"/>. <c>UiApp</c>
-    /// adds it at the root after <c>Render</c> when a <c>Tooltip</c> is due; custom hosts can do the same.
+    /// adds it at the root after <c>Render</c> when a <c>Tooltip</c> is due.
     /// </summary>
-    public void TooltipBubble(string text, int anchorVisualId)
+    internal void TooltipBubble(string text, int anchorVisualId)
     {
         Element<TMsg> e = Popup(PopupPlacement.Below).Key(TooltipKey).MaxWidth(320).Padding(8, 5).Radius(6)
             .Fill(Theme.Tooltip).Border(0, default);
@@ -685,10 +709,10 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         d.MatchAnchorWidth = false;
         d.Role = UI.Role.Tooltip;
         using (e.Begin())
-            Text(text).FontSize(DefaultFontSize - 1).TextColor(Theme.TooltipText).Wrap();
+            Text(text).FontSize(Theme.FontSize - 1).TextColor(Theme.TooltipText).Wrap();
     }
 
-    public const string TooltipKey = "gpu-cs.tooltip";
+    internal const string TooltipKey = "gpu-cs.tooltip";
 
     /// <summary>
     /// A popup opened at <see cref="ContextPoint"/>, where the context menu was asked for: describe it while the
@@ -798,7 +822,7 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         d.HasText = true;
         d.TextStart = start;
         d.TextLength = CharCount - start;
-        d.Text.Size = DefaultFontSize;
+        d.Text.Size = Theme.FontSize;
         d.Paint.TextColor = Theme.Text;
         return e;
     }

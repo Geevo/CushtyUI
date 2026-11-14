@@ -155,8 +155,8 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
 
             using (ui.Row().Key(17).Gap(8).Padding(4, 10).Begin())
             {
-                ui.Text("Save").Padding(14, 7).Radius(6).Fill(t.Accent).TextColor(t.OnAccent).OnClick(new Msg(Act.Save)).Tooltip("Write the settings to disk");
-                ui.Text("Reset").Padding(14, 7).Radius(6).Fill(t.RaisedSurface).Border(1, t.Border).HoverFill(t.Hover).OnClick(new Msg(Act.Reset))
+                ui.Button(new Msg(Act.Save), "Save", ButtonKind.Primary).Tooltip("Write the settings to disk");
+                ui.Button(new Msg(Act.Reset), "Reset")
                     .Tooltip("Put every setting back to its default. Rows in the list are kept.");
             }
             ui.Text(_saves == 0 ? "Not saved yet" : "Saved").Key(18).TextColor(muted);
@@ -194,7 +194,7 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
             ui.Text("Appearance").Bold().FontSize(18);
             using (ui.RadioGroup().Key(1).Label("Theme").Gap(2).Begin())
                 for (int i = 0; i < Themes.Length; i++)
-                    ui.Radio(ThemeNames[i], i == _theme, new Msg(Act.Theme, i)).Key(i);
+                    ui.Radio(i == _theme, new Msg(Act.Theme, i), ThemeNames[i]).Key(i);
             using (ui.Row().Key(2).Gap(10).AlignItems(Align.Center).Begin())
             {
                 ui.Text("Language").Key("label").Width(80);
@@ -202,7 +202,7 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
             }
             using (ui.Tabs().Key(3).Label("Sections").Begin())
                 for (int i = 0; i < TabNames.Length; i++)
-                    ui.Tab(TabNames[i], i == _tab, new Msg(Act.Tab, i)).Key(i).Disabled(i == 2);
+                    ui.Tab(i == _tab, new Msg(Act.Tab, i), TabNames[i]).Key(i).Disabled(i == 2);
             using (ui.TabPanel().Key(4).Gap(10).Padding(0, 4).Label(TabNames[_tab]).Begin())
             {
                 if (_tab == 0)
@@ -238,7 +238,7 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
             case Act.Theme: _theme = m.Id; Theme = Themes[_theme]; break;
             case Act.Language: break; // the select already set _language.Selected
             case Act.Tab: _tab = m.Id; break;
-            case Act.Motion: _motion = !_motion; ui.ReducedMotion = _motion; break;
+            case Act.Motion: _motion = !_motion; ReducedMotion = _motion; break;
             case Act.Volume: if (benchMode == BenchMode.Slide) _received++; break; // the slider already set _volume.Value
             case Act.Zoom: break;
             case Act.OpenFont: _fontOpen = true; _menuRow = -1; if (benchMode == BenchMode.Menu) _received++; break;
@@ -246,7 +246,7 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
             case Act.CloseFont: _fontOpen = false; if (benchMode == BenchMode.Menu) _received++; break;
             case Act.Save: _saves++; break;
             case Act.Reset:
-                _wrap = true; _numbers = false; _motion = false; _theme = 0; Theme = Themes[0]; _language.Selected = 0; ui.ReducedMotion = false;
+                _wrap = true; _numbers = false; _motion = false; _theme = 0; Theme = Themes[0]; _language.Selected = 0; ReducedMotion = false;
                 _volume.Value = 40; _zoom.Value = 100; _font = 0;
                 break;
             case Act.OpenRow: _menuRow = m.Id; _fontOpen = false; break;
@@ -255,7 +255,6 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
             case Act.Duplicate: _rows.Insert(_rows.IndexOf(m.Id) + 1, _nextRow++); _menuRow = -1; break;
             case Act.Delete: _rows.Remove(m.Id); _menuRow = -1; break;
         }
-        Invalidate();
     }
 
     protected override void OnKeyDown(UiContext ui, in PlatformEvent ev)
@@ -281,15 +280,15 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
     {
         if (_step == 0)
         {
-            _rendersAtStart = RenderCount;
+            _rendersAtStart = Stats.RenderCount;
             _allocAtStart = GC.GetAllocatedBytesForCurrentThread();
         }
         if (!_halfMarked && ui.Now - _benchStart >= benchSeconds / 2)
         {
             _halfMarked = true;
             _allocAtHalf = GC.GetAllocatedBytesForCurrentThread();
-            _renderAllocAtHalf = RenderAllocatedBytes;
-            _rendersAtHalf = RenderCount;
+            _renderAllocAtHalf = Stats.RenderAllocatedBytes;
+            _rendersAtHalf = Stats.RenderCount;
         }
         if (ui.Now >= _benchEnd)
         {
@@ -297,8 +296,8 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
             _reported = true;
             if (benchMode == BenchMode.Slide) ui.PostEvent(Pointer(PlatformEventKind.PointerUp, _x0, _y));
             long appNow = GC.GetAllocatedBytesForCurrentThread(); // before any report string is formatted
-            Console.WriteLine($"[bench] app renders: {RenderCount - _rendersAtStart} | app thread allocated {appNow - _allocAtStart} bytes | nodes {Tree.NodeCount}");
-            Console.WriteLine($"[bench] second half: {RenderCount - _rendersAtHalf} renders, app thread allocated {appNow - _allocAtHalf} bytes ({RenderAllocatedBytes - _renderAllocAtHalf} in renders)");
+            Console.WriteLine($"[bench] app renders: {Stats.RenderCount - _rendersAtStart} | app thread allocated {appNow - _allocAtStart} bytes | nodes {Tree.NodeCount}");
+            Console.WriteLine($"[bench] second half: {Stats.RenderCount - _rendersAtHalf} renders, app thread allocated {appNow - _allocAtHalf} bytes ({Stats.RenderAllocatedBytes - _renderAllocAtHalf} in renders)");
             switch (benchMode)
             {
                 case BenchMode.Slide:
@@ -323,8 +322,8 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
             if (_sampledFrame >= 0)
             {
                 _frames++;
-                _updateMs.Add(LastUpdateMs);
-                _maxUpdateAlloc = Math.Max(_maxUpdateAlloc, LastUpdateAllocatedBytes);
+                _updateMs.Add(Stats.LastUpdateMs);
+                _maxUpdateAlloc = Math.Max(_maxUpdateAlloc, Stats.LastUpdateAllocatedBytes);
             }
             _sampledFrame = ui.PresentedFrame;
         }
@@ -407,7 +406,7 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
             _framesAtHover = ui.PresentedFrame;
             _shownAt = 0;
         }
-        else if (_shownAt == 0 && TooltipShownFor >= 0 && _hoverAt > 0)
+        else if (_shownAt == 0 && Stats.TooltipShownFor >= 0 && _hoverAt > 0)
         {
             _shownAt = ui.Now;
             _showDelayMs.Add((_shownAt - _hoverAt) * 1000);

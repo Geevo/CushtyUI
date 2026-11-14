@@ -65,7 +65,7 @@ public sealed class GlassApp(int perfCards = -1, bool light = false, int look = 
             ui.Text("Glass").Key(1).Bold().FontSize(20);
             using (ui.Tabs().Key(2).Grow().Label("Sections").Begin())
                 for (int i = 0; i < TabNames.Length; i++)
-                    ui.Tab(TabNames[i], i == _tab, new Msg(Act.Tab, i)).Key(i);
+                    ui.Tab(i == _tab, new Msg(Act.Tab, i), TabNames[i]).Key(i);
         }
 
         // Settings.
@@ -77,10 +77,10 @@ public sealed class GlassApp(int perfCards = -1, bool light = false, int look = 
             ui.Switch(_motion, new Msg(Act.Motion), "Reduce motion").Key(4);
             using (ui.RadioGroup().Key(8).Label("Look").Direction(Axis.Row).Gap(12).Begin())
                 for (int i = 0; i < LookNames.Length; i++)
-                    ui.Radio(LookNames[i], i == _look, new Msg(Act.Look, i)).Key(i);
+                    ui.Radio(i == _look, new Msg(Act.Look, i), LookNames[i]).Key(i);
             Labelled(ui, 5, "Blur", _blur, new Msg(Act.Blur));
             Labelled(ui, 6, "Bend", _bend, new Msg(Act.Bend));
-            ui.Text("Notify").Key(7).TextAlign(TextAlign.Center).Padding(14, 7).Radius(16).Fill(t.Accent).TextColor(t.OnAccent).OnClick(new Msg(Act.Notify));
+            ui.Button(new Msg(Act.Notify), "Notify", ButtonKind.Primary).Key(7).Radius(16);
         }
 
         // Notifications, newest on top.
@@ -117,8 +117,7 @@ public sealed class GlassApp(int perfCards = -1, bool light = false, int look = 
                 ui.Text("The Refractions").Key(3).TextColor(t.MutedText);
                 ui.Progress(0.42f).Key(4).Label("Position");
                 Labelled(ui, 5, "Volume", _volume, new Msg(Act.Volume));
-                ui.Text(_playing ? "Pause" : "Play").Key(6).Padding(18, 8).Radius(18).Fill(t.Accent).TextColor(t.OnAccent)
-                    .OnClick(new Msg(Act.Play));
+                ui.Button(new Msg(Act.Play), _playing ? "Pause" : "Play", ButtonKind.Primary).Key(6).Padding(18, 8).Radius(18);
             }
         }
 
@@ -210,8 +209,8 @@ public sealed class GlassApp(int perfCards = -1, bool light = false, int look = 
                 _bend.Value = preset.Depth;
                 break;
             case Act.Dark: _dark = !_dark; Theme = _dark ? Theme.Dark : Theme.Light; break;
-            case Act.Solid: _solid = !_solid; ui.ReducedTransparency = _solid; break;
-            case Act.Motion: _motion = !_motion; ui.ReducedMotion = _motion; break;
+            case Act.Solid: _solid = !_solid; ReducedTransparency = _solid; break;
+            case Act.Motion: _motion = !_motion; ReducedMotion = _motion; break;
             case Act.OpenPlayer: _player = true; break;
             case Act.ClosePlayer: _player = false; break;
             case Act.Play: _playing = !_playing; break;
@@ -222,7 +221,6 @@ public sealed class GlassApp(int perfCards = -1, bool light = false, int look = 
                 break;
             case Act.Dismiss: _notes.Remove(m.Id); break;
         }
-        Invalidate();
     }
 
     protected override void OnKeyDown(UiContext ui, in PlatformEvent ev)

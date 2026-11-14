@@ -303,19 +303,19 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
     {
         if (_step > 0 && glyphTarget > 0)
         {
-            _updateMs.Add(LastUpdateMs);
-            _maxUpdateAlloc = Math.Max(_maxUpdateAlloc, LastUpdateAllocatedBytes);
+            _updateMs.Add(Stats.LastUpdateMs);
+            _maxUpdateAlloc = Math.Max(_maxUpdateAlloc, Stats.LastUpdateAllocatedBytes);
         }
         if (_step == 0)
         {
-            _rendersAtStart = RenderCount;
+            _rendersAtStart = Stats.RenderCount;
             _appAllocAtStart = GC.GetAllocatedBytesForCurrentThread();
         }
         if (DragBench ? _rendersAtHalf == 0 && _step > 0 && ui.Now - _dragStart >= benchSeconds / 2 : _step == (int)(benchSeconds * (TypeBench ? 15 : 30))) // halfway (60 steps/s scrolling, 30 typing): warm-up is over
         {
             _appAllocAtHalf = GC.GetAllocatedBytesForCurrentThread();
-            _renderAllocAtHalf = RenderAllocatedBytes;
-            _rendersAtHalf = RenderCount;
+            _renderAllocAtHalf = Stats.RenderAllocatedBytes;
+            _rendersAtHalf = Stats.RenderCount;
         }
         if (ui.Now >= _benchEnd)
         {
@@ -324,13 +324,13 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
                 _reported = true;
                 long appNow = GC.GetAllocatedBytesForCurrentThread(); // read before any report string is formatted
                 long appAlloc = appNow - _appAllocAtStart;
-                Console.WriteLine($"[bench] app renders during bench: {RenderCount - _rendersAtStart} ({WindowShifts} for list window shifts) | app-thread allocated {appAlloc} bytes | nodes {Tree.NodeCount} | hover refreshes after scroll {HoverRefreshes} ({HoverChangesFromScroll} moved the hover)");
+                Console.WriteLine($"[bench] app renders during bench: {Stats.RenderCount - _rendersAtStart} ({Stats.WindowShifts} for list window shifts) | app-thread allocated {appAlloc} bytes | nodes {Tree.NodeCount} | hover refreshes after scroll {Stats.HoverRefreshes} ({Stats.HoverChangesFromScroll} moved the hover)");
                 if (TypeBench)
                     Console.WriteLine($"[bench] field: {(TypeSearch ? _search : _notes).Length} characters, {_matchCount} rows match | second half: {_allocatingKeystrokes} of {_keystrokes} keystrokes allocated ({_keystrokeBytes} bytes)");
                 if (DragBench)
                     Console.WriteLine($"[bench] drag: {_dragMoves} pointer moves | {_dragGapSamples} of {_dragSamples} presented frames showed a gap in the list (second half {_dragSecondHalfGaps} of {_dragSecondHalfSamples}); largest gap {_dragWorstGap:F0} px");
                 if (glyphTarget == 0)
-                    Console.WriteLine($"[bench] second half: {RenderCount - _rendersAtHalf} renders, app thread allocated {appNow - _appAllocAtHalf} bytes ({RenderAllocatedBytes - _renderAllocAtHalf} in renders)");
+                    Console.WriteLine($"[bench] second half: {Stats.RenderCount - _rendersAtHalf} renders, app thread allocated {appNow - _appAllocAtHalf} bytes ({Stats.RenderAllocatedBytes - _renderAllocAtHalf} in renders)");
                 if (_updateMs.Count > 0)
                     Console.WriteLine($"[bench] app update ms: {_updateMs.Compute()} | max bytes allocated by one update: {_maxUpdateAlloc}");
                 _benchEnd = ui.Now + 1.0;
@@ -403,8 +403,8 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
                     ev.SetText(Phrase.AsSpan((_step - 1) % Phrase.Length, 1));
                     ui.PostEvent(ev);
                 }
-                _updateMs.Add(LastUpdateMs); // the previous keystroke's render + reconcile + layout
-                _maxUpdateAlloc = Math.Max(_maxUpdateAlloc, LastUpdateAllocatedBytes);
+                _updateMs.Add(Stats.LastUpdateMs); // the previous keystroke's render + reconcile + layout
+                _maxUpdateAlloc = Math.Max(_maxUpdateAlloc, Stats.LastUpdateAllocatedBytes);
             }
             _nextStep = ui.Now + 1 / 30.0;
             _tickAlloc = GC.GetAllocatedBytesForCurrentThread();
@@ -456,8 +456,8 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
                 if (gap) _dragGapSamples++;
                 _dragWorstGap = MathF.Max(_dragWorstGap, gap ? worst : 0);
                 if (ui.Now - _dragStart > benchSeconds / 2) { _dragSecondHalfSamples++; if (gap) _dragSecondHalfGaps++; }
-                _updateMs.Add(LastUpdateMs);
-                _maxUpdateAlloc = Math.Max(_maxUpdateAlloc, LastUpdateAllocatedBytes);
+                _updateMs.Add(Stats.LastUpdateMs);
+                _maxUpdateAlloc = Math.Max(_maxUpdateAlloc, Stats.LastUpdateAllocatedBytes);
             }
             double phase = ui.Now - _dragStart; // one sweep down and back per second
             float u = 0.5f - 0.5f * MathF.Cos((float)(phase * 2 * Math.PI));

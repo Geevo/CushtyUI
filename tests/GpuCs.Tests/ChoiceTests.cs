@@ -24,7 +24,7 @@ internal sealed class RadioApp : UiApp<Pick>
         using (ui.RadioGroup().Label("Size").Key(1).Begin())
             for (int i = 0; i < Sizes.Length; i++)
             {
-                var radio = ui.Radio(Sizes[i], Selected == i, new Pick(i)).Key(10 + i);
+                var radio = ui.Radio(Selected == i, new Pick(i), Sizes[i]).Key(10 + i);
                 if (i == 1) radio.Disabled();
             }
         ui.TextField(After).Width(160).Label("After");
@@ -82,7 +82,7 @@ internal sealed class TabsApp : UiApp<Pick>
         using (ui.Tabs().Key(1).Label("Folders").Begin())
             for (int i = 0; i < Names.Length; i++)
             {
-                Element<Pick> tab = ui.Tab(Names[i], i == Selected, new Pick(i)).Key(i + 1);
+                Element<Pick> tab = ui.Tab(i == Selected, new Pick(i), Names[i]).Key(i + 1);
                 if (i == 3) tab.Disabled();
             }
         using (ui.TabPanel().Key(2).Label(Names[Selected]).Begin())
@@ -110,15 +110,15 @@ internal sealed class ChoicesApp : UiApp<Pick>
         ui.Root.Padding(12).Gap(8);
         using (ui.RadioGroup().Key(1).Label("Size").Begin())
         {
-            ui.Radio("Small", _size == 0, new Pick(0)).Key(1);
-            ui.Radio("Medium", _size == 1, new Pick(1)).Key(2);
-            ui.Radio("Large", _size == 2, new Pick(2)).Key(3);
+            ui.Radio(_size == 0, new Pick(0), "Small").Key(1);
+            ui.Radio(_size == 1, new Pick(1), "Medium").Key(2);
+            ui.Radio(_size == 2, new Pick(2), "Large").Key(3);
         }
         ui.Select(_country, s_countries, new Pick(-1)).Key(2).Width(160).Label("Country");
         using (ui.Tabs().Key(3).Label("Folders").Begin())
         {
-            ui.Tab("Inbox", _tab == 0, new Pick(10)).Key(1);
-            ui.Tab("Sent", _tab == 1, new Pick(11)).Key(2);
+            ui.Tab(_tab == 0, new Pick(10), "Inbox").Key(1);
+            ui.Tab(_tab == 1, new Pick(11), "Sent").Key(2);
         }
         using (ui.TabPanel().Key(4).Label(_tab == 0 ? "Inbox" : "Sent").Begin())
             ui.Progress(0.4f).Key(1).Width(160).Label("Upload");

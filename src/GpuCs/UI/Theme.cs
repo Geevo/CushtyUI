@@ -66,6 +66,10 @@ public sealed class Theme
 
     /// <summary>Corner radius of fields, buttons and control rows (logical px).</summary>
     public float Radius { get; init; } = 6;
+
+    /// <summary>Font size (logical px) of text that doesn't set <c>FontSize</c>.</summary>
+    public float FontSize { get; init; } = 14;
+
     /// <summary>Opacity multiplier of <c>Disabled()</c> elements.</summary>
     public float DisabledOpacity { get; init; } = 0.45f;
     /// <summary>How controls move to a new state (a check appearing, a knob sliding, a tab underline moving).</summary>

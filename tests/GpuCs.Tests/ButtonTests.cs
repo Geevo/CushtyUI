@@ -1,0 +1,108 @@
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Platform;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+/// <summary>A standard, a primary and a destructive button in a row.</summary>
+internal sealed class ButtonApp : UiApp<Pick>
+{
+    public int Last = -1, Clicks;
+
+    protected override void Render(Ui<Pick> ui)
+    {
+        ui.Root.Padding(12).Gap(8).Fill(ui.Theme.Background);
+        using (ui.Row().Key(1).Gap(8).Begin())
+        {
+            ui.Button(new Pick(0), "Cancel").Key(1);
+            ui.Button(new Pick(1), "Save", ButtonKind.Primary).Key(2);
+            ui.Button(new Pick(2), "Delete", ButtonKind.Destructive).Key(3);
+        }
+    }
+
+    protected override void Update(UiContext ui, Pick message)
+    {
+        Last = message.Index;
+        Clicks++;
+    }
+}
+
+public class ButtonTests
+{
+    private static HeadlessHost Open(DesktopApp app, FontLibrary fonts) =>
+        new(app, new HeadlessOptions { Width = 320, Height = 80, Fonts = fonts });
+
+    [Test]
+    public async Task ButtonsReadAsButtonsAndClickingSendsTheirMessage()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ButtonApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        foreach (string name in new[] { "Cancel", "Save", "Delete" })
+            await Assert.That(host.Find(name, Role.Button).Name).IsEqualTo(name);
+
+        SemanticNode save = host.Find("Save", Role.Button);
+        host.Click(save.Bounds.X + save.Bounds.Width / 2, save.Bounds.Y + save.Bounds.Height / 2);
+        host.Settle();
+        await Assert.That(app.Last).IsEqualTo(1);
+        await Assert.That(app.Clicks).IsEqualTo(1);
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task EachKindHasItsColourAndHoverShadesIt(bool dark)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ButtonApp { Theme = dark ? Theme.Dark : Theme.Light };
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        Theme t = app.Theme;
+        SemanticNode save = host.Find("Save", Role.Button), delete = host.Find("Delete", Role.Button);
+
+        // A point in the padding, clear of the label.
+        RgbaImage before = host.Capture();
+        await AssertNear(before, (int)save.Bounds.X + 4, (int)save.Bounds.Y + 3, t.Accent);
+        await AssertNear(before, (int)delete.Bounds.X + 4, (int)delete.Bounds.Y + 3, t.Error);
+
+        host.PointerMove(save.Bounds.X + 4, save.Bounds.Y + 3);
+        host.Settle();
+        RgbaImage hovered = host.Capture();
+        (int delta, byte alpha) = Shade(before, hovered, (int)save.Bounds.X + 4, (int)save.Bounds.Y + 3);
+        await Assert.That(delta).IsGreaterThanOrEqualTo(6);   // shaded, not swapped for a translucent overlay
+        await Assert.That(alpha).IsEqualTo((byte)255);
+    }
+
+    [Test]
+    public async Task ReducedMotionAndTransparencySetOnTheAppReachTheWindow()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ButtonApp { ReducedMotion = true, ReducedTransparency = true };
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        await Assert.That(host.Ui.ReducedMotion).IsTrue();
+        await Assert.That(host.Ui.ReducedTransparency).IsTrue();
+        app.ReducedTransparency = false;
+        await Assert.That(host.Ui.ReducedTransparency).IsFalse();
+        await Assert.That(app.ReducedMotion).IsTrue();
+    }
+
+    private static (int Delta, byte Alpha) Shade(RgbaImage before, RgbaImage after, int x, int y)
+    {
+        Span<byte> a = before.Pixel(x, y), b = after.Pixel(x, y);
+        return (Math.Abs(a[0] - b[0]) + Math.Abs(a[1] - b[1]) + Math.Abs(a[2] - b[2]), b[3]);
+    }
+
+    private static async Task AssertNear(RgbaImage image, int x, int y, ColorF expected) =>
+        await Assert.That(Distance(image, x, y, expected)).IsLessThanOrEqualTo(9);
+
+    private static int Distance(RgbaImage image, int x, int y, ColorF expected)
+    {
+        Span<byte> p = image.Pixel(x, y);
+        return Math.Abs(p[0] - (int)MathF.Round(expected.R * 255)) + Math.Abs(p[1] - (int)MathF.Round(expected.G * 255))
+            + Math.Abs(p[2] - (int)MathF.Round(expected.B * 255));
+    }
+}

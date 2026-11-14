@@ -77,7 +77,7 @@ public sealed class BoardApp(int gridCells, double benchSeconds, bool reducedMot
 
     protected override void Started(UiContext ui)
     {
-        ui.ReducedMotion = reducedMotion;
+        ReducedMotion = reducedMotion;
         if (gridCells > 0) _cells = new bool[gridCells];
         for (int i = 0; i < 6; i++) AddItem(_items.Count);
         if (benchSeconds > 0)
@@ -142,8 +142,8 @@ public sealed class BoardApp(int gridCells, double benchSeconds, bool reducedMot
             case 'a': Dispatch(ui, new Msg(Action.Add)); break;
             case 'l': Dispatch(ui, new Msg(Action.ToggleLayout)); break;
             case 'r':
-                ui.ReducedMotion = !ui.ReducedMotion;
-                Console.WriteLine($"[board] reduced motion {(ui.ReducedMotion ? "on" : "off")}");
+                ReducedMotion = !ReducedMotion;
+                Console.WriteLine($"[board] reduced motion {(ReducedMotion ? "on" : "off")}");
                 break;
         }
     }
@@ -249,7 +249,7 @@ public sealed class BoardApp(int gridCells, double benchSeconds, bool reducedMot
 
     protected override void OnTick(UiContext ui)
     {
-        if (LastUpdateMs > 0) _updateMs.Add(LastUpdateMs);
+        if (Stats.LastUpdateMs > 0) _updateMs.Add(Stats.LastUpdateMs);
         if (ui.Now >= _benchEnd)
         {
             if (!_reported)

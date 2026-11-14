@@ -39,9 +39,9 @@ internal static class Gallery
         {
             using (ui.RadioGroup().Key(1).Label("Size").Begin())
             {
-                ui.Radio("Small", false, Msg.Toggle).Key(1);
-                ui.Radio("Medium", true, Msg.Toggle).Key(2);
-                ui.Radio("Large", false, Msg.Toggle).Key(3).Disabled();
+                ui.Radio(false, Msg.Toggle, "Small").Key(1);
+                ui.Radio(true, Msg.Toggle, "Medium").Key(2);
+                ui.Radio(false, Msg.Toggle, "Large").Key(3).Disabled();
             }
             using (ui.Column().Gap(10).Key(2).Begin())
             {
@@ -56,10 +56,10 @@ internal static class Gallery
         }
         using (ui.Tabs().Key(31).Width(360).Label("Folders").Begin())
         {
-            ui.Tab("Inbox", true, Msg.Toggle).Key(1);
-            ui.Tab("Sent", false, Msg.Toggle).Key(2);
-            ui.Tab("Spam", false, Msg.Toggle).Key(3).Disabled();
-            ui.Tab("Archive", false, Msg.Toggle).Key(4);
+            ui.Tab(true, Msg.Toggle, "Inbox").Key(1);
+            ui.Tab(false, Msg.Toggle, "Sent").Key(2);
+            ui.Tab(false, Msg.Toggle, "Spam").Key(3).Disabled();
+            ui.Tab(false, Msg.Toggle, "Archive").Key(4);
         }
         using (ui.TabPanel().Key(32).Label("Inbox").Begin())
             ui.Text("Inbox panel").Key(1);

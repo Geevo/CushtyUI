@@ -75,22 +75,22 @@ public class DragBatchTests
         await Assert.That(app.T.DraggingScrollbar).IsTrue();
 
         // A 1000 Hz mouse: eight moves arrive in one batch, each hundreds of pages from the last.
-        int renders = app.RenderCount;
+        int renders = app.Stats.RenderCount;
         float travel = track.Height - thumb.Height;
         for (int k = 1; k <= 8; k++)
             app.OnEvent(host.Ui, new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y + travel * k / 16 });
-        await Assert.That(app.RenderCount).IsEqualTo(renders);  // not once per move
+        await Assert.That(app.Stats.RenderCount).IsEqualTo(renders);  // not once per move
         app.OnEventsHandled(host.Ui);
-        await Assert.That(app.RenderCount).IsEqualTo(renders + 1); // once, for the last position
+        await Assert.That(app.Stats.RenderCount).IsEqualTo(renders + 1); // once, for the last position
         await Assert.That(host.Queue.Count).IsLessThan(host.Queue.Capacity / 4);
 
         // More moves before anything new was presented: nothing is sent; the app asks for a wake-up.
-        renders = app.RenderCount;
+        renders = app.Stats.RenderCount;
         int queued = host.Queue.Count;
         for (int k = 9; k <= 12; k++)
             app.OnEvent(host.Ui, new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y + travel * k / 16 });
         app.OnEventsHandled(host.Ui);
-        await Assert.That(app.RenderCount).IsEqualTo(renders);
+        await Assert.That(app.Stats.RenderCount).IsEqualTo(renders);
         await Assert.That(host.Queue.Count).IsEqualTo(queued);
         await Assert.That(host.Snapshot.TakeWakeRequest()).IsTrue();
 
@@ -103,7 +103,7 @@ public class DragBatchTests
 
         // After the next present (the wake-up), the latest position goes out with its rows.
         app.OnEventsHandled(host.Ui);
-        await Assert.That(app.RenderCount).IsEqualTo(renders + 1);
+        await Assert.That(app.Stats.RenderCount).IsEqualTo(renders + 1);
         host.Frame();
         offset = (float)Scrollbars.OffsetForThumb(rect, extent, 6, 1, thumb.Y + travel * 12 / 16);
         await Assert.That(host.Compositor.GetScrollOffset(list, host.Clock.Now).Y).IsEqualTo(offset).Within(0.5f);
