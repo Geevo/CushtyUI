@@ -351,7 +351,7 @@ public sealed unsafe partial class WebGpuRenderer
                 s.Start = g;
                 s.X0 = x0; s.Y0 = y0; s.X1 = x1; s.Y1 = y1;
                 s.Sigma = glasses[gi].Lens.X;
-                s.Depth = glasses[gi].Lens.Y;
+                s.Depth = glasses[gi].Lens.Y * (1 + glasses[gi].Lens.W); // the colour split reads further out
                 s.Layer = Math.Min(count, BackdropLayers - 1);
                 s.Reused = false;
                 count++;
@@ -363,7 +363,7 @@ public sealed unsafe partial class WebGpuRenderer
                 s.X0 = MathF.Min(s.X0, x0); s.Y0 = MathF.Min(s.Y0, y0);
                 s.X1 = MathF.Max(s.X1, x1); s.Y1 = MathF.Max(s.Y1, y1);
                 s.Sigma = MathF.Max(s.Sigma, glasses[gi].Lens.X);
-                s.Depth = MathF.Max(s.Depth, glasses[gi].Lens.Y);
+                s.Depth = MathF.Max(s.Depth, glasses[gi].Lens.Y * (1 + glasses[gi].Lens.W));
             }
             _glassUpload[gi].Look.Z = _segments[count - 1].Layer;
         }

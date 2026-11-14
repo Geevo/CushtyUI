@@ -223,10 +223,14 @@ fn sample_backdrop(window_px: vec2f, layer: i32) -> vec4f {
 // premultiplied colour before border, dither and coverage.
 fn glass_body(g: Glass, tint: vec4f, pixel: vec2f, dist: f32, n: vec2f, s: f32, ti: u32) -> vec4f {
     let inside = max(-dist, 0.0);
-    // A rounded bevel: no bend in the middle, the most at the edge, which shows what lies lens depth outside it,
-    // so what is around the glass is drawn squeezed into its rim.
+    // The edge is rounded like a thick slab of glass: flat inside the lens band, then falling away ever faster to
+    // the edge (a quarter circle). Seen through it, what is behind is pushed outward by the slope, so what lies
+    // around the glass is pulled into its rim, squeezed and curved, and the bend is greatest at the very edge.
     let x = clamp(1.0 - inside / max(g.lens.z * s, 1.0), 0.0, 1.0);
     let bend = g.lens.y * s * (1.0 - sqrt(max(1.0 - x * x, 0.0)));
+    // The rim's surface normal: tilted outward by the slope of that quarter circle.
+    let slope = x / sqrt(max(1.0 - x * x, 0.04));
+    let normal3 = normalize(vec3f(n * slope, 1.0));
     var off = n * bend;
     if (ti != 0u) {
         let t = transforms[ti];
@@ -252,13 +256,23 @@ fn glass_body(g: Glass, tint: vec4f, pixel: vec2f, dist: f32, n: vec2f, s: f32, 
     if (layer < 0) {
         color = vec4f(tint.rgb / max(tint.a, 1e-4), 1.0); // no backdrop: the tint, opaque
     }
-    // A soft sheen inside the lit edge, along the lens (light from the upper left).
-    let facing = dot(n, vec2f(-0.5, -0.8660254));
-    let sheen = g.rim.a * 0.18 * x * x * max(facing, 0.0);
+    // Light on the rounded rim, from the upper left: a specular glint where the rim faces it, a weaker one on the
+    // far side (light that came through the glass), both gathered at the corners facing it and away from it, and a
+    // sheen all round where the rim is steep (it reflects more there).
+    let facing = dot(n, vec2f(-0.70710678, -0.70710678));
+    let corner = pow(abs(facing), 6.0);
+    let half_v = vec3f(-0.343, -0.343, 0.874);
+    let spec = pow(max(dot(normal3, half_v), 0.0), 24.0);
+    let back = pow(max(dot(normal3 * vec3f(-1.0, -1.0, 1.0), half_v), 0.0), 24.0) * 0.5;
+    let sheen = g.rim.a * (0.9 * (spec + back) * corner * x + 0.22 * x * x * x);
     color = vec4f(mix(color.rgb, g.rim.rgb * color.a, clamp(sheen, 0.0, 1.0)), color.a);
 
-    // Contrast minimum: darken (or lighten) towards the side the text contrasts with most.
-    if (g.look.y > 0.0 && g.text.a > 0.0 && color.a > 0.0) {
+    // Contrast minimum: darken (or lighten) towards the side the text contrasts with most. Text sits inside the
+    // padding, not on the rim, so the outer few px keep the backdrop's own colours: the minimum fades out from
+    // 10 px inside the edge to 2 px.
+    let keep = smoothstep(2.0 * s, 10.0 * s, inside);
+    if (g.look.y > 0.0 && g.text.a > 0.0 && color.a > 0.0 && keep > 0.0) {
+        let before = color;
         let tl = luminance(to_linear(g.text.rgb));
         var lin = to_linear(color.rgb / color.a);
         let l = luminance(lin);
@@ -274,12 +288,12 @@ fn glass_body(g: Glass, tint: vec4f, pixel: vec2f, dist: f32, n: vec2f, s: f32, 
                 lin = vec3f(1.0) - (vec3f(1.0) - lin) * ((1.0 - lmin) / max(1.0 - l, 1e-4));
             }
         }
-        color = vec4f(to_srgb(clamp(lin, vec3f(0.0), vec3f(1.0))) * color.a, color.a);
+        color = mix(before, vec4f(to_srgb(clamp(lin, vec3f(0.0), vec3f(1.0))) * color.a, color.a), keep);
     }
 
     // Rim light: a thin bright edge, strongest where it faces the light or faces away from it.
     let rim_t = clamp(1.0 - inside / (1.25 * s), 0.0, 1.0);
-    let rim = g.rim.a * rim_t * rim_t * (0.25 + 0.75 * facing * facing);
+    let rim = g.rim.a * rim_t * rim_t * (0.3 + 0.7 * corner);
     return vec4f(mix(color.rgb, g.rim.rgb * color.a, clamp(rim, 0.0, 1.0)), color.a);
 }
 

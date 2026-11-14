@@ -5,7 +5,8 @@
 //   (no args)               interactive
 //   --perf                  headless: GPU and CPU time per frame for 0, 1, 4 and 16 glass cards over the moving
 //                           picture, at scale 1 and 2 (VK_DRIVER_FILES picks the GPU)
-//   --shot <file.png>       headless: render the sample once (after it settles) to a PNG
+//   --shot <file.png> [light] [2x]
+//                           headless: render the sample with everything open (after it settles) to a PNG
 //
 // Keys: Tab / Shift+Tab move focus, Space / Enter press, Esc quits.
 
@@ -19,28 +20,29 @@ using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
 if (args.Length > 0 && args[0] == "--perf") return GlassPerf.Run();
-if (args.Length > 1 && args[0] == "--shot") return GlassPerf.Shot(args[1]);
+if (args.Length > 1 && args[0] == "--shot") return GlassPerf.Shot(args[1], Array.IndexOf(args, "light") > 1, Array.IndexOf(args, "2x") > 1 ? 2 : 1);
 return DesktopHost.Run(new GlassApp(), new DesktopOptions { Title = "gpu-cs · Glass", Width = GlassApp.Width, Height = GlassApp.Height });
 
 public enum Act : byte { None, Tab, Dark, Solid, Motion, Blur, Bend, OpenPlayer, ClosePlayer, Volume, Cluster, Notify, Dismiss, Play }
 
 public readonly record struct Msg(Act Action, int Id = 0);
 
-public sealed class GlassApp(int perfCards = -1) : UiApp<Msg>
+public sealed class GlassApp(int perfCards = -1, bool light = false) : UiApp<Msg>
 {
     public const int Width = 1100, Height = 720;
     private static readonly string[] TabNames = ["Listen now", "Browse", "Radio", "Library"];
     private static readonly string[] Notes = ["Download finished", "New episode out", "Synced 12 songs", "Back online", "Playlist updated"];
 
     private int _tab;
-    private bool _dark = true, _solid, _motion, _player, _cluster, _playing;
-    private readonly SliderState _blur = new(0, 40, 18, step: 1);
-    private readonly SliderState _bend = new(0, 24, 10, step: 1);
+    private bool _dark = !light, _solid, _motion, _player, _cluster, _playing;
+    // The sliders start at the theme's look.
+    private readonly SliderState _blur = new(0, 30, Theme.Dark.Glass.Blur, step: 1);
+    private readonly SliderState _bend = new(0, 60, Theme.Dark.Glass.Depth, step: 1);
     private readonly SliderState _volume = new(0, 100, 60, step: 1);
     private readonly List<int> _notes = new(8);
     private int _nextNote;
 
-    protected override void Started(UiContext ui) => Theme = Theme.Dark;
+    protected override void Started(UiContext ui) => Theme = _dark ? Theme.Dark : Theme.Light;
 
     protected override void Render(Ui<Msg> ui)
     {
@@ -259,11 +261,11 @@ public static class GlassPerf
         return host.RendererDescription;
     }
 
-    public static int Shot(string path)
+    public static int Shot(string path, bool light, float scale)
     {
         using FontLibrary fonts = FontLibrary.CreateDefault() ?? throw new InvalidOperationException("No fonts.");
-        var app = new GlassApp();
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = GlassApp.Width, Height = GlassApp.Height, Fonts = fonts });
+        var app = new GlassApp(light: light);
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = GlassApp.Width, Height = GlassApp.Height, Scale = scale, Fonts = fonts });
         host.Advance(0.5);
         app.ShowEverything();
         host.Advance(1.5);

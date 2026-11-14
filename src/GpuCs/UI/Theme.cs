@@ -102,9 +102,9 @@ public sealed class Theme
         ScrollbarActive = new(1, 1, 1, 0.55f),
         Glass = new GlassStyle
         {
-            Tint = new(0.10f, 0.11f, 0.14f, 0.38f),
-            Blur = 10, Depth = 14, LensWidth = 20, Chroma = 0.12f, Saturation = 1.6f,
-            Rim = new(1, 1, 1, 0.42f),
+            Tint = new(0.10f, 0.11f, 0.14f, 0.18f),
+            Blur = 3, Depth = 28, LensWidth = 24, Chroma = 0.25f, Saturation = 1.6f,
+            Rim = new(1, 1, 1, 0.5f),
             MinContrast = 4.5f,
             Shadow = new BoxShadow(0, 8, 24, new ColorF(0, 0, 0, 0.35f)),
         },
@@ -138,8 +138,8 @@ public sealed class Theme
         ScrollbarActive = new(0, 0, 0, 0.55f),
         Glass = new GlassStyle
         {
-            Tint = new(1f, 1f, 1f, 0.40f),
-            Blur = 10, Depth = 14, LensWidth = 20, Chroma = 0.12f, Saturation = 1.5f,
+            Tint = new(1f, 1f, 1f, 0.22f),
+            Blur = 3, Depth = 28, LensWidth = 24, Chroma = 0.25f, Saturation = 1.5f,
             Rim = new(1, 1, 1, 0.85f),
             MinContrast = 4.5f,
             Shadow = new BoxShadow(0, 6, 20, new ColorF(0, 0, 0, 0.16f)),
