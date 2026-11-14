@@ -96,6 +96,35 @@ public class CompositorTests
     }
 
     [Test]
+    public async Task TextReplacedNextToRemovedVisualsKeepsItsGlyphBufferSize()
+    {
+        // Ten visuals of text, one replaced by a new one at a time: the buffer fills, and packing it while a removed
+        // visual's hole is still open must not move the visual being written (its run went to another slot and the
+        // live count crept up until the buffer doubled, every few hundred replacements).
+        var c = new Compositor();
+        c.Apply(CompositorCommand.Viewport(800, 600, 1, 0));
+        const int Visuals = 10, Glyphs = 20;
+        int next = 1;
+        void AddText(int id)
+        {
+            c.Apply(CompositorCommand.Create(id, 0));
+            c.Apply(CompositorCommand.Text(id, Glyphs, 0, 14, 0));
+            for (int g = 0; g < Glyphs; g++) c.Apply(CompositorCommand.Glyph(id, (uint)g, g * 8, 0, 0));
+        }
+        for (; next <= Visuals; next++) AddText(next);
+        int growths = -1;
+        for (int i = 0; i < 2000; i++, next++)
+        {
+            c.Apply(CompositorCommand.Remove(next - Visuals, 0));
+            AddText(next);
+            c.Apply(CompositorCommand.Text(next - 1, Glyphs, 0, 14, 0)); // an older one rewritten past the hole
+            for (int g = 0; g < Glyphs; g++) c.Apply(CompositorCommand.Glyph(next - 1, (uint)g, g * 8, 0, 0));
+            if (i == 100) growths = c.CapacityGrowths;
+        }
+        await Assert.That(c.CapacityGrowths).IsEqualTo(growths);
+    }
+
+    [Test]
     public async Task RemovingManyVisualsInABatchKeepsPaintOrderAndIds()
     {
         // Removals leave holes that are closed once before the next frame (a list window shift removes

@@ -71,6 +71,7 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public ImageFit Fit;
     public GpuCs.Imaging.VectorPath? IconPath; // an Icon: drawn in the text colour, fitted into the element's box
     public bool Disabled;           // Disabled(): this element and its subtree take no input and are dimmed
+    public bool Inert;              // a shut expander's body: no input, not dimmed, left out of the semantic tree
     public bool HasContextMenu;
     public TMsg ContextMenu;        // OnContextMenu(): right click, Menu key, Shift+F10
     public KeyChord Shortcut;       // Shortcut(): sends Click when pressed anywhere in the window
@@ -368,6 +369,7 @@ public sealed partial class Ui<TMsg> where TMsg : unmanaged
         d.Label = placeholder; // the name until Label() or LabelledBy() gives a better one
         d.LabelIsFallback = true;
         d.Text.Wrap = editor.Multiline;
+        d.Text.Top = editor.Multiline;
         d.Layout.Padding = Edges.Symmetric(8, 6);
         d.Paint.Fill = Theme.Field;
         d.Paint.BorderWidth = 1;
@@ -1231,8 +1233,10 @@ public sealed partial class Ui<TMsg> where TMsg : unmanaged
         if (_depth <= 1) throw new InvalidOperationException("Scope disposed more times than opened.");
         ControlPart part = Items[_stack[_depth - 1]].Part;
         if (part == ControlPart.Split) AddDivider(_stack[_depth - 1]); // while it is still open
+        else if (part == ControlPart.Banner) CloseLast(_stack[_depth - 1]); // the app's actions go before its close button
         else if (part == ControlPart.TableRow) SizeCells(_stack[_depth - 1]);
         _depth--;
+        if (part == ControlPart.ExpanderBody && _depth > 2) _depth -= 2; // the clip and the expander, opened by Expander()
         if (part == ControlPart.TableBody && _depth > 1)
         {
             // The table around it, which takes the name the app gave the body (what Table() returned).
@@ -1320,7 +1324,14 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
     public Element<TMsg> Padding(Edges padding) { D.Layout.Padding = padding; return this; }
     public Element<TMsg> Gap(float gap) { D.Layout.Gap = gap; D.Layout.RowGap = gap; return this; }
 
-    /// <summary>A grid's gaps between columns and between rows.</summary>
+    /// <summary>
+    /// Children that don't fit flow onto more lines: a row's onto rows below, a column's into columns beside, spaced by
+    /// <c>Gap(along, between)</c>. Growable children share what is left of their line. It asks for one line's length
+    /// and shrinks to fit like wrapping text.
+    /// </summary>
+    public Element<TMsg> WrapItems(bool wrap = true) { D.Layout.Wrap = wrap; return this; }
+
+    /// <summary>A grid's gaps between columns and between rows; a wrapping row's between items and between lines.</summary>
     public Element<TMsg> Gap(float column, float row) { D.Layout.Gap = column; D.Layout.RowGap = row; return this; }
 
     /// <summary>A grid's column tracks, left to right.</summary>

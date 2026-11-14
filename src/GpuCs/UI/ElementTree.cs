@@ -81,6 +81,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public float ScrollY;           // presented scroll offset, from the snapshot
         public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
         public float EditScrollX;       // a single-line field's horizontal scroll, keeping the caret in view
+        public float WrapAt;            // a wrapping container: the line length it was last arranged to (0: not yet)
+        public float WrapCross;         // and the depth of its lines measured at that length
         public bool HasSentCaret;       // caret + decorations sent for the current focus
         public Vector3 SentCaret;
         public int SentEditVersion, SentEditTextVersion;
@@ -111,6 +113,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public float Progress;          // 0..1, or -1: indeterminate
         public bool OwnDisabled;        // Disabled() on this element (dimmed)
         public bool Disabled;           // effective: its own or an ancestor's
+        public bool Inert;              // inside a shut expander (or another Inert element): no input, not in the semantic tree
         public int SentImageId;
         public ImageFit SentFit;
         public ImageState SentImageState;
@@ -278,14 +281,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _chars = ui.Chars;
         _uiTracks = ui.Tracks;
         _overlayCount = 0;
+        _toastStack = -1;
         bool themeChanged = !_themeSent || !ReferenceEquals(ui.Theme, _theme);
         if (themeChanged) SendTheme(ui.Theme);
         _snapPaint = themeChanged; // colours switch theme in one frame, even on animated elements
 
-        Reconcile(ui.Items, 0, 0, parentAnimated: false, parentSpring: default, clipAncestor: -1, parentDisabled: false);
+        Reconcile(ui.Items, 0, 0, parentAnimated: false, parentSpring: default, clipAncestor: -1, parentDisabled: false, parentInert: false);
         if (_morphFromCount > 0 || _morphToCount > 0) ResolveMorphs();
         DropDisabledInteraction();
         RestoreListFocus();
+        SyncToasts();
         if (themeChanged) RepaintAll();
         _snapPaint = false;
 
@@ -393,10 +398,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private static bool ClipsChildren(in ElementDesc<TMsg> desc) => desc.Overlay || desc.Layout.Clip || desc.Layout.Scroll != ScrollMode.None;
 
-    private void Reconcile(ElementDesc<TMsg>[] items, int d, int n, bool parentAnimated, SpringSpec parentSpring, int clipAncestor, bool parentDisabled)
+    private void Reconcile(ElementDesc<TMsg>[] items, int d, int n, bool parentAnimated, SpringSpec parentSpring, int clipAncestor, bool parentDisabled, bool parentInert)
     {
         ref ElementDesc<TMsg> desc = ref items[d];
-        bool disabled = desc.Disabled || parentDisabled;
+        bool inert = desc.Inert || parentInert;
+        bool disabled = desc.Disabled || parentDisabled || inert; // inert takes no input, as disabled does, but isn't dimmed
         bool animated = desc.Animated || parentAnimated;
         SpringSpec spring = desc.Animated ? desc.Spring : parentSpring;
         {
@@ -415,6 +421,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _selects[n] = desc.Select;
             _controls[n] = desc.Control;
             node.Part = desc.Part;
+            if (desc.Part == ControlPart.Toasts) _toastStack = n;
             node.Masked = desc.Masked;
             if (node.SplitPosition != desc.SplitPosition)
             {
@@ -437,6 +444,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Scrim = desc.Scrim;
             node.Modal = desc.Modal;
             node.Disabled = disabled;
+            node.Inert = inert;
             node.HasContextMenu = desc.HasContextMenu;
             _contextMenus[n] = desc.ContextMenu;
             node.Shortcut = desc.Shortcut;
@@ -576,7 +584,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _nodes[cn].NextSibling = -1;
             prev = cn;
 
-            Reconcile(items, dc, cn, animated, spring, childClip, disabled);
+            Reconcile(items, dc, cn, animated, spring, childClip, disabled, inert);
         }
         if (prev < 0) _nodes[n].FirstChild = -1;
         if (cursor != oldEnd) orderChanged = true;
@@ -1122,6 +1130,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         if (flow > 1) main += l.Gap * (flow - 1);
 
+        // A wrapping container asks for one line's length, and is as deep as its lines were at the length it was
+        // last arranged to (Arrange lays out again if that changes).
+        if (l.Wrap && !l.Grid && flow > 0)
+        {
+            if (node.WrapAt > 0) cross = WrappedCross(n, row, node.WrapAt);
+            node.WrapCross = cross;
+        }
         float contentW = row ? main : cross, contentH = row ? cross : main;
         if (l.Grid)
         {
@@ -1203,6 +1218,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (l.Grid)
         {
             ArrangeGrid(n, rect, inner);
+            return;
+        }
+        if (l.Wrap)
+        {
+            ArrangeWrapped(n, rect, inner, row);
+            if (l.Scroll != ScrollMode.None) SyncScrollExtent(n);
             return;
         }
 
@@ -1708,7 +1729,112 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     // True for an auto-width wrapping text node when its width runs along the given axis (row = horizontal).
     private bool WrapsAlong(int c, bool row) =>
-        row && _nodes[c].HasText && _nodes[c].Layout.Width.Kind == SizeKind.Auto && _texts[c] is { Style.Wrap: true };
+        row && _nodes[c].Layout.Width.Kind == SizeKind.Auto
+        && (_nodes[c].HasText && _texts[c] is { Style.Wrap: true } || _nodes[c].Layout is { Wrap: true, Direction: Axis.Row, Grid: false });
+
+    // Wrapping containers -----------------------------------------------------------------------------
+
+    // Laid out in a wrapping container's lines (not taken out of flow, a popup or a text run).
+    private bool InLine(int c) => !_nodes[c].Layout.Absolute && !_nodes[c].Overlay && !_nodes[c].IsSpan && !_nodes[c].TabIndicator;
+
+    private float MainOf(int c, bool row) => row ? _nodes[c].Measured.X : _nodes[c].Measured.Y;
+
+    private float CrossOf(int c, bool row) => row ? _nodes[c].Measured.Y : _nodes[c].Measured.X;
+
+    // The first child of the next line after the line starting at `first`, a line being at most `limit` long.
+    private int LineEnd(int first, bool row, float limit, float gap, out float length, out float depth, out float grow)
+    {
+        length = depth = grow = 0;
+        int count = 0, c = first;
+        for (; c >= 0; c = _nodes[c].NextSibling)
+        {
+            if (!InLine(c)) continue;
+            float m = MainOf(c, row);
+            if (count > 0 && length + gap + m > limit + 0.01f) break;
+            length += (count > 0 ? gap : 0) + m;
+            depth = MathF.Max(depth, CrossOf(c, row));
+            grow += GrowWeight(ref _nodes[c].Layout, row);
+            count++;
+        }
+        return c;
+    }
+
+    // How deep a wrapping container's lines are at a line length of `limit`.
+    private float WrappedCross(int n, bool row, float limit)
+    {
+        ref LayoutStyle l = ref _nodes[n].Layout;
+        float total = 0;
+        int lines = 0;
+        for (int c = _nodes[n].FirstChild; c >= 0;)
+        {
+            int next = LineEnd(c, row, limit, l.Gap, out _, out float depth, out _);
+            if (next == c) break;
+            total += depth;
+            lines++;
+            c = next;
+        }
+        return lines > 1 ? total + l.RowGap * (lines - 1) : total;
+    }
+
+    // Children in lines no longer than the inner length, each line as deep as its deepest child; growable children
+    // share what is left of their line. Lays out again if the lines' depth isn't what was measured.
+    private void ArrangeWrapped(int n, RectF rect, RectF inner, bool row)
+    {
+        ref LayoutStyle l = ref _nodes[n].Layout;
+        float limit = row ? inner.Width : inner.Height;
+        if (_nodes[n].WrapAt != limit)
+        {
+            _nodes[n].WrapAt = limit;
+            if (WrappedCross(n, row, limit) != _nodes[n].WrapCross)
+            {
+                MarkDirty(n);
+                _layoutAgain = true;
+            }
+        }
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            ref Node child = ref _nodes[c];
+            if (child.IsSpan) Arrange(c, rect);
+            else if (child.Layout.Absolute && !child.Overlay)
+            {
+                ref LayoutStyle cl = ref child.Layout;
+                float aw = cl.Width.Kind == SizeKind.Fill ? inner.Width : child.Measured.X;
+                float ah = cl.Height.Kind == SizeKind.Fill ? inner.Height : child.Measured.Y;
+                Arrange(c, new RectF(inner.X + cl.Offset.X, inner.Y + cl.Offset.Y, aw, ah));
+            }
+        }
+        float crossPos = row ? inner.Y : inner.X;
+        for (int first = _nodes[n].FirstChild; first >= 0;)
+        {
+            int next = LineEnd(first, row, limit, l.Gap, out float length, out float depth, out float growTotal);
+            if (next == first) break;
+            float free = limit - length, pos = row ? inner.X : inner.Y;
+            for (int c = first; c != next; c = _nodes[c].NextSibling)
+            {
+                if (!InLine(c)) continue;
+                ref LayoutStyle cl = ref _nodes[c].Layout;
+                float size = MainOf(c, row), grow = GrowWeight(ref cl, row);
+                if (grow > 0 && free > 0) size += free * grow / growTotal;
+                size = row ? Clamp(size, cl.MinWidth, cl.MaxWidth) : Clamp(size, cl.MinHeight, cl.MaxHeight);
+                if (size > limit && (grow > 0 || WrapsAlong(c, row))) size = MathF.Max(0, limit);
+                Length crossLength = row ? cl.Height : cl.Width;
+                bool stretch = crossLength.Kind == SizeKind.Fill || (crossLength.Kind == SizeKind.Auto && l.AlignItems == Align.Stretch);
+                float crossSize = stretch ? depth : CrossOf(c, row);
+                float crossOffset = l.AlignItems switch
+                {
+                    Align.Center => (depth - crossSize) * 0.5f,
+                    Align.End => depth - crossSize,
+                    _ => 0,
+                };
+                Arrange(c, row
+                    ? new RectF(pos, crossPos + crossOffset, size, crossSize)
+                    : new RectF(crossPos + crossOffset, pos, crossSize, size));
+                pos += size + l.Gap;
+            }
+            crossPos += depth + l.RowGap;
+            first = next;
+        }
+    }
 
     /// <summary>
     /// Re-breaks wrapping text at the arranged content width. Returns true if its height changed,
@@ -1980,6 +2106,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _hovered = target;
         if (old >= 0) SyncPaint(old, interaction: true);
         if (target >= 0) SyncPaint(target, interaction: true);
+        SyncToasts();
         return true;
     }
 
@@ -2523,7 +2650,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 if (host != null)
                 {
                     int length = host.GetClipboardText(ref _clipboard);
-                    if (length > 0) ed.Insert(_clipboard.AsSpan(0, length));
+                    if (length > 0 && !ChipText(_clipboard.AsSpan(0, length))) ed.Insert(_clipboard.AsSpan(0, length));
                 }
                 break;
             case 'z' when ctrl:
@@ -2537,7 +2664,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 return EditResult.Handled;
         }
         if (!vertical) _stickyX = float.NaN;
-        if (ed.TextVersion != textVersion) return EditResult.TextChanged;
+        if (ed.TextVersion != textVersion)
+        {
+            ComboEdited();
+            return EditResult.TextChanged;
+        }
         SyncEditor(n);
         return EditResult.Handled;
     }
@@ -2563,7 +2694,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         if (ev.Kind != PlatformEventKind.TextInput) return EditResult.None;
         if (!ed.Preedit.IsEmpty) ed.SetPreedit(default, 0);
+        if (ChipText(PlatformEvent.GetText(in ev))) return EditResult.TextChanged;
         ed.Insert(PlatformEvent.GetText(in ev));
+        ComboEdited();
         return EditResult.TextChanged;
     }
 
@@ -2628,6 +2761,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             Vector2 at = PresentedShift(node.SentClip);
             return new RectF(r.X - at.X, r.Y - at.Y, r.Width, r.Height);
+        }
+        if (node.Part == ControlPart.Toasts)
+        {
+            // Toasts stack up from the window's bottom right corner.
+            RectF win0 = _nodes[0].Rect;
+            float tw = MathF.Min(node.Measured.X, MathF.Max(0, win0.Width - 2 * ToastMargin));
+            float th = MathF.Min(node.Measured.Y, MathF.Max(0, win0.Height - 2 * ToastMargin));
+            Vector2 at = PresentedShift(node.SentClip);
+            return new RectF(win0.Right - ToastMargin - tw - at.X, win0.Bottom - ToastMargin - th - at.Y, tw, th);
         }
         RectF a;
         float Gap = PopupGap;
@@ -3439,7 +3581,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         for (int n = root; n >= 0 && n != end; n = NextPreOrder(n))
         {
             if (!IsFocusable(n)) continue;
-            if (_nodes[n].MenuPart == MenuPart.Title || _nodes[n].Part is ControlPart.Header or ControlPart.Reveal)
+            if (_nodes[n].MenuPart == MenuPart.Title || _nodes[n].Part is ControlPart.Header or ControlPart.Reveal or ControlPart.ChipRemove or ControlPart.ComboOption)
             {
                 // Menu titles aren't tab stops (F10 reaches the bar), nor column titles. Tab from one goes on after it.
                 if (n == _focused) seenCurrent = true;
@@ -3541,6 +3683,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool CloseSelectOutside(int hitVisualId)
     {
+        CloseComboOutside(hitVisualId);
         if (CloseFieldOutside(hitVisualId)) return true;
         int list = OpenSelectList();
         if (list < 0) return false;
@@ -3822,6 +3965,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _focused = n;
         _quietFocus = false;
         _semanticChanges++;
+        SyncToasts();
         _stickyX = float.NaN;
         if (old >= 0 && _nodes[old].Alive)
         {

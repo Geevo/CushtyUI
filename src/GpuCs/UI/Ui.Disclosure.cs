@@ -1,0 +1,256 @@
+using GpuCs.Imaging;
+
+namespace GpuCs.UI;
+
+// Expanders and accordions: a header button that opens and shuts a body, which springs open and shut.
+public sealed partial class Ui<TMsg>
+{
+    /// <summary>
+    /// An expander: a header button with a chevron and <paramref name="title"/>, and under it a body that is shown while
+    /// <paramref name="open"/>. Clicking the header, or Space or Enter on it, delivers <paramref name="toggle"/>; the app
+    /// flips its flag. The chevron turns and the body's height springs open and shut, clipped; a shut body takes no
+    /// input and is left out of the semantic tree, but its elements live on (a text field keeps its caret). The header
+    /// reads as a button that is expanded or collapsed. Returns the body: <c>Begin()</c> it and describe the content
+    /// inside, every pass, open or not (disposing it closes the expander too).
+    /// Elements after the expander slide only if their parent animates (as <see cref="Accordion"/> does).
+    /// </summary>
+    /// <example><code>
+    /// using (ui.Expander(state.Advanced, Msg.ToggleAdvanced, "Advanced").Begin())
+    ///     ui.Checkbox(state.Proxy, Msg.ToggleProxy, "Use a proxy");
+    /// </code></example>
+    public Element<TMsg> Expander(bool open, TMsg toggle, ReadOnlySpan<char> title)
+    {
+        ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
+        bool inAccordion = parent.Part == ControlPart.Accordion;
+        // In an accordion, a rule between sections.
+        if (inAccordion && parent.LastChild >= 0) Box().Height(1).FillWidth().Fill(Theme.Border).Role(UI.Role.Decoration);
+
+        Element<TMsg> outer = Column().FillWidth().Animate(Theme.Spring);
+        Items[outer.Index].Part = ControlPart.Expander;
+        Push(outer.Index); // closed with the body, when the app's Begin() on it is disposed
+
+        Element<TMsg> header = Row().Key("gpu-cs.expander.header").FillWidth().Gap(8).AlignItems(Align.Center)
+            .Padding(inAccordion ? 12 : 8, inAccordion ? 10 : 6)
+            .HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(toggle).Role(UI.Role.Button);
+        if (!inAccordion) header.Radius(Theme.Radius);
+        ref ElementDesc<TMsg> h = ref Items[header.Index];
+        h.Part = ControlPart.ExpanderHeader;
+        h.Expanded = open;
+        using (header.Begin())
+        {
+            Icon(s_chevronRight).Key(1).Size(16, 16).TextColor(Theme.MutedText).Rotate(open ? 90 : 0).Role(UI.Role.Decoration);
+            Text(title).Key(2).Grow().Bold();
+        }
+
+        // The clip springs between no height and the body's; the body keeps its own size inside it.
+        Element<TMsg> clip = Column().Key("gpu-cs.expander.clip").FillWidth().Clip();
+        if (!open)
+        {
+            clip.Height(0).Opacity(0);
+            Items[clip.Index].Inert = true;
+        }
+        Push(clip.Index);
+        Element<TMsg> body = Column().Key("gpu-cs.expander.body").FillWidth().Gap(8)
+            .Padding(new Edges(inAccordion ? 36 : 32, 4, inAccordion ? 12 : 8, inAccordion ? 12 : 8));
+        Items[body.Index].Part = ControlPart.ExpanderBody;
+        return body;
+    }
+
+    /// <summary>
+    /// A bordered column of <see cref="Expander"/>s with rules between them, whose sections slide as one opens or shuts.
+    /// Which sections are open is the app's: to keep at most one open, open the one whose index the app keeps and have
+    /// each toggle set it (or clear it when that one is toggled again).
+    /// </summary>
+    public Element<TMsg> Accordion()
+    {
+        Element<TMsg> e = Column().FillWidth().Border(1, Theme.Border).Radius(Theme.Radius).Clip().Animate(Theme.Spring)
+            .Fill(Theme.Surface);
+        Items[e.Index].Part = ControlPart.Accordion;
+        return e;
+    }
+}
+
+/// <summary>What a <see cref="Ui{TMsg}.Banner"/> or toast tells: its colour, its icon and how it is announced.</summary>
+public enum NoticeKind : byte
+{
+    /// <summary>Information, in the accent colour; read politely.</summary>
+    Info,
+    /// <summary>Something done; read politely.</summary>
+    Success,
+    /// <summary>Something that asks for care; read politely.</summary>
+    Warning,
+    /// <summary>Something that went wrong: read at once, as an alert. An error toast doesn't time out.</summary>
+    Error,
+}
+
+// Banners: a coloured strip with an icon, the text, the app's actions and an optional close button.
+public sealed partial class Ui<TMsg>
+{
+    private static readonly VectorPath s_info =
+        VectorPath.Parse("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v5M12 7.6v.4").WithStroke(2, LineCap.Round, LineJoin.Round);
+    private static readonly VectorPath s_success =
+        VectorPath.Parse("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM8 12.2l2.8 2.8 5.2-5.6").WithStroke(2, LineCap.Round, LineJoin.Round);
+    private static readonly VectorPath s_warning =
+        VectorPath.Parse("M12 3.5l9.5 16.5h-19zM12 10v4.5M12 17.4v.2").WithStroke(2, LineCap.Round, LineJoin.Round);
+    private static readonly VectorPath s_error =
+        VectorPath.Parse("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM9 9l6 6M15 9l-6 6").WithStroke(2, LineCap.Round, LineJoin.Round);
+    private static readonly VectorPath s_close =
+        VectorPath.Parse("M7 7l10 10M17 7l-10 10").WithStroke(2, LineCap.Round, LineJoin.Round);
+
+    internal const string NoticeTextKey = "gpu-cs.notice.text";
+
+    /// <summary>The colour of a notice of <paramref name="kind"/> in the current theme.</summary>
+    public ColorF NoticeColor(NoticeKind kind) => kind switch
+    {
+        NoticeKind.Success => Theme.Success,
+        NoticeKind.Warning => Theme.Warning,
+        NoticeKind.Error => Theme.Error,
+        _ => Theme.Accent,
+    };
+
+    private static VectorPath NoticeIcon(NoticeKind kind) => kind switch
+    {
+        NoticeKind.Success => s_success,
+        NoticeKind.Warning => s_warning,
+        NoticeKind.Error => s_error,
+        _ => s_info,
+    };
+
+    // The surface tinted with a notice's colour.
+    private ColorF NoticeFill(NoticeKind kind) => Over(Theme.Surface, NoticeColor(kind) with { A = Theme.IsDark ? 0.16f : 0.10f });
+
+    /// <summary>
+    /// A banner across its parent: an icon and <paramref name="text"/> in <paramref name="kind"/>'s colour. Read as a
+    /// status (an alert for <see cref="NoticeKind.Error"/>), announced when it appears without taking the focus.
+    /// <c>Begin()</c> it to add actions (buttons) after the text.
+    /// </summary>
+    public Element<TMsg> Banner(NoticeKind kind, ReadOnlySpan<char> text) => Banner(kind, text, default, hasClose: false);
+
+    /// <summary>A banner with a close button at its end that delivers <paramref name="close"/>; the app stops describing it.</summary>
+    public Element<TMsg> Banner(NoticeKind kind, ReadOnlySpan<char> text, TMsg close) => Banner(kind, text, close, hasClose: true);
+
+    private Element<TMsg> Banner(NoticeKind kind, ReadOnlySpan<char> text, TMsg close, bool hasClose)
+    {
+        ColorF color = NoticeColor(kind);
+        Element<TMsg> banner = Row().FillWidth().Gap(12).AlignItems(Align.Center).Padding(new Edges(12, 8, hasClose ? 6 : 12, 8))
+            .MinHeight(44).Radius(Theme.Radius).Fill(NoticeFill(kind)).Border(1, color with { A = 0.45f })
+            .Role(kind == NoticeKind.Error ? UI.Role.Alert : UI.Role.Status).LabelledBy(NoticeTextKey);
+        Items[banner.Index].Part = ControlPart.Banner;
+        using (banner.Begin())
+        {
+            Icon(NoticeIcon(kind)).Key("gpu-cs.notice.icon").Size(20, 20).TextColor(color).Role(UI.Role.Decoration);
+            Text(text).Key(NoticeTextKey).Grow().Wrap();
+            if (hasClose) CloseButton(close).Key("gpu-cs.notice.close");
+        }
+        return banner;
+    }
+
+    private Element<TMsg> CloseButton(TMsg close)
+    {
+        Element<TMsg> button = Box().Size(28, 28).Center().Radius(Theme.Radius).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
+            .OnClick(close).Role(UI.Role.Button).Label("Dismiss");
+        Items[button.Index].Part = ControlPart.BannerClose;
+        using (button.Begin()) Icon(s_close).Size(16, 16).TextColor(Theme.MutedText);
+        return button;
+    }
+
+    // Moves a banner's close button after the actions the app added.
+    private void CloseLast(int banner)
+    {
+        ref ElementDesc<TMsg> b = ref Items[banner];
+        int prev = -1;
+        for (int c = b.FirstChild; c >= 0; prev = c, c = Items[c].NextSibling)
+        {
+            if (Items[c].Part != ControlPart.BannerClose) continue;
+            if (Items[c].NextSibling < 0) return; // already last
+            if (prev < 0) b.FirstChild = Items[c].NextSibling;
+            else Items[prev].NextSibling = Items[c].NextSibling;
+            Items[b.LastChild].NextSibling = c;
+            Items[c].NextSibling = -1;
+            b.LastChild = c;
+            return;
+        }
+    }
+}
+
+// Toasts: notices stacked in the window's corner that time out.
+public sealed partial class Ui<TMsg>
+{
+    /// <summary>Width of a toast (logical px), less when the window is narrower.</summary>
+    public const float ToastWidth = 360;
+
+    private const float ToastShadowRoom = 10;
+
+    /// <summary>
+    /// The toasts in <paramref name="state"/>, stacked up from the window's bottom right corner, newest at the bottom.
+    /// Describe it last in the root, every pass. A new toast springs in and pushes the others up; one that closes or
+    /// times out shrinks away. Each has its kind's icon, its text, its action button if it has one, and a close button.
+    /// Their time stops while the pointer is over the stack or the focus is in it. F6 moves the focus to the newest
+    /// toast and back. Each toast reads as a notification (an alert for errors), announced when it appears without
+    /// taking the focus. An action, a close or a timeout sets <see cref="ToastState.Event"/> and
+    /// <see cref="ToastState.Target"/> and delivers <paramref name="changed"/>.
+    /// </summary>
+    public Element<TMsg> Toasts(ToastState state, TMsg changed)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        // Each slot has room around its card for the shadow (its clip would cut it): the stack is that much wider.
+        Element<TMsg> stack = Column().Width(MathF.Min(ToastWidth, MathF.Max(0, Width - 32)) + 2 * ToastShadowRoom).Animate(Theme.Spring)
+            .Role(UI.Role.Group).Label("Notifications");
+        ref ElementDesc<TMsg> d = ref Items[stack.Index];
+        d.Overlay = true;
+        d.Layout.Absolute = true;
+        d.Part = ControlPart.Toasts;
+        d.Control = state;
+        d.Click = changed;
+        using (stack.Begin())
+            for (int i = state.FirstShown(); i < state.Count; i++) Toast(state, i, changed);
+        return stack;
+    }
+
+    private void Toast(ToastState state, int index, TMsg changed)
+    {
+        ref ToastState.Entry entry = ref state.EntryAt(index);
+        Toast toast = entry.Toast;
+        ColorF color = NoticeColor(toast.Kind);
+        // The slot: it shrinks to nothing as the toast leaves, and the toasts above slide down.
+        Element<TMsg> slot = Column().Key(toast.Id).FillWidth().Padding(new Edges(ToastShadowRoom, 2, ToastShadowRoom, ToastShadowRoom)).Clip();
+        ref ElementDesc<TMsg> s = ref Items[slot.Index];
+        s.Part = ControlPart.Toast;
+        s.Control = state;
+        s.OptionIndex = toast.Id;
+        if (entry.Leaving)
+        {
+            slot.Height(0).Opacity(0);
+            s.Inert = true;
+        }
+        else if (!entry.Entered) slot.Opacity(0).Translate(0, 24); // springs up into place on the next pass
+        using (slot.Begin())
+        {
+            Element<TMsg> card = Row().Key(1).FillWidth().Gap(10).AlignItems(Align.Center).Padding(new Edges(12, 10, 6, 10))
+                .Radius(8).Fill(Theme.RaisedSurface).HoverFill(Theme.RaisedSurface).Border(1, Theme.Border)
+                .Shadow(0, 2, 8, new ColorF(0, 0, 0, Theme.IsDark ? 0.4f : 0.14f))
+                .Role(toast.Kind == NoticeKind.Error ? UI.Role.Alert : UI.Role.Notification).LabelledBy(NoticeTextKey);
+            using (card.Begin())
+            {
+                Icon(NoticeIcon(toast.Kind)).Key("gpu-cs.notice.icon").Size(20, 20).TextColor(color).Role(UI.Role.Decoration);
+                Text(toast.Text).Key(NoticeTextKey).Grow().Wrap();
+                if (toast.Action is { } action)
+                {
+                    Element<TMsg> button = Text(action).Key("gpu-cs.toast.action").Padding(10, 5).Radius(Theme.Radius).Bold()
+                        .TextColor(Theme.Accent).HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(changed).Role(UI.Role.Button);
+                    ToastPart(button, ControlPart.ToastAction, state, toast.Id);
+                }
+                Element<TMsg> close = CloseButton(changed).Key("gpu-cs.notice.close");
+                ToastPart(close, ControlPart.ToastClose, state, toast.Id);
+            }
+        }
+    }
+
+    private void ToastPart(Element<TMsg> e, ControlPart part, ToastState state, int id)
+    {
+        ref ElementDesc<TMsg> d = ref Items[e.Index];
+        d.Part = part;
+        d.Control = state;
+        d.OptionIndex = id;
+    }
+}

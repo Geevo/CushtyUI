@@ -351,6 +351,9 @@ public sealed unsafe partial class AtSpiBridge
             Role.TableRow => (90, "table row"),
             Role.TableCell => (56, "table cell"),
             Role.ColumnHeader => (57, "table column header"),
+            Role.Notification => (101, "notification"),
+            Role.Status => (54, "status bar"),
+            Role.ListItem => (32, "list item"),
             _ => (67, "unknown"),
         };
     }
@@ -390,6 +393,9 @@ public sealed unsafe partial class AtSpiBridge
                 s |= Bit(Selectable);
                 if (n.Is(SemanticState.Selected)) s |= Bit(Selected);
                 if (n.Is(SemanticState.Expandable)) s |= Bit(Expandable) | Bit(n.Is(SemanticState.Expanded) ? Expanded : Collapsed);
+                break;
+            case Role.Button when n.Is(SemanticState.Expandable): // an expander's header
+                s |= Bit(Expandable) | Bit(n.Is(SemanticState.Expanded) ? Expanded : Collapsed);
                 break;
             case Role.ComboBox:
             case Role.MenuItem when n.Is(SemanticState.Expandable):
@@ -1193,8 +1199,9 @@ public sealed unsafe partial class AtSpiBridge
                 Emit(RootPath, EventObject, "ChildrenChanged", "add", now.IndexInParent[k], 0, 'r', (_bus, PathOf(now, k)));
                 continue;
             }
-            if (!old.Index.ContainsKey(now.Nodes[n.Parent].VisualId)) continue;
-            Emit(PathOf(now, n.Parent), EventObject, "ChildrenChanged", "add", now.IndexInParent[k], 0, 'r', (_bus, PathOf(now, k)));
+            if (old.Index.ContainsKey(now.Nodes[n.Parent].VisualId))
+                Emit(PathOf(now, n.Parent), EventObject, "ChildrenChanged", "add", now.IndexInParent[k], 0, 'r', (_bus, PathOf(now, k)));
+            if (IsLive(now, k)) AnnounceLive(now, k);
         }
 
         // Focus.
@@ -1205,6 +1212,11 @@ public sealed unsafe partial class AtSpiBridge
             if (oldFocus > 0 && now.Index.TryGetValue(oldFocus, out int was)) State(now, was, "focused", false);
             if (newFocus > 0) State(now, now.Focused, "focused", true);
         }
+
+        // The suggestion the keyboard is on, in a combo box whose text keeps the focus: announced from the combo box.
+        int oldActive = ActiveOption(old, out _), newActive = ActiveOption(now, out int combo);
+        if (newActive >= 0 && (oldActive < 0 || old.Nodes[oldActive].VisualId != now.Nodes[newActive].VisualId))
+            Emit(PathOf(now, combo), EventObject, "ActiveDescendantChanged", "", 0, 0, 'r', (_bus, PathOf(now, newActive)));
 
         // Changes to elements in both.
         for (int k = 0; k < now.Nodes.Count; k++)
@@ -1245,6 +1257,44 @@ public sealed unsafe partial class AtSpiBridge
             else if (n.Role == Role.Text && (o.Anchor != n.Anchor || o.Caret != n.Caret))
                 Emit(path, EventObject, "TextSelectionChanged", "", 0, 0, 'i', null);
         }
+    }
+
+    // The selected option inside the combo box that holds the focus (not on the option itself), or -1.
+    private static int ActiveOption(View v, out int combo)
+    {
+        combo = -1;
+        if (v.Focused < 0 || v.Nodes[v.Focused].Role == Role.Option) return -1;
+        for (int a = v.Focused; a >= 0; a = v.Nodes[a].Parent)
+            if (v.Nodes[a].Role == Role.ComboBox) { combo = a; break; }
+        if (combo < 0) return -1;
+        for (int k = combo + 1; k < v.Nodes.Count; k++)
+        {
+            if (v.Nodes[k].Role != Role.Option || !v.Nodes[k].Is(SemanticState.Selected)) continue;
+            for (int a = v.Nodes[k].Parent; a >= 0; a = v.Nodes[a].Parent)
+                if (a == combo) return k;
+        }
+        return -1;
+    }
+
+    // A toast, a banner, or an alert that doesn't take the focus (a message box does: its focus is what is read).
+    private static bool IsLive(View v, int k)
+    {
+        Role role = v.Nodes[k].Role;
+        if (role is Role.Notification or Role.Status) return true;
+        if (role != Role.Alert) return false;
+        for (int f = v.Focused; f >= 0; f = v.Nodes[f].Parent)
+            if (f == k) return false;
+        return true;
+    }
+
+    // Read out without moving the focus: "showing" (what Orca presents notifications and alerts on) and an
+    // Announcement with the text, polite for a status, assertive for an alert.
+    private void AnnounceLive(View v, int k)
+    {
+        SemanticNode n = v.Nodes[k];
+        State(v, k, "showing", true);
+        string text = n.Description.Length > 0 ? n.Name + ". " + n.Description : n.Name;
+        if (text.Length > 0) Emit(PathOf(v, k), EventObject, "Announcement", "", n.Role == Role.Alert ? 2 : 1, 0, 's', text);
     }
 
     // A text change as one delete and one insert around the common prefix and suffix (typing one letter is one insert).

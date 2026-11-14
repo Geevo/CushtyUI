@@ -1,0 +1,196 @@
+using GpuCs.Text;
+
+namespace GpuCs.UI;
+
+/// <summary>What last happened to a combo box or chip field (see <see cref="ComboState.Event"/>).</summary>
+public enum ComboEvent : byte
+{
+    None,
+    /// <summary>The text was edited: filter the suggestions for <see cref="ComboState.Editor"/>'s text.</summary>
+    Edited,
+    /// <summary>A suggestion was taken: <see cref="ComboState.Picked"/> is its index, <see cref="ComboState.Value"/> its text.</summary>
+    Picked,
+    /// <summary>Text that isn't a suggestion was accepted (Enter, or focus leaving): <see cref="ComboState.Value"/>.</summary>
+    Committed,
+    /// <summary>A chip field gained a chip (the last in <see cref="ChipState.Chips"/>).</summary>
+    ChipAdded,
+    /// <summary>A chip field lost a chip: <see cref="ChipState.Removed"/> is its text.</summary>
+    ChipRemoved,
+}
+
+/// <summary>
+/// App-owned state of a <see cref="Ui{TMsg}.ComboBox"/>: keep one instance per field and pass it on every render
+/// with the suggestions for its text, which the app filters. Typing delivers the field's message with
+/// <see cref="Event"/> <see cref="ComboEvent.Edited"/> and opens the list; Down and Up move through it while the
+/// text keeps the focus, and Enter or a click takes a suggestion into the text. Escape closes the list, and with it
+/// closed clears the text.
+/// </summary>
+public class ComboState : ICommitField
+{
+    /// <param name="mustMatch">The text must be one of the suggestions: other text is put back on Enter or leaving.</param>
+    public ComboState(bool mustMatch = false) => MustMatch = mustMatch;
+
+    /// <summary>The text being typed.</summary>
+    public TextEditor Editor { get; } = new();
+
+    /// <summary>Only a suggestion can be accepted; other text goes back to <see cref="Value"/>.</summary>
+    public bool MustMatch { get; set; }
+
+    /// <summary>The list of suggestions is open (it shows when there are any).</summary>
+    public bool IsOpen { get; internal set; }
+
+    /// <summary>The suggestion the keyboard is on (Enter takes it), or -1 while the keys are in the text.</summary>
+    public int Active { get; internal set; } = -1;
+
+    /// <summary>What happened last.</summary>
+    public ComboEvent Event { get; internal set; }
+
+    /// <summary>The index, in the suggestions of that render, of the suggestion last taken; -1 for free text.</summary>
+    public int Picked { get; internal set; } = -1;
+
+    /// <summary>The accepted text: the last suggestion taken or free text committed.</summary>
+    public string Value { get; private set; } = "";
+
+    /// <summary>Closes the list.</summary>
+    public void Close()
+    {
+        IsOpen = false;
+        Active = -1;
+    }
+
+    /// <summary>Sets the text and the accepted value, without an event.</summary>
+    public void SetValue(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        Value = value;
+        Editor.SetText(value);
+        Picked = -1;
+    }
+
+    // The suggestions of the last render (the app's list, not copied).
+    internal IReadOnlyList<string> Suggestions = Array.Empty<string>();
+    internal int Count;
+
+    internal string Suggestion(int i) => (uint)i < (uint)Count ? Suggestions[i] : "";
+
+    // The suggestion that is the text (ignoring case), or -1.
+    internal int MatchIndex()
+    {
+        ReadOnlySpan<char> text = Editor.Text;
+        for (int i = 0; i < Count; i++)
+            if (text.Equals(Suggestions[i], StringComparison.OrdinalIgnoreCase)) return i;
+        return -1;
+    }
+
+    // Takes suggestion i: in a combo box it becomes the text; a chip field makes it a chip.
+    internal virtual bool Take(int i)
+    {
+        Close();
+        string s = Suggestion(i);
+        Picked = i;
+        Event = ComboEvent.Picked;
+        Value = s;
+        Editor.SetText(s);
+        return true;
+    }
+
+    // Enter with no suggestion active, or focus leaving: free text is accepted (or, if it must match, a matching
+    // suggestion is taken and anything else is put back). True if the app hears of it.
+    internal virtual bool Accept()
+    {
+        Close();
+        int match = MatchIndex();
+        if (match >= 0 && (MustMatch || Editor.Text.SequenceEqual(Suggestion(match))))
+        {
+            if (Editor.Text.SequenceEqual(Value) && Picked == match) return false;
+            return Take(match);
+        }
+        if (MustMatch)
+        {
+            if (!Editor.Text.SequenceEqual(Value)) Editor.SetText(Value);
+            return false;
+        }
+        if (Editor.Text.SequenceEqual(Value)) return false;
+        Value = StringOf(Editor.Text);
+        Picked = -1;
+        Event = ComboEvent.Committed;
+        return true;
+    }
+
+    bool ICommitField.Commit() => Accept();
+
+    // Typed text accepted lately, so accepting the same text again (a chip removed and typed again) makes no new string.
+    private readonly string[] _recent = new string[16];
+    private int _recentNext;
+
+    // The text as a string: one accepted lately if it is the same, else a new one (remembered).
+    internal string StringOf(ReadOnlySpan<char> text)
+    {
+        if (text.IsEmpty) return "";
+        foreach (string? s in _recent)
+            if (s != null && text.SequenceEqual(s)) return s;
+        string made = text.ToString();
+        _recent[_recentNext] = made;
+        _recentNext = (_recentNext + 1) % _recent.Length;
+        return made;
+    }
+}
+
+/// <summary>
+/// App-owned state of a <see cref="Ui{TMsg}.ChipField"/>: the chips, and the text being typed for the next one with
+/// its suggestions (as <see cref="ComboState"/>). Enter, a comma or taking a suggestion makes the text a chip;
+/// Backspace in an empty text selects the last chip and again removes it; Left and Right move between chips.
+/// </summary>
+public sealed class ChipState : ComboState
+{
+    /// <summary>The chips, in order. The app may change it between renders.</summary>
+    public List<string> Chips { get; } = new();
+
+    /// <summary>The chip last removed (for <see cref="ComboEvent.ChipRemoved"/>).</summary>
+    public string Removed { get; internal set; } = "";
+
+    /// <summary>The chip selected by Backspace or the arrows (the next Backspace removes it), or -1.</summary>
+    public int SelectedChip { get; internal set; } = -1;
+
+    internal override bool Take(int i)
+    {
+        Close();
+        Picked = i;
+        return Add(Suggestion(i));
+    }
+
+    internal override bool Accept()
+    {
+        Close();
+        ReadOnlySpan<char> text = Editor.Text.Trim();
+        if (text.IsEmpty) return false;
+        int match = MatchIndex();
+        if (match >= 0)
+        {
+            Picked = match;
+            return Add(Suggestion(match));
+        }
+        if (MustMatch) return false; // left in the text to correct
+        Picked = -1;
+        return Add(StringOf(text));
+    }
+
+    private bool Add(string chip)
+    {
+        Chips.Add(chip);
+        Editor.SetText("");
+        SelectedChip = -1;
+        Event = ComboEvent.ChipAdded;
+        return true;
+    }
+
+    internal bool RemoveAt(int i)
+    {
+        if ((uint)i >= (uint)Chips.Count) return false;
+        Removed = Chips[i];
+        Chips.RemoveAt(i);
+        Event = ComboEvent.ChipRemoved;
+        SelectedChip = -1;
+        return true;
+    }
+}

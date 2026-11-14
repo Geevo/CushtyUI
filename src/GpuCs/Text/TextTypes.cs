@@ -213,4 +213,6 @@ public record struct TextStyle
     public bool Wrap;
     /// <summary>Truncate lines that don't fit the arranged width with "…".</summary>
     public bool Ellipsis;
+    /// <summary>Sit at the top of a taller box instead of in its middle (a multiline text field).</summary>
+    public bool Top;
 }

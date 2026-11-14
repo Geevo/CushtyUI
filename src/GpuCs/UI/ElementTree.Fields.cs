@@ -47,7 +47,7 @@ public sealed partial class ElementTree<TMsg>
     {
         if (f < 0 || _nodes[f].Part != ControlPart.FieldText) return f;
         int box = _nodes[f].Parent;
-        return box >= 0 && _nodes[box].Part is ControlPart.NumberField or ControlPart.PasswordBox ? box : f;
+        return box >= 0 && _nodes[box].Part is ControlPart.NumberField or ControlPart.PasswordBox or ControlPart.Combo or ControlPart.ChipField ? box : f;
     }
 
     // The field's text inside its box (a number field's, beside a stepper).
@@ -108,6 +108,12 @@ public sealed partial class ElementTree<TMsg>
                 _pressed = n;
                 SyncPaint(n, interaction: true);
                 return true;
+            }
+            if (node.Part is ControlPart.ComboOption or ControlPart.ChipRemove)
+            {
+                _now = now;
+                LastCommands = 0;
+                if (ComboPointerDown(n, out send, out message)) return true;
             }
             if (node.HasClick || node.Overlay || _sliders[n] != null || _editors[n] != null || IsHandle(n)) return false;
         }
@@ -339,6 +345,18 @@ public sealed partial class ElementTree<TMsg>
         }
         if (_focused < 0 || !_nodes[_focused].Alive || _nodes[_focused].Disabled) return false;
         int f = _focused;
+        if (FocusedCombo is { } combo)
+        {
+            _now = now;
+            if (ComboKey(f, combo, key, modifiers, out send, out message))
+            {
+                LastCommands = 0;
+                return true;
+            }
+            send = false;
+            message = default!;
+            return false;
+        }
         bool activate = plain && key is Keys.Enter or Keys.KeypadEnter or Keys.Space;
         switch (_nodes[f].Part)
         {

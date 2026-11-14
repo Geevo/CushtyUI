@@ -4,6 +4,7 @@
     <Project Path="samples/Controls/Controls.csproj" />
     <Project Path="samples/Editor/Editor.csproj" />
     <Project Path="samples/Files/Files.csproj" />
+  <Project Path="samples/Mail/Mail.csproj" />
     <Project Path="samples/Settings/Settings.csproj" />
     <Project Path="samples/Glass/Glass.csproj" />
     <Project Path="samples/Inbox/Inbox.csproj" />

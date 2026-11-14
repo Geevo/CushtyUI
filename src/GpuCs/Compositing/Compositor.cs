@@ -979,9 +979,9 @@ public sealed class Compositor
         _rectLive += count;
     }
 
+    // Not Compact(): the caller holds a ref into _visuals, which closing holes would move. Dead visuals hold no rects.
     private void CompactRects(int needed)
     {
-        Compact();
         if (_rectLive + needed > _rects.Length / 2)
         {
             int size = _rects.Length;
@@ -1008,9 +1008,10 @@ public sealed class Compositor
     }
 
     /// <summary>Copies live runs into the spare buffer (no allocation unless the live set itself outgrew it).</summary>
+    // Not Compact(): the caller holds a ref into _visuals, which closing holes would move (the run went to another
+    // visual's slot, and the live count drifted up until the buffer doubled). Dead visuals hold no glyphs.
     private void CompactGlyphs(int needed)
     {
-        Compact();
         if (_glyphLive + needed > _glyphs.Length / 2)
         {
             int size = _glyphs.Length;

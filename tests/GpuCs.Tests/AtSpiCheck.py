@@ -417,6 +417,116 @@ if mode == "fields":
     print("OK")
     sys.exit(0)
 
+def find_role(o, role):
+    if o.get_role_name() == role:
+        return o
+    for i in range(o.get_child_count()):
+        r = find_role(o.get_child_at_index(i), role)
+        if r is not None:
+            return r
+    return None
+
+def wait_event(prefix, seconds=5):
+    end = time.time() + seconds
+    while time.time() < end:
+        for e in events:
+            if e.startswith(prefix):
+                return e
+        pump(0.05)
+    return None
+
+if mode == "notices":
+    listener.register("object:announcement")
+    listener.register("object:state-changed:showing")
+    # Banners: a status, and an alert for the error.
+    b = find(app, "A new version is ready to install.", "status bar")
+    check(b is not None, "the info banner is a status")
+    check(find(b, "Restart", "button") is not None and find(b, "Dismiss", "button") is not None, "with its action and Dismiss button")
+    check(find(app, "Couldn't reach the server.", "alert") is not None, "the error banner is an alert")
+    # An expander: a button that is collapsed, then expanded, and its content shows.
+    adv = find(app, "Advanced", "button")
+    check(adv is not None and "collapsed" in states(adv).split(), f"Advanced is a collapsed button: {states(adv) if adv else None}")
+    check(find(app, "Proxy host", "entry") is None, "its content is left out while shut")
+    adv.get_action_iface().do_action(0)
+    pump(0.6)
+    adv = find(app, "Advanced", "button")
+    check("expanded" in states(adv).split(), "pressing it expands it")
+    check(find(app, "Proxy host", "entry") is not None, "and its content is there")
+    # A toast: announced without the focus moving.
+    show = find(app, "Show toast", "button")
+    check(show.get_component_iface().grab_focus(), "Show toast takes focus")
+    pump()
+    events.clear()
+    show.get_action_iface().do_action(0)
+    said = wait_event("object:announcement")
+    check(said is not None and "Message sent." in said, f"the toast is announced: {events}")
+    t = find(app, "Message sent.", "notification")
+    check(t is not None, "the toast is a notification")
+    check("focused" in states(find(app, "Show toast", "button")).split(), "the focus stays where it was")
+    undo = find(t, "Undo", "button")
+    check(undo is not None, "with its Undo button")
+    undo.get_action_iface().do_action(0)
+    pump(1)
+    check(find(app, "Message sent.", "notification") is None, "Undo closes it")
+    print("OK")
+    sys.exit(0)
+
+if mode == "combo":
+    listener.register("object:active-descendant-changed")
+    c = find(app, "Country", "combo box")
+    check(c is not None and "expanded" not in states(c).split(), "Country is a collapsed combo box")
+    entry = find(c, "Country", "entry")
+    check(entry is not None and "editable" in states(entry).split(), "with an editable text")
+    check(find_role(c, "list box") is None, "and no list while closed")
+    check(entry.get_component_iface().grab_focus(), "the text takes focus")
+    pump()
+    check(entry.get_editable_text_iface().set_text_contents("ge"), "set the text")
+    pump()
+    c = find(app, "Country", "combo box")
+    check("expanded" in states(c).split(), "setting the text opens the list")
+    lb = find_role(c, "list box")
+    check(lb is not None, "a list box of suggestions")
+    names = []
+    def items(o):
+        for k in range(o.get_child_count()):
+            ch = o.get_child_at_index(k)
+            if ch.get_role_name() == "list item":
+                names.append(ch.get_name())
+            else:
+                items(ch)
+    items(lb)
+    check(names == ["Germany", "Georgia"], f"the app's matches: {names}")
+    # Down (pressed by the test) makes the first the active one, announced from the combo box.
+    said = wait_event("object:active-descendant-changed")
+    check(said is not None and "'Country'" in said, f"the active suggestion is announced: {events}")
+    g = find(app, "Germany", "list item")
+    check("selected" in states(g).split(), "and is selected")
+    check("focused" in states(find(app, "Country", "entry")).split(), "while the text keeps the focus")
+    find(app, "Georgia", "list item").get_action_iface().do_action(0)
+    pump()
+    c = find(app, "Country", "combo box")
+    check("expanded" not in states(c).split(), "picking one closes the list")
+    check(Atspi.Text.get_text(c.get_text_iface(), 0, -1) == "Georgia", "and it becomes the text")
+    # A chip field: a suggestion taken becomes a chip, read as a list item with a Remove button.
+    to = find(app, "To", "combo box")
+    te = find(to, "To", "entry")
+    te.get_component_iface().grab_focus()
+    pump()
+    te.get_editable_text_iface().set_text_contents("bo")
+    pump()
+    find(app, "Bob Baker", "list item").get_action_iface().do_action(0)
+    pump()
+    to = find(app, "To", "combo box")
+    chip = find(to, "Bob Baker", "list item")
+    check(chip is not None, "the chip is a list item in the field")
+    rm = find(chip, "Remove", "button")
+    check(rm is not None, "with a Remove button")
+    rm.get_action_iface().do_action(0)
+    pump()
+    check(find(find(app, "To", "combo box"), "Bob Baker", "list item") is None, "Remove takes the chip away")
+    print("OK")
+    sys.exit(0)
+
 if mode == "disabled":
     save = find(app, "Save", "button")
     st = states(save).split()

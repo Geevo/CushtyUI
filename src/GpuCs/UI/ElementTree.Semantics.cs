@@ -40,6 +40,11 @@ public sealed partial class ElementTree<TMsg>
                 if (_controls[n] is IFieldPopup { IsOpen: true } popup) popup.OpenedByKey = true;
                 return true;
             }
+            if (IsComboClick(n))
+            {
+                ComboPointerDown(n, out deliver, out message);
+                return true;
+            }
             if (_selects[n] is { } select)
             {
                 deliver = SelectClick(n, out message);
@@ -135,6 +140,7 @@ public sealed partial class ElementTree<TMsg>
 
     private void Describe(int n, int parent, int depth, bool inMenu, List<SemanticNode> list, StringBuilder name)
     {
+        if (_nodes[n].Inert) return; // a shut expander's body
         Role role = EffectiveRole(n, inMenu);
         if (role == Role.Decoration) return;
         // A number or password field's box is not a group: its text field carries the box's name.
@@ -147,7 +153,7 @@ public sealed partial class ElementTree<TMsg>
             depth++;
         }
         bool childMenu = role == Role.Menu || (inMenu && role != Role.Popup);
-        if (IsLeaf(role))
+        if (IsLeaf(role) && _nodes[n].Part is not (ControlPart.Combo or ControlPart.ChipField)) // an editable combo box holds its text
         {
             // A leaf's descendants make up its name; only popups opened from it, and a paragraph's links, appear under it.
             if (_nodes[n].IsParagraph)
@@ -189,6 +195,11 @@ public sealed partial class ElementTree<TMsg>
         if (node.Disabled) state |= SemanticState.Disabled;
         if (node.HasContextMenu) state |= SemanticState.ContextMenu;
         if (node.MenuPart is MenuPart.Title or MenuPart.Sub)
+        {
+            state |= SemanticState.Expandable;
+            if (node.Expanded) state |= SemanticState.Expanded;
+        }
+        if (node.Part == ControlPart.ExpanderHeader)
         {
             state |= SemanticState.Expandable;
             if (node.Expanded) state |= SemanticState.Expanded;
@@ -243,6 +254,11 @@ public sealed partial class ElementTree<TMsg>
             Span<char> text = stackalloc char[64];
             value = text[..date.FormatValue(text)].ToString();
             if (date.IsOpen) state |= SemanticState.Expanded;
+        }
+        else if (node.Part is ControlPart.Combo or ControlPart.ChipField && _controls[n] is ComboState combo)
+        {
+            value = combo.Editor.Text.ToString();
+            if (combo.IsOpen && combo.Count > 0) state |= SemanticState.Expanded;
         }
         else if (node.Part == ControlPart.ColorField && _controls[n] is ColorState color)
         {
@@ -362,9 +378,12 @@ public sealed partial class ElementTree<TMsg>
     /// The element a relation names: the first alive element with that key inside <paramref name="n"/>'s
     /// parent (in document order), else inside its grandparent, and so on; never <paramref name="n"/> itself.
     /// </summary>
+    // Nearest first: inside the element, then among its parent's other children, and so on up.
     private int FindRelated(int n, long key)
     {
-        int searched = -1;
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+            if (FindKeyed(c, key, n) is var inside and >= 0) return inside;
+        int searched = n;
         for (int p = _nodes[n].Parent; p >= 0; searched = p, p = _nodes[p].Parent)
             for (int c = _nodes[p].FirstChild; c >= 0; c = _nodes[c].NextSibling)
                 if (c != searched && FindKeyed(c, key, n) is var found and >= 0) return found;

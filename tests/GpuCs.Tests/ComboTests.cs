@@ -1,0 +1,441 @@
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Platform;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+public readonly record struct CbMsg(int Kind);
+
+// The editable combo box and chip field, with the app filtering their suggestions.
+internal sealed class ComboApp : UiApp<CbMsg>
+{
+    public const int Width = 560, Height = 420;
+    public const int CountryChanged = 1, FruitChanged = 2, ToChanged = 3, Other = 4;
+
+    public static readonly string[] Countries = BuildCountries();
+    public static readonly string[] Fruits = ["Apple", "Apricot", "Banana", "Cherry", "Grape", "Mango", "Pear"];
+    public static readonly string[] Contacts = ["Ann Archer", "Bob Baker", "Bea Brooks", "Cal Cole", "Dee Drake"];
+
+    public readonly ComboState Country = new();
+    public readonly ComboState Fruit = new(mustMatch: true);
+    public readonly ChipState To = new();
+    public readonly List<string> CountryList = [.. Countries];
+    public readonly List<string> FruitList = [.. Fruits];
+    public readonly List<string> ToList = [.. Contacts];
+    public readonly List<(int Kind, ComboEvent Event)> Events = [];
+
+    private static string[] BuildCountries()
+    {
+        string[] named = ["Austria", "Belgium", "Germany", "Georgia", "Ghana", "Greece", "Norway", "Portugal", "Spain"];
+        var all = new List<string>(named);
+        for (int i = 0; i < 991; i++) all.Add($"Region {i:000}");
+        return [.. all];
+    }
+
+    public void Rerender() => Invalidate();
+
+    protected override void Render(Ui<CbMsg> ui)
+    {
+        ui.Root.Fill(ui.Theme.Background).Padding(24);
+        using (ui.Column().Key(1).Gap(14).FillWidth().Begin())
+        {
+            ui.ChipField(To, ToList, new CbMsg(ToChanged), "Recipients").Key(1).Width(420).Label("To");
+            ui.ComboBox(Country, CountryList, new CbMsg(CountryChanged), "Country").Key(2).Width(260).Label("Country");
+            ui.ComboBox(Fruit, FruitList, new CbMsg(FruitChanged), "Fruit").Key(3).Width(260).Label("Fruit");
+            ui.Button(new CbMsg(Other), "Other").Key(4);
+        }
+    }
+
+    protected override void Update(UiContext ctx, CbMsg msg)
+    {
+        ComboState? state = msg.Kind switch { CountryChanged => Country, FruitChanged => Fruit, ToChanged => To, _ => null };
+        if (state == null) return;
+        Events.Add((msg.Kind, state.Event));
+        (string[] source, List<string> list) = msg.Kind switch
+        {
+            CountryChanged => (Countries, CountryList),
+            FruitChanged => (Fruits, FruitList),
+            _ => (Contacts, ToList),
+        };
+        list.Clear();
+        ReadOnlySpan<char> typed = state.Editor.Text.Trim();
+        foreach (string s in source)
+            if (s.AsSpan().Contains(typed, StringComparison.OrdinalIgnoreCase)) list.Add(s);
+    }
+}
+
+public class ComboTests
+{
+    private static HeadlessHost Open(ComboApp app, FontLibrary fonts, float scale = 1) =>
+        new(app, new HeadlessOptions { Width = ComboApp.Width, Height = ComboApp.Height, Scale = scale, Fonts = fonts });
+
+    private static int FramesOver(HeadlessHost host, double seconds)
+    {
+        int before = host.FramesRendered;
+        host.Advance(seconds);
+        return host.FramesRendered - before;
+    }
+
+    private static int CountRole(HeadlessHost host, Role role)
+    {
+        int count = 0;
+        foreach (SemanticNode n in host.Semantics())
+            if (n.Role == role) count++;
+        return count;
+    }
+
+    private static SemanticNode? Selected(HeadlessHost host)
+    {
+        foreach (SemanticNode n in host.Semantics())
+            if (n.Role == Role.Option && n.Is(SemanticState.Selected)) return n;
+        return null;
+    }
+
+    [Test]
+    public async Task TypingFiltersAndTheKeysTakeASuggestionWhileTheTextKeepsFocus()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ComboApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        await Assert.That(host.Find("Country", Role.ComboBox).Is(SemanticState.Expanded)).IsFalse();
+        host.Focus("Country", Role.TextField);
+        host.Type("ge");
+        host.Settle();
+        await Assert.That(app.Events[^1]).IsEqualTo((ComboApp.CountryChanged, ComboEvent.Edited));
+        // Open with the app's filtered list: Germany and Georgia.
+        await Assert.That(host.Find("Country", Role.ComboBox).Is(SemanticState.Expanded)).IsTrue();
+        await Assert.That(CountRole(host, Role.Option)).IsEqualTo(2);
+        await Assert.That(Selected(host)).IsNull();
+        // The list is below the field, at least as wide.
+        SemanticNode box = host.Find("Country", Role.ComboBox), germany = host.Find("Germany", Role.Option);
+        await Assert.That(germany.Bounds.Y).IsGreaterThanOrEqualTo(box.Bounds.Bottom);
+
+        host.Key(Keys.Down);
+        host.Key(Keys.Down);
+        await Assert.That(Selected(host)!.Name).IsEqualTo("Georgia");
+        await Assert.That(host.Focused!.Role).IsEqualTo(Role.TextField); // the focus stayed in the text
+        host.Key(Keys.Up);
+        await Assert.That(Selected(host)!.Name).IsEqualTo("Germany");
+        host.Key(Keys.Up); // back to the text: nothing active
+        await Assert.That(Selected(host)).IsNull();
+        host.Key(Keys.Down);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Events[^1]).IsEqualTo((ComboApp.CountryChanged, ComboEvent.Picked));
+        await Assert.That(app.Country.Value).IsEqualTo("Germany");
+        await Assert.That(app.Country.Editor.Text.ToString()).IsEqualTo("Germany");
+        await Assert.That(CountRole(host, Role.Option)).IsEqualTo(0);
+        await Assert.That(host.Find("Country", Role.ComboBox).Value).IsEqualTo("Germany");
+
+        // A click on a suggestion takes it; the focus stays in the text.
+        host.Key('a', KeyModifiers.Ctrl);
+        host.Type("sp");
+        host.Settle();
+        host.Click("Spain", Role.Option);
+        host.Settle();
+        await Assert.That(app.Country.Value).IsEqualTo("Spain");
+        await Assert.That(host.Focused!.Role).IsEqualTo(Role.TextField);
+        await Assert.That(CountRole(host, Role.Option)).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task EscapeClosesThenClearsAndFreeTextIsAcceptedUnlessItMustMatch()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ComboApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Focus("Country", Role.TextField);
+        host.Type("Atlantis");
+        host.Settle();
+        await Assert.That(CountRole(host, Role.Option)).IsEqualTo(0); // nothing matches: no list
+        host.Key(Keys.Enter);
+        await Assert.That(app.Events[^1]).IsEqualTo((ComboApp.CountryChanged, ComboEvent.Committed));
+        await Assert.That(app.Country.Value).IsEqualTo("Atlantis");
+
+        host.Key('a', KeyModifiers.Ctrl);
+        host.Type("gr");
+        host.Settle();
+        await Assert.That(CountRole(host, Role.Option)).IsGreaterThan(0);
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(CountRole(host, Role.Option)).IsEqualTo(0);
+        await Assert.That(app.Country.Editor.Text.ToString()).IsEqualTo("gr");
+        host.Key(Keys.Escape); // closed: clears
+        host.Settle();
+        await Assert.That(app.Country.Editor.Text.ToString()).IsEqualTo("");
+        await Assert.That(host.Focused!.Role).IsEqualTo(Role.TextField);
+        host.Key(Keys.Escape); // empty: leaves the field
+        await Assert.That(host.Focused).IsNull();
+
+        // Fruit must match: other text goes back on leaving; a match in any case is taken as the suggestion.
+        host.Focus("Fruit", Role.TextField);
+        host.Type("mango");
+        host.Key(Keys.Escape);
+        host.Key(Keys.Tab);
+        host.Settle();
+        await Assert.That(app.Fruit.Value).IsEqualTo("Mango");
+        await Assert.That(app.Fruit.Editor.Text.ToString()).IsEqualTo("Mango");
+        await Assert.That(app.Events[^1]).IsEqualTo((ComboApp.FruitChanged, ComboEvent.Picked));
+        host.Focus("Fruit", Role.TextField);
+        host.Key('a', KeyModifiers.Ctrl);
+        host.Type("Durian");
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Fruit.Editor.Text.ToString()).IsEqualTo("Mango");
+        await Assert.That(app.Fruit.Value).IsEqualTo("Mango");
+    }
+
+    [Test]
+    public async Task ALongListIsVirtualisedAndTheActiveSuggestionScrollsIntoView()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ComboApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Focus("Country", Role.TextField);
+        host.Settle();
+        int blink = FramesOver(host, 2); // the caret's blink, focused with the list shut
+        host.Key(Keys.Down); // opens on everything, the first active
+        host.Settle();
+        await Assert.That(app.Country.IsOpen).IsTrue();
+        await Assert.That(Selected(host)!.Name).IsEqualTo("Austria");
+        await Assert.That(CountRole(host, Role.Option)).IsLessThan(60); // of 1000
+        // Idle with the list open draws nothing more than the caret's blink.
+        await Assert.That(FramesOver(host, 2)).IsEqualTo(blink);
+        for (int i = 0; i < 130; i++) host.Key(Keys.PageDown);
+        host.Settle();
+        SemanticNode active = Selected(host) ?? throw new InvalidOperationException($"active {app.Country.Active}\n{host.Dump()}");
+        await Assert.That(app.Country.Active).IsEqualTo(ComboApp.Countries.Length - 1);
+        await Assert.That(active.Name).IsEqualTo("Region 990");
+        await Assert.That(active.Is(SemanticState.Visible)).IsTrue();
+        await Assert.That(CountRole(host, Role.Option)).IsLessThan(60);
+        host.Key(Keys.Enter);
+        await Assert.That(app.Country.Value).IsEqualTo("Region 990");
+    }
+
+    [Test]
+    public async Task AChipFieldMakesSelectsAndRemovesChips()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ComboApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Focus("To", Role.TextField);
+        // A suggestion taken makes a chip; so does Enter, or a comma, on other text.
+        host.Type("bea");
+        host.Settle();
+        host.Key(Keys.Down);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Events[^1]).IsEqualTo((ComboApp.ToChanged, ComboEvent.ChipAdded));
+        host.Type("pat@example.org");
+        host.Key(Keys.Enter);
+        host.Type("ann archer");
+        host.Settle();
+        host.Type(",");
+        host.Settle();
+        await Assert.That(string.Join("|", app.To.Chips)).IsEqualTo("Bea Brooks|pat@example.org|Ann Archer");
+        await Assert.That(app.To.Editor.Text.ToString()).IsEqualTo("");
+        // Read as a list of items, each with its remove button, before the text, which keeps the focus.
+        await Assert.That(host.Find("pat@example.org", Role.ListItem).Is(SemanticState.Visible)).IsTrue();
+        await Assert.That(CountRole(host, Role.ListItem)).IsEqualTo(3);
+        await Assert.That(host.Focused!.Role).IsEqualTo(Role.TextField);
+        // The text comes after the last chip: beside it, or on the next line when there's no room (as here).
+        RectF lastChip = host.Find("Ann Archer", Role.ListItem).Bounds, typing = host.Find("To", Role.TextField).Bounds;
+        await Assert.That(typing.X > lastChip.Right || typing.Y >= lastChip.Bottom).IsTrue();
+
+        // Backspace in the empty text selects the last chip; again removes it. Left and Right move; Right past the
+        // last goes back to the text.
+        host.Key(Keys.Backspace);
+        await Assert.That(app.To.SelectedChip).IsEqualTo(2);
+        host.Key(Keys.Left);
+        host.Key(Keys.Left);
+        host.Key(Keys.Left);
+        await Assert.That(app.To.SelectedChip).IsEqualTo(0);
+        host.Key(Keys.Right);
+        host.Key(Keys.Delete);
+        host.Settle();
+        await Assert.That(app.Events[^1]).IsEqualTo((ComboApp.ToChanged, ComboEvent.ChipRemoved));
+        await Assert.That(app.To.Removed).IsEqualTo("pat@example.org");
+        await Assert.That(string.Join("|", app.To.Chips)).IsEqualTo("Bea Brooks|Ann Archer");
+        host.Key(Keys.Backspace);
+        host.Key(Keys.Right);
+        host.Key(Keys.Right);
+        await Assert.That(app.To.SelectedChip).IsEqualTo(-1);
+        host.Key(Keys.Backspace);
+        host.Key(Keys.Backspace);
+        host.Settle();
+        await Assert.That(string.Join("|", app.To.Chips)).IsEqualTo("Bea Brooks");
+        // A chip's remove button removes it; the focus stays in the text, and Tab doesn't stop on the buttons.
+        host.Click("Remove", Role.Button);
+        host.Settle();
+        await Assert.That(app.To.Chips.Count).IsEqualTo(0);
+        await Assert.That(host.Focused!.Role).IsEqualTo(Role.TextField);
+        host.Type("dee");
+        host.Key(Keys.Tab); // leaving makes the text a chip
+        host.Settle();
+        await Assert.That(string.Join("|", app.To.Chips)).IsEqualTo("dee");
+        await Assert.That(host.Focused!.Name).IsEqualTo("Country");
+    }
+
+    [Test]
+    [Arguments(false, 1f)]
+    [Arguments(true, 1f)]
+    [Arguments(false, 2f)]
+    [Arguments(true, 2f)]
+    public async Task ComboAndChipsMatchTheirGolden(bool dark, float scale)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ComboApp { Theme = dark ? Theme.Dark : Theme.Light };
+        app.To.Chips.Add("Bea Brooks");
+        app.To.Chips.Add("pat@example.org");
+        using HeadlessHost host = Open(app, fonts, scale);
+        host.Settle();
+        host.Focus("Country", Role.TextField);
+        host.Type("ge");
+        host.Settle();
+        host.Key(Keys.Down);
+        host.Settle();
+        ImageDiff diff = Headless.CheckGolden(host, $"combo-{(dark ? "dark" : "light")}@{scale:0}x");
+        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+    }
+
+    [Test, NotInParallel("atspi")]
+    public async Task ScreenReadersSeeTheComboBoxItsActiveSuggestionAndChips()
+    {
+        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ComboApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = ComboApp.Width, Height = ComboApp.Height, Fonts = fonts, Render = false, Accessibility = true,
+        });
+        bool pressed = false;
+        // The client sets the text to "ge"; then Down, as the user would, makes a suggestion the active one.
+        var (code, log) = AccessibilityTests.RunAtSpi(host, "combo", h =>
+        {
+            if (pressed || !app.Country.IsOpen || !app.Country.Editor.Text.SequenceEqual("ge")) return;
+            pressed = true;
+            h.Key(Keys.Down);
+        });
+        await Assert.That(code).IsEqualTo(0).Because(log);
+        await Assert.That(log).Contains("OK");
+    }
+
+    private static void Press(HeadlessHost host, SemanticNode n) =>
+        host.Click(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+
+    [Test]
+    public async Task ComboBoxesAndChipsAllocateNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ComboApp();
+        app.Events.Capacity = 8192;
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        // Places found once: finding reads the whole tree.
+        SemanticNode country = host.Find("Country", Role.ComboBox), to = host.Find("To", Role.ComboBox);
+        Press(host, to);
+        host.Type("a");
+        host.Settle();
+        SemanticNode first = host.Find("Ann Archer", Role.Option);
+        host.Key(Keys.Escape);
+        host.Key(Keys.Escape);
+        host.Settle();
+        void Round()
+        {
+            // Typing filters, the keys step and Enter takes one.
+            Press(host, country);
+            host.Key(Keys.A, KeyModifiers.Ctrl);
+            host.Type("ge");
+            host.Settle();
+            host.Key(Keys.Down);
+            host.Key(Keys.Down);
+            host.Key(Keys.Enter);
+            host.Settle();
+            // A long list, paged through.
+            host.Key(Keys.A, KeyModifiers.Ctrl);
+            host.Type("re");
+            host.Settle();
+            for (int i = 0; i < 6; i++) host.Key(Keys.PageDown);
+            host.Settle();
+            for (int i = 0; i < 6; i++) host.Key(Keys.PageUp);
+            host.Settle();
+            host.Key(Keys.Escape);
+            host.Key(Keys.Escape);
+            host.Settle();
+            // Chips: one taken from the keys, one clicked, then both removed.
+            Press(host, to);
+            host.Type("bo");
+            host.Settle();
+            host.Key(Keys.Down);
+            host.Key(Keys.Enter);
+            host.Settle();
+            host.Type("a");
+            host.Settle();
+            host.Click(first.Bounds.X + first.Bounds.Width / 2, first.Bounds.Y + first.Bounds.Height / 2);
+            host.Settle();
+            host.Type("pat@example.org,"); // typed, not a suggestion: the same text makes no new string
+            host.Settle();
+            for (int i = 0; i < 6; i++) host.Key(Keys.Backspace);
+            host.Settle();
+            host.Key(Keys.Tab);
+            host.Settle();
+            // Free text in the combo box, accepted with Enter.
+            host.Type("Atlantis");
+            host.Key(Keys.Enter);
+            host.Settle();
+            host.Key(Keys.Escape);
+            host.Key(Keys.Escape);
+            host.Key(Keys.Tab);
+            host.Settle();
+        }
+        for (int i = 0; i < 10; i++) Round();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 10; i++) Round();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(app.Events.Count(e => e is (ComboApp.CountryChanged, ComboEvent.Picked))).IsEqualTo(20);
+        await Assert.That(app.To.Chips.Count).IsEqualTo(0);
+        await Assert.That(app.Events.Count(e => e.Event == ComboEvent.ChipAdded)).IsEqualTo(60);
+        await Assert.That(app.Events.Count(e => e is (ComboApp.CountryChanged, ComboEvent.Committed))).IsGreaterThanOrEqualTo(20);
+        await Allocations.AssertNone(bytes);
+    }
+
+    [Test]
+    public async Task AChipFieldWrapsOntoMoreLinesAsItFills()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ComboApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        RectF one = host.Find("To", Role.ComboBox).Bounds;
+        float countryY = host.Find("Country", Role.ComboBox).Bounds.Y;
+        await Assert.That(one.Height).IsEqualTo(30);
+        // Six chips don't fit 420: the field grows a line, and what follows moves down with it.
+        app.To.Chips.AddRange(["Ann Archer", "Bob Baker", "Bea Brooks", "Cal Cole", "Dee Drake", "someone@example.org"]);
+        app.Rerender();
+        host.Settle();
+        RectF box = host.Find("To", Role.ComboBox).Bounds;
+        RectF first = host.Find("Ann Archer", Role.ListItem).Bounds, last = host.Find("someone@example.org", Role.ListItem).Bounds;
+        RectF text = host.Find("To", Role.TextField).Bounds;
+        await Assert.That(box.Height).IsGreaterThan(50);
+        await Assert.That(last.Y).IsGreaterThan(first.Bottom);
+        await Assert.That(last.Bottom).IsLessThanOrEqualTo(box.Bottom);
+        await Assert.That(host.Find("Country", Role.ComboBox).Bounds.Y - countryY).IsEqualTo(box.Height - one.Height);
+        // The text sits on the last line, after the last chip, and takes the rest of it.
+        await Assert.That(text.X).IsGreaterThan(last.Right);
+        await Assert.That(text.Y).IsGreaterThan(first.Bottom);
+        await Assert.That(text.Right).IsEqualTo(box.Right - 3).Within(1f);
+        // Removing them brings it back to one line.
+        host.Focus("To", Role.TextField);
+        for (int i = 0; i < 12; i++) host.Key(Keys.Backspace);
+        host.Settle();
+        await Assert.That(app.To.Chips.Count).IsEqualTo(0);
+        await Assert.That(host.Find("To", Role.ComboBox).Bounds.Height).IsEqualTo(30);
+        await Assert.That(host.Find("Country", Role.ComboBox).Bounds.Y).IsEqualTo(countryY);
+    }
+}

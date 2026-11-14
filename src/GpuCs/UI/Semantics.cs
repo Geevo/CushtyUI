@@ -78,6 +78,12 @@ public enum Role : byte
     SpinButton,
     /// <summary>A <c>PasswordField</c> while its text is hidden: its value reads as dots.</summary>
     PasswordText,
+    /// <summary>A toast (<c>Toasts</c>): announced when it appears, without taking the focus.</summary>
+    Notification,
+    /// <summary>A <c>Banner</c> that informs: announced politely when it appears.</summary>
+    Status,
+    /// <summary>An item of a <see cref="List"/> that is neither an option nor a row: a chip in a <c>ChipField</c>.</summary>
+    ListItem,
 }
 
 /// <summary>Which part of a <c>Select</c> an element is.</summary>
@@ -95,6 +101,9 @@ internal enum ControlPart : byte
     // grid, a day, the month buttons, and the colour picker's saturation and brightness square.
     NumberField, PasswordBox, FieldText, StepUp, StepDown, Reveal, DateField, ColorField, FieldPopup,
     CalGrid, CalDay, CalPrev, CalNext, ColorPad,
+    // an expander (its header button and its body), a toast stack and a toast, a combo box (its text and
+    // list), a chip field and a chip (its remove button).
+    Expander, ExpanderHeader, ExpanderBody, Accordion, Banner, BannerClose, Toasts, Toast, ToastAction, ToastClose, Combo, ComboList, ComboOption, ChipField, Chip, ChipRemove,
 }
 
 /// <summary>Which part of a menu bar or menu an element is.</summary>
@@ -263,6 +272,7 @@ public static class Semantics
         Role.CheckMenuItem => "checkmenuitem",
         Role.SpinButton => "spinbutton",
         Role.PasswordText => "password",
+        Role.ListItem => "listitem",
         _ => role.ToString().ToLowerInvariant(),
     };
 

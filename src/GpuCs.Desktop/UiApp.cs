@@ -396,6 +396,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 break;
             case PlatformEventKind.KeyDown when ev.Key == Keys.F10 && ev.Modifiers == KeyModifiers.None && !ev.Repeat && tree.FocusMenuBar(ui.Now):
                 break;
+            case PlatformEventKind.KeyDown when ev.Key == Keys.F6 && ev.Modifiers == KeyModifiers.None && !ev.Repeat && tree.ToastKey(ui.Now):
+                break;
             case PlatformEventKind.KeyDown when tree.SelectKey(ev.Key, ev.Modifiers, ui.Now, out bool picked, out TMsg pickMessage):
                 if (picked) Dispatch(ui, pickMessage);
                 break;
@@ -629,7 +631,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
     }
 
     public sealed override double NextTimer(UiContext ui) =>
-        Math.Min(Math.Min(Math.Min(Math.Min(NextTick(ui), _tooltipDue), _autoScrollAt), _menuHoverDue), Tree.FieldTimerDue);
+        Math.Min(Math.Min(Math.Min(Math.Min(Math.Min(NextTick(ui), _tooltipDue), _autoScrollAt), _menuHoverDue), Tree.FieldTimerDue), Tree.ToastTimerDue);
 
     public sealed override void OnTimer(UiContext ui)
     {
@@ -658,6 +660,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         }
         if (ui.Now >= Tree.FieldTimerDue && Tree.FieldTimer(ui.Now, out bool stepped, out TMsg stepMessage) && stepped)
             Dispatch(ui, stepMessage); // a held stepper repeats
+        if (ui.Now >= Tree.ToastTimerDue) Tree.ToastTimer(ui.Now); // a toast timed out or finished leaving
         if (ui.Now >= NextTick(ui)) OnTick(ui);
         TakeTreeMessages(ui);
         if (_invalid) Rebuild(ui, animate: true);
@@ -705,6 +708,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         if (_context is not { Blocked: false } ui || Tree.EditorOf(visualId) is not { } editor) return false;
         editor.SelectAll();
         editor.Insert(text);
+        Tree.EditorTextSet(visualId);
         _invalid = true;
         AfterAction(ui);
         return true;
@@ -772,6 +776,12 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         {
             Dispatch(ui, owed);
             TakeTreeMessages(ui);
+            Rebuild(ui, animate);
+            return;
+        }
+        // The tree's own state changed with the update (a toast came in and is described again at rest).
+        if (Tree.TakeRenderRequest())
+        {
             Rebuild(ui, animate);
             return;
         }

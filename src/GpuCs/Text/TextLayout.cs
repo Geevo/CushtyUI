@@ -656,8 +656,9 @@ public sealed class TextLayout
         return Math.Clamp((_glyphs[lastIndex].Level & 1) != 0 ? _glyphs[lastIndex].Cluster : NextBoundary(l, lastIndex), l.CharStart, l.CharEnd);
     }
 
-    /// <summary>Vertical offset <see cref="Place"/> applies in a content box this tall (text is centred).</summary>
-    public float PlaceOffsetY(float contentHeight) => MathF.Max(0, (contentHeight - Height) * 0.5f);
+    /// <summary>Vertical offset <see cref="Place"/> applies in a content box this tall (text is centred unless
+    /// <see cref="TextStyle.Top"/>).</summary>
+    public float PlaceOffsetY(float contentHeight) => Style.Top ? 0 : MathF.Max(0, (contentHeight - Height) * 0.5f);
 
     /// <summary>
     /// Final placement in a content box of the given size: horizontal alignment, vertical centring
@@ -677,7 +678,7 @@ public sealed class TextLayout
     {
         if (output.Length < GlyphCount + LineCount) Array.Resize(ref output, Math.Max(output.Length * 2, GlyphCount + LineCount));
         if (lineEnds != null && lineEnds.Length < LineCount) Array.Resize(ref lineEnds, Math.Max(lineEnds.Length * 2, LineCount));
-        float dy = MathF.Max(0, (contentHeight - Height) * 0.5f);
+        float dy = PlaceOffsetY(contentHeight);
         int n = 0;
         for (int l = 0; l < LineCount; l++)
         {

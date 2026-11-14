@@ -324,7 +324,7 @@ public class WindowTests
         }
     }
 
-    [Test]
+    [Test, NotInParallel] // allocation counters, in a no-GC region
     public async Task UsingASecondWindowAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();
@@ -344,9 +344,13 @@ public class WindowTests
                 host.Settle();
             }
             for (int i = 0; i < 5; i++) Round();
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 20; i++) Round();
-            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            long bytes;
+            using (NoGc.Region())
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < 20; i++) Round();
+                bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            }
             await Assert.That(app.SettingsApp!.Toggles).IsEqualTo(25);
             await Assert.That(app.Applied).IsEqualTo(25);
             await Assert.That(app.Clicks).IsEqualTo(25);

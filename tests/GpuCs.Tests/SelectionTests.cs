@@ -352,7 +352,7 @@ public class RichTextAllocationTests
         return new Vector2(r.X + layout.CaretX(i, line), r.Y + layout.Lines[line].Top + layout.Lines[line].Height / 2);
     }
 
-    [Test]
+    [Test, NotInParallel] // allocation counters, in a no-GC region
     public async Task HoveringALinkAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();
@@ -364,6 +364,7 @@ public class RichTextAllocationTests
         int link = app.Tree.ChildAt(para, 1);
         long worst = 0;
         int frames = host.FramesRendered;
+        using NoGc noGc = NoGc.Region();
         for (int round = 0; round < 6; round++)
         {
             long a = Measure(host, () => host.PointerMove(on.X, on.Y));
@@ -377,7 +378,7 @@ public class RichTextAllocationTests
         await Allocations.AssertNone(worst);
     }
 
-    [Test]
+    [Test, NotInParallel] // allocation counters, in a no-GC region
     public async Task DraggingASelectionAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();
@@ -389,6 +390,7 @@ public class RichTextAllocationTests
         Vector2 from = PointAt(host, app, first, 2), to = PointAt(host, app, last, 6);
         long worst = 0;
         int frames = host.FramesRendered;
+        using NoGc noGc = NoGc.Region();
         for (int round = 0; round < 6; round++)
         {
             long bytes = Measure(host, () =>

@@ -1,0 +1,394 @@
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Platform;
+using GpuCs.Text;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+public readonly record struct NtMsg(int Kind, int Arg = 0);
+
+// The notices and disclosure: banners, an expander, an accordion and toasts.
+internal sealed class NoticesApp : UiApp<NtMsg>
+{
+    public const int Width = 640, Height = 600;
+    public const int Toggle = 1, Section = 2, BannerClosed = 3, Restart = 4, ShowToast = 5, ToastChanged = 6, Proxy = 7;
+    public bool Advanced;
+    public bool UseProxy;
+    public int OpenSection = 0;
+    public bool BannerShown = true;
+    public bool ErrorShown = true;
+    public readonly TextEditor Host = new();
+    public readonly ToastState Toasts = new();
+    public readonly int[] Counts = new int[16];
+    public readonly List<(ToastEvent, int)> ToastEvents = [];
+
+    public void Rerender() => Invalidate();
+
+    protected override void Render(Ui<NtMsg> ui)
+    {
+        ui.Root.Fill(ui.Theme.Background).Padding(24);
+        using (ui.Column().Key(1).Gap(12).FillWidth().Begin())
+        {
+            if (BannerShown)
+                using (ui.Banner(NoticeKind.Info, "A new version is ready to install.", new NtMsg(BannerClosed)).Key(1).Begin())
+                    ui.Button(new NtMsg(Restart), "Restart").Key(1).Padding(10, 5);
+            if (ErrorShown) ui.Banner(NoticeKind.Error, "Couldn't reach the server.").Key(2);
+            using (ui.Expander(Advanced, new NtMsg(Toggle), "Advanced").Key(3).Begin())
+            {
+                ui.Checkbox(UseProxy, new NtMsg(Proxy), "Use a proxy").Key(1);
+                ui.TextField(Host, "Proxy host").Key(2).Width(240).Label("Proxy host");
+            }
+            using (ui.Accordion().Key(4).Animate(ui.Theme.Spring).Begin())
+            {
+                using (ui.Expander(OpenSection == 1, new NtMsg(Section, 1), "General").Key(1).Begin())
+                    ui.Text("Start at login, language and updates.").Key(1).Wrap();
+                using (ui.Expander(OpenSection == 2, new NtMsg(Section, 2), "Privacy").Key(2).Begin())
+                    ui.Text("What is shared, and with whom.").Key(1).Wrap();
+                using (ui.Expander(OpenSection == 3, new NtMsg(Section, 3), "About").Key(3).Begin())
+                    ui.Text("Version 23.").Key(1);
+            }
+            ui.Button(new NtMsg(ShowToast), "Show toast").Key(5);
+        }
+        ui.Toasts(Toasts, new NtMsg(ToastChanged)).Key(9);
+    }
+
+    protected override void Update(UiContext ctx, NtMsg msg)
+    {
+        Counts[msg.Kind]++;
+        switch (msg.Kind)
+        {
+            case Toggle: Advanced = !Advanced; break;
+            case Section: OpenSection = OpenSection == msg.Arg ? 0 : msg.Arg; break;
+            case BannerClosed: BannerShown = false; break;
+            case Proxy: UseProxy = !UseProxy; break;
+            case ShowToast: Toasts.Show("Message sent.", NoticeKind.Success, "Undo"); break;
+            case ToastChanged: ToastEvents.Add((Toasts.Event, Toasts.Target)); break;
+        }
+    }
+}
+
+public class NoticesTests
+{
+    private static HeadlessHost Open(NoticesApp app, FontLibrary fonts, float scale = 1) =>
+        new(app, new HeadlessOptions { Width = NoticesApp.Width, Height = NoticesApp.Height, Scale = scale, Fonts = fonts });
+
+    private static void Press(HeadlessHost host, SemanticNode n) =>
+        host.Click(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+
+    private static int FramesOver(HeadlessHost host, double seconds)
+    {
+        int before = host.FramesRendered;
+        host.Advance(seconds);
+        return host.FramesRendered - before;
+    }
+
+    private static bool Has(HeadlessHost host, string name, Role role)
+    {
+        foreach (SemanticNode n in host.Semantics())
+            if (n.Role == role && n.Name == name) return true;
+        return false;
+    }
+
+    [Test]
+    public async Task AnExpanderSpringsOpenAndShutAndItsShutBodyIsInert()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NoticesApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        SemanticNode header = host.Find("Advanced", Role.Button);
+        await Assert.That(header.Is(SemanticState.Expandable)).IsTrue();
+        await Assert.That(header.Is(SemanticState.Expanded)).IsFalse();
+        // Shut: the body's controls are not in the tree and Tab skips them.
+        await Assert.That(Has(host, "Proxy host", Role.TextField)).IsFalse();
+        await Assert.That(Has(host, "Use a proxy", Role.Checkbox)).IsFalse();
+        float generalY = host.Find("General", Role.Button).Bounds.Y;
+
+        // A click opens it: the header reads expanded, the body's controls appear, and what follows slides down
+        // (only once the spring has moved it, not at once).
+        Press(host, header);
+        host.Advance(0.05);
+        float midway = host.Find("General", Role.Button).Bounds.Y;
+        host.Settle();
+        await Assert.That(app.Advanced).IsTrue();
+        await Assert.That(host.Find("Advanced", Role.Button).Is(SemanticState.Expanded)).IsTrue();
+        await Assert.That(Has(host, "Proxy host", Role.TextField)).IsTrue();
+        float openY = host.Find("General", Role.Button).Bounds.Y;
+        await Assert.That(openY).IsGreaterThan(generalY + 60);
+        await Assert.That(midway).IsGreaterThan(generalY).And.IsLessThan(openY);
+
+        // The keyboard: Tab reaches the header, then the checkbox inside; Space on the header shuts it.
+        host.Focus("Advanced", Role.Button);
+        host.Key(Keys.Tab);
+        await Assert.That(host.Find("Use a proxy", Role.Checkbox).Is(SemanticState.Focused)).IsTrue();
+        host.Key(Keys.Space);
+        await Assert.That(app.UseProxy).IsTrue();
+        host.TypeInto("Proxy host", "proxy.lan");
+        host.Focus("Advanced", Role.Button);
+        host.Key(Keys.Space);
+        host.Settle();
+        await Assert.That(app.Advanced).IsFalse();
+        await Assert.That(host.Find("General", Role.Button).Bounds.Y).IsEqualTo(generalY);
+        await Assert.That(Has(host, "Proxy host", Role.TextField)).IsFalse();
+        // Tab from the header goes past the shut body, to the accordion; the field kept its text.
+        host.Key(Keys.Tab);
+        await Assert.That(host.Find("General", Role.Button).Is(SemanticState.Focused)).IsTrue();
+        await Assert.That(app.Host.Text.ToString()).IsEqualTo("proxy.lan");
+        // A click where the shut body was lands on what slid up, never on the hidden checkbox.
+        Press(host, host.Find("General", Role.Button));
+        host.Settle();
+        await Assert.That(app.UseProxy).IsTrue();
+        await Assert.That(app.OpenSection).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task AnAccordionKeepsOneSectionOpen()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NoticesApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        Press(host, host.Find("General", Role.Button));
+        host.Settle();
+        await Assert.That(Has(host, "Start at login, language and updates.", Role.Text)).IsTrue();
+        float privacyY = host.Find("Privacy", Role.Button).Bounds.Y;
+        host.Focus("Privacy", Role.Button);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.OpenSection).IsEqualTo(2);
+        await Assert.That(Has(host, "Start at login, language and updates.", Role.Text)).IsFalse();
+        await Assert.That(Has(host, "What is shared, and with whom.", Role.Text)).IsTrue();
+        await Assert.That(host.Find("General", Role.Button).Is(SemanticState.Expanded)).IsFalse();
+        await Assert.That(host.Find("Privacy", Role.Button).Is(SemanticState.Expanded)).IsTrue();
+        // General shut: Privacy moved up.
+        await Assert.That(host.Find("Privacy", Role.Button).Bounds.Y).IsLessThan(privacyY);
+        // Idle with a section open is zero frames.
+        await Assert.That(FramesOver(host, 2)).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task BannersReadAsAStatusOrAnAlertWithTheirButtons()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NoticesApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        SemanticNode info = host.Find("A new version is ready to install.", Role.Status);
+        SemanticNode error = host.Find("Couldn't reach the server.", Role.Alert);
+        await Assert.That(error.Bounds.Y).IsGreaterThan(info.Bounds.Bottom);
+        // The app's action comes before the close button.
+        SemanticNode restart = host.Find("Restart", Role.Button), dismiss = host.Find("Dismiss", Role.Button);
+        await Assert.That(restart.Bounds.Right).IsLessThanOrEqualTo(dismiss.Bounds.X);
+        await Assert.That(dismiss.Bounds.Right).IsLessThanOrEqualTo(info.Bounds.Right);
+        host.Focus("Restart", Role.Button);
+        host.Key(Keys.Tab);
+        await Assert.That(host.Find("Dismiss", Role.Button).Is(SemanticState.Focused)).IsTrue();
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.BannerShown).IsFalse();
+        await Assert.That(Has(host, "A new version is ready to install.", Role.Status)).IsFalse();
+        Press(host, host.Find("Show toast", Role.Button));
+        await Assert.That(app.Counts[NoticesApp.Restart]).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task AToastTimesOutButNotWhileHoveredOrFocused()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NoticesApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Focus("Show toast", Role.Button);
+        host.Key(Keys.Enter);
+        host.Settle();
+        SemanticNode toast = host.Find("Message sent.", Role.Notification);
+        await Assert.That(toast.Is(SemanticState.Focused)).IsFalse();
+        await Assert.That(host.Find("Show toast", Role.Button).Is(SemanticState.Focused)).IsTrue(); // the focus stays
+        await Assert.That(toast.Bounds.Right).IsEqualTo(NoticesApp.Width - 16f);
+        await Assert.That(toast.Bounds.Bottom).IsEqualTo(NoticesApp.Height - 16f);
+        // Idle while it shows is zero frames: its timeout is a timer.
+        await Assert.That(FramesOver(host, 2)).IsEqualTo(0);
+        host.Advance(3.2);
+        host.Settle();
+        await Assert.That(Has(host, "Message sent.", Role.Notification)).IsFalse();
+        await Assert.That(app.ToastEvents.Count).IsEqualTo(1);
+        await Assert.That(app.ToastEvents[0].Item1).IsEqualTo(ToastEvent.TimedOut);
+        await Assert.That(app.Toasts.Count).IsEqualTo(0);
+
+        // Hovered, its time stops; after the pointer leaves it gets at least a second more.
+        host.Key(Keys.Enter);
+        host.Settle();
+        toast = host.Find("Message sent.", Role.Notification);
+        host.PointerMove(toast.Bounds.X + 40, toast.Bounds.Y + toast.Bounds.Height / 2);
+        host.Advance(8);
+        await Assert.That(Has(host, "Message sent.", Role.Notification)).IsTrue();
+        host.PointerMove(4, 4);
+        host.Advance(0.5);
+        await Assert.That(Has(host, "Message sent.", Role.Notification)).IsTrue();
+        host.Advance(5);
+        host.Settle();
+        await Assert.That(Has(host, "Message sent.", Role.Notification)).IsFalse();
+
+        // Focused (F6 takes the focus to it), likewise; F6 again goes back.
+        host.Focus("Show toast", Role.Button);
+        host.Key(Keys.Enter);
+        host.Settle();
+        host.Key(Keys.F6);
+        await Assert.That(host.Find("Undo", Role.Button).Is(SemanticState.Focused)).IsTrue();
+        host.Advance(8);
+        await Assert.That(Has(host, "Message sent.", Role.Notification)).IsTrue();
+        host.Key(Keys.F6);
+        await Assert.That(host.Find("Show toast", Role.Button).Is(SemanticState.Focused)).IsTrue();
+        host.Advance(6);
+        host.Settle();
+        await Assert.That(Has(host, "Message sent.", Role.Notification)).IsFalse();
+    }
+
+    [Test]
+    public async Task AToastsActionAndCloseTellTheApp()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NoticesApp { BannerShown = false };
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        int first = app.Toasts.Show("Draft saved.");
+        int second = app.Toasts.Show("Message sent.", NoticeKind.Success, "Undo");
+        app.Rerender();
+        host.Settle();
+        // Newest at the bottom, the older one above it.
+        SemanticNode older = host.Find("Draft saved.", Role.Notification), newer = host.Find("Message sent.", Role.Notification);
+        await Assert.That(older.Bounds.Bottom).IsLessThan(newer.Bounds.Y);
+        Press(host, host.Find("Undo", Role.Button));
+        host.Settle();
+        await Assert.That(app.ToastEvents[^1]).IsEqualTo((ToastEvent.Action, second));
+        await Assert.That(Has(host, "Message sent.", Role.Notification)).IsFalse();
+        // The older one slid down into the corner.
+        await Assert.That(host.Find("Draft saved.", Role.Notification).Bounds.Bottom).IsEqualTo(NoticesApp.Height - 16f);
+        host.Key(Keys.F6);
+        await Assert.That(host.Find("Dismiss", Role.Button).Is(SemanticState.Focused)).IsTrue(); // the older toast's close
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.ToastEvents[^1]).IsEqualTo((ToastEvent.Closed, first));
+        host.Advance(0.5); // it is gone once it has shrunk away
+        await Assert.That(app.Toasts.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task AnErrorToastStaysAndOnlyTheNewestFewShow()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NoticesApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        app.Toasts.Show("Upload failed.", NoticeKind.Error);
+        app.Rerender();
+        host.Settle();
+        await Assert.That(host.Find("Upload failed.", Role.Alert).Is(SemanticState.Focused)).IsFalse();
+        host.Advance(30);
+        await Assert.That(Has(host, "Upload failed.", Role.Alert)).IsTrue();
+        for (int i = 0; i < 4; i++) app.Toasts.Show($"Note {i}");
+        app.Rerender();
+        host.Settle();
+        // Three show (the newest); the error waits above them, its place kept.
+        await Assert.That(Has(host, "Upload failed.", Role.Alert)).IsFalse();
+        await Assert.That(Has(host, "Note 0", Role.Notification)).IsFalse();
+        await Assert.That(Has(host, "Note 3", Role.Notification)).IsTrue();
+        await Assert.That(Has(host, "Note 1", Role.Notification)).IsTrue();
+        // The waiting ones' time hasn't run: as the newer ones go they show for their full time.
+        host.Advance(5.5);
+        host.Settle();
+        await Assert.That(Has(host, "Note 0", Role.Notification)).IsTrue();
+        await Assert.That(Has(host, "Upload failed.", Role.Alert)).IsTrue();
+        host.Advance(5.5);
+        host.Settle();
+        await Assert.That(Has(host, "Upload failed.", Role.Alert)).IsTrue();
+        await Assert.That(app.Toasts.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    [Arguments(false, 1f)]
+    [Arguments(true, 1f)]
+    [Arguments(false, 2f)]
+    [Arguments(true, 2f)]
+    public async Task NoticesAndSectionsMatchTheirGolden(bool dark, float scale)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NoticesApp { Theme = dark ? Theme.Dark : Theme.Light, Advanced = true, OpenSection = 2 };
+        app.Toasts.Show("Draft saved.", NoticeKind.Info);
+        app.Toasts.Show("Message sent.", NoticeKind.Success, "Undo");
+        using HeadlessHost host = Open(app, fonts, scale);
+        host.Settle();
+        host.PointerMove(4, NoticesApp.Height - 4);
+        host.Settle();
+        ImageDiff diff = Headless.CheckGolden(host, $"notices-{(dark ? "dark" : "light")}@{scale:0}x");
+        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+    }
+
+    [Test, NotInParallel("atspi")]
+    public async Task ScreenReadersSeeBannersAnExpanderAndHearAToast()
+    {
+        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(new NoticesApp(), new HeadlessOptions
+        {
+            Width = NoticesApp.Width, Height = NoticesApp.Height, Fonts = fonts, Render = false, Accessibility = true,
+        });
+        var (code, log) = AccessibilityTests.RunAtSpi(host, "notices");
+        await Assert.That(code).IsEqualTo(0).Because(log);
+        await Assert.That(log).Contains("OK");
+    }
+
+    [Test]
+    public async Task ToastsAndExpandersAllocateNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NoticesApp();
+        app.ToastEvents.Capacity = 4096;
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        // Places found once: finding reads the whole tree.
+        SemanticNode advanced = host.Find("Advanced", Role.Button), section = host.Find("General", Role.Button);
+        SemanticNode show = host.Find("Show toast", Role.Button);
+        Press(host, show);
+        host.Settle();
+        SemanticNode undo = host.Find("Undo", Role.Button);
+        Press(host, undo);
+        host.Settle();
+        void Round()
+        {
+            Press(host, advanced);
+            host.Settle();
+            Press(host, advanced);
+            host.Settle();
+            Press(host, section);
+            host.Settle();
+            Press(host, section);
+            host.Settle();
+            Press(host, show);  // times out
+            host.Settle();
+            host.Advance(6);
+            host.Settle();
+            Press(host, show);  // undone
+            host.Settle();
+            Press(host, undo);
+            host.Settle();
+            Press(host, show);  // F6 to it, and its action from the keyboard
+            host.Settle();
+            host.Key(Keys.F6);
+            host.Key(Keys.Enter);
+            host.Settle();
+            host.Advance(6);
+            host.Settle();
+        }
+        for (int i = 0; i < 10; i++) Round();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 10; i++) Round();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(app.Toasts.Count).IsEqualTo(0);
+        await Assert.That(app.Advanced).IsFalse();
+        await Assert.That(app.ToastEvents.Count).IsGreaterThanOrEqualTo(60);
+        await Allocations.AssertNone(bytes);
+    }
+}

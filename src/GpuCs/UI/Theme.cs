@@ -56,6 +56,10 @@ public sealed class Theme
     public ColorF Selection { get; init; }
     /// <summary>Errors and destructive actions.</summary>
     public ColorF Error { get; init; }
+    /// <summary>Success: a done banner or toast.</summary>
+    public ColorF Success { get; init; }
+    /// <summary>Warnings: a banner or toast that asks for care.</summary>
+    public ColorF Warning { get; init; }
 
     public ColorF Tooltip { get; init; }
     public ColorF TooltipText { get; init; }
@@ -102,6 +106,8 @@ public sealed class Theme
         FocusRing = new(0.38f, 0.62f, 1f),
         Selection = new(0.30f, 0.50f, 0.95f, 0.45f),
         Error = new(1f, 0.36f, 0.48f),
+        Success = new(0.32f, 0.80f, 0.52f),
+        Warning = new(0.98f, 0.72f, 0.26f),
         Tooltip = new(0.06f, 0.06f, 0.075f, 0.96f),
         TooltipText = new(0.90f, 0.90f, 0.93f),
         Scrollbar = new(1, 1, 1, 0.28f),
@@ -139,6 +145,8 @@ public sealed class Theme
         FocusRing = new(0.15f, 0.42f, 0.92f),
         Selection = new(0.20f, 0.45f, 0.95f, 0.28f),
         Error = new(0.82f, 0.13f, 0.25f),
+        Success = new(0.09f, 0.55f, 0.30f),
+        Warning = new(0.78f, 0.48f, 0.02f),
         Tooltip = new(0.14f, 0.15f, 0.17f, 0.96f),
         TooltipText = new(0.96f, 0.96f, 0.97f),
         Scrollbar = new(0, 0, 0, 0.30f),
@@ -177,7 +185,7 @@ public sealed class Theme
             IsDark = t.IsDark, Background = t.Background, Surface = t.Surface, RaisedSurface = t.RaisedSurface, Border = t.Border,
             Text = t.Text, MutedText = t.MutedText, Accent = accent, OnAccent = t.OnAccent, Field = t.Field,
             FieldBorder = t.FieldBorder, Track = t.Track, Knob = t.Knob, KnobShadow = t.KnobShadow, Hover = t.Hover,
-            Pressed = t.Pressed, FocusRing = accent, Selection = accent with { A = t.Selection.A }, Error = t.Error,
+            Pressed = t.Pressed, FocusRing = accent, Selection = accent with { A = t.Selection.A }, Error = t.Error, Success = t.Success, Warning = t.Warning,
             Tooltip = t.Tooltip, TooltipText = t.TooltipText, Scrollbar = t.Scrollbar, ScrollbarActive = t.ScrollbarActive, Scrim = t.Scrim,
             Radius = t.Radius, DisabledOpacity = t.DisabledOpacity, Spring = t.Spring, Glass = t.Glass,
         };

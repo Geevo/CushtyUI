@@ -287,6 +287,7 @@ public sealed partial class ElementTree<TMsg>
     // A click on a sortable column title: sort by it, or the other way if it is the sorted one.
     private void PrepareHeaderClick(int n)
     {
+        PrepareToastClick(n);
         if (_nodes[n].Part != ControlPart.Header || _controls[n] is not TableState table) return;
         int column = _nodes[n].OptionIndex;
         if (table.SortColumn == column) table.SortDescending = !table.SortDescending;

@@ -312,4 +312,60 @@ public class GridTests
         await Assert.That(app.Tree.LastArranged).IsGreaterThan(100);
         await Allocations.AssertNone(worst);
     }
+
+    // Wrapping rows ------------------------------------------------------------------------------
+
+    [Test]
+    public async Task AWrappingRowBreaksIntoLinesAndTheGrowableItemTakesTheRestOfItsLine()
+    {
+        // 300 wide, gaps 10 along and 6 between lines: 100 + 10 + 100 fit, a third 100 doesn't (320).
+        // Line two: 100, 100 and the growable box (at least 50: 270 fits), which takes the 30 left: 80 wide.
+        float width = 300;
+        using var f = new Fixture(ui =>
+        {
+            ui.Root.AlignItems(Align.Start);
+            using (ui.Row().Key(1).Width(width).WrapItems().Gap(10, 6).AlignItems(Align.Start).Begin())
+            {
+                for (int i = 0; i < 4; i++) ui.Box().Key(i).Size(100, 20).Fill(Cell);
+                ui.Box().Key(9).Grow().MinWidth(50).Height(30).Fill(Cell);
+            }
+        });
+        await Is(f.Child(0), 0, 0, 100, 20);
+        await Is(f.Child(1), 110, 0, 100, 20);
+        await Is(f.Child(2), 0, 26, 100, 20);
+        await Is(f.Child(3), 110, 26, 100, 20);
+        await Is(f.Child(9), 220, 26, 80, 30);
+        await Is(f.Grid(), 0, 0, 300, 56); // 20 + 6 + 30
+        // Wider, it lays out again in fewer lines: 100 × 4 + 30 = 430 leaves the box 500 - 430 - 50 + 50 = 70.
+        width = 500;
+        f.App.Rerender();
+        f.Host.Settle();
+        await Is(f.Child(3), 330, 0, 100, 20);
+        await Is(f.Child(9), 440, 0, 60, 30);
+        await Is(f.Grid(), 0, 0, 500, 30);
+    }
+
+    [Test]
+    public async Task AWrappingRowInARowShrinksToFitAndWraps()
+    {
+        // The outer row is 300: a fixed 100 and the wrapping row, which asks for 4 × 60 = 240 and gets 200.
+        // Three fit a line; the fourth goes below.
+        using var f = new Fixture(ui =>
+        {
+            ui.Root.AlignItems(Align.Start);
+            using (ui.Row().Key(1).Width(300).AlignItems(Align.Start).Begin())
+            {
+                ui.Box().Key(1).Size(100, 10).Fill(Cell);
+                using (ui.Row().Key(2).WrapItems().Begin())
+                    for (int i = 0; i < 4; i++) ui.Box().Key(i).Size(60, 20).Fill(Cell);
+            }
+        });
+        int outer = f.Tree.FindChild(ElementTree<Msg>.RootVisualId, 1), inner = f.Tree.FindChild(outer, 2);
+        RectF wrap = f.Tree.LayoutRect(inner);
+        await Is(f.Child(2), 100, 0, 200, 40);
+        RectF last = f.Tree.LayoutRect(f.Tree.FindChild(inner, 3));
+        await Assert.That(last.X - wrap.X).IsEqualTo(0);
+        await Assert.That(last.Y - wrap.Y).IsEqualTo(20);
+        await Is(f.Grid(), 0, 0, 300, 40);
+    }
 }

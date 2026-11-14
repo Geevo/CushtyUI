@@ -72,6 +72,9 @@ public record struct LayoutStyle
     public float Scrollbar;
     /// <summary>A grid: children are placed in cells of its column and row tracks instead of in a line.</summary>
     public bool Grid;
+    /// <summary>Children that don't fit flow onto more lines (rows of a row, columns of a column), <see cref="RowGap"/>
+    /// apart. It asks for the length of one line and shrinks like wrapping text.</summary>
+    public bool Wrap;
     /// <summary>A grid's gap between rows (<see cref="Gap"/> is between columns).</summary>
     public float RowGap;
     /// <summary>In a grid: the cell's column and row, 1-based (0 = placed in the next free cell).</summary>
