@@ -270,7 +270,8 @@ public sealed unsafe partial class AtSpiBridge
         switch (n.Role)
         {
             case Role.Slider or Role.ProgressBar or Role.Separator: has |= Ifaces.Value; break;
-            case Role.TextField: has |= Ifaces.Text | Ifaces.EditableText; break;
+            case Role.TextField or Role.PasswordText: has |= Ifaces.Text | Ifaces.EditableText; break;
+            case Role.SpinButton: has |= Ifaces.Value | Ifaces.Text | Ifaces.EditableText; break;
             case Role.Text: has |= Ifaces.Text; if (LinkCount(v, i) > 0) has |= Ifaces.Hypertext; break;
             case Role.ComboBox: has |= Ifaces.Text; break; // its value, read as the displayed text
         }
@@ -319,6 +320,8 @@ public sealed unsafe partial class AtSpiBridge
             Role.Switch => (130, "switch"),
             Role.Slider => (51, "slider"),
             Role.TextField => (79, "entry"),
+            Role.SpinButton => (52, "spin button"),
+            Role.PasswordText => (40, "password text"),
             Role.List => (31, "list"),
             Role.ScrollView => (49, "scroll pane"),
             Role.Popup => (39, "panel"),
@@ -379,7 +382,7 @@ public sealed unsafe partial class AtSpiBridge
                 s |= Bit(Checkable);
                 if (n.Is(SemanticState.Checked)) s |= Bit(Checked);
                 break;
-            case Role.Tab or Role.Option or Role.TableRow when n.Role != Role.TableRow || n.Is(SemanticState.Focusable):
+            case Role.Tab or Role.Option or Role.TableRow or Role.TableCell when n.Role is not (Role.TableRow or Role.TableCell) || n.Is(SemanticState.Focusable):
                 s |= Bit(Selectable);
                 if (n.Is(SemanticState.Selected)) s |= Bit(Selected);
                 break;
@@ -396,7 +399,7 @@ public sealed unsafe partial class AtSpiBridge
                 s |= Bit(ReadOnly) | Bit(Horizontal);
                 if (n.Value == null) s |= Bit(Indeterminate);
                 break;
-            case Role.TextField:
+            case Role.TextField or Role.SpinButton or Role.PasswordText:
                 s |= Bit(Editable) | Bit(SingleLine) | Bit(SelectableText);
                 break;
             case Role.Slider:
@@ -408,6 +411,9 @@ public sealed unsafe partial class AtSpiBridge
 
     private static ulong Bit(int state) => 1UL << state;
 
+    // Editable single-line text: a text field, a number field's text, a password.
+    private static bool IsEntry(Role role) => role is Role.TextField or Role.SpinButton or Role.PasswordText;
+
     private static string? ActionName(View v, int i)
     {
         if (i < 0) return null;
@@ -416,7 +422,7 @@ public sealed unsafe partial class AtSpiBridge
         {
             Role.Checkbox or Role.Switch => "toggle",
             Role.Button or Role.MenuItem or Role.RadioButton or Role.Tab or Role.Option or Role.TreeItem => "click",
-            Role.TableRow or Role.ColumnHeader when n.Is(SemanticState.Focusable) => "click", // not a header row, nor a fixed title
+            Role.TableRow or Role.ColumnHeader or Role.TableCell when n.Is(SemanticState.Focusable) => "click", // not a header row, nor a fixed title; a calendar day
             Role.CheckMenuItem => "toggle",
             Role.ComboBox => "press",
             Role.Link => "jump",
@@ -427,7 +433,7 @@ public sealed unsafe partial class AtSpiBridge
     // The window is named after the app (its title) unless it has a label.
     private string NameOf(SemanticNode? n) => n == null || (n.Role == Role.Window && n.Name.Length == 0) ? _appName : n.Name;
 
-    private static string TextOf(SemanticNode n) => n.Role is Role.TextField or Role.ComboBox ? n.Value ?? "" : n.Name;
+    private static string TextOf(SemanticNode n) => n.Role is Role.TextField or Role.SpinButton or Role.PasswordText or Role.ComboBox ? n.Value ?? "" : n.Name;
 
     // Accessible -------------------------------------------------------------------------------------
 
@@ -1014,7 +1020,7 @@ public sealed unsafe partial class AtSpiBridge
             case "SetCaretOffset":
             {
                 int at = Utf16(s, _r.Int32());
-                bool ok = n.Role == Role.TextField && (_actions?.Select(id, at, at) ?? false);
+                bool ok = IsEntry(n.Role) && (_actions?.Select(id, at, at) ?? false);
                 _view = null;
                 return BoolReply(msg, ok);
             }
@@ -1032,13 +1038,13 @@ public sealed unsafe partial class AtSpiBridge
             {
                 if (member == "SetSelection") _r.Int32();
                 int a = Utf16(s, _r.Int32()), b = Utf16(s, _r.Int32());
-                bool ok = n.Role == Role.TextField && (_actions?.Select(id, a, b) ?? false);
+                bool ok = IsEntry(n.Role) && (_actions?.Select(id, a, b) ?? false);
                 _view = null;
                 return BoolReply(msg, ok);
             }
             case "RemoveSelection":
             {
-                bool ok = n.Role == Role.TextField && n.Caret >= 0 && (_actions?.Select(id, n.Caret, n.Caret) ?? false);
+                bool ok = IsEntry(n.Role) && n.Caret >= 0 && (_actions?.Select(id, n.Caret, n.Caret) ?? false);
                 _view = null;
                 return BoolReply(msg, ok);
             }
@@ -1224,10 +1230,10 @@ public sealed unsafe partial class AtSpiBridge
                 State(now, k, "sensitive", !n.Is(SemanticState.Disabled));
             }
             if (o.Is(SemanticState.Busy) != n.Is(SemanticState.Busy)) State(now, k, "busy", n.Is(SemanticState.Busy));
-            if (n.Role is Role.Slider or Role.ProgressBar or Role.Separator && o.Value != n.Value)
+            if (n.Role is Role.Slider or Role.ProgressBar or Role.Separator or Role.SpinButton && o.Value != n.Value)
                 Emit(path, EventObject, "PropertyChange", "accessible-value", 0, 0, 'd',
                     double.TryParse(n.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : 0.0);
-            if (n.Role == Role.TextField)
+            if (IsEntry(n.Role))
             {
                 string a = o.Value ?? "", b = n.Value ?? "";
                 if (a != b) AnnounceEdit(path, a, b);

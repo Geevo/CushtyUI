@@ -5,6 +5,17 @@ namespace GpuCs.Text;
 /// <summary>Caret movements that need no layout (the element tree handles visual lines: Up/Down, Home/End in multi-line fields).</summary>
 public enum CaretMove : byte { Left, Right, WordLeft, WordRight, Start, End }
 
+/// <summary>Which characters a <see cref="TextEditor"/> takes (typed, pasted or dropped); others are left out.</summary>
+public enum TextFilter : byte
+{
+    /// <summary>Anything.</summary>
+    None,
+    /// <summary>Digits, a sign and a decimal point or comma: a number being typed.</summary>
+    Number,
+    /// <summary>Hexadecimal digits and <c>#</c>: a colour being typed.</summary>
+    Hex,
+}
+
 /// <summary>
 /// The editable state behind a <c>TextField</c>: text, caret, selection, IME composition and undo
 /// history. The application owns it (it is app state, like any other) and passes it to
@@ -64,6 +75,39 @@ public sealed class TextEditor
 
     /// <summary>Characters beyond this are not inserted.</summary>
     public int MaxLength { get; set; } = int.MaxValue;
+
+    /// <summary>
+    /// False: no undo history is kept, and what there was is forgotten (its characters cleared). A password field
+    /// turns it off, so what was typed and deleted doesn't stay in memory.
+    /// </summary>
+    public bool KeepsUndo
+    {
+        get => _keepsUndo;
+        set
+        {
+            if (value == _keepsUndo) return;
+            _keepsUndo = value;
+            if (!value)
+            {
+                Array.Clear(_undoChars);
+                _editCount = _undone = _undoTop = 0;
+                _coalesce = false;
+            }
+        }
+    }
+
+    private bool _keepsUndo = true;
+
+    /// <summary>Which characters typing and pasting put in (<see cref="SetText"/> takes anything).</summary>
+    public TextFilter Filter { get; set; }
+
+    /// <summary>True if <paramref name="c"/> passes <paramref name="filter"/>.</summary>
+    public static bool Accepts(TextFilter filter, char c) => filter switch
+    {
+        TextFilter.Number => char.IsAsciiDigit(c) || c is '-' or '+' or '.' or ',' or '\u2212',
+        TextFilter.Hex => char.IsAsciiHexDigit(c) || c == '#',
+        _ => true,
+    };
 
     /// <summary>Bumped by every change to text, caret, selection or composition.</summary>
     public int Version { get; private set; }
@@ -245,6 +289,20 @@ public sealed class TextEditor
     /// <summary>Types <paramref name="text"/> over the selection. Consecutive typing undoes word by word.</summary>
     public void Insert(ReadOnlySpan<char> text)
     {
+        if (Filter != TextFilter.None && text.Length > 0)
+        {
+            Span<char> kept = text.Length <= 256 ? stackalloc char[text.Length] : new char[text.Length];
+            int n = 0;
+            foreach (char c in text) if (Accepts(Filter, c)) kept[n++] = c;
+            if (n == 0) return; // nothing of it goes in: the selection stays
+            InsertCore(kept[..n]);
+            return;
+        }
+        InsertCore(text);
+    }
+
+    private void InsertCore(ReadOnlySpan<char> text)
+    {
         if (text.IsEmpty && !HasSelection) return;
         int start = SelectionStart, removed = SelectionEnd - start;
         int room = MaxLength - (_length - removed);
@@ -285,7 +343,7 @@ public sealed class TextEditor
     {
         int insertLength = insert.Length; // single-line: line breaks become spaces (same length)
         // Record for undo (before mutating).
-        Record(start, removeLength, insert, typing, deleting);
+        if (KeepsUndo) Record(start, removeLength, insert, typing, deleting);
 
         EnsureCapacity(_length - removeLength + insertLength);
         int tail = _length - (start + removeLength);

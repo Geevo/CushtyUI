@@ -34,6 +34,12 @@ public sealed partial class ElementTree<TMsg>
         int n = NodeOf(visualId);
         if (n >= 0 && _nodes[n].Alive && _nodes[n].HasClick && !_nodes[n].Disabled)
         {
+            if (IsFieldClick(n))
+            {
+                deliver = FieldClick(n, out message);
+                if (_controls[n] is IFieldPopup { IsOpen: true } popup) popup.OpenedByKey = true;
+                return true;
+            }
             if (_selects[n] is { } select)
             {
                 deliver = SelectClick(n, out message);
@@ -69,6 +75,19 @@ public sealed partial class ElementTree<TMsg>
             message = _clicks[n];
             return true;
         }
+        if (_nodes[n].Part == ControlPart.ColorPad && _controls[n] is ColorState color)
+        {
+            changed = color.SetSv(value, color.Brightness); // the square's value is its saturation
+            message = _clicks[n];
+            return true;
+        }
+        if (_nodes[n].Part == ControlPart.FieldText && _controls[n] is NumberState number)
+        {
+            changed = number.Set(value);
+            message = _clicks[n];
+            _renderRequested = true;
+            return true;
+        }
         if (_sliders[n] is not { } state) return false;
         changed = state.Set(value);
         message = _clicks[n];
@@ -88,7 +107,7 @@ public sealed partial class ElementTree<TMsg>
     private static bool IsLeaf(Role role) => role is Role.Text or Role.Button or Role.MenuItem or Role.Checkbox
         or Role.Switch or Role.Slider or Role.TextField or Role.Tooltip or Role.Image or Role.Link
         or Role.RadioButton or Role.Tab or Role.Option or Role.ComboBox or Role.ProgressBar or Role.CheckMenuItem
-        or Role.Separator or Role.TreeItem or Role.TableCell or Role.ColumnHeader;
+        or Role.Separator or Role.TreeItem or Role.TableCell or Role.ColumnHeader or Role.SpinButton or Role.PasswordText;
 
     private Role EffectiveRole(int n, bool inMenu)
     {
@@ -118,7 +137,8 @@ public sealed partial class ElementTree<TMsg>
     {
         Role role = EffectiveRole(n, inMenu);
         if (role == Role.Decoration) return;
-        bool emit = role != Role.Group || _labels[n] != null;
+        // A number or password field's box is not a group: its text field carries the box's name.
+        bool emit = role != Role.Group || (_labels[n] != null && _nodes[n].Part is not (ControlPart.NumberField or ControlPart.PasswordBox));
         int self = parent;
         if (emit)
         {
@@ -155,7 +175,7 @@ public sealed partial class ElementTree<TMsg>
         var state = SemanticState.None;
         if (_focused == n) state |= SemanticState.Focused;
         if (IsFocusable(n)) state |= SemanticState.Focusable;
-        if (node.Checked) state |= node.Role is Role.Tab or Role.Option or Role.TreeItem or Role.TableRow ? SemanticState.Selected : SemanticState.Checked;
+        if (node.Checked) state |= node.Role is Role.Tab or Role.Option or Role.TreeItem or Role.TableRow or Role.TableCell ? SemanticState.Selected : SemanticState.Checked;
         int level = 0;
         if (node.Part == ControlPart.TreeRow && _controls[n] is TreeState tree && (uint)node.OptionIndex < (uint)tree.Count)
         {
@@ -200,11 +220,34 @@ public sealed partial class ElementTree<TMsg>
             max = split.Max;
             step = 10;
         }
+        else if (node.Part == ControlPart.ColorPad && _controls[n] is ColorState pad)
+        {
+            value = MathF.Round(pad.Saturation, 3).ToString("0.###", CultureInfo.InvariantCulture);
+            max = 1;
+            step = 0.01f;
+        }
         else if (_editors[n] is { } editor)
         {
-            value = editor.Text.ToString();
+            value = node.Masked ? new string('\u2022', editor.Text.Length) : editor.Text.ToString(); // a password reads as dots
             caret = editor.Caret;
             anchor = editor.Anchor;
+            if (_controls[n] is NumberState number && node.Part == ControlPart.FieldText)
+            {
+                min = (float)number.Min;
+                max = (float)number.Max;
+                step = (float)number.Step;
+            }
+        }
+        else if (node.Part == ControlPart.DateField && _controls[n] is DateState date)
+        {
+            Span<char> text = stackalloc char[64];
+            value = text[..date.FormatValue(text)].ToString();
+            if (date.IsOpen) state |= SemanticState.Expanded;
+        }
+        else if (node.Part == ControlPart.ColorField && _controls[n] is ColorState color)
+        {
+            value = color.Hex.Text.ToString();
+            if (color.IsOpen) state |= SemanticState.Expanded;
         }
         else if (node.HasProgress)
         {
@@ -228,13 +271,18 @@ public sealed partial class ElementTree<TMsg>
 
         // Names, strongest first: Label(), LabelledBy(), a text field's placeholder, a menu's opener, the
         // element's own text, and for a control with no text, its tooltip.
-        ref A11y a11y = ref _a11y[n];
-        int labelledBy = a11y.LabelledBy != 0 ? FindRelated(n, a11y.LabelledBy) : -1;
+        // A field's text inside a number or password box is named by the box.
+        int named = RingOwner(n) is var box && box != n && (_labels[box] != null || _a11y[box].LabelledBy != 0) ? box : n;
+        ref A11y a11y = ref _a11y[named];
+        int labelledBy = a11y.LabelledBy != 0 ? FindRelated(named, a11y.LabelledBy) : -1;
         int describedBy = a11y.DescribedBy != 0 ? FindRelated(n, a11y.DescribedBy) : -1;
         string label;
-        if (_labels[n] is { } explicitLabel && !a11y.LabelIsFallback) label = explicitLabel;
+        if (_labels[named] is { } explicitLabel && !a11y.LabelIsFallback) label = explicitLabel;
         else if (labelledBy >= 0 && WordsOf(labelledBy, name) is { Length: > 0 } words) label = words;
-        else if (_labels[n] is { } fallback) label = fallback;
+        else if (_labels[named] is { } fallback) label = fallback;
+        else if (_labels[n] is { } own) label = own; // the box had a LabelledBy that found nothing
+        else if (node.Part == ControlPart.CalDay && _controls[n] is DateState cal)
+            label = DateOnly.FromDayNumber(node.OptionIndex).ToString("dddd, d MMMM yyyy", cal.Culture);
         else if (role == Role.Menu && parent >= 0) label = list[parent].Name; // a menu is named by what opened it
         else if (node.Part == ControlPart.Divider && parent >= 0) label = list[parent].Name; // a divider, by its split
         else if (_editors[n] != null || !IsLeaf(role)) label = ""; // containers are named only by Label()

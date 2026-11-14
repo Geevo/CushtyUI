@@ -1,0 +1,467 @@
+using GpuCs.Platform;
+
+namespace GpuCs.UI;
+
+// Number, password, date and colour fields: commit on leaving, steppers that repeat, the calendar's keys and the
+// pickers' popups, which the tree opens and closes itself (as a select's list).
+public sealed partial class ElementTree<TMsg>
+{
+    // Messages the tree owes the app from places that return none (focus leaving a field commits it).
+    private TMsg[] _fieldMessages = new TMsg[4];
+    private int _fieldMessageCount;
+
+    private void QueueMessage(TMsg message)
+    {
+        if (_fieldMessageCount == _fieldMessages.Length) Array.Resize(ref _fieldMessages, _fieldMessageCount * 2);
+        _fieldMessages[_fieldMessageCount++] = message;
+    }
+
+    /// <summary>
+    /// A message the tree owes the app (a number or hex field read back as focus left it), oldest first. The host
+    /// drains these after each event.
+    /// </summary>
+    public bool TryTakeMessage(out TMsg message)
+    {
+        if (_fieldMessageCount == 0)
+        {
+            message = default!;
+            return false;
+        }
+        message = _fieldMessages[0];
+        _fieldMessageCount--;
+        Array.Copy(_fieldMessages, 1, _fieldMessages, 0, _fieldMessageCount);
+        _fieldMessages[_fieldMessageCount] = default!;
+        return true;
+    }
+
+    // Focus left a field that reads its text back (a number, a hex colour).
+    private void FieldBlurred(int old)
+    {
+        if (_nodes[old].Part != ControlPart.FieldText || _controls[old] is not ICommitField field) return;
+        if (field.Commit()) QueueMessage(_clicks[old]);
+        _renderRequested = true;
+    }
+
+    // Who draws the focus ring for f: a number or password field's box rings round its text and buttons.
+    private int RingOwner(int f)
+    {
+        if (f < 0 || _nodes[f].Part != ControlPart.FieldText) return f;
+        int box = _nodes[f].Parent;
+        return box >= 0 && _nodes[box].Part is ControlPart.NumberField or ControlPart.PasswordBox ? box : f;
+    }
+
+    // The field's text inside its box (a number field's, beside a stepper).
+    private int FieldTextIn(int box)
+    {
+        for (int c = _nodes[box].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+            if (_nodes[c].Alive && _nodes[c].Part == ControlPart.FieldText) return c;
+        return -1;
+    }
+
+    private int BoxOf(int n, ControlPart part)
+    {
+        for (; n >= 0; n = _nodes[n].Parent)
+            if (_nodes[n].Part == part) return n;
+        return -1;
+    }
+
+    // Steppers ------------------------------------------------------------------------------------
+
+    /// <summary>A held stepper first repeats after this, then every <see cref="StepRepeat"/>.</summary>
+    public const double StepDelay = 0.4, StepRepeat = 0.06;
+
+    private int _stepping = -1;
+    private double _stepDue = double.PositiveInfinity;
+    private bool _pendingDay;
+
+    /// <summary>
+    /// A press that a field takes before anything else: a number field's stepper (it steps, focuses the field's text
+    /// and repeats while held) or a password field's reveal button (pressed, the focus stays in the field). Returns
+    /// true if a field took it; <paramref name="send"/> and its message if the value changed.
+    /// </summary>
+    public bool FieldPointerDown(int hitVisualId, double now, out bool send, out TMsg message)
+    {
+        send = false;
+        message = default!;
+        for (int n = NodeOf(hitVisualId); n >= 0; n = _nodes[n].Parent)
+        {
+            ref Node node = ref _nodes[n];
+            if (node.Disabled) return false;
+            if (node.Part is ControlPart.StepUp or ControlPart.StepDown && _controls[n] is NumberState number)
+            {
+                _now = now;
+                LastCommands = 0;
+                int box = BoxOf(n, ControlPart.NumberField), text = box >= 0 ? FieldTextIn(box) : -1;
+                if (text >= 0) SetFocus(text);
+                _pressed = n;
+                SyncPaint(n, interaction: true);
+                _stepping = n;
+                _stepDue = now + StepDelay;
+                send = Step(n, number);
+                message = _clicks[n];
+                return true;
+            }
+            if (node.Part == ControlPart.Reveal)
+            {
+                _now = now;
+                LastCommands = 0;
+                _pressed = n;
+                SyncPaint(n, interaction: true);
+                return true;
+            }
+            if (node.HasClick || node.Overlay || _sliders[n] != null || _editors[n] != null || IsHandle(n)) return false;
+        }
+        return false;
+    }
+
+    private bool Step(int stepper, NumberState number)
+    {
+        bool changed = number.StepBy(_nodes[stepper].Part == ControlPart.StepUp ? 1 : -1);
+        _renderRequested = true;
+        return changed;
+    }
+
+    /// <summary>When a held stepper next repeats (infinity when none is held).</summary>
+    public double FieldTimerDue => _stepping >= 0 ? _stepDue : double.PositiveInfinity;
+
+    /// <summary>A held stepper's repeat, when due: <paramref name="send"/> and its message if the value changed.</summary>
+    public bool FieldTimer(double now, out bool send, out TMsg message)
+    {
+        send = false;
+        message = default!;
+        int n = _stepping;
+        if (n < 0 || now < _stepDue) return false;
+        if (!_nodes[n].Alive || _pressed != n || _nodes[n].Disabled || _controls[n] is not NumberState number)
+        {
+            FieldPointerUp();
+            return false;
+        }
+        _now = now;
+        LastCommands = 0;
+        _stepDue = now + StepRepeat;
+        send = Step(n, number);
+        message = _clicks[n];
+        return true;
+    }
+
+    /// <summary>The button was released: a held stepper stops repeating.</summary>
+    public void FieldPointerUp()
+    {
+        _stepping = -1;
+        _stepDue = double.PositiveInfinity;
+    }
+
+    // Popups ---------------------------------------------------------------------------------------
+
+    // The open calendar or colour picker on top, or -1.
+    private int OpenFieldPopup()
+    {
+        int top = TopDismissible();
+        return top >= 0 && _nodes[top].Part == ControlPart.FieldPopup && _controls[top] is IFieldPopup ? top : -1;
+    }
+
+    // The date or colour field a popup opened from.
+    private int FieldOf(int popup)
+    {
+        for (int n = _nodes[popup].Parent; n >= 0; n = _nodes[n].Parent)
+            if (_nodes[n].Part is ControlPart.DateField or ControlPart.ColorField) return n;
+        return -1;
+    }
+
+    private void CloseFieldPopup(int popup, bool focusField)
+    {
+        bool inside = _focused >= 0 && IsInside(_focused, popup);
+        int field = FieldOf(popup);
+        if (inside) SetFocus(focusField && field >= 0 ? field : -1); // first: a hex being edited is read
+        ((IFieldPopup)_controls[popup]!).IsOpen = false;
+        _renderRequested = true;
+    }
+
+    // A press outside an open calendar or picker (its field included) closes it; the press goes no further.
+    private bool CloseFieldOutside(int hitVisualId)
+    {
+        int popup = OpenFieldPopup();
+        if (popup < 0 || IsInside(NodeOf(hitVisualId), popup)) return false;
+        CloseFieldPopup(popup, focusField: false);
+        return true;
+    }
+
+    // Just opened: from the keyboard, focus goes to the calendar's day, or the picker's square.
+    private void FieldOpened(int popup)
+    {
+        var field = (IFieldPopup)_controls[popup]!;
+        if (!field.OpenedByKey) return;
+        int target = -1;
+        if (field is DateState date) target = CalendarCell(popup, date.Focus);
+        else
+        {
+            int end = NextOutside(popup);
+            for (int n = _nodes[popup].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
+                if (_nodes[n].Part == ControlPart.ColorPad) { target = n; break; }
+        }
+        if (target >= 0 && IsFocusable(target)) SetFocus(target);
+        else MenuEdge(popup, last: false);
+    }
+
+    // The calendar's cell for a day, or -1 (not shown).
+    private int CalendarCell(int within, DateOnly day)
+    {
+        int end = NextOutside(within);
+        for (int n = _nodes[within].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
+            if (_nodes[n].Part == ControlPart.CalDay && _nodes[n].OptionIndex == day.DayNumber) return n;
+        return -1;
+    }
+
+    // Where Tab enters the calendar's grid: the keyboard's day.
+    private int CalendarFocusCell(int grid) =>
+        _controls[grid] is DateState date && CalendarCell(grid, date.Focus) is var n && n >= 0 && IsFocusable(n) ? n : -1;
+
+    // After a render that showed another month: focus its day.
+    private void ApplyPendingDay()
+    {
+        if (!_pendingDay) return;
+        _pendingDay = false;
+        int popup = OpenFieldPopup();
+        if (popup < 0 || _controls[popup] is not DateState date) return;
+        int cell = CalendarCell(popup, date.Focus);
+        if (cell >= 0) SetFocus(cell);
+    }
+
+    private bool IsFieldClick(int n) => _nodes[n].Part is ControlPart.DateField or ControlPart.ColorField or ControlPart.CalDay
+        or ControlPart.CalPrev or ControlPart.CalNext && _controls[n] != null;
+
+    // A click on a date or colour field opens or closes its popup; on a day, picks it; on the month buttons, turns
+    // the month. The field's message only when the value changed.
+    private bool FieldClick(int n, out TMsg message)
+    {
+        message = _clicks[n];
+        switch (_nodes[n].Part)
+        {
+            case ControlPart.DateField or ControlPart.ColorField:
+            {
+                var field = (IFieldPopup)_controls[n]!;
+                if (!field.IsOpen) field.Opening();
+                field.IsOpen = !field.IsOpen;
+                field.OpenedByKey = false;
+                _renderRequested = true;
+                return false;
+            }
+            case ControlPart.CalDay when _controls[n] is DateState date:
+                return PickDay(date, DateOnly.FromDayNumber(_nodes[n].OptionIndex));
+            case ControlPart.CalPrev or ControlPart.CalNext when _controls[n] is DateState date:
+            {
+                int by = _nodes[n].Part == ControlPart.CalNext ? 1 : -1;
+                DateOnly shown = AddMonths(date.Shown, by);
+                if (shown == date.Shown) return false;
+                date.Shown = shown;
+                date.Focus = date.Clamp(new DateOnly(shown.Year, shown.Month, Math.Min(date.Focus.Day, DateTime.DaysInMonth(shown.Year, shown.Month))));
+                _renderRequested = true;
+                return false;
+            }
+            default:
+                return false;
+        }
+    }
+
+    // Picks a day: the calendar closes and focus, if it was in the calendar, goes back to the field.
+    private bool PickDay(DateState date, DateOnly day)
+    {
+        int popup = OpenFieldPopup();
+        bool inside = popup >= 0 && _focused >= 0 && IsInside(_focused, popup);
+        bool changed = date.Pick(day);
+        _renderRequested = true;
+        if (inside)
+        {
+            int field = FieldOf(popup);
+            SetFocus(field);
+        }
+        return changed;
+    }
+
+    // Months added, held at the first and last months a DateOnly has.
+    private static DateOnly AddMonths(DateOnly d, int months)
+    {
+        int index = d.Year * 12 + d.Month - 1 + months;
+        if (index < 12) return new DateOnly(1, 1, Math.Min(d.Day, 31));
+        if (index > 9999 * 12 + 11) return new DateOnly(9999, 12, Math.Min(d.Day, 31));
+        return d.AddMonths(months);
+    }
+
+    private static DateOnly AddDays(DateOnly d, int days)
+    {
+        long n = (long)d.DayNumber + days;
+        return DateOnly.FromDayNumber((int)Math.Clamp(n, DateOnly.MinValue.DayNumber, DateOnly.MaxValue.DayNumber));
+    }
+
+    // Keys ------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Keys for fields, before a text field sees them. A number field: Up and Down step (Page Up and Page Down ten
+    /// steps), Enter reads the text. A date or colour field: Space, Enter and Alt+Down open it; Up and Down on a closed
+    /// date field move a day. In the calendar: the arrows, Home, End, Page Up and Page Down (Shift: a year) move the
+    /// day, Enter and Space pick it. Escape closes the popup; Tab stays in it. Returns true if the key was used;
+    /// <paramref name="send"/> and the field's message if the value changed.
+    /// </summary>
+    public bool FieldKey(int key, KeyModifiers modifiers, double now, out bool send, out TMsg message)
+    {
+        send = false;
+        message = default!;
+        bool alt = (modifiers & KeyModifiers.Alt) != 0, shift = (modifiers & KeyModifiers.Shift) != 0;
+        bool plain = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0;
+        int popup = OpenFieldPopup();
+        if (popup >= 0)
+        {
+            if (key == Keys.Escape || (alt && key == Keys.Up && _focused >= 0 && _nodes[_focused].Part == ControlPart.CalDay))
+            {
+                _now = now;
+                LastCommands = 0;
+                CloseFieldPopup(popup, focusField: true);
+                return true;
+            }
+            // Opened with the pointer, nothing in it has focus: the keys that move go to the day, or the square.
+            if (plain && key is Keys.Up or Keys.Down or Keys.Left or Keys.Right or Keys.PageUp or Keys.PageDown or Keys.Home or Keys.End
+                && (_focused < 0 || !IsInside(_focused, popup)))
+            {
+                _now = now;
+                LastCommands = 0;
+                var field = (IFieldPopup)_controls[popup]!;
+                field.OpenedByKey = true;
+                FieldOpened(popup);
+                return true;
+            }
+            if (key == Keys.Tab && plain && _focused >= 0 && IsInside(_focused, popup))
+            {
+                _now = now;
+                LastCommands = 0;
+                FocusNextWithin(popup, NextOutside(popup), shift);
+                return true;
+            }
+        }
+        if (_focused < 0 || !_nodes[_focused].Alive || _nodes[_focused].Disabled) return false;
+        int f = _focused;
+        bool activate = plain && key is Keys.Enter or Keys.KeypadEnter or Keys.Space;
+        switch (_nodes[f].Part)
+        {
+            case ControlPart.FieldText when _controls[f] is NumberState number && plain:
+            {
+                int steps = key switch { Keys.Up => 1, Keys.Down => -1, Keys.PageUp => 10, Keys.PageDown => -10, _ => 0 };
+                if (steps != 0)
+                {
+                    _now = now;
+                    LastCommands = 0;
+                    send = number.StepBy(steps);
+                    message = _clicks[f];
+                    _renderRequested = true;
+                    return true;
+                }
+                if (key is Keys.Enter or Keys.KeypadEnter)
+                {
+                    if (number.Commit()) QueueMessage(_clicks[f]);
+                    _renderRequested = true;
+                    return false; // Enter goes on: a dialog's default button
+                }
+                return false;
+            }
+            case ControlPart.FieldText when _controls[f] is ColorState color && plain && key is Keys.Enter or Keys.KeypadEnter:
+                send = color.Commit();
+                message = _clicks[f];
+                _renderRequested = true;
+                return true;
+            case ControlPart.DateField or ControlPart.ColorField when _controls[f] is IFieldPopup field:
+            {
+                if (activate || (alt && key is Keys.Down or Keys.Up))
+                {
+                    if (field.IsOpen) return false;
+                    _now = now;
+                    LastCommands = 0;
+                    field.Opening();
+                    field.IsOpen = true;
+                    field.OpenedByKey = true;
+                    _renderRequested = true;
+                    return true;
+                }
+                if (field is DateState date && plain && !date.IsOpen && key is Keys.Up or Keys.Down)
+                {
+                    DateOnly before = date.Value;
+                    date.Value = AddDays(before, key == Keys.Up ? 1 : -1);
+                    send = date.Value != before;
+                    message = _clicks[f];
+                    _renderRequested = send;
+                    return true;
+                }
+                return false;
+            }
+            case ControlPart.CalDay when _controls[f] is DateState date:
+            {
+                if (!plain && !(shift && key is Keys.PageUp or Keys.PageDown)) return false;
+                DateOnly day = DateOnly.FromDayNumber(_nodes[f].OptionIndex);
+                int week = ((int)day.DayOfWeek - (int)date.FirstDayOfWeek + 7) % 7;
+                int months = shift ? 12 : 1;
+                DateOnly to;
+                switch (key)
+                {
+                    case Keys.Enter or Keys.KeypadEnter or Keys.Space when plain:
+                        _now = now;
+                        LastCommands = 0;
+                        send = PickDay(date, day);
+                        message = _clicks[f];
+                        return true;
+                    case Keys.Left: to = AddDays(day, -1); break;
+                    case Keys.Right: to = AddDays(day, 1); break;
+                    case Keys.Up: to = AddDays(day, -7); break;
+                    case Keys.Down: to = AddDays(day, 7); break;
+                    case Keys.Home: to = AddDays(day, -week); break;
+                    case Keys.End: to = AddDays(day, 6 - week); break;
+                    case Keys.PageUp: to = AddMonths(day, -months); break;
+                    case Keys.PageDown: to = AddMonths(day, months); break;
+                    default: return false;
+                }
+                _now = now;
+                LastCommands = 0;
+                DateOnly shown = date.Shown;
+                date.Focus = day;
+                if (!date.MoveFocus(to)) return true;
+                if (date.Shown != shown)
+                {
+                    _pendingDay = true;
+                    _renderRequested = true;
+                }
+                else
+                {
+                    int cell = CalendarCell(popup >= 0 ? popup : 0, date.Focus);
+                    if (cell >= 0) SetFocus(cell);
+                }
+                return true;
+            }
+            case ControlPart.CalPrev or ControlPart.CalNext when activate:
+                _now = now;
+                LastCommands = 0;
+                FieldClick(f, out _);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // The colour square's keys: Left and Right move saturation, Up and Down brightness, by 1% (Shift: 10%).
+    private bool ColorPadKey(ColorState pad, int key, KeyModifiers modifiers, out bool changed, out TMsg message)
+    {
+        changed = false;
+        message = _clicks[_focused];
+        float by = (modifiers & KeyModifiers.Shift) != 0 ? 0.1f : 0.01f, s = pad.Saturation, b = pad.Brightness;
+        switch (key)
+        {
+            case Keys.Right: s += by; break;
+            case Keys.Left: s -= by; break;
+            case Keys.Up: b += by; break;
+            case Keys.Down: b -= by; break;
+            case Keys.PageUp: b += 0.1f; break;
+            case Keys.PageDown: b -= 0.1f; break;
+            case Keys.Home: s = 0; break;
+            case Keys.End: s = 1; break;
+            default: return false;
+        }
+        changed = pad.SetSv(s, b);
+        return true;
+    }
+}

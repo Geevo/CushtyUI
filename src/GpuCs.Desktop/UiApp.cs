@@ -278,6 +278,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 if (ev.Button != PointerButton.Left) break;
                 if (tree.ScrollbarPointerDown(hit, ev.X, ev.Y, ui.Snapshot, ui.Now)) break;
                 tree.PointerMove(hit, ui.Now);
+                if (tree.FieldPointerDown(hit, ui.Now, out bool stepped, out TMsg stepMessage)) // a stepper, a reveal button
+                {
+                    if (stepped) Dispatch(ui, stepMessage);
+                    break;
+                }
                 if (tree.EditorPointerDown(hit, ev.X, ev.Y, ev.Clicks, ev.Modifiers, ui.Snapshot, ui.Now)) break;
                 if (tree.SliderPointerDown(hit, ev.X, ev.Y, ui.Now, out bool changed, out TMsg changedMessage))
                 {
@@ -304,6 +309,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                     break;
                 }
                 tree.DragEnd(); // forgets a press on a Draggable that never moved
+                tree.FieldPointerUp(); // a held stepper stops
                 if (tree.ScrollbarPointerUp(ui.Now)) break;
                 if (tree.EditorPointerUp()) break;
                 if (tree.SliderPointerUp())
@@ -325,7 +331,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             case PlatformEventKind.Wheel:
             {
                 HideTooltip(ui);
-                if (tree.TryDismissOutside(ui.HitTest(ev.X, ev.Y), out TMsg dismiss)) Dispatch(ui, dismiss);
+                if (!tree.CloseSelectOutside(ui.HitTest(ev.X, ev.Y)) && tree.TryDismissOutside(ui.HitTest(ev.X, ev.Y), out TMsg dismiss))
+                    Dispatch(ui, dismiss); // a select's list or a picker closes itself; a menu is told to
                 if (tree.ModalBlocks(ui.HitTest(ev.X, ev.Y))) break;
                 float dx = ev.DeltaX, dy = ev.DeltaY;
                 if ((ev.Modifiers & KeyModifiers.Shift) != 0 && dx == 0) (dx, dy) = (dy, 0);
@@ -369,7 +376,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             case PlatformEventKind.DropComplete:
                 if (tree.DragExternal) Drop(ui);
                 break;
-            // A focused text field sees keys first (caret, selection, editing, clipboard, undo).
+            // Fields' own keys (a number's steps, a calendar's days), then a focused text field's (caret, selection,
+            // editing, clipboard, undo).
+            case PlatformEventKind.KeyDown when tree.FieldKey(ev.Key, ev.Modifiers, ui.Now, out bool fieldSend, out TMsg fieldMessage):
+                if (fieldSend) Dispatch(ui, fieldMessage);
+                break;
             case PlatformEventKind.KeyDown when Edit(tree, ui, in ev):
                 break;
             case PlatformEventKind.KeyDown when ev.Key == Keys.Escape && tree.CloseSelect():
@@ -421,7 +432,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         if (ev.Kind is PlatformEventKind.PointerMove or PlatformEventKind.PointerDown or PlatformEventKind.PointerUp) SyncCursor(ui, ev.X, ev.Y);
         TrackTooltip(ui);
         TrackMenuHover(ui);
-        if (tree.TakeRenderRequest()) _invalid = true;
+        TakeTreeMessages(ui);
         if (_invalid) Rebuild(ui, animate: true);
         SyncTextInput(ui);
     }
@@ -617,7 +628,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         _pacedInputStamp = 0;
     }
 
-    public sealed override double NextTimer(UiContext ui) => Math.Min(Math.Min(Math.Min(NextTick(ui), _tooltipDue), _autoScrollAt), _menuHoverDue);
+    public sealed override double NextTimer(UiContext ui) =>
+        Math.Min(Math.Min(Math.Min(Math.Min(NextTick(ui), _tooltipDue), _autoScrollAt), _menuHoverDue), Tree.FieldTimerDue);
 
     public sealed override void OnTimer(UiContext ui)
     {
@@ -644,9 +656,21 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             _lastAutoScroll = ui.Now;
             _autoScrollAt = Tree.DragAutoScroll(dt, ui.Now) ? ui.Now + 1.0 / 60 : double.PositiveInfinity;
         }
+        if (ui.Now >= Tree.FieldTimerDue && Tree.FieldTimer(ui.Now, out bool stepped, out TMsg stepMessage) && stepped)
+            Dispatch(ui, stepMessage); // a held stepper repeats
         if (ui.Now >= NextTick(ui)) OnTick(ui);
+        TakeTreeMessages(ui);
         if (_invalid) Rebuild(ui, animate: true);
         SyncTextInput(ui);
+    }
+
+    // What the tree owes: messages from fields read back as focus left them, and renders for its own state (a
+    // select's list or a calendar opened or closed).
+    private void TakeTreeMessages(UiContext ui)
+    {
+        ElementTree<TMsg> tree = Tree;
+        while (tree.TryTakeMessage(out TMsg message)) Dispatch(ui, message);
+        if (tree.TakeRenderRequest()) _invalid = true;
     }
 
     // Assistive technology actions: each applies at once, as the input it stands for would, and re-renders.
@@ -664,7 +688,6 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         if (_context is not { Blocked: false } ui || !Tree.TryActivate(visualId, out bool deliver, out TMsg message)) return false;
         HideTooltip(ui);
         if (deliver) Dispatch(ui, message);
-        if (Tree.TakeRenderRequest()) _invalid = true; // a select opened or closed
         AfterAction(ui);
         return true;
     }
@@ -698,6 +721,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
 
     private void AfterAction(UiContext ui)
     {
+        TakeTreeMessages(ui);
         if (_invalid) Rebuild(ui, animate: true);
         SyncTextInput(ui);
     }
@@ -742,6 +766,14 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             _pacedFrame = ui.PaceTick;
             Tree.FlushScrollbarDrag(ui.Now);
             _pacedInputStamp = 0; // sent within this rebuild's own input, if any
+        }
+        // The render moved focus off a field (its popup closed): what that read back goes in now.
+        if (Tree.TryTakeMessage(out TMsg owed))
+        {
+            Dispatch(ui, owed);
+            TakeTreeMessages(ui);
+            Rebuild(ui, animate);
+            return;
         }
         Stats.LastUpdateMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         Stats.LastUpdateAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocBefore;

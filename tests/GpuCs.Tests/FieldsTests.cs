@@ -1,0 +1,481 @@
+using System.Globalization;
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Imaging;
+using GpuCs.Platform;
+using GpuCs.Text;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+public readonly record struct FdMsg(int Kind);
+
+// Together: a number, a decimal, a password, a date and a colour, in a form.
+internal sealed class FieldsApp : UiApp<FdMsg>
+{
+    public const int Width = 560, Height = 520;
+    public static readonly CultureInfo Culture = MondayFirst();
+    public readonly NumberState Quantity = new(3, 0, 20);
+    public readonly NumberState Price = new(9.5, 0, 1000, 0.25, decimals: 2);
+    public readonly TextEditor Password = new();
+    public readonly DateState Start = new(new DateOnly(2026, 11, 14), new DateOnly(2026, 1, 1), new DateOnly(2027, 6, 30), Culture)
+    {
+        Today = new DateOnly(2026, 11, 10),
+    };
+    public readonly ColorState Accent = new(new ColorF(0.2f, 0.45f, 0.9f), alpha: true);
+    public bool Revealed;
+    public readonly int[] Counts = new int[8];
+
+    // Globalization is invariant (no culture data ships): weeks there start on Sunday, so set Monday by hand.
+    private static CultureInfo MondayFirst()
+    {
+        var c = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        c.DateTimeFormat.FirstDayOfWeek = DayOfWeek.Monday;
+        return c;
+    }
+
+    protected override void Render(Ui<FdMsg> ui)
+    {
+        ui.Root.Fill(ui.Theme.Background).Padding(24);
+        using (ui.Column().Key(1).Gap(12).Begin())
+        {
+            using (Field(ui, 1, "Quantity")) ui.NumberField(Quantity, new FdMsg(1)).Key(2).Width(120).Label("Quantity");
+            using (Field(ui, 2, "Price")) ui.NumberField(Price, new FdMsg(2)).Key(2).Width(140).Label("Price");
+            using (Field(ui, 3, "Password")) ui.PasswordField(Password, "Required", Revealed, new FdMsg(3)).Key(2).Width(220).Label("Password");
+            using (Field(ui, 4, "Start date")) ui.DateField(Start, new FdMsg(4)).Key(2).Width(180).Label("Start date");
+            using (Field(ui, 5, "Accent")) ui.ColorField(Accent, new FdMsg(5)).Key(2).Width(160).Label("Accent");
+        }
+    }
+
+    private static ChildScope<FdMsg> Field(Ui<FdMsg> ui, int key, string label)
+    {
+        ChildScope<FdMsg> row = ui.Row().Key(key).Gap(16).AlignItems(Align.Center).Begin();
+        ui.Text(label).Key(1).Width(100).Role(Role.Decoration);
+        return row;
+    }
+
+    protected override void Update(UiContext ctx, FdMsg msg)
+    {
+        Counts[msg.Kind]++;
+        if (msg.Kind == 3) Revealed = !Revealed;
+    }
+}
+
+public class FieldsTests
+{
+    private static HeadlessHost Open(FieldsApp app, FontLibrary fonts, float scale = 1) =>
+        new(app, new HeadlessOptions { Width = FieldsApp.Width, Height = FieldsApp.Height, Scale = scale, Fonts = fonts });
+
+    private static void Press(HeadlessHost host, SemanticNode n) =>
+        host.Click(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+
+    private static void SelectAllAndType(HeadlessHost host, string text)
+    {
+        host.Key(Keys.A, KeyModifiers.Ctrl);
+        host.Type(text);
+    }
+
+    [Test]
+    public async Task ANumberFieldStepsFiltersAndCommits()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Focus("Quantity", Role.SpinButton);
+        host.Key(Keys.Up);
+        host.Settle();
+        await Assert.That(app.Quantity.Value).IsEqualTo(4);
+        await Assert.That(app.Quantity.Editor.Text.ToString()).IsEqualTo("4");
+        await Assert.That(app.Counts[1]).IsEqualTo(1);
+        host.Key(Keys.PageUp); // ten steps, held at the maximum
+        host.Settle();
+        await Assert.That(app.Quantity.Value).IsEqualTo(14);
+        SelectAllAndType(host, "1x2");     // letters don't go in
+        await Assert.That(app.Quantity.Editor.Text.ToString()).IsEqualTo("12");
+        await Assert.That(app.Quantity.Value).IsEqualTo(14); // not yet: typing isn't the value
+        host.Key(Keys.Tab);                // focus leaving reads it
+        host.Settle();
+        await Assert.That(app.Quantity.Value).IsEqualTo(12);
+        await Assert.That(app.Counts[1]).IsEqualTo(3);
+        host.Focus("Quantity", Role.SpinButton);
+        SelectAllAndType(host, "99");
+        host.Key(Keys.Enter);              // Enter reads it, clamped
+        host.Settle();
+        await Assert.That(app.Quantity.Value).IsEqualTo(20);
+        await Assert.That(app.Quantity.Editor.Text.ToString()).IsEqualTo("20");
+        SelectAllAndType(host, "-");       // not a number: the value comes back
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Quantity.Editor.Text.ToString()).IsEqualTo("20");
+        await Assert.That(app.Counts[1]).IsEqualTo(4);
+
+        // Decimals round to the field's places; steps of a quarter.
+        host.Focus("Price", Role.SpinButton);
+        SelectAllAndType(host, "3,14159");
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Price.Value).IsEqualTo(3.14);
+        await Assert.That(app.Price.Editor.Text.ToString()).IsEqualTo("3.14");
+        host.Key(Keys.Down);
+        host.Settle();
+        await Assert.That(app.Price.Value).IsEqualTo(2.89);
+    }
+
+    [Test]
+    public async Task SteppersStepAndRepeatWhileHeld()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        SemanticNode field = host.Find("Quantity", Role.SpinButton);
+        // The steppers sit at the box's right end, the up one above.
+        RectF box = field.Bounds;
+        float x = box.Right + 11 + 1, up = box.Y + box.Height / 4, down = box.Y + box.Height * 3 / 4;
+        host.Click(x, up);
+        host.Settle();
+        await Assert.That(app.Quantity.Value).IsEqualTo(4);
+        await Assert.That(host.Find("Quantity", Role.SpinButton).State.HasFlag(SemanticState.Focused)).IsTrue();
+        host.Click(x, down);
+        host.Click(x, down);
+        host.Settle();
+        await Assert.That(app.Quantity.Value).IsEqualTo(2);
+        host.PointerDown(x, up);           // held: one step, then after 0.4 s, one every 0.06 s
+        host.Advance(0.3);
+        await Assert.That(app.Quantity.Value).IsEqualTo(3);
+        host.Advance(0.4);
+        double held = app.Quantity.Value;
+        await Assert.That(held).IsGreaterThanOrEqualTo(7).And.IsLessThanOrEqualTo(9);
+        host.PointerUp(x, up);
+        host.Advance(0.5);
+        await Assert.That(app.Quantity.Value).IsEqualTo(held);
+    }
+
+    [Test]
+    public async Task APasswordShowsDotsAndCannotBeCopied()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Focus("Password", Role.PasswordText);
+        host.Type("hunter2");
+        host.Settle();
+        await Assert.That(app.Password.Text.ToString()).IsEqualTo("hunter2");
+        SemanticNode field = host.Find("Password", Role.PasswordText);
+        await Assert.That(field.Value).IsEqualTo("•••••••");
+        host.TextInput.Clipboard = "before";
+        host.Key(Keys.A, KeyModifiers.Ctrl);
+        host.Key(Keys.C, KeyModifiers.Ctrl);
+        host.Key(Keys.X, KeyModifiers.Ctrl);
+        await Assert.That(host.TextInput.Clipboard).IsEqualTo("before");
+        await Assert.That(app.Password.Text.ToString()).IsEqualTo("hunter2");
+        host.Key(Keys.End);
+        host.Key(Keys.Backspace, KeyModifiers.Ctrl); // no words in a password: one character goes
+        await Assert.That(app.Password.Text.ToString()).IsEqualTo("hunter");
+        // No undo history: what was typed and deleted isn't kept.
+        await Assert.That(app.Password.KeepsUndo).IsFalse();
+        await Assert.That(app.Password.CanUndo).IsFalse();
+        host.Key(Keys.Z, KeyModifiers.Ctrl);
+        await Assert.That(app.Password.Text.ToString()).IsEqualTo("hunter");
+        // The reveal button: pressed, the text shows and the focus stays in the field. It isn't a Tab stop.
+        Press(host, host.Find("Show password", Role.Button));
+        host.Settle();
+        await Assert.That(app.Revealed).IsTrue();
+        SemanticNode shown = host.Find("Password", Role.TextField);
+        await Assert.That(shown.Value).IsEqualTo("hunter");
+        await Assert.That(shown.State.HasFlag(SemanticState.Focused)).IsTrue();
+        host.Key(Keys.Tab);
+        await Assert.That(host.Find("Start date", Role.ComboBox).State.HasFlag(SemanticState.Focused)).IsTrue();
+    }
+
+    [Test]
+    public async Task ACalendarIsDrivenFromTheKeyboard()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Focus("Start date", Role.ComboBox);
+        host.Key(Keys.Up);                 // closed: a day on
+        host.Settle();
+        await Assert.That(app.Start.Value).IsEqualTo(new DateOnly(2026, 11, 15));
+        await Assert.That(host.Find("Start date", Role.ComboBox).Value).IsEqualTo("15 Nov 2026");
+        host.Key(Keys.Enter);              // opens, on the day
+        host.Settle();
+        await Assert.That(app.Start.IsOpen).IsTrue();
+        SemanticNode day = host.Find("Sunday, 15 November 2026", Role.TableCell);
+        await Assert.That(day.State.HasFlag(SemanticState.Focused)).IsTrue();
+        await Assert.That(day.State.HasFlag(SemanticState.Selected)).IsTrue();
+        host.Key(Keys.Right);              // Monday 16th
+        host.Key(Keys.Down);               // Monday 23rd
+        host.Key(Keys.End);                // Sunday 29th (the culture starts weeks on Monday)
+        host.Key(Keys.Right);              // Monday 30th
+        host.Key(Keys.Right);              // Tuesday 1 December: the month turns
+        host.Settle();
+        await Assert.That(host.Find("Tuesday, 1 December 2026", Role.TableCell).State.HasFlag(SemanticState.Focused)).IsTrue();
+        host.Key(Keys.PageDown, KeyModifiers.Shift); // a year on: held at the end of the range, 30 June 2027
+        host.Settle();
+        await Assert.That(host.Find("Wednesday, 30 June 2027", Role.TableCell).State.HasFlag(SemanticState.Focused)).IsTrue();
+        host.Key(Keys.PageUp);             // 30 May 2027
+        host.Settle();
+        host.Key(Keys.Enter);              // picks it: closed, focus back on the field
+        host.Settle();
+        await Assert.That(app.Start.Value).IsEqualTo(new DateOnly(2027, 5, 30));
+        await Assert.That(app.Start.IsOpen).IsFalse();
+        await Assert.That(host.Find("Start date", Role.ComboBox).State.HasFlag(SemanticState.Focused)).IsTrue();
+        await Assert.That(app.Counts[4]).IsEqualTo(2);
+        host.Key(Keys.Space);              // Escape closes without a change
+        host.Settle();
+        host.Key(Keys.Left);
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(app.Start.IsOpen).IsFalse();
+        await Assert.That(app.Start.Value).IsEqualTo(new DateOnly(2027, 5, 30));
+        await Assert.That(app.Counts[4]).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task ACalendarIsDrivenWithThePointer()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Click("Start date", Role.ComboBox);
+        host.Settle();
+        await Assert.That(app.Start.IsOpen).IsTrue();
+        host.Click("Previous month", Role.Button);
+        host.Settle();
+        host.Click("Saturday, 3 October 2026", Role.TableCell);
+        host.Settle();
+        await Assert.That(app.Start.Value).IsEqualTo(new DateOnly(2026, 10, 3));
+        await Assert.That(app.Start.IsOpen).IsFalse();
+        host.Click("Start date", Role.ComboBox);
+        host.Settle();
+        Press(host, host.Find("Quantity", Role.SpinButton)); // a press outside closes it and goes no further
+        host.Settle();
+        await Assert.That(app.Start.IsOpen).IsFalse();
+        await Assert.That(host.Find("Quantity", Role.SpinButton).State.HasFlag(SemanticState.Focused)).IsFalse();
+        // Out of the range: January 2026 has no previous month, and the days before it can't be picked.
+        host.Click("Start date", Role.ComboBox);
+        host.Settle();
+        for (int i = 0; i < 12; i++) host.Click("Previous month", Role.Button);
+        host.Settle();
+        await Assert.That(host.Find("Previous month", Role.Button).State.HasFlag(SemanticState.Disabled)).IsTrue();
+        await Assert.That(host.Find("Wednesday, 31 December 2025", Role.TableCell).State.HasFlag(SemanticState.Disabled)).IsTrue();
+        host.Click("Wednesday, 31 December 2025", Role.TableCell);
+        host.Settle();
+        await Assert.That(app.Start.Value).IsEqualTo(new DateOnly(2026, 10, 3));
+    }
+
+    [Test]
+    public async Task AColourPickerTakesDragsKeysAndHex()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Focus("Accent", Role.ComboBox);
+        host.Key(Keys.Enter);
+        host.Settle();
+        SemanticNode pad = host.Find("Saturation and brightness", Role.Slider);
+        await Assert.That(pad.State.HasFlag(SemanticState.Focused)).IsTrue();
+        // The square's corner: full saturation and brightness.
+        host.PointerMove(pad.Bounds.Right - 1, pad.Bounds.Y + 1);
+        host.PointerDown(pad.Bounds.Right - 1, pad.Bounds.Y + 1);
+        host.DragTo(pad.Bounds.Right - 1, pad.Bounds.Y + 1, pad.Bounds.Right + 40, pad.Bounds.Y - 40);
+        host.Settle();
+        await Assert.That(app.Accent.Saturation).IsEqualTo(1f);
+        await Assert.That(app.Accent.Brightness).IsEqualTo(1f);
+        await Assert.That(app.Accent.IsOpen).IsTrue();
+        host.Key(Keys.Down, KeyModifiers.Shift);
+        host.Key(Keys.Left);
+        host.Settle();
+        await Assert.That(MathF.Abs(app.Accent.Brightness - 0.9f)).IsLessThan(1e-4f);
+        await Assert.That(MathF.Abs(app.Accent.Saturation - 0.99f)).IsLessThan(1e-4f);
+        // The hue slider: Home is red.
+        host.Key(Keys.Tab);
+        await Assert.That(host.Find("Hue", Role.Slider).State.HasFlag(SemanticState.Focused)).IsTrue();
+        host.Key(Keys.Home);
+        host.Settle();
+        await Assert.That(app.Accent.Hue).IsEqualTo(0f);
+        // The hex: read on Enter, and shown as the colour moves.
+        host.Focus("Hex", Role.TextField);
+        SelectAllAndType(host, "#0f0");
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Accent.Color).IsEqualTo(new ColorF(0, 1, 0, 1));
+        await Assert.That(app.Accent.Hex.Text.ToString()).IsEqualTo("#00FF00FF");
+        await Assert.That(host.Find("Accent", Role.ComboBox).Value).IsEqualTo("#00FF00FF");
+        SelectAllAndType(host, "#12345680");
+        host.Key(Keys.Escape);             // closes; the hex is read as focus leaves it
+        host.Settle();
+        await Assert.That(app.Accent.IsOpen).IsFalse();
+        await Assert.That(app.Accent.Hex.Text.ToString()).IsEqualTo("#12345680");
+        await Assert.That(host.Find("Accent", Role.ComboBox).State.HasFlag(SemanticState.Focused)).IsTrue();
+        int changes = app.Counts[5];
+        await Assert.That(changes).IsGreaterThanOrEqualTo(5);
+    }
+
+    [Test]
+    [Arguments(false, 1f)]
+    [Arguments(true, 1f)]
+    [Arguments(false, 2f)]
+    [Arguments(true, 2f)]
+    public async Task AFormWithACalendarOpenMatchesItsGolden(bool dark, float scale)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp { Theme = dark ? Theme.Dark : Theme.Light };
+        using HeadlessHost host = Open(app, fonts, scale);
+        host.Settle();
+        host.Focus("Password", Role.PasswordText);
+        host.Type("secret");
+        host.Focus("Start date", Role.ComboBox);
+        host.Key(Keys.Enter);
+        host.Settle();
+        host.Key(Keys.Right);
+        host.PointerMove(FieldsApp.Width - 2, FieldsApp.Height - 2);
+        host.Settle();
+        ImageDiff diff = Headless.CheckGolden(host, $"fields-calendar-{(dark ? "dark" : "light")}@{scale:0}x");
+        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+    }
+
+    [Test]
+    [Arguments(false, 1f)]
+    [Arguments(true, 1f)]
+    [Arguments(false, 2f)]
+    [Arguments(true, 2f)]
+    public async Task AColourPickerMatchesItsGolden(bool dark, float scale)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp { Theme = dark ? Theme.Dark : Theme.Light, Revealed = true };
+        app.Password.SetText("secret");
+        using HeadlessHost host = Open(app, fonts, scale);
+        host.Settle();
+        host.Click("Accent", Role.ComboBox);
+        host.Settle();
+        host.Focus("Quantity", Role.SpinButton); // the ring goes round the box
+        host.Settle();
+        host.PointerMove(FieldsApp.Width - 2, FieldsApp.Height - 2);
+        host.Settle();
+        ImageDiff diff = Headless.CheckGolden(host, $"fields-colour-{(dark ? "dark" : "light")}@{scale:0}x");
+        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+    }
+
+    [Test, NotInParallel("atspi")]
+    public async Task ScreenReadersSeeSpinButtonsPasswordsACalendarAndAColourButton()
+    {
+        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(new FieldsApp(), new HeadlessOptions
+        {
+            Width = FieldsApp.Width, Height = FieldsApp.Height, Fonts = fonts, Render = false, Accessibility = true,
+        });
+        var (code, log) = AccessibilityTests.RunAtSpi(host, "fields");
+        await Assert.That(code).IsEqualTo(0).Because(log);
+        await Assert.That(log).Contains("OK");
+    }
+
+    [Test]
+    public async Task NothingIsDrawnWhileACalendarOrPickerIsOpen()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Focus("Start date", Role.ComboBox);
+        host.Key(Keys.Enter);
+        host.Key(Keys.Down);
+        host.Settle();
+        int frames = host.FramesRendered;
+        host.Advance(2);
+        await Assert.That(host.FramesRendered - frames).IsEqualTo(0);
+        host.Key(Keys.Escape);
+        host.Focus("Accent", Role.ComboBox);
+        host.Key(Keys.Enter);
+        host.Settle();
+        frames = host.FramesRendered;
+        host.Advance(2);
+        await Assert.That(host.FramesRendered - frames).IsEqualTo(0);
+    }
+
+    /// <summary>
+    /// Under NativeAOT: stepping and typing into number fields, typing a password, moving through the calendar
+    /// across months and picking, dragging in the colour square and the hue slider, and typing a hex allocate
+    /// nothing once warm.
+    /// </summary>
+    [Test]
+    public async Task FieldsAllocateNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        SemanticNode quantity = host.Find("Quantity", Role.SpinButton);
+        RectF box = quantity.Bounds;
+        float sx = box.Right + 12, sy = box.Y + box.Height / 4;
+        SemanticNode dateField = host.Find("Start date", Role.ComboBox), colorField = host.Find("Accent", Role.ComboBox);
+        SemanticNode password = host.Find("Password", Role.PasswordText);
+        Press(host, colorField); // the square's place, found once: finding reads the whole tree
+        host.Settle();
+        RectF padBox = host.Find("Saturation and brightness", Role.Slider).Bounds;
+        host.Key(Keys.Escape);
+        host.Settle();
+        float px = padBox.X + 20, py = padBox.Y + 20;
+        void Round()
+        {
+            Press(host, quantity);
+            host.Key(Keys.Up);
+            host.Key(Keys.Down);
+            host.Key(Keys.A, KeyModifiers.Ctrl);
+            host.Type("7");
+            host.Key(Keys.Enter);
+            host.Key(Keys.Tab);
+            host.Settle();
+            host.Click(sx, sy);
+            host.Settle();
+            Press(host, password);
+            host.Type("abc");
+            host.Key(Keys.Backspace);
+            host.Key(Keys.Backspace);
+            host.Key(Keys.Backspace);
+            host.Settle();
+            Press(host, dateField);
+            host.Settle();
+            host.Key(Keys.Down);   // into the calendar, on the day
+            host.Key(Keys.PageDown);
+            host.Settle();
+            host.Key(Keys.PageUp);
+            host.Settle();
+            host.Key(Keys.Down);
+            host.Key(Keys.Up);
+            host.Key(Keys.Enter);
+            host.Settle();
+            Press(host, colorField);
+            host.Settle();
+            host.PointerMove(px, py);
+            host.PointerDown(px, py);
+            for (int i = 1; i <= 6; i++) host.PointerMove(px + i * 10, py + i * 5);
+            for (int i = 5; i >= 0; i--) host.PointerMove(px + i * 10, py + i * 5);
+            host.PointerUp(px, py);
+            host.Settle();
+            host.Key(Keys.Tab);
+            host.Key(Keys.Right);
+            host.Key(Keys.Left);
+            host.Key(Keys.Escape);
+            host.Settle();
+        }
+        for (int i = 0; i < 20; i++) Round();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 20; i++) Round();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(app.Quantity.Value).IsEqualTo(8);
+        await Assert.That(app.Password.Text.ToString()).IsEqualTo("");
+        await Assert.That(app.Start.IsOpen).IsFalse();
+        await Assert.That(app.Accent.IsOpen).IsFalse();
+        await Allocations.AssertNone(bytes);
+    }
+}

@@ -38,6 +38,7 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public int VirtualEnd;
     public TextEditor? Editor;      // a TextField: the app's editor (text, caret, selection, composition)
     public bool ShowsPlaceholder;   // a TextField whose text is empty, showing its placeholder
+    public bool Masked;             // a password's text: shown as dots, not copied
     public bool Overlay;            // a Popup: laid out against its anchor, painted above everything, unclipped
     public PopupPlacement Placement;
     public bool MatchAnchorWidth;
@@ -334,12 +335,22 @@ public sealed partial class Ui<TMsg> where TMsg : unmanaged
     /// re-render, re-shaping only this field. Single-line unless <see cref="TextEditor.Multiline"/>,
     /// which also wraps. Give it a width (or <c>Grow</c>): an auto-width field sizes to its text.
     /// </summary>
-    public Element<TMsg> TextField(TextEditor editor, string? placeholder = null)
+    public Element<TMsg> TextField(TextEditor editor, string? placeholder = null) => TextField(editor, placeholder, masked: false);
+
+    private Element<TMsg> TextField(TextEditor editor, string? placeholder, bool masked)
     {
         int start = CharCount;
         ReadOnlySpan<char> text = editor.Text, preedit = editor.Preedit;
         bool showPlaceholder = text.IsEmpty && preedit.IsEmpty && !string.IsNullOrEmpty(placeholder);
         if (showPlaceholder) AppendChars(placeholder);
+        else if (masked)
+        {
+            // A dot for each UTF-16 unit, so caret and selection indices are the same in the dots as in the text.
+            int count = text.Length + preedit.Length;
+            EnsureChars(count);
+            FreeChars[..count].Fill('\u2022');
+            CharCount += count;
+        }
         else if (preedit.IsEmpty) AppendChars(text);
         else
         {
@@ -351,6 +362,7 @@ public sealed partial class Ui<TMsg> where TMsg : unmanaged
         Element<TMsg> e = NewText(start);
         ref ElementDesc<TMsg> d = ref Items[e.Index];
         d.Editor = editor;
+        d.Masked = masked;
         d.ShowsPlaceholder = showPlaceholder;
         d.Role = UI.Role.TextField;
         d.Label = placeholder; // the name until Label() or LabelledBy() gives a better one

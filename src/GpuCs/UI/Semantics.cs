@@ -74,16 +74,28 @@ public enum Role : byte
     TableCell,
     /// <summary>A column's title in a <c>Table</c>'s header.</summary>
     ColumnHeader,
+    /// <summary>A <c>NumberField</c>: an editable number with a value, a minimum and a maximum.</summary>
+    SpinButton,
+    /// <summary>A <c>PasswordField</c> while its text is hidden: its value reads as dots.</summary>
+    PasswordText,
 }
 
 /// <summary>Which part of a <c>Select</c> an element is.</summary>
 internal enum SelectPart : byte { None, Button, List, Option }
 
 /// <summary>A container whose items are one Tab stop, moved between with the arrow keys.</summary>
-internal enum Roving : byte { None, Radio, Tabs, Segments, List }
+internal enum Roving : byte { None, Radio, Tabs, Segments, List, Grid }
 
 /// <summary>Which part of a splitter, tree or table an element is.</summary>
-internal enum ControlPart : byte { None, Split, Divider, Tree, TreeRow, TreeChevron, Table, TableBody, Header, ColumnEdge, TableRow }
+internal enum ControlPart : byte
+{
+    None, Split, Divider, Tree, TreeRow, TreeChevron, Table, TableBody, Header, ColumnEdge, TableRow,
+    // Fields: the box around a number or password field, the text inside one (or a picker's hex field),
+    // a number field's steppers, a password's reveal button, a date or colour field's button, its popup, the calendar's
+    // grid, a day, the month buttons, and the colour picker's saturation and brightness square.
+    NumberField, PasswordBox, FieldText, StepUp, StepDown, Reveal, DateField, ColorField, FieldPopup,
+    CalGrid, CalDay, CalPrev, CalNext, ColorPad,
+}
 
 /// <summary>Which part of a menu bar or menu an element is.</summary>
 internal enum MenuPart : byte { None, Bar, Title, Menu, Item, Sub }
@@ -249,6 +261,8 @@ public static class Semantics
         Role.ProgressBar => "progressbar",
         Role.MenuBar => "menubar",
         Role.CheckMenuItem => "checkmenuitem",
+        Role.SpinButton => "spinbutton",
+        Role.PasswordText => "password",
         _ => role.ToString().ToLowerInvariant(),
     };
 
@@ -276,7 +290,7 @@ public static class Semantics
     /// <summary>Roles a user operates, which a screen reader can't present without a name, and images (which need alt text or <c>Role(Decoration)</c>).</summary>
     public static bool NeedsName(Role role) =>
         role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider or Role.TextField or Role.MenuItem or Role.Image or Role.Link
-            or Role.RadioButton or Role.ComboBox or Role.Option or Role.Tab or Role.CheckMenuItem or Role.Dialog or Role.Alert;
+            or Role.SpinButton or Role.PasswordText or Role.RadioButton or Role.ComboBox or Role.Option or Role.Tab or Role.CheckMenuItem or Role.Dialog or Role.Alert;
 
     /// <summary>Every control in the tree that has no name, for a check that an app is usable with a screen reader.</summary>
     public static List<SemanticNode> FindUnnamed(IReadOnlyList<SemanticNode> nodes)

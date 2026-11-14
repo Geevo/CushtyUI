@@ -137,6 +137,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int GridColumnsN, GridRowsN; // and as placed, with the implicit ones its children needed
         public int CellColumn, CellRow;     // a grid child's cell, 0-based, as placed
         public ControlPart Part;            // a splitter, tree or table part (its state is in _controls)
+        public bool Masked;                 // a password's text: shown as dots, not copied
         public float SplitPosition;         // a Split: the position it was described with
     }
 
@@ -302,6 +303,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         if (_orderDirty) AssignOrder();
         TrackMenus();
+        ApplyPendingDay();
         CollectNoHit();
         if (_focused >= 0 && _editors[_focused] != null) SyncEditor(_focused);
         ValidateSelection();
@@ -413,6 +415,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _selects[n] = desc.Select;
             _controls[n] = desc.Control;
             node.Part = desc.Part;
+            node.Masked = desc.Masked;
             if (node.SplitPosition != desc.SplitPosition)
             {
                 node.SplitPosition = desc.SplitPosition;
@@ -1837,7 +1840,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         ColorF borderColor = p.BorderColor;
         float borderWidth = p.BorderWidth;
-        if (n == _focused && !_quietFocus && !IsListContainer(n))
+        if (n == RingOwner(_focused) && !_quietFocus && !IsListContainer(n))
         {
             borderColor = _theme.FocusRing;
             borderWidth = MathF.Max(2, borderWidth);
@@ -2008,6 +2011,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             if (n != pressed) continue;
             if (!_nodes[pressed].HasClick) return false;
+            if (IsFieldClick(pressed)) return FieldClick(pressed, out message);
             if (_selects[pressed] != null) return SelectClick(pressed, out message);
             PrepareHeaderClick(pressed);
             message = _clicks[pressed];
@@ -2391,7 +2395,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         SetFocus(n);
         int index = EditorIndexAt(n, x, y, snapshot);
         if (clicks >= 3) ed.SelectAll();
-        else if (clicks == 2) ed.SelectWord(index);
+        else if (clicks == 2)
+        {
+            if (_nodes[n].Masked) ed.SelectAll(); // the dots are one word
+            else ed.SelectWord(index);
+        }
         else
         {
             ed.MoveTo(index, extend: (modifiers & KeyModifiers.Shift) != 0);
@@ -2458,7 +2466,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 // In a right-to-left paragraph Left moves forward through the text (towards its end).
                 bool forward = ev.Key == Keys.Right;
                 if (_texts[n] is { LineCount: > 0 } bidi && bidi.Lines[bidi.LineOf(DisplayCaret(n))].Rtl) forward = !forward;
-                ed.Move(forward ? (ctrl ? CaretMove.WordRight : CaretMove.Right) : (ctrl ? CaretMove.WordLeft : CaretMove.Left), shift);
+                if (ctrl && _nodes[n].Masked) ed.Move(forward ? CaretMove.End : CaretMove.Start, shift); // words would show through the dots
+                else ed.Move(forward ? (ctrl ? CaretMove.WordRight : CaretMove.Right) : (ctrl ? CaretMove.WordLeft : CaretMove.Left), shift);
                 break;
             }
             case Keys.Home:
@@ -2485,8 +2494,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 vertical = true;
                 break;
             }
-            case Keys.Backspace: ed.DeleteBackward(word: ctrl); break;
-            case Keys.Delete: ed.DeleteForward(word: ctrl); break;
+            case Keys.Backspace: ed.DeleteBackward(word: ctrl && !_nodes[n].Masked); break;
+            case Keys.Delete: ed.DeleteForward(word: ctrl && !_nodes[n].Masked); break;
             case Keys.Enter:
             case Keys.KeypadEnter:
                 if (!ed.Multiline) return EditResult.None; // the app's to handle (submit)
@@ -2501,10 +2510,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 return EditResult.None;
             case 'a' when ctrl: ed.SelectAll(); break;
             case 'c' when ctrl:
-                if (ed.HasSelection) host?.SetClipboardText(ed.SelectedText);
+                if (ed.HasSelection && !_nodes[n].Masked) host?.SetClipboardText(ed.SelectedText); // a password isn't copied
                 break;
             case 'x' when ctrl:
-                if (ed.HasSelection)
+                if (ed.HasSelection && !_nodes[n].Masked)
                 {
                     host?.SetClipboardText(ed.SelectedText);
                     ed.DeleteBackward();
@@ -2891,6 +2900,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _menuPopup[_menuDepth] = top;
             _menuReturn[_menuDepth++] = switched ? title : _focused;
             if (_nodes[top].SelectPart == SelectPart.List) SelectOpened(top);
+            else if (_nodes[top].Part == ControlPart.FieldPopup) FieldOpened(top);
             else if (_nodes[top].Modal)
             {
                 int d = DefaultIn(top);
@@ -2932,7 +2942,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool MenuKey(int key, bool shift, double now)
     {
         int menu = TopDismissible();
-        if (menu < 0) return false;
+        if (menu < 0 || _nodes[menu].Part == ControlPart.FieldPopup) return false; // a calendar's or picker's keys are its own
         _now = now;
         LastCommands = 0;
         bool inside = _focused >= 0 && IsInside(_focused, menu);
@@ -3234,12 +3244,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return -1;
     }
 
-    private bool IsHandle(int n) => _nodes[n].Part is ControlPart.Divider or ControlPart.ColumnEdge && _controls[n] != null;
+    private bool IsHandle(int n) => _nodes[n].Part is ControlPart.Divider or ControlPart.ColumnEdge or ControlPart.ColorPad && _controls[n] != null;
 
     // A held divider or column edge: its leading edge stays where it was taken, under the pointer.
     private bool DragHandle(int n, float x, float y, bool press)
     {
         RectF rect = Snapshot != null && Snapshot.TryGetBounds(n + 1, out RectF presented) ? presented : _nodes[n].SentRect;
+        if (_controls[n] is ColorState color)
+            return rect.Width > 0 && rect.Height > 0 && color.SetSv((x - rect.X) / rect.Width, 1 - (y - rect.Y) / rect.Height);
         if (_controls[n] is SplitState split)
         {
             int p = _nodes[n].Parent;
@@ -3371,6 +3383,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             message = _clicks[_focused];
             return true;
         }
+        if (_focused >= 0 && _nodes[_focused].Part == ControlPart.ColorPad && _controls[_focused] is ColorState pad)
+            return ColorPadKey(pad, key, modifiers, out changed, out message);
         if (_focused < 0 || _sliders[_focused] is not { } state) return false;
         float v = state.Value, step = state.KeyStep;
         switch (key)
@@ -3394,7 +3408,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public int FocusedVisualId => _focused < 0 ? -1 : _focused + 1;
 
     private bool IsFocusable(int n) => _nodes[n].Alive && !_nodes[n].Disabled
-        && (_nodes[n].HasClick || _editors[n] != null || _sliders[n] != null || _nodes[n].Part == ControlPart.Divider
+        && (_nodes[n].HasClick || _editors[n] != null || _sliders[n] != null || _nodes[n].Part is ControlPart.Divider or ControlPart.ColorPad
             || (IsListContainer(n) && RowNode(n, 0) < 0 && _nodes[n].FirstChild < 0)); // an empty list is a stop of its own
 
     private int NextPreOrder(int n)
@@ -3413,13 +3427,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         LastCommands = 0;
+        return FocusNextWithin(0, -1, backward);
+    }
+
+    // Tab order over the nodes from root up to end (exclusive; -1 for the whole tree).
+    private bool FocusNextWithin(int root, int end, bool backward)
+    {
         int currentGroup = _focused < 0 ? -1 : IsListContainer(_focused) ? _focused : RovingGroupOf(_focused);
         int first = -1, last = -1, before = -1, after = -1, lastGroup = -1;
         bool seenCurrent = false;
-        for (int n = 0; n >= 0; n = NextPreOrder(n))
+        for (int n = root; n >= 0 && n != end; n = NextPreOrder(n))
         {
             if (!IsFocusable(n)) continue;
-            if (_nodes[n].MenuPart == MenuPart.Title || _nodes[n].Part == ControlPart.Header)
+            if (_nodes[n].MenuPart == MenuPart.Title || _nodes[n].Part is ControlPart.Header or ControlPart.Reveal)
             {
                 // Menu titles aren't tab stops (F10 reaches the bar), nor column titles. Tab from one goes on after it.
                 if (n == _focused) seenCurrent = true;
@@ -3521,6 +3541,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool CloseSelectOutside(int hitVisualId)
     {
+        if (CloseFieldOutside(hitVisualId)) return true;
         int list = OpenSelectList();
         if (list < 0) return false;
         for (int n = NodeOf(hitVisualId); n >= 0; n = _nodes[n].Parent)
@@ -3670,6 +3691,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // Where Tab enters a group: its selected item, else its first.
     private int RovingEntry(int g)
     {
+        if (_nodes[g].Roving == Roving.Grid)
+        {
+            int day = CalendarFocusCell(g);
+            if (day >= 0) return day;
+        }
         if (_nodes[g].Roving == Roving.List)
         {
             int current = RowNode(g, CurrentRow(g));
@@ -3727,7 +3753,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             if (_focused < 0 || (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) != 0) return false;
             g = RovingGroupOf(_focused);
-            if (g < 0 || _nodes[g].Roving == Roving.List) return false;
+            if (g < 0 || _nodes[g].Roving is Roving.List or Roving.Grid) return false;
             from = _focused;
         }
         Roving kind = _nodes[g].Roving;
@@ -3800,6 +3826,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (old >= 0 && _nodes[old].Alive)
         {
             SyncPaint(old, interaction: true);
+            if (RingOwner(old) != old) SyncPaint(RingOwner(old), interaction: true);
+            FieldBlurred(old);
             if (_nodes[old].HasSentCaret)
             {
                 Send(CompositorCommand.Caret(old + 1, 0, 0, 0, _now));
@@ -3809,6 +3837,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         if (n < 0) return;
         SyncPaint(n, interaction: true);
+        if (RingOwner(n) != n) SyncPaint(RingOwner(n), interaction: true);
         if (_editors[n] != null) SyncEditor(n);
         RevealInScroller(n);
     }
