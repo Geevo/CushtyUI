@@ -2,6 +2,7 @@
   <Folder Name="/samples/">
     <Project Path="samples/Board/Board.csproj" />
     <Project Path="samples/Controls/Controls.csproj" />
+    <Project Path="samples/Editor/Editor.csproj" />
     <Project Path="samples/Glass/Glass.csproj" />
     <Project Path="samples/Inbox/Inbox.csproj" />
     <Project Path="samples/SpringShapes/SpringShapes.csproj" />

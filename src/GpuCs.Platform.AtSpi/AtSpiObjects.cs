@@ -337,6 +337,10 @@ public sealed unsafe partial class AtSpiBridge
             Role.Tab => (37, "page tab"),
             Role.TabPanel => (39, "panel"),
             Role.ProgressBar => (42, "progress bar"),
+            Role.MenuBar => (34, "menu bar"),
+            Role.CheckMenuItem => (8, "check menu item"),
+            Role.Dialog => (16, "dialog"),
+            Role.Alert => (2, "alert"),
             _ => (67, "unknown"),
         };
     }
@@ -344,7 +348,7 @@ public sealed unsafe partial class AtSpiBridge
     // AT-SPI state numbers.
     private const int Active = 1, Busy = 3, Checkable = 41, Checked = 4, Collapsed = 5, Editable = 7, Enabled = 8, Expandable = 9,
         Expanded = 10, Focusable = 11, Focused = 12, Horizontal = 14, Pressed = 20, Selectable = 22, Selected = 23, Sensitive = 24,
-        Showing = 25, SingleLine = 26, Visible = 30, Indeterminate = 32, SelectableText = 38, HasPopup = 42, ReadOnly = 43;
+        Showing = 25, SingleLine = 26, Visible = 30, Indeterminate = 32, IsDefault = 39, SelectableText = 38, HasPopup = 42, ReadOnly = 43;
 
     private ulong StatesOf(View v, int i)
     {
@@ -357,13 +361,14 @@ public sealed unsafe partial class AtSpiBridge
         if (n.Is(SemanticState.Focused)) s |= Bit(Focused);
         if (n.Is(SemanticState.Pressed)) s |= Bit(Pressed);
         if (n.Is(SemanticState.SelectableText)) s |= Bit(SelectableText);
+        if (n.Is(SemanticState.Default)) s |= Bit(IsDefault);
         switch (n.Role)
         {
             case Role.Window:
                 s |= Bit(Visible) | Bit(Showing);
                 if (n.VisualId == ActiveFrameNow) s |= Bit(Active);
                 break;
-            case Role.Checkbox or Role.Switch or Role.RadioButton:
+            case Role.Checkbox or Role.Switch or Role.RadioButton or Role.CheckMenuItem:
                 s |= Bit(Checkable);
                 if (n.Is(SemanticState.Checked)) s |= Bit(Checked);
                 break;
@@ -372,6 +377,7 @@ public sealed unsafe partial class AtSpiBridge
                 if (n.Is(SemanticState.Selected)) s |= Bit(Selected);
                 break;
             case Role.ComboBox:
+            case Role.MenuItem when n.Is(SemanticState.Expandable):
                 s |= Bit(Expandable) | Bit(HasPopup) | Bit(n.Is(SemanticState.Expanded) ? Expanded : Collapsed);
                 break;
             case Role.ProgressBar:
@@ -398,6 +404,7 @@ public sealed unsafe partial class AtSpiBridge
         {
             Role.Checkbox or Role.Switch => "toggle",
             Role.Button or Role.MenuItem or Role.RadioButton or Role.Tab or Role.Option => "click",
+            Role.CheckMenuItem => "toggle",
             Role.ComboBox => "press",
             Role.Link => "jump",
             _ => null,
@@ -707,7 +714,7 @@ public sealed unsafe partial class AtSpiBridge
             case "GetLayer":
             {
                 nint reply = NewReply(msg);
-                _w.UInt32(v.Nodes[i].Role switch { Role.Window => 7u, Role.Popup or Role.Menu or Role.Tooltip => 5u, _ => 3u });
+                _w.UInt32(v.Nodes[i].Role switch { Role.Window => 7u, Role.Popup or Role.Menu or Role.Tooltip or Role.Dialog or Role.Alert => 5u, _ => 3u });
                 return reply;
             }
             case "GetMDIZOrder":

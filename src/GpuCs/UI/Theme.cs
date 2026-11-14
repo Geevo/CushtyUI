@@ -63,6 +63,8 @@ public sealed class Theme
     /// <summary>Overlay scrollbar thumbs, at rest and while dragged.</summary>
     public ColorF Scrollbar { get; init; }
     public ColorF ScrollbarActive { get; init; }
+    /// <summary>Laid over the window behind a <c>Dialog</c>.</summary>
+    public ColorF Scrim { get; init; }
 
     /// <summary>Corner radius of fields, buttons and control rows (logical px).</summary>
     public float Radius { get; init; } = 6;
@@ -104,6 +106,7 @@ public sealed class Theme
         TooltipText = new(0.90f, 0.90f, 0.93f),
         Scrollbar = new(1, 1, 1, 0.28f),
         ScrollbarActive = new(1, 1, 1, 0.55f),
+        Scrim = new(0, 0, 0, 0.55f),
         Glass = new GlassStyle
         {
             Tint = new(0.10f, 0.11f, 0.14f, 0.18f),
@@ -140,6 +143,7 @@ public sealed class Theme
         TooltipText = new(0.96f, 0.96f, 0.97f),
         Scrollbar = new(0, 0, 0, 0.30f),
         ScrollbarActive = new(0, 0, 0, 0.55f),
+        Scrim = new(0, 0, 0, 0.32f),
         Glass = new GlassStyle
         {
             Tint = new(1f, 1f, 1f, 0.22f),
@@ -174,7 +178,7 @@ public sealed class Theme
             Text = t.Text, MutedText = t.MutedText, Accent = accent, OnAccent = t.OnAccent, Field = t.Field,
             FieldBorder = t.FieldBorder, Track = t.Track, Knob = t.Knob, KnobShadow = t.KnobShadow, Hover = t.Hover,
             Pressed = t.Pressed, FocusRing = accent, Selection = accent with { A = t.Selection.A }, Error = t.Error,
-            Tooltip = t.Tooltip, TooltipText = t.TooltipText, Scrollbar = t.Scrollbar, ScrollbarActive = t.ScrollbarActive,
+            Tooltip = t.Tooltip, TooltipText = t.TooltipText, Scrollbar = t.Scrollbar, ScrollbarActive = t.ScrollbarActive, Scrim = t.Scrim,
             Radius = t.Radius, DisabledOpacity = t.DisabledOpacity, Spring = t.Spring, Glass = t.Glass,
         };
     }

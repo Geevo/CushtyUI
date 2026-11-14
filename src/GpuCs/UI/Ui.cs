@@ -53,6 +53,11 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public bool Checked;            // a checkbox or switch that is on, a radio or tab that is selected
     public Roving Roving;           // a radio group or tab list: one Tab stop, arrows move within it
     public bool TabIndicator;       // a tab list's underline, placed by layout under the selected tab
+    public MenuPart MenuPart;       // a menu bar, title, menu, item or submenu item
+    public bool Expanded;           // a menu title or submenu item whose menu is open
+    public bool IsDefault;          // Default(): the button Enter presses in its dialog
+    public bool Scrim;              // a dialog's scrim: an overlay over the whole window
+    public bool Modal;              // a dialog: an overlay centred in the window, holding the keyboard and pointer
     public Vector4 Loop;            // looping motion run by the compositor: LoopKind, period (s), slide from, slide span
     public bool HasProgress;        // a progress bar or spinner: Progress is 0..1, or -1 when indeterminate
     public float Progress;
@@ -484,6 +489,256 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         using (tab.Begin())
             Text(label).TextColor(selected ? Theme.Text : Theme.MutedText).Animate(Theme.Spring);
         return tab;
+    }
+
+    /// <summary>
+    /// A segmented control: a row of <see cref="Segment"/>s on a track, with a raised pill behind the selected one
+    /// that slides and stretches to it. For picking one of a few views or modes. It is one Tab stop: Left and Right
+    /// move and select, Home and End jump to the ends. Read as a radio group; name it with <c>Label</c>. Give the
+    /// segments <c>Grow(1)</c> and the control a width for equal segments.
+    /// Use <c>using (ui.Segmented().Label("View").Begin()) { ui.Segment(...); ... }</c>.
+    /// </summary>
+    public Element<TMsg> Segmented()
+    {
+        Element<TMsg> track = Row().Gap(2).Padding(2).Radius(Theme.Radius + 2).Fill(Over(Theme.Background, Theme.Pressed));
+        ref ElementDesc<TMsg> d = ref Items[track.Index];
+        d.Role = UI.Role.RadioGroup;
+        d.Roving = Roving.Segments;
+        return track;
+    }
+
+    /// <summary>
+    /// One segment of <see cref="Segmented"/>: its label, in the text colour when <paramref name="selected"/> and
+    /// muted otherwise. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
+    /// </summary>
+    public Element<TMsg> Segment(bool selected, TMsg select, ReadOnlySpan<char> label)
+    {
+        // The pill is the track's first child, added with its first segment, like the tab underline.
+        ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
+        if (parent.Roving == Roving.Segments && parent.ChildCount == 0)
+        {
+            Element<TMsg> pill = Box().Absolute(0, 0).Radius(Theme.Radius).Fill(Theme.IsDark ? Theme.Track : Theme.RaisedSurface)
+                .Animate(Theme.Spring).Role(UI.Role.Decoration);
+            if (Theme.KnobShadow.A > 0) pill.Shadow(0, 1, 2.5f, Theme.KnobShadow);
+            Items[pill.Index].TabIndicator = true;
+        }
+        Element<TMsg> segment = Box().Padding(12, 5).Radius(Theme.Radius).HoverFill(Theme.Hover).OnClick(select)
+            .AlignItems(Align.Center).Role(UI.Role.RadioButton, selected);
+        using (segment.Begin())
+            Text(label).TextColor(selected ? Theme.Text : Theme.MutedText).Animate(Theme.Spring);
+        return segment;
+    }
+
+    // Menu bars ------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A row of <see cref="MenuTitle"/>s across the top of a window. Open menus are the app's state, like popups:
+    /// describe a title's <see cref="Menu"/> inside it while it is open. While one is open, moving the pointer over
+    /// another title sends that title's message, and Left and Right move between them. F10 focuses the first title.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// using (ui.MenuBar().Begin())
+    /// {
+    ///     using (ui.MenuTitle(open == 0, new Msg(Act.Open, 0), "File").Begin())
+    ///         if (open == 0)
+    ///             using (ui.Menu().OnDismiss(new Msg(Act.Close)).Begin())
+    ///             {
+    ///                 ui.MenuItem(new Msg(Act.Save), "Save", new KeyChord(Keys.S, KeyModifiers.Ctrl));
+    ///                 ui.MenuSeparator();
+    ///                 ui.MenuItem(new Msg(Act.Quit), "Quit");
+    ///             }
+    ///     ...
+    /// }
+    /// </code>
+    /// </example>
+    public Element<TMsg> MenuBar()
+    {
+        Element<TMsg> bar = Row().Gap(2).Padding(4, 3).Fill(Theme.Surface).AlignItems(Align.Center);
+        ref ElementDesc<TMsg> d = ref Items[bar.Index];
+        d.Role = UI.Role.MenuBar;
+        d.MenuPart = MenuPart.Bar;
+        return bar;
+    }
+
+    /// <summary>
+    /// A title in a <see cref="MenuBar"/>: shaded while <paramref name="open"/>. A press sends
+    /// <paramref name="toggle"/>; so do Down, Enter and Space with it focused, and moving onto it while another
+    /// title of the bar is open. Open its <see cref="Menu"/> with <c>Begin()</c> on the title.
+    /// </summary>
+    public Element<TMsg> MenuTitle(bool open, TMsg toggle, ReadOnlySpan<char> label)
+    {
+        Element<TMsg> title = Box().Padding(10, 4).Radius(Theme.Radius).OnClick(toggle).Role(UI.Role.MenuItem)
+            .Fill(open ? Theme.Pressed : ColorF.Transparent).HoverFill(open ? Theme.Pressed : Theme.Hover);
+        ref ElementDesc<TMsg> d = ref Items[title.Index];
+        d.MenuPart = MenuPart.Title;
+        d.Expanded = open;
+        using (title.Begin())
+            Text(label);
+        return title;
+    }
+
+    /// <summary>
+    /// A menu: a popup of <see cref="MenuItem"/>s, <see cref="MenuCheck"/>s, <see cref="MenuSeparator"/>s and
+    /// <see cref="SubMenu"/>s, described inside its title or submenu item while it is open, with <c>OnDismiss</c>.
+    /// Up and Down move through its items, typing a letter moves to the next item starting with it, Escape closes
+    /// it. A submenu's menu opens to the right (<see cref="PopupPlacement.Right"/>), flipping at the window's edge.
+    /// </summary>
+    public Element<TMsg> Menu(PopupPlacement placement = PopupPlacement.Below)
+    {
+        Element<TMsg> menu = Popup(placement).MinWidth(200)
+            .Shadow(0, 6, 18, new ColorF(0, 0, 0, Theme.IsDark ? 0.45f : 0.18f));
+        ref ElementDesc<TMsg> d = ref Items[menu.Index];
+        d.MatchAnchorWidth = false;
+        d.MenuPart = MenuPart.Menu;
+        d.Role = UI.Role.Menu;
+        return menu;
+    }
+
+    private Element<TMsg> MenuRow(TMsg click) =>
+        Row().Gap(24).Padding(10, 5).Radius(Theme.Radius - 2).HoverFill(Theme.Hover).AlignItems(Align.Center).OnClick(click);
+
+    /// <summary>
+    /// A menu item: its label, and <paramref name="shortcut"/>'s name at the right ("Ctrl+S"). The chord works while
+    /// the menu is open; bind it with <see cref="Shortcut"/> too for when it is closed.
+    /// </summary>
+    public Element<TMsg> MenuItem(TMsg click, ReadOnlySpan<char> label, KeyChord shortcut = default)
+    {
+        Element<TMsg> item = MenuRow(click).Role(UI.Role.MenuItem).Shortcut(shortcut);
+        Items[item.Index].MenuPart = MenuPart.Item;
+        using (item.Begin())
+        {
+            Text(label).Grow(1);
+            MenuChord(shortcut);
+        }
+        return item;
+    }
+
+    /// <summary>A menu item that is checked or not, with a check mark at the right while <paramref name="isChecked"/>.</summary>
+    public Element<TMsg> MenuCheck(bool isChecked, TMsg toggle, ReadOnlySpan<char> label, KeyChord shortcut = default)
+    {
+        Element<TMsg> item = MenuRow(toggle).Role(UI.Role.CheckMenuItem, isChecked).Shortcut(shortcut);
+        Items[item.Index].MenuPart = MenuPart.Item;
+        using (item.Begin())
+        {
+            Text(label).Grow(1);
+            MenuChord(shortcut);
+            // Always present (clear when unchecked), so checking only fades it in.
+            Text("✔").Width(14).TextColor(isChecked ? Theme.Accent : ColorF.Transparent).Animate(Theme.Spring).Role(UI.Role.Decoration);
+        }
+        return item;
+    }
+
+    private void MenuChord(KeyChord shortcut)
+    {
+        if (shortcut.IsNone) return;
+        Span<char> name = stackalloc char[32];
+        Text(name[..shortcut.Format(name)]).TextColor(Theme.MutedText).Role(UI.Role.Decoration); // the item says its shortcut already
+    }
+
+    /// <summary>A line between groups of menu items.</summary>
+    public Element<TMsg> MenuSeparator()
+    {
+        Element<TMsg> gap = Box().Padding(6, 4).Role(UI.Role.Decoration);
+        using (gap.Begin())
+            Box().Height(1).Fill(Theme.Border);
+        return gap;
+    }
+
+    /// <summary>
+    /// A menu item that opens a menu of its own, with a chevron at the right; shaded while <paramref name="open"/>.
+    /// A press, Right or Enter sends <paramref name="toggle"/>, and so does resting the pointer on it; resting on
+    /// another item of its menu sends the submenu's <c>OnDismiss</c>, as does Left in it. Describe its
+    /// <see cref="Menu"/>(<see cref="PopupPlacement.Right"/>) inside it with <c>Begin()</c>.
+    /// </summary>
+    public Element<TMsg> SubMenu(bool open, TMsg toggle, ReadOnlySpan<char> label)
+    {
+        Element<TMsg> item = MenuRow(toggle).Role(UI.Role.MenuItem);
+        if (open) item.Fill(Theme.Hover);
+        ref ElementDesc<TMsg> d = ref Items[item.Index];
+        d.MenuPart = MenuPart.Sub;
+        d.Expanded = open;
+        using (item.Begin())
+        {
+            Text(label).Grow(1);
+            Text("›").TextColor(Theme.MutedText).Role(UI.Role.Decoration);
+        }
+        return item;
+    }
+
+    // Dialogs --------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A dialog: a card centred in the window over a scrim that covers the rest. It is modal: presses on the scrim
+    /// go nowhere, and the keyboard stays inside it. Escape sends its <c>OnDismiss</c>. Opening it focuses its
+    /// <c>Default()</c> button, or else its first focusable element; Enter presses the default button; closing it
+    /// gives the focus back. Name it with <c>Label</c> or <c>LabelledBy</c> its title. Describe it while it is
+    /// open, anywhere: <c>using (ui.Dialog().OnDismiss(Msg.Cancel).Label("Rename").Begin()) { ... }</c>.
+    /// </summary>
+    public Element<TMsg> Dialog()
+    {
+        // The scrim comes first, a sibling, so the card is drawn and hit above it.
+        Element<TMsg> scrim = Box().Fill(Theme.Scrim).Role(UI.Role.Decoration);
+        ref ElementDesc<TMsg> s = ref Items[scrim.Index];
+        s.Overlay = true;
+        s.Scrim = true;
+        s.Layout.Absolute = true;
+
+        Element<TMsg> card = Column().Gap(12).Padding(20).MinWidth(320).MaxWidth(480).Radius(12)
+            .Fill(Theme.RaisedSurface).Border(1, Theme.Border)
+            .Shadow(0, 12, 32, new ColorF(0, 0, 0, Theme.IsDark ? 0.5f : 0.22f));
+        ref ElementDesc<TMsg> d = ref Items[card.Index];
+        d.Overlay = true;
+        d.Modal = true;
+        d.Layout.Absolute = true;
+        d.Layout.Scroll = ScrollMode.Vertical; // in a window too short for it, its contents scroll
+        d.Layout.Clip = true;
+        d.Role = UI.Role.Dialog;
+        return card;
+    }
+
+    internal const string DialogTitleKey = "gpu-cs.dialog.title", DialogTextKey = "gpu-cs.dialog.text";
+
+    /// <summary>A dialog's title: larger and bold. Names the <see cref="Dialog"/> it is in when that has no label.</summary>
+    public Element<TMsg> DialogTitle(ReadOnlySpan<char> title) =>
+        Text(title).Key(DialogTitleKey).FontSize(Theme.FontSize + 3).Bold().Wrap();
+
+    /// <summary>A message box: <paramref name="title"/>, <paramref name="text"/> and an OK button that sends <paramref name="ok"/> (as does Escape).</summary>
+    public Element<TMsg> MessageBox(ReadOnlySpan<char> title, ReadOnlySpan<char> text, TMsg ok)
+    {
+        Element<TMsg> dialog = Dialog().OnDismiss(ok).Role(UI.Role.Alert).LabelledBy(DialogTitleKey).DescribedBy(DialogTextKey);
+        using (dialog.Begin())
+        {
+            DialogTitle(title);
+            Text(text).Key(DialogTextKey).Wrap().TextColor(Theme.MutedText);
+            using (Row().Key("gpu-cs.dialog.buttons").Gap(8).Justify(Justify.End).Begin())
+                Button(ok, "OK", ButtonKind.Primary).Key(1).Default().MinWidth(80);
+        }
+        return dialog;
+    }
+
+    /// <summary>
+    /// A dialog that asks: <paramref name="title"/>, <paramref name="text"/>, a Cancel button sending
+    /// <paramref name="cancel"/> (as does Escape) and a <paramref name="confirmLabel"/> button sending
+    /// <paramref name="confirm"/>, drawn as <paramref name="kind"/>. Enter presses the confirm button, except for a
+    /// destructive one, where it presses Cancel.
+    /// </summary>
+    public Element<TMsg> Confirm(ReadOnlySpan<char> title, ReadOnlySpan<char> text, ReadOnlySpan<char> confirmLabel, TMsg confirm, TMsg cancel,
+        ButtonKind kind = ButtonKind.Primary)
+    {
+        Element<TMsg> dialog = Dialog().OnDismiss(cancel).Role(UI.Role.Alert).LabelledBy(DialogTitleKey).DescribedBy(DialogTextKey);
+        bool destructive = kind == ButtonKind.Destructive;
+        using (dialog.Begin())
+        {
+            DialogTitle(title);
+            Text(text).Key(DialogTextKey).Wrap().TextColor(Theme.MutedText);
+            using (Row().Key("gpu-cs.dialog.buttons").Gap(8).Justify(Justify.End).Begin())
+            {
+                Button(cancel, "Cancel").Key(1).Default(destructive).MinWidth(80);
+                Button(confirm, confirmLabel, kind).Key(2).Default(!destructive).MinWidth(80);
+            }
+        }
+        return dialog;
     }
 
     /// <summary>The content of the selected <see cref="Tab"/>: a column, read out by screen readers as a tab panel.</summary>
@@ -1217,6 +1472,9 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
 
     /// <summary>For a <see cref="Ui{TMsg}.Popup"/>: message delivered when the user presses outside it or presses Escape.</summary>
     public Element<TMsg> OnDismiss(TMsg message) { D.Dismiss = message; D.HasDismiss = true; return this; }
+
+    /// <summary>The button Enter presses in its <c>Dialog</c>, wherever the focus is (unless on another button). It has the focus when the dialog opens.</summary>
+    public Element<TMsg> Default(bool isDefault = true) { D.IsDefault = isDefault; return this; }
 
     /// <summary>
     /// Message delivered for a right-button press on this element (or anything in it that has no menu of its own),

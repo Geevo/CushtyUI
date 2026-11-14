@@ -260,11 +260,12 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 int hit = ui.HitTest(ev.X, ev.Y);
                 // A press outside an open popup closes it and goes no further.
                 if (tree.CloseSelectOutside(hit)) break;
-                if (tree.TryDismissOutside(hit, out TMsg dismiss))
+                if (tree.TryDismissOutside(hit, out TMsg dismiss, out bool insideMenu))
                 {
                     Dispatch(ui, dismiss);
-                    break;
+                    if (!insideMenu) break; // a press in a submenu's parent closes the submenu and goes on
                 }
+                if (tree.ModalBlocks(hit)) break; // on a dialog's scrim
                 if (ev.Button == PointerButton.Right)
                 {
                     if (tree.TryContextMenu(hit, out TMsg menu))
@@ -319,6 +320,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             {
                 HideTooltip(ui);
                 if (tree.TryDismissOutside(ui.HitTest(ev.X, ev.Y), out TMsg dismiss)) Dispatch(ui, dismiss);
+                if (tree.ModalBlocks(ui.HitTest(ev.X, ev.Y))) break;
                 float dx = ev.DeltaX, dy = ev.DeltaY;
                 if ((ev.Modifiers & KeyModifiers.Shift) != 0 && dx == 0) (dx, dy) = (dy, 0);
                 tree.Wheel(ui.HitTest(ev.X, ev.Y), dx, dy, ui.Now);
@@ -375,11 +377,16 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 break;
             case PlatformEventKind.KeyDown when !ev.Repeat && Shortcut(tree, ui, in ev):
                 break;
+            case PlatformEventKind.KeyDown when ev.Key == Keys.F10 && ev.Modifiers == KeyModifiers.None && !ev.Repeat && tree.FocusMenuBar(ui.Now):
+                break;
             case PlatformEventKind.KeyDown when tree.SelectKey(ev.Key, ev.Modifiers, ui.Now, out bool picked, out TMsg pickMessage):
                 if (picked) Dispatch(ui, pickMessage);
                 break;
             case PlatformEventKind.KeyDown when tree.SliderKey(ev.Key, out bool stepped, out TMsg stepMessage):
                 if (stepped) Dispatch(ui, stepMessage);
+                break;
+            case PlatformEventKind.KeyDown when tree.MenuBarKey(ev.Key, ev.Modifiers, ui.Now, out bool sendMenu, out TMsg menuMessage):
+                if (sendMenu) Dispatch(ui, menuMessage);
                 break;
             case PlatformEventKind.KeyDown when tree.MenuKey(ev.Key, (ev.Modifiers & KeyModifiers.Shift) != 0, ui.Now):
                 break;
@@ -392,6 +399,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             case PlatformEventKind.KeyDown when (ev.Key == Keys.Enter || ev.Key == Keys.Space) && !ev.Repeat && tree.TryActivateFocused(out TMsg activated):
                 Dispatch(ui, activated);
                 break;
+            case PlatformEventKind.KeyDown when ev.Key is Keys.Enter or Keys.KeypadEnter && !ev.Repeat && tree.TryDefault(out TMsg pressed):
+                Dispatch(ui, pressed);
+                break;
             case PlatformEventKind.KeyDown when tree.ScrollKey(ev.Key, _pointerInside ? ui.HitTest(_pointerX, _pointerY) : -1, ui.Now):
                 break;
             case PlatformEventKind.KeyDown:
@@ -400,6 +410,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         }
         if (ev.Kind == PlatformEventKind.KeyDown) HideTooltip(ui);
         TrackTooltip(ui);
+        TrackMenuHover(ui);
         if (tree.TakeRenderRequest()) _invalid = true;
         if (_invalid) Rebuild(ui, animate: true);
         SyncTextInput(ui);
@@ -415,6 +426,26 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         bool warm = Stats.TooltipShownFor > 0 || ui.Now - _tooltipHiddenAt < 0.5;
         HideTooltip(ui);
         _tooltipDue = owner > 0 ? ui.Now + (warm ? 0.05 : TooltipDelay) : double.PositiveInfinity;
+    }
+
+    /// <summary>How long the pointer rests on a submenu item before it opens (or on another item before an open one closes).</summary>
+    public const double MenuHoverDelay = 0.2;
+
+    private int _menuHoverOver = -1;
+    private double _menuHoverDue = double.PositiveInfinity;
+
+    // The pointer moved onto another element: over a title of a bar with an open menu, open that one now; in a menu,
+    // time the submenu to open or close.
+    private void TrackMenuHover(UiContext ui)
+    {
+        ElementTree<TMsg> tree = Tree;
+        int over = tree.HoveredVisualId;
+        if (over == _menuHoverOver) return;
+        _menuHoverOver = over;
+        _menuHoverDue = double.PositiveInfinity;
+        if (!tree.MenuHover(out TMsg message, out bool delayed)) return;
+        if (delayed) _menuHoverDue = ui.Now + MenuHoverDelay;
+        else Dispatch(ui, message);
     }
 
     // Presses, keys and wheel hide the tooltip until the pointer moves to another element.
@@ -565,7 +596,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         _pacedInputStamp = 0;
     }
 
-    public sealed override double NextTimer(UiContext ui) => Math.Min(Math.Min(NextTick(ui), _tooltipDue), _autoScrollAt);
+    public sealed override double NextTimer(UiContext ui) => Math.Min(Math.Min(Math.Min(NextTick(ui), _tooltipDue), _autoScrollAt), _menuHoverDue);
 
     public sealed override void OnTimer(UiContext ui)
     {
@@ -578,6 +609,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 _tooltipText = text;
                 _invalid = true;
             }
+        }
+        if (ui.Now >= _menuHoverDue)
+        {
+            _menuHoverDue = double.PositiveInfinity;
+            if (Tree.HoveredVisualId == _menuHoverOver && Tree.MenuHover(out TMsg message, out bool delayed) && delayed) Dispatch(ui, message);
         }
         if (ui.Now >= _autoScrollAt)
         {

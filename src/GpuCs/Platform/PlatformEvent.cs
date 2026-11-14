@@ -209,6 +209,43 @@ public readonly record struct KeyChord(int Key, KeyModifiers Modifiers = KeyModi
         return s + Keys.Name(Key);
     }
 
+    /// <summary>
+    /// Writes "Ctrl+Shift+S" into <paramref name="destination"/> without allocating (32 chars is always enough) and
+    /// returns its length: for menu rows.
+    /// </summary>
+    public int Format(Span<char> destination)
+    {
+        if (Key == 0) return 0;
+        int n = 0;
+        if ((Modifiers & KeyModifiers.Ctrl) != 0) n = Append(destination, n, "Ctrl+");
+        if ((Modifiers & KeyModifiers.Alt) != 0) n = Append(destination, n, "Alt+");
+        if ((Modifiers & KeyModifiers.Shift) != 0) n = Append(destination, n, "Shift+");
+        if ((Modifiers & KeyModifiers.Meta) != 0) n = Append(destination, n, "Super+");
+        switch (Key)
+        {
+            case >= Keys.F1 and <= Keys.F12:
+                destination[n++] = 'F';
+                int f = Key - Keys.F1 + 1;
+                if (f >= 10) destination[n++] = '1';
+                destination[n++] = (char)('0' + f % 10);
+                return n;
+            case >= 'a' and <= 'z':
+                destination[n++] = (char)(Key - 32);
+                return n;
+            case > 0x20 and < 0x7F and not Keys.Delete:
+                destination[n++] = (char)Key;
+                return n;
+            default:
+                return Append(destination, n, Keys.Name(Key)); // the named keys are literals: no allocation
+        }
+    }
+
+    private static int Append(Span<char> destination, int at, string text)
+    {
+        text.AsSpan().CopyTo(destination[at..]);
+        return at + text.Length;
+    }
+
     /// <summary>GTK accelerator syntax, as AT-SPI reports key bindings: "&lt;Control&gt;&lt;Shift&gt;s".</summary>
     public string ToAccelerator()
     {

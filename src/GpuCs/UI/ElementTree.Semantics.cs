@@ -73,7 +73,7 @@ public sealed partial class ElementTree<TMsg>
 
     private static bool IsLeaf(Role role) => role is Role.Text or Role.Button or Role.MenuItem or Role.Checkbox
         or Role.Switch or Role.Slider or Role.TextField or Role.Tooltip or Role.Image or Role.Link
-        or Role.RadioButton or Role.Tab or Role.Option or Role.ComboBox or Role.ProgressBar;
+        or Role.RadioButton or Role.Tab or Role.Option or Role.ComboBox or Role.ProgressBar or Role.CheckMenuItem;
 
     private Role EffectiveRole(int n, bool inMenu)
     {
@@ -146,6 +146,12 @@ public sealed partial class ElementTree<TMsg>
         if (node.ShowsPlaceholder) state |= SemanticState.Placeholder;
         if (node.Disabled) state |= SemanticState.Disabled;
         if (node.HasContextMenu) state |= SemanticState.ContextMenu;
+        if (node.MenuPart is MenuPart.Title or MenuPart.Sub)
+        {
+            state |= SemanticState.Expandable;
+            if (node.Expanded) state |= SemanticState.Expanded;
+        }
+        if (node.IsDefault) state |= SemanticState.Default;
         if (node.Draggable) state |= SemanticState.Draggable;
         if (node.HasText && _editors[n] == null && SelectableRoot(n) >= 0) state |= SemanticState.SelectableText;
         if (node.HasDrop || node.HasFileDrop) state |= SemanticState.DropTarget;

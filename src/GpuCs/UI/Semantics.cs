@@ -52,16 +52,27 @@ public enum Role : byte
     TabPanel,
     /// <summary>A <c>Progress</c> bar or <c>Spinner</c>: value 0..1, or busy when indeterminate.</summary>
     ProgressBar,
+    /// <summary>A <c>MenuBar</c>: a row of menu titles.</summary>
+    MenuBar,
+    /// <summary>A <c>MenuCheck</c>: a menu item that is checked or not.</summary>
+    CheckMenuItem,
+    /// <summary>A <c>Dialog</c>, named by its title.</summary>
+    Dialog,
+    /// <summary>A dialog that tells or asks (<c>MessageBox</c>, <c>Confirm</c>).</summary>
+    Alert,
 }
 
 /// <summary>Which part of a <c>Select</c> an element is.</summary>
 internal enum SelectPart : byte { None, Button, List, Option }
 
 /// <summary>A container whose items are one Tab stop, moved between with the arrow keys.</summary>
-internal enum Roving : byte { None, Radio, Tabs }
+internal enum Roving : byte { None, Radio, Tabs, Segments }
+
+/// <summary>Which part of a menu bar or menu an element is.</summary>
+internal enum MenuPart : byte { None, Bar, Title, Menu, Item, Sub }
 
 [Flags]
-public enum SemanticState : ushort
+public enum SemanticState : uint
 {
     None = 0,
     /// <summary>Keyboard focus is on it.</summary>
@@ -92,8 +103,12 @@ public enum SemanticState : ushort
     SelectableText = 8192,
     /// <summary>The selected tab, or the option that is a select's value.</summary>
     Selected = 16384,
-    /// <summary>A select whose list is open.</summary>
+    /// <summary>A select whose list is open, or a menu title or submenu item whose menu is.</summary>
     Expanded = 32768,
+    /// <summary>Opens a menu or list: a select, a menu title or a submenu item.</summary>
+    Expandable = 65536,
+    /// <summary>The button Enter presses in its dialog.</summary>
+    Default = 131072,
 }
 
 /// <summary>One element of the semantic tree: what it is, what it is called, its state and where it is on screen.</summary>
@@ -212,6 +227,8 @@ public static class Semantics
         Role.TabList => "tablist",
         Role.TabPanel => "tabpanel",
         Role.ProgressBar => "progressbar",
+        Role.MenuBar => "menubar",
+        Role.CheckMenuItem => "checkmenuitem",
         _ => role.ToString().ToLowerInvariant(),
     };
 
@@ -239,7 +256,7 @@ public static class Semantics
     /// <summary>Roles a user operates, which a screen reader can't present without a name, and images (which need alt text or <c>Role(Decoration)</c>).</summary>
     public static bool NeedsName(Role role) =>
         role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider or Role.TextField or Role.MenuItem or Role.Image or Role.Link
-            or Role.RadioButton or Role.ComboBox or Role.Option or Role.Tab;
+            or Role.RadioButton or Role.ComboBox or Role.Option or Role.Tab or Role.CheckMenuItem or Role.Dialog or Role.Alert;
 
     /// <summary>Every control in the tree that has no name, for a check that an app is usable with a screen reader.</summary>
     public static List<SemanticNode> FindUnnamed(IReadOnlyList<SemanticNode> nodes)
@@ -266,9 +283,12 @@ public static class Semantics
         }
         if (n.Role is Role.Checkbox) sb.Append(n.Is(SemanticState.Checked) ? " checked" : " unchecked");
         if (n.Role is Role.Switch) sb.Append(n.Is(SemanticState.Checked) ? " on" : " off");
+        if (n.Role is Role.CheckMenuItem) sb.Append(n.Is(SemanticState.Checked) ? " checked" : " unchecked");
+        if (n.Role is Role.MenuItem && n.Is(SemanticState.Expandable)) sb.Append(n.Is(SemanticState.Expanded) ? " expanded" : " collapsed");
         if (n.Role is Role.RadioButton) sb.Append(n.Is(SemanticState.Checked) ? " checked" : " unchecked");
         if (n.Is(SemanticState.Selected)) sb.Append(" selected");
         if (n.Role is Role.ComboBox) sb.Append(n.Is(SemanticState.Expanded) ? " expanded" : " collapsed");
+        if (n.Is(SemanticState.Default)) sb.Append(" default");
         if (n.Is(SemanticState.Placeholder)) sb.Append(" placeholder");
         if (n.Is(SemanticState.Disabled)) sb.Append(" disabled");
         if (n.Is(SemanticState.Busy)) sb.Append(" loading");

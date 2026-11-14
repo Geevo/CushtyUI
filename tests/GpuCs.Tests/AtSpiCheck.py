@@ -268,6 +268,62 @@ if mode == "choices":
     print("OK")
     sys.exit(0)
 
+if mode == "menus":
+    def by_role(o, role):
+        if o.get_role_name() == role:
+            return o
+        for i in range(o.get_child_count()):
+            r = by_role(o.get_child_at_index(i), role)
+            if r is not None:
+                return r
+        return None
+    def act(o):
+        o.get_action_iface().do_action(0)
+        pump()
+    # The bar: a menu bar of collapsed titles that open menus.
+    bar = by_role(app, "menu bar")
+    check(bar is not None and bar.get_child_count() == 3, "a menu bar of 3 titles")
+    view = find(app, "View", "menu item")
+    st = states(view).split()
+    check("collapsed" in st and "expandable" in st and "has-popup" in st, f"View is collapsed with a popup: {st}")
+    check(Atspi.Action.get_action_name(view.get_action_iface(), 0) == "click", "titles click")
+    act(view)
+    view = find(app, "View", "menu item")
+    check("expanded" in states(view).split(), f"View expanded: {states(view)}")
+    menu = find(app, "View", "menu")
+    check(menu is not None and menu.get_parent().get_name() == "View", "its menu hangs from the title, named after it")
+    wrap = find(app, "Wrap", "check menu item")
+    st = states(wrap).split()
+    check("checkable" in st and "checked" in st, f"Wrap is a checked check menu item: {st}")
+    check(Atspi.Action.get_action_name(wrap.get_action_iface(), 0) == "toggle", "a check menu item toggles")
+    theme = find(app, "Theme", "menu item")
+    check("collapsed" in states(theme).split() and "has-popup" in states(theme).split(), f"Theme opens a submenu: {states(theme)}")
+    act(theme)
+    check("expanded" in states(find(app, "Theme", "menu item")).split(), "Theme expanded")
+    dark = find(app, "Dark", "check menu item")
+    check(dark is not None and dark.get_parent().get_role_name() == "menu", "the submenu's items")
+    act(dark)
+    check(find(app, "Wrap", "check menu item") is None, "picking closed the menus")
+    check("collapsed" in states(find(app, "View", "menu item")).split(), "View collapsed again")
+    # A message box: an alert named by its title and described by its text, with OK the default button.
+    act(find(app, "View", "menu item"))
+    act(find(app, "About", "menu item"))
+    alert = find(app, "About", "alert")
+    check(alert is not None, "About is an alert")
+    check(alert.get_description() == "A test of dialogs.", f"described by its text: {alert.get_description()!r}")
+    ok = find(alert, "OK", "button")
+    check(ok is not None and "is-default" in states(ok).split(), f"OK is the default button: {states(ok) if ok else None}")
+    check("focused" in states(ok).split(), "OK has the focus")
+    act(ok)
+    check(find(app, "About", "alert") is None, "OK closed it")
+    # The segmented control: radio buttons in a grouping.
+    group = find(app, "View", "grouping")
+    check(group is not None and group.get_child_count() == 3, "View is a grouping of 3 radios")
+    act(find(app, "Split", "radio button"))
+    check("checked" in states(find(app, "Split", "radio button")).split(), "Split checked by its action")
+    print("OK")
+    sys.exit(0)
+
 if mode == "disabled":
     save = find(app, "Save", "button")
     st = states(save).split()
