@@ -269,7 +269,7 @@ public sealed unsafe partial class AtSpiBridge
         SemanticNode n = v.Nodes[i];
         switch (n.Role)
         {
-            case Role.Slider or Role.ProgressBar: has |= Ifaces.Value; break;
+            case Role.Slider or Role.ProgressBar or Role.Separator: has |= Ifaces.Value; break;
             case Role.TextField: has |= Ifaces.Text | Ifaces.EditableText; break;
             case Role.Text: has |= Ifaces.Text; if (LinkCount(v, i) > 0) has |= Ifaces.Hypertext; break;
             case Role.ComboBox: has |= Ifaces.Text; break; // its value, read as the displayed text
@@ -341,6 +341,13 @@ public sealed unsafe partial class AtSpiBridge
             Role.CheckMenuItem => (8, "check menu item"),
             Role.Dialog => (16, "dialog"),
             Role.Alert => (2, "alert"),
+            Role.Separator => (50, "separator"),
+            Role.Tree => (65, "tree"),
+            Role.TreeItem => (91, "tree item"),
+            Role.Table => (55, "table"),
+            Role.TableRow => (90, "table row"),
+            Role.TableCell => (56, "table cell"),
+            Role.ColumnHeader => (57, "table column header"),
             _ => (67, "unknown"),
         };
     }
@@ -372,9 +379,14 @@ public sealed unsafe partial class AtSpiBridge
                 s |= Bit(Checkable);
                 if (n.Is(SemanticState.Checked)) s |= Bit(Checked);
                 break;
-            case Role.Tab or Role.Option:
+            case Role.Tab or Role.Option or Role.TableRow when n.Role != Role.TableRow || n.Is(SemanticState.Focusable):
                 s |= Bit(Selectable);
                 if (n.Is(SemanticState.Selected)) s |= Bit(Selected);
+                break;
+            case Role.TreeItem:
+                s |= Bit(Selectable);
+                if (n.Is(SemanticState.Selected)) s |= Bit(Selected);
+                if (n.Is(SemanticState.Expandable)) s |= Bit(Expandable) | Bit(n.Is(SemanticState.Expanded) ? Expanded : Collapsed);
                 break;
             case Role.ComboBox:
             case Role.MenuItem when n.Is(SemanticState.Expandable):
@@ -403,7 +415,8 @@ public sealed unsafe partial class AtSpiBridge
         return n.Role switch
         {
             Role.Checkbox or Role.Switch => "toggle",
-            Role.Button or Role.MenuItem or Role.RadioButton or Role.Tab or Role.Option => "click",
+            Role.Button or Role.MenuItem or Role.RadioButton or Role.Tab or Role.Option or Role.TreeItem => "click",
+            Role.TableRow or Role.ColumnHeader when n.Is(SemanticState.Focusable) => "click", // not a header row, nor a fixed title
             Role.CheckMenuItem => "toggle",
             Role.ComboBox => "press",
             Role.Link => "jump",
@@ -468,6 +481,13 @@ public sealed unsafe partial class AtSpiBridge
                     _w.Open(DBus.TypeDictEntry);
                     _w.String("id");
                     _w.String(key.ToString(CultureInfo.InvariantCulture));
+                    _w.Close();
+                }
+                if (i >= 0 && v.Nodes[i].Level > 0)
+                {
+                    _w.Open(DBus.TypeDictEntry);
+                    _w.String("level");
+                    _w.String(v.Nodes[i].Level.ToString(CultureInfo.InvariantCulture));
                     _w.Close();
                 }
                 _w.Close();
@@ -1204,7 +1224,7 @@ public sealed unsafe partial class AtSpiBridge
                 State(now, k, "sensitive", !n.Is(SemanticState.Disabled));
             }
             if (o.Is(SemanticState.Busy) != n.Is(SemanticState.Busy)) State(now, k, "busy", n.Is(SemanticState.Busy));
-            if (n.Role is Role.Slider or Role.ProgressBar && o.Value != n.Value)
+            if (n.Role is Role.Slider or Role.ProgressBar or Role.Separator && o.Value != n.Value)
                 Emit(path, EventObject, "PropertyChange", "accessible-value", 0, 0, 'd',
                     double.TryParse(n.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : 0.0);
             if (n.Role == Role.TextField)

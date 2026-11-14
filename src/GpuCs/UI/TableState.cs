@@ -1,0 +1,133 @@
+using GpuCs.Text;
+
+namespace GpuCs.UI;
+
+/// <summary>A column of a <see cref="Ui{TMsg}.Table"/>.</summary>
+/// <param name="Header">The column's title.</param>
+/// <param name="Width">Its starting width in logical px (the user can drag it wider or narrower).</param>
+/// <param name="MinWidth">The narrowest the user can make it.</param>
+/// <param name="Sortable">Clicking the title asks to sort by it.</param>
+/// <param name="Align">How its cells' text is aligned (numbers read best at the end).</param>
+public readonly record struct TableColumn(string Header, float Width = 120, float MinWidth = 40, bool Sortable = true, TextAlign Align = TextAlign.Start);
+
+/// <summary>What the user asked a <see cref="Ui{TMsg}.Table"/> for: read it in the table's message.</summary>
+public enum TableAction : byte
+{
+    None,
+    /// <summary>The selection changed (or the focus moved across rows).</summary>
+    Select,
+    /// <summary>Sort by <see cref="TableState.SortColumn"/>, <see cref="TableState.SortDescending"/> (already set).</summary>
+    Sort,
+    /// <summary>A column's width changed (<see cref="TableState.Widths"/>).</summary>
+    Resize,
+    /// <summary>Enter, or a double click, on <see cref="TableState.FocusRow"/>.</summary>
+    Activate,
+}
+
+/// <summary>
+/// App-owned state of a <see cref="Ui{TMsg}.Table"/>: keep one instance per table and pass it on every render. It holds
+/// the columns and their widths, the sort the header shows, and which rows are selected (by index: when the app
+/// sorts or filters, it decides what stays selected).
+/// </summary>
+public sealed class TableState
+{
+    private bool[] _selected = new bool[64];
+
+    public TableState(params TableColumn[] columns)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        Columns = columns;
+        Widths = new float[columns.Length];
+        for (int i = 0; i < columns.Length; i++) Widths[i] = MathF.Max(columns[i].MinWidth, columns[i].Width);
+    }
+
+    public TableColumn[] Columns { get; }
+
+    /// <summary>Each column's width in logical px, as the user left it.</summary>
+    public float[] Widths { get; }
+
+    /// <summary>The column the header shows as sorted, or -1.</summary>
+    public int SortColumn { get; set; } = -1;
+
+    /// <summary>The sort runs from the largest down.</summary>
+    public bool SortDescending { get; set; }
+
+    /// <summary>The row the keyboard is on: Up and Down move from it, Enter activates it. -1 for none.</summary>
+    public int FocusRow { get; set; } = -1;
+
+    /// <summary>Where a Shift range starts.</summary>
+    public int Anchor { get; set; } = -1;
+
+    /// <summary>What the last message asks for.</summary>
+    public TableAction Action { get; internal set; }
+
+    /// <summary>The row (or, for a sort or resize, the column) the last message is about.</summary>
+    public int Target { get; internal set; }
+
+    /// <summary>How many rows are selected.</summary>
+    public int SelectedCount { get; private set; }
+
+    /// <summary>Rows in the table as last described.</summary>
+    public int Count { get; private set; }
+
+    public bool IsSelected(int row) => (uint)row < (uint)Count && _selected[row];
+
+    /// <summary>Selects or deselects one row.</summary>
+    public void Select(int row, bool selected = true)
+    {
+        if ((uint)row >= (uint)Count || _selected[row] == selected) return;
+        _selected[row] = selected;
+        SelectedCount += selected ? 1 : -1;
+    }
+
+    /// <summary>Deselects every row.</summary>
+    public void ClearSelection()
+    {
+        if (SelectedCount == 0) return;
+        Array.Clear(_selected, 0, Count);
+        SelectedCount = 0;
+    }
+
+    /// <summary>Selects the rows from <paramref name="a"/> to <paramref name="b"/> (either order), and only those.</summary>
+    public void SelectRange(int a, int b)
+    {
+        ClearSelection();
+        if (Count == 0) return;
+        int lo = Math.Clamp(Math.Min(a, b), 0, Count - 1), hi = Math.Clamp(Math.Max(a, b), 0, Count - 1);
+        for (int r = lo; r <= hi; r++) _selected[r] = true;
+        SelectedCount = hi - lo + 1;
+    }
+
+    /// <summary>Selects every row.</summary>
+    public void SelectAll()
+    {
+        Array.Fill(_selected, true, 0, Count);
+        SelectedCount = Count;
+    }
+
+    // The builder sets the row count each render: rows past it are forgotten.
+    internal void SetCount(int count)
+    {
+        count = Math.Max(0, count);
+        if (count < Count)
+        {
+            for (int r = count; r < Count; r++)
+                if (_selected[r]) { _selected[r] = false; SelectedCount--; }
+        }
+        else if (count > _selected.Length)
+        {
+            int size = _selected.Length;
+            while (size < count) size *= 2;
+            Array.Resize(ref _selected, size);
+        }
+        Count = count;
+        if (FocusRow >= count) FocusRow = count - 1;
+        if (Anchor >= count) Anchor = count - 1;
+    }
+
+    internal void Ask(TableAction action, int target)
+    {
+        Action = action;
+        Target = target;
+    }
+}

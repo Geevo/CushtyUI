@@ -1,0 +1,203 @@
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Platform;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+public readonly record struct TvMsg(int Kind);
+
+// Three folders: Alpha (two files), Beta (200 files: more than fit), Gamma (empty).
+internal sealed class TreeApp : UiApp<TvMsg>
+{
+    public const int Width = 400, Height = 300;
+    public readonly TreeState Files = new();
+    public readonly bool[] Open = new bool[3];
+    public TreeRow[] Rows = new TreeRow[256];
+    public int Count;
+    public int Activated = -1, Messages;
+
+    public TreeApp() => Flatten();
+
+    public void Flatten()
+    {
+        Count = 0;
+        Rows[Count++] = new TreeRow("Alpha", 0, true, Open[0]);
+        if (Open[0])
+        {
+            Rows[Count++] = new TreeRow("a1.txt", 1);
+            Rows[Count++] = new TreeRow("a2.txt", 1);
+        }
+        Rows[Count++] = new TreeRow("Beta", 0, true, Open[1]);
+        if (Open[1])
+            for (int i = 0; i < 200; i++) Rows[Count++] = new TreeRow($"b{i:000}.txt", 1);
+        Rows[Count++] = new TreeRow("Gamma", 0, false);
+    }
+
+    private int Folder(int row)
+    {
+        string label = Rows[row].Label;
+        return label == "Alpha" ? 0 : label == "Beta" ? 1 : -1;
+    }
+
+    protected override void Render(Ui<TvMsg> ui)
+    {
+        ui.Root.Fill(ui.Theme.Background);
+        using (ui.Row().Key(1).Padding(8).Begin())
+            ui.Button(new TvMsg(9), "Before").Key(1);
+        ui.TreeView(Files, Rows, Count, new TvMsg(1)).Key(2).Label("Files");
+    }
+
+    protected override void Update(UiContext ctx, TvMsg msg)
+    {
+        if (msg.Kind != 1) return;
+        Messages++;
+        switch (Files.Action)
+        {
+            case TreeAction.Expand or TreeAction.Collapse when Folder(Files.Target) is int f and >= 0:
+                Open[f] = Files.Action == TreeAction.Expand;
+                Flatten();
+                break;
+            case TreeAction.Activate:
+                Activated = Files.Target;
+                break;
+        }
+    }
+}
+
+public class TreeViewTests
+{
+    private static HeadlessHost Open(TreeApp app, FontLibrary fonts) =>
+        new(app, new HeadlessOptions { Width = TreeApp.Width, Height = TreeApp.Height, Fonts = fonts });
+
+    private static SemanticNode Item(HeadlessHost host, string name) => host.Find(name, Role.TreeItem);
+
+    private static int Count(HeadlessHost host, Role role)
+    {
+        int count = 0;
+        foreach (SemanticNode n in host.Semantics())
+            if (n.Role == role) count++;
+        return count;
+    }
+
+    [Test]
+    public async Task RowsReadAsTreeItemsAndTheChevronOpensAFolder()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TreeApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        await Assert.That(host.Find("Files", Role.Tree).Role).IsEqualTo(Role.Tree);
+        SemanticNode alpha = Item(host, "Alpha");
+        await Assert.That(alpha.Level).IsEqualTo(1);
+        await Assert.That(alpha.Is(SemanticState.Expandable)).IsTrue();
+        await Assert.That(alpha.Is(SemanticState.Expanded)).IsFalse();
+        await Assert.That(Item(host, "Gamma").Is(SemanticState.Expandable)).IsFalse();
+
+        host.Click(alpha.Bounds.X + 4 + 8, alpha.Bounds.Y + alpha.Bounds.Height / 2); // the chevron
+        host.Settle();
+        await Assert.That(app.Open[0]).IsTrue();
+        await Assert.That(Item(host, "Alpha").Is(SemanticState.Expanded)).IsTrue();
+        await Assert.That(Item(host, "a1.txt").Level).IsEqualTo(2);
+        await Assert.That(app.Files.Selected).IsEqualTo(-1); // the chevron doesn't select
+
+        SemanticNode a2 = Item(host, "a2.txt");
+        host.Click(a2.Bounds.X + 60, a2.Bounds.Y + 4);
+        host.Settle();
+        await Assert.That(app.Files.Selected).IsEqualTo(2);
+        await Assert.That(Item(host, "a2.txt").Is(SemanticState.Selected)).IsTrue();
+        await Assert.That(Item(host, "a2.txt").Is(SemanticState.Focused)).IsTrue();
+        host.Click(a2.Bounds.X + 60, a2.Bounds.Y + 4, clicks: 2);
+        host.Settle();
+        await Assert.That(app.Activated).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task ArrowsMoveOpenCloseAndStepBetweenParentAndChild()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TreeApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Key(Keys.Tab);
+        host.Key(Keys.Tab);
+        host.Settle();
+        await Assert.That(Item(host, "Alpha").Is(SemanticState.Focused)).IsTrue(); // nothing selected: the first row
+        host.Key(Keys.Down);
+        host.Settle();
+        await Assert.That(app.Files.Selected).IsEqualTo(1);
+        await Assert.That(Item(host, "Beta").Is(SemanticState.Focused)).IsTrue();
+        host.Key(Keys.Right); // opens
+        host.Settle();
+        await Assert.That(app.Open[1]).IsTrue();
+        await Assert.That(Item(host, "Beta").Is(SemanticState.Focused)).IsTrue();
+        host.Key(Keys.Right); // steps in
+        host.Settle();
+        await Assert.That(Item(host, "b000.txt").Is(SemanticState.Focused)).IsTrue();
+        host.Key(Keys.Left); // to the parent
+        host.Settle();
+        await Assert.That(app.Files.Selected).IsEqualTo(1);
+        host.Key(Keys.Left); // closes
+        host.Settle();
+        await Assert.That(app.Open[1]).IsFalse();
+        await Assert.That(app.Count).IsEqualTo(3);
+        host.Key(Keys.Tab); // one stop: Tab leaves the tree
+        host.Settle();
+        await Assert.That(Item(host, "Beta").Is(SemanticState.Focused)).IsFalse();
+        host.Key(Keys.Tab, KeyModifiers.Shift); // and comes back to the selected row
+        host.Settle();
+        await Assert.That(Item(host, "Beta").Is(SemanticState.Focused)).IsTrue();
+    }
+
+    [Test]
+    public async Task EndReachesARowFarOutsideTheWindowAndHomeComesBack()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TreeApp();
+        app.Open[1] = true;
+        app.Flatten();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        int realised = Count(host, Role.TreeItem);
+        await Assert.That(realised).IsLessThan(40);
+        host.Click(Item(host, "Alpha").Bounds.X + 60, Item(host, "Alpha").Bounds.Y + 4);
+        host.Key(Keys.End);
+        host.Settle();
+        await Assert.That(app.Files.Selected).IsEqualTo(app.Count - 1);
+        SemanticNode gamma = Item(host, "Gamma");
+        await Assert.That(gamma.Is(SemanticState.Focused)).IsTrue();
+        await Assert.That(gamma.Is(SemanticState.Visible)).IsTrue();
+        await Assert.That(gamma.Bounds.Bottom).IsLessThanOrEqualTo(TreeApp.Height);
+        host.Key(Keys.PageUp);
+        host.Settle();
+        int page = app.Files.Selected;
+        await Assert.That(page).IsLessThan(app.Count - 3);
+        await Assert.That(Item(host, app.Rows[page].Label).Is(SemanticState.Focused)).IsTrue();
+        host.Key(Keys.Home);
+        host.Settle();
+        await Assert.That(Item(host, "Alpha").Is(SemanticState.Focused)).IsTrue();
+        await Assert.That(Item(host, "Alpha").Is(SemanticState.Visible)).IsTrue();
+    }
+
+    [Test]
+    public async Task TypingFindsARowByItsLabelAndEnterActivatesIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TreeApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Click(Item(host, "Alpha").Bounds.X + 60, Item(host, "Alpha").Bounds.Y + 4);
+        host.Key('g');
+        host.Settle();
+        await Assert.That(app.Files.Selected).IsEqualTo(2);
+        host.Key('b');
+        host.Advance(1.5); // a pause starts the search over
+        host.Key('b');
+        host.Settle();
+        await Assert.That(app.Files.Selected).IsEqualTo(1);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Activated).IsEqualTo(1);
+    }
+}

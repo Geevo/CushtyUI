@@ -324,6 +324,43 @@ if mode == "menus":
     print("OK")
     sys.exit(0)
 
+if mode == "lists":
+    def act(o):
+        o.get_action_iface().do_action(0)
+        pump()
+    # The splitter's divider: a separator with a value, which can be set.
+    sep = find(app, "Panes", "separator")
+    check(sep is not None, "the divider is a separator named after its split")
+    v = sep.get_value_iface()
+    check((v.get_minimum_value(), v.get_current_value()) == (120, 200), f"divider range and value: {v.get_minimum_value()}, {v.get_current_value()}")
+    v.set_current_value(240)
+    pump()
+    check(find(app, "Panes", "separator").get_value_iface().get_current_value() == 240, "setting the divider moves it")
+    # The tree: tree items with levels, expandable and selectable.
+    tree = find(app, "Folders", "tree")
+    check(tree is not None, "a tree named Folders")
+    alpha = find(tree, "Alpha", "tree item")
+    st = states(alpha).split()
+    check("expandable" in st and "collapsed" in st and "selectable" in st, f"Alpha is a collapsed folder: {st}")
+    check(alpha.get_attributes().get("level") == "1", f"Alpha is at level 1: {alpha.get_attributes()}")
+    act(find(tree, "Beta", "tree item"))
+    check("selected" in states(find(tree, "Beta", "tree item")).split(), "clicking Beta selects it")
+    check("selected" not in states(find(tree, "Alpha", "tree item")).split(), "and only Beta")
+    # The table: column headers that sort, rows of cells that select.
+    table = find(app, "Files", "table")
+    check(table is not None, "a table named Files")
+    size = find(table, "Size", "table column header")
+    check(size is not None, "a Size column header")
+    act(size)
+    check(find(table, "Size", "table column header").get_description() == "sorted ascending", "clicking Size sorts by it")
+    cell = find(table, "file000003", "table cell")
+    check(cell is not None and cell.get_parent().get_role_name() == "table row", "cells sit in table rows")
+    check("selectable" in states(cell.get_parent()).split(), "rows are selectable")
+    act(cell.get_parent())
+    check("selected" in states(find(table, "file000003", "table cell").get_parent()).split(), "clicking a row selects it")
+    print("OK")
+    sys.exit(0)
+
 if mode == "disabled":
     save = find(app, "Save", "button")
     st = states(save).split()

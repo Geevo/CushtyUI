@@ -50,6 +50,11 @@ public sealed class HeadlessTextInput : ITextInputHost
     public float CaretX { get; private set; }
     public string Clipboard { get; set; } = "";
 
+    /// <summary>The pointer shape the app last asked for.</summary>
+    public PointerCursor Cursor { get; private set; }
+
+    public void SetCursor(PointerCursor cursor) => Cursor = cursor;
+
     public void StartTextInput() => Active = true;
     public void StopTextInput() => Active = false;
 

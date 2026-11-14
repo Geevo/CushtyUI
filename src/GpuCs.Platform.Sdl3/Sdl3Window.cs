@@ -321,6 +321,24 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
 
     public void StopTextInput() => Sdl.SDL_StopTextInput(_window);
 
+    // SDL's system cursors, made on first use (SDL_SystemCursor: 0 default, 1 text, 7 ew-resize, 8 ns-resize).
+    private static readonly nint[] s_cursors = new nint[4];
+    private static PointerCursor s_cursor;
+
+    public void SetCursor(PointerCursor cursor)
+    {
+        if (cursor == s_cursor || (uint)cursor >= (uint)s_cursors.Length) return;
+        int i = (int)cursor;
+        if (s_cursors[i] == 0) s_cursors[i] = Sdl.SDL_CreateSystemCursor(cursor switch
+        {
+            PointerCursor.Text => 1,
+            PointerCursor.ResizeHorizontal => 7,
+            PointerCursor.ResizeVertical => 8,
+            _ => 0,
+        });
+        if (s_cursors[i] != 0 && Sdl.SDL_SetCursor(s_cursors[i]) != 0) s_cursor = cursor;
+    }
+
     public void SetTextInputArea(RectF area, float caretX)
     {
         // Logical px → window coordinates (what SDL positions in).
@@ -587,6 +605,9 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         _window = 0;
         if (--s_initCount == 0)
         {
+            for (int i = 0; i < s_cursors.Length; i++)
+                if (s_cursors[i] != 0) { Sdl.SDL_DestroyCursor(s_cursors[i]); s_cursors[i] = 0; }
+            s_cursor = PointerCursor.Default;
             Sdl.SDL_Quit();
             s_wakeType = 0;
         }

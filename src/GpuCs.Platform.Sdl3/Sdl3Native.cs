@@ -285,6 +285,9 @@ internal static unsafe partial class Sdl
     [LibraryImport(Lib)] public static partial uint SDL_RegisterEvents(int count);
     [LibraryImport(Lib)] public static partial byte SDL_WaitEventTimeout(SdlEvent* ev, int timeoutMs);
 
+    [LibraryImport(Lib)] public static partial nint SDL_CreateSystemCursor(int id);
+    [LibraryImport(Lib)] public static partial byte SDL_SetCursor(nint cursor);
+    [LibraryImport(Lib)] public static partial void SDL_DestroyCursor(nint cursor);
     [LibraryImport(Lib)] public static partial byte SDL_StartTextInput(nint window);
     [LibraryImport(Lib)] public static partial byte SDL_StopTextInput(nint window);
     [LibraryImport(Lib)] public static partial byte SDL_SetTextInputArea(nint window, SdlRect* rect, int cursor);

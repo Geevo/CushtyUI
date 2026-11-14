@@ -134,6 +134,20 @@ public interface ITextInputHost
     void SetClipboardText(ReadOnlySpan<char> text);
     /// <summary>Reads the clipboard into <paramref name="buffer"/> (grown if needed); returns the length, 0 if empty.</summary>
     int GetClipboardText(ref char[] buffer);
+    /// <summary>The pointer's shape over the window.</summary>
+    void SetCursor(PointerCursor cursor) { }
+}
+
+/// <summary>Shapes of the mouse pointer.</summary>
+public enum PointerCursor : byte
+{
+    Default,
+    /// <summary>An I-beam, over text that can be edited.</summary>
+    Text,
+    /// <summary>Left and right arrows: over a divider or column edge that moves sideways.</summary>
+    ResizeHorizontal,
+    /// <summary>Up and down arrows: over a divider that moves up and down.</summary>
+    ResizeVertical,
 }
 
 /// <summary>Well-known key codes (match ASCII / SDL keycodes for printable keys).</summary>

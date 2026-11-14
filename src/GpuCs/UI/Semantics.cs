@@ -60,13 +60,30 @@ public enum Role : byte
     Dialog,
     /// <summary>A dialog that tells or asks (<c>MessageBox</c>, <c>Confirm</c>).</summary>
     Alert,
+    /// <summary>A <c>Split</c>'s divider: its value is the first pane's size, between a minimum and a maximum.</summary>
+    Separator,
+    /// <summary>A <c>TreeView</c>.</summary>
+    Tree,
+    /// <summary>A row of a <c>TreeView</c>, with a level; expanded or collapsed when it has children.</summary>
+    TreeItem,
+    /// <summary>A <c>Table</c>.</summary>
+    Table,
+    /// <summary>A row of a <c>Table</c> (or its header row); selected when the app's selection holds it.</summary>
+    TableRow,
+    /// <summary>A cell of a <see cref="TableRow"/>.</summary>
+    TableCell,
+    /// <summary>A column's title in a <c>Table</c>'s header.</summary>
+    ColumnHeader,
 }
 
 /// <summary>Which part of a <c>Select</c> an element is.</summary>
 internal enum SelectPart : byte { None, Button, List, Option }
 
 /// <summary>A container whose items are one Tab stop, moved between with the arrow keys.</summary>
-internal enum Roving : byte { None, Radio, Tabs, Segments }
+internal enum Roving : byte { None, Radio, Tabs, Segments, List }
+
+/// <summary>Which part of a splitter, tree or table an element is.</summary>
+internal enum ControlPart : byte { None, Split, Divider, Tree, TreeRow, TreeChevron, Table, TableBody, Header, ColumnEdge, TableRow }
 
 /// <summary>Which part of a menu bar or menu an element is.</summary>
 internal enum MenuPart : byte { None, Bar, Title, Menu, Item, Sub }
@@ -145,6 +162,9 @@ public sealed record SemanticNode(
 
     /// <summary>A link's end (exclusive) in its paragraph's text.</summary>
     public int LinkEnd { get; init; } = -1;
+
+    /// <summary>A tree item's level, 1 at the top; 0 for anything else.</summary>
+    public int Level { get; init; }
 
     /// <summary>The keyboard shortcut that does what activating it does (<c>Shortcut()</c>), or none.</summary>
     public KeyChord Shortcut { get; init; }
@@ -284,7 +304,8 @@ public static class Semantics
         if (n.Role is Role.Checkbox) sb.Append(n.Is(SemanticState.Checked) ? " checked" : " unchecked");
         if (n.Role is Role.Switch) sb.Append(n.Is(SemanticState.Checked) ? " on" : " off");
         if (n.Role is Role.CheckMenuItem) sb.Append(n.Is(SemanticState.Checked) ? " checked" : " unchecked");
-        if (n.Role is Role.MenuItem && n.Is(SemanticState.Expandable)) sb.Append(n.Is(SemanticState.Expanded) ? " expanded" : " collapsed");
+        if (n.Role is Role.TreeItem && n.Level > 0) sb.Append(" level=").Append(n.Level);
+        if (n.Role is Role.MenuItem or Role.TreeItem && n.Is(SemanticState.Expandable)) sb.Append(n.Is(SemanticState.Expanded) ? " expanded" : " collapsed");
         if (n.Role is Role.RadioButton) sb.Append(n.Is(SemanticState.Checked) ? " checked" : " unchecked");
         if (n.Is(SemanticState.Selected)) sb.Append(" selected");
         if (n.Role is Role.ComboBox) sb.Append(n.Is(SemanticState.Expanded) ? " expanded" : " collapsed");

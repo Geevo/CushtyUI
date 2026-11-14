@@ -88,6 +88,9 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public int ColumnStart, ColumnCount; // a Grid's column tracks in the pass's track arena
     public int RowStart, RowCount;       // and its row tracks
     public bool Selectable;         // Selectable(): the text inside it can be selected and copied
+    public ControlPart Part;        // a splitter, tree or table part; OptionIndex holds its row or column
+    public object? Control;         // that control's state (SplitState, TreeState, TableState); Click holds its message
+    public float SplitPosition;     // a Split: the position it was described with (a change re-lays it out)
 }
 
 /// <summary>A keyboard shortcut bound with <see cref="Ui{TMsg}.Shortcut"/>, not tied to an element.</summary>
@@ -122,6 +125,9 @@ internal static class ElementPath
 internal interface IVirtualWindows
 {
     VirtualWindow WindowFor(long path, int count, float stride, float viewportGuess);
+
+    // A tree's or table's list, found by its state: it describes its rows before the app keys it.
+    VirtualWindow WindowFor(object control, int count, float stride, float viewportGuess);
 }
 
 /// <summary>
@@ -137,7 +143,7 @@ internal interface IVirtualWindows
 /// }
 /// </code>
 /// </example>
-public sealed class Ui<TMsg> where TMsg : unmanaged
+public sealed partial class Ui<TMsg> where TMsg : unmanaged
 {
     internal ElementDesc<TMsg>[] Items = new ElementDesc<TMsg>[256];
     internal int Count;
@@ -916,6 +922,70 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         return row;
     }
 
+    /// <summary>Thickness of a <see cref="Split"/>'s divider along the split, in logical px (a 1 px line in the middle).</summary>
+    public const float DividerSize = 6;
+
+    /// <summary>
+    /// Two panes side by side (or, with <c>.Direction(Axis.Column)</c>, one above the other) and a divider between
+    /// them that the user drags, or focuses and moves with the arrow keys (Shift: 1 px), Home and End. Describe the
+    /// two panes inside it; the divider is added between them. The first pane is <see cref="SplitState.Position"/>
+    /// long, the second takes the rest; neither goes below its minimum. Moving the divider sets the position and
+    /// delivers <paramref name="changed"/>, at most once per presented frame. Fills its parent.
+    /// </summary>
+    /// <example><code>
+    /// using (ui.Split(split, Msg.Resized).Begin())
+    /// {
+    ///     using (ui.Column().Begin()) Folders();
+    ///     using (ui.Column().Begin()) Files();
+    /// }
+    /// </code></example>
+    public Element<TMsg> Split(SplitState state, TMsg changed)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        Element<TMsg> e = Row().FillWidth().FillHeight().AlignItems(Align.Stretch);
+        ref ElementDesc<TMsg> d = ref Items[e.Index];
+        d.Part = ControlPart.Split;
+        d.Control = state;
+        d.Click = changed;
+        d.SplitPosition = state.Position;
+        return e;
+    }
+
+    // Closing a Split: its divider goes in after the first pane.
+    private void AddDivider(int split)
+    {
+        ref ElementDesc<TMsg> s = ref Items[split];
+        int first = s.FirstChild;
+        if (first < 0) return;
+        bool row = s.Layout.Direction == Axis.Row;
+        var state = (SplitState)s.Control!;
+        TMsg changed = s.Click;
+        Element<TMsg> divider = Box().Key("gpu-cs.split.divider").Direction(row ? Axis.Row : Axis.Column)
+            .Justify(UI.Justify.Center).AlignItems(Align.Stretch).HoverFill(Theme.Hover).PressedFill(Theme.Pressed);
+        if (row) divider.Width(DividerSize); else divider.Height(DividerSize);
+        int index = divider.Index;
+        ref ElementDesc<TMsg> d = ref Items[index];
+        d.Part = ControlPart.Divider;
+        d.Control = state;
+        d.Click = changed;
+        d.Role = UI.Role.Separator;
+        using (divider.Begin())
+        {
+            Element<TMsg> line = Box().Fill(Theme.Border).Role(UI.Role.Decoration);
+            if (row) line.Width(1); else line.Height(1);
+        }
+        // Move it from the end of the list to after the first pane (paths are by key, so order doesn't change identity).
+        ref ElementDesc<TMsg> sp = ref Items[split];
+        if (sp.FirstChild == index) return;
+        int before = sp.FirstChild;
+        while (Items[before].NextSibling != index) before = Items[before].NextSibling;
+        Items[before].NextSibling = -1;
+        sp.LastChild = before;
+        Items[index].NextSibling = Items[first].NextSibling;
+        Items[first].NextSibling = index;
+        if (sp.LastChild == first) sp.LastChild = index;
+    }
+
     /// <summary>
     /// A popup anchored to the element it is described in (its parent): painted above everything,
     /// not clipped by scroll containers, opened beside the anchor on <paramref name="placement"/>'s
@@ -1134,7 +1204,10 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         _stack[_depth++] = index;
         if (!d.Virtual) return default;
         float stride = d.RowHeight + d.Layout.Gap;
-        VirtualWindow w = Windows?.WindowFor(d.Path, d.VirtualCount, stride, Height)
+        VirtualWindow? found = Windows == null ? null
+            : d.Control != null ? Windows.WindowFor(d.Control, d.VirtualCount, stride, Height)
+            : Windows.WindowFor(d.Path, d.VirtualCount, stride, Height);
+        VirtualWindow w = found
             ?? new VirtualWindow(0, Math.Min(d.VirtualCount, (int)MathF.Ceiling(Height / stride) * 2));
         d.VirtualFirst = w.First;
         d.VirtualEnd = w.End;
@@ -1144,7 +1217,23 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     internal void Pop()
     {
         if (_depth <= 1) throw new InvalidOperationException("Scope disposed more times than opened.");
+        ControlPart part = Items[_stack[_depth - 1]].Part;
+        if (part == ControlPart.Split) AddDivider(_stack[_depth - 1]); // while it is still open
+        else if (part == ControlPart.TableRow) SizeCells(_stack[_depth - 1]);
         _depth--;
+        if (part == ControlPart.TableBody && _depth > 1)
+        {
+            // The table around it, which takes the name the app gave the body (what Table() returned).
+            ref ElementDesc<TMsg> body = ref Items[_stack[_depth]];
+            ref ElementDesc<TMsg> table = ref Items[_stack[_depth - 1]];
+            if (body.Label != null && table.Label == null)
+            {
+                table.Label = body.Label;
+                table.LabelIsFallback = body.LabelIsFallback;
+                body.Label = null;
+            }
+            _depth--; // the table, opened by Table()
+        }
         ref ElementDesc<TMsg> d = ref Items[_stack[_depth]];
         if (d.IsParagraph)
         {

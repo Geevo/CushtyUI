@@ -1,0 +1,61 @@
+using GpuCs.Imaging;
+
+namespace GpuCs.UI;
+
+/// <summary>
+/// One visible row of a <see cref="Ui{TMsg}.TreeView"/>: the app flattens its hierarchy into these, in order, leaving
+/// out the children of closed nodes.
+/// </summary>
+/// <param name="Label">What the row says (and what typing finds it by).</param>
+/// <param name="Depth">0 for a top-level row, 1 for its children, and so on.</param>
+/// <param name="HasChildren">It can be opened: it shows a chevron.</param>
+/// <param name="Expanded">It is open: its children follow it.</param>
+/// <param name="Icon">Drawn before the label, in the text colour.</param>
+public readonly record struct TreeRow(string Label, int Depth = 0, bool HasChildren = false, bool Expanded = false, VectorPath? Icon = null);
+
+/// <summary>What the user asked a <see cref="Ui{TMsg}.TreeView"/> for: read it in the tree's message.</summary>
+public enum TreeAction : byte
+{
+    None,
+    /// <summary>A row was selected (<see cref="TreeState.Selected"/> is already set).</summary>
+    Select,
+    /// <summary>Open the row: describe its children after it.</summary>
+    Expand,
+    /// <summary>Close the row.</summary>
+    Collapse,
+    /// <summary>Enter, or a double click: open the thing the row stands for.</summary>
+    Activate,
+}
+
+/// <summary>
+/// App-owned state of a <see cref="Ui{TMsg}.TreeView"/>: keep one instance per tree and pass it on every render. The
+/// tree writes <see cref="Selected"/> and, with each message, <see cref="Action"/> and <see cref="Target"/>; the app
+/// opens and closes rows in its own data and flattens it again.
+/// </summary>
+public sealed class TreeState
+{
+    public TreeState(int selected = -1) => Selected = selected;
+
+    /// <summary>The selected row (an index into the rows), or -1.</summary>
+    public int Selected { get; set; }
+
+    /// <summary>What the last message asks for.</summary>
+    public TreeAction Action { get; internal set; }
+
+    /// <summary>The row the last message is about.</summary>
+    public int Target { get; internal set; }
+
+    // The rows of the last render (the app's array, not copied), for keys that reach rows not realised.
+    internal TreeRow[] Rows = [];
+    internal int Count;
+
+    internal readonly char[] Typed = new char[32];
+    internal int TypedLength;
+    internal double TypedAt = double.NegativeInfinity;
+
+    internal void Ask(TreeAction action, int row)
+    {
+        Action = action;
+        Target = row;
+    }
+}

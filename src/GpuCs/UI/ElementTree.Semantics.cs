@@ -40,6 +40,13 @@ public sealed partial class ElementTree<TMsg>
                 if (select.IsOpen) select.OpenedByKey = true;
                 return true;
             }
+            if (IsListRow(n))
+            {
+                PressRow(n, chevron: false, GpuCs.Platform.KeyModifiers.None, clicks: 1, out message); // selects it, as a click does
+                deliver = true;
+                return true;
+            }
+            PrepareHeaderClick(n);
             message = _clicks[n];
             deliver = true;
             return true;
@@ -55,7 +62,14 @@ public sealed partial class ElementTree<TMsg>
         int n = NodeOf(visualId);
         changed = false;
         message = default;
-        if (n < 0 || !_nodes[n].Alive || _nodes[n].Disabled || _sliders[n] is not { } state) return false;
+        if (n < 0 || !_nodes[n].Alive || _nodes[n].Disabled) return false;
+        if (_nodes[n].Part == ControlPart.Divider && _controls[n] is SplitState split)
+        {
+            changed = split.Set(value);
+            message = _clicks[n];
+            return true;
+        }
+        if (_sliders[n] is not { } state) return false;
         changed = state.Set(value);
         message = _clicks[n];
         return true;
@@ -73,7 +87,8 @@ public sealed partial class ElementTree<TMsg>
 
     private static bool IsLeaf(Role role) => role is Role.Text or Role.Button or Role.MenuItem or Role.Checkbox
         or Role.Switch or Role.Slider or Role.TextField or Role.Tooltip or Role.Image or Role.Link
-        or Role.RadioButton or Role.Tab or Role.Option or Role.ComboBox or Role.ProgressBar or Role.CheckMenuItem;
+        or Role.RadioButton or Role.Tab or Role.Option or Role.ComboBox or Role.ProgressBar or Role.CheckMenuItem
+        or Role.Separator or Role.TreeItem or Role.TableCell or Role.ColumnHeader;
 
     private Role EffectiveRole(int n, bool inMenu)
     {
@@ -140,7 +155,14 @@ public sealed partial class ElementTree<TMsg>
         var state = SemanticState.None;
         if (_focused == n) state |= SemanticState.Focused;
         if (IsFocusable(n)) state |= SemanticState.Focusable;
-        if (node.Checked) state |= node.Role is Role.Tab or Role.Option ? SemanticState.Selected : SemanticState.Checked;
+        if (node.Checked) state |= node.Role is Role.Tab or Role.Option or Role.TreeItem or Role.TableRow ? SemanticState.Selected : SemanticState.Checked;
+        int level = 0;
+        if (node.Part == ControlPart.TreeRow && _controls[n] is TreeState tree && (uint)node.OptionIndex < (uint)tree.Count)
+        {
+            TreeRow row = tree.Rows[node.OptionIndex];
+            level = row.Depth + 1;
+            if (row.HasChildren) state |= SemanticState.Expandable | (row.Expanded ? SemanticState.Expanded : 0);
+        }
         if (_hovered == n) state |= SemanticState.Hovered;
         if (_pressed == n) state |= SemanticState.Pressed;
         if (node.ShowsPlaceholder) state |= SemanticState.Placeholder;
@@ -170,6 +192,13 @@ public sealed partial class ElementTree<TMsg>
             min = slider.Min;
             max = slider.Max;
             step = slider.KeyStep;
+        }
+        else if (node.Part == ControlPart.Divider && _controls[n] is SplitState split)
+        {
+            value = split.Shown.ToString("0", CultureInfo.InvariantCulture);
+            min = split.MinFirst;
+            max = split.Max;
+            step = 10;
         }
         else if (_editors[n] is { } editor)
         {
@@ -207,6 +236,7 @@ public sealed partial class ElementTree<TMsg>
         else if (labelledBy >= 0 && WordsOf(labelledBy, name) is { Length: > 0 } words) label = words;
         else if (_labels[n] is { } fallback) label = fallback;
         else if (role == Role.Menu && parent >= 0) label = list[parent].Name; // a menu is named by what opened it
+        else if (node.Part == ControlPart.Divider && parent >= 0) label = list[parent].Name; // a divider, by its split
         else if (_editors[n] != null || !IsLeaf(role)) label = ""; // containers are named only by Label()
         else if (node.IsSpan) label = SpanText(n).Trim().ToString();
         else
@@ -250,6 +280,7 @@ public sealed partial class ElementTree<TMsg>
             LabelledBy = labelledBy >= 0 ? labelledBy + 1 : 0,
             DescribedBy = describedBy >= 0 ? describedBy + 1 : 0,
             Shortcut = node.HasClick ? node.Shortcut : default,
+            Level = level,
             LinkStart = node.IsSpan ? LinkOffset(n, node.SpanStart) : -1,
             LinkEnd = node.IsSpan ? LinkOffset(n, node.SpanEnd) : -1,
         };

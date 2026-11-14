@@ -284,6 +284,12 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                     if (changed) Dispatch(ui, changedMessage);
                     break;
                 }
+                if (tree.ListPointerDown(hit, ev.Modifiers, ev.Clicks, ui.Now, out TMsg listMessage))
+                {
+                    tree.DragPress(hit, ev.X, ev.Y);
+                    Dispatch(ui, listMessage);
+                    break;
+                }
                 tree.PointerDown(hit, ui.Now);
                 tree.DragPress(hit, ev.X, ev.Y);
                 break;
@@ -382,7 +388,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             case PlatformEventKind.KeyDown when tree.SelectKey(ev.Key, ev.Modifiers, ui.Now, out bool picked, out TMsg pickMessage):
                 if (picked) Dispatch(ui, pickMessage);
                 break;
-            case PlatformEventKind.KeyDown when tree.SliderKey(ev.Key, out bool stepped, out TMsg stepMessage):
+            case PlatformEventKind.KeyDown when tree.ListKey(ev.Key, ev.Modifiers, ui.Now, out bool listed, out TMsg listKeyMessage):
+                if (listed) Dispatch(ui, listKeyMessage);
+                break;
+            case PlatformEventKind.KeyDown when tree.SliderKey(ev.Key, ev.Modifiers, out bool stepped, out TMsg stepMessage):
                 if (stepped) Dispatch(ui, stepMessage);
                 break;
             case PlatformEventKind.KeyDown when tree.MenuBarKey(ev.Key, ev.Modifiers, ui.Now, out bool sendMenu, out TMsg menuMessage):
@@ -409,6 +418,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 break;
         }
         if (ev.Kind == PlatformEventKind.KeyDown) HideTooltip(ui);
+        if (ev.Kind is PlatformEventKind.PointerMove or PlatformEventKind.PointerDown or PlatformEventKind.PointerUp) SyncCursor(ui, ev.X, ev.Y);
         TrackTooltip(ui);
         TrackMenuHover(ui);
         if (tree.TakeRenderRequest()) _invalid = true;
@@ -508,6 +518,17 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
     private bool _textInputActive;
     private RectF _textInputArea;
     private float _textInputCaretX;
+
+    private PointerCursor _cursor;
+
+    // Resize arrows over a divider or column edge, an I-beam over a text field.
+    private void SyncCursor(UiContext ui, float x, float y)
+    {
+        PointerCursor cursor = Tree.DragActive ? PointerCursor.Default : Tree.CursorAt(ui.HitTest(x, y));
+        if (cursor == _cursor || ui.TextInput is not { } host) return;
+        _cursor = cursor;
+        host.SetCursor(cursor);
+    }
 
     /// <summary>Text input (and the IME) runs while a field has focus, with the candidate window kept at its caret.</summary>
     private void SyncTextInput(UiContext ui)

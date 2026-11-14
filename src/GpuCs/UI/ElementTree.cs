@@ -136,6 +136,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int GridColumns, GridRows;  // a grid's tracks as described (in _gridTracks: columns, then rows)
         public int GridColumnsN, GridRowsN; // and as placed, with the implicit ones its children needed
         public int CellColumn, CellRow;     // a grid child's cell, 0-based, as placed
+        public ControlPart Part;            // a splitter, tree or table part (its state is in _controls)
+        public float SplitPosition;         // a Split: the position it was described with
     }
 
     private readonly record struct NodeKey(int Parent, long Key);
@@ -176,6 +178,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int _pressed = -1;
     private int _focused = -1;
     private TextLayout?[] _texts = new TextLayout?[256];
+    // Layouts of removed elements, for the next label: a slot that only ever held boxes would otherwise
+    // allocate one the first time it holds text, which a long-running list does for a long time.
+    private TextLayout[] _spareTexts = new TextLayout[16];
+    private int _spareTextCount;
     private TextEditor?[] _editors = new TextEditor?[256];
     private TMsg[] _dismiss = new TMsg[256];
     private TMsg[] _contextMenus = new TMsg[256];
@@ -184,6 +190,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private string?[] _tooltips = new string?[256];
     private SliderState?[] _sliders = new SliderState?[256];
     private SelectState?[] _selects = new SelectState?[256];
+    private object?[] _controls = new object?[256]; // a splitter's, tree's or table's state, on each of its parts
     private string?[] _labels = new string?[256];
     private ImageSource?[] _images = new ImageSource?[256];
     private A11y[] _a11y = new A11y[256]; // relations and description: read only when semantics are built
@@ -277,6 +284,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Reconcile(ui.Items, 0, 0, parentAnimated: false, parentSpring: default, clipAncestor: -1, parentDisabled: false);
         if (_morphFromCount > 0 || _morphToCount > 0) ResolveMorphs();
         DropDisabledInteraction();
+        RestoreListFocus();
         if (themeChanged) RepaintAll();
         _snapPaint = false;
 
@@ -403,6 +411,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _tooltips[n] = desc.Tooltip;
             _sliders[n] = desc.Slider;
             _selects[n] = desc.Select;
+            _controls[n] = desc.Control;
+            node.Part = desc.Part;
+            if (node.SplitPosition != desc.SplitPosition)
+            {
+                node.SplitPosition = desc.SplitPosition;
+                MarkDirty(n);
+            }
             node.SelectPart = desc.SelectPart;
             if (!desc.TabIndicator) node.OptionIndex = desc.OptionIndex; // an underline keeps the tab it was under
             _labels[n] = desc.Label;
@@ -617,6 +632,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Array.Resize(ref _tooltips, n * 2);
                 Array.Resize(ref _sliders, n * 2);
                 Array.Resize(ref _selects, n * 2);
+                Array.Resize(ref _controls, n * 2);
                 Array.Resize(ref _labels, n * 2);
                 Array.Resize(ref _a11y, n * 2);
                 Array.Resize(ref _images, n * 2);
@@ -637,6 +653,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _tooltips[n] = null;
         _sliders[n] = null;
         _selects[n] = null;
+        _controls[n] = null;
         _labels[n] = null;
         _a11y[n] = default;
         _images[n] = null;
@@ -763,7 +780,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.FirstChild = node.NextSibling = -1;
         if (_hovered == n) _hovered = -1;
         if (_pressed == n) _pressed = -1;
-        if (_focused == n) _focused = -1;
+        if (_focused == n)
+            _focused = IsListRow(n) && node.Parent >= 0 && _nodes[node.Parent].Alive ? node.Parent : -1; // the list holds it while the row is away
         for (int i = 0; i < _menuDepth; i++)
         {
             if (_menuReturn[i] == n) _menuReturn[i] = -1;
@@ -779,13 +797,22 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _tooltips[n] = null;
         _sliders[n] = null;
         _selects[n] = null;
+        _controls[n] = null;
         _images[n] = null;
+        if (_texts[n] is { } spare)
+        {
+            if (_spareTextCount == _spareTexts.Length) Array.Resize(ref _spareTexts, _spareTextCount * 2);
+            _spareTexts[_spareTextCount++] = spare;
+            _texts[n] = null;
+        }
         node.Overlay = false;
         if (_freeCount == _free.Length) Array.Resize(ref _free, _free.Length * 2);
         _free[_freeCount++] = n;
         NodeCount--;
         Send(CompositorCommand.Remove(n + 1, _now));
     }
+
+    private TextLayout SpareText() => _spareTextCount > 0 ? _spareTexts[--_spareTextCount] : new TextLayout();
 
     private void MarkDirty(int n)
     {
@@ -853,7 +880,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         node.HasText = true;
         ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
-        TextLayout layout = _texts[n] ??= new TextLayout(); // per node slot, reused when the slot is
+        TextLayout layout = _texts[n] ??= SpareText(); // per node slot, reused when the slot is
         // Once arranged, the wrap width is the arranged content width (kept by Arrange); before
         // that, the best guess is a fixed or maximum width.
         float wrap = !desc.Text.Wrap ? 0 : node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
@@ -876,7 +903,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         ref Node node = ref _nodes[n];
         node.HasText = true;
         ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
-        TextLayout layout = _texts[n] ??= new TextLayout();
+        TextLayout layout = _texts[n] ??= SpareText();
         int runs = 0;
         for (int c = desc.FirstChild; c >= 0; c = items[c].NextSibling)
         {
@@ -1163,6 +1190,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (node.Virtual)
         {
             ArrangeRows(n, inner);
+            return;
+        }
+        if (node.Part == ControlPart.Split && _controls[n] is SplitState split)
+        {
+            ArrangeSplit(n, inner, row, split);
             return;
         }
         if (l.Grid)
@@ -1537,6 +1569,48 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return (pos, size);
     }
 
+    // Splitters ------------------------------------------------------------------------------------
+
+    /// <summary>The first pane at the split's position (kept between the minimums), the divider, then the second pane.</summary>
+    private void ArrangeSplit(int n, RectF inner, bool row, SplitState state)
+    {
+        int first = -1, divider = -1, second = -1;
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            ref Node child = ref _nodes[c];
+            if (child.Overlay) continue;
+            if (child.Layout.Absolute)
+            {
+                Arrange(c, new RectF(inner.X + child.Layout.Offset.X, inner.Y + child.Layout.Offset.Y, child.Measured.X, child.Measured.Y));
+                continue;
+            }
+            if (child.Part == ControlPart.Divider) divider = c;
+            else if (first < 0) first = c;
+            else if (second < 0) second = c;
+            else Arrange(c, new RectF(inner.X, inner.Y, 0, 0)); // a third pane has no room
+        }
+        float avail = row ? inner.Width : inner.Height;
+        float size = divider >= 0 ? Ui<TMsg>.DividerSize : 0;
+        float max = MathF.Max(state.MinFirst, avail - size - state.MinSecond);
+        float pos = MathF.Round(Math.Clamp(state.Position, state.MinFirst, max));
+        if (second < 0 && divider < 0) pos = avail;
+        state.Shown = pos;
+        state.Max = max;
+        float rest = MathF.Max(0, avail - pos - size);
+        if (row)
+        {
+            if (first >= 0) Arrange(first, new RectF(inner.X, inner.Y, pos, inner.Height));
+            if (divider >= 0) Arrange(divider, new RectF(inner.X + pos, inner.Y, size, inner.Height));
+            if (second >= 0) Arrange(second, new RectF(inner.X + pos + size, inner.Y, rest, inner.Height));
+        }
+        else
+        {
+            if (first >= 0) Arrange(first, new RectF(inner.X, inner.Y, inner.Width, pos));
+            if (divider >= 0) Arrange(divider, new RectF(inner.X, inner.Y + pos, inner.Width, size));
+            if (second >= 0) Arrange(second, new RectF(inner.X, inner.Y + pos + size, inner.Width, rest));
+        }
+    }
+
     // Virtualised lists ---------------------------------------------------------------------------
 
     /// <summary>Rows of a virtual list sit at their index's slot; each is one row tall and fills the width.</summary>
@@ -1585,6 +1659,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     VirtualWindow IVirtualWindows.WindowFor(long path, int count, float stride, float viewportGuess)
     {
         if (_virtualByPath.TryGetValue(path, out int n) && _nodes[n].HasRect) return DesiredWindow(n, count, stride);
+        return new VirtualWindow(0, Math.Min(count, (int)MathF.Ceiling(viewportGuess / stride) * 2));
+    }
+
+    VirtualWindow IVirtualWindows.WindowFor(object control, int count, float stride, float viewportGuess)
+    {
+        foreach (KeyValuePair<long, int> entry in _virtualByPath)
+            if (ReferenceEquals(_controls[entry.Value], control) && _nodes[entry.Value].HasRect) return DesiredWindow(entry.Value, count, stride);
         return new VirtualWindow(0, Math.Min(count, (int)MathF.Ceiling(viewportGuess / stride) * 2));
     }
 
@@ -1756,7 +1837,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         ColorF borderColor = p.BorderColor;
         float borderWidth = p.BorderWidth;
-        if (n == _focused)
+        if (n == _focused && !_quietFocus && !IsListContainer(n))
         {
             borderColor = _theme.FocusRing;
             borderWidth = MathF.Max(2, borderWidth);
@@ -1928,6 +2009,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (n != pressed) continue;
             if (!_nodes[pressed].HasClick) return false;
             if (_selects[pressed] != null) return SelectClick(pressed, out message);
+            PrepareHeaderClick(pressed);
             message = _clicks[pressed];
             return true;
         }
@@ -3144,16 +3226,38 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>True while a slider's knob is held.</summary>
     public bool DraggingSlider => _sliding >= 0;
 
+    // The slider, splitter divider or column edge at or above n (they share the held-pointer path).
     private int SliderAbove(int n)
     {
         for (; n >= 0; n = _nodes[n].Parent)
-            if (_sliders[n] != null) return _nodes[n].Disabled ? -1 : n;
+            if (_sliders[n] != null || IsHandle(n)) return _nodes[n].Disabled ? -1 : n;
         return -1;
+    }
+
+    private bool IsHandle(int n) => _nodes[n].Part is ControlPart.Divider or ControlPart.ColumnEdge && _controls[n] != null;
+
+    // A held divider or column edge: its leading edge stays where it was taken, under the pointer.
+    private bool DragHandle(int n, float x, float y, bool press)
+    {
+        RectF rect = Snapshot != null && Snapshot.TryGetBounds(n + 1, out RectF presented) ? presented : _nodes[n].SentRect;
+        if (_controls[n] is SplitState split)
+        {
+            int p = _nodes[n].Parent;
+            bool row = _nodes[p].Layout.Direction == Axis.Row;
+            float at = row ? x : y;
+            float lead = row ? rect.X : rect.Y;
+            if (press) split.Grab = at - lead;
+            RectF box = Snapshot != null && Snapshot.TryGetBounds(p + 1, out RectF pr) ? pr : _nodes[p].SentRect;
+            float start = row ? box.X + _nodes[p].Layout.Padding.Left : box.Y + _nodes[p].Layout.Padding.Top;
+            return split.Set(at - split.Grab - start);
+        }
+        return DragColumnEdge(n, x, rect, press);
     }
 
     // The knob's centre follows the pointer, over the track inset by half a knob at each end.
     private bool SetSliderFrom(int n, float x, float y)
     {
+        if (_sliders[n] == null) return DragHandle(n, x, y, press: false);
         ref Node node = ref _nodes[n];
         RectF rect = Snapshot != null && Snapshot.TryGetBounds(n + 1, out RectF presented) ? presented : node.SentRect;
         if (!float.IsNaN(y) && Snapshot != null && Snapshot.TryMapToLocal(n + 1, x, y, out Vector2 at)) x = at.X;
@@ -3186,7 +3290,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         LastCommands = 0;
         SetFocus(n);
         _sliding = n;
-        changed = SetSliderFrom(n, x, y);
+        changed = _sliders[n] == null ? DragHandle(n, x, y, press: true) : SetSliderFrom(n, x, y);
         message = _clicks[n];
         return true;
     }
@@ -3201,10 +3305,30 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         message = default;
         int n = _sliding;
         if (n < 0) return false;
-        if (!_nodes[n].Alive || _sliders[n] == null) { _sliding = -1; return false; }
+        if (!_nodes[n].Alive || (_sliders[n] == null && !IsHandle(n))) { _sliding = -1; return false; }
         changed = SetSliderFrom(n, x, y);
         message = _clicks[n];
         return true;
+    }
+
+    /// <summary>
+    /// The pointer's shape over <paramref name="hitVisualId"/>: resize arrows over a splitter divider or a column edge
+    /// (and while one is held), an I-beam over a text field.
+    /// </summary>
+    public PointerCursor CursorAt(int hitVisualId)
+    {
+        int n = _sliding >= 0 && IsHandle(_sliding) ? _sliding : NodeOf(hitVisualId);
+        for (; n >= 0; n = _nodes[n].Parent)
+        {
+            ref Node node = ref _nodes[n];
+            if (node.Disabled) return PointerCursor.Default;
+            if (node.Part == ControlPart.Divider)
+                return _nodes[node.Parent].Layout.Direction == Axis.Row ? PointerCursor.ResizeHorizontal : PointerCursor.ResizeVertical;
+            if (node.Part == ControlPart.ColumnEdge) return PointerCursor.ResizeHorizontal;
+            if (_editors[n] != null) return PointerCursor.Text;
+            if (node.HasClick || node.Overlay) return PointerCursor.Default;
+        }
+        return PointerCursor.Default;
     }
 
     /// <summary>Releases a held slider. Returns true if one was held.</summary>
@@ -3219,10 +3343,34 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// Arrow, Page and Home/End keys on a focused slider. Returns true if a slider is focused and the
     /// key is one of those; <paramref name="changed"/> and its message if the value moved.
     /// </summary>
-    public bool SliderKey(int key, out bool changed, out TMsg message)
+    public bool SliderKey(int key, out bool changed, out TMsg message) => SliderKey(key, KeyModifiers.None, out changed, out message);
+
+    /// <summary>
+    /// As <see cref="SliderKey(int, out bool, out TMsg)"/>, and on a focused splitter divider: the arrow keys along
+    /// the split move it 10 px (with Shift, 1 px), Home and End to its minimum and maximum.
+    /// </summary>
+    public bool SliderKey(int key, KeyModifiers modifiers, out bool changed, out TMsg message)
     {
         changed = false;
         message = default;
+        if (_focused >= 0 && _nodes[_focused].Part == ControlPart.Divider && _controls[_focused] is SplitState split)
+        {
+            bool row = _nodes[_nodes[_focused].Parent].Layout.Direction == Axis.Row;
+            float by = (modifiers & KeyModifiers.Shift) != 0 ? 1 : 10, p = split.Shown;
+            switch (key)
+            {
+                case Keys.Right when row: p += by; break;
+                case Keys.Left when row: p -= by; break;
+                case Keys.Down when !row: p += by; break;
+                case Keys.Up when !row: p -= by; break;
+                case Keys.Home: p = split.MinFirst; break;
+                case Keys.End: p = split.Max; break;
+                default: return false;
+            }
+            changed = split.Set(p);
+            message = _clicks[_focused];
+            return true;
+        }
         if (_focused < 0 || _sliders[_focused] is not { } state) return false;
         float v = state.Value, step = state.KeyStep;
         switch (key)
@@ -3245,7 +3393,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Visual id of the keyboard-focused element, or -1.</summary>
     public int FocusedVisualId => _focused < 0 ? -1 : _focused + 1;
 
-    private bool IsFocusable(int n) => _nodes[n].Alive && !_nodes[n].Disabled && (_nodes[n].HasClick || _editors[n] != null || _sliders[n] != null);
+    private bool IsFocusable(int n) => _nodes[n].Alive && !_nodes[n].Disabled
+        && (_nodes[n].HasClick || _editors[n] != null || _sliders[n] != null || _nodes[n].Part == ControlPart.Divider
+            || (IsListContainer(n) && RowNode(n, 0) < 0 && _nodes[n].FirstChild < 0)); // an empty list is a stop of its own
 
     private int NextPreOrder(int n)
     {
@@ -3263,15 +3413,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         LastCommands = 0;
-        int currentGroup = _focused >= 0 ? RovingGroupOf(_focused) : -1;
+        int currentGroup = _focused < 0 ? -1 : IsListContainer(_focused) ? _focused : RovingGroupOf(_focused);
         int first = -1, last = -1, before = -1, after = -1, lastGroup = -1;
         bool seenCurrent = false;
         for (int n = 0; n >= 0; n = NextPreOrder(n))
         {
             if (!IsFocusable(n)) continue;
-            if (_nodes[n].MenuPart == MenuPart.Title)
+            if (_nodes[n].MenuPart == MenuPart.Title || _nodes[n].Part == ControlPart.Header)
             {
-                // Menu titles aren't tab stops: F10 reaches the bar. Tab from one goes on after it.
+                // Menu titles aren't tab stops (F10 reaches the bar), nor column titles. Tab from one goes on after it.
                 if (n == _focused) seenCurrent = true;
                 continue;
             }
@@ -3520,6 +3670,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // Where Tab enters a group: its selected item, else its first.
     private int RovingEntry(int g)
     {
+        if (_nodes[g].Roving == Roving.List)
+        {
+            int current = RowNode(g, CurrentRow(g));
+            if (current >= 0) return current;
+        }
         int end = NextOutside(g), first = -1;
         for (int n = _nodes[g].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
         {
@@ -3572,7 +3727,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             if (_focused < 0 || (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) != 0) return false;
             g = RovingGroupOf(_focused);
-            if (g < 0) return false;
+            if (g < 0 || _nodes[g].Roving == Roving.List) return false;
             from = _focused;
         }
         Roving kind = _nodes[g].Roving;
@@ -3639,6 +3794,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int old = _focused;
         if (old == n) return;
         _focused = n;
+        _quietFocus = false;
         _semanticChanges++;
         _stickyX = float.NaN;
         if (old >= 0 && _nodes[old].Alive)
@@ -3675,6 +3831,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         if (_focused >= 0 && _nodes[_focused].Alive && _nodes[_focused].HasClick && !_nodes[_focused].Disabled)
         {
+            PrepareHeaderClick(_focused);
             message = _clicks[_focused];
             return true;
         }
