@@ -353,7 +353,7 @@ internal sealed class RenderLoop
 
     // Sum of growth counters of everything the frame body can grow (cheap; no allocation).
     private int GrowthCount(WebGpuRenderer renderer) =>
-        _scene.Growths + renderer.QuadBufferGrowths + _compositor.CapacityGrowths + _snapshot.Growths + (_glyphs?.Size ?? 0);
+        _scene.Growths + renderer.QuadBufferGrowths + _compositor.CapacityGrowths + _snapshot.Growths + (_glyphs?.Size ?? 0) + (_glyphs?.Growths ?? 0);
 
     private void NotifyPresentation()
     {

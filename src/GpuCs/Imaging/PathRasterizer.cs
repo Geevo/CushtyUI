@@ -23,6 +23,9 @@ public sealed class PathRasterizer
     /// <summary>The coverage of the last <see cref="Rasterize"/>, <see cref="Width"/> × <see cref="Height"/> bytes.</summary>
     public byte[] Coverage { get; private set; } = new byte[256];
 
+    /// <summary>Times a buffer grew (a bigger or more detailed path than any before).</summary>
+    public int Growths { get; private set; }
+
     public int Width => _w;
     public int Height => _h;
 
@@ -92,12 +95,12 @@ public sealed class PathRasterizer
         _w = w;
         _h = h;
         int stride = w + 2;
-        if (_acc.Length < stride * h + 2) _acc = new float[Math.Max(stride * h + 2, _acc.Length * 2)];
+        if (_acc.Length < stride * h + 2) { _acc = new float[Math.Max(stride * h + 2, _acc.Length * 2)]; Growths++; }
         Array.Clear(_acc, 0, stride * h + 2);
         var shift = new Vector2(left, top);
         for (int i = 0; i < _lineCount; i++) DrawLine(_lines[2 * i] - shift, _lines[2 * i + 1] - shift, stride);
 
-        if (Coverage.Length < w * h) Coverage = new byte[Math.Max(w * h, Coverage.Length * 2)];
+        if (Coverage.Length < w * h) { Coverage = new byte[Math.Max(w * h, Coverage.Length * 2)]; Growths++; }
         bool evenOdd = stroke.IsFill && path.Fill == FillRule.EvenOdd;
         bool any = false;
         for (int y = 0; y < h; y++)
@@ -127,7 +130,7 @@ public sealed class PathRasterizer
     private void Add(ref int n, Vector2 p)
     {
         if (n > 0 && Vector2.DistanceSquared(_poly[n - 1], p) < 1e-10f) return; // no zero-length segments
-        if (n == _poly.Length) Array.Resize(ref _poly, n * 2);
+        if (n == _poly.Length) { Array.Resize(ref _poly, n * 2); Growths++; }
         _poly[n++] = p;
         if (n == 1) _closeStart = p;
     }
@@ -148,7 +151,7 @@ public sealed class PathRasterizer
     private void Line(Vector2 a, Vector2 b)
     {
         if (a.Y == b.Y) return; // horizontal lines add no area
-        if (2 * _lineCount + 2 > _lines.Length) Array.Resize(ref _lines, _lines.Length * 2);
+        if (2 * _lineCount + 2 > _lines.Length) { Array.Resize(ref _lines, _lines.Length * 2); Growths++; }
         _lines[2 * _lineCount] = a;
         _lines[2 * _lineCount + 1] = b;
         _lineCount++;

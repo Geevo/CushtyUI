@@ -207,7 +207,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                     break;
                 }
                 if (tree.EditorPointerMove(ev.X, ev.Y, ui.Snapshot, ui.Now)) break; // so does a selection drag
-                if (tree.SliderPointerMove(ev.X, out bool slid, out TMsg slideMessage)) // and a held slider, paced like the thumb
+                if (tree.SliderPointerMove(ev.X, ev.Y, out bool slid, out TMsg slideMessage)) // and a held slider, paced like the thumb
                 {
                     if (slid)
                     {
@@ -244,7 +244,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 if (tree.ScrollbarPointerDown(hit, ev.X, ev.Y, ui.Snapshot, ui.Now)) break;
                 tree.PointerMove(hit, ui.Now);
                 if (tree.EditorPointerDown(hit, ev.X, ev.Y, ev.Clicks, ev.Modifiers, ui.Snapshot, ui.Now)) break;
-                if (tree.SliderPointerDown(hit, ev.X, ui.Now, out bool changed, out TMsg changedMessage))
+                if (tree.SliderPointerDown(hit, ev.X, ev.Y, ui.Now, out bool changed, out TMsg changedMessage))
                 {
                     if (changed) Dispatch(ui, changedMessage);
                     break;

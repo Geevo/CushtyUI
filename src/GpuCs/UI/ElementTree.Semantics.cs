@@ -205,6 +205,12 @@ public sealed partial class ElementTree<TMsg>
             opacity = entry.Opacity;
             RectF visible = entry.Bounds.Intersect(entry.Clip);
             bounds = visible.Width > 0 && visible.Height > 0 ? visible : entry.Bounds;
+            // Drawn through a transform: where it is on screen (the bounding box of what is drawn).
+            if (entry.Transform != 0 && Snapshot.TryGetScreenBounds(n + 1, out RectF screen))
+            {
+                visible = screen;
+                if (screen.Width > 0 && screen.Height > 0) bounds = screen;
+            }
             if (opacity > 0.01f && visible.Width > 0 && visible.Height > 0) state |= SemanticState.Visible;
         }
         int? key = (ulong)node.Key >> 62 == 1 ? (int)(uint)node.Key : null;

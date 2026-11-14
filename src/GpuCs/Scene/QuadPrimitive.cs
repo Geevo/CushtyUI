@@ -5,7 +5,7 @@ namespace GpuCs.Scene;
 
 /// <summary>
 /// A rounded, optionally bordered rectangle. This exact layout is uploaded to the GPU as an
-/// instance, so it is kept blittable and 16-byte aligned (96 bytes).
+/// instance, so it is kept blittable and 16-byte aligned (112 bytes).
 /// Coordinates are logical pixels; the renderer applies the DPI scale.
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 16)]
@@ -25,8 +25,14 @@ public struct QuadPrimitive
     /// rasterized at a nearby size and is resampled to the quad's bounds (text whose size is animating).
     /// </summary>
     public float GlyphScale;
+    /// <summary>
+    /// Index into <see cref="Scene.Transforms"/> (0 = none). With a transform, <see cref="Bounds"/> and <see cref="Clip"/> are in
+    /// the transform's own (untransformed) space, and the transform's screen clip applies as well.
+    /// </summary>
+    public float Transform;
+    private float _reserved0, _reserved1, _reserved2;
 
-    public const int SizeInBytes = 96;
+    public const int SizeInBytes = 112;
     public const float KindRect = 0;
     public const float KindGlyph = 1;
     public const float KindColorGlyph = 2;

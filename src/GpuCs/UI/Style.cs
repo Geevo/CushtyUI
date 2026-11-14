@@ -70,6 +70,27 @@ public record struct LayoutStyle
     public ScrollMode Scroll;
     /// <summary>Overlay scrollbar thickness on overflowing scroll axes (0 = none). Drawn and moved by the compositor.</summary>
     public float Scrollbar;
+    /// <summary>A grid: children are placed in cells of its column and row tracks instead of in a line.</summary>
+    public bool Grid;
+    /// <summary>A grid's gap between rows (<see cref="Gap"/> is between columns).</summary>
+    public float RowGap;
+    /// <summary>In a grid: the cell's column and row, 1-based (0 = placed in the next free cell).</summary>
+    public short Column, Row;
+    /// <summary>In a grid: columns and rows the cell spans (0 = 1).</summary>
+    public short ColumnSpan, RowSpan;
+}
+
+public enum TrackKind : byte { Px, Auto, Fr }
+
+/// <summary>
+/// A grid column or row: a fixed size in logical px, <see cref="Auto"/> (fits the largest child in it, spanning
+/// children included) or a fraction (<see cref="Fr"/>) of the space left after the others.
+/// </summary>
+public readonly record struct Track(TrackKind Kind, float Value)
+{
+    public static Track Px(float px) => new(TrackKind.Px, MathF.Max(0, px));
+    public static Track Auto => new(TrackKind.Auto, 0);
+    public static Track Fr(float fraction = 1) => new(TrackKind.Fr, MathF.Max(0, fraction));
 }
 
 /// <summary>
@@ -83,6 +104,18 @@ public readonly record struct BoxShadow(float OffsetX, float OffsetY, float Blur
 }
 
 public enum GradientKind : byte { None, Linear, Radial }
+
+/// <summary>
+/// A 2D transform drawn on an element and its subtree, without affecting layout (CSS transform): scaled and rotated
+/// about the origin (fractions of the element's size, 0.5 = centre), then translated, all in logical px and degrees
+/// (clockwise). Nested transforms compose.
+/// </summary>
+public readonly record struct Transform2D(float TranslateX, float TranslateY, float ScaleX, float ScaleY, float Rotate, float OriginX = 0.5f, float OriginY = 0.5f)
+{
+    public static Transform2D Identity => new(0, 0, 1, 1, 0);
+
+    public bool IsIdentity => TranslateX == 0 && TranslateY == 0 && ScaleX == 1 && ScaleY == 1 && Rotate == 0;
+}
 
 /// <summary>Paint-only properties. A change here never causes layout.</summary>
 public record struct PaintStyle
@@ -104,4 +137,6 @@ public record struct PaintStyle
     public ColorF GradientTo;
     /// <summary>Linear gradients: degrees, 0 = towards the top, clockwise (CSS); 180 runs top to bottom.</summary>
     public float GradientAngle;
+    /// <summary>Drawn transform (see <see cref="Transform2D"/>); identity by default.</summary>
+    public Transform2D Transform;
 }

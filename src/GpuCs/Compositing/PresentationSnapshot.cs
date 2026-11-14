@@ -15,7 +15,14 @@ namespace GpuCs.Compositing;
 /// </summary>
 public sealed class PresentationSnapshot
 {
-    public readonly record struct Entry(int Id, RectF Bounds, float Opacity, RectF Clip);
+    /// <summary>
+    /// A presented visual. <see cref="Bounds"/> is where layout and scrolling put it; with a <see cref="Transform"/> (index into the
+    /// snapshot's transforms, 0 = none) it is drawn through that transform, and <see cref="Clip"/> is in the same untransformed space.
+    /// </summary>
+    public readonly record struct Entry(int Id, RectF Bounds, float Opacity, RectF Clip, int Transform = 0);
+
+    /// <summary>A presented transform: window to the visuals' own space and back, and the window clip outside it.</summary>
+    public readonly record struct TransformEntry(System.Numerics.Matrix3x2 ToLocal, System.Numerics.Matrix3x2 ToScreen, RectF ScreenClip);
 
     /// <summary>Presented scroll offset of a scroll container (logical px).</summary>
     public readonly record struct ScrollEntry(int Id, System.Numerics.Vector2 Offset);
@@ -26,6 +33,9 @@ public sealed class PresentationSnapshot
     private ScrollEntry[] _scrollFront = new ScrollEntry[8];
     private ScrollEntry[] _scrollBack = new ScrollEntry[8];
     private int _scrollFrontCount, _scrollBackCount;
+    private TransformEntry[] _xfFront = new TransformEntry[8];
+    private TransformEntry[] _xfBack = new TransformEntry[8];
+    private int _xfBackCount;
     private int _seq;
 
     private long _frame;
@@ -73,6 +83,7 @@ public sealed class PresentationSnapshot
             Growths++;
         }
         _scrollBackCount = 0;
+        _xfBackCount = 1;
         return _back.AsSpan(0, count);
     }
 
@@ -86,6 +97,18 @@ public sealed class PresentationSnapshot
         _scrollBack[_scrollBackCount++] = new ScrollEntry(id, offset);
     }
 
+    /// <summary>Adds a transform for this write; returns its index (from 1).</summary>
+    internal int AddTransform(in TransformEntry transform)
+    {
+        if (_xfBackCount == _xfBack.Length)
+        {
+            Array.Resize(ref _xfBack, _xfBack.Length * 2);
+            Growths++;
+        }
+        _xfBack[_xfBackCount] = transform;
+        return _xfBackCount++;
+    }
+
     internal void EndWrite(int count)
     {
         Interlocked.Increment(ref _seq); // odd: readers retry (full fence)
@@ -93,6 +116,7 @@ public sealed class PresentationSnapshot
         _frontCount = count;
         (_scrollFront, _scrollBack) = (_scrollBack, _scrollFront);
         _scrollFrontCount = _scrollBackCount;
+        (_xfFront, _xfBack) = (_xfBack, _xfFront);
         Interlocked.Increment(ref _seq); // even again; the fence also keeps the next frame's writes after it
         Volatile.Write(ref _frame, _frame + 1);
         if (!PaceAtFrameStart) Interlocked.Increment(ref _paceTick);
@@ -119,6 +143,85 @@ public sealed class PresentationSnapshot
             if (EndRead(seq)) return found;
             spin.SpinOnce(sleep1Threshold: -1);
         }
+    }
+
+    /// <summary>
+    /// Maps a window point into the space visual <paramref name="id"/>'s <see cref="Entry.Bounds"/> are in (through its transforms,
+    /// if any): what pointer handling compares with those bounds. False (and the point unchanged) if it wasn't presented.
+    /// </summary>
+    public bool TryMapToLocal(int id, float x, float y, out System.Numerics.Vector2 local)
+    {
+        bool found = TryGetToLocal(id, out System.Numerics.Matrix3x2 m);
+        local = System.Numerics.Vector2.Transform(new System.Numerics.Vector2(x, y), m);
+        return found;
+    }
+
+    /// <summary>The window-to-local mapping of <see cref="TryMapToLocal"/> as a matrix (identity without a transform).</summary>
+    public bool TryGetToLocal(int id, out System.Numerics.Matrix3x2 toLocal)
+    {
+        var spin = new SpinWait();
+        while (true)
+        {
+            int seq = BeginRead();
+            Entry[] front = _front;
+            TransformEntry[] xf = _xfFront;
+            int count = Math.Min(_frontCount, front.Length);
+            bool found = false;
+            toLocal = System.Numerics.Matrix3x2.Identity;
+            for (int i = 0; i < count; i++)
+            {
+                if (front[i].Id != id) continue;
+                int t = front[i].Transform;
+                if (t > 0 && t < xf.Length) toLocal = xf[t].ToLocal;
+                found = true;
+                break;
+            }
+            if (EndRead(seq)) return found;
+            spin.SpinOnce(sleep1Threshold: -1);
+        }
+    }
+
+    /// <summary>
+    /// Window-space bounding box of visual <paramref name="id"/> as drawn (its bounds through its transforms), clipped. False if it
+    /// wasn't presented.
+    /// </summary>
+    public bool TryGetScreenBounds(int id, out RectF bounds)
+    {
+        var spin = new SpinWait();
+        while (true)
+        {
+            int seq = BeginRead();
+            Entry[] front = _front;
+            TransformEntry[] xf = _xfFront;
+            int count = Math.Min(_frontCount, front.Length);
+            bool found = false;
+            bounds = default;
+            for (int i = 0; i < count; i++)
+            {
+                ref readonly Entry e = ref front[i];
+                if (e.Id != id) continue;
+                RectF visible = e.Bounds.Intersect(e.Clip);
+                if (e.Transform > 0 && e.Transform < xf.Length)
+                    visible = TransformBounds(xf[e.Transform].ToScreen, visible).Intersect(xf[e.Transform].ScreenClip);
+                bounds = visible;
+                found = true;
+                break;
+            }
+            if (EndRead(seq)) return found;
+            spin.SpinOnce(sleep1Threshold: -1);
+        }
+    }
+
+    internal static RectF TransformBounds(in System.Numerics.Matrix3x2 m, RectF r)
+    {
+        if (r.Width <= 0 || r.Height <= 0) return default;
+        var a = System.Numerics.Vector2.Transform(new(r.X, r.Y), m);
+        var b = System.Numerics.Vector2.Transform(new(r.Right, r.Y), m);
+        var c = System.Numerics.Vector2.Transform(new(r.X, r.Bottom), m);
+        var d = System.Numerics.Vector2.Transform(new(r.Right, r.Bottom), m);
+        var min = System.Numerics.Vector2.Min(System.Numerics.Vector2.Min(a, b), System.Numerics.Vector2.Min(c, d));
+        var max = System.Numerics.Vector2.Max(System.Numerics.Vector2.Max(a, b), System.Numerics.Vector2.Max(c, d));
+        return new RectF(min.X, min.Y, max.X - min.X, max.Y - min.Y);
     }
 
     /// <summary>Presented bounds of visual <paramref name="id"/> (linear scan: for pointer presses, not per frame).</summary>
@@ -166,11 +269,24 @@ public sealed class PresentationSnapshot
         {
             int seq = BeginRead();
             Entry[] front = _front;
+            TransformEntry[] xf = _xfFront;
             int hit = -1;
             for (int i = Math.Min(_frontCount, front.Length) - 1; i >= 0; i--)
             {
                 ref readonly Entry e = ref front[i];
-                if (e.Opacity > 0.01f && e.Bounds.Contains(x, y) && e.Clip.Contains(x, y) && (skip.IsEmpty || skip.IndexOf(e.Id) < 0)) { hit = e.Id; break; }
+                if (e.Opacity <= 0.01f || (!skip.IsEmpty && skip.IndexOf(e.Id) >= 0)) continue;
+                float lx = x, ly = y;
+                if (e.Transform > 0)
+                {
+                    // Drawn through a transform: the point is mapped back into the visual's own space.
+                    if (e.Transform >= xf.Length) continue; // torn read; EndRead retries
+                    ref readonly TransformEntry t = ref xf[e.Transform];
+                    if (!t.ScreenClip.Contains(x, y)) continue;
+                    var p = System.Numerics.Vector2.Transform(new System.Numerics.Vector2(x, y), t.ToLocal);
+                    lx = p.X;
+                    ly = p.Y;
+                }
+                if (e.Bounds.Contains(lx, ly) && e.Clip.Contains(lx, ly)) { hit = e.Id; break; }
             }
             if (EndRead(seq)) return hit;
             spin.SpinOnce(sleep1Threshold: -1);

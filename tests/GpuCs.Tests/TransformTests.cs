@@ -1,0 +1,372 @@
+using System.Numerics;
+using GpuCs.Compositing;
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Graphics;
+using GpuCs.Motion;
+using GpuCs.Platform;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+/// <summary>Translate, scale and rotate on elements: drawing, equivalences with untransformed layouts, hit testing, motion and allocations.</summary>
+public class TransformTests
+{
+    private static readonly ColorF Card = new(0.96f, 0.97f, 0.99f);
+    private static readonly ColorF Ink = new(0.08f, 0.1f, 0.16f);
+    private static readonly ColorF Edge = new(0.3f, 0.55f, 1f);
+    private static readonly ColorF ShadowInk = new(0.05f, 0.08f, 0.15f, 0.35f);
+
+    private static HeadlessHost Host(Action<Ui<Msg>> render, FontLibrary? fonts, int w = 400, int h = 300, float scale = 1, bool gpu = true) =>
+        new(new SceneApp(render), new HeadlessOptions { Width = w, Height = h, Scale = scale, Fonts = fonts, Render = gpu });
+
+    /// <summary>Translated, scaled, rotated and nested cards with borders, text, an icon and shadows, and a rotated card in a clipped scroller.</summary>
+    private static void Scene(Ui<Msg> ui)
+    {
+        ui.Root.Fill(new ColorF(0.88f, 0.9f, 0.94f));
+        // Translated (fractional) card.
+        using (ui.Column().Absolute(16, 16).Size(110, 60).Fill(Card).Radius(8).Border(1, Edge).Padding(8).Translate(4.5f, 3.25f).Begin())
+            ui.Text("Translated").FontSize(13).TextColor(Ink);
+        // Scaled card: its text is drawn at twice the size, sharp.
+        using (ui.Column().Absolute(170, 20).Size(70, 34).Fill(Card).Radius(6).Padding(6).Scale(1.6f).Shadow(0, 2, 6, ShadowInk).Begin())
+            ui.Text("Scale 1.6").FontSize(11).TextColor(Ink);
+        // Rotated 15° with a border, text, an icon and a shadow.
+        using (ui.Row().Absolute(24, 110).Size(150, 56).Fill(Card).Radius(10).Border(2, Edge).Padding(10).Gap(8).AlignItems(Align.Center)
+                   .Rotate(15).Shadow(0, 4, 12, ShadowInk).Begin())
+        {
+            ui.Icon(Icons.Heart).Size(24, 24).TextColor(new ColorF(0.95f, 0.3f, 0.4f));
+            ui.Text("Rotated 15°").FontSize(14).TextColor(Ink);
+        }
+        // A quarter turn about the top-left corner.
+        using (ui.Column().Absolute(300, 100).Size(90, 36).Fill(Edge).Radius(4).Padding(8).Rotate(90).TransformOrigin(0, 0).Translate(30, 0).Begin())
+            ui.Text("Quarter").FontSize(12).TextColor(ColorF.White);
+        // Nested: a rotated card holding a scaled, counter-rotated badge.
+        using (ui.Column().Absolute(200, 140).Size(110, 70).Fill(new ColorF(0.2f, 0.75f, 0.5f)).Radius(12).Padding(10).Rotate(-20).Begin())
+            using (ui.Column().Size(50, 24).Fill(Card).Radius(12).Padding(4).Scale(1.3f).Rotate(20).Begin())
+                ui.Text("Nest").FontSize(11).TextColor(Ink);
+        // Turned the other way: a gradient card holding an image and a paragraph with a link.
+        using (ui.Row().Absolute(206, 226).Size(180, 62).LinearGradient(new ColorF(1f, 0.85f, 0.6f), new ColorF(0.95f, 0.55f, 0.65f), 90)
+                   .Radius(10).Padding(8).Gap(8).AlignItems(Align.Center).Rotate(-8).Begin())
+        {
+            ui.Image(TestImages.Photo).Size(56, 40).Radius(6).Label("Photo");
+            using (ui.Paragraph().Width(96).Wrap().Begin())
+            {
+                ui.Span("Read ").FontSize(12).TextColor(Ink);
+                ui.Span("the notes").FontSize(12).Underline().TextColor(new ColorF(0.1f, 0.25f, 0.75f)).OnClick(Msg.Toggle);
+            }
+        }
+        // A clipped scroll container whose rows are rotated: the clip cuts them.
+        using (ui.Column().Absolute(16, 200).Size(160, 84).Fill(Scenes.Panel).Radius(8).Padding(8).Gap(6).Scroll().Begin())
+            for (int i = 0; i < 5; i++)
+                ui.Box().Height(22).Fill(new ColorF(0.25f + i * 0.12f, 0.35f, 0.6f)).Radius(4).Rotate(i % 2 == 0 ? 6 : -6);
+    }
+
+    // Lavapipe differs from NVIDIA by 3 levels in one channel on a pixel or two where the rotated card's border and shadow fringes overlap.
+    private const int Tolerance = 3;
+
+    [Test]
+    public async Task TransformsMatchTheirGolden()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = Host(Scene, fonts);
+        host.Settle();
+        ImageDiff diff = Headless.CheckGolden(host, "transforms", Tolerance);
+        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+    }
+
+    [Test]
+    public async Task TransformsMatchTheirGoldenAtTwiceTheScale()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = Host(Scene, fonts, scale: 2);
+        host.Settle();
+        ImageDiff diff = Headless.CheckGolden(host, "transforms@2x", Tolerance);
+        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+    }
+
+    /// <summary>Counts pixels whose channels differ by more than <paramref name="slack"/> levels; saves both images if any do.</summary>
+    private static int Differing(string name, RgbaImage a, RgbaImage b, int slack)
+    {
+        int differing = 0;
+        for (int y = 0; y < a.Height; y++)
+            for (int x = 0; x < a.Width; x++)
+            {
+                Span<byte> p = a.Pixel(x, y), q = b.Pixel(x, y);
+                for (int c = 0; c < 4; c++)
+                    if (Math.Abs(p[c] - q[c]) > slack) { differing++; break; }
+            }
+        if (differing > 0) Headless.SaveFailure(name, a, b);
+        return differing;
+    }
+
+    private static void Card10(Ui<Msg> ui, float x, float y)
+    {
+        using (ui.Row().Absolute(x, y).Size(150, 50).Fill(Card).Radius(8).Border(2, Edge).Padding(8).Gap(6).AlignItems(Align.Center)
+                   .Shadow(0, 3, 10, ShadowInk).Begin())
+        {
+            ui.Icon(Icons.Heart).Size(20, 20).TextColor(new ColorF(0.95f, 0.3f, 0.4f));
+            ui.Text("Card 0123 Ωμέγα").FontSize(13).TextColor(Ink);
+        }
+    }
+
+    [Test]
+    [Arguments(1, 0)]
+    [Arguments(7, 3)]
+    [Arguments(-5, 11)]
+    public async Task AnIntegerTranslateDrawsTheSameAsMovingTheBox(int dx, int dy)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var moved = Host(ui => Card10(ui, 60 + dx, 80 + dy), fonts);
+        using var translated = Host(ui =>
+        {
+            using (ui.Box().Absolute(60, 80).Size(150, 50).Translate(dx, dy).Begin()) Card10Inner(ui);
+        }, fonts);
+        moved.Settle();
+        translated.Settle();
+        await Assert.That(Differing($"xlate{dx}_{dy}", moved.Capture(), translated.Capture(), 1)).IsEqualTo(0);
+    }
+
+    // The card's content laid out at the origin of a translated wrapper.
+    private static void Card10Inner(Ui<Msg> ui) => Card10(ui, 0, 0);
+
+    [Test]
+    [Arguments(1f)]
+    [Arguments(2f)]
+    public async Task AQuarterTurnDrawsTheBoxWithItsSidesSwapped(float scale)
+    {
+        // An 80×40 box turned 90° about its centre (140, 120) covers 120..160 × 80..160: a 40×80 box there.
+        static void Box(Ui<Msg> ui, float x, float y, float w, float h, float rotate) =>
+            ui.Box().Absolute(x, y).Size(w, h).Fill(Edge).Radius(10).Border(3, Ink).Shadow(0, 0, 8, ShadowInk).Rotate(rotate);
+        using var turned = Host(ui => Box(ui, 100, 100, 80, 40, 90), null, 300, 240, scale);
+        using var plain = Host(ui => Box(ui, 120, 80, 40, 80, 0), null, 300, 240, scale);
+        turned.Settle();
+        plain.Settle();
+        await Assert.That(Differing($"quarter{scale}", plain.Capture(), turned.Capture(), 1)).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ScaleTwoDrawsTheBoxLaidOutTwiceTheSize()
+    {
+        // 60×40 at (100, 60), centre (130, 80); doubled: 120×80 at (70, 40) with radius, border and blur doubled.
+        using var scaled = Host(ui => ui.Box().Absolute(100, 60).Size(60, 40).Fill(Edge).Radius(8).Border(2, Ink).Shadow(0, 0, 6, ShadowInk).Scale(2),
+            null, 300, 200);
+        using var big = Host(ui => ui.Box().Absolute(70, 40).Size(120, 80).Fill(Edge).Radius(16).Border(4, Ink).Shadow(0, 0, 12, ShadowInk),
+            null, 300, 200);
+        scaled.Settle();
+        big.Settle();
+        await Assert.That(Differing("scale2", big.Capture(), scaled.Capture(), 1)).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task HitTestsMatchTheInverseTransform()
+    {
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Absolute(100, 80).Size(140, 70).Fill(Card).Padding(10).Rotate(30).TransformOrigin(0.25f, 0.75f).Begin())
+                ui.Box().Key(2).Size(50, 24).Fill(Edge).Translate(10, 5).Scale(1.5f);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 360, Height = 300, Render = false });
+        host.Settle();
+        int outer = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 1), inner = app.Tree.FindChild(outer, 2);
+        host.Compositor.TryGetBounds(outer, host.Now, out RectF o);
+        host.Compositor.TryGetBounds(inner, host.Now, out RectF i);
+
+        // The analytic window-to-local maps: rotate 30° clockwise about the origin point, then (for the inner) scale 1.5 about its centre after a translate.
+        Vector2 pivot = new(o.X + o.Width * 0.25f, o.Y + o.Height * 0.75f);
+        Matrix3x2 outerM = Matrix3x2.CreateRotation(MathF.PI / 6, pivot);
+        Vector2 ic = new(i.X + i.Width / 2, i.Y + i.Height / 2);
+        Matrix3x2 innerM = Matrix3x2.CreateScale(1.5f, ic) * Matrix3x2.CreateTranslation(10, 5) * outerM;
+        Matrix3x2.Invert(outerM, out Matrix3x2 outerInv);
+        Matrix3x2.Invert(innerM, out Matrix3x2 innerInv);
+
+        int checkedPoints = 0, wrong = 0, onInner = 0, onOuter = 0;
+        for (float y = 0.5f; y < 300; y += 3)
+            for (float x = 0.5f; x < 360; x += 3)
+            {
+                Vector2 lo = Vector2.Transform(new Vector2(x, y), outerInv), li = Vector2.Transform(new Vector2(x, y), innerInv);
+                // Skip points within a hair of an edge, where float rounding can go either way.
+                if (NearEdge(o, lo) || NearEdge(i, li)) continue;
+                int expected = Inside(i, li) ? inner : Inside(o, lo) ? outer : ElementTree<Msg>.RootVisualId;
+                int got = host.Snapshot.HitTest(x, y);
+                checkedPoints++;
+                if (expected == inner) onInner++;
+                else if (expected == outer) onOuter++;
+                if (got != expected) wrong++;
+            }
+        await Assert.That(onInner).IsGreaterThan(150);
+        await Assert.That(onOuter).IsGreaterThan(600);
+        await Assert.That(wrong).IsEqualTo(0);
+
+        static bool Inside(RectF r, Vector2 p) => p.X >= r.X && p.X < r.X + r.Width && p.Y >= r.Y && p.Y < r.Y + r.Height;
+        static bool NearEdge(RectF r, Vector2 p) =>
+            MathF.Abs(p.X - r.X) < 0.01f || MathF.Abs(p.X - r.X - r.Width) < 0.01f || MathF.Abs(p.Y - r.Y) < 0.01f || MathF.Abs(p.Y - r.Y - r.Height) < 0.01f;
+    }
+
+    [Test]
+    public async Task AnimatedTransformsSettleToAFreshRenderThenDrawNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        bool turned = false;
+        void Render(Ui<Msg> ui, bool t)
+        {
+            ui.Root.Fill(new ColorF(0.88f, 0.9f, 0.94f));
+            using (ui.Row().Absolute(80, 90).Size(160, 54).Fill(Card).Radius(10).Border(2, Edge).Padding(10).Gap(8).AlignItems(Align.Center)
+                       .Shadow(0, 4, 12, ShadowInk).Rotate(t ? 37 : 0).Scale(t ? 1.25f : 1).Translate(t ? 12 : 0, t ? -6 : 0)
+                       .Animate(SpringSpec.Snappy).Begin())
+            {
+                ui.Icon(Icons.Heart).Size(22, 22).TextColor(new ColorF(0.95f, 0.3f, 0.4f));
+                ui.Text("Spinning card").FontSize(14).TextColor(Ink);
+            }
+            using (ui.Column().Absolute(60, 200).Size(90, 30).Fill(Edge).Radius(6).Padding(6).Scale(t ? 1.5f : 1).TransformOrigin(0, 0)
+                       .Animate(SpringSpec.Snappy).Begin())
+                ui.Text("Grow").FontSize(12).TextColor(ColorF.White);
+        }
+        var app = new SceneApp(ui => Render(ui, turned));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        turned = true;
+        app.Rerender();
+        int before = host.FramesRendered;
+        host.Advance(0.1);
+        await Assert.That(host.FramesRendered - before).IsGreaterThan(3); // it moves
+        host.Settle();
+        int settled = host.FramesRendered;
+        host.Advance(1);
+        await Assert.That(host.FramesRendered).IsEqualTo(settled); // and then draws nothing
+
+        using var fresh = Host(ui => Render(ui, true), fonts);
+        fresh.Settle();
+        await Assert.That(Differing("settled", fresh.Capture(), host.Capture(), 1)).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ACardMovingUnderAStillPointerBecomesHovered()
+    {
+        bool moved = false, turned = false;
+        var app = new SceneApp(ui =>
+        {
+            ui.Box().Key(1).Absolute(20, 20).Size(80, 50).Fill(Card).HoverFill(Edge).Translate(moved ? 160 : 0, 0).Animate(SpringSpec.Snappy);
+            ui.Box().Key(2).Absolute(20, 120).Size(80, 50).Fill(Card).HoverFill(Edge).Rotate(turned ? 90 : 0);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Render = false });
+        host.Settle();
+        int slider = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 1), turner = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 2);
+        host.PointerMove(220, 45);
+        host.Pump();
+        await Assert.That(app.Tree.HoveredVisualId).IsNotEqualTo(slider);
+        moved = true;
+        app.Rerender();
+        host.Settle();
+        await Assert.That(app.Tree.HoveredVisualId).IsEqualTo(slider); // it slid under the pointer (animated)
+
+        // The other card turns a quarter about its centre (60, 145), snapped: (60, 110) is above it before and inside after.
+        host.PointerMove(60, 110);
+        host.Pump();
+        await Assert.That(app.Tree.HoveredVisualId).IsNotEqualTo(turner);
+        turned = true;
+        app.Rerender();
+        host.Settle();
+        await Assert.That(app.Tree.HoveredVisualId).IsEqualTo(turner);
+    }
+
+    [Test]
+    public async Task ARotatedSliderFollowsThePointerAlongItsTrack()
+    {
+        var state = new SliderState(0, 100, 0);
+        var app = new SceneApp(ui =>
+        {
+            // A 200 px slider turned to run bottom-to-top: its track is vertical on screen, around x = 150.
+            using (ui.Box().Absolute(50, 140).Size(200, 24).Rotate(-90).Begin())
+                ui.Slider(state, Msg.Toggle).Width(200);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 300, Render = false });
+        host.Settle();
+        // The box's centre (150, 152) stays put; its left end (value 0) is now at the bottom, y ≈ 252, its right end at y ≈ 52.
+        host.PointerDown(150, 152);
+        host.Pump();
+        await Assert.That(state.Value).IsBetween(45f, 55f);
+        host.Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = 150, Y = 92 });
+        host.Pump();
+        await Assert.That(state.Value).IsBetween(75f, 85f);
+        host.Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = 170, Y = 400 });
+        host.Pump();
+        await Assert.That(state.Value).IsEqualTo(0f);
+        host.PointerUp(150, 400);
+    }
+
+    private static long Measure(HeadlessHost host, Action act)
+    {
+        using var _ = NoGc.Region();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        act();
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    [Test, NotInParallel] // allocation counters, in a no-GC region
+    public async Task OneHundredAnimatingCardsAllocateNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        int phase = 0;
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Padding(4);
+            using (ui.Row().Wrap().Gap(4).Begin())
+                for (int i = 0; i < 100; i++)
+                    using (ui.Column().Key(i).Size(56, 40).Fill(Card).Radius(6).Border(1, Edge).Padding(4).Shadow(0, 2, 4, ShadowInk)
+                               .Rotate(((phase + i) % 3 - 1) * 12).Scale((phase + i) % 2 == 0 ? 1 : 0.85f).Animate(SpringSpec.Snappy).Begin())
+                        ui.Text("Card").FontSize(11).TextColor(Ink);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 640, Height = 360, Fonts = fonts });
+        host.Settle();
+        long worst = 0;
+        int frames = host.FramesRendered;
+        for (int round = 0; round < 8; round++)
+        {
+            long bytes = Measure(host, () =>
+            {
+                phase++;
+                app.Rerender();
+                for (int f = 0; f < 20; f++)
+                {
+                    host.Clock.Set(host.Now + 1.0 / 60);
+                    host.Pump();
+                }
+            });
+            if (round >= 3) worst = Math.Max(worst, bytes);
+        }
+        await Assert.That(host.FramesRendered - frames).IsGreaterThan(120);
+        await Allocations.AssertNone(worst);
+    }
+
+    [Test, NotInParallel] // allocation counters, in a no-GC region
+    public async Task ScrollingATransformedListAllocatesNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Grow().Padding(20).Begin())
+                using (var rows = ui.Column().Key(2).Grow().Rotate(4).Scale(0.9f).Virtualize(400, 40).Begin())
+                    for (int i = rows.First; i < rows.End; i++)
+                        using (ui.Row().Key(i).Height(40).Padding(6).Gap(6).AlignItems(Align.Center).Translate(i % 3 * 4, 0).Begin())
+                        {
+                            ui.Icon(Icons.Heart).Size(18, 18).TextColor(Edge);
+                            ui.Text($"Row {i}").FontSize(13);
+                        }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 300, Fonts = fonts });
+        host.Settle();
+        long worst = 0;
+        for (int i = 0; i < 480; i++)
+        {
+            long bytes = Measure(host, () =>
+            {
+                host.Wheel(150, 150, 0, (i / 120) % 2 == 0 ? 40 : -40);
+                host.Clock.Set(host.Now + 1.0 / 60);
+                host.Pump();
+            });
+            if (i >= 240) worst = Math.Max(worst, bytes);
+        }
+        await Allocations.AssertNone(worst);
+    }
+}

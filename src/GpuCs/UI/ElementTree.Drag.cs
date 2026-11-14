@@ -85,7 +85,9 @@ public sealed partial class ElementTree<TMsg>
         d.Active = true;
         d.Payload = _nodes[c].Payload;
         d.Point = new Vector2(x, y);
-        d.Grab = new Vector2(_dragStart.X - r.X, _dragStart.Y - r.Y);
+        Vector2 start = _dragStart;
+        if (Snapshot != null && Snapshot.TryMapToLocal(c + 1, start.X, start.Y, out Vector2 local)) start = local;
+        d.Grab = new Vector2(start.X - r.X, start.Y - r.Y);
         d.SourceSize = new Vector2(r.Width, r.Height);
         _dragging = true;
         _external = false;
@@ -168,7 +170,9 @@ public sealed partial class ElementTree<TMsg>
         {
             RectF r = _nodes[target].Rect;
             if (Snapshot != null && Snapshot.TryGetBounds(target + 1, out RectF presented)) r = presented;
-            d.TargetPoint = new Vector2(d.Point.X - r.X, d.Point.Y - r.Y);
+            Vector2 point = d.Point;
+            if (Snapshot != null && Snapshot.TryMapToLocal(target + 1, point.X, point.Y, out Vector2 local)) point = local;
+            d.TargetPoint = new Vector2(point.X - r.X, point.Y - r.Y);
             d.TargetSize = new Vector2(r.Width, r.Height);
             _ui!.DragTarget = _external ? _fileDrops[target] : _drops[target];
             _ui.HasDragTarget = true;
@@ -228,6 +232,7 @@ public sealed partial class ElementTree<TMsg>
         int n = _autoScroll;
         if (!_dragging || n < 0 || !_nodes[n].Alive || Snapshot == null || !Snapshot.TryGetBounds(n + 1, out RectF b)) return false;
         Vector2 p = DragInfo.Point;
+        Snapshot.TryMapToLocal(n + 1, p.X, p.Y, out p);
         if (p.X < b.X || p.X > b.Right) return false;
         float zone = MathF.Min(32, b.Height / 4);
         float depth = p.Y < b.Y + zone ? -(b.Y + zone - p.Y) / zone : p.Y > b.Bottom - zone ? (p.Y - (b.Bottom - zone)) / zone : 0;

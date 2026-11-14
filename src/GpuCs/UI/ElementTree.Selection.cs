@@ -291,6 +291,8 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>The text node nearest the point (rows first) in root, and the grapheme boundary there.</summary>
     private int SelectionHit(int root, float x, float y, PresentationSnapshot? snapshot, out int index)
     {
+        // Through the root's transforms, if it is drawn through any (text inside it moves with it).
+        if (snapshot != null && snapshot.TryMapToLocal(root + 1, x, y, out Vector2 at)) (x, y) = (at.X, at.Y);
         Vector2 delta = RootDelta(root, snapshot);
         int best = -1;
         float bestDistance = float.PositiveInfinity;

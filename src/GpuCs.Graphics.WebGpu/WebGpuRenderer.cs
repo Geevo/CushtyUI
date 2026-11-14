@@ -69,6 +69,8 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     private PresentMode _presentMode;
     private CompositeAlphaMode _alphaMode;
     private ulong _quadCapacity;
+    private BufferHandle _transformH;
+    private ulong _transformCapacity;
     private uint _width, _height;
     private bool _configured;
     private bool _needsReconfigure;
@@ -212,6 +214,7 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         CreateAtlas(1);
         CreateColorAtlas(1);
         CreateImageAtlas(1);
+        EnsureTransformCapacity(16);
         EnsureQuadCapacity(256);
     }
 
@@ -221,6 +224,8 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         ReleaseTarget();
         ReleaseQuadResources();
         _quadCapacity = 0;
+        if ((nuint)_transformH != 0) { WebGPU_FFI.BufferDestroy(_transformH); _transformH.Release(); _transformH = default; }
+        _transformCapacity = 0;
         ReleaseAtlas();
         _atlasSize = 0;
         _atlasVersion = -1;
@@ -696,17 +701,32 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         RebuildBindGroup();
     }
 
+    private void EnsureTransformCapacity(int count)
+    {
+        if ((ulong)count <= _transformCapacity) return;
+        ulong capacity = Math.Max(16, _transformCapacity);
+        while (capacity < (ulong)count) capacity *= 2;
+        if (_transformCapacity > 0) QuadBufferGrowths++;
+        if ((nuint)_bindGroupH != 0) { _bindGroupH.Release(); _bindGroupH = default; }
+        if ((nuint)_transformH != 0) { WebGPU_FFI.BufferDestroy(_transformH); _transformH.Release(); _transformH = default; }
+        _transformCapacity = capacity;
+        var desc = new BufferDescriptorFFI { Usage = BufferUsage.Storage | BufferUsage.CopyDst, Size = capacity * TransformPrimitive.SizeInBytes };
+        _transformH = WebGPU_FFI.DeviceCreateBuffer(_deviceH, &desc);
+        RebuildBindGroup();
+    }
+
     private void RebuildBindGroup()
     {
-        if ((nuint)_quadH == 0) return;
+        if ((nuint)_quadH == 0 || (nuint)_transformH == 0) return;
         if ((nuint)_bindGroupH != 0) { _bindGroupH.Release(); _bindGroupH = default; }
-        BindGroupEntryFFI* entries = stackalloc BindGroupEntryFFI[5];
+        BindGroupEntryFFI* entries = stackalloc BindGroupEntryFFI[6];
         entries[0] = new BindGroupEntryFFI { Binding = 0, Buffer = _globalsH, Size = (ulong)sizeof(Globals) };
         entries[1] = new BindGroupEntryFFI { Binding = 1, Buffer = _quadH, Size = _quadCapacity * QuadPrimitive.SizeInBytes };
         entries[2] = new BindGroupEntryFFI { Binding = 2, TextureView = _atlasViewH };
         entries[3] = new BindGroupEntryFFI { Binding = 3, TextureView = _colorAtlasViewH };
         entries[4] = new BindGroupEntryFFI { Binding = 4, TextureView = _imageAtlasViewH };
-        var desc = new BindGroupDescriptorFFI { Layout = _bindGroupLayoutH, EntryCount = 5, Entries = entries };
+        entries[5] = new BindGroupEntryFFI { Binding = 5, Buffer = _transformH, Size = _transformCapacity * TransformPrimitive.SizeInBytes };
+        var desc = new BindGroupDescriptorFFI { Layout = _bindGroupLayoutH, EntryCount = 6, Entries = entries };
         _bindGroupH = WebGPU_FFI.DeviceCreateBindGroup(_deviceH, &desc);
     }
 
@@ -907,7 +927,9 @@ public sealed unsafe class WebGpuRenderer : IDisposable
     {
         if ((nuint)_frameTexture == 0) return;
         ReadOnlySpan<QuadPrimitive> quads = scene.Quads;
+        ReadOnlySpan<TransformPrimitive> transforms = scene.Transforms;
         EnsureQuadCapacity(quads.Length);
+        EnsureTransformCapacity(transforms.Length);
         SyncAtlas(glyphs);
         SyncImages(images);
         int slot = -1;
@@ -923,6 +945,10 @@ public sealed unsafe class WebGpuRenderer : IDisposable
         {
             fixed (QuadPrimitive* p = quads)
                 WebGPU_FFI.QueueWriteBuffer(_queueH, _quadH, 0, p, (nuint)(quads.Length * QuadPrimitive.SizeInBytes));
+            // Index 0 (no transform) is never read; upload only when something is transformed.
+            if (transforms.Length > 1)
+                fixed (TransformPrimitive* t = transforms)
+                    WebGPU_FFI.QueueWriteBuffer(_queueH, _transformH, 0, t, (nuint)(transforms.Length * TransformPrimitive.SizeInBytes));
         }
 
         TextureViewHandle view = _frameTexture.CreateView((TextureViewDescriptorFFI*)null);

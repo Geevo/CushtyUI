@@ -109,6 +109,10 @@ public enum VisualProperty : byte
     Gradient,
     /// <summary>The gradient's end colour r, g, b, a; the fill is its start.</summary>
     GradientColor,
+    /// <summary>Drawn transform: translate x, y (logical px), scale x, y. With any transform the visual places what is under it.</summary>
+    Transform,
+    /// <summary>Drawn rotation in x (degrees, clockwise, animated); transform origin in y, z (fractions of the size, set at once).</summary>
+    Rotation,
 }
 
 /// <summary>

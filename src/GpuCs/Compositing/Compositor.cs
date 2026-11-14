@@ -101,6 +101,83 @@ public sealed class Compositor
         return i + 1;
     }
 
+    // Transform channels: another side table, for visuals that have had a transform.
+    private const int XformChannelCount = 5;
+    private const int XTx = 0, XTy = 1, XSx = 2, XSy = 3, XRot = 4;
+
+    /// <summary>Settle threshold for scale channels (a 2,000 px element then rests within 0.1 px).</summary>
+    public const double ScaleRestDelta = 0.00005;
+
+    /// <summary>Settle threshold for rotation, in degrees (0.1 px at 600 px from the origin).</summary>
+    public const double RotationRestDelta = 0.01;
+
+    [InlineArray(XformChannelCount)]
+    private struct XformChannels
+    {
+        private SpringTrack _element0;
+    }
+
+    private struct Xform
+    {
+        public XformChannels Tracks;
+        public float OriginX, OriginY;
+    }
+
+    private Xform[] _xforms = new Xform[8];
+    private int _xformTop;
+    private int[] _freeXforms = new int[8];
+    private int _freeXformCount;
+
+    private int AllocXform()
+    {
+        int i;
+        if (_freeXformCount > 0) i = _freeXforms[--_freeXformCount];
+        else
+        {
+            if (_xformTop == _xforms.Length)
+            {
+                Array.Resize(ref _xforms, _xformTop * 2);
+                CapacityGrowths++;
+            }
+            i = _xformTop++;
+        }
+        ref Xform x = ref _xforms[i];
+        x = default;
+        x.OriginX = x.OriginY = 0.5f;
+        x.Tracks[XSx] = new SpringTrack(1);
+        x.Tracks[XSy] = new SpringTrack(1);
+        for (int c = 0; c < XformChannelCount; c++)
+            x.Tracks[c].RestDelta = c switch { XSx or XSy => ScaleRestDelta, XRot => RotationRestDelta, _ => GeometryRestDelta };
+        return i + 1;
+    }
+
+    private void FreeXform(ref Visual v)
+    {
+        if (v.Xf == 0) return;
+        if (_freeXformCount == _freeXforms.Length)
+        {
+            Array.Resize(ref _freeXforms, _freeXformCount * 2);
+            CapacityGrowths++;
+        }
+        _freeXforms[_freeXformCount++] = v.Xf - 1;
+        v.Xf = 0;
+    }
+
+    /// <summary>
+    /// A transform as drawn this frame: from the space of the visuals under it (their laid-out, scrolled
+    /// coordinates) to the window, its inverse, and the window clip that applied outside the outermost transform.
+    /// </summary>
+    private struct World
+    {
+        public Matrix3x2 M;
+        public Matrix3x2 Inverse;
+        public RectF ScreenClip;
+        public bool Settled;    // no transform in the chain is animating
+    }
+
+    private World[] _worlds = new World[8];
+    private int _worldCount;
+
     private void FreeExtra(ref Visual v)
     {
         if (v.Extra == 0) return;
@@ -137,6 +214,7 @@ public sealed class Compositor
         public int Font;
         public float FontSize;
         public int Extra;               // shadow/gradient slot in _extras + 1, 0 = none
+        public int Xf;                  // transform slot in _xforms + 1, 0 = none
         public int ImageId;             // GpuCs.Imaging.ImageSource.Id, 0 = none
         public ImageFit ImageFit;
         public int PathId;              // GpuCs.Imaging.VectorPath.Id, 0 = none
@@ -164,7 +242,11 @@ public sealed class Compositor
     private struct Frame
     {
         public RectF Rect;
+        // In the space of World: the window for World 0, else the transform's own space (the window clip outside
+        // the transforms is World's ScreenClip).
         public RectF Clip;
+        public int World;           // index into _worlds; 0 = drawn untransformed
+        public int ChildWorld;
         // Double: a 100,000-row list puts content millions of px down, where a float offset only
         // resolves to 0.5 px and smooth scrolling would step. Positions themselves are exact in float.
         public double ChildOffsetX, ChildOffsetY;
@@ -239,14 +321,16 @@ public sealed class Compositor
     /// <summary>Visuals skipped by the last <see cref="BuildScene"/> because they were clipped out entirely.</summary>
     public int LastCulledCount { get; private set; }
 
-    /// <summary>
-    /// Incremented whenever a sampled scroll offset changes. Content then moved under a stationary pointer,
-    /// so the host re-runs hover hit testing.
-    /// </summary>
     /// <summary>Times the visual storage grew (a new high-water mark of live visuals; each one allocates once).</summary>
     public int CapacityGrowths { get; private set; }
 
+    /// <summary>
+    /// Incremented whenever a sampled scroll offset changes or a transform moves (each frame it animates, the frame
+    /// after, and when one is set). Content then moved under a stationary pointer, so the host re-runs hover hit testing.
+    /// </summary>
     public int ScrollVersion { get; private set; }
+
+    private bool _xformMoved, _xformMovedLastFrame;
 
     public int VisualCount => _count - _dead;
 
@@ -451,6 +535,7 @@ public sealed class Compositor
         _rectLive -= v.RectCount;
         _boxRectLive -= v.BoxRects;
         FreeExtra(ref v);
+        FreeXform(ref v);
         // Leave a hole and close the holes once, before anything next walks the visuals: a list window
         // shift removes hundreds of rows in one batch, and shifting the array down for each of them
         // (to keep paint order) cost 15 µs a row, 4.5 ms of a 240 Hz scrollbar drag's frame.
@@ -560,6 +645,7 @@ public sealed class Compositor
                     _rectLive -= x.RectCount;
                     _boxRectLive -= x.BoxRects;
                     FreeExtra(ref x);
+                    FreeXform(ref x);
                     RetiringVisualCount--;
                     continue;
                 }
@@ -583,6 +669,11 @@ public sealed class Compositor
     {
         if (!_indexById.TryGetValue(cmd.VisualId, out int index)) return;
         ref Visual v = ref _visuals[index];
+        if (cmd.Property >= VisualProperty.Transform)
+        {
+            SetTransformProperty(ref v, cmd, time);
+            return;
+        }
         if (cmd.Property >= VisualProperty.Shadow)
         {
             SetExtraProperty(ref v, cmd, time);
@@ -621,6 +712,33 @@ public sealed class Compositor
                 track.Snap(target);
             }
         }
+    }
+
+    private void SetTransformProperty(ref Visual v, in CompositorCommand cmd, double time)
+    {
+        if (v.Xf == 0) v.Xf = AllocXform();
+        ref Xform x = ref _xforms[v.Xf - 1];
+        int first = XTx, n = 4;
+        if (cmd.Property == VisualProperty.Rotation)
+        {
+            first = XRot;
+            n = 1;
+            x.OriginX = cmd.Value.Y;
+            x.OriginY = cmd.Value.Z;
+        }
+        bool animate = cmd.SpringDuration > 0;
+        SpringSpec spec = animate ? new SpringSpec(cmd.SpringDuration, cmd.SpringBounce) : default;
+        for (int i = 0; i < n; i++)
+        {
+            ref SpringTrack track = ref x.Tracks[first + i];
+            if (animate)
+            {
+                track.AnimateTo(cmd.Value[i], spec, time);
+                if (track.IsActive) _activeTracks++;
+            }
+            else track.Snap(cmd.Value[i]);
+        }
+        _xformMoved = true;
     }
 
     private void SetExtraProperty(ref Visual v, in CompositorCommand cmd, double time)
@@ -689,6 +807,15 @@ public sealed class Compositor
                 for (int c = 0; c < ExtraChannelCount; c++)
                 {
                     ref SpringTrack t = ref extra[c];
+                    if (t.IsActive && t.Update(time)) { active++; any = true; }
+                }
+            }
+            if (v.Xf != 0)
+            {
+                ref XformChannels xf = ref _xforms[v.Xf - 1].Tracks;
+                for (int c = 0; c < XformChannelCount; c++)
+                {
+                    ref SpringTrack t = ref xf[c];
                     if (t.IsActive && t.Update(time)) { active++; any = true; }
                 }
             }
@@ -1007,6 +1134,8 @@ public sealed class Compositor
             _frame = new Frame[_visuals.Length];
             CapacityGrowths++;
         }
+        _worldCount = 1;
+        _worlds[0] = new World { M = Matrix3x2.Identity, Inverse = Matrix3x2.Identity, ScreenClip = RectF.Infinite, Settled = true };
         bool scrollMoved = false;
         for (int i = 0; i < _count; i++)
         {
@@ -1029,6 +1158,7 @@ public sealed class Compositor
             double ox = 0, oy = 0;
             RectF clip = RectF.Infinite;
             float alpha = 1, hitAlpha = 1;
+            int world = 0;
             if (v.ClipIndex >= 0)
             {
                 ref Frame parent = ref _frame[v.ClipIndex];
@@ -1037,6 +1167,7 @@ public sealed class Compositor
                 clip = v.Unclipped ? RectF.Infinite : parent.ChildClip;
                 alpha = parent.ChildAlpha;
                 hitAlpha = parent.HitAlpha;
+                world = parent.ChildWorld;
             }
             ref Frame f = ref _frame[i];
             f.Opacity = v.BaseOpacity * alpha;
@@ -1044,14 +1175,88 @@ public sealed class Compositor
             f.ChildAlpha = f.Opacity;
             f.HitAlpha = hitAlpha * (float)Math.Clamp(v.Tracks[Opacity].Target, 0, 1);
             f.Rect = new RectF((float)(v.Base.X + ox), (float)(v.Base.Y + oy), v.Base.Z, v.Base.W);
+            bool singular = false;
+            if (v.Xf != 0) world = PushWorld(ref v, f.Rect, world, ref clip, time, out singular);
+            f.World = world;
             f.Clip = clip;
-            f.Visible = f.Rect.Intersects(clip);
+            f.Visible = !singular && f.Rect.Intersects(clip)
+                && (world == 0 || Bounds(_worlds[world].M, f.Rect).Intersects(_worlds[world].ScreenClip));
+            f.ChildWorld = world;
             f.ChildOffsetX = ox - v.BaseScrollX;
             f.ChildOffsetY = oy - v.BaseScrollY;
-            f.ChildClip = v.PassThrough ? clip : clip.Intersect(f.Rect);
+            f.ChildClip = singular ? default : v.PassThrough ? clip : clip.Intersect(f.Rect);
         }
         _frameTime = time;
-        if (scrollMoved) ScrollVersion++;
+        bool xformMoving = false;
+        for (int w = 1; w < _worldCount; w++) xformMoving |= !_worlds[w].Settled;
+        if (scrollMoved || xformMoving || _xformMoved || _xformMovedLastFrame) ScrollVersion++;
+        _xformMovedLastFrame = xformMoving;
+        _xformMoved = false;
+    }
+
+    /// <summary>
+    /// The visual's own transform, if it isn't the identity: a new world composed onto <paramref name="parent"/>, with the
+    /// clip carried into its space (exact unless an outer transform rotates: then the clip's bounding box). Returns the
+    /// world the visual and what is under it are drawn in. A transform that collapses the visual (scale 0) is <paramref name="singular"/>.
+    /// </summary>
+    private int PushWorld(ref Visual v, RectF rect, int parent, ref RectF clip, double time, out bool singular)
+    {
+        singular = false;
+        ref Xform x = ref _xforms[v.Xf - 1];
+        ref XformChannels t = ref x.Tracks;
+        float tx = (float)t[XTx].Value(time), ty = (float)t[XTy].Value(time);
+        float sx = (float)t[XSx].Value(time), sy = (float)t[XSy].Value(time);
+        float deg = (float)t[XRot].Value(time);
+        bool active = t[XTx].IsActive || t[XTy].IsActive || t[XSx].IsActive || t[XSy].IsActive || t[XRot].IsActive;
+        if (tx == 0 && ty == 0 && sx == 1 && sy == 1 && deg == 0) return parent;
+        float cx = rect.X + rect.Width * x.OriginX, cy = rect.Y + rect.Height * x.OriginY;
+        // Whole multiples of 90° are exact, so a quarter turn keeps edges on pixels.
+        float rad = deg * (MathF.PI / 180);
+        float cos = MathF.Cos(rad), sin = MathF.Sin(rad);
+        if (deg % 90 == 0)
+        {
+            int q = ((int)(deg / 90) % 4 + 4) % 4;
+            (cos, sin) = q switch { 0 => (1f, 0f), 1 => (0f, 1f), 2 => (-1f, 0f), _ => (0f, -1f) };
+        }
+        // Row vectors (System.Numerics): scale, then rotate (clockwise on screen, y down), about the origin, then translate.
+        var local = new Matrix3x2(sx * cos, sx * sin, -sy * sin, sy * cos, 0, 0);
+        local.Translation = new Vector2(cx + tx, cy + ty) - Vector2.Transform(new Vector2(cx, cy), local);
+        if (!Matrix3x2.Invert(local, out Matrix3x2 localInverse))
+        {
+            singular = true;
+            return parent;
+        }
+        ref World p = ref _worlds[parent];
+        if (_worldCount == _worlds.Length)
+        {
+            Array.Resize(ref _worlds, _worldCount * 2);
+            CapacityGrowths++;
+        }
+        ref World w = ref _worlds[_worldCount];
+        w.M = local * p.M;
+        Matrix3x2.Invert(w.M, out w.Inverse);
+        w.Settled = !active && p.Settled;
+        if (parent == 0)
+        {
+            // Everything outside the outermost transform clips in the window, exactly.
+            w.ScreenClip = clip;
+            clip = RectF.Infinite;
+        }
+        else
+        {
+            w.ScreenClip = p.ScreenClip;
+            if (clip.Width < RectF.Infinite.Width) clip = Bounds(localInverse, clip);
+        }
+        return _worldCount++;
+    }
+
+    /// <summary>Bounding box of <paramref name="r"/> transformed by <paramref name="m"/>.</summary>
+    private static RectF Bounds(in Matrix3x2 m, RectF r)
+    {
+        Vector2 a = Vector2.Transform(new Vector2(r.X, r.Y), m), b = Vector2.Transform(new Vector2(r.Right, r.Y), m);
+        Vector2 c = Vector2.Transform(new Vector2(r.X, r.Bottom), m), d = Vector2.Transform(new Vector2(r.Right, r.Bottom), m);
+        Vector2 min = Vector2.Min(Vector2.Min(a, b), Vector2.Min(c, d)), max = Vector2.Max(Vector2.Max(a, b), Vector2.Max(c, d));
+        return new RectF(min.X, min.Y, max.X - min.X, max.Y - min.Y);
     }
 
     /// <summary>Presented rect (after ancestors' scroll offsets) and the clip applied to it.</summary>
@@ -1094,6 +1299,7 @@ public sealed class Compositor
     private void BuildSceneOnce(global::GpuCs.Scene.Scene scene, double time)
     {
         scene.Clear();
+        for (int w = 1; w < _worldCount; w++) scene.AddTransform(TransformPrimitive.From(_worlds[w].M, _worlds[w].ScreenClip));
         int glyphs = 0, culled = 0, images = 0;
         float scale = Scale;
         for (int i = 0; i < _count; i++)
@@ -1103,6 +1309,7 @@ public sealed class Compositor
             ref Visual v = ref _visuals[i];
             float opacity = f.Opacity;
             if (opacity <= 0) continue;
+            scene.CurrentTransform = f.World;
             ref Channels t = ref v.Tracks;
             float w = MathF.Max(0, f.Rect.Width), h = MathF.Max(0, f.Rect.Height);
 
@@ -1170,6 +1377,7 @@ public sealed class Compositor
             ref Visual v = ref _visuals[i];
             if (v.ScrollbarSize <= 0 || !v.Scrollable || !_frame[i].Visible || _frame[i].Opacity <= 0) continue;
             ref Frame f = ref _frame[i];
+            scene.CurrentTransform = f.World;
             for (int axis = 0; axis < 2; axis++)
             {
                 if (!Scrollbars.Thumb(f.Rect, v.ScrollExtent, v.ScrollbarSize, axis, axis == 0 ? v.BaseScrollX : v.BaseScrollY, out RectF thumb)) continue;
@@ -1184,6 +1392,7 @@ public sealed class Compositor
                 q.Kind = QuadPrimitive.KindRect;
             }
         }
+        scene.CurrentTransform = 0;
         LastGlyphCount = glyphs;
         LastImageCount = images;
         LastCulledCount = culled;
@@ -1239,7 +1448,8 @@ public sealed class Compositor
         float rr = PixelSnap.Round(dst.Right * scale), b = PixelSnap.Round(dst.Bottom * scale);
         if (rr <= l || b <= t) return false;
 
-        int level = _imageCache.ChooseLevel(source, iw * k * scale, ih * k * scale);
+        float ws = WorldScale(f.World);
+        int level = _imageCache.ChooseLevel(source, iw * k * scale * ws, ih * k * scale * ws);
         ImageEntry e = _imageCache.Get(source, level);
         ref QuadPrimitive q = ref scene.AddQuad();
         q.Bounds = new Vector4(l / scale, t / scale, (rr - l) / scale, (b - t) / scale);
@@ -1265,18 +1475,49 @@ public sealed class Compositor
         if (info.Width <= 0) return 0;
         RectF r = f.Rect;
         float k = MathF.Min(r.Width / info.Width, r.Height / info.Height);
-        float ox = PixelSnap.Round((r.X + (r.Width - info.Width * k) * 0.5f) * scale);
-        float oy = PixelSnap.Round((r.Y + (r.Height - info.Height * k) * 0.5f) * scale);
-        GlyphEntry e = _glyphCache!.GetPath(v.PathId, k * scale);
+        Vector2 origin = new(r.X + (r.Width - info.Width * k) * 0.5f, r.Y + (r.Height - info.Height * k) * 0.5f);
+        RectF clip = f.Clip;
+        float zoom = 1;
+        bool resample = false;
+        if (f.World != 0)
+        {
+            ref World w = ref _worlds[f.World];
+            if (SnapsToWindow(in w, out zoom))
+            {
+                // A settled scale and move: drawn in the window, rasterized at the size it appears.
+                origin = Vector2.Transform(origin, w.M);
+                clip = Bounds(w.M, clip).Intersect(w.ScreenClip);
+            }
+            else
+            {
+                zoom = WorldScale(f.World);
+                if (!w.Settled) zoom = SizeBucket(k * scale * zoom) / (k * scale);
+                resample = true;
+            }
+        }
+        GlyphEntry e = _glyphCache!.GetPath(v.PathId, k * scale * zoom);
         if (e.Width == 0) return 0;
-        float inv = 1 / scale;
+        scene.CurrentTransform = resample ? f.World : 0; // snapped: in the window
         ref QuadPrimitive q = ref scene.AddQuad();
-        q.Bounds = new Vector4((ox + e.Left) * inv, (oy - e.Top) * inv, e.Width * inv, e.Height * inv);
+        if (resample)
+        {
+            // Through the transform: the bitmap is resampled, its texels 1 / (scale · zoom) local px apart.
+            float t = 1 / (scale * zoom);
+            q.Bounds = new Vector4(origin.X + e.Left * t, origin.Y - e.Top * t, e.Width * t, e.Height * t);
+            q.GlyphScale = 1 / zoom;
+        }
+        else
+        {
+            float inv = 1 / scale;
+            float ox = PixelSnap.Round(origin.X * scale), oy = PixelSnap.Round(origin.Y * scale);
+            q.Bounds = new Vector4((ox + e.Left) * inv, (oy - e.Top) * inv, e.Width * inv, e.Height * inv);
+        }
         q.CornerRadii = new Vector4(e.X, e.Y, e.Width, e.Height);
         q.Background = color;
         q.Opacity = opacity;
-        q.Clip = ToVector(f.Clip);
+        q.Clip = ToVector(clip);
         q.Kind = QuadPrimitive.KindGlyph;
+        scene.CurrentTransform = f.World;
         return 1;
     }
 
@@ -1304,6 +1545,8 @@ public sealed class Compositor
         float inv = 1 / scale;
         int emitted = 0;
         ReadOnlySpan<GlyphRef> run = _glyphs.AsSpan(v.GlyphStart, v.GlyphFill);
+        if (f.World != 0 && pixelSize > 0)
+            return EmitTransformedGlyphs(scene, run, ref f, font, pixelSize, color, opacity, v.ClipText ? f.ChildClip : f.Clip, scale, time < v.SizeBucketUntil);
         if (time < v.SizeBucketUntil && pixelSize > 0)
             return EmitBucketedGlyphs(scene, run, ref f, font, pixelSize, color, opacity, clip, scale);
         foreach (ref readonly GlyphRef g in run)
@@ -1325,6 +1568,83 @@ public sealed class Compositor
             emitted++;
         }
         return emitted;
+    }
+
+    /// <summary>
+    /// Text under a transform. Once the transform has settled to a scale and a move it is drawn in the window, rasterized at
+    /// the size it appears and snapped like other text, so it is as sharp as text laid out at that size. Otherwise (moving,
+    /// or turned) it is rasterized at the size it appears (from size buckets while anything animates) and resampled through
+    /// the transform.
+    /// </summary>
+    private int EmitTransformedGlyphs(global::GpuCs.Scene.Scene scene, ReadOnlySpan<GlyphRef> run, ref Frame f, FontId font,
+        float pixelSize, Vector4 color, float opacity, RectF clipRect, float scale, bool sizeAnimating)
+    {
+        ref World w = ref _worlds[f.World];
+        GlyphCache cache = _glyphCache!;
+        int emitted = 0;
+        if (!sizeAnimating && SnapsToWindow(in w, out float zoom))
+        {
+            Vector4 screenClip = ToVector(Bounds(w.M, clipRect).Intersect(w.ScreenClip));
+            float size = pixelSize * zoom, inv = 1 / scale;
+            scene.CurrentTransform = 0;
+            foreach (ref readonly GlyphRef g in run)
+            {
+                Vector2 pen = Vector2.Transform(new Vector2(f.Rect.X + g.X, f.Rect.Y + g.Y), w.M) * scale;
+                float baseline = PixelSnap.Round(pen.Y);
+                float ix = MathF.Floor(pen.X);
+                int bin = Math.Min(GlyphCache.SubpixelBins - 1, (int)((pen.X - ix) * GlyphCache.SubpixelBins));
+                GlyphEntry e = cache.Get(GlyphIds.Font(g.Glyph, font), GlyphIds.Glyph(g.Glyph), size, bin);
+                if (e.Width == 0) continue;
+                ref QuadPrimitive q = ref scene.AddQuad();
+                q.Bounds = new Vector4((ix + e.Left) * inv, (baseline - e.Top) * inv, e.Width * inv, e.Height * inv);
+                q.CornerRadii = new Vector4(e.X, e.Y, e.Width, e.Height);
+                q.Background = color;
+                q.Opacity = opacity;
+                q.Clip = screenClip;
+                q.Kind = e.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
+                emitted++;
+            }
+            scene.CurrentTransform = f.World;
+            return emitted;
+        }
+        float raster = pixelSize * WorldScale(f.World);
+        if (!w.Settled || sizeAnimating) raster = SizeBucket(raster);
+        float t = 1 / (raster / pixelSize * scale); // local px per texel
+        Vector4 clip = ToVector(clipRect);
+        foreach (ref readonly GlyphRef g in run)
+        {
+            float px = f.Rect.X + g.X, py = f.Rect.Y + g.Y;
+            GlyphEntry e = cache.Get(GlyphIds.Font(g.Glyph, font), GlyphIds.Glyph(g.Glyph), raster, 0);
+            if (e.Width == 0) continue;
+            ref QuadPrimitive q = ref scene.AddQuad();
+            q.Bounds = new Vector4(px + e.Left * t, py - e.Top * t, e.Width * t, e.Height * t);
+            q.CornerRadii = new Vector4(e.X, e.Y, e.Width, e.Height);
+            q.Background = color;
+            q.Opacity = opacity;
+            q.Clip = clip;
+            q.Kind = e.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
+            q.GlyphScale = t * scale;
+            emitted++;
+        }
+        return emitted;
+    }
+
+    /// <summary>
+    /// True when <paramref name="w"/> has settled to a uniform scale and a move (no turn): what is under it can be drawn in
+    /// the window at <paramref name="zoom"/> times its size, snapped to pixels.
+    /// </summary>
+    private static bool SnapsToWindow(in World w, out float zoom)
+    {
+        zoom = w.M.M11;
+        return w.Settled && w.M.M12 == 0 && w.M.M21 == 0 && zoom > 0 && MathF.Abs(zoom - w.M.M22) <= 1e-5f * zoom;
+    }
+
+    /// <summary>Window px per local px along the more stretched axis of world <paramref name="world"/> (1 for none).</summary>
+    private float WorldScale(int world)
+    {
+        if (world == 0) return 1;
+        ref Matrix3x2 m = ref _worlds[world].M;
+        return MathF.Max(MathF.Sqrt(m.M11 * m.M11 + m.M12 * m.M12), MathF.Sqrt(m.M21 * m.M21 + m.M22 * m.M22));
     }
 
     /// <summary>
@@ -1562,6 +1882,8 @@ public sealed class Compositor
     {
         ComputeFrame(time);
         Span<PresentationSnapshot.Entry> entries = snapshot.BeginWrite(_count + _boxRectLive);
+        for (int w = 1; w < _worldCount; w++)
+            snapshot.AddTransform(new PresentationSnapshot.TransformEntry(_worlds[w].Inverse, _worlds[w].M, _worlds[w].ScreenClip));
         int n = 0;
         for (int i = 0; i < _count; i++)
         {
@@ -1578,10 +1900,10 @@ public sealed class Compositor
                 ReadOnlySpan<TextRect> rects = _rects.AsSpan(v.RectStart, v.RectFill);
                 foreach (ref readonly TextRect r in rects)
                     if (r.Kind == CommandKind.BoxRect)
-                        entries[n++] = new PresentationSnapshot.Entry(v.Id, new RectF(f.Rect.X + r.Rect.X, f.Rect.Y + r.Rect.Y, r.Rect.Z, r.Rect.W), f.HitAlpha, f.Clip);
+                        entries[n++] = new PresentationSnapshot.Entry(v.Id, new RectF(f.Rect.X + r.Rect.X, f.Rect.Y + r.Rect.Y, r.Rect.Z, r.Rect.W), f.HitAlpha, f.Clip, f.World);
                 continue;
             }
-            entries[n++] = new PresentationSnapshot.Entry(v.Id, f.Rect, f.HitAlpha, f.Clip);
+            entries[n++] = new PresentationSnapshot.Entry(v.Id, f.Rect, f.HitAlpha, f.Clip, f.World);
         }
         snapshot.EndWrite(n);
     }

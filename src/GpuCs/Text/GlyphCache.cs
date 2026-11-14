@@ -199,6 +199,14 @@ public sealed class GlyphCache
     /// <summary>Times a page was full at its maximum size and both were cleared.</summary>
     public int Resets { get; private set; }
 
+    private int _lookupGrowths;
+
+    /// <summary>
+    /// Times a lookup table or the path rasterizer's buffers grew: new high-water marks, each allocating once (more
+    /// sizes of a glyph or icon seen while a scale animates, a bigger icon).
+    /// </summary>
+    public int Growths => _lookupGrowths + (_pathRasterizer?.Growths ?? 0);
+
     /// <summary>Glyphs dropped because they are larger than their page's maximum size.</summary>
     public int Oversized { get; private set; }
 
@@ -240,7 +248,9 @@ public sealed class GlyphCache
                 }
             }
         }
+        int capacity = _paths.Capacity;
         _paths[key] = entry;
+        if (_paths.Capacity != capacity) _lookupGrowths++;
         return entry;
     }
 
@@ -278,7 +288,9 @@ public sealed class GlyphCache
                 entry = new GlyphEntry((ushort)x, (ushort)y, (ushort)image.Width, (ushort)image.Height, (short)image.Left, (short)image.Top, image.Color);
             }
         }
+        int capacity = _entries.Capacity;
         _entries[key] = entry;
+        if (_entries.Capacity != capacity) _lookupGrowths++;
         return entry;
     }
 

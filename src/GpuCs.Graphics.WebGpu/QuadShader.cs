@@ -19,6 +19,15 @@ struct Quad {
     border_color: vec4f, // straight rgba
     clip: vec4f,         // logical x, y, w, h
     params: vec4f,       // border width, opacity, kind (0 rect, 1 glyph, 2 colour glyph, 3 image, 4 shadow, 5 gradient), glyph scale (0 = 1:1)
+    extra: vec4f,        // transform index (0 = none), unused
+};
+
+// A transform: screen = local.x * linear.xy + local.y * linear.zw + translation.xy (logical px). With one, a quad's
+// bounds and clip are in its own space and the transform's screen clip applies too.
+struct Transform {
+    linear: vec4f,
+    translation: vec4f,  // xy; z = window px per local px (anti-aliasing width)
+    screen_clip: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;
@@ -29,11 +38,14 @@ struct Quad {
 @group(0) @binding(3) var color_atlas: texture_2d<f32>;
 // Premultiplied RGBA image atlas; for image quads border_color = source rect in texels.
 @group(0) @binding(4) var image_atlas: texture_2d<f32>;
+@group(0) @binding(5) var<storage, read> transforms: array<Transform>;
 
 struct VsOut {
     @builtin(position) position: vec4f,
     @location(0) pixel: vec2f,
     @location(1) @interpolate(flat) instance: u32,
+    // Physical px in the quad's own space: the window pixel without a transform, else mapped back through it.
+    @location(2) local: vec2f,
 };
 
 @vertex
@@ -51,11 +63,30 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     }
     // Glyph origins were snapped to whole physical pixels on the CPU; bounds * scale only recovers that
     // up to float error, so round it back (the fragment stage indexes texels from the same value).
-    let origin = select(q.bounds.xy * s, round(q.bounds.xy * s), glyph) - vec2f(fringe);
-    let size = select(q.bounds.zw * s, round(q.bounds.zw * s), glyph) + vec2f(2.0 * fringe);
-    let pixel = origin + corner * size;
-    let ndc = pixel / globals.viewport * 2.0 - 1.0;
+    let ti = u32(q.extra.x);
     var out: VsOut;
+    var pixel: vec2f;
+    if (ti == 0u) {
+        let origin = select(q.bounds.xy * s, round(q.bounds.xy * s), glyph) - vec2f(fringe);
+        let size = select(q.bounds.zw * s, round(q.bounds.zw * s), glyph) + vec2f(2.0 * fringe);
+        pixel = origin + corner * size;
+        out.local = pixel;
+    } else {
+        // Every quad under a transform is shaded in its own space, glyphs included (resampled): the fringe is one
+        // window pixel along each axis, however the transform stretches it, plus a shadow's reach.
+        let t = transforms[ti];
+        let stretch = max(vec2f(length(t.linear.xy), length(t.linear.zw)), vec2f(1e-4));
+        var reach = vec2f(0.0);
+        if (q.params.z > 3.5 && q.params.z < 4.5) {
+            reach = vec2f(ceil(3.0 * q.params.x * s));
+        }
+        let f = reach + vec2f(1.0) / stretch;
+        let local = q.bounds.xy * s - f + corner * (q.bounds.zw * s + 2.0 * f);
+        let l = local / s;
+        pixel = (l.x * t.linear.xy + l.y * t.linear.zw + t.translation.xy) * s;
+        out.local = local;
+    }
+    let ndc = pixel / globals.viewport * 2.0 - 1.0;
     out.position = vec4f(ndc.x, -ndc.y, 0.0, 1.0);
     out.pixel = pixel;
     out.instance = ii;
@@ -154,19 +185,32 @@ fn dither(pixel: vec2f) -> f32 {
 fn fs_main(in: VsOut) -> @location(0) vec4f {
     let q = quads[in.instance];
     let s = globals.scale;
+    let ti = u32(q.extra.x);
+    // Shading happens at `at` (physical px in the quad's own space); distances there are `aa` window px each.
+    let at = in.local;
+    var aa = 1.0;
 
     let clip_min = q.clip.xy * s;
     let clip_max = clip_min + q.clip.zw * s;
-    if (any(in.pixel < clip_min) || any(in.pixel >= clip_max)) {
+    if (any(at < clip_min) || any(at >= clip_max)) {
         discard;
+    }
+    if (ti != 0u) {
+        let t = transforms[ti];
+        aa = t.translation.z;
+        let screen_min = t.screen_clip.xy * s;
+        let screen_max = screen_min + t.screen_clip.zw * s;
+        if (any(in.pixel < screen_min) || any(in.pixel >= screen_max)) {
+            discard;
+        }
     }
 
     if (q.params.z > 3.5) {
         let half_size = q.bounds.zw * s * 0.5;
-        let p = in.pixel - (q.bounds.xy * s + half_size);
+        let p = at - (q.bounds.xy * s + half_size);
         if (q.params.z > 4.5) {
             // Gradient fill.
-            let coverage = clamp(0.5 - rounded_box_sdf(p, half_size, corner_radius(q, p, half_size, s)), 0.0, 1.0);
+            let coverage = clamp(0.5 - rounded_box_sdf(p, half_size, corner_radius(q, p, half_size, s)) * aa, 0.0, 1.0);
             if (coverage <= 0.0) {
                 discard;
             }
@@ -190,7 +234,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
         let corner = corner_radius(q, p, half_size, s);
         var a: f32;
         if (sigma < 0.05) {
-            a = clamp(0.5 - rounded_box_sdf(p, half_size, corner), 0.0, 1.0);
+            a = clamp(0.5 - rounded_box_sdf(p, half_size, corner) * aa, 0.0, 1.0);
         } else {
             a = box_shadow(p, half_size, sigma, corner);
         }
@@ -198,7 +242,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
         let box_half = max(half_size - vec2f(spread), vec2f(0.0));
         let bp = p + q.border_color.xy * s;
         let box_corner = max(corner - spread, 0.0);
-        let inside = clamp(0.5 - rounded_box_sdf(bp, box_half, min(box_corner, min(box_half.x, box_half.y))), 0.0, 1.0);
+        let inside = clamp(0.5 - rounded_box_sdf(bp, box_half, min(box_corner, min(box_half.x, box_half.y))) * aa, 0.0, 1.0);
         a = a * (1.0 - inside) * q.background.a * q.params.y;
         if (a <= 0.0) {
             discard;
@@ -209,19 +253,20 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     if (q.params.z > 2.5) {
         // Image: the source rect stretched over the bounds, rounded like a rect.
         let half_size = q.bounds.zw * s * 0.5;
-        let p = in.pixel - (q.bounds.xy * s + half_size);
-        let coverage = clamp(0.5 - rounded_box_sdf(p, half_size, corner_radius(q, p, half_size, s)), 0.0, 1.0);
+        let p = at - (q.bounds.xy * s + half_size);
+        let coverage = clamp(0.5 - rounded_box_sdf(p, half_size, corner_radius(q, p, half_size, s)) * aa, 0.0, 1.0);
         if (coverage <= 0.0) {
             discard;
         }
-        let t = (in.pixel - q.bounds.xy * s) / (q.bounds.zw * s);
+        let t = (at - q.bounds.xy * s) / (q.bounds.zw * s);
         let c = image_sample(q.border_color, q.border_color.xy + t * q.border_color.zw);
         return c * (coverage * q.params.y * q.background.a);
     }
 
-    if (q.params.z > 0.5 && q.params.w != 0.0) {
-        // Glyph rasterized at a nearby size bucket while its size animates: resample it to the quad.
-        let uv = (in.position.xy - q.bounds.xy * s) * q.radii.zw / (q.bounds.zw * s);
+    if (q.params.z > 0.5 && (q.params.w != 0.0 || ti != 0u)) {
+        // Glyph rasterized at another size (a size bucket while its size animates, or the size it appears at under a
+        // transform): resample it to the quad.
+        let uv = (at - q.bounds.xy * s) * q.radii.zw / (q.bounds.zw * s);
         let base = vec2i(q.radii.xy);
         let size = vec2i(q.radii.zw);
         if (q.params.z > 1.5) {
@@ -259,11 +304,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     }
 
     let half_size = q.bounds.zw * s * 0.5;
-    let p = in.pixel - (q.bounds.xy * s + half_size);
+    let p = at - (q.bounds.xy * s + half_size);
 
     let r = corner_radius(q, p, half_size, s);
 
-    let outer = rounded_box_sdf(p, half_size, r);
+    let outer = rounded_box_sdf(p, half_size, r) * aa;
     let coverage = clamp(0.5 - outer, 0.0, 1.0);
     if (coverage <= 0.0) {
         discard;
@@ -273,7 +318,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     let border_width = q.params.x * s;
     if (border_width > 0.0) {
         let inner = rounded_box_sdf(p, half_size - vec2f(border_width), max(r - border_width, 0.0));
-        let border_t = clamp(0.5 + inner, 0.0, 1.0);
+        let border_t = clamp(0.5 + inner * aa, 0.0, 1.0);
         let border = vec4f(q.border_color.rgb * q.border_color.a, q.border_color.a) * border_t;
         color = border + color * (1.0 - border.a);
     }

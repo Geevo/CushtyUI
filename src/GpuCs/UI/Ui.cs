@@ -72,6 +72,8 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public bool IsParagraph;        // Paragraph(): its text is its spans' text, shaped and broken as one
     public bool IsSpan;             // Span(): a styled run of the enclosing paragraph
     public TextDecoration Decoration;
+    public int ColumnStart, ColumnCount; // a Grid's column tracks in the pass's track arena
+    public int RowStart, RowCount;       // and its row tracks
     public bool Selectable;         // Selectable(): the text inside it can be selected and copied
 }
 
@@ -131,6 +133,8 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     internal IVirtualWindows? Windows;
     internal char[] Chars = new char[1024];
     internal int CharCount;
+    internal Track[] Tracks = new Track[64];
+    internal int TrackCount;
     internal WindowShortcut<TMsg>[] Shortcuts = new WindowShortcut<TMsg>[8];
     internal int ShortcutCount;
 
@@ -188,6 +192,7 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         Height = height;
         Count = 0;
         CharCount = 0;
+        TrackCount = 0;
         ShortcutCount = 0;
         _depth = 0;
         int root = Add();
@@ -212,6 +217,44 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
 
     public Element<TMsg> Row() => Box().Direction(Axis.Row);
     public Element<TMsg> Column() => Box().Direction(Axis.Column);
+
+    /// <summary>
+    /// A grid: give it <c>Columns(...)</c> and <c>Rows(...)</c> tracks; children go in the next free cell row by
+    /// row, or where <c>Cell(column, row)</c> puts them. Rows past the last one given are added as needed,
+    /// sized <see cref="Track.Auto"/>. Children stretch to their cell unless they set a size and the grid an
+    /// <c>AlignItems</c>. <c>Gap(g)</c> spaces rows and columns, <c>Gap(column, row)</c> each.
+    /// </summary>
+    /// <example><code>
+    /// using (ui.Grid().Columns(Track.Px(120), Track.Fr(1)).Gap(8).Begin())
+    /// {
+    ///     ui.Text("Name"); ui.TextField(name, Msg.Name);
+    ///     ui.Text("Notes"); ui.TextField(notes, Msg.Notes);
+    /// }
+    /// </code></example>
+    public Element<TMsg> Grid()
+    {
+        Element<TMsg> e = Box();
+        Items[e.Index].Layout.Grid = true;
+        return e;
+    }
+
+    internal int AppendTracks(ReadOnlySpan<Track> tracks)
+    {
+        if (TrackCount + tracks.Length > Tracks.Length)
+            Array.Resize(ref Tracks, Math.Max(Tracks.Length * 2, TrackCount + tracks.Length));
+        int start = TrackCount;
+        tracks.CopyTo(Tracks.AsSpan(start));
+        TrackCount += tracks.Length;
+        return start;
+    }
+
+    internal void AppendTracks(int count, Track track)
+    {
+        if (TrackCount + count > Tracks.Length)
+            Array.Resize(ref Tracks, Math.Max(Tracks.Length * 2, TrackCount + count));
+        Tracks.AsSpan(TrackCount, count).Fill(track);
+        TrackCount += count;
+    }
 
     /// <summary>A flexible, invisible gap that takes remaining space along the parent's main axis.</summary>
     public Element<TMsg> Spacer(float weight = 1) => Box().Grow(weight);
@@ -589,6 +632,7 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         d = default;
         d.FirstChild = d.LastChild = d.NextSibling = -1;
         d.Paint.Opacity = 1;
+        d.Paint.Transform = Transform2D.Identity;
         return index;
     }
 
@@ -684,7 +728,54 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
     public Element<TMsg> Padding(float all) { D.Layout.Padding = Edges.All(all); return this; }
     public Element<TMsg> Padding(float horizontal, float vertical) { D.Layout.Padding = Edges.Symmetric(horizontal, vertical); return this; }
     public Element<TMsg> Padding(Edges padding) { D.Layout.Padding = padding; return this; }
-    public Element<TMsg> Gap(float gap) { D.Layout.Gap = gap; return this; }
+    public Element<TMsg> Gap(float gap) { D.Layout.Gap = gap; D.Layout.RowGap = gap; return this; }
+
+    /// <summary>A grid's gaps between columns and between rows.</summary>
+    public Element<TMsg> Gap(float column, float row) { D.Layout.Gap = column; D.Layout.RowGap = row; return this; }
+
+    /// <summary>A grid's column tracks, left to right.</summary>
+    public Element<TMsg> Columns(params ReadOnlySpan<Track> tracks)
+    {
+        int start = _ui.AppendTracks(tracks);
+        D.ColumnStart = start;
+        D.ColumnCount = tracks.Length;
+        return this;
+    }
+
+    /// <summary>A grid of <paramref name="count"/> equal columns (<c>Track.Fr(1)</c> each).</summary>
+    public Element<TMsg> Columns(int count)
+    {
+        count = Math.Max(1, count);
+        D.ColumnStart = _ui.TrackCount;
+        _ui.AppendTracks(count, Track.Fr(1));
+        D.ColumnCount = count;
+        return this;
+    }
+
+    /// <summary>A grid's row tracks, top to bottom; rows needed past these are <see cref="Track.Auto"/>.</summary>
+    public Element<TMsg> Rows(params ReadOnlySpan<Track> tracks)
+    {
+        int start = _ui.AppendTracks(tracks);
+        D.RowStart = start;
+        D.RowCount = tracks.Length;
+        return this;
+    }
+
+    /// <summary>Puts this child of a grid in a cell (0-based column and row), spanning columns and rows to its right and below.</summary>
+    public Element<TMsg> Cell(int column, int row, int columnSpan = 1, int rowSpan = 1)
+    {
+        D.Layout.Column = (short)Math.Clamp(column + 1, 1, short.MaxValue);
+        D.Layout.Row = (short)Math.Clamp(row + 1, 1, short.MaxValue);
+        return CellSpan(columnSpan, rowSpan);
+    }
+
+    /// <summary>Makes this child of a grid span columns and rows, in the next free cells that fit it.</summary>
+    public Element<TMsg> CellSpan(int columnSpan, int rowSpan = 1)
+    {
+        D.Layout.ColumnSpan = (short)Math.Clamp(columnSpan, 1, short.MaxValue);
+        D.Layout.RowSpan = (short)Math.Clamp(rowSpan, 1, short.MaxValue);
+        return this;
+    }
     public Element<TMsg> Direction(Axis axis) { D.Layout.Direction = axis; return this; }
     public Element<TMsg> AlignItems(Align align) { D.Layout.AlignItems = align; return this; }
     public Element<TMsg> Justify(Justify justify) { D.Layout.Justify = justify; return this; }
@@ -699,6 +790,20 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
     public Element<TMsg> Radius(float radius) { D.Paint.Radius = radius; return this; }
     public Element<TMsg> Border(float width, ColorF color) { D.Paint.BorderWidth = width; D.Paint.BorderColor = color; return this; }
     public Element<TMsg> Opacity(float opacity) { D.Paint.Opacity = opacity; return this; }
+    // Transforms: drawn only, never laid out. The element and everything inside it move, scale and turn
+    // together; hit testing, sliders, text fields and selection follow. They animate with the element's spring.
+
+    /// <summary>Moves the element by (x, y) logical px after layout.</summary>
+    public Element<TMsg> Translate(float x, float y) { D.Paint.Transform = D.Paint.Transform with { TranslateX = x, TranslateY = y }; return this; }
+    /// <summary>Scales the element about its transform origin (the centre by default).</summary>
+    public Element<TMsg> Scale(float scale) { D.Paint.Transform = D.Paint.Transform with { ScaleX = scale, ScaleY = scale }; return this; }
+    public Element<TMsg> Scale(float scaleX, float scaleY) { D.Paint.Transform = D.Paint.Transform with { ScaleX = scaleX, ScaleY = scaleY }; return this; }
+    /// <summary>Rotates the element clockwise by <paramref name="degrees"/> about its transform origin.</summary>
+    public Element<TMsg> Rotate(float degrees) { D.Paint.Transform = D.Paint.Transform with { Rotate = degrees }; return this; }
+    /// <summary>The point scaling and rotation are about, as fractions of the element's size: (0, 0) top left, (0.5, 0.5) the centre (default).</summary>
+    public Element<TMsg> TransformOrigin(float x, float y) { D.Paint.Transform = D.Paint.Transform with { OriginX = x, OriginY = y }; return this; }
+    public Element<TMsg> Transform(in Transform2D transform) { D.Paint.Transform = transform; return this; }
+
     public Element<TMsg> HoverFill(ColorF color) { D.Paint.HoverFill = color; D.Paint.HasHoverFill = true; return this; }
     public Element<TMsg> PressedFill(ColorF color) { D.Paint.PressedFill = color; D.Paint.HasPressedFill = true; return this; }
 

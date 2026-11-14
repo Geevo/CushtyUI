@@ -84,6 +84,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool SentUnclipped;
         public bool SentPassThrough;
         public bool AlphaGroup;     // has had an opacity other than 1: its children are placed under it to inherit it
+        public bool TransformGroup; // has had a transform: its children are placed under it to be drawn through it
+        public Transform2D SentTransform;
         public Role Role;               // as described (None = worked out when the semantic tree is read)
         public bool Checked;
         public bool OwnDisabled;        // Disabled() on this element (dimmed)
@@ -110,6 +112,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int SelA, SelB;          // the part of the text selection in this text node
         public bool SelMore;            // the selection runs on past its end (a sliver shows the break)
         public uint SelStamp;
+        public int GridColumns, GridRows;  // a grid's tracks as described (in _gridTracks: columns, then rows)
+        public int GridColumnsN, GridRowsN; // and as placed, with the implicit ones its children needed
+        public int CellColumn, CellRow;     // a grid child's cell, 0-based, as placed
     }
 
     private readonly record struct NodeKey(int Parent, long Key);
@@ -175,6 +180,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TextRun[] _runScratch = new TextRun[16];
     private int _paragraphStart;    // the paragraph being reconciled: its text's start in the description's chars
     private char[] _chars = [];
+    private Track[] _uiTracks = [];
+    private Track[]?[] _gridTracks = new Track[]?[256]; // a grid's tracks (kept with the slot, reused)
+    private float[]?[] _gridSizes = new float[]?[256];  // a grid's base track sizes, then column and row offsets
+    private bool[] _occupied = new bool[64];             // grid placement scratch
 
     /// <summary>Colour of the keyboard focus ring.</summary>
     public static ColorF FocusRingColor { get; set; } = new(0.38f, 0.62f, 1f);
@@ -235,6 +244,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _generation++;
         _nodes[0].Generation = _generation;
         _chars = ui.Chars;
+        _uiTracks = ui.Tracks;
         _overlayCount = 0;
 
         Reconcile(ui.Items, 0, 0, parentAnimated: false, parentSpring: default, clipAncestor: -1, parentDisabled: false);
@@ -298,6 +308,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.HasFileDrop = desc.HasFileDrop;
             _fileDrops[n] = desc.FileDrop;
             SyncImage(n, ref desc);
+            SyncGridTracks(n, ref desc);
             bool pathToggled = SyncPath(n, ref desc); // an icon is drawn in the text colour
             bool overlay = desc.Overlay;
             if (overlay != node.Overlay || (overlay && (node.Placement != desc.Placement || node.MatchAnchorWidth != desc.MatchAnchorWidth
@@ -324,7 +335,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // Opacity other than 1 makes the node a group for good (an animation ending at 1 doesn't re-place
             // the subtree); a group that doesn't clip passes opacity through without clipping.
             if (desc.Paint.Opacity != 1 || desc.Disabled) node.AlphaGroup = true;
-            bool passThrough = node.AlphaGroup && !ClipsChildren(in desc);
+            if (!desc.Paint.Transform.IsIdentity) node.TransformGroup = true;
+            bool passThrough = (node.AlphaGroup || node.TransformGroup) && !ClipsChildren(in desc);
             if (node.SentClip != clipAncestor || node.SentUnclipped != overlay || node.SentPassThrough != passThrough)
             {
                 node.SentClip = clipAncestor;
@@ -365,7 +377,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 SyncPaint(n, interaction: disabledToggled && !node.IsNew);
             }
         }
-        int childClip = ClipsChildren(in desc) || _nodes[n].AlphaGroup ? n : clipAncestor;
+        int childClip = ClipsChildren(in desc) || _nodes[n].AlphaGroup || _nodes[n].TransformGroup ? n : clipAncestor;
 
         // Remember the previous child order, then rebuild the child list from the description.
         int oldStart = _scratchTop;
@@ -448,6 +460,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Array.Resize(ref _labels, n * 2);
                 Array.Resize(ref _a11y, n * 2);
                 Array.Resize(ref _images, n * 2);
+                Array.Resize(ref _gridTracks, n * 2);
+                Array.Resize(ref _gridSizes, n * 2);
             }
         }
 
@@ -482,6 +496,24 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// Sends the image (and its fit) when it, its fit or its loading state changed. A load finishing changes the
     /// natural size, so layout runs again.
     /// </summary>
+    /// <summary>Copies a grid's tracks from the pass's arena when they changed (re-laying it out).</summary>
+    private void SyncGridTracks(int n, ref ElementDesc<TMsg> desc)
+    {
+        ref Node node = ref _nodes[n];
+        int columns = desc.Layout.Grid ? desc.ColumnCount : 0, rows = desc.Layout.Grid ? desc.RowCount : 0;
+        ReadOnlySpan<Track> c = _uiTracks.AsSpan(desc.ColumnStart, columns), r = _uiTracks.AsSpan(desc.RowStart, rows);
+        Track[]? held = _gridTracks[n];
+        if (node.GridColumns == columns && node.GridRows == rows
+            && (columns + rows == 0 || (c.SequenceEqual(held.AsSpan(0, columns)) && r.SequenceEqual(held.AsSpan(columns, rows)))))
+            return;
+        if (columns + rows > (held?.Length ?? 0)) _gridTracks[n] = held = new Track[Math.Max(8, columns + rows)];
+        c.CopyTo(held.AsSpan());
+        r.CopyTo(held.AsSpan(columns));
+        node.GridColumns = columns;
+        node.GridRows = rows;
+        MarkDirty(n);
+    }
+
     private void SyncImage(int n, ref ElementDesc<TMsg> desc)
     {
         ref Node node = ref _nodes[n];
@@ -872,6 +904,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (flow > 1) main += l.Gap * (flow - 1);
 
         float contentW = row ? main : cross, contentH = row ? cross : main;
+        if (l.Grid)
+        {
+            PlaceGrid(n);
+            contentW = SizeGridTracks(n, columns: true);
+            contentH = SizeGridTracks(n, columns: false);
+        }
         if (node.HasText && _texts[n] is { } text && Shaper != null)
         {
             // Round up so the arranged box never truncates the line it was measured for.
@@ -934,6 +972,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (node.Virtual)
         {
             ArrangeRows(n, inner);
+            return;
+        }
+        if (l.Grid)
+        {
+            ArrangeGrid(n, rect, inner);
             return;
         }
 
@@ -1013,6 +1056,264 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         if (_nodes[n].Layout.Scroll != ScrollMode.None) SyncScrollExtent(n);
+    }
+
+    // Grids ---------------------------------------------------------------------------------------
+
+    // A child laid out in its grid's cells (not taken out of flow, a popup or a text run).
+    private bool InGrid(int c) => !_nodes[c].Layout.Absolute && !_nodes[c].Overlay && !_nodes[c].IsSpan;
+
+    private static int SpanOf(short span) => span < 1 ? 1 : span;
+
+    private Track TrackAt(int n, bool columns, int i)
+    {
+        ref Node node = ref _nodes[n];
+        if (columns) return i < node.GridColumns ? _gridTracks[n]![i] : Track.Auto;
+        return i < node.GridRows ? _gridTracks[n]![node.GridColumns + i] : Track.Auto;
+    }
+
+    /// <summary>
+    /// Puts each child of a grid in its cells: those with a <c>Cell</c> first, then the rest in the next free cells
+    /// that fit them, row by row, never going back (CSS's sparse auto-placement). Adds the columns a cell reaches past
+    /// the last track and the rows the children need.
+    /// </summary>
+    private void PlaceGrid(int n)
+    {
+        ref Node node = ref _nodes[n];
+        int cols = Math.Max(1, node.GridColumns), rows = node.GridRows;
+        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            ref LayoutStyle cl = ref _nodes[c].Layout;
+            if (InGrid(c) && cl.Column > 0) cols = Math.Max(cols, cl.Column - 1 + SpanOf(cl.ColumnSpan));
+        }
+        int occRows = 0;
+        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            ref Node child = ref _nodes[c];
+            if (!InGrid(c) || (child.Layout.Column == 0 && child.Layout.Row == 0)) continue;
+            int r0 = Math.Max(0, child.Layout.Row - 1), c0 = Math.Max(0, child.Layout.Column - 1);
+            int rs = SpanOf(child.Layout.RowSpan), cs = SpanOf(child.Layout.ColumnSpan);
+            Occupy(r0, c0, rs, cs, cols, ref occRows);
+            child.CellRow = r0;
+            child.CellColumn = c0;
+            rows = Math.Max(rows, r0 + rs);
+        }
+        int cr = 0, cc = 0;
+        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            ref Node child = ref _nodes[c];
+            if (!InGrid(c) || child.Layout.Column != 0 || child.Layout.Row != 0) continue;
+            int rs = SpanOf(child.Layout.RowSpan), cs = Math.Min(cols, SpanOf(child.Layout.ColumnSpan));
+            while (true)
+            {
+                if (cc + cs > cols) { cc = 0; cr++; continue; }
+                if (Free(cr, cc, rs, cs, cols, ref occRows)) break;
+                cc++;
+            }
+            Occupy(cr, cc, rs, cs, cols, ref occRows);
+            child.CellRow = cr;
+            child.CellColumn = cc;
+            rows = Math.Max(rows, cr + rs);
+            cc += cs;
+        }
+        node.GridColumnsN = cols;
+        node.GridRowsN = rows;
+    }
+
+    private bool Free(int r0, int c0, int rs, int cs, int cols, ref int occRows)
+    {
+        EnsureOccupied(r0 + rs, cols, ref occRows);
+        for (int r = r0; r < r0 + rs; r++)
+            for (int c = c0; c < c0 + cs; c++)
+                if (_occupied[r * cols + c]) return false;
+        return true;
+    }
+
+    private void Occupy(int r0, int c0, int rs, int cs, int cols, ref int occRows)
+    {
+        EnsureOccupied(r0 + rs, cols, ref occRows);
+        for (int r = r0; r < r0 + rs; r++)
+            for (int c = c0; c < Math.Min(cols, c0 + cs); c++)
+                _occupied[r * cols + c] = true;
+    }
+
+    // Grows the placement grid to cover rows, clearing the rows it adds (it is reused from grid to grid).
+    private void EnsureOccupied(int rows, int cols, ref int occRows)
+    {
+        if (rows <= occRows) return;
+        if (rows * cols > _occupied.Length) Array.Resize(ref _occupied, Math.Max(_occupied.Length * 2, rows * cols));
+        Array.Clear(_occupied, occRows * cols, (rows - occRows) * cols);
+        occRows = rows;
+    }
+
+    private float[] GridSizes(int n)
+    {
+        ref Node node = ref _nodes[n];
+        int need = 2 * (node.GridColumnsN + node.GridRowsN) + 2;
+        float[]? sizes = _gridSizes[n];
+        if (sizes == null || sizes.Length < need) _gridSizes[n] = sizes = new float[Math.Max(16, need)];
+        return sizes;
+    }
+
+    /// <summary>
+    /// A grid's tracks along one axis at their content size: fixed tracks as given; auto tracks fit the children
+    /// in them (a spanning child's excess shared between the auto tracks it spans); fractional tracks at the
+    /// smallest size per fraction that fits their children, spanning ones included. Stores the base sizes and
+    /// returns their total with the gaps.
+    /// </summary>
+    private float SizeGridTracks(int n, bool columns)
+    {
+        ref Node node = ref _nodes[n];
+        float[] sizes = GridSizes(n);
+        int count = columns ? node.GridColumnsN : node.GridRowsN, off = columns ? 0 : node.GridColumnsN;
+        float gap = columns ? node.Layout.Gap : node.Layout.RowGap;
+        Span<float> size = sizes.AsSpan(off, count);
+        for (int t = 0; t < count; t++)
+        {
+            Track k = TrackAt(n, columns, t);
+            size[t] = k.Kind == TrackKind.Px ? k.Value : 0;
+        }
+        float unit = 0;
+        // Children in one track.
+        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            if (!InGrid(c)) continue;
+            ref Node child = ref _nodes[c];
+            int start = columns ? child.CellColumn : child.CellRow;
+            int span = Math.Min(count - start, SpanOf(columns ? child.Layout.ColumnSpan : child.Layout.RowSpan));
+            if (span != 1) continue;
+            float item = columns ? child.Measured.X : child.Measured.Y;
+            Track k = TrackAt(n, columns, start);
+            if (k.Kind == TrackKind.Auto) size[start] = MathF.Max(size[start], item);
+            else if (k.Kind == TrackKind.Fr && k.Value > 0) unit = MathF.Max(unit, item / k.Value);
+        }
+        // Spanning children: over auto tracks only, the excess is shared between them; over fractional tracks, it
+        // raises the size per fraction.
+        for (int pass = 0; pass < 2; pass++)
+            for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+            {
+                if (!InGrid(c)) continue;
+                ref Node child = ref _nodes[c];
+                int start = columns ? child.CellColumn : child.CellRow;
+                int span = Math.Min(count - start, SpanOf(columns ? child.Layout.ColumnSpan : child.Layout.RowSpan));
+                if (span < 2) continue;
+                float item = columns ? child.Measured.X : child.Measured.Y;
+                float fixedPart = gap * (span - 1), fr = 0;
+                int autos = 0;
+                for (int t = start; t < start + span; t++)
+                {
+                    Track k = TrackAt(n, columns, t);
+                    if (k.Kind == TrackKind.Fr) fr += k.Value;
+                    else fixedPart += size[t];
+                    if (k.Kind == TrackKind.Auto) autos++;
+                }
+                if (pass == 0 && fr == 0 && autos > 0 && item > fixedPart)
+                {
+                    float each = (item - fixedPart) / autos;
+                    for (int t = start; t < start + span; t++)
+                        if (TrackAt(n, columns, t).Kind == TrackKind.Auto) size[t] += each;
+                }
+                else if (pass == 1 && fr > 0) unit = MathF.Max(unit, (item - fixedPart) / fr);
+            }
+        float total = count > 1 ? gap * (count - 1) : 0;
+        for (int t = 0; t < count; t++)
+        {
+            Track k = TrackAt(n, columns, t);
+            if (k.Kind == TrackKind.Fr) size[t] = unit * k.Value;
+            total += size[t];
+        }
+        return total;
+    }
+
+    /// <summary>
+    /// Where a grid's tracks start along one axis in <paramref name="available"/> space: fixed and auto tracks at their
+    /// base size, fractional tracks sharing what is left by their fraction (none if nothing is: they can end smaller
+    /// than their children); with no fractional tracks, the auto tracks share it equally. Along a scrolling axis
+    /// every track keeps its content size.
+    /// </summary>
+    private void PlaceGridTracks(int n, bool columns, float origin, float available, bool scrolls)
+    {
+        ref Node node = ref _nodes[n];
+        float[] sizes = _gridSizes[n]!;
+        int cols = node.GridColumnsN, rows = node.GridRowsN;
+        int count = columns ? cols : rows, off = columns ? 0 : cols;
+        int at = cols + rows + (columns ? 0 : cols + 1);
+        float gap = columns ? node.Layout.Gap : node.Layout.RowGap;
+        float rest = available - (count > 1 ? gap * (count - 1) : 0), frSum = 0;
+        for (int t = 0; t < count; t++)
+        {
+            Track k = TrackAt(n, columns, t);
+            if (k.Kind == TrackKind.Fr) frSum += k.Value;
+            else rest -= sizes[off + t];
+        }
+        float unit = frSum > 0 ? MathF.Max(0, rest) / frSum : 0;
+        // With no fractional tracks, auto tracks share what is left (as CSS stretches them).
+        int autos = 0;
+        if (frSum == 0 && rest > 0 && !scrolls)
+            for (int t = 0; t < count; t++)
+                if (TrackAt(n, columns, t).Kind == TrackKind.Auto) autos++;
+        float extra = autos > 0 ? rest / autos : 0;
+        float pos = origin;
+        for (int t = 0; t < count; t++)
+        {
+            sizes[at + t] = pos;
+            Track k = TrackAt(n, columns, t);
+            pos += k.Kind switch
+            {
+                TrackKind.Fr when !scrolls => unit * k.Value,
+                TrackKind.Auto => sizes[off + t] + extra,
+                _ => sizes[off + t],
+            } + gap;
+        }
+        sizes[at + count] = pos;
+    }
+
+    private void ArrangeGrid(int n, RectF rect, RectF inner)
+    {
+        ref Node node = ref _nodes[n];
+        ref LayoutStyle l = ref node.Layout;
+        int cols = node.GridColumnsN, rows = node.GridRowsN;
+        PlaceGridTracks(n, columns: true, inner.X, inner.Width, (l.Scroll & ScrollMode.Horizontal) != 0);
+        PlaceGridTracks(n, columns: false, inner.Y, inner.Height, (l.Scroll & ScrollMode.Vertical) != 0);
+        float[] at = _gridSizes[n]!;
+        int x0 = cols + rows, y0 = x0 + cols + 1;
+        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            ref Node child = ref _nodes[c];
+            ref LayoutStyle cl = ref child.Layout;
+            if (child.Overlay) continue; // placed against its anchor by ArrangeOverlays
+            if (child.IsSpan) { Arrange(c, rect); continue; }
+            if (cl.Absolute)
+            {
+                float aw = cl.Width.Kind == SizeKind.Fill ? inner.Width : child.Measured.X;
+                float ah = cl.Height.Kind == SizeKind.Fill ? inner.Height : child.Measured.Y;
+                Arrange(c, new RectF(inner.X + cl.Offset.X, inner.Y + cl.Offset.Y, aw, ah));
+                continue;
+            }
+            int ce = Math.Min(cols, child.CellColumn + SpanOf(cl.ColumnSpan)), re = Math.Min(rows, child.CellRow + SpanOf(cl.RowSpan));
+            float cx = at[x0 + child.CellColumn], cw = MathF.Max(0, at[x0 + ce] - l.Gap - cx);
+            float cy = at[y0 + child.CellRow], ch = MathF.Max(0, at[y0 + re] - l.RowGap - cy);
+            (float x, float w) = CellAxis(cl.Width, child.Measured.X, cx, cw, l.AlignItems, WrapsAlong(c, true), cl.MinWidth, cl.MaxWidth);
+            (float y, float h) = CellAxis(cl.Height, child.Measured.Y, cy, ch, l.AlignItems, false, cl.MinHeight, cl.MaxHeight);
+            Arrange(c, new RectF(x, y, w, h));
+        }
+        if (l.Scroll != ScrollMode.None) SyncScrollExtent(n);
+    }
+
+    // A grid child's place along one axis of its cell: stretched (auto size, Stretch) or filling it, else at its
+    // own size aligned by the grid's AlignItems (wrapping text no wider than the cell).
+    private static (float Pos, float Size) CellAxis(Length length, float measured, float start, float cell, Align align, bool wraps, float min, float max)
+    {
+        bool stretch = length.Kind == SizeKind.Fill || (length.Kind == SizeKind.Auto && align == Align.Stretch);
+        float size = stretch ? cell : wraps ? MathF.Min(measured, cell) : measured;
+        size = Clamp(size, min, max);
+        float pos = align switch
+        {
+            Align.Center => start + (cell - size) * 0.5f,
+            Align.End => start + cell - size,
+            _ => start,
+        };
+        return (pos, size);
     }
 
     // Virtualised lists ---------------------------------------------------------------------------
@@ -1216,6 +1517,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             node.SentShadow = default; // the slot may have held another node
             node.SentGradient = GradientKind.None;
+            node.SentTransform = Transform2D.Identity;
+        }
+        ref readonly Transform2D xf = ref p.Transform;
+        if (node.SentTransform != xf)
+        {
+            SendPaint(n, VisualProperty.Transform, new Vector4(xf.TranslateX, xf.TranslateY, xf.ScaleX, xf.ScaleY), animate, spec);
+            SendPaint(n, VisualProperty.Rotation, new Vector4(xf.Rotate, xf.OriginX, xf.OriginY, 0), animate, spec);
+            node.SentTransform = xf;
         }
         ref readonly BoxShadow shadow = ref p.Shadow;
         if (first ? !shadow.IsNone : node.SentShadow != shadow)
@@ -1370,6 +1679,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private float _dragOffset, _dragSentOffset; // recorded and last sent drag offsets
     private bool _dragPending;        // _dragOffset not sent yet
     private RectF _dragRect;          // the container's presented rect when the drag began
+    private Matrix3x2 _dragToLocal = Matrix3x2.Identity; // window to the container's own space (its transforms)
 
     /// <summary>True while a scrollbar thumb is held.</summary>
     public bool DraggingScrollbar => _dragScroller >= 0;
@@ -1392,6 +1702,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (node.Layout.Scrollbar <= 0 || node.Layout.Scroll == ScrollMode.None || !node.HasSentExtent) continue;
             if (!snapshot.TryGetBounds(n + 1, out RectF rect)) continue;
             snapshot.TryGetScrollOffset(n + 1, out Vector2 offset);
+            snapshot.TryGetToLocal(n + 1, out Matrix3x2 toLocal);
+            Vector2 at = Vector2.Transform(new Vector2(x, y), toLocal);
+            x = at.X;
+            y = at.Y;
             for (int axis = 1; axis >= 0; axis--)
             {
                 if (!Scrollbars.Track(rect, node.SentExtent, node.Layout.Scrollbar, axis, out RectF track)) continue;
@@ -1409,6 +1723,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     _dragAxis = axis;
                     _dragGrab = p - start;
                     _dragRect = rect;
+                    _dragToLocal = toLocal;
                     Send(CompositorCommand.ScrollTo(n + 1, float.NaN, float.NaN, ScrollToMode.Snap, now, dragging: true));
                 }
                 else
@@ -1444,7 +1759,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_dragScroller < 0) return false;
         int n = _dragScroller;
         if (!_nodes[n].Alive) { _dragScroller = -1; return false; }
-        float p = (_dragAxis == 1 ? y : x) - _dragGrab;
+        Vector2 at = Vector2.Transform(new Vector2(x, y), _dragToLocal);
+        float p = (_dragAxis == 1 ? at.Y : at.X) - _dragGrab;
         float offset = (float)Scrollbars.OffsetForThumb(_dragRect, _nodes[n].SentExtent, _nodes[n].Layout.Scrollbar, _dragAxis, p);
         if (offset == _dragSentOffset) return true;
         _dragOffset = offset;
@@ -1685,6 +2001,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         TextLayout? layout = _texts[n];
         if (layout == null || node.ShowsPlaceholder) return 0;
         RectF rect = snapshot != null && snapshot.TryGetBounds(n + 1, out RectF presented) ? presented : node.SentRect;
+        if (snapshot != null && snapshot.TryMapToLocal(n + 1, x, y, out Vector2 at)) (x, y) = (at.X, at.Y);
         ref LayoutStyle l = ref node.Layout;
         float dy = layout.PlaceOffsetY(MathF.Max(0, node.Rect.Height - l.Padding.Vertical));
         float lx = x - rect.X - l.Padding.Left + node.EditScrollX;
@@ -2236,10 +2553,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     // The knob's centre follows the pointer, over the track inset by half a knob at each end.
-    private bool SetSliderFrom(int n, float x)
+    private bool SetSliderFrom(int n, float x, float y)
     {
         ref Node node = ref _nodes[n];
         RectF rect = Snapshot != null && Snapshot.TryGetBounds(n + 1, out RectF presented) ? presented : node.SentRect;
+        if (!float.IsNaN(y) && Snapshot != null && Snapshot.TryMapToLocal(n + 1, x, y, out Vector2 at)) x = at.X;
         const float Knob = Ui<TMsg>.SliderKnob;
         float left = rect.X + node.Layout.Padding.Left + Knob / 2;
         float travel = rect.Width - node.Layout.Padding.Horizontal - Knob;
@@ -2252,7 +2570,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// Pointer pressed over a slider: focuses it, moves the value to the pointer and holds the knob.
     /// Returns true if a slider took the press; <paramref name="changed"/> and its message if the value moved.
     /// </summary>
-    public bool SliderPointerDown(int hitVisualId, float x, double now, out bool changed, out TMsg message)
+    public bool SliderPointerDown(int hitVisualId, float x, double now, out bool changed, out TMsg message) =>
+        SliderPointerDown(hitVisualId, x, float.NaN, now, out changed, out message);
+
+    /// <summary>
+    /// As <see cref="SliderPointerDown(int, float, double, out bool, out TMsg)"/>, with the pointer's y: a slider drawn through a
+    /// transform (turned, say) maps the whole point into its own space.
+    /// </summary>
+    public bool SliderPointerDown(int hitVisualId, float x, float y, double now, out bool changed, out TMsg message)
     {
         changed = false;
         message = default;
@@ -2262,20 +2587,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         LastCommands = 0;
         SetFocus(n);
         _sliding = n;
-        changed = SetSliderFrom(n, x);
+        changed = SetSliderFrom(n, x, y);
         message = _clicks[n];
         return true;
     }
 
     /// <summary>While a slider is held, moves its value to the pointer. Returns true while sliding.</summary>
-    public bool SliderPointerMove(float x, out bool changed, out TMsg message)
+    public bool SliderPointerMove(float x, out bool changed, out TMsg message) => SliderPointerMove(x, float.NaN, out changed, out message);
+
+    /// <summary>As <see cref="SliderPointerMove(float, out bool, out TMsg)"/>, with the pointer's y (for transformed sliders).</summary>
+    public bool SliderPointerMove(float x, float y, out bool changed, out TMsg message)
     {
         changed = false;
         message = default;
         int n = _sliding;
         if (n < 0) return false;
         if (!_nodes[n].Alive || _sliders[n] == null) { _sliding = -1; return false; }
-        changed = SetSliderFrom(n, x);
+        changed = SetSliderFrom(n, x, y);
         message = _clicks[n];
         return true;
     }

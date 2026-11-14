@@ -8,6 +8,8 @@ public sealed class Scene
 {
     private QuadPrimitive[] _quads = new QuadPrimitive[256];
     private int _count;
+    private TransformPrimitive[] _transforms = new TransformPrimitive[16];
+    private int _transformCount = 1; // 0: identity, never used by the shader
 
     public int QuadCount => _count;
 
@@ -19,7 +21,30 @@ public sealed class Scene
 
     public ReadOnlySpan<QuadPrimitive> Quads => _quads.AsSpan(0, _count);
 
-    public void Clear() => _count = 0;
+    /// <summary>Transforms quads refer to by index; index 0 is the identity (no transform).</summary>
+    public ReadOnlySpan<TransformPrimitive> Transforms => _transforms.AsSpan(0, _transformCount);
+
+    /// <summary>Stamped on every quad <see cref="AddQuad"/> returns (an index into <see cref="Transforms"/>).</summary>
+    public int CurrentTransform { get; set; }
+
+    public void Clear()
+    {
+        _count = 0;
+        _transformCount = 1;
+        CurrentTransform = 0;
+    }
+
+    /// <summary>Adds a transform and returns its index.</summary>
+    public int AddTransform(in TransformPrimitive transform)
+    {
+        if (_transformCount == _transforms.Length)
+        {
+            Array.Resize(ref _transforms, _transforms.Length * 2);
+            Growths++;
+        }
+        _transforms[_transformCount] = transform;
+        return _transformCount++;
+    }
 
     public ref QuadPrimitive AddQuad()
     {
@@ -30,6 +55,7 @@ public sealed class Scene
         }
         ref QuadPrimitive q = ref _quads[_count++];
         q = default;
+        q.Transform = CurrentTransform;
         return ref q;
     }
 }
