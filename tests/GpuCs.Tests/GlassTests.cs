@@ -54,7 +54,15 @@ internal static class GlassScene
 
     // Glass, or (Solid) what reduced transparency should draw: the theme's surface with the glass shadow.
     private static Element<Msg> Glass(Ui<Msg> ui, Element<Msg> e, GlassSceneState s) =>
-        s.Solid ? e.Fill(ui.Theme.Surface).Shadow(ui.Theme.Glass.Shadow) : e.Glass();
+        s.Solid ? e.Fill(ui.Theme.Surface).Shadow(ui.Theme.Glass.Shadow)
+        : s.Look == 0 ? e.Glass() : e.Glass(Look(ui.Theme.Glass, s.Look));
+
+    public static GlassStyle Look(in GlassStyle theme, int look) => look switch
+    {
+        1 => theme.Frosted(),
+        2 => theme.Clear(),
+        _ => theme,
+    };
 }
 
 internal sealed class GlassSceneState
@@ -63,6 +71,8 @@ internal sealed class GlassSceneState
     public bool WithGlass { get; set; } = true;
     public bool CardText { get; set; } = true;
     public bool Solid { get; set; }
+    /// <summary>0: the theme's glass (liquid), 1: Frosted(), 2: Clear().</summary>
+    public int Look { get; set; }
 }
 
 public class GlassTests
@@ -160,7 +170,40 @@ public class GlassTests
     [Arguments(true, 1f)]
     [Arguments(false, 2f)]
     [Arguments(true, 2f)]
-    public async Task TextOnGlassKeepsItsContrast(bool dark, float scale)
+    public async Task TextOnGlassKeepsItsContrast(bool dark, float scale) => await CheckContrast(dark, scale, 0);
+
+    [Test]
+    [Arguments(false, 1)]
+    [Arguments(true, 1)]
+    [Arguments(false, 2)]
+    [Arguments(true, 2)]
+    public async Task FrostedAndClearKeepTheContrastToo(bool dark, int look) => await CheckContrast(dark, 1, look);
+
+    [Test]
+    public async Task EachLookChangesWhatTheGlassShows()
+    {
+        // Frosted and Clear keep the theme's colours, rim, shadow and minimum, and each draws its own glass.
+        GlassStyle liquid = Theme.Dark.Glass, frosted = liquid.Frosted(), clear = liquid.Clear();
+        await Assert.That(frosted.Blur).IsGreaterThan(liquid.Blur);
+        await Assert.That(frosted.Tint.A).IsGreaterThan(liquid.Tint.A);
+        await Assert.That(clear.Blur).IsEqualTo(0f);
+        await Assert.That(clear.Depth).IsGreaterThan(liquid.Depth);
+        await Assert.That(frosted.MinContrast).IsEqualTo(liquid.MinContrast);
+        await Assert.That(clear.Rim).IsEqualTo(liquid.Rim);
+
+        using FontLibrary fonts = Headless.BundledFonts();
+        var images = new RgbaImage[3];
+        for (int look = 0; look < 3; look++)
+        {
+            using HeadlessHost host = Open(Theme.Dark, 1, fonts, new GlassSceneState { Look = look });
+            images[look] = host.Capture();
+        }
+        for (int a = 0; a < 3; a++)
+            for (int b = a + 1; b < 3; b++)
+                await Assert.That(ImageDiff.Compare(images[a], images[b], tolerance: 8).PixelsOverTolerance).IsGreaterThan(1000);
+    }
+
+    private static async Task CheckContrast(bool dark, float scale, int look)
     {
         // The card without its text: every pixel where text could sit (inside the padding) must give the
         // theme's text colour at least the glass's minimum contrast, whatever lies behind.
@@ -169,7 +212,7 @@ public class GlassTests
         double worst = double.MaxValue;
         foreach (float shift in (ReadOnlySpan<float>)[0f, 60f, 140f])
         {
-            using HeadlessHost host = Open(theme, scale, fonts, new GlassSceneState { CardText = false, Shift = shift });
+            using HeadlessHost host = Open(theme, scale, fonts, new GlassSceneState { CardText = false, Shift = shift, Look = look });
             RgbaImage image = host.Capture();
             double text = Luminance(theme.Text.R, theme.Text.G, theme.Text.B);
             for (int y = (int)(86 * scale); y < (int)(184 * scale); y++)

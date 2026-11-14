@@ -20,14 +20,15 @@ using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
 if (args.Length > 0 && args[0] == "--perf") return GlassPerf.Run();
-if (args.Length > 1 && args[0] == "--shot") return GlassPerf.Shot(args[1], Array.IndexOf(args, "light") > 1, Array.IndexOf(args, "2x") > 1 ? 2 : 1);
+if (args.Length > 1 && args[0] == "--shot") return GlassPerf.Shot(args[1], Array.IndexOf(args, "light") > 1, Array.IndexOf(args, "2x") > 1 ? 2 : 1,
+    Array.IndexOf(args, "frosted") > 1 ? 1 : Array.IndexOf(args, "clear") > 1 ? 2 : 0);
 return DesktopHost.Run(new GlassApp(), new DesktopOptions { Title = "gpu-cs · Glass", Width = GlassApp.Width, Height = GlassApp.Height });
 
-public enum Act : byte { None, Tab, Dark, Solid, Motion, Blur, Bend, OpenPlayer, ClosePlayer, Volume, Cluster, Notify, Dismiss, Play }
+public enum Act : byte { None, Tab, Look, Dark, Solid, Motion, Blur, Bend, OpenPlayer, ClosePlayer, Volume, Cluster, Notify, Dismiss, Play }
 
 public readonly record struct Msg(Act Action, int Id = 0);
 
-public sealed class GlassApp(int perfCards = -1, bool light = false) : UiApp<Msg>
+public sealed class GlassApp(int perfCards = -1, bool light = false, int look = 0) : UiApp<Msg>
 {
     public const int Width = 1100, Height = 720;
     private static readonly string[] TabNames = ["Listen now", "Browse", "Radio", "Library"];
@@ -36,8 +37,10 @@ public sealed class GlassApp(int perfCards = -1, bool light = false) : UiApp<Msg
     private int _tab;
     private bool _dark = !light, _solid, _motion, _player, _cluster, _playing;
     // The sliders start at the theme's look.
-    private readonly SliderState _blur = new(0, 30, Theme.Dark.Glass.Blur, step: 1);
-    private readonly SliderState _bend = new(0, 60, Theme.Dark.Glass.Depth, step: 1);
+    private static readonly string[] LookNames = ["Liquid", "Frosted", "Clear"];
+    private int _look = look;
+    private readonly SliderState _blur = new(0, 30, Look(Theme.Dark.Glass, look).Blur, step: 1);
+    private readonly SliderState _bend = new(0, 60, Look(Theme.Dark.Glass, look).Depth, step: 1);
     private readonly SliderState _volume = new(0, 100, 60, step: 1);
     private readonly List<int> _notes = new(8);
     private int _nextNote;
@@ -53,7 +56,7 @@ public sealed class GlassApp(int perfCards = -1, bool light = false) : UiApp<Msg
             PerfCards(ui, perfCards);
             return;
         }
-        GlassStyle look = t.Glass with { Blur = _blur.Value, Depth = _bend.Value };
+        GlassStyle look = Look(t.Glass, _look) with { Blur = _blur.Value, Depth = _bend.Value };
 
         // Tabs on a glass bar along the top.
         using (ui.Row().Key(10).Absolute(24, 20).Width(Width - 48).Height(56).Padding(16, 0).Gap(16).AlignItems(Align.Center)
@@ -72,6 +75,9 @@ public sealed class GlassApp(int perfCards = -1, bool light = false) : UiApp<Msg
             ui.Switch(_dark, new Msg(Act.Dark), "Dark").Key(2);
             ui.Switch(_solid, new Msg(Act.Solid), "Reduce transparency").Key(3);
             ui.Switch(_motion, new Msg(Act.Motion), "Reduce motion").Key(4);
+            using (ui.RadioGroup().Key(8).Label("Look").Direction(Axis.Row).Gap(12).Begin())
+                for (int i = 0; i < LookNames.Length; i++)
+                    ui.Radio(LookNames[i], i == _look, new Msg(Act.Look, i)).Key(i);
             Labelled(ui, 5, "Blur", _blur, new Msg(Act.Blur));
             Labelled(ui, 6, "Bend", _bend, new Msg(Act.Bend));
             ui.Text("Notify").Key(7).TextAlign(TextAlign.Center).Padding(14, 7).Radius(16).Fill(t.Accent).TextColor(t.OnAccent).OnClick(new Msg(Act.Notify));
@@ -185,11 +191,24 @@ public sealed class GlassApp(int perfCards = -1, bool light = false) : UiApp<Msg
         }
     }
 
+    private static GlassStyle Look(in GlassStyle theme, int look) => look switch
+    {
+        1 => theme.Frosted(),
+        2 => theme.Clear(),
+        _ => theme,
+    };
+
     protected override void Update(UiContext ui, Msg m)
     {
         switch (m.Action)
         {
             case Act.Tab: _tab = m.Id; break;
+            case Act.Look:
+                _look = m.Id;
+                GlassStyle preset = Look(Theme.Glass, _look);
+                _blur.Value = preset.Blur;
+                _bend.Value = preset.Depth;
+                break;
             case Act.Dark: _dark = !_dark; Theme = _dark ? Theme.Dark : Theme.Light; break;
             case Act.Solid: _solid = !_solid; ui.ReducedTransparency = _solid; break;
             case Act.Motion: _motion = !_motion; ui.ReducedMotion = _motion; break;
@@ -261,10 +280,10 @@ public static class GlassPerf
         return host.RendererDescription;
     }
 
-    public static int Shot(string path, bool light, float scale)
+    public static int Shot(string path, bool light, float scale, int look = 0)
     {
         using FontLibrary fonts = FontLibrary.CreateDefault() ?? throw new InvalidOperationException("No fonts.");
-        var app = new GlassApp(light: light);
+        var app = new GlassApp(light: light, look: look);
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = GlassApp.Width, Height = GlassApp.Height, Scale = scale, Fonts = fonts });
         host.Advance(0.5);
         app.ShowEverything();

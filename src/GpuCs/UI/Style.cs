@@ -132,6 +132,32 @@ public readonly record struct GlassStyle
     public float MinContrast { get; init; }
     /// <summary>The shadow under glass that doesn't set its own.</summary>
     public BoxShadow Shadow { get; init; }
+
+    // The theme's glass is the liquid look: little blur, a deep lens and a colour split. These derive the other common
+    // looks from any glass, keeping its colours, rim, shadow and contrast minimum. Every field stays the caller's to
+    // change after: theme.Glass.Frosted() with { Blur = 20 }.
+
+    /// <summary>Frosted: a heavy blur, a stronger tint and a shallow lens with no colour split.</summary>
+    public GlassStyle Frosted() => this with
+    {
+        Tint = Tint with { A = MathF.Min(1, Tint.A * 2.2f) },
+        Blur = 14,
+        Depth = 8,
+        LensWidth = 16,
+        Chroma = 0,
+        Saturation = 1.3f,
+    };
+
+    /// <summary>Clear: no blur, a faint tint and a deeper lens with a wider colour split.</summary>
+    public GlassStyle Clear() => this with
+    {
+        Tint = Tint with { A = Tint.A * 0.4f },
+        Blur = 0,
+        Depth = 36,
+        LensWidth = 28,
+        Chroma = 0.35f,
+        Saturation = 1.1f,
+    };
 }
 
 /// <summary>
