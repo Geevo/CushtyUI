@@ -1,0 +1,216 @@
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Text;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+/// <summary>Glass over a busy picture: a card with text, a row of pills and a round button.</summary>
+internal static class GlassScene
+{
+    public const int Width = 480, Height = 360;
+
+    public static void Render(Ui<Msg> ui, GlassSceneState s)
+    {
+        Theme t = ui.Theme;
+        ui.Root.LinearGradient(t.IsDark ? new ColorF(0.10f, 0.12f, 0.30f) : new ColorF(0.55f, 0.75f, 1f),
+            t.IsDark ? new ColorF(0.35f, 0.08f, 0.30f) : new ColorF(1f, 0.80f, 0.70f), 135);
+        // The picture behind: bright discs and stripes of text.
+        ui.Box().Key(1).Absolute(30 + s.Shift, 40).Size(150, 150).Radius(75).Fill(new ColorF(1f, 0.55f, 0.10f));
+        ui.Box().Key(2).Absolute(250, 20).Size(120, 120).Radius(60).Fill(new ColorF(0.10f, 0.80f, 0.90f));
+        ui.Box().Key(3).Absolute(330, 180).Size(140, 140).Radius(70).Fill(new ColorF(0.35f, 0.90f, 0.35f));
+        ui.Box().Key(4).Absolute(0, 230).Size(480, 18).Fill(new ColorF(1f, 1f, 1f, 0.85f));
+        ui.Box().Key(5).Absolute(0, 262).Size(480, 6).Fill(new ColorF(0.05f, 0.05f, 0.05f));
+        ui.Text("Glass shows what is behind it").Key(6).Absolute(12, 300).FontSize(22).TextColor(new ColorF(1f, 0.95f, 0.30f));
+
+        if (!s.WithGlass)
+        {
+            ui.Box().Key(10).Absolute(60, 70).Size(260, 130).Radius(22).Fill(new ColorF(0.95f, 0.95f, 0.95f));
+            return;
+        }
+        using (Glass(ui, ui.Column().Key(10).Absolute(60, 70).Size(260, 130).Padding(16).Gap(6).Radius(22), s).Begin())
+        {
+            if (s.CardText)
+            {
+                ui.Text("Now playing").Key(1).FontSize(18);
+                ui.Text("A card made of glass, its text kept readable").Key(2).FontSize(13).Wrap();
+            }
+        }
+        using (ui.Row().Key(20).Absolute(40, 220).Gap(10).Begin())
+        {
+            Pill(ui, 1, "Home", s);
+            Pill(ui, 2, "Library", s);
+            Pill(ui, 3, "Search", s);
+        }
+        Glass(ui, ui.Box().Key(30).Absolute(380, 60).Size(64, 64).Radius(32), s);
+    }
+
+    private static void Pill(Ui<Msg> ui, int key, string label, GlassSceneState s)
+    {
+        using (Glass(ui, ui.Row().Key(key).Size(90, 40).Radius(20), s).Center().Begin())
+            ui.Text(label).Key(1);
+    }
+
+    // Glass, or (Solid) what reduced transparency should draw: the theme's surface with the glass shadow.
+    private static Element<Msg> Glass(Ui<Msg> ui, Element<Msg> e, GlassSceneState s) =>
+        s.Solid ? e.Fill(ui.Theme.Surface).Shadow(ui.Theme.Glass.Shadow) : e.Glass();
+}
+
+internal sealed class GlassSceneState
+{
+    public float Shift { get; set; }
+    public bool WithGlass { get; set; } = true;
+    public bool CardText { get; set; } = true;
+    public bool Solid { get; set; }
+}
+
+public class GlassTests
+{
+    private static HeadlessHost Open(Theme theme, float scale, FontLibrary fonts, GlassSceneState? state = null, bool reducedTransparency = false) =>
+        Open(theme, scale, fonts, state ?? new GlassSceneState(), reducedTransparency, out _);
+
+    private static HeadlessHost Open(Theme theme, float scale, FontLibrary fonts, GlassSceneState state, bool reducedTransparency, out SceneApp app)
+    {
+        app = new SceneApp(ui => GlassScene.Render(ui, state)) { Theme = theme };
+        var host = new HeadlessHost(app, new HeadlessOptions { Width = GlassScene.Width, Height = GlassScene.Height, Scale = scale, Fonts = fonts });
+        host.Ui.ReducedTransparency = reducedTransparency;
+        app.Rerender();
+        host.Settle();
+        return host;
+    }
+
+    [Test]
+    [Arguments(false, 1f)]
+    [Arguments(true, 1f)]
+    [Arguments(false, 2f)]
+    [Arguments(true, 2f)]
+    public async Task GlassMatchesItsGolden(bool dark, float scale)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        Theme theme = dark ? Theme.Dark : Theme.Light;
+        using HeadlessHost host = Open(theme, scale, fonts);
+        ImageDiff diff = Headless.CheckGolden(host, $"glass-{(dark ? "dark" : "light")}@{scale:0}x");
+        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+    }
+
+    [Test]
+    public async Task AllGlassInTheSceneSharesOneBackdrop()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(Theme.Dark, 1, fonts);
+        await Assert.That(host.LastBackdropSegments).IsEqualTo(1);
+        await Assert.That(host.LastBackdropBlurs).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task AStillFrameReusesTheBlurAndAMoveBehindRedoesIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var state = new GlassSceneState();
+        using HeadlessHost host = Open(Theme.Dark, 1, fonts, state, false, out SceneApp app);
+        RgbaImage first = host.Capture();
+        RgbaImage again = host.Capture();
+        await Assert.That(host.LastBackdropSegments).IsEqualTo(1);
+        await Assert.That(host.LastBackdropBlurs).IsEqualTo(0);
+        var same = ImageDiff.Compare(first, again, tolerance: 0);
+        await Assert.That(same.ToString()).IsEqualTo(same.Within ? same.ToString() : "match");
+
+        state.Shift = 12;
+        app.Rerender();
+        host.Settle();
+        await Assert.That(host.LastBackdropBlurs).IsEqualTo(1);
+
+        // And a fresh window showing that state draws the same pixels as the one that redid its blur.
+        using HeadlessHost fresh = Open(Theme.Dark, 1, fonts, new GlassSceneState { Shift = 12 });
+        var diff = ImageDiff.Compare(fresh.Capture(), host.Capture(), tolerance: 0);
+        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+    }
+
+    [Test]
+    public async Task AWindowWithoutGlassMakesNoBackdrop()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(Theme.Dark, 1, fonts, new GlassSceneState { WithGlass = false });
+        host.Capture();
+        await Assert.That(host.LastBackdropSegments).IsEqualTo(0);
+        await Assert.That(host.LastBackdropBlurs).IsEqualTo(0);
+    }
+
+    [Test]
+    [Arguments(false, 1f)]
+    [Arguments(true, 1f)]
+    [Arguments(false, 2f)]
+    [Arguments(true, 2f)]
+    public async Task ReducedTransparencyDrawsTheSolidSurface(bool dark, float scale)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        Theme theme = dark ? Theme.Dark : Theme.Light;
+        using HeadlessHost reduced = Open(theme, scale, fonts, reducedTransparency: true);
+        using HeadlessHost solid = Open(theme, scale, fonts, new GlassSceneState { Solid = true });
+        RgbaImage a = reduced.Capture(), b = solid.Capture();
+        await Assert.That(reduced.LastBackdropSegments).IsEqualTo(0);
+        var diff = ImageDiff.Compare(a, b, tolerance: 0);
+        if (!diff.Within) Headless.SaveFailure("glass-reduced", a, b);
+        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+    }
+
+    [Test]
+    [Arguments(false, 1f)]
+    [Arguments(true, 1f)]
+    [Arguments(false, 2f)]
+    [Arguments(true, 2f)]
+    public async Task TextOnGlassKeepsItsContrast(bool dark, float scale)
+    {
+        // The card without its text: every pixel where text could sit (inside the padding) must give the
+        // theme's text colour at least the glass's minimum contrast, whatever lies behind.
+        using FontLibrary fonts = Headless.BundledFonts();
+        Theme theme = dark ? Theme.Dark : Theme.Light;
+        double worst = double.MaxValue;
+        foreach (float shift in (ReadOnlySpan<float>)[0f, 60f, 140f])
+        {
+            using HeadlessHost host = Open(theme, scale, fonts, new GlassSceneState { CardText = false, Shift = shift });
+            RgbaImage image = host.Capture();
+            double text = Luminance(theme.Text.R, theme.Text.G, theme.Text.B);
+            for (int y = (int)(86 * scale); y < (int)(184 * scale); y++)
+                for (int x = (int)(76 * scale); x < (int)(304 * scale); x++)
+                {
+                    Span<byte> p = image.Pixel(x, y);
+                    double bg = Luminance(p[0] / 255f, p[1] / 255f, p[2] / 255f);
+                    double ratio = (Math.Max(bg, text) + 0.05) / (Math.Min(bg, text) + 0.05);
+                    worst = Math.Min(worst, ratio);
+                }
+        }
+        await Assert.That(worst).IsGreaterThanOrEqualTo(theme.Glass.MinContrast);
+    }
+
+    [Test]
+    public async Task GlassOverAMovingPictureAllocatesNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var state = new GlassSceneState();
+        using HeadlessHost host = Open(Theme.Dark, 1, fonts, state, false, out SceneApp app);
+        void Round()
+        {
+            for (int i = 1; i <= 8; i++)
+            {
+                state.Shift = i * 10;
+                app.Rerender();
+                host.Settle();
+            }
+            state.Shift = 0;
+            app.Rerender();
+            host.Settle();
+        }
+        for (int i = 0; i < 5; i++) Round();
+        int frames = host.FramesRendered;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 20; i++) Round();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(host.FramesRendered - frames).IsGreaterThanOrEqualTo(180);
+        await Allocations.AssertNone(bytes);
+    }
+
+    private static double Luminance(float r, float g, float b) => 0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b);
+    private static double Linear(float c) => c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+}

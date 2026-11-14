@@ -18,8 +18,8 @@ struct Quad {
     background: vec4f,   // straight rgba
     border_color: vec4f, // straight rgba
     clip: vec4f,         // logical x, y, w, h
-    params: vec4f,       // border width, opacity, kind (0 rect, 1 glyph, 2 colour glyph, 3 image, 4 shadow, 5 gradient), glyph scale (0 = 1:1)
-    extra: vec4f,        // transform index (0 = none), unused
+    params: vec4f,       // border width, opacity, kind (0 rect, 1 glyph, 2 colour glyph, 3 image, 4 shadow, 5 gradient, 6 glass, 7 liquid), glyph scale (0 = 1:1)
+    extra: vec4f,        // transform index (0 = none), glass index (liquid: -1 when not glass), liquid first shape, count
 };
 
 // A transform: screen = local.x * linear.xy + local.y * linear.zw + translation.xy (logical px). With one, a quad's
@@ -39,6 +39,25 @@ struct Transform {
 // Premultiplied RGBA image atlas; for image quads border_color = source rect in texels.
 @group(0) @binding(4) var image_atlas: texture_2d<f32>;
 @group(0) @binding(5) var<storage, read> transforms: array<Transform>;
+
+// Glass: what was drawn under it, blurred at a quarter of the window's size, one layer per backdrop.
+struct Glass {
+    lens: vec4f,  // blur, lens depth, lens width (logical px), chroma split
+    look: vec4f,  // saturation, minimum contrast, backdrop layer (-1: none), unused
+    text: vec4f,  // colour of text on it (straight rgba)
+    rim: vec4f,   // rim light colour (straight rgb, strength)
+};
+@group(0) @binding(6) var backdrop: texture_2d_array<f32>;
+@group(0) @binding(7) var backdrop_sampler: sampler;
+@group(0) @binding(8) var<storage, read> glasses: array<Glass>;
+
+// One shape of a liquid group (logical px, the quad's own space).
+struct Liquid {
+    rect: vec4f,    // x, y, w, h
+    fill: vec4f,    // straight rgba
+    params: vec4f,  // corner radius, opacity, unused, unused
+};
+@group(0) @binding(9) var<storage, read> liquids: array<Liquid>;
 
 struct VsOut {
     @builtin(position) position: vec4f,
@@ -181,6 +200,185 @@ fn dither(pixel: vec2f) -> f32 {
     return (fract(52.9829189 * fract(dot(floor(pixel), vec2f(0.06711056, 0.00583715)))) - 0.5) / 255.0;
 }
 
+fn to_linear(c: vec3f) -> vec3f {
+    return select(c / 12.92, pow((c + vec3f(0.055)) / 1.055, vec3f(2.4)), c > vec3f(0.04045));
+}
+
+fn to_srgb(c: vec3f) -> vec3f {
+    return select(c * 12.92, 1.055 * pow(c, vec3f(1.0 / 2.4)) - vec3f(0.055), c > vec3f(0.0031308));
+}
+
+fn luminance(linear: vec3f) -> f32 {
+    return dot(linear, vec3f(0.2126, 0.7152, 0.0722));
+}
+
+fn sample_backdrop(window_px: vec2f, layer: i32) -> vec4f {
+    let inv = 1.0 / (4.0 * vec2f(textureDimensions(backdrop)));
+    return textureSampleLevel(backdrop, backdrop_sampler, window_px * inv, layer, 0.0);
+}
+
+// Glass: the backdrop under a shape, bent near the edge (read further out along the distance function's gradient),
+// saturated and tinted, kept at a minimum contrast with the text on it, with a rim light along the edge. dist is the
+// shape's distance at this pixel and n its outward normal (physical px); tint is premultiplied. Returns the
+// premultiplied colour before border, dither and coverage.
+fn glass_body(g: Glass, tint: vec4f, pixel: vec2f, dist: f32, n: vec2f, s: f32, ti: u32) -> vec4f {
+    let inside = max(-dist, 0.0);
+    // A rounded bevel: no bend in the middle, the most at the edge, which shows what lies lens depth outside it,
+    // so what is around the glass is drawn squeezed into its rim.
+    let x = clamp(1.0 - inside / max(g.lens.z * s, 1.0), 0.0, 1.0);
+    let bend = g.lens.y * s * (1.0 - sqrt(max(1.0 - x * x, 0.0)));
+    var off = n * bend;
+    if (ti != 0u) {
+        let t = transforms[ti];
+        off = off.x * t.linear.xy + off.y * t.linear.zw;
+    }
+
+    var b: vec4f;
+    let layer = i32(g.look.z);
+    if (layer < 0) {
+        b = vec4f(0.0);
+    } else if (g.lens.w > 0.0 && bend > 0.01) {
+        let split = off * g.lens.w;
+        let red = sample_backdrop(pixel + off + split, layer);
+        let green = sample_backdrop(pixel + off, layer);
+        let blue = sample_backdrop(pixel + off - split, layer);
+        b = vec4f(red.r, green.g, blue.b, green.a);
+    } else {
+        b = sample_backdrop(pixel + off, layer);
+    }
+    let lum = dot(b.rgb, vec3f(0.2126, 0.7152, 0.0722));
+    b = vec4f(clamp(mix(vec3f(lum), b.rgb, g.look.x), vec3f(0.0), vec3f(b.a)), b.a);
+    var color = tint + b * (1.0 - tint.a);
+    if (layer < 0) {
+        color = vec4f(tint.rgb / max(tint.a, 1e-4), 1.0); // no backdrop: the tint, opaque
+    }
+    // A soft sheen inside the lit edge, along the lens (light from the upper left).
+    let facing = dot(n, vec2f(-0.5, -0.8660254));
+    let sheen = g.rim.a * 0.18 * x * x * max(facing, 0.0);
+    color = vec4f(mix(color.rgb, g.rim.rgb * color.a, clamp(sheen, 0.0, 1.0)), color.a);
+
+    // Contrast minimum: darken (or lighten) towards the side the text contrasts with most.
+    if (g.look.y > 0.0 && g.text.a > 0.0 && color.a > 0.0) {
+        let tl = luminance(to_linear(g.text.rgb));
+        var lin = to_linear(color.rgb / color.a);
+        let l = luminance(lin);
+        let k = g.look.y * 1.02; // a little over, so 8-bit rounding and dither keep it
+        if ((tl + 0.05) / 0.05 >= 1.05 / (tl + 0.05)) {
+            let lmax = max((tl + 0.05) / k - 0.05, 0.0);
+            if (l > lmax) {
+                lin = lin * (lmax / l);
+            }
+        } else {
+            let lmin = min((tl + 0.05) * k - 0.05, 1.0);
+            if (l < lmin) {
+                lin = vec3f(1.0) - (vec3f(1.0) - lin) * ((1.0 - lmin) / max(1.0 - l, 1e-4));
+            }
+        }
+        color = vec4f(to_srgb(clamp(lin, vec3f(0.0), vec3f(1.0))) * color.a, color.a);
+    }
+
+    // Rim light: a thin bright edge, strongest where it faces the light or faces away from it.
+    let rim_t = clamp(1.0 - inside / (1.25 * s), 0.0, 1.0);
+    let rim = g.rim.a * rim_t * rim_t * (0.25 + 0.75 * facing * facing);
+    return vec4f(mix(color.rgb, g.rim.rgb * color.a, clamp(rim, 0.0, 1.0)), color.a);
+}
+
+fn shade_glass(q: Quad, pixel: vec2f, at: vec2f, aa: f32, s: f32, ti: u32) -> vec4f {
+    let half_size = q.bounds.zw * s * 0.5;
+    let p = at - (q.bounds.xy * s + half_size);
+    let r = corner_radius(q, p, half_size, s);
+    let dist = rounded_box_sdf(p, half_size, r);
+    let coverage = clamp(0.5 - dist * aa, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        discard;
+    }
+    let g = glasses[u32(q.extra.y)];
+    let e = 0.5;
+    let grad = vec2f(
+        rounded_box_sdf(p + vec2f(e, 0.0), half_size, r) - rounded_box_sdf(p - vec2f(e, 0.0), half_size, r),
+        rounded_box_sdf(p + vec2f(0.0, e), half_size, r) - rounded_box_sdf(p - vec2f(0.0, e), half_size, r));
+    let n = grad / max(length(grad), 1e-6); // outward
+    let tint = vec4f(q.background.rgb * q.background.a, q.background.a);
+    var color = glass_body(g, tint, pixel, dist, n, s, ti);
+
+    let border_width = q.params.x * s;
+    if (border_width > 0.0) {
+        let inner = rounded_box_sdf(p, half_size - vec2f(border_width), max(r - border_width, 0.0));
+        let border_t = clamp(0.5 + inner * aa, 0.0, 1.0);
+        let border = vec4f(q.border_color.rgb * q.border_color.a, q.border_color.a) * border_t;
+        color = border + color * (1.0 - border.a);
+    }
+    color = vec4f(clamp(color.rgb + vec3f(dither(pixel)) * color.a, vec3f(0.0), vec3f(color.a)), color.a);
+    return color * (coverage * q.params.y);
+}
+
+// Polynomial smooth minimum: like min, but within k of each other the two blend, which grows a neck between shapes.
+fn smin(a: f32, b: f32, k: f32) -> f32 {
+    if (k <= 0.0) {
+        return min(a, b);
+    }
+    let h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+fn liquid_shape_sdf(l: Liquid, at: vec2f, s: f32) -> f32 {
+    let half_size = l.rect.zw * s * 0.5;
+    let r = min(l.params.x * s, min(half_size.x, half_size.y));
+    return rounded_box_sdf(at - (l.rect.xy * s + half_size), half_size, r);
+}
+
+fn liquid_sdf(q: Quad, at: vec2f, s: f32) -> f32 {
+    let start = u32(q.extra.z);
+    let count = u32(q.extra.w);
+    let k = q.radii.x * s;
+    var d = liquid_shape_sdf(liquids[start], at, s);
+    for (var i = 1u; i < count; i++) {
+        d = smin(d, liquid_shape_sdf(liquids[start + i], at, s), k);
+    }
+    return d;
+}
+
+// A liquid group: its shapes drawn as one, their fills blended by nearness (or as glass, tinted the same way).
+fn shade_liquid(q: Quad, pixel: vec2f, at: vec2f, aa: f32, s: f32, ti: u32) -> vec4f {
+    let start = u32(q.extra.z);
+    let count = u32(q.extra.w);
+    let k = q.radii.x * s;
+    var d = 1e9;
+    var dmin = 1e9;
+    for (var i = 0u; i < count; i++) {
+        let di = liquid_shape_sdf(liquids[start + i], at, s);
+        d = select(smin(d, di, k), di, i == 0u);
+        dmin = min(dmin, di);
+    }
+    let coverage = clamp(0.5 - d * aa, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        discard;
+    }
+    // Each shape's fill counts by how near it is, so a neck shades from one colour to the other.
+    let falloff = max(k * 0.3, s);
+    var fill = vec4f(0.0);
+    var total = 0.0;
+    for (var i = 0u; i < count; i++) {
+        let l = liquids[start + i];
+        let w = exp2(-(liquid_shape_sdf(l, at, s) - dmin) / falloff);
+        let a = l.fill.a * l.params.y;
+        fill += vec4f(l.fill.rgb * a, a) * w;
+        total += w;
+    }
+    fill = fill / max(total, 1e-6);
+    var color = fill;
+    if (q.extra.y >= 0.0) {
+        let e = 0.5;
+        let grad = vec2f(
+            liquid_sdf(q, at + vec2f(e, 0.0), s) - liquid_sdf(q, at - vec2f(e, 0.0), s),
+            liquid_sdf(q, at + vec2f(0.0, e), s) - liquid_sdf(q, at - vec2f(0.0, e), s));
+        let n = grad / max(length(grad), 1e-6);
+        color = glass_body(glasses[u32(q.extra.y)], fill, pixel, d, n, s, ti);
+    }
+    color = vec4f(clamp(color.rgb + vec3f(dither(pixel)) * color.a, vec3f(0.0), vec3f(color.a)), color.a);
+    return color * (coverage * q.params.y);
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4f {
     let q = quads[in.instance];
@@ -203,6 +401,13 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
         if (any(in.pixel < screen_min) || any(in.pixel >= screen_max)) {
             discard;
         }
+    }
+
+    if (q.params.z > 6.5) {
+        return shade_liquid(q, in.pixel, at, aa, s, ti);
+    }
+    if (q.params.z > 5.5) {
+        return shade_glass(q, in.pixel, at, aa, s, ti);
     }
 
     if (q.params.z > 3.5) {

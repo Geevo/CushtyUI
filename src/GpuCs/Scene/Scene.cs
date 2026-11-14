@@ -10,6 +10,10 @@ public sealed class Scene
     private int _count;
     private TransformPrimitive[] _transforms = new TransformPrimitive[16];
     private int _transformCount = 1; // 0: identity, never used by the shader
+    private GlassPrimitive[] _glasses = new GlassPrimitive[4];
+    private int _glassCount;
+    private LiquidShape[] _liquids = new LiquidShape[8];
+    private int _liquidCount;
 
     public int QuadCount => _count;
 
@@ -24,6 +28,12 @@ public sealed class Scene
     /// <summary>Transforms quads refer to by index; index 0 is the identity (no transform).</summary>
     public ReadOnlySpan<TransformPrimitive> Transforms => _transforms.AsSpan(0, _transformCount);
 
+    /// <summary>Looks of glass quads, by <see cref="QuadPrimitive.Glass"/>.</summary>
+    public ReadOnlySpan<GlassPrimitive> Glasses => _glasses.AsSpan(0, _glassCount);
+
+    /// <summary>Shapes of liquid quads, from <see cref="QuadPrimitive.LiquidStart"/>.</summary>
+    public ReadOnlySpan<LiquidShape> LiquidShapes => _liquids.AsSpan(0, _liquidCount);
+
     /// <summary>Stamped on every quad <see cref="AddQuad"/> returns (an index into <see cref="Transforms"/>).</summary>
     public int CurrentTransform { get; set; }
 
@@ -31,6 +41,8 @@ public sealed class Scene
     {
         _count = 0;
         _transformCount = 1;
+        _glassCount = 0;
+        _liquidCount = 0;
         CurrentTransform = 0;
     }
 
@@ -44,6 +56,30 @@ public sealed class Scene
         }
         _transforms[_transformCount] = transform;
         return _transformCount++;
+    }
+
+    /// <summary>Adds a glass look and returns its index.</summary>
+    public int AddGlass(in GlassPrimitive glass)
+    {
+        if (_glassCount == _glasses.Length)
+        {
+            Array.Resize(ref _glasses, _glasses.Length * 2);
+            Growths++;
+        }
+        _glasses[_glassCount] = glass;
+        return _glassCount++;
+    }
+
+    /// <summary>Adds a liquid shape and returns its index.</summary>
+    public int AddLiquid(in LiquidShape shape)
+    {
+        if (_liquidCount == _liquids.Length)
+        {
+            Array.Resize(ref _liquids, _liquids.Length * 2);
+            Growths++;
+        }
+        _liquids[_liquidCount] = shape;
+        return _liquidCount++;
     }
 
     public ref QuadPrimitive AddQuad()

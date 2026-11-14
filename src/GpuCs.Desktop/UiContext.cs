@@ -43,6 +43,9 @@ public sealed class UiContext : ICompositorSink
     /// <summary>Reduced-motion preference: when true, animated property changes snap instead.</summary>
     public bool ReducedMotion { get; set; }
 
+    /// <summary>Reduced-transparency preference: when true, glass draws the theme's solid surface.</summary>
+    public bool ReducedTransparency { get; set; }
+
     internal bool QuitRequested => _quit.Value;
     private QuitFlag _quit = new();
 

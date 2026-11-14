@@ -125,10 +125,30 @@ public enum VisualProperty : byte
     Gradient,
     /// <summary>The gradient's end colour r, g, b, a; the fill is its start.</summary>
     GradientColor,
+    /// <summary>
+    /// Trailing bounds x, y, width, height (logical px), usually on a slower spring than <see cref="Bounds"/>. The
+    /// visual is drawn over both rects, so the edge that leads moves on the bounds' spring and the one that trails
+    /// on this one's: it stretches as it moves and catches up.
+    /// </summary>
+    BoundsTrail,
     /// <summary>Drawn transform: translate x, y (logical px), scale x, y. With any transform the visual places what is under it.</summary>
     Transform,
     /// <summary>Drawn rotation in x (degrees, clockwise, animated); transform origin in y, z (fractions of the size, set at once).</summary>
     Rotation,
+    /// <summary>Glass lens: blur, depth, lens width (logical px), chroma split. Set at once; the tint is the fill.</summary>
+    Glass,
+    /// <summary>Glass: saturation in x, minimum contrast in y, z = 1 drawn as glass, 0 not.</summary>
+    GlassLook,
+    /// <summary>Glass: r, g, b, a of the text on it (for the contrast minimum).</summary>
+    GlassText,
+    /// <summary>Glass: r, g, b of the rim light, its strength in a.</summary>
+    GlassRim,
+    /// <summary>
+    /// Liquid: x &gt; 0 makes the visual a liquid group with that blend distance (logical px); y is the group a member
+    /// belongs to (its visual id, as the float's bits; 0 = none). Set at once. A group draws its members' boxes as one
+    /// shape (<see cref="GpuCs.Scene.QuadPrimitive.KindLiquid"/>), as glass when the group is glass.
+    /// </summary>
+    Liquid,
 }
 
 /// <summary>

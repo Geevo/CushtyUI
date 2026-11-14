@@ -1,4 +1,5 @@
 using GpuCs.Desktop;
+using GpuCs.Diagnostics;
 using GpuCs.Platform;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
@@ -443,6 +444,47 @@ public class ChoiceTests
         // Semantics: a named tab list of tabs, and the panel.
         await Assert.That(FindRole(host, Role.TabList).Name).IsEqualTo("Folders");
         await Assert.That(FindRole(host, Role.TabPanel).Name).IsEqualTo("All mail");
+    }
+
+    [Test]
+    public async Task TheUnderlineStretchesAsItGoesAndCatchesUp()
+    {
+        // From Inbox to Sent, past Drafts: the leading edge goes ahead and the trailing one catches up, so on the
+        // way the underline is drawn wider than either tab; it ends as wide as Sent.
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TabsApp();
+        using HeadlessHost host = Open(app, fonts, 320, 200);
+        host.Settle();
+        int resting = UnderlineWidth(host);
+        SemanticNode inbox = host.Find("Inbox", Role.Tab), sent = host.Find("Sent", Role.Tab);
+        await Assert.That(Math.Abs(resting - inbox.Bounds.Width)).IsLessThanOrEqualTo(2f);
+        host.Click(sent.Bounds.Center.X, sent.Bounds.Center.Y);
+        host.Pump();
+        int widest = 0;
+        for (int i = 0; i < 40; i++)
+        {
+            host.Advance(1.0 / 60);
+            widest = Math.Max(widest, UnderlineWidth(host));
+        }
+        await Assert.That(widest).IsGreaterThan((int)(1.5f * Math.Max(inbox.Bounds.Width, sent.Bounds.Width)));
+        host.Settle();
+        await Assert.That(Math.Abs(UnderlineWidth(host) - sent.Bounds.Width)).IsLessThanOrEqualTo(2f);
+        await Assert.That(UnderlineUnder(host, "Sent")).IsTrue();
+    }
+
+    // Pixels of accent along the bottom row of the tab list.
+    private static int UnderlineWidth(HeadlessHost host)
+    {
+        SemanticNode list = FindRole(host, Role.TabList);
+        RgbaImage image = host.Capture();
+        ColorF a = Theme.Dark.Accent;
+        int y = (int)list.Bounds.Bottom - 1, count = 0;
+        for (int x = Math.Max(0, (int)list.Bounds.X); x < Math.Min(image.Width, (int)list.Bounds.Right); x++)
+        {
+            Span<byte> p = image.Pixel(x, y);
+            if (Math.Abs(p[0] - a.R * 255) < 40 && Math.Abs(p[1] - a.G * 255) < 40 && Math.Abs(p[2] - a.B * 255) < 40) count++;
+        }
+        return count;
     }
 
     [Test]

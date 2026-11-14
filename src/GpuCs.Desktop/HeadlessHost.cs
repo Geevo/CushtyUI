@@ -226,6 +226,10 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public HeadlessTextInput TextInput { get; } = new();
     public GlyphCache? GlyphCache => _glyphs;
 
+    /// <summary>Glass backdrops the last rendered frame drew over, and how many of them it captured and blurred (not reused).</summary>
+    public int LastBackdropSegments => _renderer?.LastBackdropSegments ?? 0;
+    public int LastBackdropBlurs => _renderer?.LastBackdropBlurs ?? 0;
+
     /// <summary>Adapter and backend of the offscreen renderer, or "none" without one.</summary>
     public string RendererDescription => _renderer is { } r ? $"{r.AdapterName} via Dawn/{r.BackendName}" : "none";
 
@@ -431,6 +435,16 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     {
         Post(new PlatformEvent { Kind = PlatformEventKind.CloseRequested });
         Pump();
+    }
+
+    /// <summary>
+    /// Where the renderer records each frame's GPU time in µs (render passes and blurs), when the device has
+    /// timestamp queries; null to stop. Times arrive a frame or two late.
+    /// </summary>
+    public SampleWindow? GpuTimes
+    {
+        get => _renderer?.GpuTimes;
+        set { if (_renderer != null) _renderer.GpuTimes = value; }
     }
 
     /// <summary>Renders the current state (at the current clock time) and reads it back. Needs <see cref="HeadlessOptions.Render"/>.</summary>

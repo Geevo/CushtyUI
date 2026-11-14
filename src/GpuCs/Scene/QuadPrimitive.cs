@@ -30,7 +30,10 @@ public struct QuadPrimitive
     /// the transform's own (untransformed) space, and the transform's screen clip applies as well.
     /// </summary>
     public float Transform;
-    private float _reserved0, _reserved1, _reserved2;
+    /// <summary>Glass quads: index into <see cref="Scene.Glasses"/>. Liquid quads: the same, or -1 when not glass.</summary>
+    public float Glass;
+    /// <summary>Liquid quads: the group's first shape in <see cref="Scene.LiquidShapes"/>, and how many (up to 8).</summary>
+    public float LiquidStart, LiquidCount;
 
     public const int SizeInBytes = 112;
     public const float KindRect = 0;
@@ -54,4 +57,20 @@ public struct QuadPrimitive
     /// 0 for linear or 1 for radial (from the centre to the farthest corner). No border: one is drawn over it.
     /// </summary>
     public const float KindGradient = 5;
+    /// <summary>
+    /// Glass: a rounded rect that shows the scene drawn before it, blurred, bent near its edge and tinted by
+    /// <see cref="Background"/>, with a rim light; <see cref="Glass"/> indexes its look in <see cref="Scene.Glasses"/>.
+    /// A border is drawn over it as on a rect.
+    /// </summary>
+    public const float KindGlass = 6;
+    /// <summary>
+    /// A liquid group: up to 8 rounded rects (<see cref="LiquidStart"/>, <see cref="LiquidCount"/>) drawn as one
+    /// shape, their distance functions joined with a smooth minimum over <see cref="CornerRadii"/>.X (logical px),
+    /// so shapes closer than that grow a neck and merge. Filled with the shapes' fills blended by nearness, or
+    /// drawn as glass when <see cref="Glass"/> is 0 or more. <see cref="Bounds"/> covers them all.
+    /// </summary>
+    public const float KindLiquid = 7;
+
+    /// <summary>Drawn as glass: a glass quad, or a liquid group of glass.</summary>
+    public readonly bool IsGlass => Kind == KindGlass || (Kind == KindLiquid && Glass >= 0);
 }

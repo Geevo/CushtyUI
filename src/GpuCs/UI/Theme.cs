@@ -71,6 +71,9 @@ public sealed class Theme
     /// <summary>How controls move to a new state (a check appearing, a knob sliding, a tab underline moving).</summary>
     public SpringSpec Spring { get; init; } = new(0.18, 0);
 
+    /// <summary>The look of <c>.Glass()</c> elements. With reduced transparency they draw <see cref="Surface"/> instead.</summary>
+    public GlassStyle Glass { get; init; }
+
     /// <summary>The dark theme: gpu-cs's look before themes existed.</summary>
     public static Theme Dark { get; } = new()
     {
@@ -97,6 +100,14 @@ public sealed class Theme
         TooltipText = new(0.90f, 0.90f, 0.93f),
         Scrollbar = new(1, 1, 1, 0.28f),
         ScrollbarActive = new(1, 1, 1, 0.55f),
+        Glass = new GlassStyle
+        {
+            Tint = new(0.10f, 0.11f, 0.14f, 0.38f),
+            Blur = 10, Depth = 14, LensWidth = 20, Chroma = 0.12f, Saturation = 1.6f,
+            Rim = new(1, 1, 1, 0.42f),
+            MinContrast = 4.5f,
+            Shadow = new BoxShadow(0, 8, 24, new ColorF(0, 0, 0, 0.35f)),
+        },
     };
 
     /// <summary>The light theme.</summary>
@@ -125,6 +136,14 @@ public sealed class Theme
         TooltipText = new(0.96f, 0.96f, 0.97f),
         Scrollbar = new(0, 0, 0, 0.30f),
         ScrollbarActive = new(0, 0, 0, 0.55f),
+        Glass = new GlassStyle
+        {
+            Tint = new(1f, 1f, 1f, 0.40f),
+            Blur = 10, Depth = 14, LensWidth = 20, Chroma = 0.12f, Saturation = 1.5f,
+            Rim = new(1, 1, 1, 0.85f),
+            MinContrast = 4.5f,
+            Shadow = new BoxShadow(0, 6, 20, new ColorF(0, 0, 0, 0.16f)),
+        },
     };
 
     /// <summary>
@@ -152,7 +171,7 @@ public sealed class Theme
             FieldBorder = t.FieldBorder, Track = t.Track, Knob = t.Knob, KnobShadow = t.KnobShadow, Hover = t.Hover,
             Pressed = t.Pressed, FocusRing = accent, Selection = accent with { A = t.Selection.A }, Error = t.Error,
             Tooltip = t.Tooltip, TooltipText = t.TooltipText, Scrollbar = t.Scrollbar, ScrollbarActive = t.ScrollbarActive,
-            Radius = t.Radius, DisabledOpacity = t.DisabledOpacity, Spring = t.Spring,
+            Radius = t.Radius, DisabledOpacity = t.DisabledOpacity, Spring = t.Spring, Glass = t.Glass,
         };
     }
 }

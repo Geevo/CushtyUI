@@ -640,9 +640,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         RenderCount++;
         _invalid = false;
         Theme theme = _theme.Resolve(ui.SystemTheme);
-        if (!ReferenceEquals(theme, _ui.Theme))
+        if (!ReferenceEquals(theme, _ui.Theme) || _ui.ReducedTransparency != ui.ReducedTransparency)
         {
             _ui.Theme = theme;
+            _ui.ReducedTransparency = ui.ReducedTransparency;
             animate = false; // a theme switch is one frame
         }
         // A pass can leave a virtualised list needing other rows (first layout, a resize): describe again.

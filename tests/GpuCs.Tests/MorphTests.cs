@@ -1,0 +1,172 @@
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+internal sealed class MorphState
+{
+    public bool Open { get; set; }
+}
+
+/// <summary>A round button that opens into a panel and closes back: two elements with one morph key.</summary>
+internal static class MorphScene
+{
+    public const int Width = 480, Height = 320;
+    public static readonly RectF Button = new(24, 24, 56, 56);
+    public static readonly RectF Panel = new(120, 70, 320, 210);
+
+    public static void Render(Ui<Msg> ui, MorphState s)
+    {
+        Theme t = ui.Theme;
+        ui.Root.LinearGradient(t.IsDark ? new ColorF(0.12f, 0.14f, 0.28f) : new ColorF(0.75f, 0.85f, 1f),
+            t.IsDark ? new ColorF(0.30f, 0.10f, 0.28f) : new ColorF(1f, 0.88f, 0.80f), 135);
+        if (!s.Open)
+        {
+            using (ui.Box().Key(1).Absolute(Button.X, Button.Y).Size(Button.Width, Button.Height).Radius(28).Fill(t.Accent)
+                .Center().Morph("player").Begin())
+                ui.Text("+").Key(1).FontSize(26).TextColor(t.OnAccent);
+        }
+        else
+        {
+            using (ui.Column().Key(2).Absolute(Panel.X, Panel.Y).Size(Panel.Width, Panel.Height).Radius(18).Padding(18).Gap(8)
+                .Fill(t.Surface).Shadow(0, 8, 24, new ColorF(0, 0, 0, 0.3f)).Clip().Morph("player").Begin())
+            {
+                ui.Text("Now playing").Key(1).FontSize(20);
+                ui.Text("The button opened into this panel and closes back into it.").Key(2).Wrap();
+            }
+        }
+    }
+}
+
+public class MorphTests
+{
+    private static HeadlessHost Open(Theme theme, float scale, FontLibrary fonts, MorphState state, out SceneApp app, bool render = true)
+    {
+        app = new SceneApp(ui => MorphScene.Render(ui, state)) { Theme = theme };
+        var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = MorphScene.Width, Height = MorphScene.Height, Scale = scale, Fonts = fonts, Render = render,
+        });
+        host.Settle();
+        return host;
+    }
+
+    private static RectF BoundsOf(HeadlessHost host, SceneApp app, int key)
+    {
+        int id = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, key);
+        host.Compositor.TryGetBounds(id, host.Now, out RectF r);
+        return r;
+    }
+
+    private static void Toggle(HeadlessHost host, SceneApp app, MorphState state)
+    {
+        state.Open = !state.Open;
+        app.Rerender();
+        host.Pump();
+    }
+
+    [Test]
+    public async Task TheNewElementStartsWhereTheOldOneWasAndSpringsToItsPlace()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var state = new MorphState();
+        using HeadlessHost host = Open(Theme.Dark, 1, fonts, state, out SceneApp app, render: false);
+
+        Toggle(host, app, state);
+        await Assert.That(BoundsOf(host, app, 2)).IsEqualTo(MorphScene.Button);
+        host.Advance(0.1);
+        RectF mid = BoundsOf(host, app, 2);
+        await Assert.That(mid.X).IsGreaterThan(MorphScene.Button.X).And.IsLessThan(MorphScene.Panel.X);
+        await Assert.That(mid.Width).IsGreaterThan(MorphScene.Button.Width).And.IsLessThan(MorphScene.Panel.Width);
+        host.Settle();
+        await Assert.That(BoundsOf(host, app, 2)).IsEqualTo(MorphScene.Panel);
+
+        // And back.
+        Toggle(host, app, state);
+        await Assert.That(BoundsOf(host, app, 1)).IsEqualTo(MorphScene.Panel);
+        host.Settle();
+        await Assert.That(BoundsOf(host, app, 1)).IsEqualTo(MorphScene.Button);
+    }
+
+    [Test]
+    public async Task TheOldContentsFadeOutAndAreGoneWhenTheMorphEnds()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var state = new MorphState();
+        using HeadlessHost host = Open(Theme.Dark, 1, fonts, state, out SceneApp app, render: false);
+        Toggle(host, app, state);
+        await Assert.That(host.Compositor.RetiringVisualCount).IsEqualTo(2); // the button and its label
+        host.Settle();
+        await Assert.That(host.Compositor.RetiringVisualCount).IsEqualTo(0);
+        await Assert.That(app.Tree.NodeCount).IsEqualTo(4); // root, panel, two labels
+    }
+
+    [Test]
+    public async Task WithoutAMatchTheElementJustGoes()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var state = new MorphState();
+        var app = new SceneApp(ui =>
+        {
+            if (!state.Open) ui.Box().Key(1).Size(50, 50).Fill(new ColorF(1, 0, 0)).Morph("alone");
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 200, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        state.Open = true;
+        app.Rerender();
+        host.Pump();
+        await Assert.That(host.Compositor.RetiringVisualCount).IsEqualTo(0);
+        await Assert.That(app.Tree.NodeCount).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ReducedMotionMorphsAtOnce()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var state = new MorphState();
+        using HeadlessHost host = Open(Theme.Dark, 1, fonts, state, out SceneApp app, render: false);
+        host.Ui.ReducedMotion = true;
+        Toggle(host, app, state);
+        await Assert.That(BoundsOf(host, app, 2)).IsEqualTo(MorphScene.Panel);
+    }
+
+    [Test]
+    [Arguments(false, 1f)]
+    [Arguments(true, 1f)]
+    [Arguments(false, 2f)]
+    [Arguments(true, 2f)]
+    public async Task HalfwayThroughAMorphMatchesItsGolden(bool dark, float scale)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var state = new MorphState();
+        using HeadlessHost host = Open(dark ? Theme.Dark : Theme.Light, scale, fonts, state, out SceneApp app);
+        Toggle(host, app, state);
+        host.Advance(0.1);
+        ImageDiff diff = Headless.CheckGolden(host, $"morph-{(dark ? "dark" : "light")}@{scale:0}x");
+        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+    }
+
+    [Test]
+    public async Task MorphingBackAndForthAllocatesNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var state = new MorphState();
+        using HeadlessHost host = Open(Theme.Dark, 1, fonts, state, out SceneApp app);
+        void Round()
+        {
+            Toggle(host, app, state);
+            host.Settle();
+            Toggle(host, app, state);
+            host.Settle();
+        }
+        for (int i = 0; i < 5; i++) Round();
+        int frames = host.FramesRendered;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 20; i++) Round();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(host.FramesRendered - frames).IsGreaterThanOrEqualTo(400);
+        await Allocations.AssertNone(bytes);
+    }
+}

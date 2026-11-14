@@ -30,6 +30,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public uint Generation;
         public bool Alive;
         public bool IsNew;
+        public int MorphFrom;           // 1 + index in _morphFrom this update when it starts from a morph source
+        public uint MorphGeneration;    // == _generation: this update it (or an ancestor) morphs, its contents
+        public Vector2 MorphShift;      //   start shifted by this (the source's corner less its own)
+        public SpringSpec MorphSpec;
         public bool MeasureDirty;
         public bool ArrangeDirty;
         public bool HasClick;
@@ -53,6 +57,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public GradientKind SentGradient;
         public ColorF SentGradientTo;
         public float SentGradientAngle;
+        public bool SentIsGlass;
+        public GlassStyle SentGlass;
+        public ColorF SentGlassText;
+        public float SentLiquidBlend;
+        public int SentLiquidGroup;     // visual id of the liquid group it was sent as a member of
         public bool HasText;
         public int TextVersion;         // bumped whenever the shaped layout changes
         public bool HasSentText;
@@ -261,6 +270,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _snapPaint = themeChanged; // colours switch theme in one frame, even on animated elements
 
         Reconcile(ui.Items, 0, 0, parentAnimated: false, parentSpring: default, clipAncestor: -1, parentDisabled: false);
+        if (_morphFromCount > 0 || _morphToCount > 0) ResolveMorphs();
         DropDisabledInteraction();
         if (themeChanged) RepaintAll();
         _snapPaint = false;
@@ -283,6 +293,65 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_focused >= 0 && _editors[_focused] != null) SyncEditor(_focused);
         ValidateSelection();
         _semanticChanges++;
+        _morphFromCount = 0;
+    }
+
+    // Pairs elements that went with those that came under the same morph key. Runs after reconciling, when
+    // every removal of this update is known, and before layout places the new ones (SyncBounds starts them
+    // at their source). A source's contents fade out as a ghost; its box is hidden, the new element draws it.
+    private void ResolveMorphs()
+    {
+        for (int t = 0; t < _morphToCount; t++)
+        {
+            int n = _morphTo[t];
+            ref Node node = ref _nodes[n];
+            if (!node.Alive) continue;
+            int si = -1;
+            for (int s = 0; s < _morphFromCount; s++)
+                if (!_morphFrom[s].Matched && _morphFrom[s].Key == node.Paint.Morph) { si = s; break; }
+            if (si < 0) continue;
+            ref MorphSource src = ref _morphFrom[si];
+            src.Matched = true;
+            node.MorphFrom = si + 1;
+            SpringSpec spec = node.Animated ? node.Spring : MorphSpring;
+            Send(CompositorCommand.Set(n + 1, VisualProperty.Fill, src.Fill.ToVector4(), _now));
+            Send(CompositorCommand.Animate(n + 1, VisualProperty.Fill, node.SentFill.ToVector4(), spec, _now));
+            Send(CompositorCommand.Set(n + 1, VisualProperty.CornerRadius, new Vector4(src.Radius, 0, 0, 0), _now));
+            Send(CompositorCommand.Animate(n + 1, VisualProperty.CornerRadius, new Vector4(node.SentRadius, 0, 0, 0), spec, _now));
+            if (node.HasSentTextColor) FadeIn(n, VisualProperty.TextColor, node.SentTextColor.ToVector4());
+            for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+                if (_nodes[c].HasSentPaint) FadeIn(c, VisualProperty.Opacity, new Vector4(_nodes[c].SentOpacity, 0, 0, 0));
+        }
+        _morphToCount = 0;
+        for (int s = 0; s < _morphFromCount; s++)
+        {
+            int n = _morphFrom[s].Node;
+            if (_morphFrom[s].Matched)
+            {
+                Send(CompositorCommand.Set(n + 1, VisualProperty.Fill, default, _now));
+                Send(CompositorCommand.Set(n + 1, VisualProperty.BorderWidth, default, _now));
+                Send(CompositorCommand.Set(n + 1, VisualProperty.ShadowColor, default, _now));
+                Send(CompositorCommand.Set(n + 1, VisualProperty.GradientColor, default, _now));
+                if (_nodes[n].SentIsGlass) Send(CompositorCommand.Set(n + 1, VisualProperty.GlassLook, default, _now));
+                RetireSubtree(n); // the removals below then miss
+            }
+            RemoveSubtree(n);
+        }
+    }
+
+    // Each visual fades out under a ghost id (a retire takes along only what the visual clips, so each is sent).
+    private void RetireSubtree(int n)
+    {
+        Send(CompositorCommand.Retire(n + 1, _now));
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling) RetireSubtree(c);
+    }
+
+    // From clear to the value: a fade, at once with the morph.
+    private void FadeIn(int n, VisualProperty property, Vector4 value)
+    {
+        Vector4 from = property == VisualProperty.Opacity ? default : value with { W = 0 };
+        Send(CompositorCommand.Set(n + 1, property, from, _now));
+        Send(CompositorCommand.Animate(n + 1, property, value, MorphFade, _now));
     }
 
     // The window's background, selection and scrollbar colours come from the theme, sent on the first update and
@@ -421,9 +490,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             bool disabledToggled = node.OwnDisabled != desc.Disabled;
             if (node.IsNew || textToggled || pathToggled || disabledToggled || !node.Paint.Equals(desc.Paint))
             {
+                bool isNew = node.IsNew;
                 node.Paint = desc.Paint;
                 node.OwnDisabled = desc.Disabled;
-                SyncPaint(n, interaction: disabledToggled && !node.IsNew);
+                SyncPaint(n, interaction: disabledToggled && !isNew);
+                if (isNew && node.Paint.Morph != 0 && _animateLayout) AddMorphTarget(n);
+            }
+            // A child of a liquid group is one of its shapes.
+            int liquidGroup = node.Parent >= 0 && _nodes[node.Parent].Paint.LiquidBlend > 0 ? node.Parent + 1 : 0;
+            if (node.SentLiquidBlend != node.Paint.LiquidBlend || node.SentLiquidGroup != liquidGroup)
+            {
+                Send(CompositorCommand.Set(n + 1, VisualProperty.Liquid,
+                    new Vector4(node.Paint.LiquidBlend, BitConverter.Int32BitsToSingle(liquidGroup), 0, 0), _now));
+                node.SentLiquidBlend = node.Paint.LiquidBlend;
+                node.SentLiquidGroup = liquidGroup;
             }
         }
         int childClip = ClipsChildren(in desc) || _nodes[n].AlphaGroup || _nodes[n].TransformGroup ? n : clipAncestor;
@@ -476,7 +556,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         for (int i = oldStart; i < oldEnd; i++)
         {
             int old = _scratch[i];
-            if (_nodes[old].Alive && _nodes[old].Generation != _generation) RemoveSubtree(old);
+            if (!_nodes[old].Alive || _nodes[old].Generation == _generation) continue;
+            if (_nodes[old].Paint.Morph != 0 && _nodes[old].HasSentRect && _nodes[old].HasSentPaint && _animateLayout) AddMorphSource(old);
+            else RemoveSubtree(old);
         }
         _scratchTop = oldStart;
 
@@ -485,6 +567,24 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             MarkDirty(n);
             _orderDirty = true;
         }
+    }
+
+    // Removal of an element with a morph key waits until the update has reconciled everything (ResolveMorphs).
+    // It is already out of its parent's children; its slot isn't freed, so no new node can take it meanwhile.
+    private void AddMorphSource(int n)
+    {
+        if (_morphFromCount == _morphFrom.Length) Array.Resize(ref _morphFrom, _morphFromCount * 2);
+        ref Node node = ref _nodes[n];
+        _morphFrom[_morphFromCount++] = new MorphSource
+        {
+            Key = node.Paint.Morph, Node = n, Rect = node.SentRect, Fill = node.SentFill, Radius = node.SentRadius,
+        };
+    }
+
+    private void AddMorphTarget(int n)
+    {
+        if (_morphToCount == _morphTo.Length) Array.Resize(ref _morphTo, _morphToCount * 2);
+        _morphTo[_morphToCount++] = n;
     }
 
     private int CreateNode(int parent, long key)
@@ -542,6 +642,30 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     /// <summary>Fade-in of an opening popup.</summary>
     public static readonly SpringSpec PopupFadeIn = new(0.12);
+
+    /// <summary>Spring a morph moves on when the new element has no <c>Animate</c> of its own.</summary>
+    public static readonly SpringSpec MorphSpring = new(0.45, 0.1);
+
+    /// <summary>A tab underline's leading and trailing edges move on its spring's duration times these.</summary>
+    public const double StretchLead = 0.6, StretchTrail = 1.3;
+
+    /// <summary>How fast a morph's contents cross-fade.</summary>
+    public static readonly SpringSpec MorphFade = new(0.3);
+
+    // Morphs: elements with a morph key that went this update (kept until it ends), and those that came.
+    private struct MorphSource
+    {
+        public long Key;
+        public int Node;
+        public RectF Rect;
+        public ColorF Fill;
+        public float Radius;
+        public bool Matched;
+    }
+    private MorphSource[] _morphFrom = new MorphSource[8];
+    private int _morphFromCount;
+    private int[] _morphTo = new int[8];
+    private int _morphToCount;
 
     /// <summary>
     /// Sends the image (and its fit) when it, its fit or its loading state changed. A load finishing changes the
@@ -619,7 +743,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             c = next;
         }
         ref Node node = ref _nodes[n];
-        _byKey.Remove(new NodeKey(node.Parent, node.Key));
+        // Only when the key is still this node's: a morph source is removed late, after its parent may have gone
+        // and its slot (and so this key) been taken by another node.
+        var nodeKey = new NodeKey(node.Parent, node.Key);
+        if (_byKey.TryGetValue(nodeKey, out int owner) && owner == n) _byKey.Remove(nodeKey);
         if (node.Virtual) _virtualByPath.Remove(node.Path);
         node.Virtual = false;
         node.Alive = false;
@@ -1543,9 +1670,52 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         RectF r = SnapToPixels(node.Rect);
         if (node.HasSentRect && node.SentRect == r) return;
         var v = new Vector4(r.X, r.Y, r.Width, r.Height);
-        bool animate = node.Animated && _animateLayout && node.HasSentRect;
+        if (!node.HasSentRect && (node.MorphFrom != 0 || (node.Parent >= 0 && _nodes[node.Parent].MorphGeneration == _generation)))
+        {
+            // A morph: from where the element it replaces was, to its own place. Its contents start shifted by
+            // as much as it does, keeping their own size, and travel with its corner.
+            RectF from;
+            if (node.MorphFrom != 0)
+            {
+                RectF src = _morphFrom[node.MorphFrom - 1].Rect;
+                node.MorphFrom = 0;
+                node.MorphShift = new Vector2(src.X - r.X, src.Y - r.Y);
+                node.MorphSpec = node.Animated ? node.Spring : MorphSpring;
+                from = src;
+            }
+            else
+            {
+                ref Node parent = ref _nodes[node.Parent];
+                node.MorphShift = parent.MorphShift;
+                node.MorphSpec = parent.MorphSpec;
+                from = new RectF(r.X + node.MorphShift.X, r.Y + node.MorphShift.Y, r.Width, r.Height);
+            }
+            node.MorphGeneration = _generation;
+            Send(CompositorCommand.Set(n + 1, VisualProperty.Bounds, new Vector4(from.X, from.Y, from.Width, from.Height), _now));
+            Send(CompositorCommand.Animate(n + 1, VisualProperty.Bounds, v, node.MorphSpec, _now));
+            node.SentRect = r;
+            node.HasSentRect = true;
+            return;
+        }
+        bool morphing = node.MorphGeneration == _generation; // placed again this update (text re-wrapped)
+        bool animate = (node.Animated || morphing) && _animateLayout && node.HasSentRect;
+        if (node.TabIndicator)
+        {
+            // The underline stretches: its leading edge goes on a quick spring, the trailing one catches up.
+            SpringSpec lead = new(node.Spring.Duration * StretchLead, node.Spring.Bounce);
+            SpringSpec trail = new(node.Spring.Duration * StretchTrail, node.Spring.Bounce);
+            Send(animate
+                ? CompositorCommand.Animate(n + 1, VisualProperty.BoundsTrail, v, trail, _now)
+                : CompositorCommand.Set(n + 1, VisualProperty.BoundsTrail, v, _now));
+            Send(animate
+                ? CompositorCommand.Animate(n + 1, VisualProperty.Bounds, v, lead, _now)
+                : CompositorCommand.Set(n + 1, VisualProperty.Bounds, v, _now));
+            node.SentRect = r;
+            node.HasSentRect = true;
+            return;
+        }
         Send(animate
-            ? CompositorCommand.Animate(n + 1, VisualProperty.Bounds, v, node.Spring, _now)
+            ? CompositorCommand.Animate(n + 1, VisualProperty.Bounds, v, morphing ? node.MorphSpec : node.Spring, _now)
             : CompositorCommand.Set(n + 1, VisualProperty.Bounds, v, _now));
         node.SentRect = r;
         node.HasSentRect = true;
@@ -1595,6 +1765,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.SentShadow = default; // the slot may have held another node
             node.SentGradient = GradientKind.None;
             node.SentTransform = Transform2D.Identity;
+            node.SentIsGlass = false;
+            node.SentLiquidBlend = 0;
+            node.SentLiquidGroup = 0;
         }
         ref readonly Transform2D xf = ref p.Transform;
         if (node.SentTransform != xf)
@@ -1621,6 +1794,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.SentGradient = p.Gradient;
             node.SentGradientTo = p.GradientTo;
             node.SentGradientAngle = p.GradientAngle;
+        }
+        if (p.IsGlass != node.SentIsGlass || (p.IsGlass && (node.SentGlass != p.Glass || node.SentGlassText != p.GlassText)))
+        {
+            // The look is set at once; the tint is the fill, which animates.
+            ref readonly GlassStyle g = ref p.Glass;
+            SendPaint(n, VisualProperty.Glass, new Vector4(g.Blur, g.Depth, g.LensWidth, g.Chroma), false, spec);
+            SendPaint(n, VisualProperty.GlassLook, new Vector4(g.Saturation, g.MinContrast, p.IsGlass ? 1 : 0, 0), false, spec);
+            SendPaint(n, VisualProperty.GlassText, p.GlassText.ToVector4(), false, spec);
+            SendPaint(n, VisualProperty.GlassRim, g.Rim.ToVector4(), false, spec);
+            node.SentIsGlass = p.IsGlass;
+            node.SentGlass = p.Glass;
+            node.SentGlassText = p.GlassText;
         }
         ColorF textColor = node.ShowsPlaceholder ? p.TextColor with { A = p.TextColor.A * PlaceholderAlpha } : p.TextColor;
         if ((node.HasText || node.IsSpan || node.SentPathId != 0) && (!node.HasSentTextColor || node.SentTextColor != textColor))

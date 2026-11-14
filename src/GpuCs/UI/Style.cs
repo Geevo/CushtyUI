@@ -106,6 +106,35 @@ public readonly record struct BoxShadow(float OffsetX, float OffsetY, float Blur
 public enum GradientKind : byte { None, Linear, Radial }
 
 /// <summary>
+/// The look of glass (<c>.Glass()</c>): what is behind the element shows through, blurred, saturated and tinted, bent
+/// near the edge as by a rounded lens, with a light along the rim. Lengths are logical px.
+/// </summary>
+public readonly record struct GlassStyle
+{
+    /// <summary>Laid over the blurred backdrop; its alpha is how much (the element's fill, so it animates and hovers).</summary>
+    public ColorF Tint { get; init; }
+    /// <summary>Gaussian blur of the backdrop (sigma).</summary>
+    public float Blur { get; init; }
+    /// <summary>How far in the edge reads what is behind it: the lens's strength (0: flat).</summary>
+    public float Depth { get; init; }
+    /// <summary>The band along the edge that bends.</summary>
+    public float LensWidth { get; init; }
+    /// <summary>How far the colour channels split in the lens (0..1; 0: none).</summary>
+    public float Chroma { get; init; }
+    /// <summary>Saturation of the backdrop (1: as is).</summary>
+    public float Saturation { get; init; }
+    /// <summary>The rim light's colour; its alpha is its strength.</summary>
+    public ColorF Rim { get; init; }
+    /// <summary>
+    /// Minimum contrast ratio (WCAG) between the theme's text colour and the glass under it (0: none). Glass over a
+    /// backdrop that would fall below it is darkened or lightened just enough.
+    /// </summary>
+    public float MinContrast { get; init; }
+    /// <summary>The shadow under glass that doesn't set its own.</summary>
+    public BoxShadow Shadow { get; init; }
+}
+
+/// <summary>
 /// A 2D transform drawn on an element and its subtree, without affecting layout (CSS transform): scaled and rotated
 /// about the origin (fractions of the element's size, 0.5 = centre), then translated, all in logical px and degrees
 /// (clockwise). Nested transforms compose.
@@ -139,4 +168,12 @@ public record struct PaintStyle
     public float GradientAngle;
     /// <summary>Drawn transform (see <see cref="Transform2D"/>); identity by default.</summary>
     public Transform2D Transform;
+    /// <summary>Drawn as glass (<see cref="Glass"/>, tinted by <see cref="Fill"/>), its contrast kept against <see cref="GlassText"/>.</summary>
+    public bool IsGlass;
+    public GlassStyle Glass;
+    public ColorF GlassText;
+    /// <summary>Morph key (see <c>Element.Morph</c>); 0 = none.</summary>
+    public long Morph;
+    /// <summary>A liquid group's blend distance (see <c>Element.Liquid</c>); 0 = not a group.</summary>
+    public float LiquidBlend;
 }

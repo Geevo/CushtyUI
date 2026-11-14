@@ -27,6 +27,13 @@ public readonly record struct RectF(float X, float Y, float Width, float Height)
         return new RectF(x0, y0, MathF.Max(0, x1 - x0), MathF.Max(0, y1 - y0));
     }
 
+    /// <summary>The smallest rect covering both.</summary>
+    public RectF Union(RectF o)
+    {
+        float x0 = MathF.Min(X, o.X), y0 = MathF.Min(Y, o.Y);
+        return new RectF(x0, y0, MathF.Max(Right, o.Right) - x0, MathF.Max(Bottom, o.Bottom) - y0);
+    }
+
     public bool Intersects(RectF o) => X < o.Right && o.X < Right && Y < o.Bottom && o.Y < Bottom;
 
     public RectF Offset(float dx, float dy) => new(X + dx, Y + dy, Width, Height);

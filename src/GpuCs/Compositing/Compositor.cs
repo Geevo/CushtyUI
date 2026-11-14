@@ -61,8 +61,9 @@ public sealed class Compositor
     }
 
     // Shadow and gradient channels live in a side table: only visuals that use them pay for the tracks.
-    private const int ExtraChannelCount = 13;
+    private const int ExtraChannelCount = 17;
     private const int ShX = 0, ShY = 1, ShBlur = 2, ShSpread = 3, ShR = 4, GR = 8, GAngle = 12;
+    private const int TrX0 = 13; // trailing bounds, as edges x0, y0, x1, y1 (BoundsTrail)
 
     [InlineArray(ExtraChannelCount)]
     private struct ExtraChannels
@@ -74,6 +75,11 @@ public sealed class Compositor
     {
         public ExtraChannels Tracks;
         public GpuCs.UI.GradientKind Gradient;
+        public bool Glass;
+        public GlassPrimitive GlassLook;
+        public bool Trail;
+        public float LiquidBlend;   // > 0: a liquid group
+        public int LiquidGroup;     // visual id of the group this is a member of, 0 = none
     }
 
     private Extra[] _extras = new Extra[8];
@@ -97,7 +103,7 @@ public sealed class Compositor
         ref Extra e = ref _extras[i];
         e = default;
         for (int c = 0; c < ExtraChannelCount; c++)
-            e.Tracks[c].RestDelta = c <= ShSpread ? GeometryRestDelta : ColorRestDelta;
+            e.Tracks[c].RestDelta = c <= ShSpread || c >= TrX0 ? GeometryRestDelta : ColorRestDelta;
         return i + 1;
     }
 
@@ -254,6 +260,7 @@ public sealed class Compositor
         public double ChildOffsetX, ChildOffsetY;
         public RectF ChildClip;
         public bool Visible;        // intersects its clip (else culled from drawing and hit testing)
+        public bool InLiquid;       // its box is drawn by its liquid group this frame (set and cleared while building the scene)
         public float Opacity;       // own opacity times the inherited group opacity
         public float ChildAlpha;    // group opacity passed to visuals placed under this one (= Opacity)
         public float HitAlpha;      // opacity targets multiplied down the chain: what hit testing goes by
@@ -711,6 +718,11 @@ public sealed class Compositor
     {
         if (!_indexById.TryGetValue(cmd.VisualId, out int index)) return;
         ref Visual v = ref _visuals[index];
+        if (cmd.Property >= VisualProperty.Glass)
+        {
+            SetGlassProperty(ref v, cmd);
+            return;
+        }
         if (cmd.Property >= VisualProperty.Transform)
         {
             SetTransformProperty(ref v, cmd, time);
@@ -783,6 +795,26 @@ public sealed class Compositor
         _xformMoved = true;
     }
 
+    private void SetGlassProperty(ref Visual v, in CompositorCommand cmd)
+    {
+        if (v.Extra == 0) v.Extra = AllocExtra();
+        ref Extra e = ref _extras[v.Extra - 1];
+        switch (cmd.Property)
+        {
+            case VisualProperty.Glass: e.GlassLook.Lens = cmd.Value; break;
+            case VisualProperty.GlassLook:
+                e.GlassLook.Look = new Vector4(cmd.Value.X, cmd.Value.Y, 0, 0);
+                e.Glass = cmd.Value.Z > 0;
+                break;
+            case VisualProperty.GlassText: e.GlassLook.Text = cmd.Value; break;
+            case VisualProperty.GlassRim: e.GlassLook.Rim = cmd.Value; break;
+            case VisualProperty.Liquid:
+                e.LiquidBlend = MathF.Max(0, cmd.Value.X);
+                e.LiquidGroup = BitConverter.SingleToInt32Bits(cmd.Value.Y);
+                break;
+        }
+    }
+
     private void SetExtraProperty(ref Visual v, in CompositorCommand cmd, double time)
     {
         if (v.Extra == 0) v.Extra = AllocExtra();
@@ -792,16 +824,23 @@ public sealed class Compositor
             VisualProperty.Shadow => (ShX, 4),
             VisualProperty.ShadowColor => (ShR, 4),
             VisualProperty.GradientColor => (GR, 4),
+            VisualProperty.BoundsTrail => (TrX0, 4),
             _ => (GAngle, 1),
         };
         if (cmd.Property == VisualProperty.Gradient) e.Gradient = (GpuCs.UI.GradientKind)(int)cmd.Value.Y;
+        Vector4 value = cmd.Value;
+        if (cmd.Property == VisualProperty.BoundsTrail)
+        {
+            e.Trail = true;
+            value = new Vector4(value.X, value.Y, value.X + value.Z, value.Y + value.W);
+        }
         bool animate = cmd.SpringDuration > 0;
         SpringSpec spec = animate ? new SpringSpec(cmd.SpringDuration, cmd.SpringBounce) : default;
         bool color = cmd.Property is VisualProperty.ShadowColor or VisualProperty.GradientColor;
         for (int i = 0; i < n; i++)
         {
             ref SpringTrack track = ref e.Tracks[first + i];
-            double target = color && i < 3 ? cmd.Value[i] * cmd.Value[3] : cmd.Value[i];
+            double target = color && i < 3 ? value[i] * value[3] : value[i];
             if (animate)
             {
                 track.AnimateTo(target, spec, time);
@@ -1166,6 +1205,14 @@ public sealed class Compositor
         }
     }
 
+    // Drawn over the bounds and the trailing bounds: the leading edge from one, the trailing edge from the other.
+    private static Vector4 WithTrail(Vector4 b, ref ExtraChannels t, double time)
+    {
+        float x0 = MathF.Min(b.X, (float)t[TrX0].Value(time)), y0 = MathF.Min(b.Y, (float)t[TrX0 + 1].Value(time));
+        float x1 = MathF.Max(b.X + b.Z, (float)t[TrX0 + 2].Value(time)), y1 = MathF.Max(b.Y + b.W, (float)t[TrX0 + 3].Value(time));
+        return new Vector4(x0, y0, x1 - x0, y1 - y0);
+    }
+
     private void ComputeFrame(double time)
     {
         EnsureOrder();
@@ -1186,6 +1233,7 @@ public sealed class Compositor
             {
                 ref Channels t = ref v.Tracks;
                 v.Base = new Vector4((float)t[X].Value(time), (float)t[Y].Value(time), (float)t[W].Value(time), (float)t[H].Value(time));
+                if (v.Extra != 0 && _extras[v.Extra - 1].Trail) v.Base = WithTrail(v.Base, ref _extras[v.Extra - 1].Tracks, time);
                 v.BaseOpacity = Math.Clamp((float)t[Opacity].Value(time), 0, 1);
                 if (v.Scrollable)
                 {
@@ -1357,6 +1405,7 @@ public sealed class Compositor
         int glyphs = 0, culled = 0, images = 0;
         float scale = Scale;
         _loopsDrawn = false;
+        LastLiquidGroups = 0;
         for (int i = 0; i < _count; i++)
         {
             ref Frame f = ref _frame[i];
@@ -1379,10 +1428,29 @@ public sealed class Compositor
                 if (v.RectFill > v.BoxRects) EmitRects(scene, ref v, ref f, opacity, CommandKind.LineRect, time);
                 continue;
             }
-            if (v.Extra != 0) EmitShadow(scene, ref extra, ref t, ref f, w, h, opacity, time);
+            // A liquid group draws its members' boxes as one shape; members then draw only their contents.
+            bool boxless = false;
+            if (extra.LiquidBlend > 0) { EmitLiquid(scene, i, ref extra, ref f, time); boxless = true; }
+            else if (f.InLiquid) { f.InLiquid = false; boxless = true; }
+            if (v.Extra != 0 && !boxless) EmitShadow(scene, ref extra, ref t, ref f, w, h, opacity, time);
 
             // Invisible containers (no fill, no border) exist for layout and hit testing only.
-            bool gradient = extra.Gradient != GpuCs.UI.GradientKind.None && w > 0 && h > 0
+            bool glass = !boxless && extra.Glass && w > 0 && h > 0;
+            if (glass)
+            {
+                ref QuadPrimitive q = ref scene.AddQuad();
+                q.Bounds = new Vector4(f.Rect.X, f.Rect.Y, w, h);
+                float radius = Math.Clamp((float)t[Radius].Value(time), 0, MathF.Min(w, h) * 0.5f);
+                q.CornerRadii = new Vector4(radius);
+                q.Background = Straight(ref t, R, time);
+                q.BorderColor = Straight(ref t, BR, time);
+                q.BorderWidth = MathF.Max(0, (float)t[BorderW].Value(time));
+                q.Opacity = opacity;
+                q.Clip = ToVector(f.Clip);
+                q.Kind = QuadPrimitive.KindGlass;
+                q.Glass = scene.AddGlass(extra.GlassLook);
+            }
+            bool gradient = !boxless && !glass && extra.Gradient != GpuCs.UI.GradientKind.None && w > 0 && h > 0
                 && (t[A].Value(time) > 0 || extra.Tracks[GR + 3].Value(time) > 0);
             if (gradient)
             {
@@ -1398,7 +1466,7 @@ public sealed class Compositor
                 q.Clip = ToVector(f.Clip);
                 q.Kind = QuadPrimitive.KindGradient;
             }
-            bool hasFill = (!gradient && t[A].Value(time) > 0) || (t[BA].Value(time) > 0 && t[BorderW].Value(time) > 0);
+            bool hasFill = !boxless && !glass && ((!gradient && t[A].Value(time) > 0) || (t[BA].Value(time) > 0 && t[BorderW].Value(time) > 0));
             if (hasFill && w > 0 && h > 0)
             {
                 ref QuadPrimitive q = ref scene.AddQuad();
@@ -1452,6 +1520,61 @@ public sealed class Compositor
         LastGlyphCount = glyphs;
         LastImageCount = images;
         LastCulledCount = culled;
+    }
+
+    /// <summary>Liquid groups the last scene drew (one quad each).</summary>
+    public int LastLiquidGroups { get; private set; }
+
+    /// <summary>Most shapes a liquid group draws in one quad; further members draw their own boxes.</summary>
+    public const int MaxLiquidShapes = 8;
+
+    /// <summary>
+    /// Emits liquid group <paramref name="g"/>: one quad over its members' boxes (up to <see cref="MaxLiquidShapes"/>,
+    /// visible, under the same transform), and marks them so they draw only their contents. Members' shadows and
+    /// borders are not drawn.
+    /// </summary>
+    private void EmitLiquid(global::GpuCs.Scene.Scene scene, int g, ref Extra group, ref Frame gf, double time)
+    {
+        int id = _visuals[g].Id;
+        int start = -1, n = 0;
+        float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+        float groupOpacity = MathF.Max(gf.Opacity, 1e-4f);
+        RectF clip = default;
+        for (int j = g + 1; j < _count && n < MaxLiquidShapes; j++)
+        {
+            ref Visual m = ref _visuals[j];
+            if (m.Extra == 0 || _extras[m.Extra - 1].LiquidGroup != id) continue;
+            ref Frame mf = ref _frame[j];
+            float w = MathF.Max(0, mf.Rect.Width), h = MathF.Max(0, mf.Rect.Height);
+            if (!mf.Visible || mf.Opacity <= 0 || w <= 0 || h <= 0 || mf.World != gf.World) continue;
+            ref Channels t = ref m.Tracks;
+            var shape = new LiquidShape
+            {
+                Rect = new Vector4(mf.Rect.X, mf.Rect.Y, w, h),
+                Fill = Straight(ref t, R, time),
+                Params = new Vector4(Math.Clamp((float)t[Radius].Value(time), 0, MathF.Min(w, h) * 0.5f), MathF.Min(1, mf.Opacity / groupOpacity), 0, 0),
+            };
+            int index = scene.AddLiquid(shape);
+            if (n == 0) { start = index; clip = mf.Clip; }
+            else clip = clip.Union(mf.Clip);
+            n++;
+            mf.InLiquid = true;
+            x0 = MathF.Min(x0, mf.Rect.X); y0 = MathF.Min(y0, mf.Rect.Y);
+            x1 = MathF.Max(x1, mf.Rect.X + w); y1 = MathF.Max(y1, mf.Rect.Y + h);
+        }
+        if (n == 0) return;
+        LastLiquidGroups++;
+        // The smooth minimum grows the union by up to a quarter of the blend distance.
+        float k = group.LiquidBlend, grow = k * 0.25f + 1;
+        ref QuadPrimitive q = ref scene.AddQuad();
+        q.Bounds = new Vector4(x0 - grow, y0 - grow, x1 - x0 + 2 * grow, y1 - y0 + 2 * grow);
+        q.CornerRadii = new Vector4(k, 0, 0, 0);
+        q.Opacity = gf.Opacity;
+        q.Clip = ToVector(clip);
+        q.Kind = QuadPrimitive.KindLiquid;
+        q.Glass = group.Glass ? scene.AddGlass(group.GlassLook) : -1;
+        q.LiquidStart = start;
+        q.LiquidCount = n;
     }
 
     /// <summary>

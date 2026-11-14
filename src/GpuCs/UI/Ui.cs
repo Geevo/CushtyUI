@@ -189,6 +189,12 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     /// </summary>
     public Theme Theme { get; set; } = Theme.Dark;
 
+    /// <summary>
+    /// Reduced transparency: <c>.Glass()</c> draws the theme's solid <see cref="UI.Theme.Surface"/> instead. Set by the
+    /// host before each pass (<c>UiContext.ReducedTransparency</c>).
+    /// </summary>
+    public bool ReducedTransparency { get; set; }
+
     /// <summary>Font size (logical px) of text elements that don't set <c>FontSize</c>.</summary>
     public static float DefaultFontSize { get; set; } = 14;
 
@@ -228,6 +234,9 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
 
     public Element<TMsg> Row() => Box().Direction(Axis.Row);
     public Element<TMsg> Column() => Box().Direction(Axis.Column);
+
+    /// <summary>A liquid group laid out as a row: see <see cref="Element{TMsg}.Liquid"/>.</summary>
+    public Element<TMsg> Liquid(float blend = 24) => Row().Liquid(blend);
 
     /// <summary>
     /// A grid: give it <c>Columns(...)</c> and <c>Rows(...)</c> tracks; children go in the next free cell row by
@@ -1001,6 +1010,16 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
     public Element<TMsg> Scale(float scaleX, float scaleY) { D.Paint.Transform = D.Paint.Transform with { ScaleX = scaleX, ScaleY = scaleY }; return this; }
     /// <summary>Rotates the element clockwise by <paramref name="degrees"/> about its transform origin.</summary>
     public Element<TMsg> Rotate(float degrees) { D.Paint.Transform = D.Paint.Transform with { Rotate = degrees }; return this; }
+
+    /// <summary>
+    /// Turns the element and what is in it a full turn every <paramref name="secondsPerTurn"/>, run by the compositor
+    /// (the app is not woken). Like <see cref="Ui{TMsg}.Spinner"/>, it draws frames only while it is on screen.
+    /// </summary>
+    public Element<TMsg> Spin(float secondsPerTurn)
+    {
+        D.Loop = new Vector4((float)GpuCs.Compositing.LoopKind.Spin, MathF.Max(0.05f, secondsPerTurn), 0, 0);
+        return this;
+    }
     /// <summary>The point scaling and rotation are about, as fractions of the element's size: (0, 0) top left, (0.5, 0.5) the centre (default).</summary>
     public Element<TMsg> TransformOrigin(float x, float y) { D.Paint.Transform = D.Paint.Transform with { OriginX = x, OriginY = y }; return this; }
     public Element<TMsg> Transform(in Transform2D transform) { D.Paint.Transform = transform; return this; }
@@ -1019,6 +1038,55 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
     }
 
     public Element<TMsg> Shadow(in BoxShadow shadow) { D.Paint.Shadow = shadow; return this; }
+
+    /// <summary>
+    /// Makes the element a liquid group: its children's boxes (the first <see cref="Compositing.Compositor.MaxLiquidShapes"/>)
+    /// are drawn as one shape. Where two come within <paramref name="blend"/> logical px of each other they grow a
+    /// neck and run together, and they come apart the same way as they move away; each keeps its own springs. The
+    /// shape is filled with the children's fills, shading from one to the next across a neck, or drawn as glass
+    /// when the group has <c>Glass()</c> (then the children's fills are its tint). The group draws no box of its
+    /// own, and the children's shadows and borders are not drawn; their contents are, over the shape.
+    /// </summary>
+    public Element<TMsg> Liquid(float blend = 24) { D.Paint.LiquidBlend = MathF.Max(0.01f, blend); return this; }
+
+    /// <summary>
+    /// Draws the element as glass in the theme's look (<see cref="Theme.Glass"/>): what is behind it shows through,
+    /// blurred and bent at the edge. Its fill is the tint (a later <c>Fill</c> or <c>HoverFill</c> changes it), and
+    /// the theme's glass shadow applies unless the element sets one. With reduced transparency it is the theme's
+    /// solid surface instead.
+    /// </summary>
+    public Element<TMsg> Glass() => Glass(_ui.Theme.Glass);
+
+    /// <summary>
+    /// Gives the element a morph key. When an element with a morph key goes and another with the same key comes in
+    /// the same update, the new one starts at the old one's place, size, corner radius and fill and springs to its
+    /// own (on its <c>Animate</c> spring, or <see cref="ElementTree{TMsg}.MorphSpring"/>); the old one's contents
+    /// fade out over it and the new one's fade in. The two can be anywhere in the tree. Without a match, the
+    /// element just comes or goes.
+    /// </summary>
+    public Element<TMsg> Morph(int key) { D.Paint.Morph = ElementKeys.Of(key); return this; }
+
+    /// <inheritdoc cref="Morph(int)"/>
+    public Element<TMsg> Morph(string key) { D.Paint.Morph = ElementKeys.Of(key); return this; }
+
+    /// <summary>Draws the element as glass with its own look (see <see cref="Glass()"/>).</summary>
+    public Element<TMsg> Glass(in GlassStyle style)
+    {
+        if (_ui.ReducedTransparency)
+        {
+            D.Paint.Fill = _ui.Theme.Surface;
+            D.Paint.IsGlass = false;
+        }
+        else
+        {
+            D.Paint.Fill = style.Tint;
+            D.Paint.IsGlass = true;
+            D.Paint.Glass = style;
+            D.Paint.GlassText = _ui.Theme.Text;
+        }
+        if (D.Paint.Shadow.IsNone) D.Paint.Shadow = style.Shadow;
+        return this;
+    }
 
     /// <summary>
     /// Fills with a linear gradient from <paramref name="from"/> to <paramref name="to"/>. The angle is in degrees as in
