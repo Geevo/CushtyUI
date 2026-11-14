@@ -158,18 +158,29 @@ internal static unsafe partial class HB
     private static uint Tag(char a, char b, char c, char d) => (uint)a << 24 | (uint)b << 16 | (uint)c << 8 | d;
 }
 
-/// <summary>FriBiDi: the Unicode bidirectional algorithm (UAX #9).</summary>
-internal static unsafe partial class FriBidi
+/// <summary>
+/// SheenBidi: the Unicode bidirectional algorithm (UAX #9). An algorithm object holds the text's bidi
+/// types; a paragraph object holds the resolved levels, one per code unit (codepoint, for UTF-32 input).
+/// </summary>
+internal static unsafe partial class SheenBidi
 {
-    private const string Lib = "fribidi";
-    public const uint ParOn = 0x40, ParLtr = 0x110, ParRtl = 0x111;
+    private const string Lib = "sheenbidi";
+    public const uint EncodingUtf32 = 2;
+    public const byte LevelDefaultLtr = 0xFE; // base direction from the first strong character, else LTR
 
-    static FriBidi() => NativeResolver.Ensure();
+    static SheenBidi() => NativeResolver.Ensure();
 
-    [LibraryImport(Lib, EntryPoint = "fribidi_get_bidi_types")] public static partial void GetBidiTypes(uint* text, int length, uint* types);
-    [LibraryImport(Lib, EntryPoint = "fribidi_get_bracket_types")] public static partial void GetBracketTypes(uint* text, int length, uint* types, uint* brackets);
-    /// <summary>Returns the highest level + 1, or 0 on failure.</summary>
-    [LibraryImport(Lib, EntryPoint = "fribidi_get_par_embedding_levels_ex")] public static partial sbyte GetParEmbeddingLevels(uint* types, uint* brackets, int length, uint* baseDirection, sbyte* levels);
+    [StructLayout(LayoutKind.Sequential)]
+    public struct CodepointSequence { public uint Encoding; public void* Buffer; public nuint Length; }
+
+    [LibraryImport(Lib, EntryPoint = "SBAlgorithmCreate")] public static partial nint AlgorithmCreate(CodepointSequence* sequence);
+    [LibraryImport(Lib, EntryPoint = "SBAlgorithmRelease")] public static partial void AlgorithmRelease(nint algorithm);
+    /// <summary>A paragraph from <paramref name="offset"/> up to and including its paragraph separator, or 0.</summary>
+    [LibraryImport(Lib, EntryPoint = "SBAlgorithmCreateParagraph")] public static partial nint CreateParagraph(nint algorithm, nuint offset, nuint length, byte baseLevel);
+    [LibraryImport(Lib, EntryPoint = "SBParagraphRelease")] public static partial void ParagraphRelease(nint paragraph);
+    [LibraryImport(Lib, EntryPoint = "SBParagraphGetLength")] public static partial nuint ParagraphLength(nint paragraph);
+    [LibraryImport(Lib, EntryPoint = "SBParagraphGetBaseLevel")] public static partial byte ParagraphBaseLevel(nint paragraph);
+    [LibraryImport(Lib, EntryPoint = "SBParagraphGetLevelsPtr")] public static partial byte* ParagraphLevels(nint paragraph);
 }
 
 /// <summary>libunibreak: Unicode line breaking (UAX #14).</summary>
@@ -182,20 +193,6 @@ internal static unsafe partial class UniBreak
 
     [LibraryImport(Lib, EntryPoint = "init_linebreak")] public static partial void InitLineBreak();
     [LibraryImport(Lib, EntryPoint = "set_linebreaks_utf16")] public static partial void SetLineBreaksUtf16(char* text, nuint length, byte* language, byte* breaks);
-}
-
-/// <summary>
-/// libthai: dictionary word breaking for Thai, which is written without spaces between words (UAX #14
-/// leaves it to a dictionary). <c>thwchar_t</c> is <c>wchar_t</c>: 32-bit on Linux and macOS, 16-bit on Windows.
-/// </summary>
-internal static unsafe partial class Thai
-{
-    private const string Lib = "thai";
-
-    static Thai() => NativeResolver.Ensure();
-
-    /// <summary>Finds word break positions (indices a break goes before) in a NUL-terminated string. NULL = the shared breaker.</summary>
-    [LibraryImport(Lib, EntryPoint = "th_brk_wc_find_breaks")] public static partial int FindBreaks(nint breaker, void* text, int* positions, nuint capacity);
 }
 
 /// <summary>Fontconfig, for finding a fallback font that covers a character (Linux).</summary>
@@ -235,9 +232,19 @@ internal static class NativeResolver
 
     private static readonly Dictionary<string, bool> s_available = new();
 
-    /// <summary>Whether an optional native library (fribidi, unibreak, fontconfig, thai) can be loaded.</summary>
+    /// <summary>
+    /// Whether gpu-cs's own native build is linked into the executable (NativeAOT with
+    /// <c>GpuCsStaticNative</c>): its libraries are then called directly and never loaded from the system.
+    /// </summary>
+    public static bool Linked => GpuCs.Interop.GpuCsNative.Linked;
+
+    // The libraries gpu-cs's native build provides: linked in, or in gpucs-native next to the app.
+    private static bool Ours(string name) => name is "harfbuzz" or "freetype" or "sheenbidi" or "unibreak";
+
+    /// <summary>Whether an optional native library (sheenbidi, unibreak, fontconfig) can be loaded.</summary>
     public static bool Has(string name)
     {
+        if (Linked && Ours(name)) return true;
         lock (s_available)
         {
             if (!s_available.TryGetValue(name, out bool ok)) s_available[name] = ok = Resolve(name, typeof(NativeResolver).Assembly, null) != 0;
@@ -248,12 +255,14 @@ internal static class NativeResolver
     /// <summary>Whether a native library loads and exports <paramref name="symbol"/>.</summary>
     public static bool HasExport(string name, string symbol)
     {
+        if (Linked && Ours(name)) return true; // linked in: the build has every symbol gpu-cs binds
         nint h = Resolve(name, typeof(NativeResolver).Assembly, null);
         return h != 0 && NativeLibrary.TryGetExport(h, symbol, out _);
     }
 
     public static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
     {
+        if (Ours(name) && GpuCs.Interop.GpuCsNative.TryLoad(out nint own)) return own;
         string[] candidates = name switch
         {
             "freetype" => OperatingSystem.IsWindows() ? ["freetype.dll"]
@@ -262,21 +271,15 @@ internal static class NativeResolver
             "harfbuzz" => OperatingSystem.IsWindows() ? ["harfbuzz.dll"]
                 : OperatingSystem.IsMacOS() ? ["libharfbuzz.0.dylib", "libharfbuzz.dylib"]
                 : ["libharfbuzz.so.0", "libharfbuzz.so"],
-            "fribidi" => OperatingSystem.IsWindows() ? ["fribidi-0.dll", "fribidi.dll"]
-                : OperatingSystem.IsMacOS() ? ["libfribidi.0.dylib", "libfribidi.dylib"]
-                : ["libfribidi.so.0", "libfribidi.so"],
+            "sheenbidi" => OperatingSystem.IsWindows() ? ["SheenBidi.dll", "sheenbidi.dll"]
+                : OperatingSystem.IsMacOS() ? ["libSheenBidi.dylib"]
+                : ["libSheenBidi.so", "libsheenbidi.so"],
             "unibreak" => OperatingSystem.IsWindows() ? ["unibreak.dll", "libunibreak-6.dll"]
                 : OperatingSystem.IsMacOS() ? ["libunibreak.6.dylib", "libunibreak.dylib"]
                 : ["libunibreak.so.6", "libunibreak.so.5", "libunibreak.so"],
             "fontconfig" => OperatingSystem.IsWindows() ? ["fontconfig-1.dll", "fontconfig.dll"]
                 : OperatingSystem.IsMacOS() ? ["libfontconfig.1.dylib", "libfontconfig.dylib"]
                 : ["libfontconfig.so.1", "libfontconfig.so"],
-            "thai" => OperatingSystem.IsWindows() ? ["libthai-0.dll", "thai.dll"]
-                : OperatingSystem.IsMacOS() ? ["libthai.0.dylib", "libthai.dylib"]
-                : ["libthai.so.0", "libthai.so"],
-            "cairo" => OperatingSystem.IsWindows() ? ["libcairo-2.dll", "cairo.dll"]
-                : OperatingSystem.IsMacOS() ? ["libcairo.2.dylib", "libcairo.dylib"]
-                : ["libcairo.so.2", "libcairo.so"],
             _ => [],
         };
         foreach (string candidate in candidates)
@@ -291,9 +294,8 @@ internal static class NativeResolver
 
 /// <summary>
 /// ICU's word break iterator, used for the scripts written without spaces whose words come from a
-/// dictionary (UAX #14 class SA): Lao, Khmer and Myanmar (and Thai when libthai is missing). ICU ships with
-/// the OS: <c>icu.dll</c> on Windows 10+, <c>libicucore</c> on macOS, <c>libicuuc.so.NN</c> on Linux, where
-/// the exports carry the version as a suffix (<c>ubrk_open_77</c>), so everything is resolved at run time.
+/// dictionary (UAX #14 class SA): Thai, Lao, Khmer and Myanmar. ICU ships with the OS: <c>icu.dll</c> on
+/// Windows 10+, <c>libicucore</c> on macOS, <c>libicuuc.so.NN</c> on Linux, where the exports carry the version as a suffix (<c>ubrk_open_77</c>), so everything is resolved at run time.
 /// </summary>
 internal static unsafe class Icu
 {

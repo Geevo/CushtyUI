@@ -4,3 +4,8 @@ artifacts/
 *.user
 .vs/
 .idea/
+
+# native build: fetched sources, outputs and compiler cache
+native/src/
+native/out/
+native/.cache/

@@ -210,6 +210,7 @@ internal static unsafe partial class Sdl
 
     private static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
     {
+        if ((name == Lib || name == SdlImage.Lib) && GpuCs.Interop.GpuCsNative.TryLoad(out nint own)) return own;
         string[] candidates;
         if (name == Lib)
             candidates =
