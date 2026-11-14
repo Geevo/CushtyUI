@@ -95,7 +95,7 @@ public sealed partial class ElementTree<TMsg>
             if (_nodes[n].Disabled) return false;
             if (_nodes[n].Part == ControlPart.TreeChevron) chevron = n;
             if (IsListRow(n)) break;
-            if (_nodes[n].HasClick || _editors[n] != null || _sliders[n] != null || _nodes[n].Overlay) return false; // a control in a row
+            if (_nodes[n].HasClick || _editors[n] != null || IsInputControl(n) || _nodes[n].Overlay) return false; // a control in a row
         }
         if (n < 0) return false;
         _now = now;

@@ -281,6 +281,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     private void PumpOne()
     {
+        Ui.CrossThreadWake = false; // what another thread queued is taken by OnEventsHandled below
         while (!Ui.QuitRequested && Ui.TryTakePostedEvent(out PlatformEvent ev))
         {
             if (ev.Kind == PlatformEventKind.PresentationChanged) _presentationPending = false;
@@ -314,14 +315,14 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public double Settle(double maxSeconds = 10, double frameInterval = 1.0 / 60)
     {
         double start = Now;
-        var waited = System.Diagnostics.Stopwatch.StartNew();
+        long waited = System.Diagnostics.Stopwatch.GetTimestamp(); // not a Stopwatch: settling allocates nothing
         Pump();
         while (AnyMoving() || GpuCs.Imaging.ImageSource.Pending > 0)
         {
             // Decodes run on worker threads in real time: wait for them without moving the clock.
             if (!AnyMoving())
             {
-                if (waited.Elapsed.TotalSeconds > maxSeconds)
+                if (System.Diagnostics.Stopwatch.GetElapsedTime(waited).TotalSeconds > maxSeconds)
                     throw new TimeoutException($"{GpuCs.Imaging.ImageSource.Pending} image(s) still loading after {maxSeconds} s");
                 Thread.Sleep(1);
                 Pump();
@@ -338,7 +339,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     private bool AnyMoving()
     {
         foreach (HeadlessHost w in _root._windows)
-            if (w.Compositor.IsAnimating || w.Compositor.NeedsRedraw || w.Ui.HasPostedEvents) return true;
+            if (w.Compositor.IsAnimating || w.Compositor.NeedsRedraw || w.Ui.HasPostedEvents || w.Ui.CrossThreadWake) return true;
         return _root._dialogResults.Count > 0;
     }
 

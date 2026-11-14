@@ -1,0 +1,206 @@
+using System.Numerics;
+using GpuCs.Platform;
+
+namespace GpuCs.UI;
+
+// The input an app's own controls take: one state object per handler, kept by the app like SliderState, filled
+// in by the element tree just before the handler's message is delivered. Each has a virtual hook that runs first;
+// a control written as a subclass keeps its logic with its state, as the built-in slider and splitter do.
+
+/// <summary>Where a pointer drag is: pressed, moving with the button held, or released.</summary>
+public enum DragPhase : byte { Down, Move, Up }
+
+/// <summary>
+/// A press, the moves while held and the release on an element with <c>OnDrag</c>. Keep one per control (app state,
+/// passed on every render). The element holds the pointer from press to release: nothing else hovers or scrolls
+/// meanwhile. Moves are delivered at most once per presented frame, the last one winning.
+/// </summary>
+public class PointerDrag
+{
+    /// <summary>Down, Move or Up.</summary>
+    public DragPhase Phase { get; internal set; }
+
+    /// <summary>The pointer in the element's own space (0,0 is its top left; transforms such as a rotation are undone).</summary>
+    public Vector2 Point { get; internal set; }
+
+    /// <summary>The pointer in the window, in logical px.</summary>
+    public Vector2 WindowPoint { get; internal set; }
+
+    /// <summary>Where the press was, in the element's own space.</summary>
+    public Vector2 StartPoint { get; internal set; }
+
+    /// <summary>Where the press was, in the window.</summary>
+    public Vector2 StartWindowPoint { get; internal set; }
+
+    /// <summary>How far the pointer has gone since the press, in window px.</summary>
+    public Vector2 Travel => WindowPoint - StartWindowPoint;
+
+    /// <summary>The element's size as presented.</summary>
+    public Vector2 Size { get; internal set; }
+
+    /// <summary>The element's rectangle in the window when it was pressed.</summary>
+    public RectF Bounds { get; internal set; }
+
+    /// <summary>1 for a single press, 2 for the second of a double click, and so on.</summary>
+    public int Clicks { get; internal set; }
+
+    /// <summary>Modifier keys held at the press.</summary>
+    public KeyModifiers Modifiers { get; internal set; }
+
+    /// <summary>On Up: the drag was given up (Escape, or the window lost the pointer), not released over the window.</summary>
+    public bool Cancelled { get; internal set; }
+
+    /// <summary>True from the press until the release.</summary>
+    public bool Held => Phase != DragPhase.Up;
+
+    /// <summary>
+    /// Runs after the fields are filled, before the message goes to <c>Update</c>. Return false to send no message
+    /// (nothing changed). The default sends every press, move and release.
+    /// </summary>
+    protected virtual bool OnDrag() => true;
+
+    internal bool Fire() => OnDrag();
+}
+
+/// <summary>
+/// A key pressed while an element with <c>OnKey</c>, or something inside it, has the focus. The innermost handler
+/// runs first, then its ancestors', then shortcuts and the app's <c>OnKeyDown</c>. A key counts as handled unless
+/// <c>Update</c> (or <see cref="OnKey"/>) sets <see cref="Handled"/> to false: then it goes on to the next one.
+/// Tab and Shift+Tab always move the focus and never come here, so a control can't trap it.
+/// </summary>
+public class KeyState
+{
+    /// <summary>The key (<see cref="Keys"/>).</summary>
+    public int Key { get; internal set; }
+
+    public KeyModifiers Modifiers { get; internal set; }
+
+    /// <summary>Held down: the system is repeating it.</summary>
+    public bool Repeat { get; internal set; }
+
+    /// <summary>True when the message is delivered; set it to false to pass the key on.</summary>
+    public bool Handled { get; set; }
+
+    /// <summary>True when this is <paramref name="key"/> with exactly <paramref name="modifiers"/>.</summary>
+    public bool Is(int key, KeyModifiers modifiers = KeyModifiers.None) => Key == key && Modifiers == modifiers;
+
+    /// <summary>
+    /// Runs after the fields are filled, before the message goes to <c>Update</c>. Return false for a key this control
+    /// doesn't use: no message is sent and the key goes on.
+    /// </summary>
+    protected virtual bool OnKey() => true;
+
+    internal bool Fire() => OnKey();
+}
+
+/// <summary>
+/// A move by steps on an element with <c>OnStep</c>: the arrow keys (one step), Page Up and Page Down (ten),
+/// Home and End (to the start or the end), or a screen reader's increment, decrement or value.
+/// </summary>
+public class StepState
+{
+    /// <summary>Steps to move: positive towards the end (right, up, or down on a vertical stepper), negative back.</summary>
+    public int Steps { get; internal set; }
+
+    /// <summary>Home: go to the start.</summary>
+    public bool ToStart { get; internal set; }
+
+    /// <summary>End: go to the end.</summary>
+    public bool ToEnd { get; internal set; }
+
+    /// <summary>The value a screen reader asked for, or NaN (keys and increments). <see cref="Steps"/> is the same move in whole steps.</summary>
+    public double Target { get; internal set; }
+
+    /// <summary>Modifier keys held (Shift may mean a finer step).</summary>
+    public KeyModifiers Modifiers { get; internal set; }
+
+    /// <summary>
+    /// The new value for a control that keeps one between <paramref name="min"/> and <paramref name="max"/>,
+    /// moving by <paramref name="step"/>: the target if a screen reader set one, otherwise the steps, clamped.
+    /// </summary>
+    public double Apply(double value, double min, double max, double step)
+    {
+        double v = ToStart ? min : ToEnd ? max : !double.IsNaN(Target) ? Target : value + Steps * step;
+        return Math.Clamp(v, min, Math.Max(min, max));
+    }
+
+    /// <summary>
+    /// Runs after the fields are filled, before the message goes to <c>Update</c>. Return false to send no message
+    /// (nothing changed). The key is used either way.
+    /// </summary>
+    protected virtual bool OnStep() => true;
+
+    internal bool Fire() => OnStep();
+}
+
+/// <summary>The pointer moving over an element with <c>OnPointerMove</c> (at most once a frame), and leaving it.</summary>
+public class PointerState
+{
+    /// <summary>The pointer in the element's own space.</summary>
+    public Vector2 Point { get; internal set; }
+
+    /// <summary>The pointer in the window.</summary>
+    public Vector2 WindowPoint { get; internal set; }
+
+    /// <summary>The element's size as presented.</summary>
+    public Vector2 Size { get; internal set; }
+
+    /// <summary>False once, when the pointer has left the element.</summary>
+    public bool Inside { get; internal set; }
+
+    /// <summary>Runs before the message goes to <c>Update</c>; return false to send none.</summary>
+    protected virtual bool OnPointerMove() => true;
+
+    internal bool Fire() => OnPointerMove();
+}
+
+/// <summary>A mouse wheel or touchpad scroll over an element with <c>OnWheel</c>.</summary>
+public class WheelState
+{
+    /// <summary>The scroll in logical px (positive: content moves up, as for a scroll container).</summary>
+    public Vector2 Delta { get; internal set; }
+
+    /// <summary>The pointer in the element's own space.</summary>
+    public Vector2 Point { get; internal set; }
+
+    public KeyModifiers Modifiers { get; internal set; }
+
+    /// <summary>
+    /// Runs before the message goes to <c>Update</c>. Return false to leave the wheel to the scroll container
+    /// around the element (no message is sent).
+    /// </summary>
+    protected virtual bool OnWheel() => true;
+
+    internal bool Fire() => OnWheel();
+}
+
+/// <summary>An element's input handlers and what a screen reader reads of it, kept by the builder and the tree.</summary>
+internal struct InputDesc<TMsg> where TMsg : struct
+{
+    public bool Focusable;
+    public int TabIndex;
+    public KeyState? Key;
+    public TMsg KeyMessage;
+    public PointerDrag? Drag;
+    public TMsg DragMessage;
+    public StepState? Step;
+    public TMsg StepMessage;
+    public byte StepAxis;            // 0 both (right and up increase), 1 Row (left and right), 2 Column (up and down, down increases)
+    public PointerState? Move;
+    public TMsg MoveMessage;
+    public WheelState? Wheel;
+    public TMsg WheelMessage;
+    public bool HasDoubleClick;
+    public TMsg DoubleClick;
+    public bool HasCursor;
+    public PointerCursor Cursor;
+    public bool HasValue;
+    public double Value, Min, Max, ValueStep;
+    public string? ValueText;
+    public byte Checked;             // 0 not said, 1 false, 2 true, 3 mixed
+    public byte Expanded;            // 0 not said, 1 collapsed, 2 expanded
+    public byte Selected;            // 0 not said, 1 false, 2 true
+
+    /// <summary>Tab reaches it, or a press focuses it. OnKey alone doesn't: a container can take its children's keys.</summary>
+    public readonly bool TakesFocus => Focusable || Step != null;
+}

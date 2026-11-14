@@ -148,6 +148,26 @@ public enum PointerCursor : byte
     ResizeHorizontal,
     /// <summary>Up and down arrows: over a divider that moves up and down.</summary>
     ResizeVertical,
+    /// <summary>A pointing hand, over a link or something that acts on a click.</summary>
+    Pointer,
+    /// <summary>An open hand, over something that can be picked up and dragged (the pointing hand where the system has none).</summary>
+    Grab,
+    /// <summary>A closed hand, while something is dragged (the move arrows where the system has none).</summary>
+    Grabbing,
+    /// <summary>Arrows in four directions: something moves freely.</summary>
+    Move,
+    /// <summary>A crosshair, for picking a point precisely.</summary>
+    Crosshair,
+    /// <summary>A circle with a slash: this can't be done here.</summary>
+    NotAllowed,
+    /// <summary>Arrows from top left to bottom right.</summary>
+    ResizeDiagonalDown,
+    /// <summary>Arrows from bottom left to top right.</summary>
+    ResizeDiagonalUp,
+    /// <summary>Busy: the app can't take input now.</summary>
+    Wait,
+    /// <summary>Working in the background: the app still takes input.</summary>
+    Progress,
 }
 
 /// <summary>Well-known key codes (match ASCII / SDL keycodes for printable keys).</summary>

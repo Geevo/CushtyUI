@@ -321,8 +321,10 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
 
     public void StopTextInput() => Sdl.SDL_StopTextInput(_window);
 
-    // SDL's system cursors, made on first use (SDL_SystemCursor: 0 default, 1 text, 7 ew-resize, 8 ns-resize).
-    private static readonly nint[] s_cursors = new nint[4];
+    // SDL's system cursors, made on first use (SDL_SystemCursor: 0 default, 1 text, 2 wait, 3 crosshair, 4 progress,
+    // 5 nwse-resize, 6 nesw-resize, 7 ew-resize, 8 ns-resize, 9 move, 10 not-allowed, 11 pointer). SDL has no open or
+    // closed hand: Grab shows the pointing hand and Grabbing the move arrows.
+    private static readonly nint[] s_cursors = new nint[(int)PointerCursor.Progress + 1];
     private static PointerCursor s_cursor;
 
     public void SetCursor(PointerCursor cursor)
@@ -334,6 +336,14 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
             PointerCursor.Text => 1,
             PointerCursor.ResizeHorizontal => 7,
             PointerCursor.ResizeVertical => 8,
+            PointerCursor.Pointer or PointerCursor.Grab => 11,
+            PointerCursor.Grabbing or PointerCursor.Move => 9,
+            PointerCursor.Crosshair => 3,
+            PointerCursor.NotAllowed => 10,
+            PointerCursor.ResizeDiagonalDown => 5,
+            PointerCursor.ResizeDiagonalUp => 6,
+            PointerCursor.Wait => 2,
+            PointerCursor.Progress => 4,
             _ => 0,
         });
         if (s_cursors[i] != 0 && Sdl.SDL_SetCursor(s_cursors[i]) != 0) s_cursor = cursor;

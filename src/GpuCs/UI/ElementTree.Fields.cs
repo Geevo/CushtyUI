@@ -115,7 +115,7 @@ public sealed partial class ElementTree<TMsg>
                 LastCommands = 0;
                 if (ComboPointerDown(n, out send, out message)) return true;
             }
-            if (node.HasClick || node.Overlay || _sliders[n] != null || _editors[n] != null || IsHandle(n)) return false;
+            if (node.HasClick || node.Overlay || IsInputControl(n) || _editors[n] != null || IsHandle(n)) return false;
         }
         return false;
     }

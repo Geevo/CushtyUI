@@ -471,6 +471,46 @@ if mode == "notices":
     print("OK")
     sys.exit(0)
 
+if mode == "custom":
+    # A knob read as a slider: its value in words and numbers, set, incremented and decremented.
+    g = find(app, "Gain", "slider")
+    check(g is not None, "the knob is a slider")
+    v = g.get_value_iface()
+    check(v.get_current_value() == 60 and v.get_maximum_value() == 100, f"at 60 of 100: {v.get_current_value()}")
+    check(Atspi.Value.get_text(v) == "60 %" if hasattr(Atspi.Value, "get_text") else True, "read as 60 %")
+    check(v.set_current_value(75), "set to 75")
+    pump()
+    check(find(app, "Gain", "slider").get_value_iface().get_current_value() == 75, "the knob turned to 75")
+    a = find(app, "Gain", "slider").get_action_iface()
+    names = [a.get_action_name(i) for i in range(a.get_n_actions())]
+    check("increment" in names and "decrement" in names, f"increment and decrement: {names}")
+    a.do_action(names.index("increment"))
+    pump()
+    check(find(app, "Gain", "slider").get_value_iface().get_current_value() == 76, "incremented")
+    a = find(app, "Gain", "slider").get_action_iface()
+    a.do_action(names.index("decrement"))
+    a.do_action(names.index("decrement"))
+    pump()
+    check(find(app, "Gain", "slider").get_value_iface().get_current_value() == 74, "decremented twice")
+    # Stars read as a radio group of radio buttons, the rating checked; pressing one picks it.
+    r = find(app, "Rating", "grouping")
+    check(r is not None and "focusable" in states(r).split(), "the stars are a focusable grouping named Rating")
+    three = find(r, "3 stars", "radio button")
+    check(three is not None and "checked" in states(three).split(), "3 stars is checked")
+    five = find(r, "5 stars", "radio button")
+    check("checked" not in states(five).split(), "5 stars isn't")
+    five.get_action_iface().do_action(0)
+    pump()
+    check("checked" in states(find(app, "5 stars", "radio button")).split(), "pressing 5 stars checks it")
+    check("checked" not in states(find(app, "3 stars", "radio button")).split(), "and 3 stars no longer")
+    # The rows: a list of list items, the first selected.
+    t = find(app, "Tasks", "list")
+    check(t is not None, "the tasks are a list")
+    d = find(t, "Draft the proposal", "list item")
+    check(d is not None and "selected" in states(d).split() and "focusable" in states(d).split(), f"a selected, focusable list item: {states(d) if d else None}")
+    print("OK")
+    sys.exit(0)
+
 if mode == "combo":
     listener.register("object:active-descendant-changed")
     c = find(app, "Country", "combo box")

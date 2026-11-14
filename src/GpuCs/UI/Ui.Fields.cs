@@ -296,11 +296,8 @@ public sealed partial class Ui<TMsg>
     private void GradientSlider(SliderState slider, TMsg changed, string label, int key, ColorF knob, ColorF alpha)
     {
         float f = slider.Fraction, track = ColorPadWidth - SliderKnob;
-        Element<TMsg> row = Row().Key(key).Width(ColorPadWidth).Height(SliderKnob + 4).AlignItems(Align.Center).Label(label);
-        ref ElementDesc<TMsg> d = ref Items[row.Index];
-        d.Slider = slider;
-        d.Click = changed;
-        d.Role = UI.Role.Slider;
+        Element<TMsg> row = Row().Key(key).Width(ColorPadWidth).Height(SliderKnob + 4).AlignItems(Align.Center).Label(label)
+            .OnDrag(slider.Drag, changed).OnStep(slider.Steps, changed).Value(slider.Value, slider.Min, slider.Max, slider.KeyStep);
         using (row.Begin())
         {
             using (Row().Key(1).Absolute(SliderKnob / 2, 5).Size(track, 10).Radius(5).Fill(ColorF.White).Clip().Role(UI.Role.Decoration).Begin())

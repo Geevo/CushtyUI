@@ -108,6 +108,7 @@ internal sealed class DesktopWindows : IWindowSystem, IDisposable
             Windows = this,
             Window = handle,
             FileDialogs = new SdlFileDialogs(window),
+            ThreadWake = window.WakePlain, // SDL_PushEvent is thread-safe
         };
         ui.DeliverFileDialog = (target, result) =>
         {

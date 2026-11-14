@@ -15,6 +15,36 @@ public sealed class SliderState
         Max = max;
         Step = MathF.Max(0, step);
         _value = Snap(value);
+        Drag = new KnobDrag(this);
+        Steps = new KnobSteps(this);
+    }
+
+    /// <summary>
+    /// The slider's pointer handling, for <c>OnDrag</c>: the knob's centre follows the pointer along the element's
+    /// width, inset by half a knob at each end. Use it to give a slider of your own look the same feel.
+    /// </summary>
+    public PointerDrag Drag { get; }
+
+    /// <summary>The slider's keys, for <c>OnStep</c>: <see cref="KeyStep"/> per arrow, ten per Page key, Home and End to the ends.</summary>
+    public StepState Steps { get; }
+
+    /// <summary>The knob's diameter the drag insets the track by (<c>Ui.SliderKnob</c>).</summary>
+    public const float KnobSize = 16;
+
+    private sealed class KnobDrag(SliderState slider) : PointerDrag
+    {
+        protected override bool OnDrag()
+        {
+            if (Phase == DragPhase.Up) return false;
+            float travel = Size.X - KnobSize;
+            float f = travel > 0 ? Math.Clamp((Point.X - KnobSize / 2) / travel, 0, 1) : 0;
+            return slider.Set(slider.Min + f * (slider.Max - slider.Min));
+        }
+    }
+
+    private sealed class KnobSteps(SliderState slider) : StepState
+    {
+        protected override bool OnStep() => slider.Set((float)Apply(slider.Value, slider.Min, slider.Max, slider.KeyStep));
     }
 
     public float Min { get; }

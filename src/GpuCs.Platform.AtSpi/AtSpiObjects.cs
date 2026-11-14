@@ -275,7 +275,7 @@ public sealed unsafe partial class AtSpiBridge
             case Role.Text: has |= Ifaces.Text; if (LinkCount(v, i) > 0) has |= Ifaces.Hypertext; break;
             case Role.ComboBox: has |= Ifaces.Text; break; // its value, read as the displayed text
         }
-        if (ActionName(v, i) != null) has |= Ifaces.Action;
+        if (ActionCount(v, i) > 0) has |= Ifaces.Action;
         return has;
     }
 
@@ -412,6 +412,10 @@ public sealed unsafe partial class AtSpiBridge
                 s |= Bit(Horizontal);
                 break;
         }
+        // An app's own control says these itself (Checked(null), Expanded, Selected).
+        if (n.Is(SemanticState.Mixed)) s |= Bit(Checkable) | Bit(Indeterminate);
+        if (n.Is(SemanticState.Expandable)) s |= Bit(Expandable) | Bit(n.Is(SemanticState.Expanded) ? Expanded : Collapsed);
+        if (n.Is(SemanticState.Selected)) s |= Bit(Selectable) | Bit(Selected);
         return s;
     }
 
@@ -420,21 +424,47 @@ public sealed unsafe partial class AtSpiBridge
     // Editable single-line text: a text field, a number field's text, a password.
     private static bool IsEntry(Role role) => role is Role.TextField or Role.SpinButton or Role.PasswordText;
 
-    private static string? ActionName(View v, int i)
+    // A node's actions: the one a click does, then expand and collapse for an expandable one, or increment and
+    // decrement for a slider.
+    private static int ActionCount(View v, int i)
     {
-        if (i < 0) return null;
+        if (i < 0) return 0;
         SemanticNode n = v.Nodes[i];
-        return n.Role switch
-        {
-            Role.Checkbox or Role.Switch => "toggle",
-            Role.Button or Role.MenuItem or Role.RadioButton or Role.Tab or Role.Option or Role.TreeItem => "click",
-            Role.TableRow or Role.ColumnHeader or Role.TableCell when n.Is(SemanticState.Focusable) => "click", // not a header row, nor a fixed title; a calendar day
-            Role.CheckMenuItem => "toggle",
-            Role.ComboBox => "press",
-            Role.Link => "jump",
-            _ => null,
-        };
+        int count = PrimaryAction(n) != null ? 1 : 0;
+        if (n.Is(SemanticState.Expandable) && n.Role is not (Role.ComboBox or Role.TreeItem)) count += 2;
+        if (n.Role == Role.Slider) count += 2;
+        return count;
     }
+
+    private static string? ActionAt(View v, int i, int k)
+    {
+        if (i < 0 || k < 0) return null;
+        SemanticNode n = v.Nodes[i];
+        string? primary = PrimaryAction(n);
+        if (primary != null)
+        {
+            if (k == 0) return primary;
+            k--;
+        }
+        if (n.Is(SemanticState.Expandable) && n.Role is not (Role.ComboBox or Role.TreeItem))
+        {
+            if (k < 2) return k == 0 ? "expand" : "collapse";
+            k -= 2;
+        }
+        if (n.Role == Role.Slider && k < 2) return k == 0 ? "increment" : "decrement";
+        return null;
+    }
+
+    private static string? PrimaryAction(SemanticNode n) => n.Role switch
+    {
+        Role.Checkbox or Role.Switch => "toggle",
+        Role.Button or Role.MenuItem or Role.RadioButton or Role.Tab or Role.Option or Role.TreeItem => "click",
+        Role.TableRow or Role.ColumnHeader or Role.TableCell when n.Is(SemanticState.Focusable) => "click", // not a header row, nor a fixed title; a calendar day
+        Role.CheckMenuItem => "toggle",
+        Role.ComboBox => "press",
+        Role.Link => "jump",
+        _ => null,
+    };
 
     // The window is named after the app (its title) unless it has a label.
     private string NameOf(SemanticNode? n) => n == null || (n.Role == Role.Window && n.Name.Length == 0) ? _appName : n.Name;
@@ -645,12 +675,12 @@ public sealed unsafe partial class AtSpiBridge
             case (ValueIface, "MaximumValue"): _w.VariantDouble(n!.Max); return true;
             case (ValueIface, "MinimumIncrement"): _w.VariantDouble(n!.Step); return true;
             case (ValueIface, "CurrentValue"):
-                _w.VariantDouble(double.TryParse(n!.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : 0);
+                _w.VariantDouble(!double.IsNaN(n!.Number) ? n.Number : double.TryParse(n.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : 0);
                 return true;
             case (ValueIface, "Text"): _w.VariantString(n!.Value ?? ""); return true;
             case (TextIface, "CharacterCount"): _w.VariantInt32(CodePoints(TextOf(n!), int.MaxValue)); return true;
             case (TextIface, "CaretOffset"): _w.VariantInt32(n!.Caret < 0 ? 0 : CodePoints(TextOf(n), n.Caret)); return true;
-            case (ActionIface, "NActions"): _w.VariantInt32(ActionName(v, i) != null ? 1 : 0); return true;
+            case (ActionIface, "NActions"): _w.VariantInt32(ActionCount(v, i)); return true;
             case (Hyperlink, "NAnchors"): _w.Open(DBus.TypeVariant, "n"); _w.Int16(1); _w.Close(); return true;
             case (Hyperlink, "StartIndex"): _w.VariantInt32(LinkRange(v, i).Start); return true;
             case (Hyperlink, "EndIndex"): _w.VariantInt32(LinkRange(v, i).End); return true;
@@ -784,28 +814,40 @@ public sealed unsafe partial class AtSpiBridge
 
     private nint HandleAction(nint msg, View v, int i, string member)
     {
-        string name = ActionName(v, i)!;
         // ATK's "mnemonic;sequence;accelerator" form, which Orca splits on ';' to speak the accelerator.
         KeyChord chord = v.Nodes[i].Shortcut;
         string binding = chord.IsNone ? "" : ";;" + chord.ToAccelerator();
+        bool primary = PrimaryAction(v.Nodes[i]) != null;
         switch (member)
         {
             case "GetActions":
             {
                 nint reply = NewReply(msg);
                 _w.Open(DBus.TypeArray, "(sss)");
-                _w.Open(DBus.TypeStruct);
-                _w.String(name); _w.String(""); _w.String(binding);
-                _w.Close();
+                for (int k = 0, count = ActionCount(v, i); k < count; k++)
+                {
+                    _w.Open(DBus.TypeStruct);
+                    _w.String(ActionAt(v, i, k)!); _w.String(""); _w.String(k == 0 && primary ? binding : "");
+                    _w.Close();
+                }
                 _w.Close();
                 return reply;
             }
-            case "GetName" or "GetLocalizedName": return StringReply(msg, _r.Int32() == 0 ? name : "");
-            case "GetKeyBinding": return StringReply(msg, _r.Int32() == 0 ? binding : "");
+            case "GetName" or "GetLocalizedName": return StringReply(msg, ActionAt(v, i, _r.Int32()) ?? "");
+            case "GetKeyBinding": return StringReply(msg, _r.Int32() == 0 && primary ? binding : "");
             case "GetDescription": _r.Int32(); return StringReply(msg, "");
             case "DoAction":
             {
-                bool ok = _r.Int32() == 0 && (_actions?.Activate(v.Nodes[i].VisualId) ?? false);
+                int id = v.Nodes[i].VisualId;
+                bool ok = ActionAt(v, i, _r.Int32()) switch
+                {
+                    null => false,
+                    "expand" => _actions?.Expand(id, true) ?? false,
+                    "collapse" => _actions?.Expand(id, false) ?? false,
+                    "increment" => _actions?.Step(id, 1) ?? false,
+                    "decrement" => _actions?.Step(id, -1) ?? false,
+                    _ => _actions?.Activate(id) ?? false,
+                };
                 _view = null;
                 return BoolReply(msg, ok);
             }

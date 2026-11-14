@@ -11,6 +11,8 @@ public sealed class SplitState
         Position = position;
         MinFirst = MathF.Max(0, minFirst);
         MinSecond = MathF.Max(0, minSecond);
+        DividerDrag = new Drag(this);
+        DividerSteps = new Keys(this);
     }
 
     /// <summary>
@@ -32,10 +34,40 @@ public sealed class SplitState
     /// <summary>The largest <see cref="Shown"/> the last layout allowed (the second pane at its minimum).</summary>
     public float Max { get; internal set; }
 
-    internal float Grab; // where the divider was taken, from its leading edge
+    /// <summary>
+    /// The divider's pointer handling, for <c>OnDrag</c>: the divider stays under the point where it was taken.
+    /// </summary>
+    public PointerDrag DividerDrag { get; }
+
+    /// <summary>The divider's keys, for <c>OnStep</c>: 10 px per arrow (Shift: 1 px), Home and End to the ends.</summary>
+    public StepState DividerSteps { get; }
+
+    internal bool Row = true; // the split runs left to right (set by the builder)
+
+    private sealed class Drag(SplitState split) : PointerDrag
+    {
+        private float _start;
+
+        protected override bool OnDrag()
+        {
+            if (Phase == DragPhase.Up) return false;
+            if (Phase == DragPhase.Down) _start = split.Shown;
+            return split.Set(_start + (split.Row ? Travel.X : Travel.Y));
+        }
+    }
+
+    private sealed class Keys(SplitState split) : StepState
+    {
+        protected override bool OnStep()
+        {
+            float by = (Modifiers & GpuCs.Platform.KeyModifiers.Shift) != 0 ? 1 : 10;
+            float p = ToStart ? split.MinFirst : ToEnd ? split.Max : !double.IsNaN(Target) ? (float)Target : split.Shown + Steps * by;
+            return split.Set(p);
+        }
+    }
 
     /// <summary>Moves the divider (clamped to what the last layout allows); returns true if it moved.</summary>
-    internal bool Set(float position)
+    public bool Set(float position)
     {
         float p = Math.Clamp(MathF.Round(position), MinFirst, MathF.Max(MinFirst, Max));
         if (p == Shown && p == Position) return false;

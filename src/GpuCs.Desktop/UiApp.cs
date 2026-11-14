@@ -12,8 +12,11 @@ namespace GpuCs.Desktop;
 /// re-renders. The retained <see cref="ElementTree{TMsg}"/> turns each render into minimal
 /// compositor commands; motion then runs on the render thread without calling back into the app.
 /// </summary>
-/// <typeparam name="TMsg">An unmanaged message type (enum or small struct), so handlers allocate nothing.</typeparam>
-public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : unmanaged
+/// <typeparam name="TMsg">
+/// A message value type (an enum or a small struct). It may hold references the app already keeps, such as an id
+/// string, without allocating; build no new strings for messages in <see cref="Render"/>.
+/// </typeparam>
+public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : struct
 {
     private UiContext? _context;
     private readonly Ui<TMsg> _ui = new();
@@ -22,8 +25,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
     private int _imageCompletions;     // ImageSource.Completions when last rendered
     private long _pacedFrame = -1;     // UiContext.PaceTick when paced pointer work (thumb or slider drag) was last flushed
     private long _pacedInputStamp;     // input timestamp of the oldest paced move not yet sent
-    private bool _slidePending;        // a held slider's value changed; its message is not delivered yet
+    private bool _slidePending;        // a held slider or OnDrag element moved; its message is not delivered yet
     private TMsg _slideMessage;
+    private bool _hoverPending;        // the pointer moved over (or off) an element with OnPointerMove: tell it at the paced flush
     private bool _leftDown;            // the left button is held (a press on a Draggable may become a drag)
     private bool _dragPending;         // a drag moved, or content scrolled under it: track its target at the next paced flush
     private double _autoScrollAt = double.PositiveInfinity, _lastAutoScroll;
@@ -126,20 +130,63 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
 
     private bool _reducedMotion, _reducedTransparency;
 
-    // Messages posted from outside the batch (another window's app) and file dialogs waiting for an answer.
-    private readonly List<TMsg> _posted = [];
+    // Messages posted from outside the batch (another window's app, or another thread) and file dialogs waiting for
+    // an answer. The queue only allocates when it outgrows its segment, so a warm one posts for free.
+    private readonly System.Collections.Concurrent.ConcurrentQueue<TMsg> _posted = new();
     private readonly List<(int Id, TMsg Message)> _dialogs = [];
     private FileDialogResult? _dialogResult;
+    private int _appThread = -1;
 
     /// <summary>
     /// Queues a message for this app, delivered (to <see cref="Update"/>, then a re-render) after the current batch
-    /// of events. For other windows' apps: an editor window telling the main window a document was saved, say.
-    /// App thread only.
+    /// of events. Safe from any thread: a task finishing on the thread pool posts its answer here, and the window
+    /// wakes for it without allocating. From the app thread it suits other windows' apps too (an editor window
+    /// telling the main window a document was saved, say).
     /// </summary>
     public void Post(TMsg message)
     {
-        _posted.Add(message);
-        _context?.WakeWindows();
+        _posted.Enqueue(message);
+        if (_context is not { } ui) return; // delivered after the first render
+        if (Environment.CurrentManagedThreadId == _appThread) ui.WakeWindows();
+        else ui.WakeFromAnyThread();
+    }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> on the thread pool and posts what it gives: <paramref name="done"/> turns the
+    /// answer into a message, or <paramref name="failed"/> turns the exception into one. Both run on the worker, so
+    /// they must only build the message; <see cref="Update"/> applies it on the app thread. Each call allocates (a
+    /// task, its state), as any asynchronous call does; frames do not.
+    /// </summary>
+    public void Run<T>(Func<Task<T>> work, Func<T, TMsg> done, Func<Exception, TMsg> failed)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        ArgumentNullException.ThrowIfNull(done);
+        ArgumentNullException.ThrowIfNull(failed);
+        _ = Task.Run(async () =>
+        {
+            TMsg message;
+            try { message = done(await work().ConfigureAwait(false)); }
+#pragma warning disable CA1031 // any failure becomes the app's message, never an exception on another thread
+            catch (Exception e) { message = failed(e); }
+#pragma warning restore CA1031
+            Post(message);
+        });
+    }
+
+    /// <summary>As <see cref="Run{T}"/>, for work with no answer: <paramref name="done"/> is posted when it finishes.</summary>
+    public void Run(Func<Task> work, TMsg done, Func<Exception, TMsg> failed)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        ArgumentNullException.ThrowIfNull(failed);
+        _ = Task.Run(async () =>
+        {
+            TMsg message = done;
+#pragma warning disable CA1031
+            try { await work().ConfigureAwait(false); }
+            catch (Exception e) { message = failed(e); }
+#pragma warning restore CA1031
+            Post(message);
+        });
     }
 
     /// <summary>
@@ -175,6 +222,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
     public sealed override void OnStart(UiContext ui)
     {
         _context = ui;
+        _appThread = Environment.CurrentManagedThreadId;
         if (_reducedMotion) ui.ReducedMotion = true;
         if (_reducedTransparency) ui.ReducedTransparency = true;
         _tree = new ElementTree<TMsg>(ui) { PixelScale = ui.Scale, Shaper = ui.Shaper, Snapshot = ui.Snapshot };
@@ -240,6 +288,16 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                     break;
                 }
                 if (tree.EditorPointerMove(ev.X, ev.Y, ui.Snapshot, ui.Now)) break; // so does a selection drag
+                if (tree.ElementPointerMove(ev.X, ev.Y, out bool dragged, out TMsg dragMessage)) // and an element with OnDrag, paced like the thumb
+                {
+                    if (dragged)
+                    {
+                        _slidePending = true;
+                        _slideMessage = dragMessage;
+                        if (_pacedInputStamp == 0) _pacedInputStamp = ev.Timestamp;
+                    }
+                    break;
+                }
                 if (tree.SliderPointerMove(ev.X, ev.Y, out bool slid, out TMsg slideMessage)) // and a held slider, paced like the thumb
                 {
                     if (slid)
@@ -250,7 +308,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                     }
                     break;
                 }
-                tree.PointerMove(ui.HitTest(ev.X, ev.Y), ui.Now);
+                int over = ui.HitTest(ev.X, ev.Y);
+                tree.PointerMove(over, ui.Now);
+                if (tree.WantsHover(over)) _hoverPending = true;
                 break;
             case PlatformEventKind.PointerDown:
             {
@@ -284,6 +344,13 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                     break;
                 }
                 if (tree.EditorPointerDown(hit, ev.X, ev.Y, ev.Clicks, ev.Modifiers, ui.Snapshot, ui.Now)) break;
+                if (ev.Clicks >= 2 && tree.ElementDoubleClick(hit, out TMsg doubleClick)) Dispatch(ui, doubleClick);
+                if (tree.ElementPointerDown(hit, ev.X, ev.Y, ev.Clicks, ev.Modifiers, ui.Now, out bool pressDeliver, out TMsg pressMessage))
+                {
+                    if (pressDeliver) Dispatch(ui, pressMessage);
+                    if (tree.HeldHasClick) tree.PointerDown(hit, ui.Now); // it can be clicked too
+                    break;
+                }
                 if (tree.SliderPointerDown(hit, ev.X, ev.Y, ui.Now, out bool changed, out TMsg changedMessage))
                 {
                     if (changed) Dispatch(ui, changedMessage);
@@ -312,6 +379,19 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 tree.FieldPointerUp(); // a held stepper stops
                 if (tree.ScrollbarPointerUp(ui.Now)) break;
                 if (tree.EditorPointerUp()) break;
+                if (tree.DraggingElement)
+                {
+                    if (_slidePending) // the last move is delivered now, before the release
+                    {
+                        _slidePending = false;
+                        Dispatch(ui, _slideMessage);
+                    }
+                    bool click = tree.PointerUp(ui.HitTest(ev.X, ev.Y), ui.Now, out TMsg clickMessage);
+                    if (tree.ElementPointerUp(ev.X, ev.Y, cancelled: false, out bool upDeliver, out TMsg upMessage) && upDeliver) Dispatch(ui, upMessage);
+                    if (click) Dispatch(ui, clickMessage);
+                    tree.PointerMove(ui.HitTest(ev.X, ev.Y), ui.Now);
+                    break;
+                }
                 if (tree.SliderPointerUp())
                 {
                     if (_slidePending) // the last position is delivered now, not a frame later
@@ -327,6 +407,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 _pointerInside = false;
                 if (tree.DragActive) break; // the drag keeps its target until the button is released
                 tree.PointerLeave(ui.Now);
+                if (tree.WantsHover(-1)) _hoverPending = true;
                 break;
             case PlatformEventKind.Wheel:
             {
@@ -334,6 +415,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 if (!tree.CloseSelectOutside(ui.HitTest(ev.X, ev.Y)) && tree.TryDismissOutside(ui.HitTest(ev.X, ev.Y), out TMsg dismiss))
                     Dispatch(ui, dismiss); // a select's list or a picker closes itself; a menu is told to
                 if (tree.ModalBlocks(ui.HitTest(ev.X, ev.Y))) break;
+                if (tree.ElementWheel(ui.HitTest(ev.X, ev.Y), ev.X, ev.Y, ev.DeltaX, ev.DeltaY, ev.Modifiers, out bool wheeled, out TMsg wheelMessage))
+                {
+                    if (wheeled) Dispatch(ui, wheelMessage);
+                    break;
+                }
                 float dx = ev.DeltaX, dy = ev.DeltaY;
                 if ((ev.Modifiers & KeyModifiers.Shift) != 0 && dx == 0) (dx, dy) = (dy, 0);
                 tree.Wheel(ui.HitTest(ev.X, ev.Y), dx, dy, ui.Now);
@@ -348,6 +434,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 break;
             case PlatformEventKind.Deactivated when tree.DragActive && !tree.DragExternal:
                 EndDrag(ui);
+                break;
+            case PlatformEventKind.KeyDown when ev.Key == Keys.Escape && tree.DraggingElement:
+            case PlatformEventKind.Deactivated when tree.DraggingElement:
+                CancelElementDrag(ui);
                 break;
             case PlatformEventKind.DropBegin:
                 tree.ExternalDragBegin();
@@ -391,6 +481,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             case PlatformEventKind.KeyDown when !ev.Repeat && IsContextMenuKey(in ev) && tree.TryContextMenuFocused(out TMsg menu, out System.Numerics.Vector2 at):
                 _ui.ContextPoint = at;
                 Dispatch(ui, menu);
+                break;
+            case PlatformEventKind.KeyDown when ElementKey(tree, ui, in ev):
                 break;
             case PlatformEventKind.KeyDown when !ev.Repeat && Shortcut(tree, ui, in ev):
                 break;
@@ -534,6 +626,30 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
 
     private PointerCursor _cursor;
 
+    // An element's OnDrag given up (Escape, the window losing focus): its last move, then the cancelled release.
+    private void CancelElementDrag(UiContext ui)
+    {
+        if (_slidePending)
+        {
+            _slidePending = false;
+            Dispatch(ui, _slideMessage);
+        }
+        if (Tree.ElementDragCancel(out bool deliver, out TMsg message) && deliver) Dispatch(ui, message);
+        if (_pointerInside) Tree.PointerMove(ui.HitTest(_pointerX, _pointerY), ui.Now);
+    }
+
+    // Element key handlers, innermost first: each OnKey (passed on when Handled is false), then OnStep.
+    private bool ElementKey(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent ev)
+    {
+        int cursor = -1;
+        while (tree.NextKeyHandler(ev.Key, ev.Modifiers, ev.Repeat, ref cursor, out bool deliver, out TMsg message, out KeyState? key))
+        {
+            if (deliver) Dispatch(ui, message);
+            if (key == null || key.Handled) return true;
+        }
+        return false;
+    }
+
     // Resize arrows over a divider or column edge, an I-beam over a text field.
     private void SyncCursor(UiContext ui, float x, float y)
     {
@@ -568,11 +684,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
     public sealed override void OnEventsHandled(UiContext ui)
     {
         ElementTree<TMsg> tree = Tree;
-        if (_posted.Count > 0)
+        // Update may post more: they are delivered in this pass too.
+        while (_posted.TryDequeue(out TMsg posted))
         {
-            // Index loop: Update may post more (they are delivered in this pass too).
-            for (int i = 0; i < _posted.Count; i++) Update(ui, _posted[i]);
-            _posted.Clear();
+            Update(ui, posted);
             _invalid = true;
         }
         // An image finished loading on a worker (the host was woken for it): describe again, so it lays out
@@ -583,7 +698,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             _imageCompletions = completions;
             _invalid = true;
         }
-        if (!tree.ScrollbarDragPending && !_slidePending && !_dragPending)
+        if (!tree.ScrollbarDragPending && !_slidePending && !_dragPending && !_hoverPending)
         {
             if (_invalid) AfterAction(ui);
             return;
@@ -606,6 +721,12 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             _slidePending = false;
             Update(ui, _slideMessage);
             _invalid = true;
+        }
+        if (_hoverPending)
+        {
+            _hoverPending = false;
+            tree.ElementHover(_pointerInside ? ui.HitTest(_pointerX, _pointerY) : -1, _pointerX, _pointerY);
+            TakeTreeMessages(ui);
         }
         if (_dragPending)
         {
@@ -697,11 +818,39 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
 
     bool ISemanticActions.SetValue(int visualId, double value)
     {
-        if (_context is not { Blocked: false } ui || !Tree.TrySetSlider(visualId, (float)value, out bool changed, out TMsg message)) return false;
+        if (_context is not { Blocked: false } ui) return false;
+        if (!Tree.TryStep(visualId, 0, value, out bool changed, out TMsg message)
+            && !Tree.TrySetSlider(visualId, (float)value, out changed, out message)) return false;
         if (changed) Dispatch(ui, message);
         AfterAction(ui);
         return true;
     }
+
+    bool ISemanticActions.Step(int visualId, int steps)
+    {
+        if (_context is not { Blocked: false } ui || !Tree.TryStep(visualId, steps, double.NaN, out bool changed, out TMsg message)) return false;
+        if (changed) Dispatch(ui, message);
+        AfterAction(ui);
+        return true;
+    }
+
+    bool ISemanticActions.Expand(int visualId, bool expand)
+    {
+        if (_context is not { Blocked: false } ui || !Tree.TryExpand(visualId, expand, out bool deliver, out TMsg message)) return false;
+        HideTooltip(ui);
+        if (deliver) Dispatch(ui, message);
+        AfterAction(ui);
+        return true;
+    }
+
+    /// <summary>
+    /// An element's rectangle in the window as last presented, found by its key (the first with that key). For
+    /// placing a popup or a drop line from <see cref="Update"/>. Empty if no element has the key.
+    /// </summary>
+    protected RectF BoundsOf(string key) => Tree.TryGetBounds(key, out RectF r) ? r : default;
+
+    /// <inheritdoc cref="BoundsOf(string)"/>
+    protected RectF BoundsOf(int key) => Tree.TryGetBounds(key, out RectF r) ? r : default;
 
     bool ISemanticActions.SetText(int visualId, string text)
     {

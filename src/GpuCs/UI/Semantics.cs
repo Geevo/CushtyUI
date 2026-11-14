@@ -147,6 +147,8 @@ public enum SemanticState : uint
     Expandable = 65536,
     /// <summary>The button Enter presses in its dialog.</summary>
     Default = 131072,
+    /// <summary>A checkbox that is partly checked (<c>Checked(null)</c>).</summary>
+    Mixed = 262144,
 }
 
 /// <summary>One element of the semantic tree: what it is, what it is called, its state and where it is on screen.</summary>
@@ -186,6 +188,9 @@ public sealed record SemanticNode(
 
     /// <summary>A tree item's level, 1 at the top; 0 for anything else.</summary>
     public int Level { get; init; }
+
+    /// <summary>The value as a number when <see cref="Value"/> is words (<c>ValueText</c>); NaN otherwise.</summary>
+    public double Number { get; init; } = double.NaN;
 
     /// <summary>The keyboard shortcut that does what activating it does (<c>Shortcut()</c>), or none.</summary>
     public KeyChord Shortcut { get; init; }
@@ -251,6 +256,12 @@ public interface ISemanticActions
 
     /// <summary>Sets a text field's selection (UTF-16 indexes; equal for a plain caret).</summary>
     bool Select(int visualId, int anchor, int caret);
+
+    /// <summary>Moves a slider or other stepped control one step forward (+1) or back (-1), as an arrow key would.</summary>
+    bool Step(int visualId, int steps) => false;
+
+    /// <summary>Expands (true) or collapses (false) an expandable element: a click on it if it is in the other state.</summary>
+    bool Expand(int visualId, bool expand) => false;
 }
 
 /// <summary>Formatting and lookup over a semantic tree.</summary>
@@ -325,7 +336,7 @@ public static class Semantics
                 sb.Append(n.Value).Append(" range=").Append(Num(n.Min)).Append("..").Append(Num(n.Max));
             else sb.Append(Quote(n.Value));
         }
-        if (n.Role is Role.Checkbox) sb.Append(n.Is(SemanticState.Checked) ? " checked" : " unchecked");
+        if (n.Role is Role.Checkbox) sb.Append(n.Is(SemanticState.Checked) ? " checked" : n.Is(SemanticState.Mixed) ? " mixed" : " unchecked");
         if (n.Role is Role.Switch) sb.Append(n.Is(SemanticState.Checked) ? " on" : " off");
         if (n.Role is Role.CheckMenuItem) sb.Append(n.Is(SemanticState.Checked) ? " checked" : " unchecked");
         if (n.Role is Role.TreeItem && n.Level > 0) sb.Append(" level=").Append(n.Level);

@@ -12,6 +12,9 @@
     <PackageReference Include="TUnit" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\..\samples\Custom\CustomApp.cs" Link="Samples\CustomApp.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="Images\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="AtSpiCheck.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Fonts\CbdtTest.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

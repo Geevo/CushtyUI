@@ -74,12 +74,6 @@ public sealed partial class ElementTree<TMsg>
         changed = false;
         message = default;
         if (n < 0 || !_nodes[n].Alive || _nodes[n].Disabled) return false;
-        if (_nodes[n].Part == ControlPart.Divider && _controls[n] is SplitState split)
-        {
-            changed = split.Set(value);
-            message = _clicks[n];
-            return true;
-        }
         if (_nodes[n].Part == ControlPart.ColorPad && _controls[n] is ColorState color)
         {
             changed = color.SetSv(value, color.Brightness); // the square's value is its saturation
@@ -93,10 +87,7 @@ public sealed partial class ElementTree<TMsg>
             _renderRequested = true;
             return true;
         }
-        if (_sliders[n] is not { } state) return false;
-        changed = state.Set(value);
-        message = _clicks[n];
-        return true;
+        return false;
     }
 
     /// <summary>The editor of a live text field, or null.</summary>
@@ -122,7 +113,7 @@ public sealed partial class ElementTree<TMsg>
         if (node.IsSpan) return node.HasClick ? Role.Link : Role.Decoration; // plain runs are part of the paragraph's text
         if (node.Overlay) return HasClickableDescendant(n) ? Role.Menu : Role.Popup;
         if (_editors[n] != null) return Role.TextField;
-        if (_sliders[n] != null) return Role.Slider;
+        if (node.HasInput && _inputs[n].Step != null) return Role.Slider;
         if (node.Virtual) return Role.List;
         if (node.Layout.Scroll != ScrollMode.None) return Role.ScrollView;
         if (node.HasClick) return inMenu ? Role.MenuItem : Role.Button;
@@ -204,6 +195,22 @@ public sealed partial class ElementTree<TMsg>
             state |= SemanticState.Expandable;
             if (node.Expanded) state |= SemanticState.Expanded;
         }
+        if (node.HasInput)
+        {
+            ref InputDesc<TMsg> input = ref _inputs[n];
+            if (input.Checked != 0)
+            {
+                state &= ~SemanticState.Checked;
+                if (input.Checked == 2) state |= SemanticState.Checked;
+                else if (input.Checked == 3) state |= SemanticState.Mixed;
+            }
+            if (input.Selected != 0)
+            {
+                state &= ~SemanticState.Selected;
+                if (input.Selected == 2) state |= SemanticState.Selected;
+            }
+            if (input.Expanded != 0) state = (state & ~SemanticState.Expanded) | SemanticState.Expandable | (input.Expanded == 2 ? SemanticState.Expanded : 0);
+        }
         if (node.IsDefault) state |= SemanticState.Default;
         if (node.Draggable) state |= SemanticState.Draggable;
         if (node.HasText && _editors[n] == null && SelectableRoot(n) >= 0) state |= SemanticState.SelectableText;
@@ -216,13 +223,16 @@ public sealed partial class ElementTree<TMsg>
 
         string? value = null;
         float min = 0, max = 0, step = 0;
+        double numeric = double.NaN; // a value given as a number, read as words (ValueText)
         int caret = -1, anchor = -1;
-        if (_sliders[n] is { } slider)
+        if (node.HasInput && _inputs[n].HasValue)
         {
-            value = MathF.Round(slider.Value, 3).ToString("0.###", CultureInfo.InvariantCulture);
-            min = slider.Min;
-            max = slider.Max;
-            step = slider.KeyStep;
+            ref InputDesc<TMsg> input = ref _inputs[n];
+            value = input.ValueText ?? Math.Round(input.Value, 3).ToString("0.###", CultureInfo.InvariantCulture);
+            min = (float)input.Min;
+            max = (float)input.Max;
+            step = (float)input.ValueStep;
+            numeric = input.Value;
         }
         else if (node.Part == ControlPart.Divider && _controls[n] is SplitState split)
         {
@@ -345,6 +355,7 @@ public sealed partial class ElementTree<TMsg>
             DescribedBy = describedBy >= 0 ? describedBy + 1 : 0,
             Shortcut = node.HasClick ? node.Shortcut : default,
             Level = level,
+            Number = numeric,
             LinkStart = node.IsSpan ? LinkOffset(n, node.SpanStart) : -1,
             LinkEnd = node.IsSpan ? LinkOffset(n, node.SpanEnd) : -1,
         };

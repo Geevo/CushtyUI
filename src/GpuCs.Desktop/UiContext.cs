@@ -89,6 +89,22 @@ public sealed class UiContext : ICompositorSink
     /// </summary>
     public void WakeWindows() => Window?.WakeAll();
 
+    /// <summary>
+    /// Wakes the app thread from any thread, without allocating: the host runs a batch, and every window's
+    /// <c>OnEventsHandled</c>, soon after. What the batch should do must already be queued where the app looks.
+    /// </summary>
+    public void WakeFromAnyThread()
+    {
+        CrossThreadWake = true;
+        ThreadWake?.Invoke();
+    }
+
+    /// <summary>The host's thread-safe wake (an SDL user event on the desktop).</summary>
+    internal Action? ThreadWake;
+
+    /// <summary>Set by <see cref="WakeFromAnyThread"/>; the headless host pumps again while it is set.</summary>
+    internal volatile bool CrossThreadWake;
+
     /// <summary>A modal child is open: this window takes no input.</summary>
     public bool Blocked => Window is { ModalChildren: > 0 };
 

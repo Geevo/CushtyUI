@@ -16,7 +16,7 @@ public enum EditResult : byte { None, Handled, TextChanged }
 /// the compositor commands for what actually changed. Steady-state passes allocate nothing.
 /// </summary>
 /// <remarks>Application-thread only. One compositor visual per node; visual id = node index + 1.</remarks>
-public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree where TMsg : unmanaged
+public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree where TMsg : struct
 {
     /// <summary>Spring used for hover/press fill changes on elements without their own <c>Animate</c>.</summary>
     public static readonly SpringSpec InteractionSpring = new(0.15, 0);
@@ -125,6 +125,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public Vector2 Point;
         public bool Follow;             // a drag preview: at Point, clamped without flipping, never hit
         public bool Draggable;
+        public bool HasInput;           // _inputs[n] holds handlers or screen-reader values
         public long Payload;
         public bool HasDrop;
         public bool HasFileDrop;
@@ -192,7 +193,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TMsg[] _drops = new TMsg[256];
     private TMsg[] _fileDrops = new TMsg[256];
     private string?[] _tooltips = new string?[256];
-    private SliderState?[] _sliders = new SliderState?[256];
     private SelectState?[] _selects = new SelectState?[256];
     private object?[] _controls = new object?[256]; // a splitter's, tree's or table's state, on each of its parts
     private string?[] _labels = new string?[256];
@@ -214,6 +214,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int _paragraphStart;    // the paragraph being reconciled: its text's start in the description's chars
     private char[] _chars = [];
     private Track[] _uiTracks = [];
+    private InputDesc<TMsg>[] _uiInputs = [];
+    private InputDesc<TMsg>[] _inputs = new InputDesc<TMsg>[256]; // custom controls' handlers and values (Node.HasInput)
     private Track[]?[] _gridTracks = new Track[]?[256]; // a grid's tracks (kept with the slot, reused)
     private float[]?[] _gridSizes = new float[]?[256];  // a grid's base track sizes, then column and row offsets
     private bool[] _occupied = new bool[64];             // grid placement scratch
@@ -280,6 +282,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _nodes[0].Generation = _generation;
         _chars = ui.Chars;
         _uiTracks = ui.Tracks;
+        _uiInputs = ui.Inputs;
         _overlayCount = 0;
         _toastStack = -1;
         bool themeChanged = !_themeSent || !ReferenceEquals(ui.Theme, _theme);
@@ -416,8 +419,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Spring = spring;
             node.HasClick = desc.HasClick;
             _clicks[n] = desc.Click;
+            if (desc.Input > 0)
+            {
+                _inputs[n] = _uiInputs[desc.Input - 1];
+                node.HasInput = true;
+            }
+            else if (node.HasInput)
+            {
+                _inputs[n] = default;
+                node.HasInput = false;
+            }
             _tooltips[n] = desc.Tooltip;
-            _sliders[n] = desc.Slider;
             _selects[n] = desc.Select;
             _controls[n] = desc.Control;
             node.Part = desc.Part;
@@ -641,7 +653,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Array.Resize(ref _drops, n * 2);
                 Array.Resize(ref _fileDrops, n * 2);
                 Array.Resize(ref _tooltips, n * 2);
-                Array.Resize(ref _sliders, n * 2);
+                Array.Resize(ref _inputs, n * 2);
                 Array.Resize(ref _selects, n * 2);
                 Array.Resize(ref _controls, n * 2);
                 Array.Resize(ref _labels, n * 2);
@@ -662,7 +674,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.AnchorNode = -1;
         _editors[n] = null;
         _tooltips[n] = null;
-        _sliders[n] = null;
+        _inputs[n] = default;
         _selects[n] = null;
         _controls[n] = null;
         _labels[n] = null;
@@ -767,6 +779,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_hovered >= 0 && _nodes[_hovered].Disabled) { int h = _hovered; _hovered = -1; SyncPaint(h, interaction: true); }
         if (_pressed >= 0 && _nodes[_pressed].Disabled) { int p = _pressed; _pressed = -1; SyncPaint(p, interaction: true); }
         if (_sliding >= 0 && _nodes[_sliding].Disabled) _sliding = -1;
+        if (_held >= 0 && _nodes[_held].Disabled) _held = -1;
         if (_selecting >= 0 && _nodes[_selecting].Disabled) _selecting = -1;
     }
 
@@ -800,13 +813,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         if (_selecting == n) _selecting = -1;
         if (_sliding == n) _sliding = -1;
+        if (_held == n) _held = -1;
+        if (_moveOwner == n) _moveOwner = -1;
         if (_tooltipOwner == n) _tooltipOwner = -1;
         if (_dragCandidate == n) _dragCandidate = -1;
         if (_dragTarget == n) _dragTarget = -1;
         if (_autoScroll == n) _autoScroll = -1;
         _editors[n] = null;
         _tooltips[n] = null;
-        _sliders[n] = null;
+        if (node.HasInput) { _inputs[n] = default; node.HasInput = false; }
         _selects[n] = null;
         _controls[n] = null;
         _images[n] = null;
@@ -2117,7 +2132,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _now = now;
         LastCommands = 0;
         int target = FindUp(NodeOf(hitVisualId), pressable: true);
-        if (_focused >= 0) SetFocus(-1); // pointer interaction hides the keyboard focus ring
+        if (HandlerAbove(NodeOf(hitVisualId), InputKind.Focus) >= 0) FocusForPress(NodeOf(hitVisualId)); // a custom control takes the focus, quietly
+        else if (_focused >= 0) SetFocus(-1); // pointer interaction hides the keyboard focus ring
         _pressed = target;
         if (target >= 0) SyncPaint(target, interaction: true);
         return target >= 0;
@@ -3371,113 +3387,100 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return -1;
     }
 
-    // Sliders --------------------------------------------------------------------------------------
+    // Held handles --------------------------------------------------------------------------------
 
-    private int _sliding = -1;
+    private int _sliding = -1; // a held column edge or colour square (sliders and dividers hold through OnDrag)
 
-    /// <summary>True while a slider's knob is held.</summary>
-    public bool DraggingSlider => _sliding >= 0;
+    /// <summary>True while a slider's knob, a divider, a column edge or the colour square is held.</summary>
+    public bool DraggingSlider => _sliding >= 0 || _held >= 0;
 
-    // The slider, splitter divider or column edge at or above n (they share the held-pointer path).
-    private int SliderAbove(int n)
+    // The column edge or colour square at or above n.
+    private int HandleAbove(int n)
     {
         for (; n >= 0; n = _nodes[n].Parent)
-            if (_sliders[n] != null || IsHandle(n)) return _nodes[n].Disabled ? -1 : n;
+        {
+            if (_nodes[n].Disabled) return -1;
+            if (IsHandle(n)) return n;
+            if (_nodes[n].HasInput && _inputs[n].Drag != null) return -1; // an element's own drag comes first
+        }
         return -1;
     }
 
-    private bool IsHandle(int n) => _nodes[n].Part is ControlPart.Divider or ControlPart.ColumnEdge or ControlPart.ColorPad && _controls[n] != null;
+    private bool IsHandle(int n) => _nodes[n].Part is ControlPart.ColumnEdge or ControlPart.ColorPad && _controls[n] != null;
 
-    // A held divider or column edge: its leading edge stays where it was taken, under the pointer.
+    // A held column edge keeps its leading edge under the pointer; the colour square follows it.
     private bool DragHandle(int n, float x, float y, bool press)
     {
-        RectF rect = Snapshot != null && Snapshot.TryGetBounds(n + 1, out RectF presented) ? presented : _nodes[n].SentRect;
+        RectF rect = PresentedRect(n);
         if (_controls[n] is ColorState color)
             return rect.Width > 0 && rect.Height > 0 && color.SetSv((x - rect.X) / rect.Width, 1 - (y - rect.Y) / rect.Height);
-        if (_controls[n] is SplitState split)
-        {
-            int p = _nodes[n].Parent;
-            bool row = _nodes[p].Layout.Direction == Axis.Row;
-            float at = row ? x : y;
-            float lead = row ? rect.X : rect.Y;
-            if (press) split.Grab = at - lead;
-            RectF box = Snapshot != null && Snapshot.TryGetBounds(p + 1, out RectF pr) ? pr : _nodes[p].SentRect;
-            float start = row ? box.X + _nodes[p].Layout.Padding.Left : box.Y + _nodes[p].Layout.Padding.Top;
-            return split.Set(at - split.Grab - start);
-        }
         return DragColumnEdge(n, x, rect, press);
     }
 
-    // The knob's centre follows the pointer, over the track inset by half a knob at each end.
-    private bool SetSliderFrom(int n, float x, float y)
-    {
-        if (_sliders[n] == null) return DragHandle(n, x, y, press: false);
-        ref Node node = ref _nodes[n];
-        RectF rect = Snapshot != null && Snapshot.TryGetBounds(n + 1, out RectF presented) ? presented : node.SentRect;
-        if (!float.IsNaN(y) && Snapshot != null && Snapshot.TryMapToLocal(n + 1, x, y, out Vector2 at)) x = at.X;
-        const float Knob = Ui<TMsg>.SliderKnob;
-        float left = rect.X + node.Layout.Padding.Left + Knob / 2;
-        float travel = rect.Width - node.Layout.Padding.Horizontal - Knob;
-        float f = travel > 0 ? Math.Clamp((x - left) / travel, 0, 1) : 0;
-        SliderState state = _sliders[n]!;
-        return state.Set(state.Min + f * (state.Max - state.Min));
-    }
-
     /// <summary>
-    /// Pointer pressed over a slider: focuses it, moves the value to the pointer and holds the knob.
-    /// Returns true if a slider took the press; <paramref name="changed"/> and its message if the value moved.
+    /// Pointer pressed over a slider (or another element with <c>OnDrag</c>), a column edge or the colour square: focuses
+    /// it and holds it. Returns true if one took the press; <paramref name="changed"/> and its message if it moved.
     /// </summary>
     public bool SliderPointerDown(int hitVisualId, float x, double now, out bool changed, out TMsg message) =>
         SliderPointerDown(hitVisualId, x, float.NaN, now, out changed, out message);
 
-    /// <summary>
-    /// As <see cref="SliderPointerDown(int, float, double, out bool, out TMsg)"/>, with the pointer's y: a slider drawn through a
-    /// transform (turned, say) maps the whole point into its own space.
-    /// </summary>
+    /// <summary>As <see cref="SliderPointerDown(int, float, double, out bool, out TMsg)"/>, with the pointer's y.</summary>
     public bool SliderPointerDown(int hitVisualId, float x, float y, double now, out bool changed, out TMsg message)
     {
-        changed = false;
-        message = default;
-        int n = SliderAbove(NodeOf(hitVisualId));
-        if (n < 0) return false;
+        int n = HandleAbove(NodeOf(hitVisualId));
+        if (n < 0)
+        {
+            if (float.IsNaN(y)) y = MiddleY(HandlerAbove(NodeOf(hitVisualId), InputKind.Drag));
+            return ElementPointerDown(hitVisualId, x, y, 1, KeyModifiers.None, now, out changed, out message);
+        }
         _now = now;
         LastCommands = 0;
         SetFocus(n);
         _sliding = n;
-        changed = _sliders[n] == null ? DragHandle(n, x, y, press: true) : SetSliderFrom(n, x, y);
+        changed = DragHandle(n, x, y, press: true);
         message = _clicks[n];
         return true;
     }
 
-    /// <summary>While a slider is held, moves its value to the pointer. Returns true while sliding.</summary>
+    private float MiddleY(int n)
+    {
+        if (n < 0) return 0;
+        RectF r = PresentedRect(n);
+        return r.Y + r.Height / 2;
+    }
+
+    /// <summary>While a slider (or a handle) is held, moves it to the pointer. Returns true while one is held.</summary>
     public bool SliderPointerMove(float x, out bool changed, out TMsg message) => SliderPointerMove(x, float.NaN, out changed, out message);
 
-    /// <summary>As <see cref="SliderPointerMove(float, out bool, out TMsg)"/>, with the pointer's y (for transformed sliders).</summary>
+    /// <summary>As <see cref="SliderPointerMove(float, out bool, out TMsg)"/>, with the pointer's y.</summary>
     public bool SliderPointerMove(float x, float y, out bool changed, out TMsg message)
     {
         changed = false;
         message = default;
         int n = _sliding;
-        if (n < 0) return false;
-        if (!_nodes[n].Alive || (_sliders[n] == null && !IsHandle(n))) { _sliding = -1; return false; }
-        changed = SetSliderFrom(n, x, y);
+        if (n < 0)
+        {
+            if (float.IsNaN(y)) y = MiddleY(_held);
+            return ElementPointerMove(x, y, out changed, out message);
+        }
+        if (!_nodes[n].Alive || !IsHandle(n)) { _sliding = -1; return false; }
+        changed = DragHandle(n, x, y, press: false);
         message = _clicks[n];
         return true;
     }
 
     /// <summary>
-    /// The pointer's shape over <paramref name="hitVisualId"/>: resize arrows over a splitter divider or a column edge
-    /// (and while one is held), an I-beam over a text field.
+    /// The pointer's shape over <paramref name="hitVisualId"/>: an element's own <c>Cursor</c>, resize arrows over a
+    /// column edge, an I-beam over a text field; while something is held, its shape.
     /// </summary>
     public PointerCursor CursorAt(int hitVisualId)
     {
-        int n = _sliding >= 0 && IsHandle(_sliding) ? _sliding : NodeOf(hitVisualId);
+        int n = _held >= 0 ? _held : _sliding >= 0 ? _sliding : NodeOf(hitVisualId);
         for (; n >= 0; n = _nodes[n].Parent)
         {
             ref Node node = ref _nodes[n];
             if (node.Disabled) return PointerCursor.Default;
-            if (node.Part == ControlPart.Divider)
-                return _nodes[node.Parent].Layout.Direction == Axis.Row ? PointerCursor.ResizeHorizontal : PointerCursor.ResizeVertical;
+            if (node.HasInput && _inputs[n].HasCursor) return _inputs[n].Cursor;
             if (node.Part == ControlPart.ColumnEdge) return PointerCursor.ResizeHorizontal;
             if (_editors[n] != null) return PointerCursor.Text;
             if (node.HasClick || node.Overlay) return PointerCursor.Default;
@@ -3485,12 +3488,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return PointerCursor.Default;
     }
 
-    /// <summary>Releases a held slider. Returns true if one was held.</summary>
+    /// <summary>Releases a held slider or handle. Returns true if one was held.</summary>
     public bool SliderPointerUp()
     {
-        if (_sliding < 0) return false;
-        _sliding = -1;
-        return true;
+        if (_sliding >= 0)
+        {
+            _sliding = -1;
+            return true;
+        }
+        return ElementPointerUp(float.NaN, float.NaN, cancelled: false, out _, out _);
     }
 
     /// <summary>
@@ -3500,48 +3506,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool SliderKey(int key, out bool changed, out TMsg message) => SliderKey(key, KeyModifiers.None, out changed, out message);
 
     /// <summary>
-    /// As <see cref="SliderKey(int, out bool, out TMsg)"/>, and on a focused splitter divider: the arrow keys along
-    /// the split move it 10 px (with Shift, 1 px), Home and End to its minimum and maximum.
+    /// As <see cref="SliderKey(int, out bool, out TMsg)"/>, with modifiers: the focused element's step keys (a slider,
+    /// a splitter divider, anything with <c>OnStep</c>), and the colour square's arrows.
     /// </summary>
     public bool SliderKey(int key, KeyModifiers modifiers, out bool changed, out TMsg message)
     {
         changed = false;
         message = default;
-        if (_focused >= 0 && _nodes[_focused].Part == ControlPart.Divider && _controls[_focused] is SplitState split)
-        {
-            bool row = _nodes[_nodes[_focused].Parent].Layout.Direction == Axis.Row;
-            float by = (modifiers & KeyModifiers.Shift) != 0 ? 1 : 10, p = split.Shown;
-            switch (key)
-            {
-                case Keys.Right when row: p += by; break;
-                case Keys.Left when row: p -= by; break;
-                case Keys.Down when !row: p += by; break;
-                case Keys.Up when !row: p -= by; break;
-                case Keys.Home: p = split.MinFirst; break;
-                case Keys.End: p = split.Max; break;
-                default: return false;
-            }
-            changed = split.Set(p);
-            message = _clicks[_focused];
-            return true;
-        }
         if (_focused >= 0 && _nodes[_focused].Part == ControlPart.ColorPad && _controls[_focused] is ColorState pad)
             return ColorPadKey(pad, key, modifiers, out changed, out message);
-        if (_focused < 0 || _sliders[_focused] is not { } state) return false;
-        float v = state.Value, step = state.KeyStep;
-        switch (key)
-        {
-            case Keys.Right or Keys.Up: v += step; break;
-            case Keys.Left or Keys.Down: v -= step; break;
-            case Keys.PageUp: v += step * 10; break;
-            case Keys.PageDown: v -= step * 10; break;
-            case Keys.Home: v = state.Min; break;
-            case Keys.End: v = state.Max; break;
-            default: return false;
-        }
-        changed = state.Set(v);
-        message = _clicks[_focused];
-        return true;
+        if (_focused < 0 || !_nodes[_focused].HasInput || _inputs[_focused].Step == null) return false;
+        if ((modifiers & ~KeyModifiers.Shift) != 0) return false;
+        if (StepOf(key, _inputs[_focused].StepAxis, out bool toStart, out bool toEnd) == 0 && !toStart && !toEnd) return false;
+        int cursor = (_focused << 1) | 1; // straight to its steps, past its OnKey
+        return NextKeyHandler(key, modifiers, false, ref cursor, out changed, out message, out KeyState? _);
     }
 
     // Keyboard focus -----------------------------------------------------------------------------
@@ -3550,7 +3528,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public int FocusedVisualId => _focused < 0 ? -1 : _focused + 1;
 
     private bool IsFocusable(int n) => _nodes[n].Alive && !_nodes[n].Disabled
-        && (_nodes[n].HasClick || _editors[n] != null || _sliders[n] != null || _nodes[n].Part is ControlPart.Divider or ControlPart.ColorPad
+        && (_nodes[n].HasClick || _editors[n] != null || _nodes[n].Part == ControlPart.ColorPad || TakesFocus(n)
             || (IsListContainer(n) && RowNode(n, 0) < 0 && _nodes[n].FirstChild < 0)); // an empty list is a stop of its own
 
     private int NextPreOrder(int n)
@@ -3572,35 +3550,54 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return FocusNextWithin(0, -1, backward);
     }
 
-    // Tab order over the nodes from root up to end (exclusive; -1 for the whole tree).
+    // Tab order over the nodes from root up to end (exclusive; -1 for the whole tree). Stops with a positive TabIndex
+    // come first, lowest first, then the rest in document order; a negative TabIndex is never a stop.
     private bool FocusNextWithin(int root, int end, bool backward)
     {
         int currentGroup = _focused < 0 ? -1 : IsListContainer(_focused) ? _focused : RovingGroupOf(_focused);
-        int first = -1, last = -1, before = -1, after = -1, lastGroup = -1;
-        bool seenCurrent = false;
-        for (int n = root; n >= 0 && n != end; n = NextPreOrder(n))
+        // Pass 0 finds where the focus is in the order; pass 1 picks the stop before or after it.
+        long current = -1;
+        int target = -1, wrap = -1;
+        long targetOrder = 0, wrapOrder = 0;
+        for (int pass = 0; pass < 2; pass++)
         {
-            if (!IsFocusable(n)) continue;
-            if (_nodes[n].MenuPart == MenuPart.Title || _nodes[n].Part is ControlPart.Header or ControlPart.Reveal or ControlPart.ChipRemove or ControlPart.ComboOption)
+            int lastGroup = -1, position = 0;
+            for (int n = root; n >= 0 && n != end; n = NextPreOrder(n))
             {
-                // Menu titles aren't tab stops (F10 reaches the bar), nor column titles. Tab from one goes on after it.
-                if (n == _focused) seenCurrent = true;
-                continue;
+                position++;
+                if (!IsFocusable(n)) continue;
+                int tab = TabIndexOf(n);
+                long order = tab > 0 ? ((long)tab << 32) | (uint)position : (1L << 62) | (uint)position;
+                if (tab < 0 || _nodes[n].MenuPart == MenuPart.Title || _nodes[n].Part is ControlPart.Header or ControlPart.Reveal or ControlPart.ChipRemove or ControlPart.ComboOption)
+                {
+                    // Menu titles aren't tab stops (F10 reaches the bar), nor column titles. Tab from one goes on after it.
+                    if (n == _focused) current = order;
+                    continue;
+                }
+                int g = RovingGroupOf(n);
+                if (g >= 0)
+                {
+                    if (g == lastGroup) continue; // a group's other items: it was one stop
+                    lastGroup = g;
+                }
+                if (n == _focused || (g >= 0 && g == currentGroup))
+                {
+                    current = order;
+                    continue;
+                }
+                if (pass == 0) continue;
+                int stop = g >= 0 ? RovingEntry(g) : n;
+                // The wrap target: the first stop (going forward) or the last (going back).
+                if (wrap < 0 || (backward ? order > wrapOrder : order < wrapOrder)) { wrap = stop; wrapOrder = order; }
+                if (current < 0) continue;
+                if (backward ? order < current && (target < 0 || order > targetOrder) : order > current && (target < 0 || order < targetOrder))
+                {
+                    target = stop;
+                    targetOrder = order;
+                }
             }
-            int g = RovingGroupOf(n);
-            if (g >= 0)
-            {
-                if (g == lastGroup) continue; // a group's other items: it was one stop
-                lastGroup = g;
-            }
-            if (n == _focused || (g >= 0 && g == currentGroup)) { seenCurrent = true; continue; }
-            int stop = g >= 0 ? RovingEntry(g) : n;
-            if (first < 0) first = stop;
-            last = stop;
-            if (!seenCurrent) before = stop;
-            else if (after < 0) after = stop;
         }
-        int target = backward ? (seenCurrent && before >= 0 ? before : last) : (seenCurrent && after >= 0 ? after : first);
+        if (target < 0) target = wrap;
         if (target < 0) return false;
         SetFocus(target);
         return true;

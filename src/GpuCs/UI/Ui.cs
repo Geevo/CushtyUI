@@ -11,7 +11,7 @@ namespace GpuCs.UI;
 /// Short-lived description of one element, written into <see cref="Ui{TMsg}"/>'s reusable arena
 /// during a render pass. Never retained: the <see cref="ElementTree{TMsg}"/> copies what it needs.
 /// </summary>
-internal struct ElementDesc<TMsg> where TMsg : unmanaged
+internal struct ElementDesc<TMsg> where TMsg : struct
 {
     public long Key;
     public bool HasKey;
@@ -46,7 +46,6 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public bool HasDismiss;
     public TMsg Dismiss;
     public string? Tooltip;
-    public SliderState? Slider;     // a Slider: the app's value; Click holds its change message
     public SelectState? Select;     // a Select's button, list or option (SelectPart says which); Click holds its message
     public SelectPart SelectPart;
     public int OptionIndex;
@@ -93,10 +92,11 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public ControlPart Part;        // a splitter, tree or table part; OptionIndex holds its row or column
     public object? Control;         // that control's state (SplitState, TreeState, TableState); Click holds its message
     public float SplitPosition;     // a Split: the position it was described with (a change re-lays it out)
+    public int Input;               // its handlers and screen-reader values: index + 1 in Ui.Inputs (0 = none)
 }
 
 /// <summary>A keyboard shortcut bound with <see cref="Ui{TMsg}.Shortcut"/>, not tied to an element.</summary>
-internal struct WindowShortcut<TMsg> where TMsg : unmanaged
+internal struct WindowShortcut<TMsg> where TMsg : struct
 {
     public KeyChord Chord;
     public TMsg Message;
@@ -145,7 +145,7 @@ internal interface IVirtualWindows
 /// }
 /// </code>
 /// </example>
-public sealed partial class Ui<TMsg> where TMsg : unmanaged
+public sealed partial class Ui<TMsg> where TMsg : struct
 {
     internal ElementDesc<TMsg>[] Items = new ElementDesc<TMsg>[256];
     internal int Count;
@@ -158,6 +158,21 @@ public sealed partial class Ui<TMsg> where TMsg : unmanaged
     internal int TrackCount;
     internal WindowShortcut<TMsg>[] Shortcuts = new WindowShortcut<TMsg>[8];
     internal int ShortcutCount;
+    internal InputDesc<TMsg>[] Inputs = new InputDesc<TMsg>[16];
+    internal int InputCount;
+
+    // The element's input slot, made on first use.
+    internal ref InputDesc<TMsg> InputOf(int index)
+    {
+        ref ElementDesc<TMsg> d = ref Items[index];
+        if (d.Input == 0)
+        {
+            if (InputCount == Inputs.Length) Array.Resize(ref Inputs, InputCount * 2);
+            Inputs[InputCount] = default;
+            d.Input = ++InputCount;
+        }
+        return ref Inputs[d.Input - 1];
+    }
 
     /// <summary>
     /// Where the last context menu was asked for, in window logical px: the pointer for a right click, the
@@ -221,6 +236,7 @@ public sealed partial class Ui<TMsg> where TMsg : unmanaged
         CharCount = 0;
         TrackCount = 0;
         ShortcutCount = 0;
+        InputCount = 0;
         _depth = 0;
         int root = Add();
         ref ElementDesc<TMsg> r = ref Items[root];
@@ -922,11 +938,8 @@ public sealed partial class Ui<TMsg> where TMsg : unmanaged
     public Element<TMsg> Slider(SliderState state, TMsg changed)
     {
         float f = state.Fraction;
-        Element<TMsg> row = Row().Height(SliderKnob + 4).MinWidth(SliderKnob * 4).AlignItems(Align.Center).Radius(10);
-        ref ElementDesc<TMsg> d = ref Items[row.Index];
-        d.Slider = state;
-        d.Click = changed;
-        d.Role = UI.Role.Slider;
+        Element<TMsg> row = Row().Height(SliderKnob + 4).MinWidth(SliderKnob * 4).AlignItems(Align.Center).Radius(10)
+            .OnDrag(state.Drag, changed).OnStep(state.Steps, changed).Value(state.Value, state.Min, state.Max, state.KeyStep);
         using (row.Begin())
         {
             Box().Grow(f).Height(4).Radius(2).Fill(Theme.Accent);
@@ -973,16 +986,17 @@ public sealed partial class Ui<TMsg> where TMsg : unmanaged
         if (first < 0) return;
         bool row = s.Layout.Direction == Axis.Row;
         var state = (SplitState)s.Control!;
+        state.Row = row;
         TMsg changed = s.Click;
         Element<TMsg> divider = Box().Key("gpu-cs.split.divider").Direction(row ? Axis.Row : Axis.Column)
-            .Justify(UI.Justify.Center).AlignItems(Align.Stretch).HoverFill(Theme.Hover).PressedFill(Theme.Pressed);
+            .Justify(UI.Justify.Center).AlignItems(Align.Stretch).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
+            .OnDrag(state.DividerDrag, changed).OnStep(state.DividerSteps, changed, row ? Axis.Row : Axis.Column)
+            .Cursor(row ? PointerCursor.ResizeHorizontal : PointerCursor.ResizeVertical).Role(UI.Role.Separator);
         if (row) divider.Width(DividerSize); else divider.Height(DividerSize);
         int index = divider.Index;
         ref ElementDesc<TMsg> d = ref Items[index];
-        d.Part = ControlPart.Divider;
+        d.Part = ControlPart.Divider; // laid out by the split
         d.Control = state;
-        d.Click = changed;
-        d.Role = UI.Role.Separator;
         using (divider.Begin())
         {
             Element<TMsg> line = Box().Fill(Theme.Border).Role(UI.Role.Decoration);
@@ -1262,7 +1276,7 @@ public sealed partial class Ui<TMsg> where TMsg : unmanaged
 }
 
 /// <summary>Disposing closes the element opened by <see cref="Element{TMsg}.Begin"/>.</summary>
-public readonly struct ChildScope<TMsg> : IDisposable where TMsg : unmanaged
+public readonly struct ChildScope<TMsg> : IDisposable where TMsg : struct
 {
     private readonly Ui<TMsg> _ui;
 
@@ -1283,7 +1297,7 @@ public readonly struct ChildScope<TMsg> : IDisposable where TMsg : unmanaged
 }
 
 /// <summary>Fluent, allocation-free handle to an element being described in the current pass.</summary>
-public readonly struct Element<TMsg> where TMsg : unmanaged
+public readonly struct Element<TMsg> where TMsg : struct
 {
     private readonly Ui<TMsg> _ui;
     private readonly int _index;
@@ -1595,6 +1609,136 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
     /// </summary>
     public Element<TMsg> OnContextMenu(TMsg message) { D.ContextMenu = message; D.HasContextMenu = true; return this; }
 
+    // Custom controls: focus, keys, pointer, steps and what a screen reader reads ----------------------------
+
+    private ref InputDesc<TMsg> In => ref _ui.InputOf(_index);
+
+    /// <summary>
+    /// Makes the element a Tab stop that a press focuses, with the focus ring shown for the keyboard. <c>OnStep</c>
+    /// does this too; <c>OnKey</c> doesn't (a container can take the keys of what is focused inside it).
+    /// </summary>
+    public Element<TMsg> Focusable(bool focusable = true) { In.Focusable = focusable; return this; }
+
+    /// <summary>
+    /// Tab order: elements with a positive index come first, lowest first, then the rest in document order. A
+    /// negative index takes the focus from a press (or a screen reader) but Tab skips it. Makes the element focusable.
+    /// </summary>
+    public Element<TMsg> TabIndex(int index) { ref InputDesc<TMsg> i = ref In; i.TabIndex = index; i.Focusable = true; return this; }
+
+    /// <summary>
+    /// Delivers <paramref name="message"/> for each key pressed while this element, or anything inside it, has the
+    /// focus, with <paramref name="key"/> filled in. Keys that type go to a focused text field first. Set
+    /// <see cref="KeyState.Handled"/> to false in <c>Update</c> to pass a key on to the elements around this one,
+    /// then shortcuts and <c>OnKeyDown</c>. Add <c>Focusable</c> for a control that takes the focus itself.
+    /// </summary>
+    public Element<TMsg> OnKey(KeyState key, TMsg message)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ref InputDesc<TMsg> i = ref In;
+        i.Key = key;
+        i.KeyMessage = message;
+        return this;
+    }
+
+    /// <summary>
+    /// Delivers <paramref name="message"/> when the element is pressed, as the pointer moves while held (at most once a
+    /// frame) and when it is released or the drag is given up, with <paramref name="drag"/> filled in. The element
+    /// holds the pointer meanwhile. The press also focuses it if it is focusable.
+    /// </summary>
+    public Element<TMsg> OnDrag(PointerDrag drag, TMsg message)
+    {
+        ArgumentNullException.ThrowIfNull(drag);
+        ref InputDesc<TMsg> i = ref In;
+        i.Drag = drag;
+        i.DragMessage = message;
+        return this;
+    }
+
+    /// <summary>
+    /// Turns the arrow keys (one step), Page Up and Page Down (ten) and Home and End into <paramref name="step"/> and
+    /// delivers <paramref name="message"/>; a screen reader's increment, decrement and set value come the same way.
+    /// <paramref name="axis"/> limits the arrows to Left and Right (<see cref="Axis.Row"/>) or Up and Down
+    /// (<see cref="Axis.Column"/>, where Down moves forward); by default Right and Up move forward. The element becomes
+    /// focusable and reads as a slider unless it has another role. Give it a <c>Value</c> for the screen reader.
+    /// </summary>
+    public Element<TMsg> OnStep(StepState step, TMsg message, Axis? axis = null)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        ref InputDesc<TMsg> i = ref In;
+        i.Step = step;
+        i.StepMessage = message;
+        i.StepAxis = axis switch { Axis.Row => 1, Axis.Column => 2, _ => 0 };
+        return this;
+    }
+
+    /// <summary>Delivers <paramref name="message"/> as the pointer moves over the element (at most once a frame), and once when it leaves.</summary>
+    public Element<TMsg> OnPointerMove(PointerState pointer, TMsg message)
+    {
+        ArgumentNullException.ThrowIfNull(pointer);
+        ref InputDesc<TMsg> i = ref In;
+        i.Move = pointer;
+        i.MoveMessage = message;
+        return this;
+    }
+
+    /// <summary>Delivers <paramref name="message"/> for a wheel or touchpad scroll over the element, instead of scrolling what is around it.</summary>
+    public Element<TMsg> OnWheel(WheelState wheel, TMsg message)
+    {
+        ArgumentNullException.ThrowIfNull(wheel);
+        ref InputDesc<TMsg> i = ref In;
+        i.Wheel = wheel;
+        i.WheelMessage = message;
+        return this;
+    }
+
+    /// <summary>Delivers <paramref name="message"/> on the second press of a double click (the first press is a press as usual).</summary>
+    public Element<TMsg> OnDoubleClick(TMsg message)
+    {
+        ref InputDesc<TMsg> i = ref In;
+        i.HasDoubleClick = true;
+        i.DoubleClick = message;
+        return this;
+    }
+
+    /// <summary>The pointer's shape over this element and its children (unless one sets its own), and while it is dragged.</summary>
+    public Element<TMsg> Cursor(PointerCursor cursor)
+    {
+        ref InputDesc<TMsg> i = ref In;
+        i.HasCursor = true;
+        i.Cursor = cursor;
+        return this;
+    }
+
+    /// <summary>
+    /// The value a screen reader reads, between <paramref name="min"/> and <paramref name="max"/>, moving by
+    /// <paramref name="step"/> (0: a hundredth of the range). It reads as a number unless <c>ValueText</c> says it.
+    /// </summary>
+    public Element<TMsg> Value(double value, double min, double max, double step = 0)
+    {
+        ref InputDesc<TMsg> i = ref In;
+        i.HasValue = true;
+        i.Value = value;
+        i.Min = min;
+        i.Max = max;
+        i.ValueStep = step > 0 ? step : (max - min) / 100;
+        return this;
+    }
+
+    /// <summary>The value as words, such as "3 of 5 stars". Keep the string in app state; don't build it here.</summary>
+    public Element<TMsg> ValueText(string? text) { In.ValueText = text; return this; }
+
+    /// <summary>Read as checked, unchecked, or (null) mixed.</summary>
+    public Element<TMsg> Checked(bool? isChecked) { In.Checked = isChecked switch { true => 2, false => 1, null => 3 }; return this; }
+
+    /// <summary>
+    /// Read as expanded or collapsed. A screen reader's expand or collapse is a click on the element when it is in the
+    /// other state.
+    /// </summary>
+    public Element<TMsg> Expanded(bool expanded) { In.Expanded = expanded ? (byte)2 : (byte)1; return this; }
+
+    /// <summary>Read as selected or not (an option, a row, a star).</summary>
+    public Element<TMsg> Selected(bool selected) { In.Selected = selected ? (byte)2 : (byte)1; return this; }
+
     /// <summary>
     /// Sends this element's <c>OnClick</c> message when <paramref name="key"/> with exactly <paramref name="modifiers"/>
     /// is pressed anywhere in the window (not on key repeat, not while the element is disabled). While a text field
@@ -1698,7 +1842,7 @@ internal static class ElementKeys
 
 /// <summary>Formats <c>ui.Text($"...")</c> directly into the <see cref="Ui{TMsg}"/> character arena.</summary>
 [InterpolatedStringHandler]
-public ref struct UiTextHandler<TMsg> where TMsg : unmanaged
+public ref struct UiTextHandler<TMsg> where TMsg : struct
 {
     private readonly Ui<TMsg> _ui;
     internal readonly int Start;
