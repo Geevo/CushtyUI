@@ -493,13 +493,13 @@ public class TextFieldTests
         var h = new Harness(ed) { Placeholder = "Search" };
         h.Render();
         await Assert.That(h.Shown).IsEqualTo("Search");
-        await Assert.That(h.Sink.LastTextColor.Value.W).IsEqualTo(Ui<Msg>.DefaultTextColor.A * ElementTree<Msg>.PlaceholderAlpha).Within(0.001f);
+        await Assert.That(h.Sink.LastTextColor.Value.W).IsEqualTo(Theme.Dark.Text.A * ElementTree<Msg>.PlaceholderAlpha).Within(0.001f);
         h.Click(4);
         await Assert.That(ed.Caret).IsEqualTo(0);
         await Assert.That(h.Caret.X).IsEqualTo(PadX);
         h.Type("x");
         await Assert.That(h.Shown).IsEqualTo("x");
-        await Assert.That(h.Sink.LastTextColor.Value.W).IsEqualTo(Ui<Msg>.DefaultTextColor.A).Within(0.001f);
+        await Assert.That(h.Sink.LastTextColor.Value.W).IsEqualTo(Theme.Dark.Text.A).Within(0.001f);
     }
 
     [Test]

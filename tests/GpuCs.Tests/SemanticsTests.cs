@@ -28,7 +28,7 @@ internal sealed class SettingsApp : UiApp<SMsg>
         ui.Switch(Dark, new SMsg(Act.Dark), "Dark mode").Key(2);
         ui.Slider(Volume, new SMsg(Act.Volume)).Key(3).Width(200).Label("Volume");
         ui.TextField(Name, "Your name").Key(4).Width(200);
-        using (ui.Row().Key(5).Width(200).Padding(10, 6).Radius(6).Fill(Ui<SMsg>.FieldFill).Label("Font")
+        using (ui.Row().Key(5).Width(200).Padding(10, 6).Radius(6).Fill(Theme.Dark.Field).Label("Font")
             .OnClick(new SMsg(_fontOpen ? Act.CloseFont : Act.OpenFont)).Begin())
         {
             ui.Text(Fonts[Font]).Grow();
@@ -37,7 +37,7 @@ internal sealed class SettingsApp : UiApp<SMsg>
                     for (int i = 0; i < Fonts.Length; i++)
                         ui.Text(Fonts[i]).Key(i).Padding(8, 4).OnClick(new SMsg(Act.PickFont, i));
         }
-        ui.Text("Save").Key(6).Padding(14, 7).Radius(6).Fill(Ui<SMsg>.AccentColor).OnClick(new SMsg(Act.Save));
+        ui.Text("Save").Key(6).Padding(14, 7).Radius(6).Fill(Theme.Dark.Accent).OnClick(new SMsg(Act.Save));
         ui.Text("Saved").Key(7).Opacity(0); // invisible: dumped as hidden
     }
 

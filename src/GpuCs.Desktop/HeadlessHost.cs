@@ -37,6 +37,9 @@ public sealed record HeadlessOptions
     /// while the caller pumps. Off by default: tests don't touch the session's buses unless they ask to.
     /// </summary>
     public bool Accessibility { get; init; }
+
+    /// <summary>The OS's light or dark preference the windows start with (<see cref="HeadlessHost.SetSystemTheme"/> changes it).</summary>
+    public SystemTheme SystemTheme { get; init; }
 }
 
 /// <summary>Text input for a headless host: records what the app asked for and keeps an in-memory clipboard.</summary>
@@ -170,6 +173,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
         DesktopHost.ApplySize(Ui, pw, ph, options.Scale);
         Ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
+        Ui.SystemTheme = root != null ? root.Ui.SystemTheme : options.SystemTheme;
         _app.OnStart(Ui);
         Ui.Commit();
         Frame();
@@ -233,6 +237,17 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>True once the app called <see cref="UiContext.Quit"/>.</summary>
     public bool QuitRequested => Ui.QuitRequested;
+
+    /// <summary>
+    /// Fakes the OS switching between light and dark: every window gets the event the desktop host would send.
+    /// Handled by the next <see cref="Pump"/>.
+    /// </summary>
+    public void SetSystemTheme(SystemTheme theme)
+    {
+        HeadlessHost root = _root;
+        for (int i = 0; i < root._windows.Count; i++)
+            root._windows[i].Ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.SystemThemeChanged, SystemTheme = theme });
+    }
 
     /// <summary>Queues an event; it is handled by the next <see cref="Pump"/>. A zero timestamp means "now".</summary>
     public void Post(PlatformEvent ev) => Ui.PostEvent(ev);
@@ -439,7 +454,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         }
         double now = Now;
         Compositor.CheckTimers(now);
-        if (!Compositor.IsAnimating && !Compositor.NeedsRedraw)
+        if (!Compositor.IsAnimating && !Compositor.IsLooping && !Compositor.NeedsRedraw)
         {
             if (Snapshot.TakeWakeRequest())
             {

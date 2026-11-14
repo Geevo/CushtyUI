@@ -34,7 +34,31 @@ public enum Role : byte
     Image,
     /// <summary>A <c>Span</c> with <c>OnClick</c>: an inline link, a child of its paragraph's text.</summary>
     Link,
+    /// <summary>A <c>Radio</c>: checked when it is the group's selected option.</summary>
+    RadioButton,
+    /// <summary>A <c>RadioGroup</c>, named by its <c>Label</c>.</summary>
+    RadioGroup,
+    /// <summary>A <c>Select</c>: its value is the selected option's text; expanded while its list is open.</summary>
+    ComboBox,
+    /// <summary>The list a <c>Select</c> opens.</summary>
+    ListBox,
+    /// <summary>An option in a <see cref="ListBox"/>; selected when it is the select's value.</summary>
+    Option,
+    /// <summary>A <c>Tabs</c> row.</summary>
+    TabList,
+    /// <summary>A <c>Tab</c>; selected when it is the shown one.</summary>
+    Tab,
+    /// <summary>The content a tab shows (<c>TabPanel</c>).</summary>
+    TabPanel,
+    /// <summary>A <c>Progress</c> bar or <c>Spinner</c>: value 0..1, or busy when indeterminate.</summary>
+    ProgressBar,
 }
+
+/// <summary>Which part of a <c>Select</c> an element is.</summary>
+internal enum SelectPart : byte { None, Button, List, Option }
+
+/// <summary>A container whose items are one Tab stop, moved between with the arrow keys.</summary>
+internal enum Roving : byte { None, Radio, Tabs }
 
 [Flags]
 public enum SemanticState : ushort
@@ -66,6 +90,10 @@ public enum SemanticState : ushort
     DropTarget = 4096,
     /// <summary>Text inside a <c>Selectable()</c> element: it can be selected and copied.</summary>
     SelectableText = 8192,
+    /// <summary>The selected tab, or the option that is a select's value.</summary>
+    Selected = 16384,
+    /// <summary>A select whose list is open.</summary>
+    Expanded = 32768,
 }
 
 /// <summary>One element of the semantic tree: what it is, what it is called, its state and where it is on screen.</summary>
@@ -177,6 +205,13 @@ public static class Semantics
         Role.TextField => "textfield",
         Role.ScrollView => "scrollview",
         Role.MenuItem => "menuitem",
+        Role.RadioButton => "radio",
+        Role.RadioGroup => "radiogroup",
+        Role.ComboBox => "combobox",
+        Role.ListBox => "listbox",
+        Role.TabList => "tablist",
+        Role.TabPanel => "tabpanel",
+        Role.ProgressBar => "progressbar",
         _ => role.ToString().ToLowerInvariant(),
     };
 
@@ -203,7 +238,8 @@ public static class Semantics
 
     /// <summary>Roles a user operates, which a screen reader can't present without a name, and images (which need alt text or <c>Role(Decoration)</c>).</summary>
     public static bool NeedsName(Role role) =>
-        role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider or Role.TextField or Role.MenuItem or Role.Image or Role.Link;
+        role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider or Role.TextField or Role.MenuItem or Role.Image or Role.Link
+            or Role.RadioButton or Role.ComboBox or Role.Option or Role.Tab;
 
     /// <summary>Every control in the tree that has no name, for a check that an app is usable with a screen reader.</summary>
     public static List<SemanticNode> FindUnnamed(IReadOnlyList<SemanticNode> nodes)
@@ -230,6 +266,9 @@ public static class Semantics
         }
         if (n.Role is Role.Checkbox) sb.Append(n.Is(SemanticState.Checked) ? " checked" : " unchecked");
         if (n.Role is Role.Switch) sb.Append(n.Is(SemanticState.Checked) ? " on" : " off");
+        if (n.Role is Role.RadioButton) sb.Append(n.Is(SemanticState.Checked) ? " checked" : " unchecked");
+        if (n.Is(SemanticState.Selected)) sb.Append(" selected");
+        if (n.Role is Role.ComboBox) sb.Append(n.Is(SemanticState.Expanded) ? " expanded" : " collapsed");
         if (n.Is(SemanticState.Placeholder)) sb.Append(" placeholder");
         if (n.Is(SemanticState.Disabled)) sb.Append(" disabled");
         if (n.Is(SemanticState.Busy)) sb.Append(" loading");

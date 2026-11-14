@@ -144,9 +144,9 @@ public class DisabledTests
             await Assert.That(save.Is(SemanticState.Disabled)).IsTrue();
             await Assert.That(save.Is(SemanticState.Focusable)).IsFalse();
             await Assert.That(save.Is(SemanticState.Hovered)).IsFalse();
-            await Assert.That(save.Opacity).IsEqualTo(Ui<SMsg>.DisabledOpacity).Within(0.001f);
+            await Assert.That(save.Opacity).IsEqualTo(Theme.Dark.DisabledOpacity).Within(0.001f);
             // The group is dimmed once, not once per level: the checkbox inside inherits the group's opacity.
-            await Assert.That(host.Find("Wi-Fi").Opacity).IsEqualTo(Ui<SMsg>.DisabledOpacity).Within(0.001f);
+            await Assert.That(host.Find("Wi-Fi").Opacity).IsEqualTo(Theme.Dark.DisabledOpacity).Within(0.001f);
             await Assert.That(host.Find("Cancel").Opacity).IsEqualTo(1f);
 
             string dump = host.Dump();

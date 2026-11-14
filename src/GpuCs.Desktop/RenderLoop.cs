@@ -207,7 +207,7 @@ internal sealed class RenderLoop
             // 2. Idle: block until the application commits something or a timed redraw (caret blink) is
             //    due. No polling: with no blinking caret the wait has no timeout at all.
             _compositor.CheckTimers(_clock.Now);
-            if (!_compositor.IsAnimating && !_compositor.NeedsRedraw)
+            if (!_compositor.IsAnimating && !_compositor.IsLooping && !_compositor.NeedsRedraw)
             {
                 lastPresent = 0;
                 _continuing = false;
@@ -275,7 +275,7 @@ internal sealed class RenderLoop
             Feedback?.BeforePresent(pendingInput, _continuing);
             renderer.EndFrame(_scene, _compositor.Background, _compositor.Scale, _glyphs, _compositor.Images);
             Feedback?.AfterPresent(Stopwatch.GetTimestamp());
-            _continuing = _compositor.IsAnimating;
+            _continuing = _compositor.IsAnimating || _compositor.IsLooping;
             long aEnd = GC.GetAllocatedBytesForCurrentThread();
             _compositor.WriteSnapshot(_snapshot, now);
             if (GpuCs.Diagnostics.ResizeTrace.Enabled) GpuCs.Diagnostics.ResizeTrace.Log("render", "presented");

@@ -60,6 +60,8 @@ public enum PlatformEventKind : byte
     DropComplete,
     /// <summary>The window is now on another display (or, on Wayland, on its first one once shown).</summary>
     DisplayChanged,
+    /// <summary>The OS switched between light and dark (<see cref="PlatformEvent.SystemTheme"/>). Sent to every window.</summary>
+    SystemThemeChanged,
 }
 
 [Flags]
@@ -93,6 +95,8 @@ public struct PlatformEvent
     public int EditCursor;
     /// <summary>For <see cref="PlatformEventKind.DropFile"/>/<see cref="PlatformEventKind.DropText"/>: more of the same item follows in the next event.</summary>
     public bool Continued;
+    /// <summary>For <see cref="PlatformEventKind.SystemThemeChanged"/>: the OS's preference now.</summary>
+    public GpuCs.UI.SystemTheme SystemTheme;
 
     /// <summary>Characters carried inline, so text events allocate nothing. Longer commits arrive as several events.</summary>
     public const int MaxText = 64;

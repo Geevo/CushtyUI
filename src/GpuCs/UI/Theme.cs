@@ -1,0 +1,158 @@
+using GpuCs.Motion;
+
+namespace GpuCs.UI;
+
+/// <summary>The light or dark preference the OS reports.</summary>
+public enum SystemTheme : byte { Unknown, Light, Dark }
+
+/// <summary>
+/// The colours, radius and motion the built-in controls draw with, and that apps read for their own elements
+/// (<c>ui.Theme.Surface</c>, <c>ui.Theme.MutedText</c>, ...), so one switch restyles the whole window. Each window
+/// has one (<c>UiApp.Theme</c>); <see cref="System"/> follows the OS's light or dark setting. Colours set on an
+/// element (<c>Fill</c>, <c>TextColor</c>, ...) override it. Build one with an object initialiser, or start from
+/// <see cref="Dark"/> or <see cref="Light"/> with <see cref="WithAccent"/>.
+/// </summary>
+public sealed class Theme
+{
+    /// <summary>Dark backgrounds, light text.</summary>
+    public bool IsDark { get; init; }
+
+    /// <summary>The window's background, behind everything.</summary>
+    public ColorF Background { get; init; }
+    /// <summary>Cards, panels and sidebars on the background.</summary>
+    public ColorF Surface { get; init; }
+    /// <summary>Popups, menus and select lists.</summary>
+    public ColorF RaisedSurface { get; init; }
+    /// <summary>Borders of popups and cards, and separators.</summary>
+    public ColorF Border { get; init; }
+
+    /// <summary>Text that doesn't set <c>TextColor</c>.</summary>
+    public ColorF Text { get; init; }
+    /// <summary>Secondary text: hints, captions, an option's second line.</summary>
+    public ColorF MutedText { get; init; }
+
+    /// <summary>Checked boxes, selected radios and tabs, switches that are on, slider and progress fills.</summary>
+    public ColorF Accent { get; init; }
+    /// <summary>Marks drawn on the accent: check marks and radio dots.</summary>
+    public ColorF OnAccent { get; init; }
+
+    /// <summary>Background and border of text fields, unchecked boxes and select buttons.</summary>
+    public ColorF Field { get; init; }
+    public ColorF FieldBorder { get; init; }
+
+    /// <summary>The unfilled part of sliders and progress bars, and switches that are off.</summary>
+    public ColorF Track { get; init; }
+    /// <summary>Slider and switch knobs, and the shadow under them (transparent: none).</summary>
+    public ColorF Knob { get; init; }
+    public ColorF KnobShadow { get; init; }
+
+    /// <summary>Tints laid over a control's row while the pointer is on it, and while it is pressed.</summary>
+    public ColorF Hover { get; init; }
+    public ColorF Pressed { get; init; }
+
+    /// <summary>The keyboard focus ring.</summary>
+    public ColorF FocusRing { get; init; }
+    /// <summary>Selected text, behind the glyphs.</summary>
+    public ColorF Selection { get; init; }
+    /// <summary>Errors and destructive actions.</summary>
+    public ColorF Error { get; init; }
+
+    public ColorF Tooltip { get; init; }
+    public ColorF TooltipText { get; init; }
+
+    /// <summary>Overlay scrollbar thumbs, at rest and while dragged.</summary>
+    public ColorF Scrollbar { get; init; }
+    public ColorF ScrollbarActive { get; init; }
+
+    /// <summary>Corner radius of fields, buttons and control rows (logical px).</summary>
+    public float Radius { get; init; } = 6;
+    /// <summary>Opacity multiplier of <c>Disabled()</c> elements.</summary>
+    public float DisabledOpacity { get; init; } = 0.45f;
+    /// <summary>How controls move to a new state (a check appearing, a knob sliding, a tab underline moving).</summary>
+    public SpringSpec Spring { get; init; } = new(0.18, 0);
+
+    /// <summary>The dark theme: gpu-cs's look before themes existed.</summary>
+    public static Theme Dark { get; } = new()
+    {
+        IsDark = true,
+        Background = new(0.07f, 0.07f, 0.09f),
+        Surface = new(0.11f, 0.114f, 0.14f),
+        RaisedSurface = new(0.13f, 0.135f, 0.165f),
+        Border = new(0.30f, 0.31f, 0.37f),
+        Text = new(0.93f, 0.93f, 0.95f),
+        MutedText = new(0.54f, 0.553f, 0.604f),
+        Accent = new(0.30f, 0.55f, 1f),
+        OnAccent = new(0.96f, 0.96f, 0.98f),
+        Field = new(0.11f, 0.11f, 0.14f),
+        FieldBorder = new(0.28f, 0.28f, 0.34f),
+        Track = new(0.26f, 0.27f, 0.32f),
+        Knob = new(0.96f, 0.96f, 0.98f),
+        KnobShadow = ColorF.Transparent,
+        Hover = new(1, 1, 1, 0.05f),
+        Pressed = new(1, 1, 1, 0.10f),
+        FocusRing = new(0.38f, 0.62f, 1f),
+        Selection = new(0.30f, 0.50f, 0.95f, 0.45f),
+        Error = new(1f, 0.36f, 0.48f),
+        Tooltip = new(0.06f, 0.06f, 0.075f, 0.96f),
+        TooltipText = new(0.90f, 0.90f, 0.93f),
+        Scrollbar = new(1, 1, 1, 0.28f),
+        ScrollbarActive = new(1, 1, 1, 0.55f),
+    };
+
+    /// <summary>The light theme.</summary>
+    public static Theme Light { get; } = new()
+    {
+        IsDark = false,
+        Background = new(0.945f, 0.949f, 0.961f),
+        Surface = new(1f, 1f, 1f),
+        RaisedSurface = new(1f, 1f, 1f),
+        Border = new(0.80f, 0.81f, 0.84f),
+        Text = new(0.10f, 0.11f, 0.13f),
+        MutedText = new(0.40f, 0.42f, 0.48f),
+        Accent = new(0.15f, 0.42f, 0.92f),
+        OnAccent = new(1f, 1f, 1f),
+        Field = new(1f, 1f, 1f),
+        FieldBorder = new(0.72f, 0.73f, 0.77f),
+        Track = new(0.82f, 0.83f, 0.86f),
+        Knob = new(1f, 1f, 1f),
+        KnobShadow = new(0f, 0f, 0f, 0.30f),
+        Hover = new(0, 0, 0, 0.05f),
+        Pressed = new(0, 0, 0, 0.10f),
+        FocusRing = new(0.15f, 0.42f, 0.92f),
+        Selection = new(0.20f, 0.45f, 0.95f, 0.28f),
+        Error = new(0.82f, 0.13f, 0.25f),
+        Tooltip = new(0.14f, 0.15f, 0.17f, 0.96f),
+        TooltipText = new(0.96f, 0.96f, 0.97f),
+        Scrollbar = new(0, 0, 0, 0.30f),
+        ScrollbarActive = new(0, 0, 0, 0.55f),
+    };
+
+    /// <summary>
+    /// Follows the OS: <see cref="Dark"/> while it prefers dark, <see cref="Light"/> otherwise, switching when the
+    /// setting changes. A placeholder: windows resolve it with <see cref="Resolve"/>; never drawn with directly.
+    /// </summary>
+    public static Theme System { get; } = new() { IsDark = true, _follows = true };
+
+    private bool _follows;
+
+    /// <summary>True for <see cref="System"/>.</summary>
+    public bool FollowsSystem => _follows;
+
+    /// <summary>The theme to draw with: <see cref="Dark"/> or <see cref="Light"/> for <see cref="System"/>, else this one.</summary>
+    public Theme Resolve(SystemTheme system) => !_follows ? this : system == SystemTheme.Light ? Light : Dark;
+
+    /// <summary>A copy of this theme with a different accent (and focus ring), for brand colours.</summary>
+    public Theme WithAccent(ColorF accent)
+    {
+        Theme t = this;
+        return new Theme
+        {
+            IsDark = t.IsDark, Background = t.Background, Surface = t.Surface, RaisedSurface = t.RaisedSurface, Border = t.Border,
+            Text = t.Text, MutedText = t.MutedText, Accent = accent, OnAccent = t.OnAccent, Field = t.Field,
+            FieldBorder = t.FieldBorder, Track = t.Track, Knob = t.Knob, KnobShadow = t.KnobShadow, Hover = t.Hover,
+            Pressed = t.Pressed, FocusRing = accent, Selection = accent with { A = t.Selection.A }, Error = t.Error,
+            Tooltip = t.Tooltip, TooltipText = t.TooltipText, Scrollbar = t.Scrollbar, ScrollbarActive = t.ScrollbarActive,
+            Radius = t.Radius, DisabledOpacity = t.DisabledOpacity, Spring = t.Spring,
+        };
+    }
+}

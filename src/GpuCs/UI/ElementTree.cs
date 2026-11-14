@@ -88,6 +88,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public Transform2D SentTransform;
         public Role Role;               // as described (None = worked out when the semantic tree is read)
         public bool Checked;
+        public Roving Roving;
+        public SelectPart SelectPart;
+        public int OptionIndex;
+        public bool TabIndicator;       // a tab list's underline: placed under the selected tab by layout
+        public Vector4 SentLoop;        // the looping motion last sent (SetLoop)
+        public bool HasProgress;
+        public float Progress;          // 0..1, or -1: indeterminate
         public bool OwnDisabled;        // Disabled() on this element (dimmed)
         public bool Disabled;           // effective: its own or an ancestor's
         public int SentImageId;
@@ -162,6 +169,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TMsg[] _fileDrops = new TMsg[256];
     private string?[] _tooltips = new string?[256];
     private SliderState?[] _sliders = new SliderState?[256];
+    private SelectState?[] _selects = new SelectState?[256];
     private string?[] _labels = new string?[256];
     private ImageSource?[] _images = new ImageSource?[256];
     private A11y[] _a11y = new A11y[256]; // relations and description: read only when semantics are built
@@ -185,8 +193,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private float[]?[] _gridSizes = new float[]?[256];  // a grid's base track sizes, then column and row offsets
     private bool[] _occupied = new bool[64];             // grid placement scratch
 
-    /// <summary>Colour of the keyboard focus ring.</summary>
-    public static ColorF FocusRingColor { get; set; } = new(0.38f, 0.62f, 1f);
+    // The theme of the last Update (ui.Theme): the focus ring, disabled opacity, and the window's own colours.
+    private Theme _theme = Theme.Dark;
+    private bool _themeSent;
+    private bool _snapPaint;
 
     /// <summary>
     /// What was last presented (set by the host). Popups use it to place themselves against where
@@ -246,9 +256,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _chars = ui.Chars;
         _uiTracks = ui.Tracks;
         _overlayCount = 0;
+        bool themeChanged = !_themeSent || !ReferenceEquals(ui.Theme, _theme);
+        if (themeChanged) SendTheme(ui.Theme);
+        _snapPaint = themeChanged; // colours switch theme in one frame, even on animated elements
 
         Reconcile(ui.Items, 0, 0, parentAnimated: false, parentSpring: default, clipAncestor: -1, parentDisabled: false);
         DropDisabledInteraction();
+        if (themeChanged) RepaintAll();
+        _snapPaint = false;
 
         // Wrapping text is measured at its unwrapped width, then re-broken at the width it is
         // arranged to. When that changes a label's height, layout runs again (bounded: heights only
@@ -268,6 +283,26 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_focused >= 0 && _editors[_focused] != null) SyncEditor(_focused);
         ValidateSelection();
         _semanticChanges++;
+    }
+
+    // The window's background, selection and scrollbar colours come from the theme, sent on the first update and
+    // whenever it changes (an app that calls SetBackground itself should do so after that).
+    private void SendTheme(Theme theme)
+    {
+        _theme = theme;
+        _themeSent = true;
+        Send(CompositorCommand.Background(theme.Background, _now));
+        Send(CompositorCommand.Chrome(ChromeColor.Selection, theme.Selection, _now));
+        Send(CompositorCommand.Chrome(ChromeColor.Scrollbar, theme.Scrollbar, _now));
+        Send(CompositorCommand.Chrome(ChromeColor.ScrollbarActive, theme.ScrollbarActive, _now));
+    }
+
+    // After a theme switch: the focus ring and disabled opacity are the tree's, not the description's, so every
+    // painted node is checked (SyncPaint sends only what differs). Runs once per switch.
+    private void RepaintAll()
+    {
+        for (int n = 0; n < _nodes.Length; n++)
+            if (_nodes[n].Alive && _nodes[n].HasSentPaint) SyncPaint(n, interaction: false);
     }
 
     // Reconciliation -----------------------------------------------------------------------------
@@ -293,10 +328,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _clicks[n] = desc.Click;
             _tooltips[n] = desc.Tooltip;
             _sliders[n] = desc.Slider;
+            _selects[n] = desc.Select;
+            node.SelectPart = desc.SelectPart;
+            if (!desc.TabIndicator) node.OptionIndex = desc.OptionIndex; // an underline keeps the tab it was under
             _labels[n] = desc.Label;
             _a11y[n] = new A11y { LabelledBy = desc.LabelledBy, DescribedBy = desc.DescribedBy, Description = desc.Description, LabelIsFallback = desc.LabelIsFallback };
             node.Role = desc.Role;
+            // A tab list's underline follows its selected tab: a selection change re-lays out the list.
+            if (node.Checked != desc.Checked && node.Parent >= 0 && _nodes[node.Parent].Roving == Roving.Tabs) MarkDirty(node.Parent);
             node.Checked = desc.Checked;
+            node.Roving = desc.Roving;
+            node.TabIndicator = desc.TabIndicator;
             node.Disabled = disabled;
             node.HasContextMenu = desc.HasContextMenu;
             _contextMenus[n] = desc.ContextMenu;
@@ -310,6 +352,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SyncImage(n, ref desc);
             SyncGridTracks(n, ref desc);
             bool pathToggled = SyncPath(n, ref desc); // an icon is drawn in the text colour
+            if (desc.Loop != node.SentLoop)
+            {
+                node.SentLoop = desc.Loop;
+                Send(CompositorCommand.Loop(n + 1, (LoopKind)desc.Loop.X, desc.Loop.Y, _now, desc.Loop.Z, desc.Loop.W));
+            }
+            node.HasProgress = desc.HasProgress;
+            node.Progress = desc.Progress;
             bool overlay = desc.Overlay;
             if (overlay != node.Overlay || (overlay && (node.Placement != desc.Placement || node.MatchAnchorWidth != desc.MatchAnchorWidth
                 || node.HasPoint != desc.HasPoint || node.Point != desc.Point || node.Follow != desc.Follow)))
@@ -335,7 +384,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // Opacity other than 1 makes the node a group for good (an animation ending at 1 doesn't re-place
             // the subtree); a group that doesn't clip passes opacity through without clipping.
             if (desc.Paint.Opacity != 1 || desc.Disabled) node.AlphaGroup = true;
-            if (!desc.Paint.Transform.IsIdentity) node.TransformGroup = true;
+            if (!desc.Paint.Transform.IsIdentity || desc.Loop.X != 0) node.TransformGroup = true; // a loop moves its subtree too
             bool passThrough = (node.AlphaGroup || node.TransformGroup) && !ClipsChildren(in desc);
             if (node.SentClip != clipAncestor || node.SentUnclipped != overlay || node.SentPassThrough != passThrough)
             {
@@ -457,6 +506,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Array.Resize(ref _fileDrops, n * 2);
                 Array.Resize(ref _tooltips, n * 2);
                 Array.Resize(ref _sliders, n * 2);
+                Array.Resize(ref _selects, n * 2);
                 Array.Resize(ref _labels, n * 2);
                 Array.Resize(ref _a11y, n * 2);
                 Array.Resize(ref _images, n * 2);
@@ -476,6 +526,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _editors[n] = null;
         _tooltips[n] = null;
         _sliders[n] = null;
+        _selects[n] = null;
         _labels[n] = null;
         _a11y[n] = default;
         _images[n] = null;
@@ -590,6 +641,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _editors[n] = null;
         _tooltips[n] = null;
         _sliders[n] = null;
+        _selects[n] = null;
         _images[n] = null;
         node.Overlay = false;
         if (_freeCount == _free.Length) Array.Resize(ref _free, _free.Length * 2);
@@ -917,9 +969,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             contentW = MathF.Max(contentW, MathF.Ceiling(text.MaxContentWidth * PixelScale) / PixelScale);
             contentH = MathF.Max(contentH, text.Height);
         }
-        // Content along a scroll axis scrolls instead of sizing the container.
-        if ((l.Scroll & ScrollMode.Horizontal) != 0) contentW = 0;
-        if ((l.Scroll & ScrollMode.Vertical) != 0) contentH = 0;
+        // Content along a scroll axis scrolls instead of sizing the container, unless the container has a max
+        // size there: then it fits its content up to that size and scrolls beyond it (a select's list).
+        if ((l.Scroll & ScrollMode.Horizontal) != 0 && l.MaxWidth <= 0) contentW = 0;
+        if ((l.Scroll & ScrollMode.Vertical) != 0 && l.MaxHeight <= 0) contentH = 0;
 
         float w = l.Width.Kind == SizeKind.Fixed ? l.Width.Value : contentW + l.Padding.Horizontal;
         float h = l.Height.Kind == SizeKind.Fixed ? l.Height.Value : contentH + l.Padding.Vertical;
@@ -1016,7 +1069,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             ref Node child = ref _nodes[c];
             ref LayoutStyle cl = ref child.Layout;
-            if (child.Overlay) continue; // placed against its anchor by ArrangeOverlays
+            if (child.Overlay || child.TabIndicator) continue; // popups: ArrangeOverlays; a tab underline: below
             if (child.IsSpan)
             {
                 Arrange(c, rect); // a span shares its paragraph's bounds; its glyphs and pieces came with the paragraph's
@@ -1055,7 +1108,31 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             pos += size + between;
         }
 
+        int tab = _nodes[n].Roving == Roving.Tabs ? PlaceTabIndicator(n, inner) : -1;
         if (_nodes[n].Layout.Scroll != ScrollMode.None) SyncScrollExtent(n);
+        if (tab >= 0) RevealInScroller(tab);
+    }
+
+    // A tab list's underline goes under its selected tab (zero width with none); Animate() slides it there.
+    // Returns the selected tab when it changed, to bring it into view.
+    private int PlaceTabIndicator(int n, RectF inner)
+    {
+        int indicator = -1, selected = -1;
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            if (_nodes[c].TabIndicator) indicator = c;
+            else if (_nodes[c].Checked && selected < 0) selected = c;
+        }
+        if (indicator < 0) return -1;
+        ref Node line = ref _nodes[indicator];
+        float h = line.Measured.Y;
+        RectF r = selected >= 0
+            ? new RectF(_nodes[selected].Rect.X, inner.Bottom - h, _nodes[selected].Rect.Width, h)
+            : new RectF(line.HasRect ? line.Rect.X : inner.X, inner.Bottom - h, 0, h);
+        int changed = selected >= 0 && line.OptionIndex != selected + 1 ? selected : -1;
+        line.OptionIndex = selected + 1; // remembered: the tab it was last placed under
+        Arrange(indicator, r);
+        return changed;
     }
 
     // Grids ---------------------------------------------------------------------------------------
@@ -1494,13 +1571,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         float borderWidth = p.BorderWidth;
         if (n == _focused)
         {
-            borderColor = FocusRingColor;
+            borderColor = _theme.FocusRing;
             borderWidth = MathF.Max(2, borderWidth);
         }
 
-        float opacity = node.OwnDisabled ? p.Opacity * Ui<TMsg>.DisabledOpacity : p.Opacity;
+        float opacity = node.OwnDisabled ? p.Opacity * _theme.DisabledOpacity : p.Opacity;
         bool first = !node.HasSentPaint;
-        bool animate = !first && (node.Animated || interaction);
+        bool animate = !first && !_snapPaint && (node.Animated || interaction);
         SpringSpec spec = node.Animated ? node.Spring : InteractionSpring;
 
         if (first || node.SentFill != fill) SendPaint(n, VisualProperty.Fill, fill.ToVector4(), animate, spec);
@@ -1646,6 +1723,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             if (n != pressed) continue;
             if (!_nodes[pressed].HasClick) return false;
+            if (_selects[pressed] != null) return SelectClick(pressed, out message);
             message = _clicks[pressed];
             return true;
         }
@@ -1665,6 +1743,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             ScrollMode mode = _nodes[n].Layout.Scroll;
             float sx = (mode & ScrollMode.Horizontal) != 0 ? dx : 0;
             float sy = (mode & ScrollMode.Vertical) != 0 ? dy : 0;
+            if (mode == ScrollMode.Horizontal && dx == 0) sx = dy; // a plain wheel scrolls a sideways-only row (tabs)
             if (sx == 0 && sy == 0) continue;
             Send(CompositorCommand.Scroll(n + 1, sx, sy, now));
             return true;
@@ -2437,7 +2516,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             _menuPopup[_menuDepth] = top;
             _menuReturn[_menuDepth++] = _focused;
-            if (_focused >= 0) MenuEdge(top, last: false);
+            if (_nodes[top].SelectPart == SelectPart.List) SelectOpened(top);
+            else if (_focused >= 0) MenuEdge(top, last: false);
         }
     }
 
@@ -2656,35 +2736,368 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return -1;
     }
 
-    /// <summary>Moves focus to the next (or previous) clickable element in tree order, wrapping around.</summary>
+    /// <summary>
+    /// Moves focus to the next (or previous) clickable element in tree order, wrapping around. A radio group or
+    /// tab list is one stop: Tab lands on its selected item (or its first) and the next Tab leaves it.
+    /// </summary>
     public bool FocusNext(bool backward, double now)
     {
         _now = now;
         LastCommands = 0;
-        int target = -1;
-        if (!backward)
+        int currentGroup = _focused >= 0 ? RovingGroupOf(_focused) : -1;
+        int first = -1, last = -1, before = -1, after = -1, lastGroup = -1;
+        bool seenCurrent = false;
+        for (int n = 0; n >= 0; n = NextPreOrder(n))
         {
-            int n = _focused < 0 ? 0 : NextPreOrder(_focused);
-            for (int steps = 0; steps <= NodeCount; steps++)
+            if (!IsFocusable(n)) continue;
+            int g = RovingGroupOf(n);
+            if (g >= 0)
             {
-                if (n < 0) n = 0; // wrap
-                if (IsFocusable(n)) { target = n; break; }
-                n = NextPreOrder(n);
+                if (g == lastGroup) continue; // a group's other items: it was one stop
+                lastGroup = g;
             }
+            if (n == _focused || (g >= 0 && g == currentGroup)) { seenCurrent = true; continue; }
+            int stop = g >= 0 ? RovingEntry(g) : n;
+            if (first < 0) first = stop;
+            last = stop;
+            if (!seenCurrent) before = stop;
+            else if (after < 0) after = stop;
         }
-        else
-        {
-            int last = -1, beforeCurrent = -1;
-            for (int n = 0; n >= 0; n = NextPreOrder(n))
-            {
-                if (n == _focused) beforeCurrent = last;
-                if (IsFocusable(n)) last = n;
-            }
-            target = _focused >= 0 && beforeCurrent >= 0 ? beforeCurrent : last;
-        }
+        int target = backward ? (seenCurrent && before >= 0 ? before : last) : (seenCurrent && after >= 0 ? after : first);
         if (target < 0) return false;
         SetFocus(target);
         return true;
+    }
+
+    // Selects ------------------------------------------------------------------------------------
+
+    private bool _renderRequested;
+
+    /// <summary>
+    /// True once after the tree changed state the description depends on without an app message (a select's
+    /// list opened or closed): the host should render again.
+    /// </summary>
+    public bool TakeRenderRequest()
+    {
+        bool r = _renderRequested;
+        _renderRequested = false;
+        return r;
+    }
+
+    // A click on a select's button toggles its list; on an option, picks it. Returns the select's message only
+    // when the value changed.
+    private bool SelectClick(int n, out TMsg message)
+    {
+        message = _clicks[n];
+        SelectState s = _selects[n]!;
+        switch (_nodes[n].SelectPart)
+        {
+            case SelectPart.Button:
+                s.IsOpen = !s.IsOpen;
+                s.OpenedByKey = false;
+                _renderRequested = true;
+                return false;
+            case SelectPart.Option:
+                return Pick(s, _nodes[n].OptionIndex);
+            default:
+                return false;
+        }
+    }
+
+    private bool Pick(SelectState s, int index)
+    {
+        s.IsOpen = false;
+        _renderRequested = true;
+        if (s.Selected == index) return false;
+        s.Selected = index;
+        return true;
+    }
+
+    // The open select list on top, or -1.
+    private int OpenSelectList()
+    {
+        int top = TopDismissible();
+        return top >= 0 && _nodes[top].SelectPart == SelectPart.List && _selects[top] != null ? top : -1;
+    }
+
+    /// <summary>Escape: closes the open select list (focus goes back to its button). False if none is open.</summary>
+    public bool CloseSelect()
+    {
+        int list = OpenSelectList();
+        if (list < 0) return false;
+        _selects[list]!.IsOpen = false;
+        _renderRequested = true;
+        FocusButtonFrom(list);
+        return true;
+    }
+
+    // A list closing with focus inside it (the keyboard was used in it) hands focus to its select's button, even
+    // when the pointer opened it and nothing had focus before.
+    private void FocusButtonFrom(int list)
+    {
+        if (_focused < 0 || !IsInside(_focused, list)) return;
+        for (int n = _nodes[list].Parent; n >= 0; n = _nodes[n].Parent)
+            if (_nodes[n].SelectPart == SelectPart.Button) { SetFocus(n); return; }
+    }
+
+    /// <summary>
+    /// A press on <paramref name="hitVisualId"/> while a select's list is open: outside the list (its button
+    /// included) it closes the list, and the press goes no further.
+    /// </summary>
+    public bool CloseSelectOutside(int hitVisualId)
+    {
+        int list = OpenSelectList();
+        if (list < 0) return false;
+        for (int n = NodeOf(hitVisualId); n >= 0; n = _nodes[n].Parent)
+            if (n == list) return false;
+        _selects[list]!.IsOpen = false;
+        _renderRequested = true;
+        return true;
+    }
+
+    // A list just opened: the selected option is brought into view, and focused when the keyboard opened it.
+    private void SelectOpened(int list)
+    {
+        SelectState s = _selects[list]!;
+        int option = FindOption(list, s.Selected);
+        if (option < 0 || !IsFocusable(option)) option = MenuFirst(list);
+        if (option < 0) return;
+        if (s.OpenedByKey) SetFocus(option);
+        else RevealInScroller(option);
+    }
+
+    private int MenuFirst(int menu)
+    {
+        int end = NextOutside(menu);
+        for (int n = _nodes[menu].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
+            if (IsFocusable(n)) return n;
+        return -1;
+    }
+
+    private int FindOption(int list, int index)
+    {
+        int end = NextOutside(list);
+        for (int n = _nodes[list].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
+            if (_nodes[n].SelectPart == SelectPart.Option && _nodes[n].OptionIndex == index) return n;
+        return -1;
+    }
+
+    /// <summary>
+    /// Keys for selects. On a closed select's button: Space, Enter, Alt+Down or Alt+Up open its list; Up, Down,
+    /// Home and End change the value (<paramref name="picked"/> and the select's message). While a list is open:
+    /// Enter or Space picks the focused option, Alt+Up closes, and typing the start of a label moves to it; the
+    /// arrows, Home and End are the menu keys. Returns true when the key was used.
+    /// </summary>
+    public bool SelectKey(int key, KeyModifiers modifiers, double now, out bool picked, out TMsg message)
+    {
+        picked = false;
+        message = default;
+        _now = now;
+        bool alt = (modifiers & KeyModifiers.Alt) != 0;
+        bool plain = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0;
+        int list = OpenSelectList();
+        if (list >= 0)
+        {
+            LastCommands = 0;
+            SelectState s = _selects[list]!;
+            bool onOption = _focused >= 0 && IsInside(_focused, list) && _nodes[_focused].SelectPart == SelectPart.Option;
+            if (key is Keys.Enter or Keys.Space && plain)
+            {
+                if (!onOption) return CloseSelect();
+                TMsg changed = _clicks[_focused];
+                picked = Pick(s, _nodes[_focused].OptionIndex);
+                message = changed;
+                FocusButtonFrom(list);
+                return true;
+            }
+            if (key == Keys.Up && alt) return CloseSelect();
+            // Opened with the mouse, nothing in the list has focus yet: Up and Down move from the value, as they
+            // would had it been opened with the keyboard.
+            if (!onOption && plain && key is Keys.Down or Keys.Up)
+            {
+                int to = NextEnabled(s.Options, s.Selected, key == Keys.Down ? +1 : -1);
+                int n = FindOption(list, to >= 0 ? to : s.Selected);
+                if (n >= 0) SetFocus(n);
+                return true;
+            }
+            if (plain && key is > 0x20 and < 0x7F) return TypeAhead(list, s, (char)key, now); // printable keys are ASCII codes
+            return false;
+        }
+        if (_focused < 0 || _selects[_focused] is not { } state || _nodes[_focused].SelectPart != SelectPart.Button || _nodes[_focused].Disabled) return false;
+        LastCommands = 0;
+        if ((key is Keys.Enter or Keys.Space && plain) || (alt && key is Keys.Down or Keys.Up))
+        {
+            state.IsOpen = true;
+            state.OpenedByKey = true;
+            _renderRequested = true;
+            return true;
+        }
+        if (!plain) return false;
+        SelectOption[] options = state.Options;
+        int target;
+        switch (key)
+        {
+            case Keys.Down: target = NextEnabled(options, state.Selected, +1); break;
+            case Keys.Up: target = NextEnabled(options, state.Selected, -1); break;
+            case Keys.Home: target = NextEnabled(options, -1, +1); break;
+            case Keys.End: target = NextEnabled(options, options.Length, -1); break;
+            default: return false;
+        }
+        if (target < 0 || target == state.Selected) return true;
+        state.Selected = target;
+        picked = true;
+        message = _clicks[_focused];
+        return true;
+    }
+
+    private static int NextEnabled(SelectOption[] options, int from, int step)
+    {
+        for (int i = from + step; i >= 0 && i < options.Length; i += step)
+            if (!options[i].Disabled) return i;
+        return -1;
+    }
+
+    // Typing in an open list moves to the next option whose label starts with what was typed in the last second.
+    // The same letter again cycles through the options starting with it.
+    private bool TypeAhead(int list, SelectState s, char c, double now)
+    {
+        if (now - s.TypedAt > 1 || s.TypedLength == s.Typed.Length) s.TypedLength = 0;
+        s.TypedAt = now;
+        s.Typed[s.TypedLength++] = c;
+        ReadOnlySpan<char> typed = s.Typed.AsSpan(0, s.TypedLength);
+        bool repeated = true;
+        for (int i = 1; i < typed.Length; i++) repeated &= char.ToLowerInvariant(typed[i]) == char.ToLowerInvariant(typed[0]);
+        if (repeated) typed = typed[..1];
+        SelectOption[] options = s.Options;
+        int current = _focused >= 0 && IsInside(_focused, list) && _nodes[_focused].SelectPart == SelectPart.Option ? _nodes[_focused].OptionIndex : s.Selected;
+        int start = repeated ? current + 1 : current;
+        for (int k = 0; k < options.Length; k++)
+        {
+            int i = ((start + k) % options.Length + options.Length) % options.Length;
+            if (options[i].Disabled || !options[i].Label.AsSpan().StartsWith(typed, StringComparison.OrdinalIgnoreCase)) continue;
+            int n = FindOption(list, i);
+            if (n >= 0) SetFocus(n);
+            break;
+        }
+        return true;
+    }
+
+    // Roving groups (radio groups, tab lists) ----------------------------------------------------
+
+    /// <summary>The radio group or tab list <paramref name="n"/> is an item of, or -1.</summary>
+    private int RovingGroupOf(int n)
+    {
+        for (int a = _nodes[n].Parent; a >= 0; a = _nodes[a].Parent)
+            if (_nodes[a].Roving != Roving.None) return a;
+        return -1;
+    }
+
+    // Where Tab enters a group: its selected item, else its first.
+    private int RovingEntry(int g)
+    {
+        int end = NextOutside(g), first = -1;
+        for (int n = _nodes[g].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
+        {
+            if (!IsFocusable(n)) continue;
+            if (_nodes[n].Checked) return n;
+            if (first < 0) first = n;
+        }
+        return first;
+    }
+
+    // The group's enabled items before and after `from` (wrapping round), and its first and last.
+    private void RovingNeighbours(int g, int from, out int prev, out int next, out int first, out int last)
+    {
+        int end = NextOutside(g);
+        prev = next = first = last = -1;
+        bool passed = false;
+        for (int n = _nodes[g].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
+        {
+            if (n == from) passed = true;
+            if (!IsFocusable(n)) continue;
+            if (first < 0) first = n;
+            last = n;
+            if (n == from) continue;
+            if (!passed) prev = n;
+            else if (next < 0) next = n;
+        }
+        if (prev < 0) prev = last;
+        if (next < 0) next = first;
+    }
+
+    /// <summary>
+    /// Arrow keys on an item of a radio group (Up, Down, Left, Right) or tab list (Left, Right, Home, End): moves
+    /// focus to the next enabled item, wrapping, and returns its click message (selection follows focus).
+    /// Ctrl+Tab and Ctrl+Shift+Tab select the next or previous tab of the tab list nearest the focus, wherever
+    /// the focus is (true with <paramref name="moved"/> false when there is nothing to move to).
+    /// </summary>
+    public bool RovingKey(int key, KeyModifiers modifiers, double now, out bool moved, out TMsg message)
+    {
+        moved = false;
+        message = default;
+        bool ctrlTab = key == Keys.Tab && (modifiers & KeyModifiers.Ctrl) != 0;
+        int g, from;
+        if (ctrlTab)
+        {
+            g = NearestTabList();
+            if (g < 0) return false;
+            from = SelectedItem(g);
+        }
+        else
+        {
+            if (_focused < 0 || (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) != 0) return false;
+            g = RovingGroupOf(_focused);
+            if (g < 0) return false;
+            from = _focused;
+        }
+        Roving kind = _nodes[g].Roving;
+        bool forward;
+        bool edge = false;
+        switch (key)
+        {
+            case Keys.Tab when ctrlTab: forward = (modifiers & KeyModifiers.Shift) == 0; break;
+            case Keys.Right: forward = true; break;
+            case Keys.Left: forward = false; break;
+            case Keys.Down when kind == Roving.Radio: forward = true; break;
+            case Keys.Up when kind == Roving.Radio: forward = false; break;
+            case Keys.Home when kind == Roving.Tabs: forward = false; edge = true; break;
+            case Keys.End when kind == Roving.Tabs: forward = true; edge = true; break;
+            default: return false;
+        }
+        _now = now;
+        LastCommands = 0;
+        RovingNeighbours(g, from, out int prev, out int next, out int first, out int last);
+        int target = edge ? (forward ? last : first) : (forward ? next : prev);
+        if (target < 0 || target == from && _nodes[target].Checked) return true;
+        if (!ctrlTab || RovingGroupOf(_focused < 0 ? 0 : _focused) == g) SetFocus(target);
+        moved = true;
+        message = _clicks[target];
+        return true;
+    }
+
+    private int SelectedItem(int g)
+    {
+        int end = NextOutside(g);
+        for (int n = _nodes[g].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
+            if (_nodes[n].HasClick && _nodes[n].Checked) return n;
+        return -1;
+    }
+
+    // The tab list Ctrl+Tab works on: the one holding the focus, else the first beside the focus or one of its
+    // ancestors (a tab list next to its panel), else the window's first.
+    private int NearestTabList()
+    {
+        for (int a = _focused; a >= 0; a = _nodes[a].Parent)
+        {
+            if (_nodes[a].Roving == Roving.Tabs) return a;
+            int p = _nodes[a].Parent;
+            if (p < 0) break;
+            for (int c = _nodes[p].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+                if (_nodes[c].Alive && _nodes[c].Roving == Roving.Tabs) return c;
+        }
+        for (int n = 0; n >= 0; n = NextPreOrder(n))
+            if (_nodes[n].Roving == Roving.Tabs) return n;
+        return -1;
     }
 
     /// <summary>Focuses the element with this visual id (-1 clears focus).</summary>
@@ -2716,7 +3129,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (n < 0) return;
         SyncPaint(n, interaction: true);
         if (_editors[n] != null) SyncEditor(n);
-        // Bring it into view inside the nearest scroll container.
+        RevealInScroller(n);
+    }
+
+    // Brings n into view inside the nearest scroll container.
+    private void RevealInScroller(int n)
+    {
         for (int s = _nodes[n].Parent; s >= 0; s = _nodes[s].Parent)
         {
             if (_nodes[s].Layout.Scroll == ScrollMode.None) continue;

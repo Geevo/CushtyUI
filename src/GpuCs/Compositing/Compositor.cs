@@ -121,6 +121,8 @@ public sealed class Compositor
     {
         public XformChannels Tracks;
         public float OriginX, OriginY;
+        public LoopKind Loop;           // a looping motion added to the tracks' values (SetLoop)
+        public float LoopPeriod, LoopFrom, LoopSpan;
     }
 
     private Xform[] _xforms = new Xform[8];
@@ -297,8 +299,10 @@ public sealed class Compositor
     public const double CaretBlinkHalfPeriod = 0.53;
     public const double CaretBlinkTimeout = 20 * CaretBlinkHalfPeriod;
 
-    /// <summary>Selection highlight colour.</summary>
-    public static ColorF SelectionColor { get; set; } = new(0.30f, 0.50f, 0.95f, 0.45f);
+    /// <summary>Selection highlight colour, and scrollbar thumbs at rest and while dragged (the theme's; see <see cref="ChromeColor"/>).</summary>
+    public ColorF SelectionColor { get; private set; } = new(0.30f, 0.50f, 0.95f, 0.45f);
+    public ColorF ScrollbarColor { get; private set; } = new(1, 1, 1, 0.28f);
+    public ColorF ScrollbarActiveColor { get; private set; } = new(1, 1, 1, 0.55f);
 
     /// <param name="glyphCache">Rasterizes text runs; without one, text visuals draw only their background.</param>
     public Compositor(GlyphCache? glyphCache = null, ImageCache? imageCache = null)
@@ -350,6 +354,13 @@ public sealed class Compositor
 
     public bool IsAnimating => _activeTracks > 0;
 
+    /// <summary>
+    /// A looping visual (a spinner) was drawn in the last frame and the window isn't hidden: the next frame is due
+    /// at the display's pace. Removed, scrolled out, transparent or in a hidden window, a loop draws nothing.
+    /// </summary>
+    public bool IsLooping => _loopsDrawn && !_hidden;
+    private bool _loopsDrawn, _hidden;
+
     public void Apply(in CompositorCommand cmd)
     {
         // Never start a segment earlier than the last presented sample: that keeps what is on
@@ -385,6 +396,37 @@ public sealed class Compositor
             case CommandKind.SetBackground:
                 Background = new ColorF(cmd.Value.X, cmd.Value.Y, cmd.Value.Z, cmd.Value.W);
                 break;
+            case CommandKind.SetLoop:
+            {
+                if (!_indexById.TryGetValue(cmd.VisualId, out int li)) break;
+                ref Visual lv = ref _visuals[li];
+                if (lv.Xf == 0)
+                {
+                    if (cmd.Value.X == 0) break;
+                    lv.Xf = AllocXform();
+                    _xforms[lv.Xf - 1].OriginX = _xforms[lv.Xf - 1].OriginY = 0.5f;
+                }
+                ref Xform lx = ref _xforms[lv.Xf - 1];
+                lx.Loop = (LoopKind)cmd.Value.X;
+                (lx.LoopPeriod, lx.LoopFrom, lx.LoopSpan) = (cmd.Value.Y, cmd.Value.Z, cmd.Value.W);
+                NeedsRedraw = true;
+                break;
+            }
+            case CommandKind.SetWindowHidden:
+                _hidden = cmd.Value.X != 0;
+                if (!_hidden) NeedsRedraw = true;
+                break;
+            case CommandKind.SetChromeColor:
+            {
+                var color = new ColorF(cmd.Value.X, cmd.Value.Y, cmd.Value.Z, cmd.Value.W);
+                switch ((ChromeColor)cmd.VisualId)
+                {
+                    case ChromeColor.Selection: SelectionColor = color; break;
+                    case ChromeColor.Scrollbar: ScrollbarColor = color; break;
+                    case ChromeColor.ScrollbarActive: ScrollbarActiveColor = color; break;
+                }
+                break;
+            }
             case CommandKind.SetClip:
                 if (_indexById.TryGetValue(cmd.VisualId, out int ci))
                 {
@@ -1208,6 +1250,18 @@ public sealed class Compositor
         float sx = (float)t[XSx].Value(time), sy = (float)t[XSy].Value(time);
         float deg = (float)t[XRot].Value(time);
         bool active = t[XTx].IsActive || t[XTy].IsActive || t[XSx].IsActive || t[XSy].IsActive || t[XRot].IsActive;
+        if (x.Loop != LoopKind.None && x.LoopPeriod > 0)
+        {
+            // Looping motion counts as settled: it doesn't move what is hit (decorations), so it doesn't wake the app.
+            double cycles = time / x.LoopPeriod;
+            float u = (float)(cycles - Math.Floor(cycles));
+            if (x.Loop == LoopKind.Spin) deg += 360 * u;
+            else
+            {
+                u = u < 0.5f ? 4 * u * u * u : 1 - 4 * (1 - u) * (1 - u) * (1 - u); // ease in and out
+                tx += (x.LoopFrom + x.LoopSpan * u) * rect.Width;
+            }
+        }
         if (tx == 0 && ty == 0 && sx == 1 && sy == 1 && deg == 0) return parent;
         float cx = rect.X + rect.Width * x.OriginX, cy = rect.Y + rect.Height * x.OriginY;
         // Whole multiples of 90° are exact, so a quarter turn keeps edges on pixels.
@@ -1302,6 +1356,7 @@ public sealed class Compositor
         for (int w = 1; w < _worldCount; w++) scene.AddTransform(TransformPrimitive.From(_worlds[w].M, _worlds[w].ScreenClip));
         int glyphs = 0, culled = 0, images = 0;
         float scale = Scale;
+        _loopsDrawn = false;
         for (int i = 0; i < _count; i++)
         {
             ref Frame f = ref _frame[i];
@@ -1309,6 +1364,7 @@ public sealed class Compositor
             ref Visual v = ref _visuals[i];
             float opacity = f.Opacity;
             if (opacity <= 0) continue;
+            if (v.Xf != 0 && _xforms[v.Xf - 1].Loop != LoopKind.None) _loopsDrawn = true;
             scene.CurrentTransform = f.World;
             ref Channels t = ref v.Tracks;
             float w = MathF.Max(0, f.Rect.Width), h = MathF.Max(0, f.Rect.Height);
@@ -1384,7 +1440,7 @@ public sealed class Compositor
                 ref QuadPrimitive q = ref scene.AddQuad();
                 q.Bounds = new Vector4(thumb.X, thumb.Y, thumb.Width, thumb.Height);
                 q.CornerRadii = new Vector4(v.ScrollbarSize * 0.5f);
-                q.Background = (v.ScrollbarDragging ? Scrollbars.ActiveColor : Scrollbars.Color).ToVector4();
+                q.Background = (v.ScrollbarDragging ? ScrollbarActiveColor : ScrollbarColor).ToVector4();
                 q.BorderColor = default;
                 q.BorderWidth = 0;
                 q.Opacity = f.Opacity;

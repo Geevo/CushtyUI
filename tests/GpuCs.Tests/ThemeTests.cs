@@ -1,0 +1,213 @@
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Platform;
+using GpuCs.Text.FreeType;
+using GpuCs.Text;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+/// <summary>Every built-in control in one window, drawn in each theme.</summary>
+internal static class Gallery
+{
+    public const int Width = 520, Height = 490;
+
+    public static void Render(Ui<Msg> ui, GalleryState s)
+    {
+        ui.Root.Padding(16).Gap(10).Fill(ui.Theme.Background);
+        using (ui.Row().Gap(16).Begin())
+        {
+            using (ui.Column().Gap(8).Begin())
+            {
+                ui.Checkbox(true, Msg.Toggle, "Checked").Key(1);
+                ui.Checkbox(false, Msg.Toggle, "Unchecked").Key(2);
+                ui.Checkbox(true, Msg.Toggle, "Disabled").Key(3).Disabled();
+                ui.Switch(true, Msg.Toggle, "On").Key(4);
+                ui.Switch(false, Msg.Toggle, "Off").Key(5);
+            }
+            using (ui.Column().Gap(8).Padding(10).Fill(ui.Theme.Surface).Radius(ui.Theme.Radius).Border(1, ui.Theme.Border).Key(6).Begin())
+            {
+                ui.Text("Surface").Key(7);
+                ui.Text("Muted secondary text").TextColor(ui.Theme.MutedText).FontSize(12).Key(8);
+                ui.Text("Error text").TextColor(ui.Theme.Error).FontSize(12).Key(9);
+            }
+        }
+        ui.Slider(s.Volume, Msg.Inner).Key(20).Width(240);
+        ui.TextField(s.Field).Key(21).Width(240);
+        ui.TextField(s.Empty, "Placeholder").Key(22).Width(240);
+        using (ui.Row().Gap(24).Key(30).Begin())
+        {
+            using (ui.RadioGroup().Key(1).Label("Size").Begin())
+            {
+                ui.Radio("Small", false, Msg.Toggle).Key(1);
+                ui.Radio("Medium", true, Msg.Toggle).Key(2);
+                ui.Radio("Large", false, Msg.Toggle).Key(3).Disabled();
+            }
+            using (ui.Column().Gap(10).Key(2).Begin())
+            {
+                ui.Select(s.Country, s_countries, Msg.Inner).Key(1).Width(180).Label("Country");
+                ui.Progress(0.6f).Key(2).Width(180).Label("Upload");
+                if (s.Loops)
+                {
+                    ui.Progress().Key(3).Width(180).Label("Working");
+                    ui.Spinner().Key(4).Label("Loading");
+                }
+            }
+        }
+        using (ui.Tabs().Key(31).Width(360).Label("Folders").Begin())
+        {
+            ui.Tab("Inbox", true, Msg.Toggle).Key(1);
+            ui.Tab("Sent", false, Msg.Toggle).Key(2);
+            ui.Tab("Spam", false, Msg.Toggle).Key(3).Disabled();
+            ui.Tab("Archive", false, Msg.Toggle).Key(4);
+        }
+        using (ui.TabPanel().Key(32).Label("Inbox").Begin())
+            ui.Text("Inbox panel").Key(1);
+    }
+
+    private static readonly SelectOption[] s_countries = ["Austria", "Brazil", "Canada"];
+}
+
+internal sealed class GalleryState
+{
+    public readonly SliderState Volume = new(0, 100, 35);
+    public readonly TextEditor Field = new("Selected text");
+    public readonly TextEditor Empty = new();
+    public readonly SelectState Country = new(1);
+    public bool Loops = true; // the spinner and the indeterminate bar; off where frame counts or two windows' timing matter
+}
+
+public class ThemeTests
+{
+    private static (HeadlessHost Host, SceneApp App) Open(Theme theme, float scale, FontLibrary fonts, SystemTheme system = SystemTheme.Unknown, bool loops = true)
+    {
+        var state = new GalleryState { Loops = loops };
+        var app = new SceneApp(ui => Gallery.Render(ui, state)) { Theme = theme };
+        var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = Gallery.Width, Height = Gallery.Height, Scale = scale, Fonts = fonts, SystemTheme = system,
+        });
+        // Focus the text field (Tab past the boxes, switches and slider) and select a word: the focus ring and
+        // selection colours are the theme's too.
+        for (int i = 0; i < 6; i++) host.Key(Keys.Tab);
+        host.Key(Keys.Home);
+        for (int i = 0; i < 8; i++) host.Key(Keys.Right, KeyModifiers.Shift);
+        host.Settle();
+        return (host, app);
+    }
+
+    private static string Name(Theme theme, float scale) => $"gallery-{(theme.IsDark ? "dark" : "light")}@{scale:0}x";
+
+    [Test]
+    [Arguments(false, 1f)]
+    [Arguments(true, 1f)]
+    [Arguments(false, 2f)]
+    [Arguments(true, 2f)]
+    public async Task EachThemeMatchesItsGolden(bool dark, float scale)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        Theme theme = dark ? Theme.Dark : Theme.Light;
+        (HeadlessHost host, _) = Open(theme, scale, fonts);
+        using (host)
+        {
+            ImageDiff diff = Headless.CheckGolden(host, Name(theme, scale));
+            await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+        }
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task SwitchingRendersTheSameAsStartingInTheTheme(bool toDark)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        Theme from = toDark ? Theme.Light : Theme.Dark, to = toDark ? Theme.Dark : Theme.Light;
+        (HeadlessHost started, _) = Open(to, 1, fonts, loops: false);
+        (HeadlessHost switched, SceneApp app) = Open(from, 1, fonts, loops: false);
+        using (started)
+        using (switched)
+        {
+            int frames = switched.FramesRendered;
+            app.Theme = to;
+            switched.Pump();
+            await Assert.That(switched.FramesRendered - frames).IsEqualTo(1); // one frame, nothing animates
+            switched.Settle();
+            await Assert.That(switched.FramesRendered - frames).IsEqualTo(1);
+            var diff = ImageDiff.Compare(started.Capture(), switched.Capture(), tolerance: 0);
+            if (!diff.Within) Headless.SaveFailure("theme-switch", started.Capture(), switched.Capture());
+            await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+        }
+    }
+
+    [Test]
+    public async Task SystemThemeFollowsTheOs()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        (HeadlessHost light, _) = Open(Theme.Light, 1, fonts, loops: false);
+        (HeadlessHost dark, _) = Open(Theme.Dark, 1, fonts, loops: false);
+        (HeadlessHost follows, SceneApp app) = Open(Theme.System, 1, fonts, SystemTheme.Light, loops: false);
+        using (light)
+        using (dark)
+        using (follows)
+        {
+            await Assert.That(ImageDiff.Compare(light.Capture(), follows.Capture(), 0).Within).IsTrue();
+            follows.SetSystemTheme(SystemTheme.Dark);
+            follows.Settle();
+            await Assert.That(ImageDiff.Compare(dark.Capture(), follows.Capture(), 0).Within).IsTrue();
+            follows.SetSystemTheme(SystemTheme.Light);
+            follows.Settle();
+            await Assert.That(ImageDiff.Compare(light.Capture(), follows.Capture(), 0).Within).IsTrue();
+
+            // A fixed theme ignores the OS.
+            app.Theme = Theme.Dark;
+            follows.Settle();
+            int frames = follows.FramesRendered;
+            follows.SetSystemTheme(SystemTheme.Light);
+            follows.Settle();
+            await Assert.That(follows.FramesRendered).IsEqualTo(frames);
+        }
+    }
+
+    [Test]
+    public async Task WithAccentKeepsEverythingElse()
+    {
+        var accent = new ColorF(0.9f, 0.3f, 0.5f);
+        Theme t = Theme.Light.WithAccent(accent);
+        await Assert.That(t.Accent).IsEqualTo(accent);
+        await Assert.That(t.FocusRing).IsEqualTo(accent);
+        await Assert.That(t.Selection.A).IsEqualTo(Theme.Light.Selection.A);
+        await Assert.That(t.Background).IsEqualTo(Theme.Light.Background);
+        await Assert.That(t.KnobShadow).IsEqualTo(Theme.Light.KnobShadow);
+        await Assert.That(t.IsDark).IsFalse();
+    }
+
+    /// <summary>Under NativeAOT: switching theme back and forth allocates nothing once warm.</summary>
+    [Test]
+    public async Task SwitchingThemeAllocatesNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        (HeadlessHost host, SceneApp app) = Open(Theme.Light, 1, fonts, loops: false);
+        using (host)
+        {
+            void Round()
+            {
+                app.Theme = Theme.Dark;
+                host.Settle();
+                app.Theme = Theme.System;
+                host.SetSystemTheme(SystemTheme.Light);
+                host.Settle();
+                host.SetSystemTheme(SystemTheme.Dark);
+                host.Settle();
+                app.Theme = Theme.Light;
+                host.Settle();
+            }
+            for (int i = 0; i < 5; i++) Round();
+            int frames = host.FramesRendered;
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 20; i++) Round();
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            await Assert.That(host.FramesRendered - frames).IsEqualTo(80); // one frame per change
+            await Allocations.AssertNone(bytes);
+        }
+    }
+}

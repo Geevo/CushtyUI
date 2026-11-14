@@ -139,6 +139,14 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         fixed (byte* t = Utf8(title)) Sdl.SDL_SetWindowTitle(_window, t);
     }
 
+    /// <summary>The OS's light or dark preference (Unknown where it reports none).</summary>
+    public static GpuCs.UI.SystemTheme SystemTheme => Sdl.SDL_GetSystemTheme() switch
+    {
+        1 => GpuCs.UI.SystemTheme.Light,
+        2 => GpuCs.UI.SystemTheme.Dark,
+        _ => GpuCs.UI.SystemTheme.Unknown,
+    };
+
     /// <summary>Physical pixels per logical pixel (includes the user's display scaling setting).</summary>
     public float Scale
     {
@@ -407,7 +415,12 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
                     // Exposed at an unchanged size still needs a frame: during an interactive resize SDL's
                     // Wayland backend sends it once per new configure and only acks (and reports the new
                     // size) at the next frame callback, which our present triggers. No present, no resize.
-                    ev.Kind = e.Type == SdlEventType.WindowExposed ? PlatformEventKind.Exposed : PlatformEventKind.None;
+                    ev.Kind = e.Type switch
+                    {
+                        SdlEventType.WindowExposed => PlatformEventKind.Exposed,
+                        SdlEventType.WindowRestored => PlatformEventKind.Shown,
+                        _ => PlatformEventKind.None,
+                    };
                     ev.Width = w;
                     ev.Height = h;
                     ev.Scale = scale;
@@ -422,6 +435,10 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
             }
             case SdlEventType.WindowDisplayChanged:
                 ev.Kind = PlatformEventKind.DisplayChanged;
+                break;
+            case SdlEventType.SystemThemeChanged:
+                ev.Kind = PlatformEventKind.SystemThemeChanged;
+                ev.SystemTheme = SystemTheme;
                 break;
             case SdlEventType.WindowFocusGained:
                 ev.Kind = PlatformEventKind.Activated;

@@ -255,7 +255,7 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
                 {
                     ui.Text($"#{i + 1}").Key(1).Width(56).FontSize(12).TextColor(Muted).TextAlign(TextAlign.End);
                     ui.Text(Sender(i)).Key(2).Width(84).Bold().TextColor(selected ? accent : ColorF.White).Animate(SpringSpec.Smooth);
-                    ui.Text(subject[..Subject(i, subject)]).Key(3).Grow().Ellipsis().TextColor(selected ? ColorF.White : Ui<Msg>.DefaultTextColor);
+                    ui.Text(subject[..Subject(i, subject)]).Key(3).Grow().Ellipsis().TextColor(selected ? ColorF.White : ui.Theme.Text);
                 }
             }
         }
@@ -281,7 +281,7 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
         const int PerLabel = 31, Columns = 6;
         int labels = (glyphTarget + PerLabel - 1) / PerLabel;
         ui.Root.Padding(12).Gap(1);
-        ColorF color = _warm ? Warm : Ui<Msg>.DefaultTextColor;
+        ColorF color = _warm ? Warm : ui.Theme.Text;
         for (int r = 0; r * Columns < labels; r++)
         {
             using (ui.Row().Key(r).Height(15).Gap(8).Begin())

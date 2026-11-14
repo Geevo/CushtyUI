@@ -75,7 +75,16 @@ public static class DesktopHost
             while (got)
             {
                 DesktopWindow? w = ev.WindowId == 0 ? main : windows.Find(ev.WindowId);
-                if (w != null)
+                if (ev.Kind == PlatformEventKind.SystemThemeChanged)
+                {
+                    // Not a window's event: every window hears it.
+                    for (int i = 0; i < open.Count; i++)
+                    {
+                        open[i].HadEvents = true;
+                        Handle(open[i].App, open[i].Ui, in ev);
+                    }
+                }
+                else if (w != null)
                 {
                     w.HadEvents = true;
                     if (ev.Kind == PlatformEventKind.PresentationChanged) w.Render.AcknowledgePresentationChanged();
@@ -159,12 +168,20 @@ public static class DesktopHost
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 ApplySize(ui, ev.Width, ev.Height, ev.Scale);
+                ui.Send(CompositorCommand.WindowHidden(false, ui.Now)); // shown, restored or resized: visible
                 app.OnResize(ui);
                 if (GpuCs.Diagnostics.ResizeTrace.Enabled)
                     GpuCs.Diagnostics.ResizeTrace.Log("main", $"app resized to {ev.Width}x{ev.Height} in {System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds:F2} ms");
                 return;
             }
+            case PlatformEventKind.Hidden:
+                ui.Send(CompositorCommand.WindowHidden(true, ui.Now)); // a spinner stops drawing frames
+                return;
+            case PlatformEventKind.Shown:
+                ui.Send(CompositorCommand.WindowHidden(false, ui.Now));
+                return;
             case PlatformEventKind.Exposed:
+                ui.Send(CompositorCommand.WindowHidden(false, ui.Now));
                 // Re-sending the unchanged viewport marks the compositor dirty, so the render thread
                 // presents once; the renderer skips reconfiguring for an unchanged size.
                 ui.Send(CompositorCommand.Viewport(ev.Width, ev.Height, ev.Scale, ui.Now));
@@ -172,6 +189,10 @@ public static class DesktopHost
                 return;
             case PlatformEventKind.PresentationChanged:
                 app.OnEvent(ui, in ev); // not user input: no latency stamp
+                return;
+            case PlatformEventKind.SystemThemeChanged:
+                ui.SystemTheme = ev.SystemTheme;
+                app.OnEvent(ui, in ev);
                 return;
             default:
                 if (ui.Blocked && BlockedByModal(ev.Kind))

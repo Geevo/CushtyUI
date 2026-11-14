@@ -137,6 +137,7 @@ internal sealed class DesktopWindows : IWindowSystem, IDisposable
 
         DesktopHost.ApplySize(ui, pw, ph, window.Scale);
         ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
+        ui.SystemTheme = Sdl3Window.SystemTheme;
         handle.App.OnStart(ui);
         ui.Commit();
         if (show) window.Show();

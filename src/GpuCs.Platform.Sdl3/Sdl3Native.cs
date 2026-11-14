@@ -159,6 +159,7 @@ internal unsafe struct SdlDialogFileFilter
 internal static class SdlEventType
 {
     public const uint Quit = 0x100;
+    public const uint SystemThemeChanged = 0x108;
     public const uint WindowShown = 0x202;
     public const uint WindowHidden = 0x203;
     public const uint WindowExposed = 0x204;
@@ -249,6 +250,7 @@ internal static unsafe partial class Sdl
     [LibraryImport(Lib)] public static partial byte SDL_GetWindowPosition(nint window, int* x, int* y);
     [LibraryImport(Lib)] public static partial byte SDL_GetWindowSizeInPixels(nint window, int* w, int* h);
     [LibraryImport(Lib)] public static partial float SDL_GetWindowDisplayScale(nint window);
+    [LibraryImport(Lib)] public static partial int SDL_GetSystemTheme(); // 0 unknown, 1 light, 2 dark
     [LibraryImport(Lib)] public static partial float SDL_GetWindowPixelDensity(nint window);
     [LibraryImport(Lib)] public static partial byte SDL_SetWindowSize(nint window, int w, int h);
     [LibraryImport(Lib)] public static partial uint SDL_GetWindowID(nint window);

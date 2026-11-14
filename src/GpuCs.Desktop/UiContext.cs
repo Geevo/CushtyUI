@@ -37,6 +37,9 @@ public sealed class UiContext : ICompositorSink
     public float Height { get; internal set; }
     public float Scale { get; internal set; } = 1;
 
+    /// <summary>The OS's light or dark preference, kept current by the host (<c>UiApp.Theme = Theme.System</c> follows it).</summary>
+    public GpuCs.UI.SystemTheme SystemTheme { get; set; }
+
     /// <summary>Reduced-motion preference: when true, animated property changes snap instead.</summary>
     public bool ReducedMotion { get; set; }
 

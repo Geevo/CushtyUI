@@ -46,8 +46,16 @@ internal struct ElementDesc<TMsg> where TMsg : unmanaged
     public TMsg Dismiss;
     public string? Tooltip;
     public SliderState? Slider;     // a Slider: the app's value; Click holds its change message
+    public SelectState? Select;     // a Select's button, list or option (SelectPart says which); Click holds its message
+    public SelectPart SelectPart;
+    public int OptionIndex;
     public Role Role;               // explicit or set by a control builder; None = worked out by the tree
-    public bool Checked;            // a checkbox or switch that is on
+    public bool Checked;            // a checkbox or switch that is on, a radio or tab that is selected
+    public Roving Roving;           // a radio group or tab list: one Tab stop, arrows move within it
+    public bool TabIndicator;       // a tab list's underline, placed by layout under the selected tab
+    public Vector4 Loop;            // looping motion run by the compositor: LoopKind, period (s), slide from, slide span
+    public bool HasProgress;        // a progress bar or spinner: Progress is 0..1, or -1 when indeterminate
+    public float Progress;
     public string? Label;           // accessible name (Label(), or a text field's placeholder)
     public bool LabelIsFallback;    // Label is the placeholder: LabelledBy beats it
     public long LabelledBy;         // key of the element whose words name this one (0 = none)
@@ -175,8 +183,11 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         return e;
     }
 
-    /// <summary>Colour of text elements that don't set <c>TextColor</c>.</summary>
-    public static ColorF DefaultTextColor { get; set; } = new(0.93f, 0.93f, 0.95f);
+    /// <summary>
+    /// What the built-in controls draw with, and what the app's own elements can read their colours from. Set by the
+    /// host before each pass (<c>UiApp.Theme</c>, resolved against the OS for <see cref="UI.Theme.System"/>).
+    /// </summary>
+    public Theme Theme { get; set; } = Theme.Dark;
 
     /// <summary>Font size (logical px) of text elements that don't set <c>FontSize</c>.</summary>
     public static float DefaultFontSize { get; set; } = 14;
@@ -299,13 +310,6 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         return e;
     }
 
-    /// <summary>Opacity multiplier of <c>Disabled()</c> elements.</summary>
-    public static float DisabledOpacity { get; set; } = 0.45f;
-
-    /// <summary>Background, border and placeholder text colour of <see cref="TextField"/>s (override per field with Fill/Border).</summary>
-    public static ColorF FieldFill { get; set; } = new(0.11f, 0.11f, 0.14f);
-    public static ColorF FieldBorder { get; set; } = new(0.28f, 0.28f, 0.34f);
-
     /// <summary>
     /// An editable text field showing <paramref name="editor"/> (app state: the same instance every
     /// render). Clicking focuses it; while focused it takes typing, IME composition, caret and
@@ -336,34 +340,20 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         d.LabelIsFallback = true;
         d.Text.Wrap = editor.Multiline;
         d.Layout.Padding = Edges.Symmetric(8, 6);
-        d.Paint.Fill = FieldFill;
+        d.Paint.Fill = Theme.Field;
         d.Paint.BorderWidth = 1;
-        d.Paint.BorderColor = FieldBorder;
-        d.Paint.Radius = 6;
+        d.Paint.BorderColor = Theme.FieldBorder;
+        d.Paint.Radius = Theme.Radius;
         return e;
     }
 
     // Controls -----------------------------------------------------------------------------------
 
-    /// <summary>Accent colour of checked boxes, switches that are on and slider fills.</summary>
-    public static ColorF AccentColor { get; set; } = new(0.30f, 0.55f, 1f);
-    /// <summary>Unfilled part of slider tracks and switches that are off.</summary>
-    public static ColorF TrackColor { get; set; } = new(0.26f, 0.27f, 0.32f);
-    /// <summary>Knobs and check marks.</summary>
-    public static ColorF KnobColor { get; set; } = new(0.96f, 0.96f, 0.98f);
-    /// <summary>Background and border of popups.</summary>
-    public static ColorF PopupFill { get; set; } = new(0.13f, 0.135f, 0.165f);
-    public static ColorF PopupBorder { get; set; } = new(0.30f, 0.31f, 0.37f);
-    /// <summary>Background and text colour of tooltips.</summary>
-    public static ColorF TooltipFill { get; set; } = new(0.06f, 0.06f, 0.075f, 0.96f);
-    public static ColorF TooltipTextColor { get; set; } = new(0.90f, 0.90f, 0.93f);
-    /// <summary>Hover tint of checkbox and switch rows.</summary>
-    public static ColorF ControlHoverFill { get; set; } = new(1, 1, 1, 0.05f);
-
     /// <summary>Diameter of a slider's knob (logical px).</summary>
     public const float SliderKnob = 16;
 
-    private static readonly SpringSpec ControlSpring = new(0.18, 0);
+    // A knob lifts off a light track with a small shadow; the dark theme has none.
+    private Element<TMsg> Knob(Element<TMsg> knob) => Theme.KnobShadow.A > 0 ? knob.Shadow(0, 1, 2.5f, Theme.KnobShadow) : knob;
 
     /// <summary>
     /// A checkbox with an optional label. Clicking it, or Space/Enter while focused, delivers
@@ -372,33 +362,244 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     public Element<TMsg> Checkbox(bool isChecked, TMsg toggle, ReadOnlySpan<char> label = default)
     {
         Element<TMsg> row = Row().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(6)
-            .HoverFill(ControlHoverFill).OnClick(toggle).Role(UI.Role.Checkbox, isChecked);
+            .HoverFill(Theme.Hover).OnClick(toggle).Role(UI.Role.Checkbox, isChecked);
         using (row.Begin())
         {
             // Checked: an accent square with a heavy check mark (U+2714, drawn from a fallback font when the
             // UI font lacks it); unchecked: an empty field-coloured box.
-            using (Box().Size(18, 18).Radius(5).Animate(ControlSpring)
-                .Fill(isChecked ? AccentColor : FieldFill)
-                .Border(isChecked ? 0 : 1.5f, isChecked ? AccentColor : FieldBorder)
+            using (Box().Size(18, 18).Radius(5).Animate(Theme.Spring)
+                .Fill(isChecked ? Theme.Accent : Theme.Field)
+                .Border(isChecked ? 0 : 1.5f, isChecked ? Theme.Accent : Theme.FieldBorder)
                 .Justify(Justify.Center).AlignItems(Align.Center).Begin())
             {
                 // Always present (clear when unchecked), so toggling only animates and creates no visuals.
-                Text("\u2714").FontSize(14).TextColor(isChecked ? KnobColor : ColorF.Transparent).Role(UI.Role.Decoration);
+                Text("\u2714").FontSize(14).TextColor(isChecked ? Theme.OnAccent : ColorF.Transparent).Role(UI.Role.Decoration);
             }
             if (!label.IsEmpty) Text(label);
         }
         return row;
     }
 
+    /// <summary>
+    /// A column of <see cref="Radio"/> options, one of which is selected. It is one Tab stop: Tab lands on the
+    /// selected option (or the first), and the arrow keys move to the next enabled option and select it. Name it
+    /// with <c>Label</c>. Use <c>using (ui.RadioGroup().Label("Size").Begin()) { ui.Radio(...); ... }</c>.
+    /// </summary>
+    public Element<TMsg> RadioGroup()
+    {
+        Element<TMsg> group = Column().Gap(2);
+        ref ElementDesc<TMsg> d = ref Items[group.Index];
+        d.Role = UI.Role.RadioGroup;
+        d.Roving = Roving.Radio;
+        return group;
+    }
+
+    /// <summary>
+    /// One option of a <see cref="RadioGroup"/>: a circle with an animated dot when <paramref name="selected"/>,
+    /// and a label. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
+    /// </summary>
+    public Element<TMsg> Radio(ReadOnlySpan<char> label, bool selected, TMsg select)
+    {
+        Element<TMsg> row = Row().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(Theme.Radius)
+            .HoverFill(Theme.Hover).OnClick(select).Role(UI.Role.RadioButton, selected);
+        using (row.Begin())
+        {
+            using (Box().Size(18, 18).Radius(9).Animate(Theme.Spring)
+                .Fill(selected ? Theme.Accent : Theme.Field)
+                .Border(selected ? 0 : 1.5f, selected ? Theme.Accent : Theme.FieldBorder)
+                .Justify(Justify.Center).AlignItems(Align.Center).Begin())
+            {
+                // Always present, so selecting only animates: the dot grows from the centre.
+                Box().Size(8, 8).Radius(4).Fill(Theme.OnAccent).Scale(selected ? 1 : 0).Animate(Theme.Spring).Role(UI.Role.Decoration);
+            }
+            if (!label.IsEmpty) Text(label);
+        }
+        return row;
+    }
+
+    /// <summary>
+    /// A row of <see cref="Tab"/>s with an underline that slides to the selected one. It is one Tab stop: Tab
+    /// lands on the selected tab; Left and Right move and select, Home and End jump to the ends, and Ctrl+Tab and
+    /// Ctrl+Shift+Tab cycle from anywhere in the window. When the tabs don't fit, the row scrolls sideways (wheel
+    /// or drag of the trackpad) and keeps the selected tab in view. Put the selected tab's content in a
+    /// <see cref="TabPanel"/> below it. Use <c>using (ui.Tabs().Label("Sections").Begin()) { ui.Tab(...); ... }</c>.
+    /// </summary>
+    public Element<TMsg> Tabs()
+    {
+        Element<TMsg> list = Row().Gap(2).Scroll(ScrollMode.Horizontal);
+        ref ElementDesc<TMsg> d = ref Items[list.Index];
+        d.Role = UI.Role.TabList;
+        d.Roving = Roving.Tabs;
+        return list;
+    }
+
+    /// <summary>
+    /// One tab of <see cref="Tabs"/>: its label, in the text colour when <paramref name="selected"/> and muted
+    /// otherwise. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
+    /// </summary>
+    public Element<TMsg> Tab(ReadOnlySpan<char> label, bool selected, TMsg select)
+    {
+        // The list's underline is its first child, added with its first tab (Tabs() can't add children: it isn't open yet).
+        ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
+        if (parent.Roving == Roving.Tabs && parent.ChildCount == 0)
+        {
+            Element<TMsg> line = Box().Absolute(0, 0).Size(0, 2).Radius(1).Fill(Theme.Accent).Animate(Theme.Spring).Role(UI.Role.Decoration);
+            Items[line.Index].TabIndicator = true;
+        }
+        Element<TMsg> tab = Box().Padding(12, 8).Radius(Theme.Radius).HoverFill(Theme.Hover).OnClick(select)
+            .Role(UI.Role.Tab, selected);
+        using (tab.Begin())
+            Text(label).TextColor(selected ? Theme.Text : Theme.MutedText).Animate(Theme.Spring);
+        return tab;
+    }
+
+    /// <summary>The content of the selected <see cref="Tab"/>: a column, read out by screen readers as a tab panel.</summary>
+    public Element<TMsg> TabPanel() => Column().Role(UI.Role.TabPanel);
+
+    /// <summary>
+    /// A progress bar, filled to <paramref name="fraction"/> (0 to 1) in the accent colour. Each new value springs
+    /// in. It fills the width it is given; set one with <c>Width</c> in a row.
+    /// </summary>
+    public Element<TMsg> Progress(float fraction)
+    {
+        float f = float.IsNaN(fraction) ? 0 : Math.Clamp(fraction, 0, 1);
+        Element<TMsg> track = ProgressTrack(f);
+        using (track.Begin())
+        {
+            // Grow weights rather than a scale, so the rounded ends stay round at every value.
+            Box().Key(1).Grow(f).Radius(3).Fill(Theme.Accent).Animate(Theme.Spring).Role(UI.Role.Decoration);
+            Box().Key(2).Grow(1 - f).Role(UI.Role.Decoration);
+        }
+        return track;
+    }
+
+    /// <summary>
+    /// A progress bar for work of unknown length: a segment sliding across the track, run by the compositor. It
+    /// draws frames only while it is on screen: not once removed, scrolled out, at opacity 0, or in a hidden or
+    /// minimised window.
+    /// </summary>
+    public Element<TMsg> Progress()
+    {
+        Element<TMsg> track = ProgressTrack(-1);
+        using (track.Begin())
+        {
+            Element<TMsg> slider = Row().Key(3).Absolute(0, 0).FillWidth().FillHeight().Role(UI.Role.Decoration);
+            // From fully off the left (-0.4 of the width) to fully off the right (+1.0).
+            Items[slider.Index].Loop = new Vector4((float)GpuCs.Compositing.LoopKind.Slide, 1.6f, -0.4f, 1.4f);
+            using (slider.Begin())
+            {
+                Box().Grow(0.4f).Radius(3).Fill(Theme.Accent);
+                Box().Grow(0.6f);
+            }
+        }
+        return track;
+    }
+
+    private Element<TMsg> ProgressTrack(float value)
+    {
+        Element<TMsg> track = Row().Height(6).MinWidth(40).Radius(3).Fill(Theme.Track).Clip();
+        ref ElementDesc<TMsg> d = ref Items[track.Index];
+        d.Role = UI.Role.ProgressBar;
+        d.HasProgress = true;
+        d.Progress = value;
+        return track;
+    }
+
+    private static readonly GpuCs.Imaging.VectorPath s_arc =
+        GpuCs.Imaging.VectorPath.Parse("M12 3a9 9 0 1 1-9 9").WithStroke(2.5f, GpuCs.Imaging.LineCap.Round, GpuCs.Imaging.LineJoin.Round);
+
+    /// <summary>
+    /// A turning arc in the accent colour (20 x 20; <c>Size</c> changes it), for waits of unknown length. Like
+    /// <see cref="Progress()"/>, it draws frames only while it is on screen.
+    /// </summary>
+    public Element<TMsg> Spinner()
+    {
+        Element<TMsg> spinner = Icon(s_arc).Size(20, 20).TextColor(Theme.Accent);
+        ref ElementDesc<TMsg> d = ref Items[spinner.Index];
+        d.Loop = new Vector4((float)GpuCs.Compositing.LoopKind.Spin, 0.9f, 0, 0);
+        d.Role = UI.Role.ProgressBar;
+        d.HasProgress = true;
+        d.Progress = -1;
+        return spinner;
+    }
+
+    private static readonly GpuCs.Imaging.VectorPath s_chevron =
+        GpuCs.Imaging.VectorPath.Parse("M7 10l5 5 5-5").WithStroke(2, GpuCs.Imaging.LineCap.Round, GpuCs.Imaging.LineJoin.Round);
+
+    /// <summary>
+    /// A dropdown: a button showing the selected option and a chevron, opening a list below it (above when there
+    /// is no room) at least as wide. Space, Enter or Alt+Down open it; Up, Down, Home, End and typing the start of
+    /// a label move; Enter or a click picks; Escape or a click outside closes. Up and Down on the closed button
+    /// change the value. Picking another option sets <see cref="SelectState.Selected"/> and delivers
+    /// <paramref name="changed"/>. <paramref name="options"/> is the app's array (kept, not copied).
+    /// </summary>
+    public Element<TMsg> Select(SelectState state, SelectOption[] options, TMsg changed)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(options);
+        state.Options = options;
+        int selected = state.Selected;
+        Element<TMsg> button = Row().MinHeight(30).Padding(10, 4).Gap(8).AlignItems(Align.Center).Radius(Theme.Radius)
+            .Fill(Theme.Field).Border(1, Theme.FieldBorder).OnClick(changed);
+        ref ElementDesc<TMsg> d = ref Items[button.Index];
+        d.Select = state;
+        d.SelectPart = SelectPart.Button;
+        d.Role = UI.Role.ComboBox;
+        using (button.Begin())
+        {
+            Text((uint)selected < (uint)options.Length ? options[selected].Label : "").Key(1).Grow().Ellipsis();
+            Icon(s_chevron).Key(2).Size(16, 16).TextColor(Theme.MutedText).Role(UI.Role.Decoration);
+            if (state.IsOpen)
+            {
+                Element<TMsg> popup = Popup().Key(3).Padding(0);
+                ref ElementDesc<TMsg> p = ref Items[popup.Index];
+                p.Select = state;
+                p.SelectPart = SelectPart.List;
+                p.HasDismiss = true;
+                p.Role = UI.Role.ListBox;
+                using (popup.Begin())
+                using (Column().Key(1).Padding(4).Gap(1).MaxHeight(280).Scroll().Scrollbars().Begin())
+                    for (int i = 0; i < options.Length; i++) SelectRow(state, options[i], i, i == selected, changed);
+            }
+        }
+        return button;
+    }
+
+    private void SelectRow(SelectState state, in SelectOption option, int index, bool selected, TMsg changed)
+    {
+        Element<TMsg> row = Row().Key(index + 1).Padding(8, 5).Gap(8).AlignItems(Align.Center).Radius(MathF.Max(0, Theme.Radius - 2))
+            .Fill(selected ? Theme.Pressed : ColorF.Transparent).HoverFill(selected ? Theme.Pressed : Theme.Hover)
+            .OnClick(changed).Role(UI.Role.Option, selected);
+        ref ElementDesc<TMsg> d = ref Items[row.Index];
+        d.Select = state;
+        d.SelectPart = SelectPart.Option;
+        d.OptionIndex = index;
+        if (option.Disabled) row.Disabled();
+        using (row.Begin())
+        {
+            if (option.Icon is { } icon) Icon(icon).Key(1).Size(16, 16).Role(UI.Role.Decoration);
+            if (option.Secondary is { } secondary)
+            {
+                using (Column().Key(2).Begin())
+                {
+                    Text(option.Label);
+                    Text(secondary).FontSize(DefaultFontSize - 2).TextColor(Theme.MutedText);
+                }
+            }
+            else Text(option.Label).Key(3);
+        }
+        if (option.Secondary != null) row.Label(option.Label); // a screen reader says the label alone
+    }
+
     /// <summary>An on/off switch with an optional label; the knob slides when <paramref name="on"/> changes.</summary>
     public Element<TMsg> Switch(bool on, TMsg toggle, ReadOnlySpan<char> label = default)
     {
         Element<TMsg> row = Row().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(6)
-            .HoverFill(ControlHoverFill).OnClick(toggle).Role(UI.Role.Switch, on);
+            .HoverFill(Theme.Hover).OnClick(toggle).Role(UI.Role.Switch, on);
         using (row.Begin())
         {
-            using (Box().Size(36, 20).Radius(10).Fill(on ? AccentColor : TrackColor).Animate(ControlSpring).Begin())
-                Box().Absolute(on ? 18 : 2, 2).Size(16, 16).Radius(8).Fill(KnobColor).Animate(ControlSpring);
+            using (Box().Size(36, 20).Radius(10).Fill(on ? Theme.Accent : Theme.Track).Animate(Theme.Spring).Begin())
+                Knob(Box().Absolute(on ? 18 : 2, 2).Size(16, 16).Radius(8).Fill(Theme.Knob).Animate(Theme.Spring));
             if (!label.IsEmpty) Text(label);
         }
         return row;
@@ -420,9 +621,9 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         d.Role = UI.Role.Slider;
         using (row.Begin())
         {
-            Box().Grow(f).Height(4).Radius(2).Fill(AccentColor);
-            Box().Size(SliderKnob, SliderKnob).Radius(SliderKnob / 2).Fill(KnobColor);
-            Box().Grow(1 - f).Height(4).Radius(2).Fill(TrackColor);
+            Box().Grow(f).Height(4).Radius(2).Fill(Theme.Accent);
+            Knob(Box().Size(SliderKnob, SliderKnob).Radius(SliderKnob / 2).Fill(Theme.Knob));
+            Box().Grow(1 - f).Height(4).Radius(2).Fill(Theme.Track);
         }
         return row;
     }
@@ -455,9 +656,9 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         d.Layout.Absolute = true;
         d.Layout.Clip = true;
         d.Layout.Padding = Edges.All(4);
-        d.Paint.Fill = PopupFill;
+        d.Paint.Fill = Theme.RaisedSurface;
         d.Paint.BorderWidth = 1;
-        d.Paint.BorderColor = PopupBorder;
+        d.Paint.BorderColor = Theme.Border;
         d.Paint.Radius = 8;
         return e;
     }
@@ -469,13 +670,13 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
     public void TooltipBubble(string text, int anchorVisualId)
     {
         Element<TMsg> e = Popup(PopupPlacement.Below).Key(TooltipKey).MaxWidth(320).Padding(8, 5).Radius(6)
-            .Fill(TooltipFill).Border(0, default);
+            .Fill(Theme.Tooltip).Border(0, default);
         ref ElementDesc<TMsg> d = ref Items[e.Index];
         d.AnchorVisual = anchorVisualId;
         d.MatchAnchorWidth = false;
         d.Role = UI.Role.Tooltip;
         using (e.Begin())
-            Text(text).FontSize(DefaultFontSize - 1).TextColor(TooltipTextColor).Wrap();
+            Text(text).FontSize(DefaultFontSize - 1).TextColor(Theme.TooltipText).Wrap();
     }
 
     public const string TooltipKey = "gpu-cs.tooltip";
@@ -589,7 +790,7 @@ public sealed class Ui<TMsg> where TMsg : unmanaged
         d.TextStart = start;
         d.TextLength = CharCount - start;
         d.Text.Size = DefaultFontSize;
-        d.Paint.TextColor = DefaultTextColor;
+        d.Paint.TextColor = Theme.Text;
         return e;
     }
 
@@ -968,7 +1169,7 @@ public readonly struct Element<TMsg> where TMsg : unmanaged
 
     /// <summary>
     /// Turns the element and everything in it off: clicks, hover, presses, drags, typing and assistive
-    /// actions are ignored, Tab skips it, it loses focus, and it is dimmed by <see cref="Ui{TMsg}.DisabledOpacity"/>.
+    /// actions are ignored, Tab skips it, it loses focus, and it is dimmed by the theme's <see cref="UI.Theme.DisabledOpacity"/>.
     /// Tooltips still show. Reported as disabled in the semantic tree.
     /// </summary>
     public Element<TMsg> Disabled(bool disabled = true) { D.Disabled = disabled; return this; }

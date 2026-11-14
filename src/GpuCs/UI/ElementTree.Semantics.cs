@@ -24,16 +24,28 @@ public sealed partial class ElementTree<TMsg>
     /// <inheritdoc/>
     public long SemanticVersion => ((long)_semanticChanges << 32) | (uint)(FocusedEditor?.Version ?? 0);
 
-    /// <summary>The click message of a live clickable element (what Enter on it would deliver).</summary>
-    public bool TryGetClick(int visualId, out TMsg message)
+    /// <summary>
+    /// A screen reader's "click" on a live, enabled clickable element: returns false if it can't be clicked;
+    /// otherwise <paramref name="deliver"/> and the message to deliver (what Enter on it would). A select's button
+    /// opens or closes its list instead (moving focus into it, as the keyboard does), and an option is picked.
+    /// </summary>
+    public bool TryActivate(int visualId, out bool deliver, out TMsg message)
     {
         int n = NodeOf(visualId);
         if (n >= 0 && _nodes[n].Alive && _nodes[n].HasClick && !_nodes[n].Disabled)
         {
+            if (_selects[n] is { } select)
+            {
+                deliver = SelectClick(n, out message);
+                if (select.IsOpen) select.OpenedByKey = true;
+                return true;
+            }
             message = _clicks[n];
+            deliver = true;
             return true;
         }
         message = default;
+        deliver = false;
         return false;
     }
 
@@ -60,7 +72,8 @@ public sealed partial class ElementTree<TMsg>
     public string DumpSemantics() => Semantics.Dump(GetSemantics());
 
     private static bool IsLeaf(Role role) => role is Role.Text or Role.Button or Role.MenuItem or Role.Checkbox
-        or Role.Switch or Role.Slider or Role.TextField or Role.Tooltip or Role.Image or Role.Link;
+        or Role.Switch or Role.Slider or Role.TextField or Role.Tooltip or Role.Image or Role.Link
+        or Role.RadioButton or Role.Tab or Role.Option or Role.ComboBox or Role.ProgressBar;
 
     private Role EffectiveRole(int n, bool inMenu)
     {
@@ -127,7 +140,7 @@ public sealed partial class ElementTree<TMsg>
         var state = SemanticState.None;
         if (_focused == n) state |= SemanticState.Focused;
         if (IsFocusable(n)) state |= SemanticState.Focusable;
-        if (node.Checked) state |= SemanticState.Checked;
+        if (node.Checked) state |= node.Role is Role.Tab or Role.Option ? SemanticState.Selected : SemanticState.Checked;
         if (_hovered == n) state |= SemanticState.Hovered;
         if (_pressed == n) state |= SemanticState.Pressed;
         if (node.ShowsPlaceholder) state |= SemanticState.Placeholder;
@@ -157,6 +170,17 @@ public sealed partial class ElementTree<TMsg>
             value = editor.Text.ToString();
             caret = editor.Caret;
             anchor = editor.Anchor;
+        }
+        else if (node.HasProgress)
+        {
+            max = 1;
+            if (node.Progress < 0) state |= SemanticState.Busy;
+            else value = MathF.Round(node.Progress, 3).ToString("0.###", CultureInfo.InvariantCulture);
+        }
+        else if (_selects[n] is { } select && node.SelectPart == SelectPart.Button)
+        {
+            value = (uint)select.Selected < (uint)select.Options.Length ? select.Options[select.Selected].Label : "";
+            if (select.IsOpen) state |= SemanticState.Expanded;
         }
         else if (node.SelB > node.SelA && _texts[n] is { } selected)
         {

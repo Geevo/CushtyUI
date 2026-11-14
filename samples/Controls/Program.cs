@@ -38,30 +38,30 @@ for (int i = 0; i < args.Length; i++)
 }
 if (bench > 0 && mode == BenchMode.None) mode = BenchMode.Slide;
 
-return DesktopHost.Run(new ControlsApp(bench, mode), new DesktopOptions { Title = "gpu-cs · Controls", Width = 900, Height = 640, Pacing = pacing });
+return DesktopHost.Run(new ControlsApp(bench, mode), new DesktopOptions { Title = "gpu-cs · Controls", Width = 1200, Height = 640, Pacing = pacing });
 
 public enum BenchMode : byte { None, Slide, Menu, Tooltip }
 
-public enum Act : byte { None, Wrap, Numbers, Dark, Motion, Volume, Zoom, OpenFont, PickFont, CloseFont, Save, Reset, OpenRow, CloseRow, Rename, Duplicate, Delete }
+public enum Act : byte { None, Wrap, Numbers, Theme, Language, Tab, Motion, Volume, Zoom, OpenFont, PickFont, CloseFont, Save, Reset, OpenRow, CloseRow, Rename, Duplicate, Delete }
 
 public readonly record struct Msg(Act Action, int Id = 0);
 
 public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiApp<Msg>
 {
-    private static readonly ColorF DarkCard = ColorF.FromRgb(0x1C1D24);
-    private static readonly ColorF LightCard = ColorF.FromRgb(0x2B2E3A);
-    private static readonly ColorF RowHover = ColorF.FromRgb(0x2A2C36);
-    private static readonly ColorF Button = ColorF.FromRgb(0x2A2C36);
-    private static readonly ColorF ButtonHover = ColorF.FromRgb(0x353845);
-    private static readonly ColorF Muted = ColorF.FromRgb(0x8A8D9A);
-    private static readonly ColorF Danger = ColorF.FromRgb(0xFF5C7A);
+    private static readonly Theme[] Themes = [Theme.System, Theme.Light, Theme.Dark];
+    private static readonly string[] ThemeNames = ["Follow the system", "Light", "Dark"];
+    private static readonly SelectOption[] Languages = ["English", "Deutsch", "Español", "Français", "Italiano", "Nederlands",
+        "Polski", "Português", "Svenska", "Türkçe"];
+    private static readonly string[] TabNames = ["General", "Downloads", "Advanced"];
 
     private static readonly string[] Fonts = ["Noto Sans", "Inter", "Source Sans 3", "IBM Plex Sans", "Fira Sans"];
     private static readonly string[] Names = ["build.log", "release-notes.md", "layout.cs", "glyph-atlas.png", "spring.cs", "scroll.cs",
         "focus.cs", "render-thread.cs", "commit.cs", "frame-budget.md", "shader.wgsl", "cache.cs"];
 
     // App state.
-    private bool _wrap = true, _numbers, _dark = true, _motion;
+    private bool _wrap = true, _numbers, _motion;
+    private int _theme, _tab;
+    private readonly SelectState _language = new(0);
     private readonly SliderState _volume = new(0, 100, 40, step: 1);
     private readonly SliderState _zoom = new(50, 200, 100, step: 10);
     private int _font;
@@ -92,7 +92,8 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
 
     protected override void Started(UiContext ui)
     {
-        _ = Danger; // run the palette's static constructor now (NativeAOT runs it lazily, allocating once)
+        _ = Themes; // run the static constructor now (NativeAOT runs it lazily, allocating once)
+        Theme = Themes[_theme];
         for (int i = 0; i < 40; i++) _rows.Add(_nextRow++);
         if (benchSeconds > 0)
         {
@@ -110,15 +111,15 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
 
     protected override void Render(Ui<Msg> ui)
     {
-        ColorF card = _dark ? DarkCard : LightCard;
-        ui.Root.Direction(Axis.Row).Padding(20).Gap(20);
+        Theme t = ui.Theme;
+        ColorF card = t.Surface, muted = t.MutedText;
+        ui.Root.Direction(Axis.Row).Padding(20).Gap(20).Fill(t.Background);
 
         using (ui.Column().Key(1).Width(360).Padding(16).Gap(8).Fill(card).Radius(10).Begin())
         {
             ui.Text("Settings").Bold().FontSize(18);
             ui.Checkbox(_wrap, new Msg(Act.Wrap), "Wrap long lines").Key(10);
             ui.Checkbox(_numbers, new Msg(Act.Numbers), "Show line numbers").Key(11);
-            ui.Switch(_dark, new Msg(Act.Dark), "Dark panels").Key(12);
             ui.Switch(_motion, new Msg(Act.Motion), "Reduce motion").Key(13);
 
             using (ui.Row().Key(14).Gap(10).AlignItems(Align.Center).Padding(4, 6).Begin())
@@ -138,29 +139,29 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
             {
                 ui.Text("Font").Width(64);
                 using (ui.Row().Key(2).Grow().Height(30).Padding(10, 0).AlignItems(Align.Center).Radius(6)
-                    .Fill(Ui<Msg>.FieldFill).Border(1, Ui<Msg>.FieldBorder).HoverFill(Button)
+                    .Fill(t.Field).Border(1, t.FieldBorder).HoverFill(t.Hover)
                     .OnClick(new Msg(_fontOpen ? Act.CloseFont : Act.OpenFont)).Tooltip("Font used by the editor").Begin())
                 {
                     ui.Text(Fonts[_font]).Grow().Ellipsis();
-                    ui.Text("v").TextColor(Muted);
+                    ui.Text("v").TextColor(muted);
                     if (_fontOpen)
                         using (ui.Popup().Key(3).OnDismiss(new Msg(Act.CloseFont)).Begin())
                             for (int i = 0; i < Fonts.Length; i++)
-                                ui.Text(Fonts[i]).Key(i).Padding(8, 6).Radius(5).HoverFill(RowHover)
-                                    .TextColor(i == _font ? Ui<Msg>.AccentColor : Ui<Msg>.DefaultTextColor)
+                                ui.Text(Fonts[i]).Key(i).Padding(8, 6).Radius(5).HoverFill(t.Hover)
+                                    .TextColor(i == _font ? t.Accent : t.Text)
                                     .OnClick(new Msg(Act.PickFont, i));
                 }
             }
 
             using (ui.Row().Key(17).Gap(8).Padding(4, 10).Begin())
             {
-                ui.Text("Save").Padding(14, 7).Radius(6).Fill(Ui<Msg>.AccentColor).OnClick(new Msg(Act.Save)).Tooltip("Write the settings to disk");
-                ui.Text("Reset").Padding(14, 7).Radius(6).Fill(Button).HoverFill(ButtonHover).OnClick(new Msg(Act.Reset))
+                ui.Text("Save").Padding(14, 7).Radius(6).Fill(t.Accent).TextColor(t.OnAccent).OnClick(new Msg(Act.Save)).Tooltip("Write the settings to disk");
+                ui.Text("Reset").Padding(14, 7).Radius(6).Fill(t.RaisedSurface).Border(1, t.Border).HoverFill(t.Hover).OnClick(new Msg(Act.Reset))
                     .Tooltip("Put every setting back to its default. Rows in the list are kept.");
             }
-            ui.Text(_saves == 0 ? "Not saved yet" : "Saved").Key(18).TextColor(Muted);
+            ui.Text(_saves == 0 ? "Not saved yet" : "Saved").Key(18).TextColor(muted);
             ui.Spacer();
-            ui.Text("What is this?").Key(19).TextColor(Muted).Padding(4)
+            ui.Text("What is this?").Key(19).TextColor(muted).Padding(4)
                 .Tooltip("Each row in the list has a menu. Menus and tooltips are popups: they paint above everything and are not clipped by the list.");
         }
 
@@ -169,20 +170,59 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
             for (int i = 0; i < _rows.Count; i++)
             {
                 int id = _rows[i];
-                using (ui.Row().Key(id).Height(36).Padding(10, 0).Gap(8).AlignItems(Align.Center).Radius(6).HoverFill(RowHover).Begin())
+                using (ui.Row().Key(id).Height(36).Padding(10, 0).Gap(8).AlignItems(Align.Center).Radius(6).HoverFill(t.Hover).Begin())
                 {
                     ui.Text($"{Names[id % Names.Length]} ({id})").Grow().Ellipsis();
-                    using (ui.Box().Key(-1).Size(28, 24).Center().Radius(5).HoverFill(ButtonHover)
+                    using (ui.Box().Key(-1).Size(28, 24).Center().Radius(5).HoverFill(t.Hover)
                         .OnClick(new Msg(_menuRow == id ? Act.CloseRow : Act.OpenRow, id)).Tooltip("Actions").Begin())
                     {
-                        ui.Text("...").TextColor(Muted);
+                        ui.Text("...").TextColor(muted);
                         if (_menuRow == id)
                             using (ui.Popup(PopupPlacement.Left).Key(-2).Width(140).OnDismiss(new Msg(Act.CloseRow)).Begin())
                             {
-                                ui.Text("Rename").Key(1).Padding(8, 6).Radius(5).HoverFill(RowHover).OnClick(new Msg(Act.Rename, id));
-                                ui.Text("Duplicate").Key(2).Padding(8, 6).Radius(5).HoverFill(RowHover).OnClick(new Msg(Act.Duplicate, id));
-                                ui.Text("Delete").Key(3).Padding(8, 6).Radius(5).HoverFill(RowHover).TextColor(Danger).OnClick(new Msg(Act.Delete, id));
+                                ui.Text("Rename").Key(1).Padding(8, 6).Radius(5).HoverFill(t.Hover).OnClick(new Msg(Act.Rename, id));
+                                ui.Text("Duplicate").Key(2).Padding(8, 6).Radius(5).HoverFill(t.Hover).OnClick(new Msg(Act.Duplicate, id));
+                                ui.Text("Delete").Key(3).Padding(8, 6).Radius(5).HoverFill(t.Hover).TextColor(t.Error).OnClick(new Msg(Act.Delete, id));
                             }
+                    }
+                }
+            }
+        }
+
+        using (ui.Column().Key(3).Width(340).Padding(16).Gap(12).Fill(card).Radius(10).Begin())
+        {
+            ui.Text("Appearance").Bold().FontSize(18);
+            using (ui.RadioGroup().Key(1).Label("Theme").Gap(2).Begin())
+                for (int i = 0; i < Themes.Length; i++)
+                    ui.Radio(ThemeNames[i], i == _theme, new Msg(Act.Theme, i)).Key(i);
+            using (ui.Row().Key(2).Gap(10).AlignItems(Align.Center).Begin())
+            {
+                ui.Text("Language").Key("label").Width(80);
+                ui.Select(_language, Languages, new Msg(Act.Language)).Key(1).Grow().LabelledBy("label");
+            }
+            using (ui.Tabs().Key(3).Label("Sections").Begin())
+                for (int i = 0; i < TabNames.Length; i++)
+                    ui.Tab(TabNames[i], i == _tab, new Msg(Act.Tab, i)).Key(i).Disabled(i == 2);
+            using (ui.TabPanel().Key(4).Gap(10).Padding(0, 4).Label(TabNames[_tab]).Begin())
+            {
+                if (_tab == 0)
+                {
+                    ui.Text($"Language: {Languages[_language.Selected].Label}").Key(1);
+                    ui.Text("Arrow keys move between radios and between tabs; Ctrl+Tab changes tab from anywhere.")
+                        .Key(2).TextColor(muted).FontSize(12).Wrap();
+                }
+                else
+                {
+                    ui.Text("glyph-atlas.png").Key(1).FontSize(12).TextColor(muted);
+                    ui.Progress(0.72f).Key(2).Label("glyph-atlas.png");
+                    ui.Text("release-notes.md").Key(3).FontSize(12).TextColor(muted);
+                    ui.Progress(0.3f).Key(4).Label("release-notes.md");
+                    ui.Text("Waiting for the server").Key(5).FontSize(12).TextColor(muted);
+                    ui.Progress().Key(6).Label("Waiting for the server");
+                    using (ui.Row().Key(7).Gap(8).AlignItems(Align.Center).Begin())
+                    {
+                        ui.Spinner().Key(1).Label("Checking for updates");
+                        ui.Text("Checking for updates").Key(2).TextColor(muted);
                     }
                 }
             }
@@ -195,7 +235,9 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
         {
             case Act.Wrap: _wrap = !_wrap; break;
             case Act.Numbers: _numbers = !_numbers; break;
-            case Act.Dark: _dark = !_dark; break;
+            case Act.Theme: _theme = m.Id; Theme = Themes[_theme]; break;
+            case Act.Language: break; // the select already set _language.Selected
+            case Act.Tab: _tab = m.Id; break;
             case Act.Motion: _motion = !_motion; ui.ReducedMotion = _motion; break;
             case Act.Volume: if (benchMode == BenchMode.Slide) _received++; break; // the slider already set _volume.Value
             case Act.Zoom: break;
@@ -204,7 +246,7 @@ public sealed class ControlsApp(double benchSeconds, BenchMode benchMode) : UiAp
             case Act.CloseFont: _fontOpen = false; if (benchMode == BenchMode.Menu) _received++; break;
             case Act.Save: _saves++; break;
             case Act.Reset:
-                _wrap = true; _numbers = false; _dark = true; _motion = false; ui.ReducedMotion = false;
+                _wrap = true; _numbers = false; _motion = false; _theme = 0; Theme = Themes[0]; _language.Selected = 0; ui.ReducedMotion = false;
                 _volume.Value = 40; _zoom.Value = 100; _font = 0;
                 break;
             case Act.OpenRow: _menuRow = m.Id; _fontOpen = false; break;

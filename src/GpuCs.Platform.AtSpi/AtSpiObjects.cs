@@ -269,9 +269,10 @@ public sealed unsafe partial class AtSpiBridge
         SemanticNode n = v.Nodes[i];
         switch (n.Role)
         {
-            case Role.Slider: has |= Ifaces.Value; break;
+            case Role.Slider or Role.ProgressBar: has |= Ifaces.Value; break;
             case Role.TextField: has |= Ifaces.Text | Ifaces.EditableText; break;
             case Role.Text: has |= Ifaces.Text; if (LinkCount(v, i) > 0) has |= Ifaces.Hypertext; break;
+            case Role.ComboBox: has |= Ifaces.Text; break; // its value, read as the displayed text
         }
         if (ActionName(v, i) != null) has |= Ifaces.Action;
         return has;
@@ -327,13 +328,23 @@ public sealed unsafe partial class AtSpiBridge
             Role.Image => (27, "image"),
             Role.Link => (88, "link"),
             Role.Group => (39, "panel"),
+            Role.RadioButton => (44, "radio button"),
+            Role.RadioGroup => (99, "grouping"),
+            Role.ComboBox => (11, "combo box"),
+            Role.ListBox => (98, "list box"),
+            Role.Option => (32, "list item"),
+            Role.TabList => (38, "page tab list"),
+            Role.Tab => (37, "page tab"),
+            Role.TabPanel => (39, "panel"),
+            Role.ProgressBar => (42, "progress bar"),
             _ => (67, "unknown"),
         };
     }
 
     // AT-SPI state numbers.
-    private const int Active = 1, Busy = 3, Checkable = 41, Checked = 4, Editable = 7, Enabled = 8, Focusable = 11, Focused = 12,
-        Horizontal = 14, Pressed = 20, Sensitive = 24, Showing = 25, SingleLine = 26, Visible = 30, SelectableText = 38;
+    private const int Active = 1, Busy = 3, Checkable = 41, Checked = 4, Collapsed = 5, Editable = 7, Enabled = 8, Expandable = 9,
+        Expanded = 10, Focusable = 11, Focused = 12, Horizontal = 14, Pressed = 20, Selectable = 22, Selected = 23, Sensitive = 24,
+        Showing = 25, SingleLine = 26, Visible = 30, Indeterminate = 32, SelectableText = 38, HasPopup = 42, ReadOnly = 43;
 
     private ulong StatesOf(View v, int i)
     {
@@ -352,9 +363,20 @@ public sealed unsafe partial class AtSpiBridge
                 s |= Bit(Visible) | Bit(Showing);
                 if (n.VisualId == ActiveFrameNow) s |= Bit(Active);
                 break;
-            case Role.Checkbox or Role.Switch:
+            case Role.Checkbox or Role.Switch or Role.RadioButton:
                 s |= Bit(Checkable);
                 if (n.Is(SemanticState.Checked)) s |= Bit(Checked);
+                break;
+            case Role.Tab or Role.Option:
+                s |= Bit(Selectable);
+                if (n.Is(SemanticState.Selected)) s |= Bit(Selected);
+                break;
+            case Role.ComboBox:
+                s |= Bit(Expandable) | Bit(HasPopup) | Bit(n.Is(SemanticState.Expanded) ? Expanded : Collapsed);
+                break;
+            case Role.ProgressBar:
+                s |= Bit(ReadOnly) | Bit(Horizontal);
+                if (n.Value == null) s |= Bit(Indeterminate);
                 break;
             case Role.TextField:
                 s |= Bit(Editable) | Bit(SingleLine) | Bit(SelectableText);
@@ -375,7 +397,8 @@ public sealed unsafe partial class AtSpiBridge
         return n.Role switch
         {
             Role.Checkbox or Role.Switch => "toggle",
-            Role.Button or Role.MenuItem => "click",
+            Role.Button or Role.MenuItem or Role.RadioButton or Role.Tab or Role.Option => "click",
+            Role.ComboBox => "press",
             Role.Link => "jump",
             _ => null,
         };
@@ -384,7 +407,7 @@ public sealed unsafe partial class AtSpiBridge
     // The window is named after the app (its title) unless it has a label.
     private string NameOf(SemanticNode? n) => n == null || (n.Role == Role.Window && n.Name.Length == 0) ? _appName : n.Name;
 
-    private static string TextOf(SemanticNode n) => n.Role == Role.TextField ? n.Value ?? "" : n.Name;
+    private static string TextOf(SemanticNode n) => n.Role is Role.TextField or Role.ComboBox ? n.Value ?? "" : n.Name;
 
     // Accessible -------------------------------------------------------------------------------------
 
@@ -1161,6 +1184,12 @@ public sealed unsafe partial class AtSpiBridge
             if (o.Name != n.Name) Emit(path, EventObject, "PropertyChange", "accessible-name", 0, 0, 's', NameOf(n));
             if (o.Description != n.Description) Emit(path, EventObject, "PropertyChange", "accessible-description", 0, 0, 's', n.Description);
             if (o.Is(SemanticState.Checked) != n.Is(SemanticState.Checked)) State(now, k, "checked", n.Is(SemanticState.Checked));
+            if (o.Is(SemanticState.Selected) != n.Is(SemanticState.Selected)) State(now, k, "selected", n.Is(SemanticState.Selected));
+            if (o.Is(SemanticState.Expanded) != n.Is(SemanticState.Expanded))
+            {
+                State(now, k, "expanded", n.Is(SemanticState.Expanded));
+                State(now, k, "collapsed", !n.Is(SemanticState.Expanded));
+            }
             if (o.Is(SemanticState.Visible) != n.Is(SemanticState.Visible)) State(now, k, "showing", n.Is(SemanticState.Visible));
             if (o.Is(SemanticState.Disabled) != n.Is(SemanticState.Disabled))
             {
@@ -1168,7 +1197,7 @@ public sealed unsafe partial class AtSpiBridge
                 State(now, k, "sensitive", !n.Is(SemanticState.Disabled));
             }
             if (o.Is(SemanticState.Busy) != n.Is(SemanticState.Busy)) State(now, k, "busy", n.Is(SemanticState.Busy));
-            if (n.Role == Role.Slider && o.Value != n.Value)
+            if (n.Role is Role.Slider or Role.ProgressBar && o.Value != n.Value)
                 Emit(path, EventObject, "PropertyChange", "accessible-value", 0, 0, 'd',
                     double.TryParse(n.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : 0.0);
             if (n.Role == Role.TextField)

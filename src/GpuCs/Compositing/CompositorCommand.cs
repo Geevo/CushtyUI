@@ -70,7 +70,23 @@ public enum CommandKind : byte
     LineRect,
     /// <summary>A selection highlight drawn behind the visual's text.</summary>
     SelectRect,
+    /// <summary>One of the window's own colours (<see cref="ChromeColor"/> in VisualId): Value = r, g, b, a.</summary>
+    SetChromeColor,
+    /// <summary>
+    /// A looping motion on the visual, sampled from the clock on the render thread: <see cref="LoopKind"/> in
+    /// Value.X, the period in seconds in Value.Y; a slide moves from Value.Z to Value.Z + Value.W of the visual's
+    /// own width. Drawn frames continue only while a looping visual is drawn. Kind None stops it.
+    /// </summary>
+    SetLoop,
+    /// <summary>The window is hidden or minimised (Value.X = 1) or shown again (0): looping motion draws no frames while hidden.</summary>
+    SetWindowHidden,
 }
+
+/// <summary>Looping motions the compositor runs by itself (a spinner turning, an indeterminate progress bar sliding).</summary>
+public enum LoopKind : byte { None, Spin, Slide }
+
+/// <summary>Colours the compositor draws itself, set from the window's theme.</summary>
+public enum ChromeColor : byte { Selection, Scrollbar, ScrollbarActive }
 
 public enum ScrollToMode : byte
 {
@@ -214,4 +230,13 @@ public struct CompositorCommand
 
     public static CompositorCommand Background(ColorF color, double time) =>
         new() { Kind = CommandKind.SetBackground, Value = color.ToVector4(), Time = time };
+
+    public static CompositorCommand Loop(int id, LoopKind kind, float period, double time, float from = 0, float span = 0) =>
+        new() { Kind = CommandKind.SetLoop, VisualId = id, Value = new Vector4((float)kind, period, from, span), Time = time };
+
+    public static CompositorCommand WindowHidden(bool hidden, double time) =>
+        new() { Kind = CommandKind.SetWindowHidden, Value = new Vector4(hidden ? 1 : 0, 0, 0, 0), Time = time };
+
+    public static CompositorCommand Chrome(ChromeColor which, ColorF color, double time) =>
+        new() { Kind = CommandKind.SetChromeColor, VisualId = (int)which, Value = color.ToVector4(), Time = time };
 }

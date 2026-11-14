@@ -98,6 +98,24 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
     /// <summary>Requests a re-render after the current event batch.</summary>
     protected void Invalidate() => _invalid = true;
 
+    /// <summary>
+    /// The window's theme: <see cref="GpuCs.UI.Theme.Dark"/> (the default), <see cref="GpuCs.UI.Theme.Light"/>,
+    /// <see cref="GpuCs.UI.Theme.System"/> to follow the OS, or one of the app's own. Setting it re-renders once,
+    /// without animation; <c>ui.Theme</c> in <see cref="Render"/> is the resolved one.
+    /// </summary>
+    public Theme Theme
+    {
+        get => _theme;
+        set
+        {
+            if (ReferenceEquals(value, _theme)) return;
+            _theme = value ?? throw new ArgumentNullException(nameof(value));
+            _invalid = true;
+        }
+    }
+
+    private Theme _theme = Theme.Dark;
+
     // Messages posted from outside the batch (another window's app) and file dialogs waiting for an answer.
     private readonly List<TMsg> _posted = [];
     private readonly List<(int Id, TMsg Message)> _dialogs = [];
@@ -170,6 +188,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         }
         switch (ev.Kind)
         {
+            case PlatformEventKind.SystemThemeChanged:
+                if (_theme.FollowsSystem) _invalid = true;
+                break;
             case PlatformEventKind.PresentationChanged:
                 // A virtualised list scrolled past a page boundary: describe its new window of rows.
                 tree.SyncScrollOffsets(ui.Snapshot);
@@ -226,6 +247,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 if (ev.Button == PointerButton.Left) _leftDown = true;
                 int hit = ui.HitTest(ev.X, ev.Y);
                 // A press outside an open popup closes it and goes no further.
+                if (tree.CloseSelectOutside(hit)) break;
                 if (tree.TryDismissOutside(hit, out TMsg dismiss))
                 {
                     Dispatch(ui, dismiss);
@@ -330,6 +352,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
             // A focused text field sees keys first (caret, selection, editing, clipboard, undo).
             case PlatformEventKind.KeyDown when Edit(tree, ui, in ev):
                 break;
+            case PlatformEventKind.KeyDown when ev.Key == Keys.Escape && tree.CloseSelect():
+                break;
             case PlatformEventKind.KeyDown when ev.Key == Keys.Escape && tree.TryDismissTop(out TMsg dismiss):
                 Dispatch(ui, dismiss);
                 break;
@@ -339,10 +363,16 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
                 break;
             case PlatformEventKind.KeyDown when !ev.Repeat && Shortcut(tree, ui, in ev):
                 break;
+            case PlatformEventKind.KeyDown when tree.SelectKey(ev.Key, ev.Modifiers, ui.Now, out bool picked, out TMsg pickMessage):
+                if (picked) Dispatch(ui, pickMessage);
+                break;
             case PlatformEventKind.KeyDown when tree.SliderKey(ev.Key, out bool stepped, out TMsg stepMessage):
                 if (stepped) Dispatch(ui, stepMessage);
                 break;
             case PlatformEventKind.KeyDown when tree.MenuKey(ev.Key, (ev.Modifiers & KeyModifiers.Shift) != 0, ui.Now):
+                break;
+            case PlatformEventKind.KeyDown when tree.RovingKey(ev.Key, ev.Modifiers, ui.Now, out bool moved, out TMsg rovingMessage):
+                if (moved) Dispatch(ui, rovingMessage);
                 break;
             case PlatformEventKind.KeyDown when ev.Key == Keys.Tab:
                 tree.FocusNext((ev.Modifiers & KeyModifiers.Shift) != 0, ui.Now);
@@ -358,6 +388,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         }
         if (ev.Kind == PlatformEventKind.KeyDown) HideTooltip(ui);
         TrackTooltip(ui);
+        if (tree.TakeRenderRequest()) _invalid = true;
         if (_invalid) Rebuild(ui, animate: true);
         SyncTextInput(ui);
     }
@@ -561,9 +592,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
 
     bool ISemanticActions.Activate(int visualId)
     {
-        if (_context is not { Blocked: false } ui || !Tree.TryGetClick(visualId, out TMsg message)) return false;
+        if (_context is not { Blocked: false } ui || !Tree.TryActivate(visualId, out bool deliver, out TMsg message)) return false;
         HideTooltip(ui);
-        Dispatch(ui, message);
+        if (deliver) Dispatch(ui, message);
+        if (Tree.TakeRenderRequest()) _invalid = true; // a select opened or closed
         AfterAction(ui);
         return true;
     }
@@ -607,6 +639,12 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : un
         long allocBefore = GC.GetAllocatedBytesForCurrentThread();
         RenderCount++;
         _invalid = false;
+        Theme theme = _theme.Resolve(ui.SystemTheme);
+        if (!ReferenceEquals(theme, _ui.Theme))
+        {
+            _ui.Theme = theme;
+            animate = false; // a theme switch is one frame
+        }
         // A pass can leave a virtualised list needing other rows (first layout, a resize): describe again.
         // Twice is enough: the second pass is laid out at the sizes the first one settled.
         // One more drops a tooltip whose element this render removed.
