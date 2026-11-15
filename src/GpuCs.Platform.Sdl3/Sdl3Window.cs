@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
@@ -67,21 +68,27 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
             Sdl.SDL_SetWindowSize(_window, (int)MathF.Round(width * scale), (int)MathF.Round(height * scale));
         if (s_wakeType == 0) s_wakeType = Sdl.SDL_RegisterEvents(2); // presentation changed, plain wake
         _wakeType = s_wakeType;
-        if (Environment.GetEnvironmentVariable("GPUCS_BENCH_WHEEL") is { Length: > 0 } bench) StartBenchWheel(bench);
+        if (Environment.GetEnvironmentVariable("GPUCS_BENCH_WHEEL") is { Length: > 0 } wheel) StartBench(wheel, key: false);
+        else if (Environment.GetEnvironmentVariable("GPUCS_BENCH_KEY") is { Length: > 0 } key) StartBench(key, key: true);
     }
 
     /// <summary>
-    /// GPUCS_BENCH_WHEEL="x,y,hz,seconds,delay[,notches]": a bench aid. After <c>delay</c> seconds a thread queues
-    /// wheel events at window point (x, y), <c>hz</c> a second for <c>seconds</c>, the direction flipping every
-    /// 1.5 s, then asks the app to quit. They go through SDL's queue like real ones, and the desktop's pointer
-    /// stays where it is.
+    /// Bench aids. After <c>delay</c> seconds a thread queues input <c>hz</c> times a second for <c>seconds</c>, then
+    /// asks the app to quit, so the session summary prints. The events go through SDL's queue like real ones, and the
+    /// desktop's pointer and keyboard are left alone.
+    /// <para>GPUCS_BENCH_WHEEL="x,y,hz,seconds,delay[,notches]": wheel steps at window point (x, y), the direction
+    /// flipping every 1.5 s.</para>
+    /// <para>GPUCS_BENCH_KEY="keycode,hz,seconds,delay": presses and releases an SDL keycode (0x40000051 is Down).</para>
     /// </summary>
-    private void StartBenchWheel(string spec)
+    private void StartBench(string spec, bool key)
     {
         string[] a = spec.Split(',');
         var inv = System.Globalization.CultureInfo.InvariantCulture;
-        float x = float.Parse(a[0], inv), y = float.Parse(a[1], inv), notches = a.Length > 5 ? float.Parse(a[5], inv) : 1;
-        double hz = double.Parse(a[2], inv), seconds = double.Parse(a[3], inv), delay = double.Parse(a[4], inv);
+        int at = key ? 1 : 2;
+        float x = key ? 0 : float.Parse(a[0], inv), y = key ? 0 : float.Parse(a[1], inv);
+        float notches = !key && a.Length > 5 ? float.Parse(a[5], inv) : 1;
+        uint code = key ? (a[0].StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? uint.Parse(a[0].AsSpan(2), NumberStyles.HexNumber, inv) : uint.Parse(a[0], inv)) : 0;
+        double hz = double.Parse(a[at], inv), seconds = double.Parse(a[at + 1], inv), delay = double.Parse(a[at + 2], inv);
         uint id = Id;
         var thread = new Thread(() =>
         {
@@ -97,12 +104,26 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
                     if (left > 0.002) Thread.Sleep(1); else Thread.SpinWait(50);
                 }
                 SdlEvent e = default;
-                e.Wheel.Type = SdlEventType.MouseWheel;
-                e.Wheel.Timestamp = Sdl.SDL_GetTicksNS();
-                e.Wheel.WindowId = id;
-                e.Wheel.Y = (int)(i / (1.5 * hz)) % 2 == 0 ? -notches : notches;
-                e.Wheel.MouseX = x;
-                e.Wheel.MouseY = y;
+                if (key)
+                {
+                    e.Key.Type = SdlEventType.KeyDown;
+                    e.Key.Timestamp = Sdl.SDL_GetTicksNS();
+                    e.Key.WindowId = id;
+                    e.Key.Key = code;
+                    e.Key.Down = 1;
+                    Sdl.SDL_PushEvent(&e);
+                    e.Key.Type = SdlEventType.KeyUp;
+                    e.Key.Down = 0;
+                }
+                else
+                {
+                    e.Wheel.Type = SdlEventType.MouseWheel;
+                    e.Wheel.WindowId = id;
+                    e.Wheel.Y = (int)(i / (1.5 * hz)) % 2 == 0 ? -notches : notches;
+                    e.Wheel.MouseX = x;
+                    e.Wheel.MouseY = y;
+                }
+                e.Timestamp = Sdl.SDL_GetTicksNS();
                 Sdl.SDL_PushEvent(&e);
             }
             Thread.Sleep(500);
@@ -110,7 +131,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
             q.Type = SdlEventType.Quit;
             q.Timestamp = Sdl.SDL_GetTicksNS();
             Sdl.SDL_PushEvent(&q);
-        }) { IsBackground = true, Name = "bench wheel" };
+        }) { IsBackground = true, Name = "bench input" };
         thread.Start();
     }
 
