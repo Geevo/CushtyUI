@@ -1129,7 +1129,7 @@ public sealed class Compositor
             double start = axis == 0 ? r.X : r.Y, end = start + (axis == 0 ? r.Z : r.W);
             double t = track.Target;
             if (start < t) t = start;
-            else if (end > t + view) t = end - view;
+            else if (end > t + view) t = Math.Min(end - view, start); // taller than the view: its start, not flipping between ends
             t = Math.Clamp(t, 0, MaxScroll(ref v, axis));
             if (t == track.Target) continue;
             track.AnimateTo(t, ScrollSpring, time);

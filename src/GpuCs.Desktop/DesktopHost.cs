@@ -20,6 +20,7 @@ public static class DesktopHost
         double processAge = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds;
 
         using FontLibrary? fonts = FontLibrary.CreateDefault();
+        if (fonts != null) options.AddFonts?.Invoke(fonts);
         using HarfBuzzShaper? shaper = fonts?.CreateShaper(); // one shaper on the app thread serves every window
         if (fonts == null) Console.Error.WriteLine("[gpu-cs] warning: no font found (set GPUCS_FONT); text will not render.");
         GpuCs.Imaging.ImageSource.InstallDefaultDecoder(SdlImage.TryCreate());

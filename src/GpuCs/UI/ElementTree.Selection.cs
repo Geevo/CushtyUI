@@ -51,6 +51,62 @@ public sealed partial class ElementTree<TMsg>
         return length;
     }
 
+    /// <summary>
+    /// The selection as HTML: a paragraph per label or paragraph, with bold and italic from the four default fonts
+    /// and underline and strikethrough from spans' decorations. "" when nothing is selected.
+    /// </summary>
+    public string GetSelectedHtml()
+    {
+        if (!HasTextSelection) return "";
+        Ordered(out int sn, out int si, out int en, out int ei);
+        var sb = new System.Text.StringBuilder();
+        for (int t = sn; t >= 0; t = NextText(t, _selRoot))
+        {
+            TextLayout layout = _texts[t]!;
+            ReadOnlySpan<char> text = layout.Text;
+            int a = t == sn ? Math.Clamp(si, 0, text.Length) : 0, b = t == en ? Math.Clamp(ei, 0, text.Length) : text.Length;
+            sb.Append("<p>");
+            ReadOnlySpan<TextRun> runs = layout.Runs;
+            int span = _nodes[t].FirstChild, from = 0;
+            if (runs.IsEmpty) HtmlRun(sb, text[a..b], layout.Style.Font, TextDecoration.None);
+            for (int r = 0; r < runs.Length; r++)
+            {
+                while (span >= 0 && !_nodes[span].IsSpan) span = _nodes[span].NextSibling;
+                TextDecoration deco = span >= 0 ? _nodes[span].Decoration : TextDecoration.None;
+                int lo = Math.Max(a, from), hi = Math.Min(b, runs[r].End);
+                if (hi > lo) HtmlRun(sb, text[lo..hi], runs[r].Font, deco);
+                from = runs[r].End;
+                if (span >= 0) span = _nodes[span].NextSibling;
+            }
+            sb.Append("</p>");
+            if (t == en) break;
+        }
+        return sb.ToString();
+    }
+
+    private static void HtmlRun(System.Text.StringBuilder sb, ReadOnlySpan<char> text, FontId font, TextDecoration deco)
+    {
+        bool bold = font == FontId.Bold || font == FontId.BoldItalic, italic = font == FontId.Italic || font == FontId.BoldItalic;
+        bool under = (deco & TextDecoration.Underline) != 0, strike = (deco & TextDecoration.Strikethrough) != 0;
+        if (bold) sb.Append("<b>");
+        if (italic) sb.Append("<i>");
+        if (under) sb.Append("<u>");
+        if (strike) sb.Append("<s>");
+        foreach (char c in text)
+            switch (c)
+            {
+                case '&': sb.Append("&amp;"); break;
+                case '<': sb.Append("&lt;"); break;
+                case '>': sb.Append("&gt;"); break;
+                case '\n': sb.Append("<br>"); break;
+                default: sb.Append(c); break;
+            }
+        if (strike) sb.Append("</s>");
+        if (under) sb.Append("</u>");
+        if (italic) sb.Append("</i>");
+        if (bold) sb.Append("</b>");
+    }
+
     /// <summary>The selection as (anchor visual, index, focus visual, index); visual ids are 0 when there is none (tests).</summary>
     public (int AnchorVisual, int Anchor, int FocusVisual, int Focus) TextSelection =>
         _selRoot < 0 ? default : (_selAnchorNode + 1, _selAnchor, _selFocusNode + 1, _selFocus);
@@ -65,7 +121,7 @@ public sealed partial class ElementTree<TMsg>
     private bool IsSelectableText(int n)
     {
         ref Node node = ref _nodes[n];
-        return node.Alive && node.HasText && !node.ShowsPlaceholder && _editors[n] == null && _texts[n] != null;
+        return node.Alive && node.HasText && !node.ShowsPlaceholder && _editors[n] == null && node.Part != ControlPart.RichBlock && _texts[n] != null;
     }
 
     // The nearest Selectable() element at or above n (none inside a text field).
@@ -73,7 +129,7 @@ public sealed partial class ElementTree<TMsg>
     {
         for (; n >= 0; n = _nodes[n].Parent)
         {
-            if (_editors[n] != null) return -1;
+            if (_editors[n] != null || _nodes[n].Part == ControlPart.RichText) return -1;
             if (_nodes[n].Selectable) return n;
         }
         return -1;
@@ -428,7 +484,7 @@ public sealed partial class ElementTree<TMsg>
         {
             if (!HasTextSelection) return EditResult.None;
             int length = GetSelectedText(ref _copyChars);
-            host?.SetClipboardText(_copyChars.AsSpan(0, length));
+            host?.SetClipboard(_copyChars.AsSpan(0, length), GetSelectedHtml());
             return EditResult.Handled;
         }
         if (ctrl && !shift && ev.Key == 'a')

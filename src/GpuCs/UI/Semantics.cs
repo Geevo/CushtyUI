@@ -104,6 +104,8 @@ internal enum ControlPart : byte
     // an expander (its header button and its body), a toast stack and a toast, a combo box (its text and
     // list), a chip field and a chip (its remove button).
     Expander, ExpanderHeader, ExpanderBody, Accordion, Banner, BannerClose, Toasts, Toast, ToastAction, ToastClose, Combo, ComboList, ComboOption, ChipField, Chip, ChipRemove,
+    // a rich-text editor and the paragraph of one of its blocks (OptionIndex holds the block).
+    RichText, RichBlock,
 }
 
 /// <summary>Which part of a menu bar or menu an element is.</summary>
@@ -186,6 +188,15 @@ public sealed record SemanticNode(
     /// <summary>A link's end (exclusive) in its paragraph's text.</summary>
     public int LinkEnd { get; init; } = -1;
 
+    /// <summary>Text that holds several lines (a rich-text editor); a text field otherwise holds one.</summary>
+    public bool MultiLine { get; init; }
+
+    /// <summary>A rich-text editor's formatted runs in <see cref="Value"/>, in order; text between them is plain. Null elsewhere.</summary>
+    public IReadOnlyList<TextAttributeRun>? TextRuns { get; init; }
+
+    /// <summary>A rich-text link's address; null for anything else.</summary>
+    public string? Uri { get; init; }
+
     /// <summary>A tree item's level, 1 at the top; 0 for anything else.</summary>
     public int Level { get; init; }
 
@@ -254,6 +265,13 @@ public interface ISemanticActions
     /// <summary>Replaces a text field's text (an undoable edit).</summary>
     bool SetText(int visualId, string text);
 
+    /// <summary>
+    /// Replaces a text field's characters from <paramref name="start"/> to <paramref name="end"/> (UTF-16) with
+    /// <paramref name="text"/>, as typing or deleting there would: an undoable edit that keeps the rest, formatting
+    /// included. False if it isn't a text field.
+    /// </summary>
+    bool ReplaceText(int visualId, int start, int end, string text) => false;
+
     /// <summary>Sets a text field's selection (UTF-16 indexes; equal for a plain caret).</summary>
     bool Select(int visualId, int anchor, int caret);
 
@@ -263,6 +281,9 @@ public interface ISemanticActions
     /// <summary>Expands (true) or collapses (false) an expandable element: a click on it if it is in the other state.</summary>
     bool Expand(int visualId, bool expand) => false;
 }
+
+/// <summary>A run of a rich-text editor's text with the same marks (UTF-16 offsets into the node's value; end exclusive).</summary>
+public readonly record struct TextAttributeRun(int Start, int End, GpuCs.Text.RichMark Marks);
 
 /// <summary>Formatting and lookup over a semantic tree.</summary>
 public static class Semantics

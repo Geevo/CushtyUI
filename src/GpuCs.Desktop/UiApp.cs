@@ -601,7 +601,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
     // field keeps plain and shifted keys: only chords with Ctrl, Alt or Super, or a function key, get past it.
     private bool Shortcut(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent ev)
     {
-        if (tree.FocusedEditor != null && (ev.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0
+        if (tree.TextFocused && (ev.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0
             && !Keys.IsFunctionKey(ev.Key)) return false;
         if (tree.TryShortcut(ev.Key, ev.Modifiers, out TMsg message, out bool menuOpen))
         {
@@ -664,7 +664,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
     {
         ITextInputHost? host = ui.TextInput;
         if (host == null) return;
-        bool want = Tree.FocusedEditor != null;
+        bool want = Tree.TextFocused;
         if (want != _textInputActive)
         {
             _textInputActive = want;
@@ -854,6 +854,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
 
     bool ISemanticActions.SetText(int visualId, string text)
     {
+        if (_context is { Blocked: false } && Tree.RichOf(visualId) is { } rich)
+            return ((ISemanticActions)this).ReplaceText(visualId, 0, rich.Length, text);
         if (_context is not { Blocked: false } ui || Tree.EditorOf(visualId) is not { } editor) return false;
         editor.SelectAll();
         editor.Insert(text);
@@ -863,8 +865,40 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
         return true;
     }
 
+    bool ISemanticActions.ReplaceText(int visualId, int start, int end, string text)
+    {
+        if (_context is not { Blocked: false } ui) return false;
+        if (Tree.RichOf(visualId) is { } rich)
+        {
+            int version = rich.Version;
+            rich.Select(Math.Clamp(start, 0, rich.Length), Math.Clamp(end, 0, rich.Length));
+            if (text.Length > 0) rich.Insert(text);
+            else if (rich.HasSelection) rich.DeleteBackward();
+            Tree.RichEdited(visualId, rich.Version != version);
+            _invalid = true;
+            AfterAction(ui);
+            return true;
+        }
+        if (Tree.EditorOf(visualId) is not { } editor) return false;
+        editor.Select(Math.Clamp(start, 0, editor.Length), Math.Clamp(end, 0, editor.Length));
+        if (text.Length > 0) editor.Insert(text);
+        else if (editor.HasSelection) editor.DeleteBackward();
+        Tree.EditorTextSet(visualId);
+        _invalid = true;
+        AfterAction(ui);
+        return true;
+    }
+
     bool ISemanticActions.Select(int visualId, int anchor, int caret)
     {
+        if (_context is { Blocked: false } && Tree.RichOf(visualId) is { } rich)
+        {
+            int version = rich.Version;
+            rich.Select(Math.Clamp(anchor, 0, rich.Length), Math.Clamp(caret, 0, rich.Length));
+            Tree.RichEdited(visualId, rich.Version != version);
+            AfterAction(_context);
+            return true;
+        }
         if (_context is not { Blocked: false } ui || Tree.EditorOf(visualId) is not { } editor) return false;
         editor.Select(anchor, caret);
         if (Tree.FocusedEditor == editor) Tree.SyncFocusedEditor(ui.Now);

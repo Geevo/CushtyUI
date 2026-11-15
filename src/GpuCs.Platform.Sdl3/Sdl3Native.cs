@@ -293,6 +293,10 @@ internal static unsafe partial class Sdl
     [LibraryImport(Lib)] public static partial byte SDL_SetTextInputArea(nint window, SdlRect* rect, int cursor);
     [LibraryImport(Lib)] public static partial byte SDL_SetClipboardText(byte* text);
     [LibraryImport(Lib)] public static partial byte* SDL_GetClipboardText();
+    [LibraryImport(Lib)] public static partial byte SDL_SetClipboardData(delegate* unmanaged[Cdecl]<void*, byte*, nuint*, void*> callback,
+        delegate* unmanaged[Cdecl]<void*, void> cleanup, void* userdata, byte** mimeTypes, nuint count);
+    [LibraryImport(Lib)] public static partial void* SDL_GetClipboardData(byte* mimeType, nuint* size);
+    [LibraryImport(Lib)] public static partial byte SDL_HasClipboardData(byte* mimeType);
     [LibraryImport(Lib)] public static partial void SDL_free(void* memory);
     [LibraryImport(Lib)] public static partial nint SDL_IOFromConstMem(void* mem, nuint size);
     [LibraryImport(Lib)] public static partial SdlSurface* SDL_ConvertSurface(SdlSurface* surface, uint format);

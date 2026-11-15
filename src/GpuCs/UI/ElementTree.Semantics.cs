@@ -32,6 +32,7 @@ public sealed partial class ElementTree<TMsg>
     public bool TryActivate(int visualId, out bool deliver, out TMsg message)
     {
         int n = NodeOf(visualId);
+        if (n >= 0 && _nodes[n].Alive && _nodes[n].IsSpan && !_nodes[n].Disabled && TryActivateRichLink(n, out deliver, out message)) return true;
         if (n >= 0 && _nodes[n].Alive && _nodes[n].HasClick && !_nodes[n].Disabled)
         {
             if (IsFieldClick(n))
@@ -150,6 +151,7 @@ public sealed partial class ElementTree<TMsg>
             if (_nodes[n].IsParagraph)
                 for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
                     if (_nodes[c].IsSpan && _nodes[c].HasClick) Describe(c, self, depth, inMenu: false, list, name);
+            if (_nodes[n].Part == ControlPart.RichText && emit) DescribeRichLinks(n, self, depth, list, name);
             DescribePopupsUnder(n, self, depth, list, name);
             return;
         }
@@ -225,6 +227,7 @@ public sealed partial class ElementTree<TMsg>
         float min = 0, max = 0, step = 0;
         double numeric = double.NaN; // a value given as a number, read as words (ValueText)
         int caret = -1, anchor = -1;
+        List<TextAttributeRun>? runs = null;
         if (node.HasInput && _inputs[n].HasValue)
         {
             ref InputDesc<TMsg> input = ref _inputs[n];
@@ -246,6 +249,14 @@ public sealed partial class ElementTree<TMsg>
             value = MathF.Round(pad.Saturation, 3).ToString("0.###", CultureInfo.InvariantCulture);
             max = 1;
             step = 0.01f;
+        }
+        else if (node.Part == ControlPart.RichText && _controls[n] is RichTextState rich)
+        {
+            value = RichValue(rich);
+            caret = rich.Caret;
+            anchor = rich.Anchor;
+            runs = RichRuns(rich);
+            if (rich.IsEmpty && _labels[n] != null) state |= SemanticState.Placeholder;
         }
         else if (_editors[n] is { } editor)
         {
@@ -311,7 +322,7 @@ public sealed partial class ElementTree<TMsg>
             label = DateOnly.FromDayNumber(node.OptionIndex).ToString("dddd, d MMMM yyyy", cal.Culture);
         else if (role == Role.Menu && parent >= 0) label = list[parent].Name; // a menu is named by what opened it
         else if (node.Part == ControlPart.Divider && parent >= 0) label = list[parent].Name; // a divider, by its split
-        else if (_editors[n] != null || !IsLeaf(role)) label = ""; // containers are named only by Label()
+        else if (_editors[n] != null || node.Part == ControlPart.RichText || !IsLeaf(role)) label = ""; // containers are named only by Label()
         else if (node.IsSpan) label = SpanText(n).Trim().ToString();
         else
         {
@@ -358,6 +369,8 @@ public sealed partial class ElementTree<TMsg>
             Number = numeric,
             LinkStart = node.IsSpan ? LinkOffset(n, node.SpanStart) : -1,
             LinkEnd = node.IsSpan ? LinkOffset(n, node.SpanEnd) : -1,
+            MultiLine = runs != null,
+            TextRuns = runs,
         };
     }
 

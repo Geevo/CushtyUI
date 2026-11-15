@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using GpuCs.Platform;
 using GpuCs.UI;
+using GpuCs.Text;
 
 namespace GpuCs.Platform.AtSpi;
 
@@ -270,7 +271,10 @@ public sealed unsafe partial class AtSpiBridge
         switch (n.Role)
         {
             case Role.Slider or Role.ProgressBar or Role.Separator: has |= Ifaces.Value; break;
-            case Role.TextField or Role.PasswordText: has |= Ifaces.Text | Ifaces.EditableText; break;
+            case Role.TextField or Role.PasswordText:
+                has |= Ifaces.Text | Ifaces.EditableText;
+                if (LinkCount(v, i) > 0) has |= Ifaces.Hypertext; // a rich editor's links
+                break;
             case Role.SpinButton: has |= Ifaces.Value | Ifaces.Text | Ifaces.EditableText; break;
             case Role.Text: has |= Ifaces.Text; if (LinkCount(v, i) > 0) has |= Ifaces.Hypertext; break;
             case Role.ComboBox: has |= Ifaces.Text; break; // its value, read as the displayed text
@@ -361,7 +365,7 @@ public sealed unsafe partial class AtSpiBridge
     // AT-SPI state numbers.
     private const int Active = 1, Busy = 3, Checkable = 41, Checked = 4, Collapsed = 5, Editable = 7, Enabled = 8, Expandable = 9,
         Expanded = 10, Focusable = 11, Focused = 12, Horizontal = 14, Pressed = 20, Selectable = 22, Selected = 23, Sensitive = 24,
-        Showing = 25, SingleLine = 26, Visible = 30, Indeterminate = 32, IsDefault = 39, SelectableText = 38, HasPopup = 42, ReadOnly = 43;
+        Showing = 25, SingleLine = 26, Visible = 30, Indeterminate = 32, MultiLine = 17, IsDefault = 39, SelectableText = 38, HasPopup = 42, ReadOnly = 43;
 
     private ulong StatesOf(View v, int i)
     {
@@ -406,7 +410,7 @@ public sealed unsafe partial class AtSpiBridge
                 if (n.Value == null) s |= Bit(Indeterminate);
                 break;
             case Role.TextField or Role.SpinButton or Role.PasswordText:
-                s |= Bit(Editable) | Bit(SingleLine) | Bit(SelectableText);
+                s |= Bit(Editable) | Bit(n.MultiLine ? MultiLine : SingleLine) | Bit(SelectableText);
                 break;
             case Role.Slider:
                 s |= Bit(Horizontal);
@@ -924,7 +928,7 @@ public sealed unsafe partial class AtSpiBridge
                 WriteRef(v, anchor == 0 ? i : -2);
                 return reply;
             }
-            case "GetURI": _r.Int32(); return StringReply(msg, "");
+            case "GetURI": _r.Int32(); return StringReply(msg, v.Nodes[i].Uri ?? "");
             case "IsValid": return BoolReply(msg, true);
             default: return 0;
         }
@@ -1096,13 +1100,24 @@ public sealed unsafe partial class AtSpiBridge
                 _view = null;
                 return BoolReply(msg, ok);
             }
-            case "GetAttributeValue": return StringReply(msg, "");
+            case "GetAttributeValue":
+            {
+                int at = Utf16(s, _r.Int32());
+                string attribute = _r.String();
+                (RichMark marks, _, _) = RunAt(n, s, at);
+                foreach ((string key, string value) in AttributesOf(marks))
+                    if (key == attribute) return StringReply(msg, value);
+                return StringReply(msg, "");
+            }
             case "GetAttributes" or "GetAttributeRun":
             {
+                // The run of equal formatting around the offset (defaults aren't repeated).
+                int at = Utf16(s, _r.Int32());
+                (RichMark marks, int a, int b) = RunAt(n, s, at);
                 nint reply = NewReply(msg);
-                _w.EmptyArray("{ss}");
-                _w.Int32(0);
-                _w.Int32(CodePoints(s, s.Length));
+                WriteAttributes(marks);
+                _w.Int32(CodePoints(s, a));
+                _w.Int32(CodePoints(s, b));
                 return reply;
             }
             case "GetDefaultAttributes" or "GetDefaultAttributeSet":
@@ -1135,6 +1150,47 @@ public sealed unsafe partial class AtSpiBridge
         }
     }
 
+    // The formatted run holding a UTF-16 offset, or the plain stretch between runs (rich-text editors only).
+    private static (RichMark Marks, int Start, int End) RunAt(SemanticNode n, string s, int at)
+    {
+        if (n.TextRuns is not { } runs) return (RichMark.None, 0, s.Length);
+        int start = 0;
+        foreach (TextAttributeRun run in runs)
+        {
+            if (at < run.Start) return (RichMark.None, start, run.Start);
+            if (at < run.End) return (run.Marks, run.Start, run.End);
+            start = run.End;
+        }
+        return (RichMark.None, start, s.Length);
+    }
+
+    // AT-SPI's text attribute names, as GTK and browsers give them.
+    private static List<(string, string)> AttributesOf(RichMark marks)
+    {
+        var list = new List<(string, string)>(4);
+        if ((marks & RichMark.Bold) != 0) list.Add(("weight", "700"));
+        if ((marks & RichMark.Italic) != 0) list.Add(("style", "italic"));
+        if ((marks & (RichMark.Underline | RichMark.Link)) != 0) list.Add(("underline", "single"));
+        if ((marks & RichMark.Strikethrough) != 0) list.Add(("strikethrough", "true"));
+        if ((marks & RichMark.Code) != 0) list.Add(("family-name", "monospace"));
+        return list;
+    }
+
+    private void WriteAttributes(RichMark marks)
+    {
+        List<(string, string)> attributes = AttributesOf(marks);
+        if (attributes.Count == 0) { _w.EmptyArray("{ss}"); return; }
+        _w.Open(DBus.TypeArray, "{ss}");
+        foreach ((string key, string value) in attributes)
+        {
+            _w.Open(DBus.TypeDictEntry);
+            _w.String(key);
+            _w.String(value);
+            _w.Close();
+        }
+        _w.Close();
+    }
+
     private nint HandleEditable(nint msg, View v, int i, string member)
     {
         SemanticNode n = v.Nodes[i];
@@ -1149,12 +1205,14 @@ public sealed unsafe partial class AtSpiBridge
                 string text = _r.String();
                 int length = _r.Int32();
                 if (length >= 0 && length < CodePoints(text, text.Length)) text = text[..Utf16(text, length)];
+                if (_actions?.ReplaceText(n.VisualId, at, at, text) == true) { _view = null; return BoolReply(msg, true); }
                 result = s[..at] + text + s[at..];
                 break;
             }
             case "DeleteText":
             {
                 int a = Utf16(s, _r.Int32()), b = Utf16(s, _r.Int32());
+                if (b > a && _actions?.ReplaceText(n.VisualId, a, b, "") == true) { _view = null; return BoolReply(msg, true); }
                 if (b > a) result = s[..a] + s[b..];
                 else return BoolReply(msg, false);
                 break;

@@ -68,6 +68,7 @@ public static class HeadlessScript
         bool interactive = source == "-";
         TextReader input = interactive ? Console.In : File.OpenText(source);
         using FontLibrary? fonts = FontLibrary.CreateDefault();
+        if (fonts != null) options.AddFonts?.Invoke(fonts);
         bool gpu = Environment.GetEnvironmentVariable("GPUCS_HEADLESS_GPU") != "0";
         float scale = float.TryParse(Environment.GetEnvironmentVariable("GPUCS_HEADLESS_SCALE"), NumberStyles.Float, CultureInfo.InvariantCulture, out float s) ? s : 1;
         using var host = new HeadlessHost(app, new HeadlessOptions

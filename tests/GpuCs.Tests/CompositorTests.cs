@@ -19,6 +19,29 @@ public class CompositorTests
     }
 
     [Test]
+    public async Task RevealingARectTallerThanTheViewShowsItsStartAndStaysPut()
+    {
+        // A caret's rect (with its margin) taller than a 20 px scroller: the offset went to the rect's end, then
+        // back to its start on the next reveal, and so on, a spring running on every keystroke.
+        var c = new Compositor();
+        var scene = new SceneT();
+        c.Apply(CompositorCommand.Viewport(800, 600, 1, 0));
+        c.Apply(CompositorCommand.Create(1, 0));
+        c.Apply(CompositorCommand.Set(1, VisualProperty.Bounds, new Vector4(0, 0, 100, 20), 0));
+        c.Apply(CompositorCommand.ScrollExtent(1, 100, 500, 0));
+        double t = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            c.Apply(CompositorCommand.Reveal(1, new RectF(0, 6, 8, 27), t));
+            int frames = 0;
+            while (c.Tick(t) && frames++ < 1000) { c.BuildScene(scene, t); t += 1 / 120.0; }
+            c.BuildScene(scene, t);
+            if (i > 0) await Assert.That(frames).IsEqualTo(0); // the same reveal again: nothing moves
+            t += 0.1;
+        }
+    }
+
+    [Test]
     public async Task IdleCompositorRequestsNoFrames()
     {
         var c = WithBox(out var scene);

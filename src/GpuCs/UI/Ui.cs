@@ -93,6 +93,9 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public object? Control;         // that control's state (SplitState, TreeState, TableState); Click holds its message
     public float SplitPosition;     // a Split: the position it was described with (a change re-lays it out)
     public int Input;               // its handlers and screen-reader values: index + 1 in Ui.Inputs (0 = none)
+    public long RichShape;          // a rich-text editor: what its blocks were described from (RichTextState.ShapeVersion)
+    public bool HasRichLink;
+    public TMsg RichLink;           // and the message Ctrl+K or Ctrl+click on a link delivers
 }
 
 /// <summary>A keyboard shortcut bound with <see cref="Ui{TMsg}.Shortcut"/>, not tied to an element.</summary>
@@ -706,8 +709,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     /// <summary>
     /// A dialog: a card centred in the window over a scrim that covers the rest. It is modal: presses on the scrim
-    /// go nowhere, and the keyboard stays inside it. Escape sends its <c>OnDismiss</c>. Opening it focuses its
-    /// <c>Default()</c> button, or else its first focusable element; Enter presses the default button; closing it
+    /// go nowhere, and the keyboard stays inside it. Escape sends its <c>OnDismiss</c>. Opening it focuses its first single-line text field,
+    /// or else its <c>Default()</c> button, or else its first focusable element; Enter presses the default button; closing it
     /// gives the focus back. Name it with <c>Label</c> or <c>LabelledBy</c> its title. Describe it while it is
     /// open, anywhere: <c>using (ui.Dialog().OnDismiss(Msg.Cancel).Label("Rename").Begin()) { ... }</c>.
     /// </summary>
@@ -1618,6 +1621,13 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// does this too; <c>OnKey</c> doesn't (a container can take the keys of what is focused inside it).
     /// </summary>
     public Element<TMsg> Focusable(bool focusable = true) { In.Focusable = focusable; return this; }
+
+    /// <summary>
+    /// A press on this element, or on anything inside it, leaves the focus where it was: a formatting toolbar's
+    /// buttons act on the editor's selection without taking the caret away. A menu opened from here gives the focus
+    /// back when it closes. Keyboard users still reach the buttons with Tab.
+    /// </summary>
+    public Element<TMsg> KeepsFocus(bool keeps = true) { In.KeepsFocus = keeps; return this; }
 
     /// <summary>
     /// Tab order: elements with a positive index come first, lowest first, then the rest in document order. A

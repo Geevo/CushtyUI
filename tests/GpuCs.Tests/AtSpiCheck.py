@@ -435,6 +435,53 @@ def wait_event(prefix, seconds=5):
         pump(0.05)
     return None
 
+if mode == "rich":
+    # A rich-text editor: "<p>Hi <b>Ann</b>, see <a href=...>the notes</a>.</p><ul><li>one</li></ul>".
+    e = find(app, "Message", "entry")
+    check(e is not None, "the editor is an entry named by its placeholder")
+    st = states(e).split()
+    check("multi-line" in st and "editable" in st and "single-line" not in st, f"multi-line and editable: {st}")
+    t = e.get_text_iface()
+    text = Atspi.Text.get_text(t, 0, -1)
+    check(text == "Hi Ann, see the notes.\none", f"its text: {text!r}")
+    run = Atspi.Text.get_attribute_run(t, 4, False)
+    print("run at 4:", run)
+    attrs, start, end = run.attributes if hasattr(run, "attributes") else run[0], run.start_offset if hasattr(run, "start_offset") else run[1], run.end_offset if hasattr(run, "end_offset") else run[2]
+    check(dict(attrs).get("weight") == "700" and (start, end) == (3, 6), f"Ann is bold: {dict(attrs)} {start}..{end}")
+    plain = Atspi.Text.get_attribute_run(t, 1, False)
+    print("run at 1:", plain)
+    check(Atspi.Text.get_text_attribute_value(t, 4, "weight") == "700", "the weight of Ann")
+    check(Atspi.Text.get_text_attribute_value(t, 13, "underline") == "single", "a link is underlined")
+    ht = e.get_hypertext_iface()
+    check(ht is not None and Atspi.Hypertext.get_n_links(ht) == 1, "one link")
+    link = Atspi.Hypertext.get_link(ht, 0)
+    s0, s1 = Atspi.Hyperlink.get_start_index(link), Atspi.Hyperlink.get_end_index(link)
+    check(text[s0:s1] == "the notes", f"the link covers {text[s0:s1]!r}")
+    check(Atspi.Hyperlink.get_uri(link, 0) == "https://example.com", f"its address: {Atspi.Hyperlink.get_uri(link, 0)!r}")
+    obj = Atspi.Hyperlink.get_object(link, 0)
+    check(obj.get_role_name() == "link" and obj.get_name() == "the notes", f"the link object: {obj.get_role_name()} {obj.get_name()!r}")
+    check(Atspi.Hypertext.get_link_index(ht, 14) == 0 and Atspi.Hypertext.get_link_index(ht, 2) == -1, "link indexes")
+    # The caret, moved from outside.
+    check(Atspi.Text.set_caret_offset(t, 6), "setting the caret")
+    pump()
+    check(wait_event("object:text-caret-moved 6") is not None, "a caret move is announced")
+    # Typing through EditableText keeps the formatting: after Ann it is bold.
+    et = e.get_editable_text_iface()
+    check(Atspi.EditableText.insert_text(et, 6, "ie", 2), "inserting")
+    pump()
+    check(wait_event("object:text-changed:insert 6") is not None, "the insert is announced")
+    check(Atspi.EditableText.delete_text(et, 0, 3), "deleting")
+    pump()
+    text = Atspi.Text.get_text(e.get_text_iface(), 0, -1)
+    check(text == "Annie, see the notes.\none", f"after editing: {text!r}")
+    # Activating the link: as Ctrl+click.
+    obj = find(app, "the notes", "link")
+    check(obj is not None and obj.get_action_iface() is not None, f"the link after editing: {states(obj) if obj else None}")
+    check(obj.get_action_iface().do_action(0), "jumping to the link")
+    pump()
+    print("OK")
+    sys.exit(0)
+
 if mode == "notices":
     listener.register("object:announcement")
     listener.register("object:state-changed:showing")

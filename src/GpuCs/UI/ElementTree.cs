@@ -85,6 +85,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public float WrapCross;         // and the depth of its lines measured at that length
         public bool HasSentCaret;       // caret + decorations sent for the current focus
         public Vector3 SentCaret;
+        public bool HasRichLink;       // a rich-text editor given a link message
         public int SentEditVersion, SentEditTextVersion;
         public Vector4 SentEditBox;
         public bool Overlay;            // a popup: placed against its anchor after layout, ordered last, unclipped
@@ -314,6 +315,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         ApplyPendingDay();
         CollectNoHit();
         if (_focused >= 0 && _editors[_focused] != null) SyncEditor(_focused);
+        _richGeneration++;
+        if (_focused >= 0 && _nodes[_focused].Part == ControlPart.RichText) SyncRich(_focused);
         ValidateSelection();
         _semanticChanges++;
         _morphFromCount = 0;
@@ -433,6 +436,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _selects[n] = desc.Select;
             _controls[n] = desc.Control;
             node.Part = desc.Part;
+            if (desc.Part == ControlPart.RichText) ReconcileRich(n, ref desc);
             if (desc.Part == ControlPart.Toasts) _toastStack = n;
             node.Masked = desc.Masked;
             if (node.SplitPosition != desc.SplitPosition)
@@ -648,6 +652,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Array.Resize(ref _clicks, n * 2);
                 Array.Resize(ref _texts, n * 2);
                 Array.Resize(ref _editors, n * 2);
+                Array.Resize(ref _richShapes, n * 2);
+                Array.Resize(ref _richLinks, n * 2);
                 Array.Resize(ref _dismiss, n * 2);
                 Array.Resize(ref _contextMenus, n * 2);
                 Array.Resize(ref _drops, n * 2);
@@ -2132,7 +2138,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _now = now;
         LastCommands = 0;
         int target = FindUp(NodeOf(hitVisualId), pressable: true);
-        if (HandlerAbove(NodeOf(hitVisualId), InputKind.Focus) >= 0) FocusForPress(NodeOf(hitVisualId)); // a custom control takes the focus, quietly
+        _pressKeptFocus = false;
+        if (KeepsFocusAbove(NodeOf(hitVisualId))) _pressKeptFocus = _focused >= 0; // a toolbar: the editor keeps it
+        else if (HandlerAbove(NodeOf(hitVisualId), InputKind.Focus) >= 0) FocusForPress(NodeOf(hitVisualId)); // a custom control takes the focus, quietly
         else if (_focused >= 0) SetFocus(-1); // pointer interaction hides the keyboard focus ring
         _pressed = target;
         if (target >= 0) SyncPaint(target, interaction: true);
@@ -2380,6 +2388,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _now = now;
         LastCommands = 0;
         if (FocusedEditor != null) SyncEditor(_focused);
+        else if (FocusedRich != null) SyncRich(_focused);
     }
 
     // Display text = text[..caret] + preedit + text[caret..] (see Ui.TextField); indices map across it.
@@ -2532,6 +2541,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _now = now;
         LastCommands = 0;
         int n = EditorAbove(NodeOf(hitVisualId));
+        if (n < 0 && RichPointerDown(NodeOf(hitVisualId), x, y, clicks, modifiers, snapshot)) return true;
         if (n < 0) return SelectionPointerDown(hitVisualId, x, y, clicks, modifiers, snapshot);
         ClearTextSelection();
         TextEditor ed = _editors[n]!;
@@ -2558,6 +2568,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         int n = _selecting;
+        if (n < 0 && _richSelecting >= 0) return RichPointerMove(x, y, snapshot);
         if (n < 0)
         {
             if (!_selDragging) return false;
@@ -2574,6 +2585,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Ends a selection drag. Returns true if one was in progress.</summary>
     public bool EditorPointerUp()
     {
+        if (_richSelecting >= 0)
+        {
+            _richSelecting = -1;
+            return true;
+        }
         if (_selecting < 0) return SelectionPointerUp();
         _selecting = -1;
         return true;
@@ -2589,6 +2605,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         TextEditor? ed = FocusedEditor;
+        if (ed == null && FocusedRich != null) return ev.Kind == PlatformEventKind.KeyDown ? RichKey(in ev, host) : EditResult.None;
         if (ed == null)
         {
             if (ev.Kind != PlatformEventKind.KeyDown) return EditResult.None;
@@ -2698,6 +2715,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public EditResult EditorText(in PlatformEvent ev, double now)
     {
         TextEditor? ed = FocusedEditor;
+        if (ed == null && FocusedRich != null)
+        {
+            _now = now;
+            LastCommands = 0;
+            return RichText(in ev);
+        }
         if (ed == null) return EditResult.None;
         _now = now;
         LastCommands = 0;
@@ -2724,6 +2747,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         area = default;
         caretX = 0;
+        if (FocusedRich != null) return RichInputArea(snapshot, out area, out caretX);
         if (FocusedEditor == null || !_nodes[_focused].HasSentCaret) return false;
         ref Node node = ref _nodes[_focused];
         RectF rect = snapshot != null && snapshot.TryGetBounds(_focused + 1, out RectF presented) ? presented : node.SentRect;
@@ -2941,6 +2965,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return true;
     }
 
+    // A dialog that asks for a line of text opens on its first single-line field; Enter there still presses the default.
+    private int FieldIn(int dialog)
+    {
+        int end = NextOutside(dialog);
+        for (int n = _nodes[dialog].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
+            if (_editors[n] is { Multiline: false } && IsFocusable(n)) return n;
+        return -1;
+    }
+
     private int DefaultIn(int dialog)
     {
         int end = NextOutside(dialog);
@@ -3016,6 +3049,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int[] _menuPopup = new int[4];
     private int[] _menuReturn = new int[4];
     private int _menuDepth;
+    private bool _pressKeptFocus; // the last press was in a KeepsFocus element, with something focused
     private bool _menuSwitch; // the next menu to open was asked for with Left or Right from its neighbour's
 
     private bool IsInside(int n, int ancestor)
@@ -3061,9 +3095,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             else if (_nodes[top].Part == ControlPart.FieldPopup) FieldOpened(top);
             else if (_nodes[top].Modal)
             {
-                int d = DefaultIn(top);
+                int d = FieldIn(top);
+                if (d < 0) d = DefaultIn(top);
                 if (d >= 0) SetFocus(d);
                 else MenuEdge(top, last: false);
+            }
+            else if (_pressKeptFocus && !switched)
+            {
+                // Opened by a press in a toolbar: its first item takes the keys, without the ring; closing it gives the
+                // focus back to the editor.
+                _pressKeptFocus = false;
+                if (MenuEdge(top, last: false) && _focused >= 0) { _quietFocus = true; SyncPaint(_focused, interaction: true); }
             }
             else if (_focused >= 0 || switched) MenuEdge(top, last: false);
         }
@@ -3482,7 +3524,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (node.Disabled) return PointerCursor.Default;
             if (node.HasInput && _inputs[n].HasCursor) return _inputs[n].Cursor;
             if (node.Part == ControlPart.ColumnEdge) return PointerCursor.ResizeHorizontal;
-            if (_editors[n] != null) return PointerCursor.Text;
+            if (_editors[n] != null || node.Part == ControlPart.RichText) return PointerCursor.Text;
             if (node.HasClick || node.Overlay) return PointerCursor.Default;
         }
         return PointerCursor.Default;
@@ -3528,7 +3570,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public int FocusedVisualId => _focused < 0 ? -1 : _focused + 1;
 
     private bool IsFocusable(int n) => _nodes[n].Alive && !_nodes[n].Disabled
-        && (_nodes[n].HasClick || _editors[n] != null || _nodes[n].Part == ControlPart.ColorPad || TakesFocus(n)
+        && (_nodes[n].HasClick || _editors[n] != null || _nodes[n].Part is ControlPart.ColorPad or ControlPart.RichText || TakesFocus(n)
             || (IsListContainer(n) && RowNode(n, 0) < 0 && _nodes[n].FirstChild < 0)); // an empty list is a stop of its own
 
     private int NextPreOrder(int n)
@@ -3969,6 +4011,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SyncPaint(old, interaction: true);
             if (RingOwner(old) != old) SyncPaint(RingOwner(old), interaction: true);
             FieldBlurred(old);
+            if (_nodes[old].Part == ControlPart.RichText) RichBlurred(old);
             if (_nodes[old].HasSentCaret)
             {
                 Send(CompositorCommand.Caret(old + 1, 0, 0, 0, _now));
@@ -3980,6 +4023,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         SyncPaint(n, interaction: true);
         if (RingOwner(n) != n) SyncPaint(RingOwner(n), interaction: true);
         if (_editors[n] != null) SyncEditor(n);
+        else if (_nodes[n].Part == ControlPart.RichText) SyncRich(n);
         RevealInScroller(n);
     }
 

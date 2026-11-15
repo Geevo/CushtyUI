@@ -56,6 +56,14 @@ public sealed partial class ElementTree<TMsg>
 
     private enum InputKind : byte { Focus, Drag, Move, Wheel, DoubleClick }
 
+    // Inside an element made with KeepsFocus: a press there leaves the focus alone.
+    private bool KeepsFocusAbove(int n)
+    {
+        for (; n >= 0; n = _nodes[n].Parent)
+            if (_nodes[n].HasInput && _inputs[n].KeepsFocus) return true;
+        return false;
+    }
+
     // Pointer --------------------------------------------------------------------------------------
 
     /// <summary>

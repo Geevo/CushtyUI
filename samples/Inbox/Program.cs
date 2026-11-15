@@ -14,6 +14,7 @@
 //   --type-search      with --bench: scroll the list to its end, click into the search field, wait 0.5 s, then type
 //                      "al", Backspace, Backspace, ... at 30 keys/s (the list shrinks and grows under a deep scroll offset)
 //   --busy             with --type: flip the accent colour every 0.4 s, so something is always animating while keys arrive
+//   --rich             the notes as a rich-text editor holding the same text (with --type: compare the two editors)
 //   --drag             with --bench: hold the list's scrollbar thumb and sweep it end to end and back once a second
 //                      (1000 Hz pointer moves, one per event batch); counts presented frames that showed a blank gap in the list
 //   --resize <W>x<H>   with --bench: post a synthetic resize to W×H physical px at bench step 120 (2 s in scroll mode)
@@ -34,7 +35,7 @@ using GpuCs.UI;
 
 int rows = 100_000, glyphs = 0, resizeW = 0, resizeH = 0;
 double bench = 0;
-bool eager = false, empty = false, type = false, typeSearch = false, drag = false, busy = false;
+bool eager = false, empty = false, type = false, typeSearch = false, drag = false, busy = false, rich = false;
 var pacing = GpuCs.Graphics.WebGpu.PresentPacing.Fifo;
 for (int i = 0; i < args.Length; i++)
 {
@@ -54,11 +55,12 @@ for (int i = 0; i < args.Length; i++)
         case "--type-search": type = typeSearch = true; break;
         case "--drag": drag = true; break;
         case "--busy": busy = true; break;
+        case "--rich": rich = true; break;
         case "--immediate": pacing = GpuCs.Graphics.WebGpu.PresentPacing.Immediate; break;
     }
 }
 
-return DesktopHost.Run(new InboxApp(rows, glyphs, bench, resizeW, resizeH) { Eager = eager, Empty = empty, TypeBench = type, TypeSearch = typeSearch, DragBench = drag, Busy = busy },
+return DesktopHost.Run(new InboxApp(rows, glyphs, bench, resizeW, resizeH) { Eager = eager, Empty = empty, TypeBench = type, TypeSearch = typeSearch, DragBench = drag, Busy = busy, Rich = rich },
     new DesktopOptions { Title = "gpu-cs · Inbox", Width = glyphs > 0 ? 1400 : 1100, Height = glyphs > 0 ? 940 : 720, Pacing = pacing });
 
 public enum Action : byte { None, Select, Count, Theme, Wrap }
@@ -94,10 +96,13 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
     /// <summary>--busy with --type: flip the accent every 0.4 s, so colours are always springing while keys arrive.</summary>
     public bool Busy { get; init; }
     public bool DragBench { get; init; }
+    // The notes as a rich-text editor holding the same text, to compare typing into the two.
+    public bool Rich { get; init; }
 
     // Text fields: app state like any other. The list shows the rows whose sender starts with the search.
     private readonly TextEditor _search = new(32);
     private readonly TextEditor _notes = new(2048) { Multiline = true };
+    private readonly RichTextState _richNotes = new(2048);
     private int[] _matches = [];
     private int _matchCount, _filteredVersion = -1;
     private const string Phrase = "the quick brown fox jumps over the lazy dog. ";
@@ -136,6 +141,8 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
         for (int i = 0; i < notes.Length; i++) notes[i] = Paragraph[i % Paragraph.Length];
         _notes.SetText(notes);
         _notes.MoveTo(0);
+        _richNotes.SetText(notes);
+        _richNotes.MoveTo(0);
         if (benchSeconds > 0)
         {
             _benchEnd = ui.Now + 1.0 + benchSeconds;
@@ -143,7 +150,7 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
             Console.WriteLine(glyphTarget > 0
                 ? $"[bench] colour pulse every 0.4 s over ~{glyphTarget} glyphs for {benchSeconds:F1}s"
                 : DragBench ? $"[bench] dragging the scrollbar thumb end to end and back once a second over {rowCount} rows for {benchSeconds:F1}s"
-                : TypeBench ? $"[bench] typing 30 characters/s into a {(TypeSearch ? _search : _notes).Length}-character field for {benchSeconds:F1}s"
+                : TypeBench ? $"[bench] typing 30 characters/s into a {(TypeSearch ? _search.Length : Rich ? _richNotes.Length : _notes.Length)}-character field for {benchSeconds:F1}s"
                 : $"[bench] synthetic wheel input at 60 Hz over {rowCount} rows ({(Eager ? "eager" : "virtualised")}) for {benchSeconds:F1}s");
         }
     }
@@ -233,8 +240,11 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
                 .Key(8).Ellipsis().TextColor(accent).Animate(SpringSpec.Smooth);
             ui.TextField(_search, "Search senders…").Key(11);
             // A multi-line field grows with its text; its scroller keeps the caret in view.
-            using (ui.Column().Key(12).Grow().MinHeight(60).Scroll().Scrollbars().Radius(6).Begin())
-                ui.TextField(_notes, "Notes").Key(1).LineHeight(1.3f);
+            // The rich editor scrolls itself, so it takes the space instead.
+            if (Rich) ui.RichTextEditor(_richNotes, new Msg(Action.None), placeholder: "Notes").Key(12).Grow().MinHeight(60).Scrollbars().Label("Notes");
+            else
+                using (ui.Column().Key(12).Grow().MinHeight(60).Scroll().Scrollbars().Radius(6).Begin())
+                    ui.TextField(_notes, "Notes").Key(1).LineHeight(1.3f);
             ui.Text($"{_matchCount:N0} of {rowCount:N0} rows · scrolling runs on the render thread").Key(10).FontSize(12).TextColor(Muted).Wrap(); // wraps at the column's arranged width
         }
 
@@ -326,7 +336,7 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
                 long appAlloc = appNow - _appAllocAtStart;
                 Console.WriteLine($"[bench] app renders during bench: {Stats.RenderCount - _rendersAtStart} ({Stats.WindowShifts} for list window shifts) | app-thread allocated {appAlloc} bytes | nodes {Tree.NodeCount} | hover refreshes after scroll {Stats.HoverRefreshes} ({Stats.HoverChangesFromScroll} moved the hover)");
                 if (TypeBench)
-                    Console.WriteLine($"[bench] field: {(TypeSearch ? _search : _notes).Length} characters, {_matchCount} rows match | second half: {_allocatingKeystrokes} of {_keystrokes} keystrokes allocated ({_keystrokeBytes} bytes)");
+                    Console.WriteLine($"[bench] field: {(TypeSearch ? _search.Length : Rich ? _richNotes.Length : _notes.Length)} characters, {_matchCount} rows match | second half: {_allocatingKeystrokes} of {_keystrokes} keystrokes allocated ({_keystrokeBytes} bytes)");
                 if (DragBench)
                     Console.WriteLine($"[bench] drag: {_dragMoves} pointer moves | {_dragGapSamples} of {_dragSamples} presented frames showed a gap in the list (second half {_dragSecondHalfGaps} of {_dragSecondHalfSamples}); largest gap {_dragWorstGap:F0} px");
                 if (glyphTarget == 0)

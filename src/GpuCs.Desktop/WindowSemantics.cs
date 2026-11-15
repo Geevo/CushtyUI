@@ -116,6 +116,7 @@ internal sealed class WindowSemantics : ISemanticTree, ISemanticActions, IWindow
     public bool Activate(int visualId) => ActionsFor(visualId, out int id)?.Activate(id) ?? false;
     public bool SetValue(int visualId, double value) => ActionsFor(visualId, out int id)?.SetValue(id, value) ?? false;
     public bool SetText(int visualId, string text) => ActionsFor(visualId, out int id)?.SetText(id, text) ?? false;
+    public bool ReplaceText(int visualId, int start, int end, string text) => ActionsFor(visualId, out int id)?.ReplaceText(id, start, end, text) ?? false;
     public bool Select(int visualId, int anchor, int caret) => ActionsFor(visualId, out int id)?.Select(id, anchor, caret) ?? false;
     public bool Step(int visualId, int steps) => ActionsFor(visualId, out int id)?.Step(id, steps) ?? false;
     public bool Expand(int visualId, bool expand) => ActionsFor(visualId, out int id)?.Expand(id, expand) ?? false;

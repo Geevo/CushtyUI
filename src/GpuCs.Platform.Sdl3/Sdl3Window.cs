@@ -370,6 +370,14 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         fixed (byte* p = _utf8) Sdl.SDL_SetClipboardText(p);
     }
 
+    public void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
+    {
+        if (html.IsEmpty) SetClipboardText(text);
+        else SdlClipboard.Set(text, html);
+    }
+
+    public int GetClipboardHtml(ref char[] buffer) => SdlClipboard.GetHtml(ref buffer);
+
     public int GetClipboardText(ref char[] buffer)
     {
         byte* p = Sdl.SDL_GetClipboardText();

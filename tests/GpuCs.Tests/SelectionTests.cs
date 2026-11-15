@@ -162,6 +162,18 @@ public class SelectionTests
         await Assert.That(f.Selected()).IsEqualTo(First + "\n" + Para + "\n" + Last);
         f.Host.Key('c', KeyModifiers.Ctrl);
         await Assert.That(f.Host.TextInput.Clipboard).IsEqualTo(First + "\n" + Para + "\n" + Last);
+        // HTML beside it, the spans' decorations kept.
+        await Assert.That(f.Host.TextInput.ClipboardHtml)
+            .IsEqualTo("<p>Alpha beta gamma</p><p>Read the <u>release notes</u> before you upgrade.</p><p>Last line</p>");
+        // A selection inside one span: just that part.
+        Vector2 a = f.At(f.Paragraph, 2), b = f.At(f.Paragraph, 8);
+        f.Host.Click(a.X, a.Y);
+        f.Host.Click(b.X, b.Y, KeyModifiers.Shift);
+        f.Host.Key('c', KeyModifiers.Ctrl);
+        await Assert.That(f.Host.TextInput.ClipboardHtml).IsEqualTo("<p>ad the</p>");
+        for (int i = 0; i < 4; i++) f.Host.Key(Keys.Right, KeyModifiers.Shift);
+        f.Host.Key('c', KeyModifiers.Ctrl);
+        await Assert.That(f.Host.TextInput.ClipboardHtml).IsEqualTo("<p>ad the <u>rel</u></p>");
     }
 
     [Test]

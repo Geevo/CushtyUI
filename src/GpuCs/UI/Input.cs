@@ -178,6 +178,7 @@ public class WheelState
 internal struct InputDesc<TMsg> where TMsg : struct
 {
     public bool Focusable;
+    public bool KeepsFocus;          // a press here leaves the focus where it is
     public int TabIndex;
     public KeyState? Key;
     public TMsg KeyMessage;

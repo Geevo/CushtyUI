@@ -1,0 +1,340 @@
+using GpuCs.Desktop;
+using GpuCs.Platform;
+using GpuCs.Text;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+public readonly record struct RtMsg(int Kind);
+
+// The rich-text editor in a window, with a plain field beside it to take the focus.
+internal sealed class RichApp : UiApp<RtMsg>
+{
+    public const int Width = 560, Height = 420;
+    public const int Changed = 1, Link = 2;
+
+    public readonly RichTextState Body;
+    public readonly TextEditor Other = new();
+    public int Changes, Links;
+
+    public RichApp(RichTextState? body = null) => Body = body ?? new RichTextState();
+
+    protected override void Render(Ui<RtMsg> ui)
+    {
+        ui.Root.Fill(ui.Theme.Background).Padding(24);
+        using (ui.Column().Key(1).Gap(12).FillWidth().FillHeight().Begin())
+        {
+            ui.TextField(Other, "Subject").Key(1).Width(300);
+            ui.RichTextEditor(Body, new RtMsg(Changed), new RtMsg(Link), new RichTextStyle { Code = new FontId(4) }, "Message")
+                .Key(2).FillWidth().Grow();
+        }
+    }
+
+    protected override void Update(UiContext ctx, RtMsg msg)
+    {
+        if (msg.Kind == Changed) Changes++;
+        else if (msg.Kind == Link) Links++;
+    }
+}
+
+public class RichEditorTests
+{
+    internal const string Sample =
+        "<p>Hi <b>Ann</b>, the <i>plan</i> for <u>Monday</u> is <s>off</s> on: see <a href=\"https://example.com\">the notes</a> and run <code>make</code>.</p>" +
+        "<ul><li>Bring the <b>slides</b></li><li>Book a room<ul><li>Second floor</li><li>Not the <i>loud</i> one</li></ul></li></ul>" +
+        "<ol><li>Arrive</li><li>Present</li><li>Leave</li></ol>" +
+        "<blockquote><p>Done is better than perfect.</p></blockquote>" +
+        "<pre>for (int i = 0; i &lt; 3; i++)\n    Go(i);</pre>" +
+        "<p>Thanks</p>";
+
+    internal static HeadlessHost Open(RichApp app, FontLibrary fonts, float scale = 1, SystemTheme theme = SystemTheme.Light) =>
+        new(app, new HeadlessOptions { Width = RichApp.Width, Height = RichApp.Height, Scale = scale, Fonts = fonts, SystemTheme = theme });
+
+    private static void FocusEditor(HeadlessHost host)
+    {
+        host.Settle();
+        host.Focus("Message", Role.TextField);
+        host.Settle();
+    }
+
+    [Test]
+    public async Task TypingKeysAndShortcutsEditTheState()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RichApp();
+        using HeadlessHost host = Open(app, fonts);
+        FocusEditor(host);
+        host.Type("one ");
+        host.Key(Keys.B, KeyModifiers.Ctrl);
+        host.Type("two");
+        host.Key(Keys.B, KeyModifiers.Ctrl);
+        host.Type(" three");
+        await Assert.That(app.Body.ToHtml()).IsEqualTo("<p>one <b>two</b> three</p>");
+        await Assert.That(app.Changes).IsGreaterThan(0);
+
+        host.Key(Keys.Enter);
+        host.Type("next");
+        host.Key(Keys.Enter, KeyModifiers.Shift);
+        host.Type("line");
+        await Assert.That(app.Body.ToPlainText()).IsEqualTo("one two three\nnext\nline");
+        await Assert.That(app.Body.BlockCount).IsEqualTo(2);
+
+        // Backspace at a block's start joins it to the one before.
+        host.Key(Keys.Home);
+        host.Key(Keys.Up);
+        host.Key(Keys.Home);
+        await Assert.That(app.Body.Caret).IsEqualTo(14);
+        host.Key(Keys.Backspace);
+        await Assert.That(app.Body.BlockCount).IsEqualTo(1);
+        await Assert.That(app.Body.Caret).IsEqualTo(13);
+
+        host.Key(Keys.Z, KeyModifiers.Ctrl);
+        await Assert.That(app.Body.BlockCount).IsEqualTo(2);
+        host.Key(Keys.Z, KeyModifiers.Ctrl | KeyModifiers.Shift);
+        await Assert.That(app.Body.BlockCount).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task TabIndentsOnlyInAListAndOtherwiseMovesTheFocus()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RichApp(RichTextState.FromHtml("<ul><li>a</li><li>b</li></ul><p>c</p>"));
+        using HeadlessHost host = Open(app, fonts);
+        FocusEditor(host);
+        app.Body.MoveTo(2); // in "b"
+        host.Key(Keys.Tab);
+        await Assert.That(app.Body.Block(1).Level).IsEqualTo(1);
+        host.Key(Keys.Tab, KeyModifiers.Shift);
+        await Assert.That(app.Body.Block(1).Level).IsEqualTo(0);
+        app.Body.MoveTo(4); // in "c"
+        host.Key(Keys.Tab);
+        await Assert.That(host.Find("Message", Role.TextField).Is(SemanticState.Focused)).IsFalse();
+    }
+
+    [Test]
+    public async Task ClickingPlacesTheCaretAndCtrlClickOpensALink()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RichApp(RichTextState.FromHtml("<p>see <a href=\"https://example.com\">the notes</a> now</p><p>second</p>"));
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        SemanticNode box = host.Find("Message", Role.TextField);
+        // Far right of the first line: the end of the first block.
+        host.Click(box.Bounds.Right - 20, box.Bounds.Y + 20);
+        host.Settle();
+        await Assert.That(box = host.Find("Message", Role.TextField)).IsNotNull();
+        await Assert.That(box.Is(SemanticState.Focused)).IsTrue();
+        await Assert.That(app.Body.Caret).IsEqualTo(app.Body.BlockEnd(0));
+        // Double click selects a word.
+        host.Click(box.Bounds.X + 16, box.Bounds.Y + 20, clicks: 2);
+        await Assert.That(app.Body.HasSelection).IsTrue();
+        await Assert.That(app.Body.SelectionStart).IsEqualTo(0);
+        // Ctrl+click on the link: a message, and the address.
+        host.Click(box.Bounds.X + 60, box.Bounds.Y + 20, KeyModifiers.Ctrl);
+        host.Settle();
+        await Assert.That(app.Links).IsEqualTo(1);
+        await Assert.That(app.Body.LinkClicked).IsEqualTo("https://example.com");
+        await Assert.That(app.Body.LinkAction).IsEqualTo(RichLinkAction.Open);
+    }
+
+    [Test]
+    public async Task CopyPutsHtmlBesidePlainTextAndPastePrefersIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RichApp(RichTextState.FromHtml("<p>a <b>bold</b> word</p><ul><li>item</li></ul>"));
+        using HeadlessHost host = Open(app, fonts);
+        FocusEditor(host);
+        host.Key(Keys.A, KeyModifiers.Ctrl);
+        host.Key(Keys.C, KeyModifiers.Ctrl);
+        await Assert.That(host.TextInput.Clipboard).IsEqualTo("a bold word\n- item");
+        await Assert.That(host.TextInput.ClipboardHtml).IsEqualTo("<p>a <b>bold</b> word</p><ul><li>item</li></ul>");
+
+        host.Key(Keys.End, KeyModifiers.Ctrl);
+        host.Key(Keys.Enter);
+        host.Key(Keys.Enter); // out of the list
+        host.Key(Keys.V, KeyModifiers.Ctrl);
+        await Assert.That(app.Body.ToHtml()).IsEqualTo("<p>a <b>bold</b> word</p><ul><li>item</li></ul><p>a <b>bold</b> word</p><ul><li>item</li></ul>");
+        host.Key(Keys.Z, KeyModifiers.Ctrl);
+        host.Key(Keys.V, KeyModifiers.Ctrl | KeyModifiers.Shift);
+        await Assert.That(app.Body.ToHtml()).IsEqualTo("<p>a <b>bold</b> word</p><ul><li>item</li></ul><p>a bold word</p><p>- item</p>");
+
+        // Plain text from elsewhere: no HTML slot.
+        host.TextInput.SetClipboardText("x");
+        host.Key(Keys.V, KeyModifiers.Ctrl);
+        await Assert.That(app.Body.ToPlainText()).EndsWith("itemx");
+    }
+
+    [Test]
+    public async Task TheSampleRenders()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RichApp(RichTextState.FromHtml(Sample)) { Theme = Theme.Light };
+        using HeadlessHost host = Open(app, fonts, 2);
+        FocusEditor(host);
+        host.Key(Keys.Right); host.Key(Keys.Right); host.Key(Keys.Right);
+        for (int i = 0; i < 3; i++) host.Key(Keys.Right, KeyModifiers.Shift);
+        host.Settle();
+        await Assert.That(app.Body.SelectedText()).IsEqualTo("Ann");
+        Directory.CreateDirectory(Headless.FailureDir);
+        GpuCs.Diagnostics.Png.Save(host.Capture(), Path.Combine(Headless.FailureDir, "rich-sample.png"));
+        await Assert.That(app.Body.BlockCount).IsEqualTo(11);
+    }
+
+    [Test]
+    public async Task APlaceholderShowsWhenEmptyAndTheCaretBlinkIsTheOnlyIdleWork()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RichApp() { Theme = Theme.Light };
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        int before = host.FramesRendered;
+        host.Advance(2);
+        await Assert.That(host.FramesRendered - before).IsEqualTo(0); // not focused: nothing
+        FocusEditor(host);
+        before = host.FramesRendered;
+        host.Advance(2);
+        int blinking = host.FramesRendered - before;
+        await Assert.That(blinking).IsGreaterThan(0);
+        await Assert.That(blinking).IsLessThanOrEqualTo(6); // a blink is a frame or two each half second
+    }
+
+    [Test]
+    public async Task UpAndDownKeepTheColumnAcrossBlocks()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RichApp(RichTextState.FromHtml("<p>abcdefghij</p><ul><li>abcdefghij</li></ul><p>ab</p><p>abcdefghij</p>"));
+        using HeadlessHost host = Open(app, fonts);
+        FocusEditor(host);
+        for (int i = 0; i < 8; i++) host.Key(Keys.Right);
+        host.Key(Keys.Down); // into the list item, which is indented: the same x is about 4 chars in
+        int inItem = app.Body.Caret - app.Body.BlockStart(1);
+        await Assert.That(inItem).IsGreaterThan(2);
+        await Assert.That(inItem).IsLessThan(8);
+        host.Key(Keys.Down); // a short block: its end
+        await Assert.That(app.Body.Caret).IsEqualTo(app.Body.BlockEnd(2));
+        host.Key(Keys.Down); // and back to the column it came from
+        await Assert.That(app.Body.Caret - app.Body.BlockStart(3)).IsEqualTo(8);
+        host.Key(Keys.Up, KeyModifiers.Shift);
+        host.Key(Keys.Up, KeyModifiers.Shift);
+        await Assert.That(app.Body.SelectionStart - app.Body.BlockStart(1)).IsEqualTo(inItem);
+    }
+
+    [Test]
+    public async Task TypingAtTheEndScrollsTheCaretIntoView()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RichApp();
+        using HeadlessHost host = Open(app, fonts);
+        FocusEditor(host);
+        for (int i = 0; i < 30; i++) { host.Type($"line {i}"); host.Key(Keys.Enter); }
+        host.Type("last");
+        host.Settle();
+        SemanticNode box = host.Find("Message", Role.TextField);
+        await Assert.That(host.TextInput.Area.Bottom).IsLessThanOrEqualTo(box.Bounds.Bottom);
+        await Assert.That(host.TextInput.Area.Y).IsGreaterThanOrEqualTo(box.Bounds.Y);
+        host.Key(Keys.Home, KeyModifiers.Ctrl);
+        host.Settle();
+        await Assert.That(app.Body.Caret).IsEqualTo(0);
+        await Assert.That(host.TextInput.Area.Y).IsGreaterThanOrEqualTo(box.Bounds.Y);
+        await Assert.That(host.TextInput.Area.Y).IsLessThan(box.Bounds.Y + 40);
+    }
+
+    [Test]
+    public async Task ImeCompositionShowsAtTheCaretAndCommitsWithTheTypingMarks()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RichApp(RichTextState.FromHtml("<p>ab</p>"));
+        using HeadlessHost host = Open(app, fonts);
+        FocusEditor(host);
+        host.Key(Keys.End);
+        host.Key(Keys.I, KeyModifiers.Ctrl);
+        var ev = new PlatformEvent { Kind = PlatformEventKind.TextEditing };
+        ev.SetText("かな");
+        host.Post(ev);
+        host.Pump();
+        await Assert.That(app.Body.Preedit.ToString()).IsEqualTo("かな");
+        await Assert.That(app.Body.Text.ToString()).IsEqualTo("ab");
+        host.Type("仮名");
+        await Assert.That(app.Body.Preedit.IsEmpty).IsTrue();
+        await Assert.That(app.Body.ToHtml()).IsEqualTo("<p>ab<i>仮名</i></p>");
+    }
+
+    [Test, NotInParallel("atspi")]
+    public async Task AScreenReaderReadsMarksLinksAndTypesOverAtSpi()
+    {
+        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RichApp(RichTextState.FromHtml("<p>Hi <b>Ann</b>, see <a href=\"https://example.com\">the notes</a>.</p><ul><li>one</li></ul>"));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = RichApp.Width, Height = RichApp.Height, Fonts = fonts, Render = false, Accessibility = true });
+        host.Settle();
+        host.Focus("Message", Role.TextField);
+        var (code, log) = AccessibilityTests.RunAtSpi(host, "rich");
+        await Assert.That(code).IsEqualTo(0).Because(log);
+        await Assert.That(app.Body.ToHtml()).IsEqualTo("<p><b>Annie</b>, see <a href=\"https://example.com\">the notes</a>.</p><ul><li>one</li></ul>");
+        await Assert.That(app.Links).IsEqualTo(1);
+        await Assert.That(app.Body.LinkClicked).IsEqualTo("https://example.com");
+    }
+
+    [Test]
+    public async Task EditingALongMessageAllocatesNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var html = new System.Text.StringBuilder();
+        while (html.Length < 24000) html.Append(Sample);
+        var body = RichTextState.FromHtml(html.ToString());
+        var app = new RichApp(body);
+        using HeadlessHost host = Open(app, fonts);
+        FocusEditor(host);
+        int length = body.Length;
+        void Round()
+        {
+            // The same place each round: the start of the 40th block, a list item.
+            host.Key(Keys.Home, KeyModifiers.Ctrl);
+            for (int i = 0; i < 40; i++) host.Key(Keys.Down);
+            host.Settle();
+            // Typing and deleting.
+            host.Type("hello there ");
+            for (int i = 0; i < 12; i++) host.Key(Keys.Backspace);
+            host.Settle();
+            // Caret moves.
+            for (int i = 0; i < 5; i++) host.Key(Keys.Right);
+            for (int i = 0; i < 5; i++) host.Key(Keys.Left);
+            for (int i = 0; i < 3; i++) host.Key(Keys.Down);
+            for (int i = 0; i < 3; i++) host.Key(Keys.Up);
+            host.Key(Keys.End);
+            host.Key(Keys.Home);
+            host.Settle();
+            // Selecting, and marks toggled on and off.
+            for (int i = 0; i < 6; i++) host.Key(Keys.Right, KeyModifiers.Shift);
+            host.Key(Keys.B, KeyModifiers.Ctrl);
+            host.Key(Keys.I, KeyModifiers.Ctrl);
+            host.Settle();
+            host.Key(Keys.B, KeyModifiers.Ctrl);
+            host.Key(Keys.I, KeyModifiers.Ctrl);
+            host.Key(Keys.Left);
+            host.Settle();
+            // Enter splits the last paragraph and Backspace joins it again; Shift+Enter and Backspace likewise. (In the
+            // nested list item above, Backspace in the empty item would outdent it instead.)
+            host.Key(Keys.End, KeyModifiers.Ctrl);
+            host.Key(Keys.Enter);
+            host.Type("x");
+            host.Settle();
+            host.Key(Keys.Backspace);
+            host.Key(Keys.Backspace);
+            host.Key(Keys.Enter, KeyModifiers.Shift);
+            host.Settle();
+            host.Key(Keys.Backspace);
+            host.Settle();
+        }
+        for (int i = 0; i < 30; i++) Round();
+        await Assert.That(body.Length).IsEqualTo(length);
+        await Assert.That(body.Length).IsGreaterThanOrEqualTo(10000);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 10; i++) Round();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(body.Length).IsEqualTo(length);
+        await Assert.That(body.ToHtml()).IsEqualTo(RichTextState.FromHtml(html.ToString()).ToHtml());
+        await Allocations.AssertNone(bytes);
+    }
+}

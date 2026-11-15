@@ -134,6 +134,10 @@ public interface ITextInputHost
     void SetClipboardText(ReadOnlySpan<char> text);
     /// <summary>Reads the clipboard into <paramref name="buffer"/> (grown if needed); returns the length, 0 if empty.</summary>
     int GetClipboardText(ref char[] buffer);
+    /// <summary>Puts plain text and HTML on the clipboard together (apps that read HTML take it, others the text).</summary>
+    void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) => SetClipboardText(text);
+    /// <summary>Reads HTML from the clipboard into <paramref name="buffer"/>; returns the length, 0 when there is none.</summary>
+    int GetClipboardHtml(ref char[] buffer) => 0;
     /// <summary>The pointer's shape over the window.</summary>
     void SetCursor(PointerCursor cursor) { }
 }

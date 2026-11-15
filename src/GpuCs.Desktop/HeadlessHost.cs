@@ -64,13 +64,30 @@ public sealed class HeadlessTextInput : ITextInputHost
         CaretX = caretX;
     }
 
-    public void SetClipboardText(ReadOnlySpan<char> text) => Clipboard = text.ToString();
+    /// <summary>The clipboard's HTML, beside <see cref="Clipboard"/> ("" when only plain text was put there).</summary>
+    public string ClipboardHtml { get; set; } = "";
 
-    public int GetClipboardText(ref char[] buffer)
+    public void SetClipboardText(ReadOnlySpan<char> text)
     {
-        if (buffer.Length < Clipboard.Length) buffer = new char[Clipboard.Length];
-        Clipboard.CopyTo(buffer);
-        return Clipboard.Length;
+        Clipboard = text.ToString();
+        ClipboardHtml = "";
+    }
+
+    public void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
+    {
+        Clipboard = text.ToString();
+        ClipboardHtml = html.ToString();
+    }
+
+    public int GetClipboardText(ref char[] buffer) => Read(Clipboard, ref buffer);
+
+    public int GetClipboardHtml(ref char[] buffer) => Read(ClipboardHtml, ref buffer);
+
+    private static int Read(string s, ref char[] buffer)
+    {
+        if (buffer.Length < s.Length) buffer = new char[s.Length];
+        s.CopyTo(buffer);
+        return s.Length;
     }
 }
 
