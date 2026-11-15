@@ -83,8 +83,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
 
     /// <summary>
     /// The window's theme: <see cref="GpuCs.UI.Theme.Dark"/> (the default), <see cref="GpuCs.UI.Theme.Light"/>,
-    /// <see cref="GpuCs.UI.Theme.System"/> to follow the OS, or one of the app's own. Setting it re-renders once,
-    /// without animation; <c>ui.Theme</c> in <see cref="Render"/> is the resolved one.
+    /// <see cref="GpuCs.UI.Theme.System"/> to follow the OS, or one of the app's own. Setting it re-renders, and
+    /// every colour fades to the new theme together (in one frame with <see cref="MotionMode.Off"/> or reduced
+    /// motion); <c>ui.Theme</c> in <see cref="Render"/> is the resolved one.
     /// </summary>
     public Theme Theme
     {
@@ -112,6 +113,23 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
             if (_context != null) _context.ReducedMotion = value;
         }
     }
+
+    /// <summary>
+    /// How much moves on its own: <see cref="MotionMode.Full"/> (the default) springs every change to an element's
+    /// bounds and paint and fades a theme change; <see cref="MotionMode.Off"/> moves only elements with
+    /// <c>Animate</c>. <see cref="ReducedMotion"/> snaps everything either way.
+    /// </summary>
+    public MotionMode Motion
+    {
+        get => _motion;
+        set
+        {
+            _motion = value;
+            if (_tree != null) _tree.Motion = value;
+        }
+    }
+
+    private MotionMode _motion;
 
     /// <summary>
     /// Reduced transparency: glass draws the theme's solid surface instead. Set it here, before start or from
@@ -225,7 +243,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
         _appThread = Environment.CurrentManagedThreadId;
         if (_reducedMotion) ui.ReducedMotion = true;
         if (_reducedTransparency) ui.ReducedTransparency = true;
-        _tree = new ElementTree<TMsg>(ui) { PixelScale = ui.Scale, Shaper = ui.Shaper, Snapshot = ui.Snapshot };
+        _tree = new ElementTree<TMsg>(ui) { PixelScale = ui.Scale, Shaper = ui.Shaper, Snapshot = ui.Snapshot, Motion = _motion };
         _tree.Attach(_ui);
         Started(ui);
         Rebuild(ui, animate: false);
@@ -923,8 +941,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
         if (!ReferenceEquals(theme, _ui.Theme) || _ui.ReducedTransparency != ui.ReducedTransparency)
         {
             _ui.Theme = theme;
-            _ui.ReducedTransparency = ui.ReducedTransparency;
-            animate = false; // a theme switch is one frame
+            _ui.ReducedTransparency = ui.ReducedTransparency; // the tree fades the colours (MotionMode.Off: one frame)
         }
         // A pass can leave a virtualised list needing other rows (first layout, a resize): describe again.
         // Twice is enough: the second pass is laid out at the sizes the first one settled.

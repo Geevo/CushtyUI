@@ -358,8 +358,17 @@ public class ElementTreeTests
 
         Render(100);
         tree.Update(ui, 0);
-        await Assert.That(sink.Animates).IsEqualTo(1); // the column's own bounds; its child's rect is unchanged
-        await Assert.That(sink.Sets).IsEqualTo(1);     // the unanimated sibling snaps
+        await Assert.That(sink.Animates).IsEqualTo(2); // the column's bounds, and the sibling it pushes down
+        await Assert.That(sink.Sets).IsEqualTo(0);     // the child's rect is unchanged
+
+        // Without default motion only the Animate() column springs; the sibling it pushes snaps.
+        tree.Motion = MotionMode.Off;
+        sink.ResetCounts();
+        Render(50);
+        tree.Update(ui, 0);
+        await Assert.That(sink.Animates).IsEqualTo(1);
+        await Assert.That(sink.Sets).IsEqualTo(1);
+        tree.Motion = MotionMode.Full;
 
         sink.ResetCounts();
         ui.Reset(400, 400);
@@ -368,7 +377,7 @@ public class ElementTreeTests
             ui.Box().Key(2).Height(10);
         ui.Box().Key(3).Height(10);
         tree.Update(ui, 0);
-        await Assert.That(sink.Animates).IsEqualTo(2); // column moves and its child inherits the spring
+        await Assert.That(sink.Animates).IsEqualTo(3); // column moves, its child inherits the spring, the sibling moves too
     }
 
     [Test]
@@ -451,6 +460,7 @@ public class ElementTreeTests
     public async Task CompositorDrawsVisibleNodesInTreeOrder()
     {
         var (tree, ui, sink) = Make();
+        tree.Motion = MotionMode.Off; // positions are read at once, not mid-spring
         ui.Reset(200, 200);
         using (ui.Column().Key(1).Padding(10).Begin()) // transparent container: not drawn, still hit-testable
         {

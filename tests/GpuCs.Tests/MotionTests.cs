@@ -1,0 +1,241 @@
+using Custom;
+using GpuCs.Compositing;
+using GpuCs.Desktop;
+using GpuCs.Motion;
+using GpuCs.Platform;
+using GpuCs.Text;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+using Mail;
+using SceneT = GpuCs.Scene.Scene;
+
+namespace GpuCs.Tests;
+
+// Motion by default: every change to bounds and paint springs, a theme change fades, and Snap() or MotionMode.Off
+// turn it off. Pointer drags, virtualised rows, first frames and window resizes are placed at once.
+public class MotionTests
+{
+    private static (ElementTree<Msg> Tree, Ui<Msg> Ui, CompositorSink Sink) Make()
+    {
+        var sink = new CompositorSink();
+        sink.Compositor.Apply(CompositorCommand.Viewport(400, 600, 1, 0));
+        return (new ElementTree<Msg>(sink), new Ui<Msg>(), sink);
+    }
+
+    private static RectF Presented(HeadlessHost host, string name, Role role)
+    {
+        host.Compositor.TryGetBounds(host.Find(name, role).VisualId, host.Now, out RectF r);
+        return r;
+    }
+
+    [Test]
+    public async Task WhatAnExpanderPushesDownSlidesWithIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new MailApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = MailApp.Width, Height = MailApp.Height, Fonts = fonts });
+        host.Settle();
+        float before = Presented(host, "Subject", Role.TextField).Y;
+        host.Click("Cc and Bcc", Role.Button);
+        host.Advance(0.05);
+        float mid = Presented(host, "Subject", Role.TextField).Y;
+        host.Settle();
+        float after = Presented(host, "Subject", Role.TextField).Y;
+        await Assert.That(after).IsGreaterThan(before + 40);
+        await Assert.That(mid).IsGreaterThan(before).And.IsLessThan(after - 5);
+    }
+
+    [Test]
+    public async Task AThemeChangeFadesEveryColourTogether()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new MailApp { Theme = Theme.Light };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = MailApp.Width, Height = MailApp.Height, Fonts = fonts });
+        host.Settle();
+        await Assert.That(host.Compositor.Background).IsEqualTo(Theme.Light.Background);
+        app.Theme = Theme.Dark;
+        host.Advance(0.1);
+        ColorF mid = host.Compositor.Background;
+        await Assert.That(mid.R).IsLessThan(Theme.Light.Background.R).And.IsGreaterThan(Theme.Dark.Background.R);
+        await Assert.That(host.Compositor.DescribeActive(host.Now)).Contains(".4="); // element fills fade too
+        host.Settle();
+        await Assert.That(host.Compositor.Background).IsEqualTo(Theme.Dark.Background);
+        await Assert.That(host.Compositor.IsAnimating).IsFalse();
+    }
+
+    [Test]
+    public async Task WithMotionOffOrReducedMotionAThemeChangeIsOneFrame()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        foreach (bool reduced in new[] { false, true })
+        {
+            var app = new MailApp { Theme = Theme.Light };
+            if (reduced) app.ReducedMotion = true;
+            else app.Motion = MotionMode.Off;
+            using var host = new HeadlessHost(app, new HeadlessOptions { Width = MailApp.Width, Height = MailApp.Height, Fonts = fonts });
+            host.Settle();
+            app.Theme = Theme.Dark;
+            host.Advance(1 / 60.0);
+            await Assert.That(host.Compositor.Background).IsEqualTo(Theme.Dark.Background);
+            await Assert.That(host.Compositor.IsAnimating).IsFalse();
+
+            // and the expander's siblings jump
+            host.Click("Cc and Bcc", Role.Button);
+            float y = Presented(host, "Subject", Role.TextField).Y;
+            host.Settle();
+            if (reduced) await Assert.That(Presented(host, "Subject", Role.TextField).Y).IsEqualTo(y);
+        }
+    }
+
+    [Test]
+    public async Task SnapPlacesASubtreeAtOnceAndAnimateInsideBringsMotionBack()
+    {
+        var (tree, ui, sink) = Make();
+        void Render(float h)
+        {
+            ui.Reset(400, 400);
+            ui.Box().Key(1).Height(h);
+            using (ui.Column().Key(2).Snap().Begin())
+            {
+                ui.Box().Key(1).Height(10);
+                ui.Box().Key(2).Height(10).Animate(SpringSpec.Snappy);
+            }
+        }
+        Render(50);
+        tree.Update(ui, 0);
+        sink.ResetCounts();
+        Render(100);
+        tree.Update(ui, 0);
+        // The first box grows (springs); the column and its first child snap; the Animate child springs.
+        await Assert.That(sink.Animates).IsEqualTo(2);
+        await Assert.That(sink.Sets).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task ColoursChangeOnTheQuickSpringAndLayoutOnTheThemes()
+    {
+        var (tree, ui, sink) = Make();
+        var theme = new Theme { Spring = new SpringSpec(0.5, 0.2) };
+        CompositorCommand last = default;
+        var spy = new SpySink(sink, c => { if (c.Kind == CommandKind.SetProperty && c.SpringDuration > 0) last = c; });
+        tree = new ElementTree<Msg>(spy);
+        void Render(ColorF fill, float h)
+        {
+            ui.Reset(400, 400);
+            ui.Theme = theme;
+            ui.Box().Key(1).Height(h).Fill(fill);
+        }
+        Render(ColorF.White, 10);
+        tree.Update(ui, 0);
+        Render(ColorF.Black, 10);
+        tree.Update(ui, 0);
+        await Assert.That((double)last.SpringDuration).IsEqualTo(ElementTree<Msg>.InteractionSpring.Duration).Within(1e-6);
+        Render(ColorF.Black, 20);
+        tree.Update(ui, 0);
+        await Assert.That(last.Property).IsEqualTo(VisualProperty.Bounds);
+        await Assert.That((double)last.SpringDuration).IsEqualTo(0.5).Within(1e-6);
+    }
+
+    private sealed class SpySink(CompositorSink inner, Action<CompositorCommand> spy) : ICompositorSink
+    {
+        public void Send(in CompositorCommand c)
+        {
+            spy(c);
+            inner.Send(c);
+        }
+    }
+
+    [Test]
+    public async Task AVirtualisedListsRowsDoNotSlideWhenItScrolls()
+    {
+        var (tree, ui, sink) = Make();
+        const int count = 1000;
+        const float row = 40;
+        void Describe()
+        {
+            ui.Reset(400, 600);
+            using (var rows = ui.Column().Key(1).Height(400).Virtualize(count, row).Begin())
+                for (int i = rows.First; i < rows.End; i++) ui.Text($"Row {i}").Fill(ColorF.White); // unkeyed: matched by slot
+        }
+        void Pass(double t)
+        {
+            for (int pass = 0; pass < 2; pass++)
+            {
+                Describe();
+                tree.Update(ui, t);
+                if (!tree.VirtualWindowsStale) break;
+            }
+        }
+        tree.Shaper = new FakeShaper();
+        tree.Attach(ui);
+        Pass(0);
+        int list = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        double t = 0;
+        tree.Wheel(list, 0, 30 * row, t);
+        var scene = new SceneT();
+        for (int i = 0; i < 2000 && (sink.Compositor.Tick(t) || i < 2); i++) { sink.Compositor.BuildScene(scene, t); t += 1 / 240.0; }
+        var snapshot = new PresentationSnapshot();
+        sink.Compositor.WriteSnapshot(snapshot, t);
+        tree.SyncScrollOffsets(snapshot);
+        await Assert.That(tree.VirtualWindowsStale).IsTrue();
+        sink.ResetCounts();
+        Pass(t);
+        await Assert.That(tree.RealisedRows(list).First).IsGreaterThan(0);
+        await Assert.That(sink.Animates).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task WhatThePointerDragsFollowsItWithoutASpring()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new CustomApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = CustomApp.Width, Height = CustomApp.Height, Fonts = fonts });
+        host.Settle();
+        SemanticNode row = host.Find("Email the team", Role.ListItem);
+        float x = row.Bounds.X + 200, y = row.Bounds.Y + row.Bounds.Height / 2;
+        host.PointerDown(x, y);
+        host.PointerMove(x, y + 10);
+        host.Settle();
+        for (int i = 2; i <= 4; i++)
+        {
+            host.PointerMove(x, y + i * 10);
+            await Assert.That(host.Compositor.DescribeActive(host.Now)).IsEqualTo("");
+        }
+        host.PointerUp(x, y + 40);
+    }
+
+    private sealed class NotesApp : UiApp<SMsg>
+    {
+        public readonly TextEditor Notes = new(2048) { Multiline = true };
+        protected override void Render(Ui<SMsg> ui)
+        {
+            using (ui.Column().Key(1).Width(320).Padding(16).Gap(12).Begin())
+            {
+                ui.TextField(Notes, "Notes").Key(1);
+                ui.Text("Below").Key(2);
+            }
+        }
+        protected override void Update(UiContext ui, SMsg m) { }
+    }
+
+    [Test]
+    public async Task WhatTypingReflowsMovesAtOnce()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NotesApp();
+        app.Notes.SetText("The quick brown fox jumps over the lazy");
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Click("Notes", Role.TextField);
+        host.Key(Keys.End, KeyModifiers.Ctrl);
+        host.Settle();
+        float before = Presented(host, "Below", Role.Text).Y;
+        for (int i = 0; i < 12; i++)
+        {
+            host.Type(" dog");
+            host.Pump();
+            await Assert.That(host.Compositor.DescribeActive(host.Now)).IsEqualTo("");
+        }
+        await Assert.That(Presented(host, "Below", Role.Text).Y).IsGreaterThan(before + 10); // it wrapped, and the label moved down at once
+    }
+}

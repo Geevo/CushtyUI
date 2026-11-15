@@ -129,14 +129,20 @@ public class ThemeTests
         {
             int frames = switched.FramesRendered;
             app.Theme = to;
-            switched.Pump();
-            await Assert.That(switched.FramesRendered - frames).IsEqualTo(1); // one frame, nothing animates
-            switched.Settle();
-            await Assert.That(switched.FramesRendered - frames).IsEqualTo(1);
+            switched.Settle(); // the colours fade, then rest exactly on the new theme's
+            await Assert.That(switched.FramesRendered - frames).IsGreaterThan(1);
+            await Assert.That(switched.Compositor.IsAnimating).IsFalse();
+            Align(started, switched);
             var diff = ImageDiff.Compare(started.Capture(), switched.Capture(), tolerance: 0);
             if (!diff.Within) Headless.SaveFailure("theme-switch", started.Capture(), switched.Capture());
             await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
         }
+    }
+
+    // A fade takes time, and the caret blinks on the clock: bring the reference to the same moment.
+    private static void Align(HeadlessHost reference, HeadlessHost moved)
+    {
+        if (moved.Now > reference.Now) reference.Advance(moved.Now - reference.Now);
     }
 
     [Test]
@@ -153,9 +159,11 @@ public class ThemeTests
             await Assert.That(ImageDiff.Compare(light.Capture(), follows.Capture(), 0).Within).IsTrue();
             follows.SetSystemTheme(SystemTheme.Dark);
             follows.Settle();
+            Align(dark, follows);
             await Assert.That(ImageDiff.Compare(dark.Capture(), follows.Capture(), 0).Within).IsTrue();
             follows.SetSystemTheme(SystemTheme.Light);
             follows.Settle();
+            Align(light, follows);
             await Assert.That(ImageDiff.Compare(light.Capture(), follows.Capture(), 0).Within).IsTrue();
 
             // A fixed theme ignores the OS.
@@ -206,7 +214,7 @@ public class ThemeTests
             long before = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < 20; i++) Round();
             long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-            await Assert.That(host.FramesRendered - frames).IsEqualTo(80); // one frame per change
+            await Assert.That(host.FramesRendered - frames).IsGreaterThan(80); // each change fades over a few frames
             await Allocations.AssertNone(bytes);
         }
     }

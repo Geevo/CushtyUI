@@ -21,6 +21,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Spring used for hover/press fill changes on elements without their own <c>Animate</c>.</summary>
     public static readonly SpringSpec InteractionSpring = new(0.15, 0);
 
+    /// <summary>Every colour, the window's own included, moves to a new theme together on this, with no bounce.</summary>
+    public static readonly SpringSpec ThemeFade = new(0.3, 0);
+
+    /// <summary>
+    /// <see cref="MotionMode.Full"/> (the default): every change to an element's bounds or paint springs, on the
+    /// theme's spring or an <c>Animate</c> one, and a theme change fades. <see cref="MotionMode.Off"/>: only
+    /// elements with <c>Animate</c> move. Either way an element's first frame, a window resize, rows of a
+    /// virtualised list, what moves while the pointer drags and what typing reflows are placed at once, and reduced motion snaps all.
+    /// </summary>
+    public MotionMode Motion { get; set; } = MotionMode.Full;
+
     private struct Node
     {
         public long Key;
@@ -37,7 +48,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool MeasureDirty;
         public bool ArrangeDirty;
         public bool HasClick;
-        public bool Animated;           // effective: own Animate() or inherited from an ancestor
+        public bool Animated;           // effective: moves on Spring (the default, an Animate(), unless a Snap())
+        public bool OwnSpring;          // Spring comes from an Animate() on it or an ancestor, not the theme
         public SpringSpec Spring;       // effective spring
         public LayoutStyle Layout;
         public PaintStyle Paint;
@@ -224,7 +236,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // The theme of the last Update (ui.Theme): the focus ring, disabled opacity, and the window's own colours.
     private Theme _theme = Theme.Dark;
     private bool _themeSent;
-    private bool _snapPaint;
+    private bool _snapPaint, _themeFade, _typed;
 
     /// <summary>
     /// What was last presented (set by the host). Popups use it to place themselves against where
@@ -286,17 +298,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _uiInputs = ui.Inputs;
         _overlayCount = 0;
         _toastStack = -1;
-        bool themeChanged = !_themeSent || !ReferenceEquals(ui.Theme, _theme);
+        bool firstTheme = !_themeSent;
+        bool themeChanged = firstTheme || !ReferenceEquals(ui.Theme, _theme);
+        // A new theme fades every colour together on one timing (or switches in one frame without motion).
+        _themeFade = themeChanged && !firstTheme && Motion == MotionMode.Full && animate;
+        _snapPaint = themeChanged && !_themeFade;
         if (themeChanged) SendTheme(ui.Theme);
-        _snapPaint = themeChanged; // colours switch theme in one frame, even on animated elements
 
-        Reconcile(ui.Items, 0, 0, parentAnimated: false, parentSpring: default, clipAncestor: -1, parentDisabled: false, parentInert: false);
+        // What the pointer drags follows it: the default spring would lag behind.
+        // What the pointer drags and what typing reflows follow the hand at once.
+        bool defaultMotion = Motion == MotionMode.Full && !PointerHolds && !_typed;
+        Reconcile(ui.Items, 0, 0, parentAnimated: defaultMotion, parentOwn: false, parentSpring: ui.Theme.Spring, clipAncestor: -1, parentDisabled: false, parentInert: false);
         if (_morphFromCount > 0 || _morphToCount > 0) ResolveMorphs();
         DropDisabledInteraction();
         RestoreListFocus();
         SyncToasts();
         if (themeChanged) RepaintAll();
-        _snapPaint = false;
+        _snapPaint = _themeFade = _typed = false;
 
         // Wrapping text is measured at its unwrapped width, then re-broken at the width it is
         // arranged to. When that changes a label's height, layout runs again (bounded: heights only
@@ -339,7 +357,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             ref MorphSource src = ref _morphFrom[si];
             src.Matched = true;
             node.MorphFrom = si + 1;
-            SpringSpec spec = node.Animated ? node.Spring : MorphSpring;
+            SpringSpec spec = node.OwnSpring ? node.Spring : MorphSpring;
             Send(CompositorCommand.Set(n + 1, VisualProperty.Fill, src.Fill.ToVector4(), _now));
             Send(CompositorCommand.Animate(n + 1, VisualProperty.Fill, node.SentFill.ToVector4(), spec, _now));
             Send(CompositorCommand.Set(n + 1, VisualProperty.CornerRadius, new Vector4(src.Radius, 0, 0, 0), _now));
@@ -386,10 +404,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _theme = theme;
         _themeSent = true;
-        Send(CompositorCommand.Background(theme.Background, _now));
-        Send(CompositorCommand.Chrome(ChromeColor.Selection, theme.Selection, _now));
-        Send(CompositorCommand.Chrome(ChromeColor.Scrollbar, theme.Scrollbar, _now));
-        Send(CompositorCommand.Chrome(ChromeColor.ScrollbarActive, theme.ScrollbarActive, _now));
+        SpringSpec fade = _themeFade ? ThemeFade : default;
+        Send(CompositorCommand.Background(theme.Background, _now, fade));
+        Send(CompositorCommand.Chrome(ChromeColor.Selection, theme.Selection, _now, fade));
+        Send(CompositorCommand.Chrome(ChromeColor.Scrollbar, theme.Scrollbar, _now, fade));
+        Send(CompositorCommand.Chrome(ChromeColor.ScrollbarActive, theme.ScrollbarActive, _now, fade));
     }
 
     // After a theme switch: the focus ring and disabled opacity are the tree's, not the description's, so every
@@ -404,12 +423,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private static bool ClipsChildren(in ElementDesc<TMsg> desc) => desc.Overlay || desc.Layout.Clip || desc.Layout.Scroll != ScrollMode.None;
 
-    private void Reconcile(ElementDesc<TMsg>[] items, int d, int n, bool parentAnimated, SpringSpec parentSpring, int clipAncestor, bool parentDisabled, bool parentInert)
+    private void Reconcile(ElementDesc<TMsg>[] items, int d, int n, bool parentAnimated, bool parentOwn, SpringSpec parentSpring, int clipAncestor, bool parentDisabled, bool parentInert)
     {
         ref ElementDesc<TMsg> desc = ref items[d];
         bool inert = desc.Inert || parentInert;
         bool disabled = desc.Disabled || parentDisabled || inert; // inert takes no input, as disabled does, but isn't dimmed
-        bool animated = desc.Animated || parentAnimated;
+        bool own = desc.Animated || (parentOwn && !desc.Snap);
+        bool animated = own || (parentAnimated && !desc.Snap);
         SpringSpec spring = desc.Animated ? desc.Spring : parentSpring;
         {
             ref Node node = ref _nodes[n];
@@ -419,6 +439,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 MarkDirty(n);
             }
             node.Animated = animated;
+            node.OwnSpring = own;
             node.Spring = spring;
             node.HasClick = desc.HasClick;
             _clicks[n] = desc.Click;
@@ -600,7 +621,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _nodes[cn].NextSibling = -1;
             prev = cn;
 
-            Reconcile(items, dc, cn, animated, spring, childClip, disabled, inert);
+            // A virtualised list's rows are matched by slot, so a scroll would slide each one to another row's place.
+            Reconcile(items, dc, cn, desc.Virtual ? own : animated, own, spring, childClip, disabled, inert);
         }
         if (prev < 0) _nodes[n].FirstChild = -1;
         if (cursor != oldEnd) orderChanged = true;
@@ -1928,7 +1950,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 RectF src = _morphFrom[node.MorphFrom - 1].Rect;
                 node.MorphFrom = 0;
                 node.MorphShift = new Vector2(src.X - r.X, src.Y - r.Y);
-                node.MorphSpec = node.Animated ? node.Spring : MorphSpring;
+                node.MorphSpec = node.OwnSpring ? node.Spring : MorphSpring;
                 from = src;
             }
             else
@@ -1995,8 +2017,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         float opacity = node.OwnDisabled ? p.Opacity * _theme.DisabledOpacity : p.Opacity;
         bool first = !node.HasSentPaint;
-        bool animate = !first && !_snapPaint && (node.Animated || interaction);
-        SpringSpec spec = node.Animated ? node.Spring : InteractionSpring;
+        bool animate = !first && !_snapPaint && (_themeFade || node.Animated || interaction);
+        // The theme's spring is for movement; colours change on the quick interaction spring unless asked otherwise.
+        SpringSpec spec = _themeFade ? ThemeFade : node.OwnSpring ? node.Spring : InteractionSpring;
 
         if (first || node.SentFill != fill) SendPaint(n, VisualProperty.Fill, fill.ToVector4(), animate, spec);
         if (first || node.SentBorderColor != borderColor) SendPaint(n, VisualProperty.BorderColor, borderColor.ToVector4(), animate, spec);
@@ -2603,6 +2626,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public EditResult EditorKey(in PlatformEvent ev, ITextInputHost? host, double now)
     {
+        EditResult r = EditorKeyCore(in ev, host, now);
+        if (r == EditResult.TextChanged) _typed = true;
+        return r;
+    }
+
+    private EditResult EditorKeyCore(in PlatformEvent ev, ITextInputHost? host, double now)
+    {
         _now = now;
         TextEditor? ed = FocusedEditor;
         if (ed == null && FocusedRich != null) return ev.Kind == PlatformEventKind.KeyDown ? RichKey(in ev, host) : EditResult.None;
@@ -2713,6 +2743,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <see cref="PlatformEventKind.TextEditing"/> (the IME's composition) for the focused field.
     /// </summary>
     public EditResult EditorText(in PlatformEvent ev, double now)
+    {
+        EditResult r = EditorTextCore(in ev, now);
+        if (r == EditResult.TextChanged) _typed = true;
+        return r;
+    }
+
+    private EditResult EditorTextCore(in PlatformEvent ev, double now)
     {
         TextEditor? ed = FocusedEditor;
         if (ed == null && FocusedRich != null)

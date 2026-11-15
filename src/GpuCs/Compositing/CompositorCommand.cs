@@ -248,8 +248,9 @@ public struct CompositorCommand
     public static CompositorCommand Path(int id, int pathId, double time) =>
         new() { Kind = CommandKind.SetPath, VisualId = id, Value = new(pathId, 0, 0, 0), Time = time };
 
-    public static CompositorCommand Background(ColorF color, double time) =>
-        new() { Kind = CommandKind.SetBackground, Value = color.ToVector4(), Time = time };
+    /// <summary>The window's background; with a spring it moves there (a theme fade), without one it is set at once.</summary>
+    public static CompositorCommand Background(ColorF color, double time, in SpringSpec spring = default) =>
+        new() { Kind = CommandKind.SetBackground, Value = color.ToVector4(), Time = time, SpringDuration = (float)spring.Duration, SpringBounce = (float)spring.Bounce };
 
     public static CompositorCommand Loop(int id, LoopKind kind, float period, double time, float from = 0, float span = 0) =>
         new() { Kind = CommandKind.SetLoop, VisualId = id, Value = new Vector4((float)kind, period, from, span), Time = time };
@@ -257,6 +258,6 @@ public struct CompositorCommand
     public static CompositorCommand WindowHidden(bool hidden, double time) =>
         new() { Kind = CommandKind.SetWindowHidden, Value = new Vector4(hidden ? 1 : 0, 0, 0, 0), Time = time };
 
-    public static CompositorCommand Chrome(ChromeColor which, ColorF color, double time) =>
-        new() { Kind = CommandKind.SetChromeColor, VisualId = (int)which, Value = color.ToVector4(), Time = time };
+    public static CompositorCommand Chrome(ChromeColor which, ColorF color, double time, in SpringSpec spring = default) =>
+        new() { Kind = CommandKind.SetChromeColor, VisualId = (int)which, Value = color.ToVector4(), Time = time, SpringDuration = (float)spring.Duration, SpringBounce = (float)spring.Bounce };
 }

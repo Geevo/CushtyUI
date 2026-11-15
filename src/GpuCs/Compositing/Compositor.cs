@@ -311,6 +311,70 @@ public sealed class Compositor
     public ColorF ScrollbarColor { get; private set; } = new(1, 1, 1, 0.28f);
     public ColorF ScrollbarActiveColor { get; private set; } = new(1, 1, 1, 0.55f);
 
+    // The window's own colours (background, selection, scrollbars), four channels each, on springs so a theme
+    // change can fade them with everything else. Slot 0 is the background, then ChromeColor + 1.
+    private readonly SpringTrack[] _windowColors = new SpringTrack[16];
+    private bool _windowColorsSet;
+    private int _windowColorsActive;
+
+    private ColorF WindowColor(int slot, double time)
+    {
+        int b = slot * 4;
+        return new((float)_windowColors[b].Value(time), (float)_windowColors[b + 1].Value(time),
+            (float)_windowColors[b + 2].Value(time), (float)_windowColors[b + 3].Value(time));
+    }
+
+    private void SetWindowColor(int slot, in CompositorCommand cmd)
+    {
+        if (!_windowColorsSet)
+        {
+            // Seed every slot from its current colour, so the first fade starts from what is on screen.
+            _windowColorsSet = true;
+            SeedWindowColor(0, Background);
+            SeedWindowColor(1 + (int)ChromeColor.Selection, SelectionColor);
+            SeedWindowColor(1 + (int)ChromeColor.Scrollbar, ScrollbarColor);
+            SeedWindowColor(1 + (int)ChromeColor.ScrollbarActive, ScrollbarActiveColor);
+        }
+        int b = slot * 4;
+        SpringSpec spec = cmd.SpringDuration > 0 ? new SpringSpec(cmd.SpringDuration, cmd.SpringBounce) : default;
+        for (int c = 0; c < 4; c++)
+        {
+            ref SpringTrack t = ref _windowColors[b + c];
+            double v = cmd.Value[c];
+            if (cmd.SpringDuration > 0) t.AnimateTo(v, spec, cmd.Time);
+            else t.Snap(v);
+            if (t.IsActive) { _windowColorsActive++; _activeTracks++; }
+        }
+        SampleWindowColors(cmd.Time);
+        NeedsRedraw = true;
+    }
+
+    private void SeedWindowColor(int slot, ColorF color)
+    {
+        Vector4 v = color.ToVector4();
+        for (int c = 0; c < 4; c++) _windowColors[slot * 4 + c] = new SpringTrack(v[c]) { RestDelta = 0.5 / 255 };
+    }
+
+    private void SampleWindowColors(double time)
+    {
+        if (!_windowColorsSet) return;
+        Background = WindowColor(0, time);
+        SelectionColor = WindowColor(1 + (int)ChromeColor.Selection, time);
+        ScrollbarColor = WindowColor(1 + (int)ChromeColor.Scrollbar, time);
+        ScrollbarActiveColor = WindowColor(1 + (int)ChromeColor.ScrollbarActive, time);
+    }
+
+    // Advances the window colours; returns how many channels still move.
+    private int TickWindowColors(double time)
+    {
+        if (_windowColorsActive == 0) return 0;
+        int active = 0;
+        for (int i = 0; i < _windowColors.Length; i++)
+            if (_windowColors[i].IsActive && _windowColors[i].Update(time)) active++;
+        _windowColorsActive = active;
+        return active;
+    }
+
     /// <param name="glyphCache">Rasterizes text runs; without one, text visuals draw only their background.</param>
     public Compositor(GlyphCache? glyphCache = null, ImageCache? imageCache = null)
     {
@@ -401,7 +465,7 @@ public sealed class Compositor
                 }
                 break;
             case CommandKind.SetBackground:
-                Background = new ColorF(cmd.Value.X, cmd.Value.Y, cmd.Value.Z, cmd.Value.W);
+                SetWindowColor(0, cmd);
                 break;
             case CommandKind.SetLoop:
             {
@@ -425,13 +489,7 @@ public sealed class Compositor
                 break;
             case CommandKind.SetChromeColor:
             {
-                var color = new ColorF(cmd.Value.X, cmd.Value.Y, cmd.Value.Z, cmd.Value.W);
-                switch ((ChromeColor)cmd.VisualId)
-                {
-                    case ChromeColor.Selection: SelectionColor = color; break;
-                    case ChromeColor.Scrollbar: ScrollbarColor = color; break;
-                    case ChromeColor.ScrollbarActive: ScrollbarActiveColor = color; break;
-                }
+                SetWindowColor(1 + cmd.VisualId, cmd);
                 break;
             }
             case CommandKind.SetClip:
@@ -906,6 +964,7 @@ public sealed class Compositor
                 v.Resample = true;
             }
         }
+        active += TickWindowColors(time);
         _activeTracks = active;
         _lastSampleTime = time;
         if (_retiringGroups > 0) SweepRetired();
@@ -1391,6 +1450,7 @@ public sealed class Compositor
     /// <summary>Samples every visual at <paramref name="time"/> into <paramref name="scene"/>.</summary>
     public void BuildScene(global::GpuCs.Scene.Scene scene, double time)
     {
+        SampleWindowColors(time);
         ComputeFrame(time);
         int resets = _glyphCache?.Resets ?? 0, imageResets = _imageCache.Resets;
         BuildSceneOnce(scene, time);

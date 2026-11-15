@@ -22,6 +22,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public PaintStyle Paint;
     public SpringSpec Spring;
     public bool Animated;
+    public bool Snap;
     public bool HasClick;
     public TMsg Click;
     public bool HasText;
@@ -1591,10 +1592,19 @@ public readonly struct Element<TMsg> where TMsg : struct
     // Behaviour ------------------------------------------------------------------------------
 
     /// <summary>
-    /// Changes to this element's bounds and paint (from re-render or re-layout) spring to their new
-    /// values on the render thread instead of snapping.
+    /// Changes to this element's bounds and paint (from re-render or re-layout) spring to their new values on
+    /// <paramref name="spring"/>, and so do its descendants'. Every element already moves on the theme's spring
+    /// (see <see cref="ElementTree{TMsg}.Motion"/>); this picks another spring, or brings motion back inside a
+    /// <see cref="Snap"/>. It also holds while the pointer drags, which otherwise snaps what moves.
     /// </summary>
-    public Element<TMsg> Animate(in SpringSpec spring) { D.Spring = spring; D.Animated = true; return this; }
+    public Element<TMsg> Animate(in SpringSpec spring) { D.Spring = spring; D.Animated = true; D.Snap = false; return this; }
+
+    /// <summary>
+    /// Changes to this element's bounds and paint, and its descendants', take effect at once instead of
+    /// springing. For content that follows something live (a ticking value, a chart fed every frame). An
+    /// <see cref="Animate"/> inside brings motion back for that part.
+    /// </summary>
+    public Element<TMsg> Snap() { D.Snap = true; D.Animated = false; return this; }
 
     /// <summary>Message delivered to the app's Update when this element is clicked (pressed and released over it).</summary>
     public Element<TMsg> OnClick(TMsg message) { D.Click = message; D.HasClick = true; return this; }
