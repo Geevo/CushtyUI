@@ -122,7 +122,8 @@ public sealed class Compositor
     /// <summary>
     /// Settle threshold for a transform's move, in logical px. What it carries moves in fractions of a pixel, text too,
     /// so the snap to rest must be too small to see: at <see cref="GeometryRestDelta"/> a page sliding in ended with
-    /// its text's edges changing by 12 levels in one frame, after frames that changed them by 1.
+    /// its text's edges changing by 12 levels in one frame, after frames that changed them by 1. A visual's own position
+    /// rests to this too, for the same reason (a dialog recentring as it grows).
     /// </summary>
     public const double MoveRestDelta = 0.01;
 
@@ -670,8 +671,10 @@ public sealed class Compositor
         _tracks[v.T][TA] = new SpringTrack(1);
         for (int c = 0; c < ChannelCount; c++)
         {
-            // Geometry settles to 1/20 px; colours and opacity to ~1/1000.
-            _tracks[v.T][c].RestDelta = c <= H || c == Radius || c == BorderW || c >= SX ? GeometryRestDelta : ColorRestDelta;
+            // Geometry settles to 1/20 px; colours and opacity to ~1/1000. A position carries the visual's text, which glides
+            // in fractions of a pixel while it moves (see EmitGlyphs), so it rests as a transform's move does.
+            _tracks[v.T][c].RestDelta = c <= Y ? MoveRestDelta
+                : c <= H || c == Radius || c == BorderW || c >= SX ? GeometryRestDelta : ColorRestDelta;
         }
         int capacity = _indexById.Capacity;
         _indexById[id] = _count;
@@ -1978,6 +1981,12 @@ public sealed class Compositor
             if (glide) origin = local;
             float ox = PixelSnap.Round(origin.X * scale), oy = PixelSnap.Round(origin.Y * scale);
             if (glide) (ox, oy) = (ox + _worlds[f.World].M.M31 * scale, oy + _worlds[f.World].M.M32 * scale);
+            else if (f.World == 0)
+            {
+                // Its own move, as text's (see EmitGlyphs): snapped where it rests, carried the rest of the way.
+                Vector2 own = Glide(ref _tracks[v.T], time, scale, out glide);
+                if (glide) (ox, oy) = (PixelSnap.Round(origin.X * scale - own.X) + own.X, PixelSnap.Round(origin.Y * scale - own.Y) + own.Y);
+            }
             q.Bounds = new Vector4((ox + e.Left) * inv, (oy - e.Top) * inv, e.Width * inv, e.Height * inv);
             if (glide) q.GlyphScale = 1;
         }
@@ -2019,25 +2028,43 @@ public sealed class Compositor
             return EmitTransformedGlyphs(scene, run, ref f, font, pixelSize, color, opacity, v.ClipText ? f.ChildClip : f.Clip, scale, time < v.SizeBucketUntil);
         if (time < v.SizeBucketUntil && pixelSize > 0)
             return EmitBucketedGlyphs(scene, run, ref f, font, pixelSize, color, opacity, clip, scale);
+        // Still moving (a dialog growing and recentring, a row sliding to its new place): the glyphs placed as they will
+        // be where it rests, snapped there, then carried the exact distance it still has to go, blended between pixels as
+        // box edges are. Snapped every frame, text stepped a pixel at a time against its own box.
+        Vector2 glide = Glide(ref t, time, scale, out bool gliding);
         foreach (ref readonly GlyphRef g in run)
         {
             // Pen position in physical px: integer pixel + subpixel bin horizontally, whole-pixel baseline.
-            float px = (f.Rect.X + g.X) * scale;
-            float baseline = PixelSnap.Round((f.Rect.Y + g.Y) * scale);
+            float px = (f.Rect.X + g.X) * scale - glide.X;
+            float baseline = PixelSnap.Round((f.Rect.Y + g.Y) * scale - glide.Y);
             float ix = MathF.Floor(px);
             int bin = Math.Min(GlyphCache.SubpixelBins - 1, (int)((px - ix) * GlyphCache.SubpixelBins));
             GlyphEntry e = cache.Get(GlyphIds.Font(g.Glyph, font), GlyphIds.Glyph(g.Glyph), pixelSize, bin);
             if (e.Width == 0) continue;
             ref QuadPrimitive q = ref scene.AddQuad();
-            q.Bounds = new Vector4((ix + e.Left) * inv, (baseline - e.Top) * inv, e.Width * inv, e.Height * inv);
+            q.Bounds = new Vector4((ix + glide.X + e.Left) * inv, (baseline + glide.Y - e.Top) * inv, e.Width * inv, e.Height * inv);
             q.CornerRadii = new Vector4(e.X, e.Y, e.Width, e.Height);
             q.Background = color;
             q.Opacity = opacity;
             q.Clip = clip;
             q.Kind = e.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
+            if (gliding) q.GlyphScale = 1; // resampled 1:1 at the fractional position
             emitted++;
         }
         return emitted;
+    }
+
+    /// <summary>
+    /// How far, in device px, a visual's own position spring still has to go to rest (zero when it isn't moving).
+    /// </summary>
+    private static Vector2 Glide(ref Channels t, double time, float scale, out bool gliding)
+    {
+        ref SpringTrack x = ref t[X], y = ref t[Y];
+        gliding = x.IsActive || y.IsActive;
+        if (!gliding) return default;
+        var d = new Vector2((float)((x.Value(time) - x.Target) * scale), (float)((y.Value(time) - y.Target) * scale));
+        gliding = d != Vector2.Zero;
+        return d;
     }
 
     /// <summary>
