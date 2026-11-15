@@ -148,5 +148,17 @@ public static class Look
     public static readonly VectorPath Eye = Stroke("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z");
     public static readonly VectorPath Chip = Stroke("M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4");
     public static readonly VectorPath Sparkle = VectorPath.Parse("M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2z");
+    public static readonly VectorPath Undo = Stroke("M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3");
+    public static readonly VectorPath Revert = Stroke("M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5");
+    public static readonly VectorPath Bold = Stroke("M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z");
+    public static readonly VectorPath Italic = Stroke("M10 5h8M6 19h8M14 5l-4 14");
+    public static readonly VectorPath TextSize = Stroke("M4 7V5h10v2M9 5v14M7 19h4M14 12h6M17 12v7M15.5 19h3");
+    public static readonly VectorPath Align = Stroke("M4 6h16M4 10h10M4 14h16M4 18h10");
+    public static readonly VectorPath Hash = Stroke("M5 9h14M5 15h14M10 4L8 20M16 4l-2 16");
+    public static readonly VectorPath Open = Stroke("M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5");
+    public static readonly VectorPath Star = Stroke("M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z");
+    public static readonly VectorPath Palette = Stroke("M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5 1-1.5 2-1.5h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01");
+    public static readonly VectorPath Copy = Stroke("M8 8h12v12H8zM16 8V4H4v12h4");
+    public static readonly VectorPath Trash = Stroke("M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3");
     public static readonly VectorPath Check = Stroke("M5 12.5l4.5 4.5L19 7.5");
 }

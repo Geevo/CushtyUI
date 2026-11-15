@@ -61,6 +61,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool RingsFocus;         // draws the focus ring of a text field directly inside it
     public Transition Transition;   // how it replaces the element with the same morph key
     public MenuPart MenuPart;       // a menu bar, title, menu, item or submenu item
+    public bool MenuIcon;           // a menu item that shows an icon before its label
     public bool Expanded;           // a menu title or submenu item whose menu is open
     public bool IsDefault;          // Default(): the button Enter presses in its dialog
     public bool Scrim;              // a dialog's scrim: an overlay over the whole window
@@ -646,37 +647,78 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     private Element<TMsg> MenuRow(TMsg click) =>
-        Row().Gap(24).Padding(10, 5).Radius(Theme.Radius - 2).HoverFill(Theme.Hover).AlignItems(Align.Center).OnClick(click);
+        Row().Gap(MenuRowGap).Padding(10, 5).Radius(Theme.Radius - 2).HoverFill(Theme.Hover).AlignItems(Align.Center).OnClick(click);
 
     /// <summary>
-    /// A menu item: its label, and <paramref name="shortcut"/>'s name at the right ("Ctrl+S"). The chord works while
-    /// the menu is open; bind it with <see cref="Shortcut"/> too for when it is closed.
+    /// A menu item: <paramref name="icon"/> if given, its label, and <paramref name="shortcut"/>'s name at the right
+    /// ("Ctrl+S"). The chord works while the menu is open; bind it with <see cref="Shortcut"/> too for when it is closed.
+    /// In a menu where any item has an icon, the labels of the items without one line up with the rest.
     /// </summary>
-    public Element<TMsg> MenuItem(TMsg click, ReadOnlySpan<char> label, KeyChord shortcut = default)
+    public Element<TMsg> MenuItem(TMsg click, ReadOnlySpan<char> label, KeyChord shortcut = default, GpuCs.Imaging.VectorPath? icon = null)
     {
         Element<TMsg> item = MenuRow(click).Role(UI.Role.MenuItem).Shortcut(shortcut);
         Items[item.Index].MenuPart = MenuPart.Item;
         using (item.Begin())
         {
-            Text(label).Grow(1);
+            MenuLabel(item.Index, label, icon);
             MenuChord(shortcut);
         }
         return item;
     }
 
     /// <summary>A menu item that is checked or not, with a check mark at the right while <paramref name="isChecked"/>.</summary>
-    public Element<TMsg> MenuCheck(bool isChecked, TMsg toggle, ReadOnlySpan<char> label, KeyChord shortcut = default)
+    public Element<TMsg> MenuCheck(bool isChecked, TMsg toggle, ReadOnlySpan<char> label, KeyChord shortcut = default, GpuCs.Imaging.VectorPath? icon = null)
     {
         Element<TMsg> item = MenuRow(toggle).Role(UI.Role.CheckMenuItem, isChecked).Shortcut(shortcut);
         Items[item.Index].MenuPart = MenuPart.Item;
         using (item.Begin())
         {
-            Text(label).Grow(1);
+            MenuLabel(item.Index, label, icon);
             MenuChord(shortcut);
             // Always present (clear when unchecked), so checking only fades it in.
-            Text("✔").Width(14).TextColor(isChecked ? Theme.Accent : ColorF.Transparent).Animate(Theme.Spring).Role(UI.Role.Decoration);
+            Text("✔").Width(MenuCheckWidth).TextColor(isChecked ? Theme.Accent : ColorF.Transparent).Animate(Theme.Spring).Role(UI.Role.Decoration);
         }
         return item;
+    }
+
+    // Menu icons are this size, this far from their label; a check mark is this wide, this far from the shortcut.
+    private const float MenuIconSize = 16, MenuIconGap = 10, MenuCheckWidth = 14, MenuRowGap = 24;
+
+    private void MenuLabel(int item, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon)
+    {
+        if (icon == null)
+        {
+            Text(label).Grow(1);
+            return;
+        }
+        Items[item].MenuIcon = true;
+        using (Row().Grow(1).Gap(MenuIconGap).AlignItems(Align.Center).Begin())
+        {
+            Icon(icon).Size(MenuIconSize, MenuIconSize).TextColor(Theme.MutedText).Role(UI.Role.Decoration);
+            Text(label).Grow(1);
+        }
+    }
+
+    // Lines a menu's items up. When any item has an icon, the items without one move their labels over; when any item
+    // is a check item, the plain items keep the check mark's room at the right, so every shortcut ends at one edge.
+    private void AlignMenu(int menu)
+    {
+        bool icons = false, checks = false;
+        for (int c = Items[menu].FirstChild; c >= 0; c = Items[c].NextSibling)
+        {
+            icons |= Items[c].MenuIcon;
+            checks |= Items[c].MenuPart == MenuPart.Item && Items[c].Role == UI.Role.CheckMenuItem;
+        }
+        if (!icons && !checks) return;
+        for (int c = Items[menu].FirstChild; c >= 0; c = Items[c].NextSibling)
+        {
+            ref ElementDesc<TMsg> d = ref Items[c];
+            if (d.MenuPart is not (MenuPart.Item or MenuPart.Sub)) continue;
+            Edges e = d.Layout.Padding;
+            if (icons && !d.MenuIcon) e = e with { Left = e.Left + MenuIconSize + MenuIconGap };
+            if (checks && d.MenuPart == MenuPart.Item && d.Role != UI.Role.CheckMenuItem) e = e with { Right = e.Right + MenuCheckWidth + MenuRowGap };
+            d.Layout.Padding = e;
+        }
     }
 
     private void MenuChord(KeyChord shortcut)
@@ -701,7 +743,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// another item of its menu sends the submenu's <c>OnDismiss</c>, as does Left in it. Describe its
     /// <see cref="Menu"/>(<see cref="PopupPlacement.Right"/>) inside it with <c>Begin()</c>.
     /// </summary>
-    public Element<TMsg> SubMenu(bool open, TMsg toggle, ReadOnlySpan<char> label)
+    public Element<TMsg> SubMenu(bool open, TMsg toggle, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon = null)
     {
         Element<TMsg> item = MenuRow(toggle).Role(UI.Role.MenuItem);
         if (open) item.Fill(Theme.Hover);
@@ -710,7 +752,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         d.Expanded = open;
         using (item.Begin())
         {
-            Text(label).Grow(1);
+            MenuLabel(item.Index, label, icon);
             Text("›").TextColor(Theme.MutedText).Role(UI.Role.Decoration);
         }
         return item;
@@ -1263,6 +1305,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         if (part == ControlPart.Split) AddDivider(_stack[_depth - 1]); // while it is still open
         else if (part == ControlPart.Banner) CloseLast(_stack[_depth - 1]); // the app's actions go before its close button
         else if (part == ControlPart.TableRow) SizeCells(_stack[_depth - 1]);
+        else if (Items[_stack[_depth - 1]].MenuPart == MenuPart.Menu) AlignMenu(_stack[_depth - 1]);
         _depth--;
         if (part == ControlPart.ExpanderBody && _depth > 2) _depth -= 2; // the clip and the expander, opened by Expander()
         if (part == ControlPart.TableBody && _depth > 1)

@@ -16,7 +16,11 @@ public sealed partial class GalleryApp
     private const string NoteTitle = "Things to bring";
     private const string NoteText = "A torch, two spare batteries and the long rope. Water for a day, the map in its case, and something warm for the evening, when the wind comes off the hill.";
     private static readonly KeyChord BoldChord = new(Keys.B, KeyModifiers.Ctrl), ItalicChord = new(Keys.I, KeyModifiers.Ctrl),
-        NewChord = new(Keys.N, KeyModifiers.Ctrl | KeyModifiers.Alt);
+        NewChord = new(Keys.N, KeyModifiers.Ctrl | KeyModifiers.Alt), UndoChord = new(Keys.Z, KeyModifiers.Ctrl),
+        CountChord = new(Keys.W, KeyModifiers.Ctrl | KeyModifiers.Shift);
+    // The folders' shortcuts: in the menu while it is open, and on the selected folder while it is closed.
+    private static readonly KeyChord OpenChord = new(Keys.O, KeyModifiers.Ctrl), StarChord = new(Keys.S, KeyModifiers.Ctrl | KeyModifiers.Shift),
+        DuplicateChord = new(Keys.D, KeyModifiers.Ctrl), DeleteChord = new(Keys.Delete);
 
     private static readonly string[] Sides = ["Above", "Below", "Left", "Right"];
     private static readonly PopupPlacement[] SidePlacements = [PopupPlacement.Above, PopupPlacement.Below, PopupPlacement.Left, PopupPlacement.Right];
@@ -67,6 +71,15 @@ public sealed partial class GalleryApp
         ui.Shortcut(BoldChord.Key, BoldChord.Modifiers, new Msg(Act.NoteBold));
         ui.Shortcut(ItalicChord.Key, ItalicChord.Modifiers, new Msg(Act.NoteItalic));
         ui.Shortcut(NewChord.Key, NewChord.Modifiers, new Msg(Act.NoteBlank));
+        ui.Shortcut(UndoChord.Key, UndoChord.Modifiers, new Msg(Act.NoteUndo));
+        ui.Shortcut(CountChord.Key, CountChord.Modifiers, new Msg(Act.NoteCount));
+        if (_fileSelected >= 0 && _fileMenu < 0)
+        {
+            ui.Shortcut(OpenChord.Key, OpenChord.Modifiers, new Msg(Act.FileOpen, _fileSelected));
+            ui.Shortcut(StarChord.Key, StarChord.Modifiers, new Msg(Act.FileStar, _fileSelected));
+            if (_fileCount < _files.Length) ui.Shortcut(DuplicateChord.Key, DuplicateChord.Modifiers, new Msg(Act.FileDuplicate, _fileSelected));
+            ui.Shortcut(DeleteChord.Key, DeleteChord.Modifiers, new Msg(Act.FileDelete, _fileSelected));
+        }
         MenuBarCard(ui, 2);
         ContextCard(ui, 3);
         using (ui.Grid().Key(4).Columns(2).Gap(16).Begin())
@@ -80,7 +93,7 @@ public sealed partial class GalleryApp
     private void MenuBarCard(Ui<Msg> ui, int key)
     {
         Theme t = ui.Theme;
-        using (Card(ui, key, "Menu bar", "Titles that open menus, with check marks, submenus and shortcuts. Ctrl+B and Ctrl+I work with the menus shut, too."))
+        using (Card(ui, key, "Menu bar", "Titles that open menus of items with icons, check marks, submenus and shortcuts. The shortcuts work with the menus shut, too."))
         {
             using (ui.Column().Key(1).FillWidth().Radius(Look.ControlRadius).Border(1, t.Border).Clip().Begin())
             {
@@ -105,33 +118,33 @@ public sealed partial class GalleryApp
             switch (m)
             {
                 case 0:
-                    ui.MenuItem(new Msg(Act.NoteBlank), "New note", NewChord).Key(1);
-                    ui.MenuItem(new Msg(Act.NoteRevert), "Revert to the sample").Key(2).Disabled(!_note.Blank);
+                    ui.MenuItem(new Msg(Act.NoteBlank), "New note", NewChord, Look.Plus).Key(1);
+                    ui.MenuItem(new Msg(Act.NoteRevert), "Revert to the sample", icon: Look.Revert).Key(2).Disabled(!_note.Blank);
                     ui.MenuSeparator().Key(3);
-                    ui.MenuItem(new Msg(Act.NoteUndo), "Undo the last change").Key(4).Disabled(_noteUndo == 0);
+                    ui.MenuItem(new Msg(Act.NoteUndo), "Undo the last change", UndoChord, Look.Undo).Key(4).Disabled(_noteUndo == 0);
                     break;
                 case 1:
-                    ui.MenuCheck(_note.Bold, new Msg(Act.NoteBold), "Bold", BoldChord).Key(1);
-                    ui.MenuCheck(_note.Italic, new Msg(Act.NoteItalic), "Italic", ItalicChord).Key(2);
+                    ui.MenuCheck(_note.Bold, new Msg(Act.NoteBold), "Bold", BoldChord, Look.Bold).Key(1);
+                    ui.MenuCheck(_note.Italic, new Msg(Act.NoteItalic), "Italic", ItalicChord, Look.Italic).Key(2);
                     ui.MenuSeparator().Key(3);
-                    using (ui.SubMenu(_subOpen == 0, new Msg(_subOpen == 0 ? Act.SubClose : Act.SubOpen, 0), "Size").Key(4).Begin())
+                    using (ui.SubMenu(_subOpen == 0, new Msg(_subOpen == 0 ? Act.SubClose : Act.SubOpen, 0), "Size", Look.TextSize).Key(4).Begin())
                         if (_subOpen == 0)
                             using (ui.Menu(PopupPlacement.Right).OnDismiss(new Msg(Act.SubClose)).Begin())
                                 for (int i = 0; i < NoteSizes.Length; i++)
                                     ui.MenuCheck(_note.Size == i, new Msg(Act.NoteSize, i), NoteSizes[i]).Key(i + 1);
-                    using (ui.SubMenu(_subOpen == 1, new Msg(_subOpen == 1 ? Act.SubClose : Act.SubOpen, 1), "Align").Key(5).Begin())
+                    using (ui.SubMenu(_subOpen == 1, new Msg(_subOpen == 1 ? Act.SubClose : Act.SubOpen, 1), "Align", Look.Align).Key(5).Begin())
                         if (_subOpen == 1)
                             using (ui.Menu(PopupPlacement.Right).OnDismiss(new Msg(Act.SubClose)).Begin())
                                 for (int i = 0; i < NoteAligns.Length; i++)
                                     ui.MenuCheck(_note.Align == i, new Msg(Act.NoteAlign, i), NoteAligns[i]).Key(i + 1);
                     break;
                 case 2:
-                    using (ui.SubMenu(_subOpen == 2, new Msg(_subOpen == 2 ? Act.SubClose : Act.SubOpen, 2), "Paper").Key(1).Begin())
+                    using (ui.SubMenu(_subOpen == 2, new Msg(_subOpen == 2 ? Act.SubClose : Act.SubOpen, 2), "Paper", Look.Doc).Key(1).Begin())
                         if (_subOpen == 2)
                             using (ui.Menu(PopupPlacement.Right).OnDismiss(new Msg(Act.SubClose)).Begin())
                                 for (int i = 0; i < Papers.Length; i++)
                                     ui.MenuCheck(_note.Paper == i, new Msg(Act.NotePaper, i), Papers[i]).Key(i + 1);
-                    ui.MenuCheck(_wordCount, new Msg(Act.NoteCount), "Word count").Key(2);
+                    ui.MenuCheck(_wordCount, new Msg(Act.NoteCount), "Word count", CountChord, Look.Hash).Key(2);
                     break;
             }
     }
@@ -184,7 +197,7 @@ public sealed partial class GalleryApp
     private void ContextCard(Ui<Msg> ui, int key)
     {
         Theme t = ui.Theme;
-        using (Card(ui, key, "Context menus", "Right-click a folder, or focus one and press Shift+F10 or the Menu key. Star it, colour it, duplicate it or delete it."))
+        using (Card(ui, key, "Context menus", "Right-click a folder, or focus one and press Shift+F10 or the Menu key. Star it, colour it, duplicate it or delete it, from the menu or with its shortcut on the selected folder."))
         {
             using (ui.Row().Key(1).Gap(12).WrapItems().Animate(t.Spring).Role(Role.Group).Label("Folders").Begin())
                 for (int i = 0; i < _fileCount; i++) FileTile(ui, i);
@@ -212,7 +225,7 @@ public sealed partial class GalleryApp
             {
                 ui.Icon(Look.Folder).Key(1).Size(28, 28).TextColor(tint).Role(Role.Decoration);
                 ui.Spacer().Key(2);
-                if (_fileStar[i]) ui.Icon(Look.Heart).Key(3).Size(16, 16).TextColor(t.Error).Role(Role.Decoration);
+                if (_fileStar[i]) ui.Icon(Look.Star).Key(3).Size(16, 16).TextColor(t.Accent).Role(Role.Decoration);
             }
             ui.Text(_files[i]).Key(2).FontSize(Look.Small).Bold().Ellipsis().FillWidth().Role(Role.Decoration);
             if (_fileMenu == i)
@@ -220,16 +233,16 @@ public sealed partial class GalleryApp
                 // any menu.
                 using (ui.Menu().At(ui.ContextPoint.X, ui.ContextPoint.Y).Key(3).OnDismiss(new Msg(Act.FileMenuClose)).Label(_files[i]).Begin())
                 {
-                    ui.MenuItem(new Msg(Act.FileOpen, i), "Open").Key(1);
-                    ui.MenuCheck(_fileStar[i], new Msg(Act.FileStar, i), "Starred").Key(2);
-                    using (ui.SubMenu(_fileSub == 0, new Msg(_fileSub == 0 ? Act.FileSubClose : Act.FileSubOpen, 0), "Colour").Key(3).Begin())
+                    ui.MenuItem(new Msg(Act.FileOpen, i), "Open", OpenChord, Look.Open).Key(1);
+                    ui.MenuCheck(_fileStar[i], new Msg(Act.FileStar, i), "Starred", StarChord, Look.Star).Key(2);
+                    using (ui.SubMenu(_fileSub == 0, new Msg(_fileSub == 0 ? Act.FileSubClose : Act.FileSubOpen, 0), "Colour", Look.Palette).Key(3).Begin())
                         if (_fileSub == 0)
                             using (ui.Menu(PopupPlacement.Right).OnDismiss(new Msg(Act.FileSubClose)).Begin())
                                 for (int c = 0; c < ColourNames.Length; c++)
                                     ui.MenuCheck(_fileColour[i] == c, new Msg(Act.FileColour, c), ColourNames[c]).Key(c + 1);
-                    ui.MenuItem(new Msg(Act.FileDuplicate, i), "Duplicate").Key(4).Disabled(_fileCount == _files.Length);
+                    ui.MenuItem(new Msg(Act.FileDuplicate, i), "Duplicate", DuplicateChord, Look.Copy).Key(4).Disabled(_fileCount == _files.Length);
                     ui.MenuSeparator().Key(5);
-                    ui.MenuItem(new Msg(Act.FileDelete, i), "Delete", new KeyChord(Keys.Delete)).Key(6);
+                    ui.MenuItem(new Msg(Act.FileDelete, i), "Delete", DeleteChord, Look.Trash).Key(6);
                 }
         }
     }
