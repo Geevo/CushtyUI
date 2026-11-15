@@ -1552,11 +1552,14 @@ public readonly struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    /// <summary>Fills with a radial gradient from <paramref name="inner"/> at the centre to <paramref name="outer"/> at the corners.</summary>
-    public Element<TMsg> RadialGradient(ColorF inner, ColorF outer)
+    /// <summary>
+    /// Fills with a radial gradient from <paramref name="inner"/> at the centre to <paramref name="outer"/> at the
+    /// corners, or at the edges when <paramref name="toEdges"/> (a glow on a round element then fades out with no rim).
+    /// </summary>
+    public Element<TMsg> RadialGradient(ColorF inner, ColorF outer, bool toEdges = false)
     {
         D.Paint.Fill = inner;
-        D.Paint.Gradient = GradientKind.Radial;
+        D.Paint.Gradient = toEdges ? GradientKind.RadialToEdges : GradientKind.Radial;
         D.Paint.GradientTo = outer;
         D.Paint.GradientAngle = 0;
         return this;
@@ -1720,7 +1723,8 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// Delivers <paramref name="message"/> for each key pressed while this element, or anything inside it, has the
     /// focus, with <paramref name="key"/> filled in. Keys that type go to a focused text field first. Set
     /// <see cref="KeyState.Handled"/> to false in <c>Update</c> to pass a key on to the elements around this one,
-    /// then shortcuts and <c>OnKeyDown</c>. Add <c>Focusable</c> for a control that takes the focus itself.
+    /// then shortcuts and <c>OnKeyDown</c>. Add <c>Focusable</c> for a control that takes the focus itself. On a
+    /// single-line text field it also gets Escape, which otherwise leaves the field.
     /// </summary>
     public Element<TMsg> OnKey(KeyState key, TMsg message)
     {

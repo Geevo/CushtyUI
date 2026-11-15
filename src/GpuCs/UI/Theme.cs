@@ -172,26 +172,27 @@ public sealed record Theme
     /// </summary>
     public static Theme System { get; } = new() { IsDark = true, _follows = true };
 
-    private bool _follows;
+    /// <summary>Follows the OS like <see cref="System"/>, between an app's own pair of themes.</summary>
+    public static Theme Follow(Theme light, Theme dark)
+    {
+        ArgumentNullException.ThrowIfNull(light);
+        ArgumentNullException.ThrowIfNull(dark);
+        return dark.Resolve(SystemTheme.Dark) with { _follows = true, _light = light.Resolve(SystemTheme.Light), _dark = dark.Resolve(SystemTheme.Dark) };
+    }
 
-    /// <summary>True for <see cref="System"/>.</summary>
+    private bool _follows;
+    private Theme? _light, _dark;
+
+    /// <summary>True for <see cref="System"/> and themes made by <see cref="Follow"/>.</summary>
     public bool FollowsSystem => _follows;
 
-    /// <summary>The theme to draw with: <see cref="Dark"/> or <see cref="Light"/> for <see cref="System"/>, else this one.</summary>
-    public Theme Resolve(SystemTheme system) => !_follows ? this : system == SystemTheme.Light ? Light : Dark;
+    /// <summary>The theme to draw with: for a theme that follows the OS, its light or dark one; else this one.</summary>
+    public Theme Resolve(SystemTheme system) => !_follows ? this : system == SystemTheme.Light ? _light ?? Light : _dark ?? Dark;
 
-    /// <summary>A copy of this theme with a different accent (and focus ring), for brand colours.</summary>
+    /// <summary>A copy of this theme with a different accent (and focus ring and selection), for brand colours.</summary>
     public Theme WithAccent(ColorF accent)
     {
-        Theme t = this;
-        return new Theme
-        {
-            IsDark = t.IsDark, Background = t.Background, Surface = t.Surface, RaisedSurface = t.RaisedSurface, Border = t.Border,
-            Text = t.Text, MutedText = t.MutedText, Accent = accent, OnAccent = t.OnAccent, Field = t.Field,
-            FieldBorder = t.FieldBorder, Track = t.Track, Knob = t.Knob, KnobShadow = t.KnobShadow, Hover = t.Hover,
-            Pressed = t.Pressed, FocusRing = accent, Selection = accent with { A = t.Selection.A }, Error = t.Error, SpellError = t.SpellError, Success = t.Success, Warning = t.Warning,
-            Tooltip = t.Tooltip, TooltipText = t.TooltipText, Scrollbar = t.Scrollbar, ScrollbarActive = t.ScrollbarActive, Scrim = t.Scrim,
-            Radius = t.Radius, DisabledOpacity = t.DisabledOpacity, Spring = t.Spring, Glass = t.Glass,
-        };
+        if (_follows) return Follow(Resolve(SystemTheme.Light).WithAccent(accent), Resolve(SystemTheme.Dark).WithAccent(accent));
+        return this with { Accent = accent, FocusRing = accent, Selection = accent with { A = Selection.A } };
     }
 }

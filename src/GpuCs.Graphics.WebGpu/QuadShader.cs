@@ -463,7 +463,7 @@ fn shade(in: VsOut) -> vec4f {
             }
             var t: f32;
             if (q.params.w > 0.5) {
-                t = length(p / max(half_size * 1.41421356, vec2f(1e-4)));
+                t = length(p / max(half_size * select(1.41421356, 1.0, q.params.w > 1.5), vec2f(1e-4)));
             } else {
                 let dir = vec2f(sin(q.params.x), -cos(q.params.x));
                 let len = abs(2.0 * half_size.x * dir.x) + abs(2.0 * half_size.y * dir.y);

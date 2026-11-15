@@ -1,0 +1,146 @@
+// Text: the type scale, styles, rich paragraphs with links, selection, wrapping that follows a width you drag,
+// alignment, truncation, and the world's scripts and emoji from the system's fonts.
+
+using GpuCs;
+using GpuCs.Text;
+using GpuCs.UI;
+
+public sealed partial class GalleryApp
+{
+    private readonly record struct TypeStep(string Name, float Size, bool Bold);
+
+    private static readonly TypeStep[] TypeScale =
+    [
+        new("Display", Look.Display, true),
+        new("Title", Look.Title, true),
+        new("Heading", Look.Heading, true),
+        new("Lead", Look.Lead, false),
+        new("Body", Look.Body, false),
+        new("Small", Look.Small, false),
+        new("Caption", Look.Caption, false),
+    ];
+
+    private static readonly string[] Scripts =
+    [
+        "Ελληνικά: Καλημέρα κόσμε",
+        "Русский: Привет, мир",
+        "العربية: مرحبا بالعالم",
+        "עברית: שלום עולם",
+        "हिन्दी: नमस्ते दुनिया",
+        "日本語: こんにちは世界",
+        "한국어: 안녕하세요 세계",
+        "Emoji: 🎉 🚀 ✨ 🦊 🍕 🌈",
+    ];
+
+    private const string Flowing =
+        "Text wraps at spaces to the width it is given, and moves to its new lines on a spring as the width changes. " +
+        "Drag the slider and watch the lines reflow, each frame laid out again without allocating.";
+
+    private readonly SliderState _textWidth = new(200, 620, 420, step: 1);
+    private int _linkClicks;
+
+    private void TextPage(Ui<Msg> ui)
+    {
+        Theme t = ui.Theme;
+        Header(ui, "COMPONENTS", "Text",
+            "Labels and paragraphs, shaped with HarfBuzz and drawn from a glyph atlas on the GPU. Select any of it, follow its links, and drag to see it reflow.");
+
+        using (Card(ui, 2, "Type scale", "The gallery's seven sizes, from the hero's display type down to captions."))
+        using (ui.Column().Key(1).Gap(14).Begin())
+            for (int i = 0; i < TypeScale.Length; i++)
+            {
+                TypeStep s = TypeScale[i];
+                using (ui.Row().Key(i + 1).Gap(16).AlignItems(Align.Center).Begin())
+                {
+                    ui.Text(s.Name).Key(1).FontSize(s.Size).Bold(s.Bold).Grow().Ellipsis().LineHeight(1.15f);
+                    ui.Text($"{s.Size:0} px").Key(2).FontSize(Look.Caption).TextColor(t.MutedText);
+                }
+            }
+
+        using (ui.Grid().Key(3).Columns(2).Gap(16).Begin())
+        {
+            using (Card(ui, 1, "Styles", "Weights, decorations and colours, alone or together."))
+            using (ui.Column().Key(1).Gap(10).Begin())
+            {
+                ui.Text("Regular, the body of the page").Key(1);
+                ui.Text("Semibold, for what matters").Key(2).Bold();
+                ui.Text("Italic, for a word of emphasis").Key(3).Italic();
+                ui.Text("Underlined, at the font's own line").Key(4).Underline();
+                ui.Text("Struck out, but still there").Key(5).Strikethrough().TextColor(t.MutedText);
+                using (ui.Row().Key(6).Gap(14).WrapItems().Begin())
+                {
+                    ui.Text("Accent").Key(1).Bold().TextColor(t.Accent);
+                    ui.Text("Success").Key(2).Bold().TextColor(t.Success);
+                    ui.Text("Warning").Key(3).Bold().TextColor(t.Warning);
+                    ui.Text("Error").Key(4).Bold().TextColor(t.Error);
+                    ui.Text("Muted").Key(5).Bold().TextColor(t.MutedText);
+                }
+            }
+
+            using (Card(ui, 2, "Rich paragraphs", "Runs of different styles in one paragraph, wrapped as one. Links are spans that click."))
+            {
+                using (ui.Paragraph().Key(1).Wrap().LineHeight(1.55f).Begin())
+                {
+                    ui.Span("A paragraph can mix ");
+                    ui.Span("bold").Bold();
+                    ui.Span(", ");
+                    ui.Span("italic").Italic();
+                    ui.Span(", ");
+                    ui.Span("larger").FontSize(Look.Heading).Bold();
+                    ui.Span(" and ");
+                    ui.Span("smaller").FontSize(Look.Caption);
+                    ui.Span(" text, ");
+                    ui.Span("colour").TextColor(t.Accent).Bold();
+                    ui.Span(" and ");
+                    ui.Span("a link that you can press").Underline().TextColor(t.Accent).OnClick(new Msg(Act.Link));
+                    ui.Span(", all on shared baselines.");
+                }
+                ui.Text(_linkClicks == 0 ? "The link hasn't been pressed." : _linkClicks == 1 ? "The link was pressed once." : $"The link was pressed {_linkClicks} times.")
+                    .Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+            }
+        }
+
+        using (Card(ui, 4, "Wrapping", "Drag to change the width of the box below."))
+        {
+            using (ui.Row().Key(1).Gap(16).AlignItems(Align.Center).Begin())
+            {
+                ui.Slider(_textWidth, new Msg(Act.TextWidth)).Key(1).Width(320).Label("Width");
+                ui.Text($"{_textWidth.Value:0} px wide").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+            }
+            using (ui.Column().Key(2).Width((float)_textWidth.Value).Padding(16).Radius(Look.ControlRadius)
+                .Fill(t.Accent.WithAlpha(t.IsDark ? 0.08f : 0.05f)).Border(1, t.Accent.WithAlpha(0.35f)).Begin())
+                ui.Text(Flowing).Key(1).Wrap().LineHeight(1.5f);
+        }
+
+        using (ui.Grid().Key(5).Columns(2).Gap(16).Begin())
+        {
+            using (Card(ui, 1, "Alignment and truncation", "Start, centre and end, and a line too long for its box."))
+            using (ui.Column().Key(1).Gap(8).Begin())
+            {
+                ui.Text("Aligned to the start").Key(1).FillWidth().TextAlign(TextAlign.Start).Padding(10, 6).Radius(8).Fill(t.Hover);
+                ui.Text("Centred").Key(2).FillWidth().TextAlign(TextAlign.Center).Padding(10, 6).Radius(8).Fill(t.Hover);
+                ui.Text("Aligned to the end").Key(3).FillWidth().TextAlign(TextAlign.End).Padding(10, 6).Radius(8).Fill(t.Hover);
+                ui.Text("A line far too long for the box it is in ends with an ellipsis, not off the edge").Key(4)
+                    .FillWidth().Ellipsis().Padding(10, 6).Radius(8).Fill(t.Hover);
+            }
+
+            using (Card(ui, 2, "Selection", "Drag across, double-click a word, triple-click a paragraph, then Ctrl+C."))
+            using (ui.Column().Key(1).Gap(10).Selectable().Begin())
+            {
+                ui.Text("One selection can run across labels and paragraphs.").Key(1).Bold();
+                ui.Text("Start dragging in this line and carry on into the next one: both are selected, and copying takes the text of each, in order.")
+                    .Key(2).Wrap().LineHeight(1.5f).TextColor(t.MutedText);
+            }
+        }
+
+        using (Card(ui, 6, "Every script", "Fonts the system has fill in what the app's own font lacks: right to left, complex scripts, CJK and colour emoji."))
+        using (ui.Grid().Key(1).Columns(2).Gap(12).Begin())
+            for (int i = 0; i < Scripts.Length; i++)
+                ui.Text(Scripts[i]).Key(i + 1).FontSize(Look.Lead).Padding(12, 10).Radius(Look.ControlRadius).Fill(t.Hover).Ellipsis();
+    }
+
+    private void UpdateText(Msg msg)
+    {
+        if (msg.Action == Act.Link) _linkClicks++;
+    }
+}

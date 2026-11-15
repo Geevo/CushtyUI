@@ -109,7 +109,9 @@ public readonly record struct BoxShadow(float OffsetX, float OffsetY, float Blur
     public bool IsNone => Color.A <= 0;
 }
 
-public enum GradientKind : byte { None, Linear, Radial }
+/// <summary>A fill's gradient. <see cref="Radial"/> reaches its outer colour at the corners, <see cref="RadialToEdges"/>
+/// at the edges (an ellipse touching each side), so a round element fades out with no rim.</summary>
+public enum GradientKind : byte { None, Linear, Radial, RadialToEdges }
 
 /// <summary>How a <c>ui.Button</c> looks: on the raised surface, in the accent colour, or in the error colour.</summary>
 public enum ButtonKind : byte { Standard, Primary, Destructive }

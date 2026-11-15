@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <StackTraceSupport>true</StackTraceSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GpuCs.Desktop\GpuCs.Desktop.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Inter (OFL; see Fonts/Inter-LICENSE.txt). -->
+    <None Include="Fonts/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" LinkBase="Fonts" />
+  </ItemGroup>
+</Project>

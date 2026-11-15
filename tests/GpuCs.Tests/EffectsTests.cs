@@ -290,6 +290,27 @@ public class EffectsTests
         await Assert.That(img.Pixel((int)((boxX + 20) * scale), y)[0]).IsEqualTo((byte)255);
     }
 
+    [Test]
+    public async Task ARadialGradientToTheEdgesFadesOutAtTheRim()
+    {
+        // White to clear on black, in a 200 px circle: to the corners, the rim is still about 30% white; to the edges,
+        // it has faded out. Both start white at the centre.
+        var white = new ColorF(1, 1, 1);
+        using var host = Host(ui =>
+        {
+            ui.Root.Fill(new ColorF(0, 0, 0));
+            ui.Box().Absolute(20, 20).Size(200, 200).Radius(100).RadialGradient(white, white.WithAlpha(0));
+            ui.Box().Absolute(240, 20).Size(200, 200).Radius(100).RadialGradient(white, white.WithAlpha(0), toEdges: true);
+        }, 460, 240, 1);
+        host.Settle();
+        RgbaImage img = host.Capture();
+        await Assert.That((int)img.Pixel(120, 120)[0]).IsGreaterThan(245);
+        await Assert.That((int)img.Pixel(340, 120)[0]).IsGreaterThan(245);
+        // 3 px in from the rim, at the middle of the right side.
+        await Assert.That((int)img.Pixel(216, 120)[0]).IsGreaterThan(60);
+        await Assert.That((int)img.Pixel(436, 120)[0]).IsLessThan(10);
+    }
+
     // Abramowitz and Stegun 7.1.26 is too coarse; this is the complementary error function to 1e-7.
     private static double Erfc(double x)
     {

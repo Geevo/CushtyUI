@@ -1669,7 +1669,7 @@ public sealed class Compositor
                 q.Background = Straight(ref t, R, time);
                 q.BorderColor = Straight(ref extra.Tracks, GR, time);
                 q.BorderWidth = (float)extra.Tracks[GAngle].Value(time);
-                q.GlyphScale = extra.Gradient == GpuCs.UI.GradientKind.Radial ? 1 : 0;
+                q.GlyphScale = extra.Gradient switch { GpuCs.UI.GradientKind.Radial => 1, GpuCs.UI.GradientKind.RadialToEdges => 2, _ => 0 };
                 q.Opacity = opacity;
                 q.Clip = ToVector(f.Clip);
                 q.Kind = QuadPrimitive.KindGradient;

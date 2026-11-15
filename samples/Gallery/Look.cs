@@ -1,0 +1,152 @@
+// The gallery's look: its own light and dark themes, the accents a user can pick, the type scale and the icons.
+// Every page draws from these, so the whole app changes together.
+
+using GpuCs;
+using GpuCs.Imaging;
+using GpuCs.UI;
+
+public static class Look
+{
+    // Type scale (logical px).
+    public const float Caption = 12, Small = 13, Body = 14, Lead = 16, Heading = 18, Title = 32, Display = 52;
+
+    // Corner radii: controls, cards, big panels.
+    public const float ControlRadius = 10, CardRadius = 16, PanelRadius = 22;
+
+    public static readonly string[] AccentNames = ["Violet", "Blue", "Teal", "Green", "Amber", "Rose"];
+
+    public static readonly ColorF[] Accents =
+    [
+        ColorF.FromRgb(0x7357FF),
+        ColorF.FromRgb(0x2F7BFF),
+        ColorF.FromRgb(0x0FA89A),
+        ColorF.FromRgb(0x22A55B),
+        ColorF.FromRgb(0xF29A0B),
+        ColorF.FromRgb(0xF0446A),
+    ];
+
+    // A second colour for each accent, for gradients: the accent turned along the hue wheel.
+    private static readonly ColorF[] Partners =
+    [
+        ColorF.FromRgb(0x18B6F5),
+        ColorF.FromRgb(0x8B5CF6),
+        ColorF.FromRgb(0x3B82F6),
+        ColorF.FromRgb(0x0EA5E9),
+        ColorF.FromRgb(0xF0446A),
+        ColorF.FromRgb(0xF59E0B),
+    ];
+
+    public static ColorF Partner(int accent) => Partners[accent];
+
+    private static readonly Theme DarkBase = Theme.Dark with
+    {
+        Background = ColorF.FromRgb(0x0B0C10),
+        Surface = ColorF.FromRgb(0x14161C),
+        RaisedSurface = ColorF.FromRgb(0x1C1F27),
+        Border = new ColorF(1, 1, 1, 0.08f),
+        Text = ColorF.FromRgb(0xECEDF1),
+        MutedText = ColorF.FromRgb(0x8C91A2),
+        Field = ColorF.FromRgb(0x101217),
+        FieldBorder = new ColorF(1, 1, 1, 0.13f),
+        Track = ColorF.FromRgb(0x2A2E39),
+        Knob = ColorF.FromRgb(0xFFFFFF),
+        KnobShadow = new ColorF(0, 0, 0, 0.35f),
+        Hover = new ColorF(1, 1, 1, 0.05f),
+        Pressed = new ColorF(1, 1, 1, 0.09f),
+        Error = ColorF.FromRgb(0xFF5C7A),
+        SpellError = ColorF.FromRgb(0xFF5C7A),
+        Success = ColorF.FromRgb(0x34D399),
+        Warning = ColorF.FromRgb(0xFBBF24),
+        Tooltip = ColorF.FromRgb(0x23262F),
+        TooltipText = ColorF.FromRgb(0xECEDF1),
+        Scrim = new ColorF(0, 0, 0, 0.6f),
+        Radius = ControlRadius,
+        FontSize = Body,
+        Spring = new GpuCs.Motion.SpringSpec(0.26, 0.12),
+        Glass = Theme.Dark.Glass with
+        {
+            Tint = new ColorF(0.09f, 0.10f, 0.13f, 0.55f),
+            Blur = 16,
+            Rim = new ColorF(1, 1, 1, 0.22f),
+            Shadow = new BoxShadow(0, 12, 40, new ColorF(0, 0, 0, 0.45f)),
+        },
+    };
+
+    private static readonly Theme LightBase = Theme.Light with
+    {
+        Background = ColorF.FromRgb(0xF3F3F6),
+        Surface = ColorF.FromRgb(0xFFFFFF),
+        RaisedSurface = ColorF.FromRgb(0xFFFFFF),
+        Border = new ColorF(0.06f, 0.07f, 0.12f, 0.09f),
+        Text = ColorF.FromRgb(0x15161B),
+        MutedText = ColorF.FromRgb(0x6A6F82),
+        Field = ColorF.FromRgb(0xFFFFFF),
+        FieldBorder = new ColorF(0.06f, 0.07f, 0.12f, 0.16f),
+        Track = ColorF.FromRgb(0xE2E3EA),
+        Knob = ColorF.FromRgb(0xFFFFFF),
+        KnobShadow = new ColorF(0, 0, 0, 0.25f),
+        Hover = new ColorF(0, 0, 0, 0.04f),
+        Pressed = new ColorF(0, 0, 0, 0.08f),
+        Error = ColorF.FromRgb(0xE11D48),
+        SpellError = ColorF.FromRgb(0xE11D48),
+        Success = ColorF.FromRgb(0x059669),
+        Warning = ColorF.FromRgb(0xD97706),
+        Tooltip = ColorF.FromRgb(0x1B1D24),
+        TooltipText = ColorF.FromRgb(0xFFFFFF),
+        Scrim = new ColorF(0.05f, 0.06f, 0.10f, 0.35f),
+        Radius = ControlRadius,
+        FontSize = Body,
+        Spring = new GpuCs.Motion.SpringSpec(0.26, 0.12),
+        Glass = Theme.Light.Glass with
+        {
+            Tint = new ColorF(1, 1, 1, 0.55f),
+            Blur = 16,
+            Rim = new ColorF(1, 1, 1, 0.9f),
+            Shadow = new BoxShadow(0, 10, 32, new ColorF(0.1f, 0.1f, 0.2f, 0.12f)),
+        },
+    };
+
+    /// <summary>The window's theme for a mode (0 light, 1 dark, 2 system) and an accent.</summary>
+    public static Theme Make(int mode, int accent)
+    {
+        ColorF a = Accents[accent];
+        // Light text on every accent but amber, which is too light for it.
+        ColorF on = accent == 4 ? ColorF.FromRgb(0x1A1205) : ColorF.FromRgb(0xFFFFFF);
+        Theme light = LightBase.WithAccent(a) with { OnAccent = on, Selection = a.WithAlpha(0.22f) };
+        Theme dark = DarkBase.WithAccent(a) with { OnAccent = on, Selection = a.WithAlpha(0.38f) };
+        return mode switch { 0 => light, 1 => dark, _ => Theme.Follow(light, dark) };
+    }
+
+    private static VectorPath Stroke(string d) => VectorPath.Parse(d).WithStroke(1.75f, LineCap.Round, LineJoin.Round);
+
+    public static readonly VectorPath Home = Stroke("M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z");
+    public static readonly VectorPath TextIcon = Stroke("M5 7V5h14v2M12 5v14M9 19h6");
+    public static readonly VectorPath Toggle = Stroke("M8 6h8a6 6 0 0 1 0 12H8A6 6 0 0 1 8 6zM16 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z");
+    public static readonly VectorPath Field = Stroke("M4 7h16a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM7 10v4");
+    public static readonly VectorPath Pen = Stroke("M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4");
+    public static readonly VectorPath List = Stroke("M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01");
+    public static readonly VectorPath Layout = Stroke("M4 4h16v16H4zM4 9h16M10 9v11");
+    public static readonly VectorPath Menu = Stroke("M4 6h16M4 12h16M4 18h10");
+    public static readonly VectorPath Dialog = Stroke("M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V5a1 1 0 0 1 1-1z");
+    public static readonly VectorPath Shapes = Stroke("M3 14h7v7H3zM17.5 3a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM14 21l3.5-7 3.5 7z");
+    public static readonly VectorPath Wave = Stroke("M2 12c2.5-6 5-6 7.5 0s5 6 7.5 0c1-2.5 2.5-3.5 5-3.5");
+    public static readonly VectorPath Move = Stroke("M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3");
+    public static readonly VectorPath Knob = Stroke("M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 12l4-4");
+    public static readonly VectorPath Board = Stroke("M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v7h-4z");
+    public static readonly VectorPath Inbox = Stroke("M3 13l3-8h12l3 8v6H3zM3 13h5l1.5 3h5L16 13h5");
+    public static readonly VectorPath Folder = Stroke("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z");
+    public static readonly VectorPath Doc = Stroke("M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6");
+    public static readonly VectorPath Mail = Stroke("M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3.5 7l8.5 6 8.5-6");
+    public static readonly VectorPath Sliders = Stroke("M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4");
+    public static readonly VectorPath Drop = Stroke("M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z");
+    public static readonly VectorPath Spring = Stroke("M3 12c0-3 2.5-3 2.5 0s2.5 3 2.5 0 2.5-3 2.5 0 2.5 3 2.5 0 2.5-3 2.5 0 2.5 3 2.5 0 2-3 3-3");
+    public static readonly VectorPath Search = Stroke("M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4");
+    public static readonly VectorPath Arrow = Stroke("M5 12h14M13 6l6 6-6 6");
+    public static readonly VectorPath Plus = Stroke("M12 5v14M5 12h14");
+    public static readonly VectorPath Heart = Stroke("M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z");
+    public static readonly VectorPath Bolt = Stroke("M13 3L5 14h6l-1 7 8-11h-6z");
+    public static readonly VectorPath Eye = Stroke("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z");
+    public static readonly VectorPath Chip = Stroke("M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4");
+    public static readonly VectorPath Sparkle = VectorPath.Parse("M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2z");
+    public static readonly VectorPath Check = Stroke("M5 12.5l4.5 4.5L19 7.5");
+}

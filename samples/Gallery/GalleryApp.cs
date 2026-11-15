@@ -1,0 +1,278 @@
+// The gallery's shell: a glass sidebar of pages over a soft glow of the accent, the page on the right, and the
+// switches for light, dark or system and for the accent. The pages are in Pages/.
+
+using GpuCs;
+using GpuCs.Desktop;
+using GpuCs.Imaging;
+using GpuCs.Platform;
+using GpuCs.Text;
+using GpuCs.UI;
+
+public enum Page : byte
+{
+    Home,
+    Text, Buttons, Fields, Rich, Lists, Layout, Menus, Dialogs, Drawing, Motion, Drag, Custom,
+    Board, Inbox, Files, Editor, Mail, Settings, Glass, Springs,
+}
+
+public enum Act : byte
+{
+    None, Go, Mode, Accent, Search, FocusSearch, SearchKey,
+    Click, Like, Check, Radio, Switch, Segment, RemoveChip, ResetChips,
+    HeroSwitch, HeroSlider,
+    TextWidth, Link,
+    Field, Reveal, City, Labels,
+}
+
+public readonly record struct Msg(Act Action, int Id = 0);
+
+public sealed partial class GalleryApp : UiApp<Msg>
+{
+    public const int Width = 1320, Height = 860;
+
+    private readonly record struct Entry(Page Page, string Name, string Group, VectorPath Icon);
+
+    private static readonly Entry[] Pages =
+    [
+        new(Page.Home, "Home", "", Look.Home),
+        new(Page.Text, "Text", "Components", Look.TextIcon),
+        new(Page.Buttons, "Buttons and choices", "Components", Look.Toggle),
+        new(Page.Fields, "Fields", "Components", Look.Field),
+        new(Page.Rich, "Rich editor", "Components", Look.Pen),
+        new(Page.Lists, "Lists and data", "Components", Look.List),
+        new(Page.Layout, "Layout", "Components", Look.Layout),
+        new(Page.Menus, "Menus and popups", "Components", Look.Menu),
+        new(Page.Dialogs, "Dialogs and notices", "Components", Look.Dialog),
+        new(Page.Drawing, "Drawing", "Components", Look.Shapes),
+        new(Page.Motion, "Motion", "Components", Look.Wave),
+        new(Page.Drag, "Drag and drop", "Components", Look.Move),
+        new(Page.Custom, "Make your own", "Components", Look.Knob),
+        new(Page.Board, "Board", "Showcase", Look.Board),
+        new(Page.Inbox, "Inbox", "Showcase", Look.Inbox),
+        new(Page.Files, "Files", "Showcase", Look.Folder),
+        new(Page.Editor, "Editor", "Showcase", Look.Doc),
+        new(Page.Mail, "Mail", "Showcase", Look.Mail),
+        new(Page.Settings, "Settings", "Showcase", Look.Sliders),
+        new(Page.Glass, "Glass", "Showcase", Look.Drop),
+        new(Page.Springs, "Springs", "Showcase", Look.Spring),
+    ];
+
+    private static readonly string[] Modes = ["Light", "Dark", "System"];
+
+    private Page _page;
+    private int _mode, _accent;
+    private readonly TextEditor _search = new();
+    private readonly KeyState _searchKey = new();
+    private double _now;
+
+    public GalleryApp(Page page = Page.Home, int mode = 1, int accent = 0)
+    {
+        _page = page;
+        _mode = mode;
+        _accent = accent;
+        Theme = Look.Make(_mode, _accent);
+        Match(Cities, "", _cityMatches);
+        Match(Labels, "", _labelMatches, _labels.Chips);
+    }
+
+    public Page CurrentPage => _page;
+
+    protected override void Render(Ui<Msg> ui)
+    {
+        Theme t = ui.Theme;
+        ui.Root.Fill(t.Background);
+        ui.Shortcut('k', KeyModifiers.Ctrl, new Msg(Act.FocusSearch));
+        Glow(ui);
+        using (ui.Row().Key(10).Grow().FillWidth().Begin())
+        {
+            Sidebar(ui);
+            // Each page has its own scroller, so a new page starts at the top; the morph fades one into the other.
+            using (ui.Column().Key((int)_page + 1000).Morph(1).Grow().FillHeight().Scroll().Scrollbars().Padding(new Edges(40, 36, 48, 56))
+                .AlignItems(Align.Center).Begin())
+            using (ui.Column().Key(1).FillWidth().MaxWidth(1060).Gap(28).Begin())
+            {
+                switch (_page)
+                {
+                    case Page.Home: HomePage(ui); break;
+                    case Page.Text: TextPage(ui); break;
+                    case Page.Buttons: ButtonsPage(ui); break;
+                    case Page.Fields: FieldsPage(ui); break;
+                    default: ComingPage(ui); break;
+                }
+            }
+        }
+    }
+
+    // Two soft pools of the accent and its partner behind everything, which the glass sidebar bends.
+    private void Glow(Ui<Msg> ui)
+    {
+        Theme t = ui.Theme;
+        float a = t.IsDark ? 0.30f : 0.22f;
+        ColorF accent = t.Accent, partner = Look.Partner(_accent);
+        ui.Box().Key(1).Absolute(-260, -320).Size(900, 900).Radius(450)
+            .RadialGradient(accent.WithAlpha(a), accent.WithAlpha(0), toEdges: true).Role(Role.Decoration);
+        ui.Box().Key(2).Absolute(-200, 420).Size(720, 720).Radius(360)
+            .RadialGradient(partner.WithAlpha(a * 0.8f), partner.WithAlpha(0), toEdges: true).Role(Role.Decoration);
+        ui.Box().Key(3).Absolute(Width - 520, -360).Size(900, 900).Radius(450)
+            .RadialGradient(partner.WithAlpha(a * 0.45f), partner.WithAlpha(0), toEdges: true).Role(Role.Decoration);
+    }
+
+    private void Sidebar(Ui<Msg> ui)
+    {
+        Theme t = ui.Theme;
+        using (ui.Column().Key(1).Width(284).FillHeight().Padding(14).Begin())
+        using (ui.Column().Key(1).Grow().Radius(Look.PanelRadius).Glass().Padding(new Edges(14, 18, 14, 14)).Gap(14).Begin())
+        {
+            // The mark and the name.
+            using (ui.Row().Key(1).Gap(12).AlignItems(Align.Center).Padding(6, 2).Begin())
+            {
+                using (ui.Box().Key(1).Size(36, 36).Radius(11).LinearGradient(t.Accent, Look.Partner(_accent), 135).Center()
+                    .Shadow(0, 6, 16, t.Accent.WithAlpha(0.35f)).Role(Role.Decoration).Begin())
+                    ui.Icon(Look.Sparkle).Key(1).Size(20, 20).TextColor(t.OnAccent);
+                using (ui.Column().Key(2).Gap(1).Begin())
+                {
+                    ui.Text("gpu-cs").Key(1).FontSize(Look.Lead).Bold();
+                    ui.Text("Gallery").Key(2).FontSize(Look.Caption).TextColor(t.MutedText);
+                }
+            }
+
+            // Search.
+            using (ui.Row().Key(2).Gap(8).AlignItems(Align.Center).Padding(10, 0).Height(36).Radius(Look.ControlRadius)
+                .Fill(t.IsDark ? new ColorF(1, 1, 1, 0.05f) : new ColorF(0, 0, 0, 0.04f)).Border(1, t.Border).Begin())
+            {
+                ui.Icon(Look.Search).Key(1).Size(16, 16).TextColor(t.MutedText).Role(Role.Decoration);
+                ui.TextField(_search, "Search pages").Key("search").Grow().Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
+                    .Padding(0, 6).Label("Search pages").OnChange(new Msg(Act.Search)).OnKey(_searchKey, new Msg(Act.SearchKey));
+                if (_search.Text.Length == 0)
+                    ui.Text("Ctrl K").Key(3).FontSize(Look.Caption - 1).TextColor(t.MutedText).Padding(6, 2).Radius(6)
+                        .Border(1, t.Border).Role(Role.Decoration);
+            }
+
+            // The pages, by group.
+            using (ui.Column().Key(3).Grow().Scroll().Gap(2).Begin())
+            {
+                ReadOnlySpan<char> query = _search.Text.Trim();
+                string group = "";
+                int shown = 0;
+                for (int i = 0; i < Pages.Length; i++)
+                {
+                    Entry e = Pages[i];
+                    if (query.Length > 0 && !e.Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (e.Group != group)
+                    {
+                        group = e.Group;
+                        ui.Text(group).Key(500 + i).FontSize(Look.Caption).Bold().TextColor(t.MutedText)
+                            .Padding(new Edges(10, 14, 10, 6)).Role(Role.Decoration);
+                    }
+                    NavItem(ui, i, e);
+                    shown++;
+                }
+                if (shown == 0)
+                    ui.Text("No page matches.").Key(999).FontSize(Look.Small).TextColor(t.MutedText).Padding(10, 8);
+            }
+
+            // Look: light, dark or system, and the accent.
+            using (ui.Column().Key(4).Gap(12).Padding(new Edges(4, 12, 4, 4)).Border(new Edges(0, 1, 0, 0), t.Border).Begin())
+            {
+                using (ui.Segmented().Key(1).Label("Appearance").Begin())
+                    for (int m = 0; m < Modes.Length; m++)
+                        ui.Segment(_mode == m, new Msg(Act.Mode, m), Modes[m]).Key(m + 1).Grow();
+                using (ui.Row().Key(2).Gap(8).AlignItems(Align.Center).Role(Role.RadioGroup).Label("Accent").Begin())
+                {
+                    for (int a = 0; a < Look.Accents.Length; a++)
+                    {
+                        bool on = a == _accent;
+                        using (ui.Box().Key(a + 1).Size(26, 26).Radius(13).Center().Border(2, on ? t.Text : ColorF.Transparent)
+                            .OnClick(new Msg(Act.Accent, a)).Role(Role.RadioButton, on).Label(Look.AccentNames[a])
+                            .Tooltip(Look.AccentNames[a]).Begin())
+                            ui.Box().Key(1).Size(18, 18).Radius(9).Fill(Look.Accents[a]).Role(Role.Decoration);
+                    }
+                }
+            }
+        }
+    }
+
+    private void NavItem(Ui<Msg> ui, int key, in Entry e)
+    {
+        Theme t = ui.Theme;
+        bool selected = e.Page == _page;
+        ColorF fill = selected ? t.Accent.WithAlpha(t.IsDark ? 0.20f : 0.12f) : ColorF.Transparent;
+        using (ui.Row().Key(key + 1).Gap(11).Padding(10, 8).Radius(Look.ControlRadius).AlignItems(Align.Center)
+            .Fill(fill).HoverFill(selected ? fill : t.Hover).PressedFill(t.Pressed)
+            .OnClick(new Msg(Act.Go, (int)e.Page)).Role(Role.Tab, selected).Label(e.Name).Begin())
+        {
+            ui.Icon(e.Icon).Key(1).Size(18, 18).TextColor(selected ? t.Accent : t.MutedText).Role(Role.Decoration);
+            ui.Text(e.Name).Key(2).FontSize(Look.Small + 0.5f).TextColor(t.Text).Bold(selected).Role(Role.Decoration);
+        }
+    }
+
+    // Enter opens the first page that matches; Escape clears the search, or leaves the field when it is empty.
+    private void SearchKey()
+    {
+        if (_searchKey.Is(Keys.Enter) || _searchKey.Is(Keys.KeypadEnter))
+        {
+            ReadOnlySpan<char> query = _search.Text.Trim();
+            for (int i = 0; i < Pages.Length; i++)
+                if (Pages[i].Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
+                {
+                    _page = Pages[i].Page;
+                    _search.SetText("");
+                    return;
+                }
+        }
+        else if (_searchKey.Is(Keys.Escape))
+        {
+            if (_search.Text.Length > 0) _search.SetText("");
+            else Tree.Focus(-1, _now);
+        }
+        else _searchKey.Handled = false;
+    }
+
+    /// <summary>The top of a page: what kind of page, its name and what it shows.</summary>
+    private static void Header(Ui<Msg> ui, string kind, string title, string text)
+    {
+        Theme t = ui.Theme;
+        using (ui.Column().Key(1).Gap(10).Begin())
+        {
+            ui.Text(kind).Key(1).FontSize(Look.Caption).Bold().TextColor(t.Accent);
+            ui.Text(title).Key(2).FontSize(Look.Title).Bold().LineHeight(1.1f);
+            ui.Text(text).Key(3).FontSize(Look.Lead).TextColor(t.MutedText).Wrap().MaxWidth(680).LineHeight(1.45f);
+        }
+    }
+
+    /// <summary>A card on a page: a title, a line on what it is for, then its stage.</summary>
+    private static ChildScope<Msg> Card(Ui<Msg> ui, int key, string title, string text)
+    {
+        Theme t = ui.Theme;
+        ChildScope<Msg> card = ui.Column().Key(key).Gap(18).Padding(24).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border)
+            .Shadow(0, 1, 2, new ColorF(0, 0, 0, t.IsDark ? 0.25f : 0.04f)).Begin();
+        using (ui.Column().Key(100).Gap(4).Begin())
+        {
+            ui.Text(title).Key(1).FontSize(Look.Lead).Bold();
+            ui.Text(text).Key(2).FontSize(Look.Small).TextColor(t.MutedText).Wrap().LineHeight(1.4f);
+        }
+        return card;
+    }
+
+    private void ComingPage(Ui<Msg> ui)
+    {
+        string name = "";
+        for (int i = 0; i < Pages.Length; i++)
+            if (Pages[i].Page == _page) name = Pages[i].Name;
+        Header(ui, Pages[(int)_page].Group == "Showcase" ? "SHOWCASE" : "COMPONENTS", name, "This page is next. The design comes first: the home page and Buttons and choices show it.");
+    }
+
+    protected override void Update(UiContext ctx, Msg msg)
+    {
+        switch (msg.Action)
+        {
+            case Act.Go: _page = (Page)msg.Id; break;
+            case Act.Mode: _mode = msg.Id; Theme = Look.Make(_mode, _accent); break;
+            case Act.Accent: _accent = msg.Id; Theme = Look.Make(_mode, _accent); break;
+            case Act.Search: break; // the sidebar filters as it renders
+            case Act.FocusSearch: Tree.FocusKeyed("search", ctx.Now); break;
+            case Act.SearchKey: _now = ctx.Now; SearchKey(); break;
+            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); break;
+        }
+    }
+}

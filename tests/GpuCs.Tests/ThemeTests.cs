@@ -189,6 +189,49 @@ public class ThemeTests
         await Assert.That(t.IsDark).IsFalse();
     }
 
+    [Test]
+    public async Task WithAccentKeepsTheFontSizeAndRadius()
+    {
+        // WithAccent copied each property by hand and missed FontSize, so a theme with bigger text lost it.
+        Theme big = Theme.Dark with { FontSize = 16, Radius = 10 };
+        Theme t = big.WithAccent(new ColorF(0.9f, 0.3f, 0.5f));
+        await Assert.That(t.FontSize).IsEqualTo(16f);
+        await Assert.That(t.Radius).IsEqualTo(10f);
+        await Assert.That(t.FollowsSystem).IsFalse();
+    }
+
+    [Test]
+    public async Task AnAppsOwnPairOfThemesFollowsTheOs()
+    {
+        Theme light = Theme.Light with { Background = new ColorF(1f, 0.9f, 0.8f), FontSize = 15 };
+        Theme dark = Theme.Dark with { Background = new ColorF(0.1f, 0f, 0.2f), FontSize = 15 };
+        Theme follows = Theme.Follow(light, dark);
+        await Assert.That(follows.FollowsSystem).IsTrue();
+        await Assert.That(follows.Resolve(SystemTheme.Light)).IsEqualTo(light);
+        await Assert.That(follows.Resolve(SystemTheme.Dark)).IsEqualTo(dark);
+        await Assert.That(follows.Resolve(SystemTheme.Unknown)).IsEqualTo(dark);
+
+        // A new accent keeps it following, on both sides.
+        var accent = new ColorF(0.2f, 0.8f, 0.6f);
+        Theme accented = follows.WithAccent(accent);
+        await Assert.That(accented.FollowsSystem).IsTrue();
+        await Assert.That(accented.Resolve(SystemTheme.Light).Accent).IsEqualTo(accent);
+        await Assert.That(accented.Resolve(SystemTheme.Light).Background).IsEqualTo(light.Background);
+        await Assert.That(accented.Resolve(SystemTheme.Dark).Accent).IsEqualTo(accent);
+        await Assert.That(accented.Resolve(SystemTheme.Dark).FontSize).IsEqualTo(15f);
+
+        // In a window: the OS's setting picks the app's own theme, and changing it switches.
+        using FontLibrary fonts = Headless.BundledFonts();
+        Theme drawn = Theme.Dark;
+        var app = new SceneApp(ui => { drawn = ui.Theme; ui.Root.Fill(ui.Theme.Background); }) { Theme = follows };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 40, Height = 40, Fonts = fonts, SystemTheme = SystemTheme.Light });
+        host.Settle();
+        await Assert.That(drawn).IsEqualTo(light);
+        host.SetSystemTheme(SystemTheme.Dark);
+        host.Settle();
+        await Assert.That(drawn).IsEqualTo(dark);
+    }
+
     /// <summary>Under NativeAOT: switching theme back and forth allocates nothing once warm.</summary>
     [Test]
     public async Task SwitchingThemeAllocatesNothing()
