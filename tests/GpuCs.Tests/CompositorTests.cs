@@ -179,6 +179,93 @@ public class CompositorTests
     }
 
     [Test]
+    public async Task PaintOrderIsAStableSortAndEachVisualKeepsItsOwnAnimations()
+    {
+        // Visuals move when they are sorted by paint order and when removals are compacted; their spring tracks live
+        // apart from them, by slot, and must follow. New rows of a list arrive with orders in the middle: the sort
+        // must agree with a plain stable sort, ties in the order they were in.
+        var c = new Compositor();
+        var scene = new SceneT();
+        c.Apply(CompositorCommand.Viewport(5000, 600, 1, 0));
+        var rng = new Random(7);
+        var alive = new List<int>(); // in the compositor's current order
+        var order = new Dictionary<int, int>();
+        var x = new Dictionary<int, float>();
+        double t = 0;
+        int next = 1;
+        for (int round = 0; round < 6; round++)
+        {
+            for (int k = 0; k < 120; k++, next++)
+            {
+                c.Apply(CompositorCommand.Create(next, t));
+                c.Apply(CompositorCommand.Set(next, VisualProperty.Bounds, new Vector4(next, 0, 1, 1), t));
+                c.Apply(CompositorCommand.Set(next, VisualProperty.Fill, new Vector4(1, 1, 1, 1), t));
+                x[next] = next;
+                if (next % 3 == 0)
+                {
+                    c.Apply(CompositorCommand.Animate(next, VisualProperty.Bounds, new Vector4(next + 2000, 0, 1, 1), new SpringSpec(0.2), t));
+                    x[next] = next + 2000;
+                }
+                alive.Add(next);
+                order[next] = int.MaxValue; // created last: paints after everything ordered
+            }
+            foreach (int id in alive.ToArray())
+                if (rng.Next(5) == 0)
+                {
+                    c.Apply(CompositorCommand.Remove(id, t));
+                    alive.Remove(id);
+                }
+            foreach (int id in alive)
+            {
+                order[id] = rng.Next(40); // many ties
+                c.Apply(CompositorCommand.Order(id, order[id], t));
+            }
+            var expected = new List<int>(alive);
+            expected.Sort((a, b) => order[a] != order[b] ? order[a].CompareTo(order[b]) : alive.IndexOf(a).CompareTo(alive.IndexOf(b)));
+            t += 2; // every spring has settled
+            c.Tick(t);
+            c.BuildScene(scene, t);
+            var got = new List<float>();
+            foreach (var q in scene.Quads) got.Add(q.Bounds.X);
+            var want = new List<float>();
+            foreach (int id in expected) want.Add(x[id]);
+            await Assert.That(string.Join(",", got)).IsEqualTo(string.Join(",", want));
+            alive = expected;
+        }
+    }
+
+    [Test]
+    public async Task PopupsClosedOverAndOverReuseTheirTrackSlots()
+    {
+        // A closing popup fades under ghost ids, then is swept away: its spring tracks' slots must come back too,
+        // or every menu closed would grow the pool.
+        var c = new Compositor();
+        var scene = new SceneT();
+        c.Apply(CompositorCommand.Viewport(800, 600, 1, 0));
+        double t = 0;
+        int growths = 0;
+        for (int round = 0; round < 200; round++)
+        {
+            c.Apply(CompositorCommand.Create(1, t));
+            c.Apply(CompositorCommand.Set(1, VisualProperty.Bounds, new Vector4(0, 0, 100, 100), t));
+            for (int id = 2; id <= 6; id++)
+            {
+                c.Apply(CompositorCommand.Create(id, t));
+                c.Apply(CompositorCommand.Clip(id, 1, t));
+                c.Apply(CompositorCommand.Set(id, VisualProperty.Bounds, new Vector4(0, id * 10, 100, 10), t));
+            }
+            c.Tick(t);
+            c.BuildScene(scene, t);
+            c.Apply(CompositorCommand.Retire(1, t));
+            for (int f = 0; f < 200 && (c.Tick(t) || c.RetiringVisualCount > 0); f++) { c.BuildScene(scene, t); t += 1 / 60.0; }
+            await Assert.That(c.RetiringVisualCount).IsEqualTo(0);
+            if (round == 20) growths = c.CapacityGrowths;
+        }
+        await Assert.That(c.VisualCount).IsEqualTo(0);
+        await Assert.That(c.CapacityGrowths).IsEqualTo(growths);
+    }
+
+    [Test]
     public async Task SnapshotHitTestsTopMostVisible()
     {
         var c = WithBox(out _);

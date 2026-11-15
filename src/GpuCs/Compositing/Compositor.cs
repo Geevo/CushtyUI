@@ -238,7 +238,7 @@ public sealed class Compositor
         public float ScrollbarSize;      // overlay scrollbar thickness (0 = none)
         public bool ScrollbarDragging;
         public double LastScrollInput;
-        public Channels Tracks;
+        public int T;                   // slot of its spring tracks in _tracks (kept out of line so moving a visual is cheap)
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -271,6 +271,11 @@ public sealed class Compositor
     }
 
     private Visual[] _visuals = new Visual[64];
+    // Each visual's spring tracks (about 1.3 KB), by Visual.T. Out of line so that compaction and paint-order sorting,
+    // which move visuals, move only the small header: a list scrolling under a large reader moved megabytes a frame.
+    private Channels[] _tracks = new Channels[64];
+    private int[] _freeTracks = new int[64];
+    private int _freeTrackCount, _trackTop;
     private int _count;
     private int _dead; // removed visuals not yet compacted away (see Compact)
     private readonly Dictionary<int, int> _indexById = new(64);
@@ -628,30 +633,45 @@ public sealed class Compositor
             Array.Resize(ref _visuals, _count * 2);
             CapacityGrowths++;
         }
+        int slot = TakeTracks();
         ref Visual v = ref _visuals[_count];
         v = default;
+        v.T = slot;
+        _tracks[slot] = default;
         v.Id = id;
         v.ClipIndex = -1;
         v.Live = true;
         // Default: paint on top of everything created before. Keeps creation order for callers that never set it.
         v.Order = _nextOrder++;
         if (_count > 0 && _visuals[_count - 1].Order > v.Order) _orderDirty = true;
-        v.Tracks[Opacity] = new SpringTrack(1);
-        v.Tracks[A] = new SpringTrack(1);
-        v.Tracks[TR] = new SpringTrack(1);
-        v.Tracks[TG] = new SpringTrack(1);
-        v.Tracks[TB] = new SpringTrack(1);
-        v.Tracks[TA] = new SpringTrack(1);
+        _tracks[v.T][Opacity] = new SpringTrack(1);
+        _tracks[v.T][A] = new SpringTrack(1);
+        _tracks[v.T][TR] = new SpringTrack(1);
+        _tracks[v.T][TG] = new SpringTrack(1);
+        _tracks[v.T][TB] = new SpringTrack(1);
+        _tracks[v.T][TA] = new SpringTrack(1);
         for (int c = 0; c < ChannelCount; c++)
         {
             // Geometry settles to 1/20 px; colours and opacity to ~1/1000.
-            v.Tracks[c].RestDelta = c <= H || c == Radius || c == BorderW || c >= SX ? GeometryRestDelta : ColorRestDelta;
+            _tracks[v.T][c].RestDelta = c <= H || c == Radius || c == BorderW || c >= SX ? GeometryRestDelta : ColorRestDelta;
         }
         int capacity = _indexById.Capacity;
         _indexById[id] = _count;
         if (_indexById.Capacity != capacity) CapacityGrowths++;
         _count++;
         _clipsDirty = true;
+    }
+
+    private int TakeTracks()
+    {
+        if (_freeTrackCount > 0) return _freeTracks[--_freeTrackCount];
+        if (_trackTop == _tracks.Length)
+        {
+            Array.Resize(ref _tracks, _trackTop * 2);
+            Array.Resize(ref _freeTracks, _trackTop * 2);
+            CapacityGrowths++;
+        }
+        return _trackTop++;
     }
 
     private void RemoveVisual(int id)
@@ -668,7 +688,9 @@ public sealed class Compositor
         // Leave a hole and close the holes once, before anything next walks the visuals: a list window
         // shift removes hundreds of rows in one batch, and shifting the array down for each of them
         // (to keep paint order) cost 15 µs a row, 4.5 ms of a 240 Hz scrollbar drag's frame.
+        int slot = v.T;
         v = default;
+        v.T = slot; // freed by Compact, once the hole is closed
         v.Dead = true;
         v.ClipIndex = -1;
         _dead++;
@@ -682,7 +704,11 @@ public sealed class Compositor
         int w = 0;
         for (int r = 0; r < _count; r++)
         {
-            if (_visuals[r].Dead) continue;
+            if (_visuals[r].Dead)
+            {
+                _freeTracks[_freeTrackCount++] = _visuals[r].T;
+                continue;
+            }
             if (w != r)
             {
                 _visuals[w] = _visuals[r];
@@ -713,7 +739,7 @@ public sealed class Compositor
         int group = _nextGhostId;
         int n = 0;
         RenameToGhost(root, group, ref n);
-        ref SpringTrack fade = ref _visuals[root].Tracks[Opacity];
+        ref SpringTrack fade = ref _tracks[_visuals[root].T][Opacity];
         fade.AnimateTo(0, RetireFade, time);
         if (fade.IsActive) _activeTracks++;
         _visuals[root].Live = true;
@@ -760,7 +786,7 @@ public sealed class Compositor
         for (int i = 0; i < _count; i++)
         {
             ref Visual v = ref _visuals[i];
-            if (v.RetireGroup != v.Id || v.Tracks[Opacity].IsActive) continue;
+            if (v.RetireGroup != v.Id || _tracks[v.T][Opacity].IsActive) continue;
             int group = v.Id;
             _retiringGroups--;
             int w = 0;
@@ -775,6 +801,7 @@ public sealed class Compositor
                     _boxRectLive -= x.BoxRects;
                     FreeExtra(ref x);
                     FreeXform(ref x);
+                    _freeTracks[_freeTrackCount++] = x.T;
                     RetiringVisualCount--;
                     continue;
                 }
@@ -834,7 +861,7 @@ public sealed class Compositor
         bool color = cmd.Property is VisualProperty.Fill or VisualProperty.BorderColor or VisualProperty.TextColor;
         for (int i = 0; i < n; i++)
         {
-            ref SpringTrack track = ref v.Tracks[first + i];
+            ref SpringTrack track = ref _tracks[v.T][first + i];
             double target = color && i < 3 ? cmd.Value[i] * cmd.Value[3] : cmd.Value[i];
             if (animate)
             {
@@ -957,7 +984,7 @@ public sealed class Compositor
                 }
                 else active++; // keep frames coming until the release check fires
             }
-            ref Channels tracks = ref v.Tracks;
+            ref Channels tracks = ref _tracks[v.T];
             bool any = false;
             for (int c = 0; c < ChannelCount; c++)
             {
@@ -995,28 +1022,84 @@ public sealed class Compositor
         return active > 0;
     }
 
-    /// <summary>Stable insertion sort by paint order; cheap when nearly sorted (the common case).</summary>
+    private long[] _orderKeys = new long[64], _orderSpare = new long[64];
+
+    /// <summary>
+    /// Sorts the visuals by paint order, stably. Visuals created for new rows of a list belong in the middle of the
+    /// order, ahead of everything painted after the list, so an insertion sort shifted each of them past all of that.
+    /// Here (order, index) keys are sorted and each visual out of place moves once, following the permutation's cycles.
+    /// </summary>
     private void EnsureOrder()
     {
         Compact();
         if (!_orderDirty) return;
         _orderDirty = false;
-        int firstMoved = int.MaxValue;
-        for (int i = 1; i < _count; i++)
-        {
-            if (_visuals[i - 1].Order <= _visuals[i].Order) continue;
-            Visual moving = _visuals[i];
-            int j = i - 1;
-            while (j >= 0 && _visuals[j].Order > moving.Order)
-            {
-                _visuals[j + 1] = _visuals[j];
-                j--;
-            }
-            _visuals[j + 1] = moving;
-            firstMoved = Math.Min(firstMoved, j + 1);
-        }
-        for (int i = firstMoved; i < _count; i++) _indexById[_visuals[i].Id] = i;
         _clipsDirty = true;
+        int n = _count, first = 1;
+        while (first < n && _visuals[first - 1].Order <= _visuals[first].Order) first++;
+        if (first >= n) return;
+        if (_orderKeys.Length < n)
+        {
+            _orderKeys = new long[_visuals.Length];
+            _orderSpare = new long[_visuals.Length];
+            CapacityGrowths++;
+        }
+        for (int i = 0; i < n; i++) _orderKeys[i] = ((long)_visuals[i].Order << 32) | (uint)i;
+        MergeRuns(ref _orderKeys, ref _orderSpare, n);
+        long[] keys = _orderKeys;
+        int start = 0;
+        while ((int)(uint)keys[start] == start) start++; // stops: the visuals were not in order
+        for (int p = start; p < n; p++)
+        {
+            if ((int)(uint)keys[p] == p) continue; // in place, or placed by an earlier cycle
+            Visual held = _visuals[p];
+            int at = p;
+            while (true)
+            {
+                int from = (int)(uint)keys[at];
+                keys[at] = (keys[at] & ~0xFFFFFFFFL) | (uint)at;
+                if (from == p)
+                {
+                    _visuals[at] = held;
+                    break;
+                }
+                _visuals[at] = _visuals[from];
+                at = from;
+            }
+        }
+        for (int i = start; i < n; i++) _indexById[_visuals[i].Id] = i;
+    }
+
+    /// <summary>
+    /// Sorts <paramref name="keys"/>[0, n) by merging the ascending runs already in it, pairwise, until one is left
+    /// (the result may end up in what was the spare: the two are swapped). Near linear for the few runs a frame
+    /// makes; no allocation (Array.Sort allocated a little under NativeAOT).
+    /// </summary>
+    private static void MergeRuns(ref long[] keys, ref long[] spare, int n)
+    {
+        while (true)
+        {
+            int runs = 0;
+            for (int at = 0; at < n;)
+            {
+                int mid = at + 1;
+                while (mid < n && keys[mid - 1] <= keys[mid]) mid++;
+                int end = mid;
+                if (end < n)
+                {
+                    end++;
+                    while (end < n && keys[end - 1] <= keys[end]) end++;
+                }
+                int a = at, b = mid, w = at;
+                while (a < mid && b < end) spare[w++] = keys[a] <= keys[b] ? keys[a++] : keys[b++];
+                while (a < mid) spare[w++] = keys[a++];
+                while (b < end) spare[w++] = keys[b++];
+                runs++;
+                at = end;
+            }
+            (keys, spare) = (spare, keys);
+            if (runs <= 1) return;
+        }
     }
 
     // Text --------------------------------------------------------------------------------------
@@ -1122,8 +1205,8 @@ public sealed class Compositor
 
     // Scrolling ---------------------------------------------------------------------------------
 
-    private static double MaxScroll(ref Visual v, int axis) =>
-        Math.Max(0, (axis == 0 ? v.ScrollExtent.X : v.ScrollExtent.Y) - v.Tracks[axis == 0 ? W : H].Target);
+    private double MaxScroll(ref Visual v, int axis) =>
+        Math.Max(0, (axis == 0 ? v.ScrollExtent.X : v.ScrollExtent.Y) - _tracks[v.T][axis == 0 ? W : H].Target);
 
     /// <summary>
     /// Scroll chaining: the container under the pointer takes as much of the delta as it can without
@@ -1166,7 +1249,7 @@ public sealed class Compositor
     private bool Consume(ref Visual v, int axis, ref double delta, double time)
     {
         if (delta == 0) return false;
-        ref SpringTrack track = ref v.Tracks[SX + axis];
+        ref SpringTrack track = ref _tracks[v.T][SX + axis];
         double max = MaxScroll(ref v, axis), t = track.Target;
         if (t < 0 || t > max) return false;
         double next = Math.Clamp(t + delta, 0, max);
@@ -1186,7 +1269,7 @@ public sealed class Compositor
         {
             double d = axis == 0 ? dx : dy;
             if (d == 0) continue;
-            ref SpringTrack track = ref v.Tracks[SX + axis];
+            ref SpringTrack track = ref _tracks[v.T][SX + axis];
             double max = MaxScroll(ref v, axis);
             if (max <= 0 && track.Target == 0) continue; // nothing to scroll on this axis
             double t = track.Target, next = t + d;
@@ -1207,8 +1290,8 @@ public sealed class Compositor
         if (!v.Scrollable) return;
         for (int axis = 0; axis < 2; axis++)
         {
-            ref SpringTrack track = ref v.Tracks[SX + axis];
-            double view = v.Tracks[axis == 0 ? W : H].Target;
+            ref SpringTrack track = ref _tracks[v.T][SX + axis];
+            double view = _tracks[v.T][axis == 0 ? W : H].Target;
             double start = axis == 0 ? r.X : r.Y, end = start + (axis == 0 ? r.Z : r.W);
             double t = track.Target;
             if (start < t) t = start;
@@ -1229,7 +1312,7 @@ public sealed class Compositor
         {
             double d = axis == 0 ? value.X : value.Y;
             if (double.IsNaN(d)) continue;
-            ref SpringTrack track = ref v.Tracks[SX + axis];
+            ref SpringTrack track = ref _tracks[v.T][SX + axis];
             double max = MaxScroll(ref v, axis);
             double target = Math.Clamp(mode == ScrollToMode.AnimateBy ? Math.Clamp(track.Target, 0, max) + d : d, 0, max);
             v.Overscrolled = false;
@@ -1248,7 +1331,7 @@ public sealed class Compositor
     {
         for (int axis = 0; axis < 2; axis++)
         {
-            ref SpringTrack track = ref v.Tracks[SX + axis];
+            ref SpringTrack track = ref _tracks[v.T][SX + axis];
             double clamped = Math.Clamp(track.Target, 0, MaxScroll(ref v, axis));
             if (clamped == track.Target) continue;
             track.AnimateTo(clamped, spring, time);
@@ -1260,7 +1343,7 @@ public sealed class Compositor
     {
         for (int axis = 0; axis < 2; axis++)
         {
-            ref SpringTrack track = ref v.Tracks[SX + axis];
+            ref SpringTrack track = ref _tracks[v.T][SX + axis];
             double clamped = Math.Clamp(track.Target, 0, MaxScroll(ref v, axis));
             if (clamped != track.Target) track.Snap(clamped);
         }
@@ -1270,7 +1353,7 @@ public sealed class Compositor
     public Vector2 GetScrollOffset(int id, double time)
     {
         if (!_indexById.TryGetValue(id, out int i)) return default;
-        ref Channels t = ref _visuals[i].Tracks;
+        ref Channels t = ref _tracks[_visuals[i].T];
         return new Vector2((float)t[SX].Value(time), (float)t[SY].Value(time));
     }
 
@@ -1315,7 +1398,7 @@ public sealed class Compositor
             ref Visual v = ref _visuals[i];
             if (v.Live || v.Resample)
             {
-                ref Channels t = ref v.Tracks;
+                ref Channels t = ref _tracks[v.T];
                 v.Base = new Vector4((float)t[X].Value(time), (float)t[Y].Value(time), (float)t[W].Value(time), (float)t[H].Value(time));
                 if (v.Extra != 0 && _extras[v.Extra - 1].Trail) v.Base = WithTrail(v.Base, ref _extras[v.Extra - 1].Tracks, time);
                 v.BaseOpacity = Math.Clamp((float)t[Opacity].Value(time), 0, 1);
@@ -1349,7 +1432,7 @@ public sealed class Compositor
             f.Opacity = v.BaseOpacity * alpha;
             // Opacity applies to the subtree (as CSS opacity does): every link in the chain passes its own on.
             f.ChildAlpha = f.Opacity;
-            f.HitAlpha = hitAlpha * (float)Math.Clamp(v.Tracks[Opacity].Target, 0, 1);
+            f.HitAlpha = hitAlpha * (float)Math.Clamp(_tracks[v.T][Opacity].Target, 0, 1);
             f.Rect = new RectF((float)(v.Base.X + ox), (float)(v.Base.Y + oy), v.Base.Z, v.Base.W);
             bool singular = false;
             if (v.Xf != 0)
@@ -1370,7 +1453,7 @@ public sealed class Compositor
             f.ChildClipRadii = clipRadii;
             if (!singular && !v.PassThrough)
             {
-                ref SpringTrack radius = ref v.Tracks[Radius];
+                ref SpringTrack radius = ref _tracks[v.T][Radius];
                 float r = radius.IsActive ? (float)radius.Value(time) : (float)radius.Target;
                 if (r > 0 || clipRadii != default) f.ChildClipRadii = ClipCorners(clip, clipRadii, f.Rect, r, f.ChildClip);
             }
@@ -1501,7 +1584,7 @@ public sealed class Compositor
         for (int i = 0; i < _count; i++)
             for (int c = 0; c < ChannelCount; c++)
             {
-                ref SpringTrack t = ref _visuals[i].Tracks[c];
+                ref SpringTrack t = ref _tracks[_visuals[i].T][c];
                 if (!t.IsActive) continue;
                 t.Sample(time, out double x, out double v);
                 sb.Append($"{_visuals[i].Id}.{c}={x:G6}→{t.Target:G6} (v {v:G3}, rest {t.RestDelta}) ");
@@ -1539,7 +1622,7 @@ public sealed class Compositor
             if (v.Xf != 0 && _xforms[v.Xf - 1].Loop != LoopKind.None) _loopsDrawn = true;
             scene.CurrentTransform = f.World;
             scene.CurrentClipRadii = f.ClipRadii;
-            ref Channels t = ref v.Tracks;
+            ref Channels t = ref _tracks[v.T];
             float w = MathF.Max(0, f.Rect.Width), h = MathF.Max(0, f.Rect.Height);
 
             ref Extra extra = ref v.Extra != 0 ? ref _extras[v.Extra - 1] : ref _noExtra;
@@ -1674,7 +1757,7 @@ public sealed class Compositor
             ref Frame mf = ref _frame[j];
             float w = MathF.Max(0, mf.Rect.Width), h = MathF.Max(0, mf.Rect.Height);
             if (!mf.Visible || mf.Opacity <= 0 || w <= 0 || h <= 0 || mf.World != gf.World) continue;
-            ref Channels t = ref m.Tracks;
+            ref Channels t = ref _tracks[m.T];
             var shape = new LiquidShape
             {
                 Rect = new Vector4(mf.Rect.X, mf.Rect.Y, w, h),
@@ -1759,7 +1842,7 @@ public sealed class Compositor
         ImageEntry e = _imageCache.Get(source, level);
         ref QuadPrimitive q = ref scene.AddQuad();
         q.Bounds = new Vector4(l / scale, t / scale, (rr - l) / scale, (b - t) / scale);
-        float radius = Math.Clamp((float)v.Tracks[Radius].Value(time), 0, MathF.Min(q.Bounds.Z, q.Bounds.W) * 0.5f);
+        float radius = Math.Clamp((float)_tracks[v.T][Radius].Value(time), 0, MathF.Min(q.Bounds.Z, q.Bounds.W) * 0.5f);
         q.CornerRadii = new Vector4(radius);
         q.Background = Vector4.One;
         q.BorderColor = new Vector4(e.X + u0 * e.Width, e.Y + v0 * e.Height, (u1 - u0) * e.Width, (v1 - v0) * e.Height);
@@ -1775,7 +1858,7 @@ public sealed class Compositor
     /// </summary>
     private int EmitPath(global::GpuCs.Scene.Scene scene, ref Visual v, ref Frame f, float opacity, float scale, double time)
     {
-        Vector4 color = Straight(ref v.Tracks, TR, time);
+        Vector4 color = Straight(ref _tracks[v.T], TR, time);
         if (color.W <= 0) return 0;
         VectorPathInfo info = PathInfo(v.PathId);
         if (info.Width <= 0) return 0;
@@ -1841,7 +1924,7 @@ public sealed class Compositor
 
     private int EmitGlyphs(global::GpuCs.Scene.Scene scene, ref Visual v, ref Frame f, float opacity, float scale, double time)
     {
-        ref Channels t = ref v.Tracks;
+        ref Channels t = ref _tracks[v.T];
         Vector4 color = Straight(ref t, TR, time);
         if (color.W <= 0) return 0;
         GlyphCache cache = _glyphCache!;
@@ -2042,7 +2125,7 @@ public sealed class Compositor
     /// </summary>
     private void EmitRects(global::GpuCs.Scene.Scene scene, ref Visual v, ref Frame f, float opacity, CommandKind kind, double time)
     {
-        ref Channels t = ref v.Tracks;
+        ref Channels t = ref _tracks[v.T];
         Vector4 color, border = default;
         float borderWidth = 0, radius = 0;
         if (kind == CommandKind.BoxRect)
@@ -2135,7 +2218,7 @@ public sealed class Compositor
     private void EmitDecorations(global::GpuCs.Scene.Scene scene, ref Frame f, float opacity, bool underlines, double time)
     {
         int vi = _indexById[_decoVisual];
-        ref Channels t = ref _visuals[vi].Tracks;
+        ref Channels t = ref _tracks[_visuals[vi].T];
         Vector4 color = underlines
             ? Straight(ref t, TR, time)
             : SelectionColor.ToVector4();
@@ -2168,7 +2251,7 @@ public sealed class Compositor
         _drawnBlinkPhase = phase;
         if (phase != long.MaxValue && (phase & 1) != 0) return; // the "off" half
         int vi = _indexById[_caretVisual];
-        ref Channels t = ref _visuals[vi].Tracks;
+        ref Channels t = ref _tracks[_visuals[vi].T];
         float width = MathF.Max(1, MathF.Round(scale)) / scale; // one device pixel per logical px, never thinner than one
         float x = PixelSnap.Round((f.Rect.X + _caret.X) * scale) / scale;
         float y = PixelSnap.Round((f.Rect.Y + _caret.Y) * scale) / scale;
@@ -2277,7 +2360,7 @@ public sealed class Compositor
             bounds = default;
             return false;
         }
-        ref Channels t = ref _visuals[index].Tracks;
+        ref Channels t = ref _tracks[_visuals[index].T];
         bounds = new RectF((float)t[X].Value(time), (float)t[Y].Value(time), (float)t[W].Value(time), (float)t[H].Value(time));
         return true;
     }
