@@ -55,6 +55,33 @@ public sealed class TextEditor
 
     /// <summary>The text (a view of a reused buffer: copy it if you keep it).</summary>
     public ReadOnlySpan<char> Text => _text.AsSpan(0, _length);
+
+    // Spellchecking: the misspelled words, kept by the field showing this editor when it is marked Spellcheck.
+    internal SpellMarks? SpellMarks;
+
+    /// <summary>
+    /// The misspelled word at (or just before) <paramref name="index"/>, with up to five suggestions; null if that
+    /// word is spelled right, or the field isn't checked. For a context menu: pass the caret, or the index under the press.
+    /// </summary>
+    public Misspelling? SpellingAt(int index)
+    {
+        if (SpellMarks?.Checker is not { } checker) return null;
+        int k = SpellMarks.MarkAt(index);
+        if (k < 0) return null;
+        int a = SpellMarks.StartOf(k), e = SpellMarks.EndOf(k);
+        if (e > _length) return null;
+        ReadOnlySpan<char> word = Text[a..e];
+        return new Misspelling(a, e, word.ToString(), checker.Suggest(word));
+    }
+
+    /// <summary>Replaces a misspelled word with <paramref name="replacement"/> (a suggestion), as one undo step.</summary>
+    public void ReplaceSpelling(in Misspelling misspelling, string replacement)
+    {
+        if (misspelling.End > _length || !Text[misspelling.Start..misspelling.End].SequenceEqual(misspelling.Word)) return;
+        _coalesce = false;
+        Replace(misspelling.Start, misspelling.End - misspelling.Start, replacement, typing: false);
+        _coalesce = false;
+    }
     public int Length => _length;
 
     /// <summary>Caret position (UTF-16 index). The selection runs between <see cref="Anchor"/> and the caret.</summary>

@@ -70,6 +70,8 @@ public enum CommandKind : byte
     LineRect,
     /// <summary>A selection highlight drawn behind the visual's text.</summary>
     SelectRect,
+    /// <summary>A wavy line under a misspelled word, over the visual's text: Value = (x, y, w, h), the line's box.</summary>
+    SpellRect,
     /// <summary>One of the window's own colours (<see cref="ChromeColor"/> in VisualId): Value = r, g, b, a.</summary>
     SetChromeColor,
     /// <summary>
@@ -86,7 +88,7 @@ public enum CommandKind : byte
 public enum LoopKind : byte { None, Spin, Slide }
 
 /// <summary>Colours the compositor draws itself, set from the window's theme.</summary>
-public enum ChromeColor : byte { Selection, Scrollbar, ScrollbarActive }
+public enum ChromeColor : byte { Selection, Scrollbar, ScrollbarActive, SpellError }
 
 public enum ScrollToMode : byte
 {
@@ -222,7 +224,7 @@ public struct CompositorCommand
     public static CompositorCommand Rects(int id, int count, double time) =>
         new() { Kind = CommandKind.SetRects, VisualId = id, Value = new(count, 0, 0, 0), Time = time };
 
-    /// <summary>One of the rectangles started by <see cref="Rects"/>: <paramref name="kind"/> is BoxRect, LineRect or SelectRect.</summary>
+    /// <summary>One of the rectangles started by <see cref="Rects"/>: <paramref name="kind"/> is BoxRect, LineRect, SelectRect or SpellRect.</summary>
     public static CompositorCommand Rect(int id, CommandKind kind, float x, float y, float w, float h, double time) =>
         new() { Kind = kind, VisualId = id, Value = new(x, y, w, h), Time = time };
 

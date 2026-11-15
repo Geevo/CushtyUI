@@ -260,7 +260,7 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>
-    /// A text node's selection highlight: on each line, each stretch of selected glyphs (right-to-left text can
+    /// A text node's selection highlight and squiggles: on each line, each stretch of selected glyphs (right-to-left text can
     /// split a range), plus a sliver at the end of a line the selection runs past.
     /// </summary>
     private void SendSelectRects(int n)
@@ -268,9 +268,10 @@ public sealed partial class ElementTree<TMsg>
         ref Node node = ref _nodes[n];
         TextLayout? layout = _texts[n];
         if (!node.HasSentText || layout == null) return;
-        int count = SelectRects(n, layout, send: false);
+        int count = SelectRects(n, layout, send: false) + SpellRects(n, layout, send: false);
         Send(CompositorCommand.Rects(n + 1, count, _now));
-        if (count > 0) SelectRects(n, layout, send: true);
+        SelectRects(n, layout, send: true);
+        SpellRects(n, layout, send: true);
     }
 
     private int SelectRects(int n, TextLayout layout, bool send)

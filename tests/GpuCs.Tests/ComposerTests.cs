@@ -124,10 +124,12 @@ public class ComposerTests
         await Assert.That(host.TextInput.ClipboardHtml).IsEqualTo("<p><b>two</b></p>");
         await Assert.That(FocusedName(host)).IsEqualTo("Message");
         host.Key(Keys.Home);
+        // A right press puts the caret where it was pressed, as desktops do: the middle of the body is after the text.
         host.ContextClick("Message", Role.TextField);
+        await Assert.That(app.Body.Caret).IsEqualTo(4);
         host.Click("Paste", Role.MenuItem);
         host.Settle();
-        await Assert.That(app.Body.ToHtml()).IsEqualTo("<p><b>two</b>one&nbsp;</p>");
+        await Assert.That(app.Body.ToHtml()).IsEqualTo("<p>one <b>two</b></p>");
     }
 
     [Test]

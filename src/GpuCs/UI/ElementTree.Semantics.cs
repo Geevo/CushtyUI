@@ -255,7 +255,7 @@ public sealed partial class ElementTree<TMsg>
             value = RichValue(rich);
             caret = rich.Caret;
             anchor = rich.Anchor;
-            runs = RichRuns(rich);
+            runs = SpellRuns(n, RichRuns(rich), rich.Length);
             if (rich.IsEmpty && _labels[n] != null) state |= SemanticState.Placeholder;
         }
         else if (_editors[n] is { } editor)
@@ -263,6 +263,7 @@ public sealed partial class ElementTree<TMsg>
             value = node.Masked ? new string('\u2022', editor.Text.Length) : editor.Text.ToString(); // a password reads as dots
             caret = editor.Caret;
             anchor = editor.Anchor;
+            if (!node.Masked) runs = SpellRuns(n, null, editor.Text.Length);
             if (_controls[n] is NumberState number && node.Part == ControlPart.FieldText)
             {
                 min = (float)number.Min;

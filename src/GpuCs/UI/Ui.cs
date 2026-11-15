@@ -40,6 +40,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public TextEditor? Editor;      // a TextField: the app's editor (text, caret, selection, composition)
     public bool ShowsPlaceholder;   // a TextField whose text is empty, showing its placeholder
     public bool Masked;             // a password's text: shown as dots, not copied
+    public bool Spellcheck;         // a TextField or RichTextEditor whose words are checked
     public bool Overlay;            // a Popup: laid out against its anchor, painted above everything, unclipped
     public PopupPlacement Placement;
     public bool MatchAnchorWidth;
@@ -1638,6 +1639,14 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// back when it closes. Keyboard users still reach the buttons with Tab.
     /// </summary>
     public Element<TMsg> KeepsFocus(bool keeps = true) { In.KeepsFocus = keeps; return this; }
+
+    /// <summary>
+    /// For a <c>TextField</c> or <c>RichTextEditor</c>: misspelled words get a wavy line, checked with the app's
+    /// <c>Spelling</c> checker. Only the words an edit touches are checked again, and the word being typed is left
+    /// alone until the caret leaves it. Never for a password field. <c>SpellingAt</c> on the editor gives the
+    /// word under a point with its suggestions, for the field's context menu.
+    /// </summary>
+    public Element<TMsg> Spellcheck(bool on = true) { D.Spellcheck = on; return this; }
 
     /// <summary>
     /// Tab order: elements with a positive index come first, lowest first, then the rest in document order. A

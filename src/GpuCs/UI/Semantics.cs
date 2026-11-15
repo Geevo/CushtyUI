@@ -282,8 +282,11 @@ public interface ISemanticActions
     bool Expand(int visualId, bool expand) => false;
 }
 
-/// <summary>A run of a rich-text editor's text with the same marks (UTF-16 offsets into the node's value; end exclusive).</summary>
-public readonly record struct TextAttributeRun(int Start, int End, GpuCs.Text.RichMark Marks);
+/// <summary>
+/// A run of a text's characters with the same formatting (UTF-16 offsets into the node's value; end exclusive): a
+/// rich-text editor's marks, and whether its words are marked misspelled.
+/// </summary>
+public readonly record struct TextAttributeRun(int Start, int End, GpuCs.Text.RichMark Marks, bool Misspelled = false);
 
 /// <summary>Formatting and lookup over a semantic tree.</summary>
 public static class Semantics

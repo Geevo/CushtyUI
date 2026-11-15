@@ -15,6 +15,7 @@
 //                      "al", Backspace, Backspace, ... at 30 keys/s (the list shrinks and grows under a deep scroll offset)
 //   --busy             with --type: flip the accent colour every 0.4 s, so something is always animating while keys arrive
 //   --rich             the notes as a rich-text editor holding the same text (with --type: compare the two editors)
+//   --spell on|off     type a phrase with typos in it, with the notes spellchecked (en_GB) or not (compare the two)
 //   --drag             with --bench: hold the list's scrollbar thumb and sweep it end to end and back once a second
 //                      (1000 Hz pointer moves, one per event batch); counts presented frames that showed a blank gap in the list
 //   --resize <W>x<H>   with --bench: post a synthetic resize to W×H physical px at bench step 120 (2 s in scroll mode)
@@ -36,6 +37,7 @@ using GpuCs.UI;
 int rows = 100_000, glyphs = 0, resizeW = 0, resizeH = 0;
 double bench = 0;
 bool eager = false, empty = false, type = false, typeSearch = false, drag = false, busy = false, rich = false;
+int spell = -1;
 var pacing = GpuCs.Graphics.WebGpu.PresentPacing.Fifo;
 for (int i = 0; i < args.Length; i++)
 {
@@ -56,11 +58,12 @@ for (int i = 0; i < args.Length; i++)
         case "--drag": drag = true; break;
         case "--busy": busy = true; break;
         case "--rich": rich = true; break;
+        case "--spell": spell = args[++i] == "on" ? 1 : 0; break;
         case "--immediate": pacing = GpuCs.Graphics.WebGpu.PresentPacing.Immediate; break;
     }
 }
 
-return DesktopHost.Run(new InboxApp(rows, glyphs, bench, resizeW, resizeH) { Eager = eager, Empty = empty, TypeBench = type, TypeSearch = typeSearch, DragBench = drag, Busy = busy, Rich = rich },
+return DesktopHost.Run(new InboxApp(rows, glyphs, bench, resizeW, resizeH) { Eager = eager, Empty = empty, TypeBench = type, TypeSearch = typeSearch, DragBench = drag, Busy = busy, Rich = rich, Spell = spell },
     new DesktopOptions { Title = "gpu-cs · Inbox", Width = glyphs > 0 ? 1400 : 1100, Height = glyphs > 0 ? 940 : 720, Pacing = pacing });
 
 public enum Action : byte { None, Select, Count, Theme, Wrap }
@@ -98,6 +101,20 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
     public bool DragBench { get; init; }
     // The notes as a rich-text editor holding the same text, to compare typing into the two.
     public bool Rich { get; init; }
+    /// <summary>-1: no --spell; 0: typos typed, checking off; 1: typos typed and checked.</summary>
+    public int Spell
+    {
+        get => _spell;
+        init
+        {
+            _spell = value;
+            if (value != 1) return;
+            var checker = new GpuCs.Text.SpellChecker("en_GB");
+            checker.Load();
+            Spelling = checker;
+        }
+    }
+    private readonly int _spell = -1;
 
     // Text fields: app state like any other. The list shows the rows whose sender starts with the search.
     private readonly TextEditor _search = new(32);
@@ -106,6 +123,7 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
     private int[] _matches = [];
     private int _matchCount, _filteredVersion = -1;
     private const string Phrase = "the quick brown fox jumps over the lazy dog. ";
+    private const string Typos = "teh quick brwon fox jumsp over the lazy dgo. "; // as long as Phrase
 
     private int _selected = -1;
     private int _count;
@@ -241,10 +259,10 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
             ui.TextField(_search, "Search senders…").Key(11);
             // A multi-line field grows with its text; its scroller keeps the caret in view.
             // The rich editor scrolls itself, so it takes the space instead.
-            if (Rich) ui.RichTextEditor(_richNotes, new Msg(Action.None), placeholder: "Notes").Key(12).Grow().MinHeight(60).Scrollbars().Label("Notes");
+            if (Rich) ui.RichTextEditor(_richNotes, new Msg(Action.None), placeholder: "Notes").Key(12).Grow().MinHeight(60).Scrollbars().Label("Notes").Spellcheck(_spell == 1);
             else
                 using (ui.Column().Key(12).Grow().MinHeight(60).Scroll().Scrollbars().Radius(6).Begin())
-                    ui.TextField(_notes, "Notes").Key(1).LineHeight(1.3f);
+                    ui.TextField(_notes, "Notes").Key(1).LineHeight(1.3f).Spellcheck(_spell == 1);
             ui.Text($"{_matchCount:N0} of {rowCount:N0} rows · scrolling runs on the render thread").Key(10).FontSize(12).TextColor(Muted).Wrap(); // wraps at the column's arranged width
         }
 
@@ -410,7 +428,7 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
                 else
                 {
                     var ev = new PlatformEvent { Kind = PlatformEventKind.TextInput };
-                    ev.SetText(Phrase.AsSpan((_step - 1) % Phrase.Length, 1));
+                    ev.SetText((_spell >= 0 ? Typos : Phrase).AsSpan((_step - 1) % Phrase.Length, 1));
                     ui.PostEvent(ev);
                 }
                 _updateMs.Add(Stats.LastUpdateMs); // the previous keystroke's render + reconcile + layout

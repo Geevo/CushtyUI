@@ -310,10 +310,12 @@ public sealed class Compositor
     public ColorF SelectionColor { get; private set; } = new(0.30f, 0.50f, 0.95f, 0.45f);
     public ColorF ScrollbarColor { get; private set; } = new(1, 1, 1, 0.28f);
     public ColorF ScrollbarActiveColor { get; private set; } = new(1, 1, 1, 0.55f);
+    /// <summary>The wavy line under misspelled words.</summary>
+    public ColorF SpellErrorColor { get; private set; } = new(1f, 0.33f, 0.33f);
 
     // The window's own colours (background, selection, scrollbars), four channels each, on springs so a theme
     // change can fade them with everything else. Slot 0 is the background, then ChromeColor + 1.
-    private readonly SpringTrack[] _windowColors = new SpringTrack[16];
+    private readonly SpringTrack[] _windowColors = new SpringTrack[4 * 5];
     private bool _windowColorsSet;
     private int _windowColorsActive;
 
@@ -334,6 +336,7 @@ public sealed class Compositor
             SeedWindowColor(1 + (int)ChromeColor.Selection, SelectionColor);
             SeedWindowColor(1 + (int)ChromeColor.Scrollbar, ScrollbarColor);
             SeedWindowColor(1 + (int)ChromeColor.ScrollbarActive, ScrollbarActiveColor);
+            SeedWindowColor(1 + (int)ChromeColor.SpellError, SpellErrorColor);
         }
         int b = slot * 4;
         SpringSpec spec = cmd.SpringDuration > 0 ? new SpringSpec(cmd.SpringDuration, cmd.SpringBounce) : default;
@@ -362,6 +365,7 @@ public sealed class Compositor
         SelectionColor = WindowColor(1 + (int)ChromeColor.Selection, time);
         ScrollbarColor = WindowColor(1 + (int)ChromeColor.Scrollbar, time);
         ScrollbarActiveColor = WindowColor(1 + (int)ChromeColor.ScrollbarActive, time);
+        SpellErrorColor = WindowColor(1 + (int)ChromeColor.SpellError, time);
     }
 
     // Advances the window colours; returns how many channels still move.
@@ -408,6 +412,19 @@ public sealed class Compositor
     private bool _xformMoved, _xformMovedLastFrame;
 
     public int VisualCount => _count - _dead;
+
+    /// <summary>How many text rectangles of a kind the live visuals hold (tests: squiggles, selection).</summary>
+    internal int CountRects(CommandKind kind)
+    {
+        int n = 0;
+        for (int i = 0; i < _count; i++)
+        {
+            ref Visual v = ref _visuals[i];
+            if (v.Dead) continue;
+            for (int r = v.RectStart; r < v.RectStart + v.RectCount; r++) if (_rects[r].Kind == kind) n++;
+        }
+        return n;
+    }
 
     /// <summary>Number of spring channels that were still moving after the last <see cref="Tick"/>.</summary>
     public int ActiveTrackCount => _activeTracks;
@@ -558,6 +575,7 @@ public sealed class Compositor
             case CommandKind.BoxRect:
             case CommandKind.LineRect:
             case CommandKind.SelectRect:
+            case CommandKind.SpellRect:
                 if (_indexById.TryGetValue(cmd.VisualId, out int rr))
                 {
                     ref Visual rv = ref _visuals[rr];
@@ -1487,6 +1505,7 @@ public sealed class Compositor
                 if (v.RectFill > v.BoxRects) EmitRects(scene, ref v, ref f, opacity, CommandKind.SelectRect, time);
                 if (v.GlyphFill > 0 && _glyphCache != null) glyphs += EmitGlyphs(scene, ref v, ref f, opacity, scale, time);
                 if (v.RectFill > v.BoxRects) EmitRects(scene, ref v, ref f, opacity, CommandKind.LineRect, time);
+                if (v.RectFill > v.BoxRects) EmitRects(scene, ref v, ref f, opacity, CommandKind.SpellRect, time);
                 continue;
             }
             // A liquid group draws its members' boxes as one shape; members then draw only their contents.
@@ -1552,6 +1571,7 @@ public sealed class Compositor
             if (v.GlyphFill > 0 && _glyphCache != null)
                 glyphs += EmitGlyphs(scene, ref v, ref f, opacity, scale, time);
             if (v.RectFill > 0) EmitRects(scene, ref v, ref f, opacity, CommandKind.LineRect, time);
+            if (v.RectFill > 0) EmitRects(scene, ref v, ref f, opacity, CommandKind.SpellRect, time);
             if (decorated) EmitDecorations(scene, ref f, opacity, underlines: true, time);
             if (v.Id == _caretVisual) EmitCaret(scene, ref f, opacity, scale, time);
         }
@@ -1986,7 +2006,12 @@ public sealed class Compositor
             if (color.W <= 0 && borderWidth <= 0) return;
             radius = MathF.Max(0, (float)t[Radius].Value(time));
         }
-        else color = kind == CommandKind.SelectRect ? SelectionColor.ToVector4() : Straight(ref t, TR, time);
+        else color = kind switch
+        {
+            CommandKind.SelectRect => SelectionColor.ToVector4(),
+            CommandKind.SpellRect => SpellErrorColor.ToVector4(),
+            _ => Straight(ref t, TR, time),
+        };
         if (kind != CommandKind.BoxRect && color.W <= 0) return;
         Vector4 clip = ToVector(v.ClipText ? f.ChildClip : f.Clip);
         float scale = Scale;
@@ -1994,6 +2019,11 @@ public sealed class Compositor
         foreach (ref readonly TextRect r in rects)
         {
             if (r.Kind != kind) continue;
+            if (kind == CommandKind.SpellRect)
+            {
+                EmitSquiggle(scene, f.Rect.X + r.Rect.X, f.Rect.Y + r.Rect.Y, r.Rect.Z, color, opacity, clip, scale);
+                continue;
+            }
             ref QuadPrimitive q = ref scene.AddQuad();
             float x = f.Rect.X + r.Rect.X, y = f.Rect.Y + r.Rect.Y, w = r.Rect.Z, h = r.Rect.W;
             if (kind == CommandKind.LineRect)
@@ -2008,6 +2038,33 @@ public sealed class Compositor
             q.Background = color;
             q.BorderColor = border;
             q.BorderWidth = borderWidth;
+            q.GlyphScale = 0;
+            q.Opacity = opacity;
+            q.Clip = clip;
+            q.Kind = QuadPrimitive.KindRect;
+        }
+    }
+
+    /// <summary>
+    /// A wavy line from (x, y), <paramref name="w"/> long: a zigzag of whole-pixel steps (one device pixel, or more at
+    /// higher scales) going down two steps and up two, as desktops draw spelling errors.
+    /// </summary>
+    private static void EmitSquiggle(global::GpuCs.Scene.Scene scene, float x, float y, float w, Vector4 color, float opacity, Vector4 clip, float scale)
+    {
+        float step = MathF.Max(1, MathF.Round(scale)); // device pixels per step
+        float x0 = PixelSnap.Round(x * scale), y0 = PixelSnap.Round(y * scale);
+        int steps = (int)MathF.Floor(w * scale / step);
+        if (steps < 2) steps = 2;
+        float inv = 1 / scale;
+        ReadOnlySpan<int> wave = [0, 1, 2, 1];
+        for (int i = 0; i < steps; i++)
+        {
+            ref QuadPrimitive q = ref scene.AddQuad();
+            q.Bounds = new Vector4((x0 + i * step) * inv, (y0 + wave[i & 3] * step) * inv, step * inv, step * inv);
+            q.CornerRadii = default;
+            q.Background = color;
+            q.BorderColor = default;
+            q.BorderWidth = 0;
             q.GlyphScale = 0;
             q.Opacity = opacity;
             q.Clip = clip;

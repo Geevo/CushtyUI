@@ -132,6 +132,34 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
     private MotionMode _motion;
 
     /// <summary>
+    /// The spelling checker for fields marked <c>Spellcheck</c>, such as a <see cref="GpuCs.Text.SpellChecker"/>
+    /// loading with <c>LoadAsync</c>: fields are checked once it has loaded, and again when a word is learned or
+    /// ignored. Null checks nothing.
+    /// </summary>
+    public GpuCs.Text.ISpellChecker? Spelling
+    {
+        get => _spelling;
+        set
+        {
+            if (ReferenceEquals(_spelling, value)) return;
+            if (_spelling is GpuCs.Text.SpellChecker old) old.Changed -= SpellingChanged;
+            _spelling = value;
+            if (value is GpuCs.Text.SpellChecker checker) checker.Changed += SpellingChanged;
+            if (_tree != null) _tree.Spelling = value;
+        }
+    }
+
+    private GpuCs.Text.ISpellChecker? _spelling;
+
+    // Dictionaries finished loading (on the thread pool): wake, so the spelling timer checks the fields.
+    private void SpellingChanged()
+    {
+        if (_context is not { } ui) return;
+        if (Environment.CurrentManagedThreadId == _appThread) ui.WakeWindows();
+        else ui.WakeFromAnyThread();
+    }
+
+    /// <summary>
     /// Reduced transparency: glass draws the theme's solid surface instead. Set it here, before start or from
     /// <see cref="Update"/>; it is the window's <see cref="UiContext.ReducedTransparency"/>.
     /// </summary>
@@ -243,7 +271,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
         _appThread = Environment.CurrentManagedThreadId;
         if (_reducedMotion) ui.ReducedMotion = true;
         if (_reducedTransparency) ui.ReducedTransparency = true;
-        _tree = new ElementTree<TMsg>(ui) { PixelScale = ui.Scale, Shaper = ui.Shaper, Snapshot = ui.Snapshot, Motion = _motion };
+        _tree = new ElementTree<TMsg>(ui) { PixelScale = ui.Scale, Shaper = ui.Shaper, Snapshot = ui.Snapshot, Motion = _motion, Spelling = _spelling };
         _tree.Attach(_ui);
         Started(ui);
         Rebuild(ui, animate: false);
@@ -346,6 +374,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
                 if (tree.ModalBlocks(hit)) break; // on a dialog's scrim
                 if (ev.Button == PointerButton.Right)
                 {
+                    tree.EditorContextPress(hit, ev.X, ev.Y, ui.Snapshot, ui.Now); // the caret to the word pressed
                     if (tree.TryContextMenu(hit, out TMsg menu))
                     {
                         _ui.ContextPoint = new System.Numerics.Vector2(ev.X, ev.Y);
@@ -770,7 +799,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
     }
 
     public sealed override double NextTimer(UiContext ui) =>
-        Math.Min(Math.Min(Math.Min(Math.Min(Math.Min(NextTick(ui), _tooltipDue), _autoScrollAt), _menuHoverDue), Tree.FieldTimerDue), Tree.ToastTimerDue);
+        Math.Min(Math.Min(Math.Min(Math.Min(Math.Min(NextTick(ui), _tooltipDue), _autoScrollAt), _menuHoverDue), Tree.FieldTimerDue), Math.Min(Tree.ToastTimerDue, Tree.SpellTimerDue));
 
     public sealed override void OnTimer(UiContext ui)
     {
@@ -800,6 +829,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
         if (ui.Now >= Tree.FieldTimerDue && Tree.FieldTimer(ui.Now, out bool stepped, out TMsg stepMessage) && stepped)
             Dispatch(ui, stepMessage); // a held stepper repeats
         if (ui.Now >= Tree.ToastTimerDue) Tree.ToastTimer(ui.Now); // a toast timed out or finished leaving
+        if (ui.Now >= Tree.SpellTimerDue) Tree.SpellTimer(ui.Now); // the next words of a check, or the word the caret left
         if (ui.Now >= NextTick(ui)) OnTick(ui);
         TakeTreeMessages(ui);
         if (_invalid) Rebuild(ui, animate: true);

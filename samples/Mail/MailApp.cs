@@ -16,6 +16,7 @@ public enum Act : byte
     To, Cc, Bcc, ToggleCopies, Send, Discard, Toast,
     Body, Link, Menu, CloseMenu, Family, Size, Color, Mark, Block, Indent, Outdent, ClearFormat,
     LinkOk, LinkRemove, LinkCancel, Context, CloseContext, Cut, Copy, Paste, CloseSent,
+    Suggestion, Learn, Ignore, SpellMenu, Spelling, Language,
 }
 
 public readonly record struct Msg(Act Action, int Arg = 0);
@@ -97,6 +98,11 @@ public sealed class MailApp : UiApp<Msg>
     private int _menu;         // the toolbar menu that is open: 0 none, 1 font, 2 size, 3 colour
     private int _family, _size = 1, _color;
     private bool _linkOpen, _contextOpen;
+    private bool _contextSubject;       // the context menu is the subject's, not the body's
+    private Misspelling? _misspelling;  // the misspelled word the context menu was opened on
+    private bool _spellOn = true;
+    private readonly SpellChecker? _checker;
+    private string[] _languages = [];
     private string? _sentHtml, _sentPlain; // the Sent dialog, while it shows
     private char[] _clip = new char[256];
 
@@ -117,8 +123,11 @@ public sealed class MailApp : UiApp<Msg>
 
     private sealed record Draft(string[] To, string[] Cc, string[] Bcc, string Subject, string Html);
 
-    public MailApp()
+    /// <summary>A composer; <paramref name="checker"/> checks the subject and body (null: no spellchecking).</summary>
+    public MailApp(SpellChecker? checker = null)
     {
+        _checker = checker;
+        Spelling = checker;
         Filter(_to, _toSuggestions);
         Filter(_cc, _ccSuggestions);
         Filter(_bcc, _bccSuggestions);
@@ -149,17 +158,19 @@ public sealed class MailApp : UiApp<Msg>
                 using (Field(ui, 1, "Cc")) ui.ChipField(_cc, _ccSuggestions, new Msg(Act.Cc)).Key(2).Grow().Label("Cc");
                 using (Field(ui, 2, "Bcc")) ui.ChipField(_bcc, _bccSuggestions, new Msg(Act.Bcc)).Key(2).Grow().Label("Bcc");
             }
-            using (Field(ui, 5, "Subject")) ui.TextField(_subject).Key(2).Grow().Label("Subject");
+            using (Field(ui, 5, "Subject"))
+                ui.TextField(_subject).Key(2).Grow().Label("Subject").Spellcheck(_spellOn).OnContextMenu(new Msg(Act.Context, 1));
             using (ui.Column().Key(6).Grow().FillWidth().Gap(6).Begin())
             {
                 Toolbar(ui);
                 ui.RichTextEditor(_body, new Msg(Act.Body), new Msg(Act.Link), Style(t), "Message")
-                    .Key(2).Grow().FillWidth().Label("Message").OnContextMenu(new Msg(Act.Context));
+                    .Key(2).Grow().FillWidth().Label("Message").Spellcheck(_spellOn).OnContextMenu(new Msg(Act.Context));
             }
 
             using (ui.Row().Key(7).Gap(12).AlignItems(Align.Center).Begin())
             {
                 ui.Text(_status).Key(1).Grow().FontSize(t.FontSize - 2).TextColor(t.MutedText);
+                if (_checker != null) SpellingDrop(ui);
                 ui.Button(new Msg(Act.Discard), "Discard").Key(2);
                 ui.Button(new Msg(Act.Send), "Send", ButtonKind.Primary).Key(3).Disabled(_to.Chips.Count == 0);
             }
@@ -218,6 +229,22 @@ public sealed class MailApp : UiApp<Msg>
         }
     }
 
+    // Beside Send: whether to check spelling, and in which languages.
+    private void SpellingDrop(Ui<Msg> ui)
+    {
+        using (Drop(ui, 4, 4, "Spelling", "Spelling").Begin())
+            if (_menu == 4)
+                using (ui.Menu().OnDismiss(new Msg(Act.CloseMenu)).Begin())
+                {
+                    ui.MenuCheck(_spellOn, new Msg(Act.Spelling), "Check spelling").Key(1);
+                    ui.MenuSeparator().Key(2);
+                    if (_languages.Length == 0) _languages = SpellChecker.Available();
+                    for (int i = 0; i < _languages.Length && i < 12; i++)
+                        ui.MenuCheck(Array.IndexOf(_checker!.Languages, _languages[i]) >= 0, new Msg(Act.Language, i), _languages[i])
+                            .Key(3 + i).Disabled(!_spellOn);
+                }
+    }
+
     private Element<Msg> Drop(Ui<Msg> ui, int key, int menu, string? value, string name)
     {
         Theme t = ui.Theme;
@@ -271,10 +298,21 @@ public sealed class MailApp : UiApp<Msg>
     {
         using (ui.ContextMenu().Key("context").OnDismiss(new Msg(Act.CloseContext)).Begin())
         {
-            bool selected = _body.HasSelection;
+            if (_misspelling is { } m)
+            {
+                // The word's suggestions first, as desktops put them, then learning or ignoring it.
+                for (int i = 0; i < m.Suggestions.Length; i++)
+                    ui.MenuItem(new Msg(Act.Suggestion, i), m.Suggestions[i]).Key(20 + i).Bold();
+                if (m.Suggestions.Length == 0) ui.MenuItem(new Msg(Act.CloseContext), "No suggestions").Key(19).Disabled();
+                ui.MenuItem(new Msg(Act.Learn), $"Add “{m.Word}” to dictionary").Key(30);
+                ui.MenuItem(new Msg(Act.Ignore), "Ignore").Key(31);
+                ui.MenuSeparator().Key(32);
+            }
+            bool selected = _contextSubject ? _subject.HasSelection : _body.HasSelection;
             ui.MenuItem(new Msg(Act.Cut), "Cut", new KeyChord('x', KeyModifiers.Ctrl)).Key(1).Disabled(!selected);
             ui.MenuItem(new Msg(Act.Copy), "Copy", new KeyChord('c', KeyModifiers.Ctrl)).Key(2).Disabled(!selected);
             ui.MenuItem(new Msg(Act.Paste), "Paste", new KeyChord('v', KeyModifiers.Ctrl)).Key(3);
+            if (_contextSubject) return;
             ui.MenuSeparator().Key(4);
             ui.MenuCheck(_body.MarkState(RichMark.Bold) == RichMarkState.On, new Msg(Act.Mark, (int)RichMark.Bold), "Bold", new KeyChord('b', KeyModifiers.Ctrl)).Key(5);
             ui.MenuCheck(_body.MarkState(RichMark.Italic) == RichMarkState.On, new Msg(Act.Mark, (int)RichMark.Italic), "Italic", new KeyChord('i', KeyModifiers.Ctrl)).Key(6);
@@ -387,8 +425,42 @@ public sealed class MailApp : UiApp<Msg>
                 break;
             case Act.LinkRemove: _body.SetLink(null); _linkOpen = false; break;
             case Act.LinkCancel: _linkOpen = false; break;
-            case Act.Context: _contextOpen = true; break;
+            case Act.Context:
+                _contextOpen = true;
+                _contextSubject = msg.Arg == 1;
+                _misspelling = _contextSubject ? _subject.SpellingAt(_subject.Caret) : _body.SpellingAt(_body.Caret);
+                break;
             case Act.CloseContext: _contextOpen = false; break;
+            case Act.Suggestion when _misspelling is { } m && msg.Arg < m.Suggestions.Length:
+                if (_contextSubject) _subject.ReplaceSpelling(m, m.Suggestions[msg.Arg]);
+                else _body.ReplaceSpelling(m, m.Suggestions[msg.Arg]);
+                _contextOpen = false;
+                break;
+            case Act.Learn when _misspelling is { } m: _checker?.Learn(m.Word); _contextOpen = false; break;
+            case Act.Ignore when _misspelling is { } m: _checker?.Ignore(m.Word); _contextOpen = false; break;
+            case Act.Spelling: _spellOn = !_spellOn; _menu = 0; break;
+            case Act.Language when _checker != null && msg.Arg < _languages.Length:
+            {
+                // Several languages may be on at once: a word is wrong only if every one says so.
+                string lang = _languages[msg.Arg];
+                var list = new List<string>(_checker.Languages);
+                if (!list.Remove(lang)) list.Add(lang);
+                if (list.Count == 0) break; // keep one
+                _checker.Languages = [.. list];
+                _menu = 0;
+                break;
+            }
+            case Act.Cut or Act.Copy when _contextSubject:
+                _contextOpen = false;
+                if (!_subject.HasSelection) break;
+                ctx.TextInput?.SetClipboardText(_subject.SelectedText);
+                if (msg.Action == Act.Cut) _subject.DeleteBackward();
+                break;
+            case Act.Paste when _contextSubject:
+                _contextOpen = false;
+                if (ctx.TextInput is not { } plain) break;
+                _subject.Insert(_clip.AsSpan(0, plain.GetClipboardText(ref _clip)));
+                break;
             case Act.Cut or Act.Copy:
                 _contextOpen = false;
                 if (!_body.HasSelection) break;
@@ -470,7 +542,14 @@ public static class MailShot
     {
         using FontLibrary fonts = FontLibrary.CreateDefault() ?? throw new InvalidOperationException("No fonts.");
         MailFonts.Add(fonts);
-        var app = new MailApp { Theme = light ? Theme.Light : Theme.Dark };
+        SpellChecker? checker = null;
+        if (mode == "spelling")
+        {
+            // A fixed dictionary, loaded before the first frame, so the shot is the same on every machine that has it.
+            checker = new SpellChecker("en_US");
+            checker.Load();
+        }
+        var app = new MailApp(checker) { Theme = light ? Theme.Light : Theme.Dark };
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = MailApp.Width, Height = MailApp.Height, Scale = scale, Fonts = fonts });
         host.Settle();
         host.Focus("To", Role.TextField);
@@ -482,6 +561,7 @@ public static class MailShot
             host.Key(Keys.Down);
             host.Key(Keys.Enter);
         }
+        host.Settle(); // the banner slides the form down: click where the button has come to rest
         host.Click("Cc and Bcc", Role.Button);
         host.Settle();
         host.Focus("Cc", Role.TextField);
@@ -489,9 +569,10 @@ public static class MailShot
         host.Settle();
         host.Key(Keys.Down);
         host.Key(Keys.Enter);
-        host.TypeInto("Subject", "Plans for the launch");
+        host.TypeInto("Subject", mode == "spelling" ? "Plans for the lauch" : "Plans for the launch");
         host.Focus("Message", Role.TextField);
-        Compose(host);
+        if (mode == "spelling") ComposeTypos(host);
+        else Compose(host);
         if (mode == "link")
         {
             host.Key(Keys.Up);
@@ -507,10 +588,30 @@ public static class MailShot
             host.Type("b");
         }
         else if (mode == "sent") host.Click("Send", Role.Button);
+        else if (mode == "spelling")
+        {
+            // The caret into "lauch", then the menu key: its suggestions, Add to dictionary and Ignore.
+            host.Focus("Subject", Role.TextField);
+            host.Key(Keys.End);
+            host.Key(Keys.Left);
+            host.Key(Keys.F10, KeyModifiers.Shift);
+        }
         host.Settle(2);
         Png.Save(host.Capture(), path);
         Console.WriteLine($"wrote {path}");
         return 0;
+    }
+
+    // A body with typos in it, the last word still being typed (so not marked yet).
+    public static void ComposeTypos(HeadlessHost host)
+    {
+        host.Type("Hi all,\nHere is wher the launch stands. Teh print run is booked and the ");
+        host.Key('b', KeyModifiers.Ctrl);
+        host.Type("venu");
+        host.Key('b', KeyModifiers.Ctrl);
+        host.Type(" is still to confirm.\nThanks,");
+        host.Key(Keys.Enter, KeyModifiers.Shift);
+        host.Type("Robin, from teh ofice");
     }
 
     // Writes the body as someone would: marks with the shortcuts, a list from the toolbar, Enter on an empty item to

@@ -1104,8 +1104,8 @@ public sealed unsafe partial class AtSpiBridge
             {
                 int at = Utf16(s, _r.Int32());
                 string attribute = _r.String();
-                (RichMark marks, _, _) = RunAt(n, s, at);
-                foreach ((string key, string value) in AttributesOf(marks))
+                (RichMark marks, bool wrong, _, _) = RunAt(n, s, at);
+                foreach ((string key, string value) in AttributesOf(marks, wrong))
                     if (key == attribute) return StringReply(msg, value);
                 return StringReply(msg, "");
             }
@@ -1113,9 +1113,9 @@ public sealed unsafe partial class AtSpiBridge
             {
                 // The run of equal formatting around the offset (defaults aren't repeated).
                 int at = Utf16(s, _r.Int32());
-                (RichMark marks, int a, int b) = RunAt(n, s, at);
+                (RichMark marks, bool wrong, int a, int b) = RunAt(n, s, at);
                 nint reply = NewReply(msg);
-                WriteAttributes(marks);
+                WriteAttributes(marks, wrong);
                 _w.Int32(CodePoints(s, a));
                 _w.Int32(CodePoints(s, b));
                 return reply;
@@ -1150,24 +1150,26 @@ public sealed unsafe partial class AtSpiBridge
         }
     }
 
-    // The formatted run holding a UTF-16 offset, or the plain stretch between runs (rich-text editors only).
-    private static (RichMark Marks, int Start, int End) RunAt(SemanticNode n, string s, int at)
+    // The formatted run holding a UTF-16 offset, or the plain stretch between runs (rich-text editors, and fields
+    // with misspelled words).
+    private static (RichMark Marks, bool Misspelled, int Start, int End) RunAt(SemanticNode n, string s, int at)
     {
-        if (n.TextRuns is not { } runs) return (RichMark.None, 0, s.Length);
+        if (n.TextRuns is not { } runs) return (RichMark.None, false, 0, s.Length);
         int start = 0;
         foreach (TextAttributeRun run in runs)
         {
-            if (at < run.Start) return (RichMark.None, start, run.Start);
-            if (at < run.End) return (run.Marks, run.Start, run.End);
+            if (at < run.Start) return (RichMark.None, false, start, run.Start);
+            if (at < run.End) return (run.Marks, run.Misspelled, run.Start, run.End);
             start = run.End;
         }
-        return (RichMark.None, start, s.Length);
+        return (RichMark.None, false, start, s.Length);
     }
 
     // AT-SPI's text attribute names, as GTK and browsers give them.
-    private static List<(string, string)> AttributesOf(RichMark marks)
+    private static List<(string, string)> AttributesOf(RichMark marks, bool misspelled)
     {
         var list = new List<(string, string)>(4);
+        if (misspelled) list.Add(("invalid", "spelling"));
         if ((marks & RichMark.Bold) != 0) list.Add(("weight", "700"));
         if ((marks & RichMark.Italic) != 0) list.Add(("style", "italic"));
         if ((marks & (RichMark.Underline | RichMark.Link)) != 0) list.Add(("underline", "single"));
@@ -1176,9 +1178,9 @@ public sealed unsafe partial class AtSpiBridge
         return list;
     }
 
-    private void WriteAttributes(RichMark marks)
+    private void WriteAttributes(RichMark marks, bool misspelled)
     {
-        List<(string, string)> attributes = AttributesOf(marks);
+        List<(string, string)> attributes = AttributesOf(marks, misspelled);
         if (attributes.Count == 0) { _w.EmptyArray("{ss}"); return; }
         _w.Open(DBus.TypeArray, "{ss}");
         foreach ((string key, string value) in attributes)

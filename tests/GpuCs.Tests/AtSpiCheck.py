@@ -435,6 +435,29 @@ def wait_event(prefix, seconds=5):
         pump(0.05)
     return None
 
+if mode == "spelling":
+    # A checked field holding "teh cat sat": "teh" is misspelled, and stops being once it is fixed.
+    e = find(app, "Subject", "entry")
+    check(e is not None, "the field is an entry")
+    t = e.get_text_iface()
+    text = Atspi.Text.get_text(t, 0, -1)
+    check(text == "teh cat sat", f"its text: {text!r}")
+    check(Atspi.Text.get_text_attribute_value(t, 1, "invalid") == "spelling", f"teh is misspelled: {Atspi.Text.get_text_attribute_value(t, 1, 'invalid')!r}")
+    check(Atspi.Text.get_text_attribute_value(t, 5, "invalid") in (None, ""), "cat is not")
+    run = Atspi.Text.get_attribute_run(t, 1, False)
+    start, end = (run.start_offset, run.end_offset) if hasattr(run, "start_offset") else (run[1], run[2])
+    check((start, end) == (0, 3), f"the run covers teh: {start}..{end}")
+    et = e.get_editable_text_iface()
+    check(Atspi.EditableText.delete_text(et, 0, 3), "deleting teh")
+    check(Atspi.EditableText.insert_text(et, 0, "the", 3), "typing the")
+    pump(0.3)
+    t = e.get_text_iface()
+    text = Atspi.Text.get_text(t, 0, -1)
+    check(text == "the cat sat", f"after fixing: {text!r}")
+    check(Atspi.Text.get_text_attribute_value(t, 1, "invalid") in (None, ""), f"the squiggle's attribute is gone: {Atspi.Text.get_text_attribute_value(t, 1, 'invalid')!r}")
+    print("OK")
+    sys.exit(0)
+
 if mode == "rich":
     # A rich-text editor: "<p>Hi <b>Ann</b>, see <a href=...>the notes</a>.</p><ul><li>one</li></ul>".
     e = find(app, "Message", "entry")
