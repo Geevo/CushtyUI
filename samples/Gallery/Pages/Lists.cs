@@ -58,8 +58,11 @@ public sealed partial class GalleryApp
         public readonly string Name = name;
         public readonly VectorPath Icon = icon;
         public readonly Node[] Children = children;
+        public readonly int Id = s_nextNode++; // the tree's rows are keyed by it, so they move when a folder opens
         public bool Open;
     }
+
+    private static int s_nextNode;
 
     // People: sorted by surname, then first name; _shownPeople holds the ones the search keeps, _letters the rows
     // among them that start a letter.
@@ -483,7 +486,7 @@ public sealed partial class GalleryApp
                 Array.Resize(ref _treeNodes, _treeCount * 2);
             }
             _treeNodes[_treeCount] = n;
-            _treeRows[_treeCount++] = new TreeRow(n.Name, depth, n.Children.Length > 0, n.Open, n.Icon);
+            _treeRows[_treeCount++] = new TreeRow(n.Name, depth, n.Children.Length > 0, n.Open, n.Icon, n.Id);
             if (n.Open)
                 foreach (Node c in n.Children) Add(c, depth + 1);
         }

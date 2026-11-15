@@ -46,6 +46,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public Vector2 MorphShift;      //   start shifted by this (the source's corner less its own)
         public SpringSpec MorphSpec;
         public RectF MorphSource;       //   the rect it morphs from, when it is the element that replaces another
+        public int RowIndex;            // a virtual list's row: its index when last described
+        public uint EnterGeneration;    // == _generation: it comes into a list whose rows move, from EnterShift off its place
+        public float EnterShift;
+        public bool EnterFades;         //   and fades in (it was inserted, not carried in from past the window)
         public bool MeasureDirty;
         public bool ArrangeDirty;
         public bool HasClick;
@@ -448,6 +452,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private static readonly Vector4 IdentityPose = new(0, 0, 1, 1);
 
+    /// <summary>
+    /// The share of its spring a row leaving a list fades out over: quickly, as it draws above the row it tucks under.
+    /// </summary>
+    public const double RowLeaveFade = 0.4;
+
     /// <summary>The share of a transition's spring the element that leaves fades out over.</summary>
     public const double LeaveFade = 0.6;
 
@@ -475,6 +484,44 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             default:
                 return new Vector4(0, 0, 1, 1);
         }
+    }
+
+    // A row coming into a list whose rows move. After a row that stayed, it is carried in as far as that row moves
+    // (rows realised at the window's end as the rows above close); otherwise it was inserted, and starts tucked under
+    // the row before its run and fades in.
+    private void EnterRow(int list, int cn, int row, ref float carried, ref int run)
+    {
+        ref Node r = ref _nodes[cn];
+        if (!r.IsNew)
+        {
+            carried = r.HasSentRect ? RowTop(ref _nodes[list], r.RowIndex) - RowTop(ref _nodes[list], row) : 0;
+            run = -1;
+            return;
+        }
+        r.EnterGeneration = _generation;
+        if (carried != 0)
+        {
+            r.EnterShift = carried;
+            r.EnterFades = false;
+            return;
+        }
+        if (run < 0) run = row;
+        float stride = _nodes[list].VRowHeight + _nodes[list].Layout.Gap;
+        r.EnterShift = RowTop(ref _nodes[list], run) - stride - RowTop(ref _nodes[list], row);
+        r.EnterFades = true;
+    }
+
+    // A row going from a list whose rows move: it and all it places slide by dy and fade out under ghost ids.
+    private void LeaveRow(int n, float dy, in SpringSpec spring)
+    {
+        ref Node node = ref _nodes[n];
+        if (node.HasSentRect)
+        {
+            RectF r = node.SentRect;
+            Send(CompositorCommand.Animate(n + 1, VisualProperty.Bounds, new Vector4(r.X, r.Y + dy, r.Width, r.Height), spring, _now));
+        }
+        Send(CompositorCommand.Retire(n + 1, _now, new SpringSpec(spring.Duration * RowLeaveFade, 0), fadeOut: true));
+        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling) LeaveRow(c, dy, spring);
     }
 
     // Each visual fades out under a ghost id (a retire takes along only what the visual clips, so each is sent).
@@ -526,6 +573,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         bool own = desc.Animated || (parentOwn && !desc.Snap);
         bool animated = own || (parentAnimated && !desc.Snap);
         SpringSpec spring = desc.Animated ? desc.Spring : parentSpring;
+        bool rowMotion = false;
+        int countChange = 0;
         {
             ref Node node = ref _nodes[n];
             if (node.IsNew || !node.Layout.Equals(desc.Layout))
@@ -639,6 +688,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             if (desc.Virtual)
             {
+                // An animated list whose row count changed (a node opened or closed): its rows, keyed by the app's
+                // ids, move to their new places; those that come are tucked under the row before them, those that go
+                // tuck away. A scroll changes no count, so rows realised by scrolling just appear.
+                countChange = desc.VirtualCount - node.VCount;
+                rowMotion = node.Virtual && own && _animateLayout && node.HasSentRect && countChange != 0;
                 if (!node.Virtual) _virtualByPath[node.Path] = n;
                 if (!node.Virtual || node.VCount != desc.VirtualCount || node.VRowHeight != desc.RowHeight || node.VFirst != desc.VirtualFirst)
                     MarkDirty(n);
@@ -696,6 +750,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         bool orderChanged = false;
         int prev = -1;
         int position = 0;
+        float carried = 0; // how far the last row that stayed moves: one that comes after it is carried in with it
+        int run = -1;      // the first row of the run being inserted
         for (int dc = desc.FirstChild; dc >= 0; dc = items[dc].NextSibling, position++)
         {
             long key = items[dc].HasKey ? items[dc].Key : position;
@@ -726,6 +782,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             else _nodes[prev].NextSibling = cn;
             _nodes[cn].NextSibling = -1;
             prev = cn;
+            if (desc.Virtual)
+            {
+                int row = desc.VirtualFirst + position;
+                if (rowMotion) EnterRow(n, cn, row, ref carried, ref run);
+                _nodes[cn].RowIndex = row;
+            }
 
             // A virtualised list's rows are matched by slot, so a scroll would slide each one to another row's place.
             Reconcile(items, dc, cn, desc.Virtual ? own : animated, own, spring, childClip, disabled, inert);
@@ -733,10 +795,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (prev < 0) _nodes[n].FirstChild = -1;
         if (cursor != oldEnd) orderChanged = true;
 
+        int gone = int.MinValue, goneRun = 0; // the last row that went, and the first of its run
         for (int i = oldStart; i < oldEnd; i++)
         {
             int old = _scratch[i];
             if (!_nodes[old].Alive || _nodes[old].Generation == _generation) continue;
+            if (rowMotion && _nodes[old].HasSentRect)
+            {
+                // Rows pushed past the window's end go down with the rest; closed rows tuck under the row before them.
+                int row = _nodes[old].RowIndex;
+                if (row != gone + 1) goneRun = row;
+                gone = row;
+                float stride = _nodes[n].VRowHeight + _nodes[n].Layout.Gap;
+                float dy = countChange > 0 ? countChange * stride : RowTop(ref _nodes[n], goneRun) - stride - RowTop(ref _nodes[n], row);
+                LeaveRow(old, dy, _nodes[old].Spring);
+                RemoveSubtree(old);
+                continue;
+            }
             if (_nodes[old].Paint.Morph != 0 && _nodes[old].HasSentRect && _nodes[old].HasSentPaint && _animateLayout) AddMorphSource(old);
             else RemoveSubtree(old);
         }
@@ -2208,7 +2283,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         RectF r = SnapToPixels(node.Rect);
         if (node.HasSentRect && node.SentRect == r) return;
         var v = new Vector4(r.X, r.Y, r.Width, r.Height);
-        if (!node.HasSentRect && (node.MorphFrom != 0 || (node.Parent >= 0 && _nodes[node.Parent].MorphGeneration == _generation)))
+        bool enters = node.EnterGeneration == _generation;
+        if (!node.HasSentRect && (node.MorphFrom != 0 || enters || (node.Parent >= 0 && _nodes[node.Parent].MorphGeneration == _generation)))
         {
             // A morph: from where the element it replaces was, to its own place. Its contents start shifted by
             // as much as it does, keeping their own size, and travel with its corner.
@@ -2222,6 +2298,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.MorphSource = src;
                 from = src;
             }
+            else if (enters)
+            {
+                // A row coming into a list whose rows move: from EnterShift above or below, with its contents.
+                node.MorphSource = default;
+                node.MorphShift = new Vector2(0, node.EnterShift);
+                node.MorphSpec = node.Spring;
+                from = new RectF(r.X, r.Y + node.EnterShift, r.Width, r.Height);
+            }
             else
             {
                 ref Node parent = ref _nodes[node.Parent];
@@ -2229,10 +2313,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.MorphShift = parent.MorphShift;
                 node.MorphSpec = parent.MorphSpec;
                 from = new RectF(r.X + node.MorphShift.X, r.Y + node.MorphShift.Y, r.Width, r.Height);
+                if (parent.EnterGeneration == _generation)
+                {
+                    node.EnterGeneration = _generation;
+                    node.EnterFades = parent.EnterFades;
+                    enters = true;
+                }
             }
             node.MorphGeneration = _generation;
             Send(CompositorCommand.Set(n + 1, VisualProperty.Bounds, new Vector4(from.X, from.Y, from.Width, from.Height), _now));
             Send(CompositorCommand.Animate(n + 1, VisualProperty.Bounds, v, node.MorphSpec, _now));
+            if (enters && node.EnterFades) FadeIn(n, VisualProperty.Opacity, new Vector4(node.SentOpacity, 0, 0, 0));
             node.SentRect = r;
             node.HasSentRect = true;
             return;

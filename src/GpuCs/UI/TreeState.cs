@@ -11,7 +11,11 @@ namespace GpuCs.UI;
 /// <param name="HasChildren">It can be opened: it shows a chevron.</param>
 /// <param name="Expanded">It is open: its children follow it.</param>
 /// <param name="Icon">Drawn before the label, in the text colour.</param>
-public readonly record struct TreeRow(string Label, int Depth = 0, bool HasChildren = false, bool Expanded = false, VectorPath? Icon = null);
+/// <param name="Id">
+/// The app's id for the node, the same on every flattening and unique in the tree (or -1 for every row: rows are then
+/// matched by position). With ids, rows move to their new places when a node opens or closes.
+/// </param>
+public readonly record struct TreeRow(string Label, int Depth = 0, bool HasChildren = false, bool Expanded = false, VectorPath? Icon = null, int Id = -1);
 
 /// <summary>What the user asked a <see cref="Ui{TMsg}.TreeView"/> for: read it in the tree's message.</summary>
 public enum TreeAction : byte

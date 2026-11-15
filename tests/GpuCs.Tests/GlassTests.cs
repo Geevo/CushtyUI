@@ -256,4 +256,21 @@ public class GlassTests
 
     private static double Luminance(float r, float g, float b) => 0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b);
     private static double Linear(float c) => c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+
+    // A window resized while a frame is in flight (the render loop drains late commands after acquiring) drew that
+    // frame's backdrop copies at the new size from a surface still the old size: a validation error, and the render
+    // thread died. The frame keeps the size it was acquired at; the next one is the new size.
+    [Test]
+    public async Task AResizeBetweenAcquiringAndDrawingAFrameDoesNotCrash()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(Theme.Light, 1, fonts);
+        host.ResizeAfterAcquire = (GlassScene.Width + 37, GlassScene.Height + 1);
+        RgbaImage frame = host.Capture();
+        await Assert.That(frame.Width).IsEqualTo(GlassScene.Width);
+        await Assert.That(host.ResizeAfterAcquire is null).IsTrue();
+        RgbaImage next = host.Capture();
+        await Assert.That(next.Width).IsEqualTo(GlassScene.Width + 37);
+        await Assert.That(next.Height).IsEqualTo(GlassScene.Height + 1);
+    }
 }

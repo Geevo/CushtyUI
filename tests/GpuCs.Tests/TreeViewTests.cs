@@ -1,5 +1,6 @@
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
+using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
@@ -17,23 +18,26 @@ internal sealed class TreeApp : UiApp<TvMsg>
     public TreeRow[] Rows = new TreeRow[256];
     public int Count;
     public int Activated = -1, Messages;
+    public bool Ids; // rows carry ids: they move when a folder opens or closes
 
     public TreeApp() => Flatten();
 
     public void Flatten()
     {
         Count = 0;
-        Rows[Count++] = new TreeRow("Alpha", 0, true, Open[0]);
+        Rows[Count++] = new TreeRow("Alpha", 0, true, Open[0], Id: Id(0));
         if (Open[0])
         {
-            Rows[Count++] = new TreeRow("a1.txt", 1);
-            Rows[Count++] = new TreeRow("a2.txt", 1);
+            Rows[Count++] = new TreeRow("a1.txt", 1, Id: Id(1));
+            Rows[Count++] = new TreeRow("a2.txt", 1, Id: Id(2));
         }
-        Rows[Count++] = new TreeRow("Beta", 0, true, Open[1]);
+        Rows[Count++] = new TreeRow("Beta", 0, true, Open[1], Id: Id(3));
         if (Open[1])
-            for (int i = 0; i < 200; i++) Rows[Count++] = new TreeRow($"b{i:000}.txt", 1);
-        Rows[Count++] = new TreeRow("Gamma", 0, false);
+            for (int i = 0; i < 200; i++) Rows[Count++] = new TreeRow($"b{i:000}.txt", 1, Id: Id(10 + i));
+        Rows[Count++] = new TreeRow("Gamma", 0, false, Id: Id(4));
     }
+
+    private int Id(int id) => Ids ? id : -1;
 
     private int Folder(int row)
     {
@@ -199,5 +203,45 @@ public class TreeViewTests
         host.Key(Keys.Enter);
         host.Settle();
         await Assert.That(app.Activated).IsEqualTo(1);
+    }
+
+    // With ids, a folder's rows slide out from under it as it opens, fading in, and tuck back as it closes, fading out
+    // under ghost ids. Without ids the rows are matched by position and just appear and go.
+    [Test]
+    public async Task OpeningAndClosingAFolderMovesTheRowsWhenTheyHaveIds()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        foreach (bool ids in (bool[])[true, false])
+        {
+            var app = new TreeApp { Ids = ids };
+            app.Flatten();
+            using HeadlessHost host = Open(app, fonts);
+            host.Settle();
+            SemanticNode alpha = Item(host, "Alpha");
+            host.Click(alpha.Bounds.X + 4 + 8, alpha.Bounds.Y + alpha.Bounds.Height / 2); // the chevron
+            host.Advance(0.05);
+            int a1 = Item(host, "a1.txt").VisualId;
+            await Assert.That(host.Compositor.TryGetOnScreen(a1, host.Now, out RectF mid, out float opacity)).IsTrue();
+            host.Settle();
+            host.Compositor.TryGetOnScreen(a1, host.Now, out RectF place, out float settled);
+            await Assert.That(settled).IsEqualTo(1f);
+            if (ids)
+            {
+                await Assert.That(mid.Y).IsLessThan(place.Y - 4); // on its way down from under Alpha
+                await Assert.That(opacity).IsLessThan(0.9f);
+            }
+            else
+            {
+                await Assert.That(mid.Y).IsEqualTo(place.Y);
+                await Assert.That(opacity).IsEqualTo(1f);
+            }
+
+            host.Click(alpha.Bounds.X + 4 + 8, alpha.Bounds.Y + alpha.Bounds.Height / 2);
+            host.Advance(0.05);
+            await Assert.That(app.Open[0]).IsFalse();
+            await Assert.That(host.Compositor.RetiringVisualCount > 0).IsEqualTo(ids); // a1 and a2 tucking away
+            host.Settle();
+            await Assert.That(host.Compositor.RetiringVisualCount).IsEqualTo(0);
+        }
     }
 }

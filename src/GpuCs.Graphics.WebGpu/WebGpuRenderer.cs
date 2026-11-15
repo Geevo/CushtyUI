@@ -841,19 +841,32 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
         WebGPU_FFI.InstanceProcessEvents(_instanceH); // flush the cancelled map callbacks now
     }
 
-    /// <summary>Records the new drawable size; the surface is reconfigured before the next frame.</summary>
+    /// <summary>
+    /// Records the new drawable size; the surface is reconfigured before the next frame. A frame already acquired keeps
+    /// the size it was acquired at: a resize that arrives between acquiring and drawing (the render loop drains late
+    /// commands then) would otherwise size the backdrop copies for a surface that isn't that big yet.
+    /// </summary>
     public void Resize(int pixelWidth, int pixelHeight)
     {
         uint w = (uint)Math.Max(0, pixelWidth), h = (uint)Math.Max(0, pixelHeight);
-        if (w == _width && h == _height && _configured) return;
-        _width = w;
-        _height = h;
+        if (w == _wantWidth && h == _wantHeight && (_needsReconfigure || _configured && w == _width && h == _height)) return;
+        _wantWidth = w;
+        _wantHeight = h;
+        if ((nuint)_frameTexture == 0)
+        {
+            _width = w;
+            _height = h;
+        }
         _needsReconfigure = true;
     }
+
+    private uint _wantWidth, _wantHeight;
 
     private void Configure()
     {
         _needsReconfigure = false;
+        _width = _wantWidth;
+        _height = _wantHeight;
         if (_offscreen)
         {
             ReleaseTarget();

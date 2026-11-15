@@ -23,7 +23,8 @@ public sealed partial class Ui<TMsg>
     /// row or steps into it, Left closes it or steps to its parent, Enter activates, typing finds a row by its label.
     /// A click selects; the chevron opens and closes. Every change sets <see cref="TreeState.Action"/> and
     /// <see cref="TreeState.Target"/> and delivers <paramref name="changed"/>: the app opens or closes the row in its
-    /// data and flattens it again. Fills its parent.
+    /// data and flattens it again. Fills its parent. When the rows carry <see cref="TreeRow.Id"/>s, opening a row
+    /// slides its children out from under it and the rows below make room; closing tucks them back.
     /// </summary>
     public Element<TMsg> TreeView(TreeState state, TreeRow[] rows, int count, TMsg changed)
     {
@@ -34,6 +35,8 @@ public sealed partial class Ui<TMsg>
         state.Count = count;
         if (state.Selected >= count) state.Selected = count - 1;
         Element<TMsg> list = Column().FillWidth().Grow().Padding(4).Virtualize(count, ListRowHeight).Scrollbars();
+        // Rows matched by position would slide another row's label into each place, so only rows with ids move.
+        if (count > 0 && rows[0].Id >= 0) list.Animate(Theme.Spring);
         ref ElementDesc<TMsg> d = ref Items[list.Index];
         d.Part = ControlPart.Tree;
         d.Control = state;
@@ -48,7 +51,7 @@ public sealed partial class Ui<TMsg>
     private void TreeItem(TreeState state, in TreeRow row, int index, TMsg changed)
     {
         bool selected = index == state.Selected;
-        Element<TMsg> item = Row().Key(index).Padding(new Edges(4 + row.Depth * TreeIndent, 0, 8, 0)).Gap(4).AlignItems(Align.Center)
+        Element<TMsg> item = Row().Key(row.Id >= 0 ? row.Id : index).Padding(new Edges(4 + row.Depth * TreeIndent, 0, 8, 0)).Gap(4).AlignItems(Align.Center)
             .Radius(MathF.Max(0, Theme.Radius - 2)).Fill(selected ? Theme.Selection : ColorF.Transparent)
             .HoverFill(selected ? Theme.Selection : Theme.Hover).OnClick(changed).Role(UI.Role.TreeItem, selected);
         ref ElementDesc<TMsg> d = ref Items[item.Index];
@@ -65,7 +68,8 @@ public sealed partial class Ui<TMsg>
             c.OptionIndex = index;
             if (row.HasChildren)
                 using (chevron.Begin())
-                    Icon(row.Expanded ? s_chevron : s_chevronRight).Key(1).Size(16, 16).TextColor(Theme.MutedText);
+                    if (row.Id >= 0) Icon(s_chevronRight).Key(1).Size(16, 16).TextColor(Theme.MutedText).Rotate(row.Expanded ? 90 : 0); // it turns
+                    else Icon(row.Expanded ? s_chevron : s_chevronRight).Key(1).Size(16, 16).TextColor(Theme.MutedText);
             if (row.Icon is { } icon) Icon(icon).Key(2).Size(16, 16).TextColor(Theme.MutedText).Role(UI.Role.Decoration);
             Text(row.Label).Key(3).Grow().Ellipsis();
         }

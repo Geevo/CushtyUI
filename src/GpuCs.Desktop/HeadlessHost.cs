@@ -486,6 +486,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         return image;
     }
 
+    /// <summary>Tests: the renderer is resized to this (pixels) after the next frame is acquired, before it is drawn.</summary>
+    internal (int Width, int Height)? ResizeAfterAcquire;
+
     private void Frame()
     {
         long limit = _queue.DrainLimit();
@@ -512,7 +515,16 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         {
             FrameStatus status = _renderer.BeginFrame();
             if (status == FrameStatus.DeviceLost) throw new InvalidOperationException("GPU device lost: " + _renderer.DeviceLossReason);
-            if (status == FrameStatus.Presented) _renderer.EndFrame(_scene, Compositor.Background, Compositor.Scale, _glyphs, Compositor.Images);
+            if (status == FrameStatus.Presented)
+            {
+                // The render loop drains late commands after acquiring: a resize can land between the two.
+                if (ResizeAfterAcquire is { } size)
+                {
+                    ResizeAfterAcquire = null;
+                    _renderer.Resize(size.Width, size.Height);
+                }
+                _renderer.EndFrame(_scene, Compositor.Background, Compositor.Scale, _glyphs, Compositor.Images);
+            }
             if (_renderer.DeviceError is { } err) throw new InvalidOperationException("GPU error: " + err);
         }
         Compositor.WriteSnapshot(Snapshot, now);
