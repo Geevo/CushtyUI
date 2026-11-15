@@ -31,6 +31,7 @@ internal sealed class FakeRasterizer : IGlyphRasterizer
 {
     private byte[] _pixels = new byte[64 * 64];
     public int Calls;
+    public int Growths { get; private set; }
 
     /// <summary>
     /// Glyph ids at or above this come back as colour (BGRA) images, like emoji, and so do surrogates
@@ -44,7 +45,7 @@ internal sealed class FakeRasterizer : IGlyphRasterizer
         int w = glyph == ' ' ? 0 : Math.Max(1, (int)(pixelSize * 0.4f)), h = glyph == ' ' ? 0 : (int)(pixelSize * 0.7f);
         bool color = glyph >= FirstColorGlyph || char.IsSurrogate((char)glyph);
         int bpp = color ? 4 : 1;
-        if (_pixels.Length < w * h * bpp) _pixels = new byte[w * h * bpp];
+        if (_pixels.Length < w * h * bpp) { _pixels = new byte[w * h * bpp]; Growths++; }
         Array.Fill(_pixels, (byte)255);
         image = new GlyphImage(_pixels.AsSpan(0, w * h * bpp), w, h, w * bpp, 0, h, color);
         return true;

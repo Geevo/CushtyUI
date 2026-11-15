@@ -784,6 +784,9 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
     private readonly ColorGlyphPainter? _color;
     private byte[] _scaled = new byte[64 * 64 * 4];   // a colour bitmap scaled from its strike
     private float[] _rowSums = new float[64 * 4];      // horizontal pass of the box filter, one source row
+    private int _growths;
+
+    public int Growths => _growths + (_color?.Growths ?? 0);
 
     internal FreeTypeRasterizer(FontLibrary library)
     {
@@ -802,6 +805,7 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
         {
             Array.Resize(ref _faces, _library.Count);
             Array.Resize(ref _sizes, _library.Count);
+            _growths++;
         }
         if (_faces[i] == 0)
         {
@@ -873,8 +877,8 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
         float scale = pixelSize / bestPpem;
         int sw = (int)bmp.Width, sh = (int)bmp.Rows, spitch = bmp.Pitch;
         int dw = Math.Max(1, (int)MathF.Round(sw * scale)), dh = Math.Max(1, (int)MathF.Round(sh * scale));
-        if (_scaled.Length < dw * dh * 4) _scaled = new byte[Math.Max(dw * dh * 4, _scaled.Length * 2)];
-        if (_rowSums.Length < dw * 4) _rowSums = new float[Math.Max(dw * 4, _rowSums.Length * 2)];
+        if (_scaled.Length < dw * dh * 4) { _scaled = new byte[Math.Max(dw * dh * 4, _scaled.Length * 2)]; _growths++; }
+        if (_rowSums.Length < dw * 4) { _rowSums = new float[Math.Max(dw * 4, _rowSums.Length * 2)]; _growths++; }
         Resample(bmp.Buffer, sw, sh, spitch, _scaled, dw, dh);
         int left = (int)MathF.Round(slot->BitmapLeft * scale);
         int top = (int)MathF.Round(slot->BitmapTop * scale);

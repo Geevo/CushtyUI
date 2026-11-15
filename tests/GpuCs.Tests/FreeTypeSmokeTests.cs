@@ -46,4 +46,54 @@ public class FreeTypeSmokeTests
         for (int i = 0; i < n; i++) cache.Get(FontId.Regular, glyphs[i].Glyph, 16, 0);
         await Assert.That(cache.GlyphCount).IsGreaterThanOrEqualTo(8);
     }
+
+    [Test]
+    [NotInParallel] // allocation counters
+    public async Task AFontAddedLaterGrowsTheRasterizerAndIsCountedAsGrowth()
+    {
+        // The render loop calls an allocating frame steady state unless a growth counter moved. A fallback font
+        // registered after the first frame grows the rasterizer's per-font tables when its first glyph is drawn.
+        using FontLibrary? fonts = FontLibrary.CreateDefault();
+        if (fonts is null) { Console.WriteLine("No system fonts found; skipping."); return; }
+        fonts.DiscoverFallbacks = false;
+        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        var glyphs = new ShapedGlyph[16];
+        int n = shaper.Shape("Hello", FontId.Regular, 16, ref glyphs);
+        var cache = new GlyphCache(raster, 256, 1024);
+        for (int i = 0; i < n; i++) cache.Get(FontId.Regular, glyphs[i].Glyph, 16, 0);
+
+        string? path = UnregisteredFont(fonts);
+        if (path is null) { Console.WriteLine("No second font file found; skipping."); return; }
+        FontId later = fonts.Add(path);
+        int growths = cache.Growths, size = cache.Size;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        cache.Get(later, glyphs[0].Glyph, 16, 0);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(allocated).IsGreaterThan(0L);
+        await Assert.That(raster.Growths).IsGreaterThan(0);
+        await Assert.That(cache.Growths != growths || cache.Size != size).IsTrue();
+
+        // Once grown, more glyphs from either font allocate nothing.
+        before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 1; i < n; i++)
+        {
+            cache.Get(later, glyphs[i].Glyph, 16, 0);
+            cache.Get(FontId.Regular, glyphs[i].Glyph, 16, 1);
+        }
+        await Allocations.AssertNone(GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    private static string? UnregisteredFont(FontLibrary fonts)
+    {
+        var known = new HashSet<string>(fonts.Paths);
+        string[] dirs = ["/usr/share/fonts", Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "/System/Library/Fonts"];
+        foreach (string dir in dirs)
+        {
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) continue;
+            foreach (string f in Directory.EnumerateFiles(dir, "*.ttf", SearchOption.AllDirectories))
+                if (!known.Contains(f)) return f;
+        }
+        return null;
+    }
 }

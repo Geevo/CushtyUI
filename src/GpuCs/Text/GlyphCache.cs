@@ -205,7 +205,7 @@ public sealed class GlyphCache
     /// Times a lookup table or the path rasterizer's buffers grew: new high-water marks, each allocating once (more
     /// sizes of a glyph or icon seen while a scale animates, a bigger icon).
     /// </summary>
-    public int Growths => _lookupGrowths + (_pathRasterizer?.Growths ?? 0);
+    public int Growths => _lookupGrowths + (_pathRasterizer?.Growths ?? 0) + _rasterizer.Growths;
 
     /// <summary>Glyphs dropped because they are larger than their page's maximum size.</summary>
     public int Oversized { get; private set; }

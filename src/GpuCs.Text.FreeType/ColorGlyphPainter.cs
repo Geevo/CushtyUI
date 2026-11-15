@@ -57,6 +57,9 @@ internal sealed unsafe class ColorGlyphPainter : IDisposable
     private byte[] _faceColor = [];  // 0 unknown, 1 has COLR, 2 none
     private byte[] _pixels = new byte[64 * 64 * 4];
 
+    /// <summary>Times the per-font tables or the bitmap buffer grew.</summary>
+    public int Growths { get; private set; }
+
     private ColorGlyphPainter(FontLibrary library, nint paint)
     {
         _library = library;
@@ -100,6 +103,7 @@ internal sealed unsafe class ColorGlyphPainter : IDisposable
         {
             Array.Resize(ref _fonts, _library.Count);
             Array.Resize(ref _faceColor, _library.Count);
+            Growths++;
         }
         if (_faceColor[i] == 0)
         {
@@ -167,7 +171,7 @@ internal sealed unsafe class ColorGlyphPainter : IDisposable
             return false;
         }
         int stride = w * 4;
-        if (_pixels.Length < stride * h) _pixels = new byte[Math.Max(stride * h, _pixels.Length * 2)];
+        if (_pixels.Length < stride * h) { _pixels = new byte[Math.Max(stride * h, _pixels.Length * 2)]; Growths++; }
         fixed (byte* p = _pixels)
         {
             for (int y = 0; y < h; y++)

@@ -183,6 +183,9 @@ public interface IGlyphRasterizer
 {
     /// <param name="subpixelX">Horizontal pen offset in [0, 1) physical px.</param>
     bool TryRasterize(FontId font, uint glyph, float pixelSize, float subpixelX, out GlyphImage image);
+
+    /// <summary>Times the rasterizer's own buffers or per-font tables grew: new high-water marks, each allocating once.</summary>
+    int Growths { get; }
 }
 
 /// <summary>Rasterizes no glyphs: a <see cref="GlyphCache"/> for vector paths alone when there are no fonts.</summary>
@@ -191,6 +194,8 @@ public sealed class NoGlyphs : IGlyphRasterizer
     public static readonly NoGlyphs Instance = new();
 
     private NoGlyphs() { }
+
+    public int Growths => 0;
 
     public bool TryRasterize(FontId font, uint glyph, float pixelSize, float subpixelX, out GlyphImage image)
     {

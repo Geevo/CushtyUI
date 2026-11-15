@@ -29,6 +29,11 @@ public sealed class ImageCache
 
     public int EntryCount => _entries.Count;
 
+    /// <summary>Times the page or a lookup table grew: new high-water marks, each allocating once.</summary>
+    public int Growths => _lookupGrowths + Page.Size;
+
+    private int _lookupGrowths;
+
     /// <summary>The ready, undisposed image with this id, or null.</summary>
     public ImageSource? Resolve(int id)
     {
@@ -40,7 +45,9 @@ public sealed class ImageCache
         }
         source = ImageSource.Find(id);
         if (source == null || source.State != ImageState.Ready) return null;
+        int capacity = _sources.Capacity;
         _sources[id] = source;
+        if (_sources.Capacity != capacity) _lookupGrowths++;
         return source;
     }
 
@@ -71,7 +78,9 @@ public sealed class ImageCache
         }
         Page.Blit(l.Pixels, l.Width, l.Height, x, y);
         entry = new ImageEntry(x, y, l.Width, l.Height);
+        int capacity = _entries.Capacity;
         _entries[key] = entry;
+        if (_entries.Capacity != capacity) _lookupGrowths++;
         LevelsAdded++;
         return entry;
     }
