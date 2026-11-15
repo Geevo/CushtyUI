@@ -115,7 +115,7 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
     public WebGpuRenderer(NativeSurface native, int pixelWidth, int pixelHeight, PresentPacing pacing = PresentPacing.Fifo)
     {
         DawnRuntime.EnsureLoaded();
-        _instance = WebGPU.CreateInstance() ?? throw new InvalidOperationException("wgpuCreateInstance failed (Dawn not loadable?).");
+        _instance = DawnInstances.Rent();
         _native = native;
         _instanceH = WebGPUMarshal.GetHandle(_instance);
 
@@ -160,12 +160,15 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
     /// whatever Dawn picks without a surface (on Vulkan, <c>VK_DRIVER_FILES</c> selects the driver, e.g.
     /// lavapipe for software rendering).
     /// </summary>
+    /// <summary>Dawn instances made in this process. None is destroyed: a disposed renderer's goes to the next one.</summary>
+    public static int DawnInstanceCount => DawnInstances.Created;
+
     public static WebGpuRenderer CreateOffscreen(int pixelWidth, int pixelHeight) => new(pixelWidth, pixelHeight);
 
     private WebGpuRenderer(int pixelWidth, int pixelHeight)
     {
         DawnRuntime.EnsureLoaded();
-        _instance = WebGPU.CreateInstance() ?? throw new InvalidOperationException("wgpuCreateInstance failed (Dawn not loadable?).");
+        _instance = DawnInstances.Rent();
         _instanceH = WebGPUMarshal.GetHandle(_instance);
         _offscreen = true;
         _offscreenInFlight = (int*)NativeMemory.AllocZeroed(1, sizeof(int));
@@ -1204,10 +1207,45 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
 
     public void Dispose()
     {
-        if ((nuint)_deviceH == 0 && (nuint)_surfaceH == 0) return;
-        ReleaseSurface();
-        ReleaseDeviceResources();
+        if ((nuint)_deviceH != 0 || (nuint)_surfaceH != 0)
+        {
+            ReleaseSurface();
+            ReleaseDeviceResources();
+        }
         if (_self.IsAllocated) _self.Free();
+        if (_instance != null) DawnInstances.Return(_instance);
         _instance = null;
     }
+}
+
+/// <summary>
+/// Dawn instances are never destroyed: a closed window's goes back here for the next window. On NVIDIA's
+/// Wayland driver (620.70 seen) destroying a Vulkan instance clears the driver's libwayland function table
+/// for the whole process, so every window still open crashed on its next acquire (a call through null in
+/// <c>wl_display_dispatch_queue_pending</c>), or the next window crashed as it opened. The number alive is
+/// the most windows ever open at once.
+/// </summary>
+internal static class DawnInstances
+{
+    private static readonly Stack<Instance> s_free = new();
+    private static readonly List<Instance> s_all = new(); // holds them all, so none is ever finalized
+
+    public static Instance Rent()
+    {
+        lock (s_free)
+        {
+            if (s_free.TryPop(out Instance? reused)) return reused;
+            Instance made = WebGPU.CreateInstance() ?? throw new InvalidOperationException("wgpuCreateInstance failed (Dawn not loadable?).");
+            s_all.Add(made);
+            return made;
+        }
+    }
+
+    /// <summary>Its devices and surfaces are released and their callbacks delivered.</summary>
+    public static void Return(Instance instance)
+    {
+        lock (s_free) s_free.Push(instance);
+    }
+
+    public static int Created { get { lock (s_free) return s_all.Count; } }
 }
