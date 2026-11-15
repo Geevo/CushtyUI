@@ -30,6 +30,7 @@ return DesktopHost.Run(new GalleryApp(Environment.GetEnvironmentVariable("GALLER
     MinWidth = 1000,
     MinHeight = 640,
     Fonts = fonts,
+    AddFonts = GalleryFonts.Add,
 });
 
 public static class GalleryShot
@@ -38,7 +39,8 @@ public static class GalleryShot
     {
         Directory.CreateDirectory(dir);
         using FontLibrary fonts = FontLibrary.CreateDefault(files) ?? throw new InvalidOperationException("No fonts.");
-        foreach (Page page in (Page[])[Page.Home, Page.Text, Page.Buttons, Page.Fields, Page.Lists, Page.Layout, Page.Menus, Page.Dialogs])
+        GalleryFonts.Add(fonts);
+        foreach (Page page in (Page[])[Page.Home, Page.Text, Page.Buttons, Page.Fields, Page.Rich, Page.Lists, Page.Layout, Page.Menus, Page.Dialogs])
             for (int mode = 0; mode < 2; mode++)
             {
                 var app = new GalleryApp(page, mode);
@@ -55,6 +57,7 @@ public static class GalleryShot
     public static int Check(UiFontFiles files)
     {
         using FontLibrary fonts = FontLibrary.CreateDefault(files) ?? throw new InvalidOperationException("No fonts.");
+        GalleryFonts.Add(fonts);
         var app = new GalleryApp();
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = GalleryApp.Width, Height = GalleryApp.Height, Fonts = fonts });
         host.Settle();

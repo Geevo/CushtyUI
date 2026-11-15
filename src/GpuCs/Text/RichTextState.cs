@@ -478,6 +478,7 @@ public sealed partial class RichTextState
         }
         _scratchLength = n;
         if (n > 0) ReplaceSelectionWithScratch(blocks ? Coalesce.None : Coalesce.Typing);
+        if (MarkdownShortcuts && n == 1 && !blocks) Shortcut(text[^1]);
     }
 
     /// <summary>A line break inside the block (Shift+Enter).</summary>

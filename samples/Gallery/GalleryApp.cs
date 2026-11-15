@@ -36,6 +36,8 @@ public enum Act : byte
     ToastSave, ToastArchive, ToastFail, ToastBurst, ToastChanged,
     UploadRun, UploadReset, SyncRun, PickFile, FilePicked,
     PaletteOpen, ExportOpen, Exported, WindowClosed,
+    RichChanged, RichNote, RichMark, RichBlock, RichIndent, RichOutdent, RichClear, RichUndo, RichRedo, RichView, RichPaste, RichReset,
+    RichLinkKey, RichLinkOpen, RichLinkSave, RichLinkRemove, RichLinkCancel,
 }
 
 public readonly record struct Msg(Act Action, int Id = 0);
@@ -118,6 +120,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
                     case Page.Text: TextPage(ui); break;
                     case Page.Buttons: ButtonsPage(ui); break;
                     case Page.Fields: FieldsPage(ui); break;
+                    case Page.Rich: RichPage(ui); break;
                     case Page.Lists: ListsPage(ui); break;
                     case Page.Layout: LayoutPage(ui); break;
                     case Page.Menus: MenusPage(ui); break;
@@ -322,7 +325,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
             case Act.Search: break; // the sidebar filters as it renders
             case Act.FocusSearch: Tree.FocusKeyed("search", ctx.Now); break;
             case Act.SearchKey: _now = ctx.Now; SearchKey(); break;
-            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); break;
+            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateRich(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); break;
         }
     }
 }

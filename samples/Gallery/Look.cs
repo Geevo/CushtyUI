@@ -161,4 +161,15 @@ public static class Look
     public static readonly VectorPath Copy = Stroke("M8 8h12v12H8zM16 8V4H4v12h4");
     public static readonly VectorPath Trash = Stroke("M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3");
     public static readonly VectorPath Check = Stroke("M5 12.5l4.5 4.5L19 7.5");
+    public static readonly VectorPath Underline = Stroke("M7 4v7a5 5 0 0 0 10 0V4M5 20h14");
+    public static readonly VectorPath Strike = Stroke("M4 12h16M16.5 7C15.7 5.4 14 4.5 12 4.5c-2.5 0-4.2 1.3-4.2 3.2 0 1.2.6 2 1.7 2.6M7.5 16.5c.8 1.8 2.6 3 4.7 3 2.5 0 4.3-1.3 4.3-3.3 0-.8-.2-1.4-.7-1.9");
+    public static readonly VectorPath CodeMark = Stroke("M8 7l-5 5 5 5M16 7l5 5-5 5");
+    public static readonly VectorPath Numbered = Stroke("M10 6h11M10 12h11M10 18h11M4 4h1.5v5M3.5 9h3.5M3.5 14.5c.3-.9 1-1.3 1.8-1.3 1 0 1.7.6 1.7 1.4 0 1.4-3.5 2.3-3.5 4.4h3.5");
+    public static readonly VectorPath Quote = Stroke("M5 5v14M10 7h10M10 12h10M10 17h6");
+    public static readonly VectorPath CodeBlock = Stroke("M4 4h16v16H4zM10 9l-3 3 3 3M14 9l3 3-3 3");
+    public static readonly VectorPath Indent = Stroke("M4 5h16M11 10h9M11 14h9M4 19h16M4 9l3 3-3 3");
+    public static readonly VectorPath Outdent = Stroke("M4 5h16M11 10h9M11 14h9M4 19h16M7 9l-3 3 3 3");
+    public static readonly VectorPath Link = Stroke("M10 14a4 4 0 0 0 5.7 0l3.2-3.2a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3.2 3.2a4 4 0 0 0 5.7 5.7l1-1");
+    public static readonly VectorPath Redo = Stroke("M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3");
+    public static readonly VectorPath Eraser = Stroke("M4 7V5h12v2M10 5L7.5 19M14 14l6 6M20 14l-6 6");
 }
