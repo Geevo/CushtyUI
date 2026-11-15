@@ -38,7 +38,7 @@ public static class GalleryShot
     {
         Directory.CreateDirectory(dir);
         using FontLibrary fonts = FontLibrary.CreateDefault(files) ?? throw new InvalidOperationException("No fonts.");
-        foreach (Page page in (Page[])[Page.Home, Page.Text, Page.Buttons, Page.Fields])
+        foreach (Page page in (Page[])[Page.Home, Page.Text, Page.Buttons, Page.Fields, Page.Lists])
             for (int mode = 0; mode < 2; mode++)
             {
                 var app = new GalleryApp(page, mode);

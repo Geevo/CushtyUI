@@ -22,6 +22,7 @@ public enum Act : byte
     HeroSwitch, HeroSlider,
     TextWidth, Link,
     Field, Reveal, City, Labels,
+    PeopleSearch, Person, OrderTable, Folders, Tile,
 }
 
 public readonly record struct Msg(Act Action, int Id = 0);
@@ -75,6 +76,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
         Theme = Look.Make(_mode, _accent);
         Match(Cities, "", _cityMatches);
         Match(Labels, "", _labelMatches, _labels.Chips);
+        InitLists();
     }
 
     public Page CurrentPage => _page;
@@ -101,6 +103,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
                     case Page.Text: TextPage(ui); break;
                     case Page.Buttons: ButtonsPage(ui); break;
                     case Page.Fields: FieldsPage(ui); break;
+                    case Page.Lists: ListsPage(ui); break;
                     default: ComingPage(ui); break;
                 }
             }
@@ -300,7 +303,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
             case Act.Search: break; // the sidebar filters as it renders
             case Act.FocusSearch: Tree.FocusKeyed("search", ctx.Now); break;
             case Act.SearchKey: _now = ctx.Now; SearchKey(); break;
-            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); break;
+            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateLists(msg); break;
         }
     }
 }
