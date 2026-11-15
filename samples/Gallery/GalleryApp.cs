@@ -38,6 +38,8 @@ public enum Act : byte
     PaletteOpen, ExportOpen, Exported, WindowClosed,
     RichChanged, RichNote, RichMark, RichBlock, RichIndent, RichOutdent, RichClear, RichUndo, RichRedo, RichView, RichPaste, RichReset,
     RichLinkKey, RichLinkOpen, RichLinkSave, RichLinkRemove, RichLinkCancel,
+    DrawLift, DrawAngle, DrawCorner, DrawLine, DrawIcon, DrawFit, DrawPick, DrawPicked, DrawOwnClear,
+    DrawTurn, DrawGrow, DrawNudge, DrawFade, DrawTransformReset, DrawPress,
 }
 
 public readonly record struct Msg(Act Action, int Id = 0);
@@ -125,6 +127,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
                     case Page.Layout: LayoutPage(ui); break;
                     case Page.Menus: MenusPage(ui); break;
                     case Page.Dialogs: DialogsPage(ui); break;
+                    case Page.Drawing: DrawingPage(ui); break;
                     default: ComingPage(ui); break;
                 }
             }
@@ -325,7 +328,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
             case Act.Search: break; // the sidebar filters as it renders
             case Act.FocusSearch: Tree.FocusKeyed("search", ctx.Now); break;
             case Act.SearchKey: _now = ctx.Now; SearchKey(); break;
-            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateRich(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); break;
+            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateRich(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); UpdateDrawing(ctx, msg); break;
         }
     }
 }
