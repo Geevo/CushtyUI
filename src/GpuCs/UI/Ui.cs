@@ -58,6 +58,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Checked;            // a checkbox or switch that is on, a radio or tab that is selected
     public Roving Roving;           // a radio group or tab list: one Tab stop, arrows move within it
     public bool TabIndicator;       // a tab list's underline, placed by layout under the selected tab
+    public bool RingsFocus;         // draws the focus ring of a text field directly inside it
     public MenuPart MenuPart;       // a menu bar, title, menu, item or submenu item
     public bool Expanded;           // a menu title or submenu item whose menu is open
     public bool IsDefault;          // Default(): the button Enter presses in its dialog
@@ -1642,6 +1643,12 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// and Shift+arrows; Ctrl+A selects all of it and Ctrl+C copies. One selection can run across its labels and paragraphs.
     /// </summary>
     public Element<TMsg> Selectable(bool on = true) { D.Selectable = on; return this; }
+
+    /// <summary>
+    /// A box around a text field and what goes with it (a search icon, a hint, a clear button): when the field directly
+    /// inside it has focus, the box draws the focus ring instead of the field. Give the field no border of its own.
+    /// </summary>
+    public Element<TMsg> RingsFocus(bool on = true) { D.RingsFocus = on; return this; }
     public Element<TMsg> TextColor(ColorF color) { D.Paint.TextColor = color; return this; }
     public Element<TMsg> TextAlign(TextAlign align) { D.Text.Align = align; return this; }
     /// <summary>Wraps at spaces to the element's fixed width or max width.</summary>

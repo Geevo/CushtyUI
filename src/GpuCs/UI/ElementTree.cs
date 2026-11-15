@@ -45,6 +45,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public uint MorphGeneration;    // == _generation: this update it (or an ancestor) morphs, its contents
         public Vector2 MorphShift;      //   start shifted by this (the source's corner less its own)
         public SpringSpec MorphSpec;
+        public RectF MorphSource;       //   the rect it morphs from, when it is the element that replaces another
         public bool MeasureDirty;
         public bool ArrangeDirty;
         public bool HasClick;
@@ -125,6 +126,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public SelectPart SelectPart;
         public int OptionIndex;
         public bool TabIndicator;       // a tab list's underline: placed under the selected tab by layout
+        public bool RingsFocus;         // draws the focus ring of the text field directly inside it
         public bool GrowCapped;         // arrange scratch: its share would pass its max (or fall short of its min), so it takes CappedAt and the rest share what is left
         public float CappedAt;
         public MenuPart MenuPart;
@@ -495,6 +497,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Checked = desc.Checked;
             node.Roving = desc.Roving;
             node.TabIndicator = desc.TabIndicator;
+            node.RingsFocus = desc.RingsFocus;
             node.MenuPart = desc.MenuPart;
             node.Expanded = desc.Expanded;
             node.IsDefault = desc.IsDefault;
@@ -2139,11 +2142,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.MorphFrom = 0;
                 node.MorphShift = new Vector2(src.X - r.X, src.Y - r.Y);
                 node.MorphSpec = node.OwnSpring ? node.Spring : MorphSpring;
+                node.MorphSource = src;
                 from = src;
             }
             else
             {
                 ref Node parent = ref _nodes[node.Parent];
+                node.MorphSource = default;
                 node.MorphShift = parent.MorphShift;
                 node.MorphSpec = parent.MorphSpec;
                 from = new RectF(r.X + node.MorphShift.X, r.Y + node.MorphShift.Y, r.Width, r.Height);
@@ -2155,8 +2160,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.HasSentRect = true;
             return;
         }
-        bool morphing = node.MorphGeneration == _generation; // placed again this update (text re-wrapped)
-        bool animate = (node.Animated || morphing) && _animateLayout && node.HasSentRect;
+        if (node.MorphGeneration == _generation)
+        {
+            // Placed again in the update its morph began (text re-wrapped): the morph starts over from the new place,
+            // so the element still travels with the rest. Retargeting the first spring instead left it growing
+            // into its size, its text drawn at that size already and what follows it sliding past.
+            RectF from = node.MorphSource.Width > 0 || node.MorphSource.Height > 0
+                ? node.MorphSource
+                : new RectF(r.X + node.MorphShift.X, r.Y + node.MorphShift.Y, r.Width, r.Height);
+            Send(CompositorCommand.Set(n + 1, VisualProperty.Bounds, new Vector4(from.X, from.Y, from.Width, from.Height), _now));
+            Send(CompositorCommand.Animate(n + 1, VisualProperty.Bounds, v, node.MorphSpec, _now));
+            node.SentRect = r;
+            return;
+        }
+        bool animate = node.Animated && _animateLayout && node.HasSentRect;
         if (node.TabIndicator)
         {
             // The underline stretches: its leading edge goes on a quick spring, the trailing one catches up.
@@ -2173,7 +2190,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return;
         }
         Send(animate
-            ? CompositorCommand.Animate(n + 1, VisualProperty.Bounds, v, morphing ? node.MorphSpec : node.Spring, _now)
+            ? CompositorCommand.Animate(n + 1, VisualProperty.Bounds, v, node.Spring, _now)
             : CompositorCommand.Set(n + 1, VisualProperty.Bounds, v, _now));
         node.SentRect = r;
         node.HasSentRect = true;

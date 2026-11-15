@@ -114,10 +114,12 @@ public class VirtualListTests
         RectF listRect = tree.LayoutRect(list);
         await Assert.That(last.Bottom).IsEqualTo(listRect.Bottom); // the last row sits flush with the bottom edge
 
-        tree.Wheel(list, 0, -0.25f, t); // a quarter-pixel nudge must move the row by exactly that
+        // Scrolling is drawn at whole pixels, so a one-pixel nudge must move the row by exactly one, and leave it on one.
+        tree.Wheel(list, 0, -1, t);
         Settle(sink.Compositor, ref t);
         sink.Compositor.TryGetPresented(tree.FindChild(list, 99_999), t, out RectF nudged, out _);
-        await Assert.That(nudged.Y - last.Y).IsEqualTo(0.25f);
+        await Assert.That(nudged.Y - last.Y).IsEqualTo(1f);
+        await Assert.That(nudged.Y).IsEqualTo(MathF.Round(nudged.Y));
     }
 
     [Test]

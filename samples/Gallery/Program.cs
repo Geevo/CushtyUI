@@ -2,6 +2,8 @@
 //
 //   (no args)                      interactive
 //   --shot <dir> [2x]              the finished pages in light and dark, as PNGs in <dir>
+//   --check                        the search keys: Ctrl+K, type, Enter opens the page, Escape clears
+//   GALLERY_PAGE=Text              start on a page
 
 using GpuCs;
 using GpuCs.Desktop;
@@ -15,14 +17,12 @@ UiFontFiles fonts = new()
     Bold = Path.Combine(AppContext.BaseDirectory, "Fonts", "Inter-SemiBold.ttf"),
 };
 
-if (args.Length > 1 && args[0] == "--bounce")
-    return GalleryShot.Bounce(args[1], fonts);
 if (args.Length > 0 && args[0] == "--check")
     return GalleryShot.Check(fonts);
 if (args.Length > 1 && args[0] == "--shot")
     return GalleryShot.Run(args[1], Array.IndexOf(args, "2x") > 1 ? 2 : 1, fonts);
 
-return DesktopHost.Run(new GalleryApp(), new DesktopOptions
+return DesktopHost.Run(new GalleryApp(Environment.GetEnvironmentVariable("GALLERY_PAGE") is { } gp ? Enum.Parse<Page>(gp) : Page.Home), new DesktopOptions
 {
     Title = "gpu-cs · Gallery",
     Width = GalleryApp.Width,
@@ -48,26 +48,6 @@ public static class GalleryShot
                 Png.Save(host.Capture(), path);
                 Console.WriteLine($"wrote {path}");
             }
-        return 0;
-    }
-
-    // At the bottom of the Text page, wheel on down and capture the bounce.
-    public static int Bounce(string dir, UiFontFiles files)
-    {
-        Directory.CreateDirectory(dir);
-        using FontLibrary fonts = FontLibrary.CreateDefault(files) ?? throw new InvalidOperationException("No fonts.");
-        var app = new GalleryApp(Page.Text);
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = GalleryApp.Width, Height = GalleryApp.Height, Fonts = fonts });
-        host.Settle();
-        for (int i = 0; i < 40; i++) { host.Wheel(800, 500, 0, 120); host.Advance(0.016); }
-        host.Settle();
-        Png.Save(host.Capture(), Path.Combine(dir, "bounce-0.png"));
-        for (int i = 0; i < 4; i++) { host.Wheel(800, 500, 0, 120); host.Advance(0.016); }
-        Png.Save(host.Capture(), Path.Combine(dir, "bounce-1.png"));
-        host.Advance(0.15);
-        Png.Save(host.Capture(), Path.Combine(dir, "bounce-2.png"));
-        host.Advance(0.15);
-        Png.Save(host.Capture(), Path.Combine(dir, "bounce-3.png"));
         return 0;
     }
 

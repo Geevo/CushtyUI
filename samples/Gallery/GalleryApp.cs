@@ -138,7 +138,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
 
             // Search.
             using (ui.Row().Key(2).Gap(8).AlignItems(Align.Center).Padding(10, 0).Height(36).Radius(Look.ControlRadius)
-                .Fill(t.IsDark ? new ColorF(1, 1, 1, 0.05f) : new ColorF(0, 0, 0, 0.04f)).Border(1, t.Border).Begin())
+                .Fill(t.IsDark ? new ColorF(1, 1, 1, 0.05f) : new ColorF(0, 0, 0, 0.04f)).Border(1, t.Border).RingsFocus().Begin())
             {
                 ui.Icon(Look.Search).Key(1).Size(16, 16).TextColor(t.MutedText).Role(Role.Decoration);
                 ui.TextField(_search, "Search pages").Key("search").Grow().Fill(ColorF.Transparent).Border(0, ColorF.Transparent)

@@ -940,6 +940,17 @@ public sealed class Compositor
         Vector4 value = cmd.Value;
         if (cmd.Property == VisualProperty.BoundsTrail)
         {
+            if (!e.Trail)
+            {
+                // First use: the trail starts where the visual is. From zero, a segmented control's pill first moved
+                // (after a morph placed it without a trail) by stretching out from the corner of its parent.
+                ref Channels b = ref _tracks[v.T];
+                double x = b[X].Value(time), y = b[Y].Value(time);
+                e.Tracks[TrX0].Snap(x);
+                e.Tracks[TrX0 + 1].Snap(y);
+                e.Tracks[TrX0 + 2].Snap(x + b[W].Value(time));
+                e.Tracks[TrX0 + 3].Snap(y + b[H].Value(time));
+            }
             e.Trail = true;
             value = new Vector4(value.X, value.Y, value.X + value.Z, value.Y + value.W);
         }
@@ -1380,6 +1391,8 @@ public sealed class Compositor
         return new Vector4(x0, y0, x1 - x0, y1 - y0);
     }
 
+    private double SnapScroll(double offset) => Math.Floor(offset * Scale + 0.5) / Scale;
+
     private void ComputeFrame(double time)
     {
         EnsureOrder();
@@ -1404,7 +1417,9 @@ public sealed class Compositor
                 v.BaseOpacity = Math.Clamp((float)t[Opacity].Value(time), 0, 1);
                 if (v.Scrollable)
                 {
-                    double sx = t[SX].Value(time), sy = t[SY].Value(time);
+                    // Whole device pixels: text snaps its baseline to them, so a fractional offset left boxes gliding
+                    // while their text stepped, a pixel adrift in a slow spring (the bounce back from overscroll).
+                    double sx = SnapScroll(t[SX].Value(time)), sy = SnapScroll(t[SY].Value(time));
                     if (sx != v.BaseScrollX || sy != v.BaseScrollY) scrollMoved = true;
                     v.BaseScrollX = sx;
                     v.BaseScrollY = sy;
@@ -1473,7 +1488,8 @@ public sealed class Compositor
     /// </summary>
     private static Vector4 ClipCorners(RectF outer, Vector4 outerRadii, RectF rect, float radius, RectF cut)
     {
-        radius = Math.Clamp(radius, 0, MathF.Min(rect.Width, rect.Height) * 0.5f);
+        // A spring that overshoots can take a size below zero for a moment (a slider's fill on a bouncy spring).
+        radius = Math.Clamp(radius, 0, MathF.Max(0, MathF.Min(rect.Width, rect.Height) * 0.5f));
         return new Vector4(
             Corner(cut.X, cut.Y, rect.X, rect.Y, radius, outer.X, outer.Y, outerRadii.X),
             Corner(cut.Right, cut.Y, rect.Right, rect.Y, radius, outer.Right, outer.Y, outerRadii.Y),

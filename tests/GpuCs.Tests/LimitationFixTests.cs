@@ -212,6 +212,107 @@ public class ScrollChainAndHoverTests
     }
 
     [Test]
+    [Arguments(1f)]
+    [Arguments(1.5f)]
+    public async Task ContentMovesInWholeDevicePixelsWhileItScrolls(float scale)
+    {
+        // Text snaps its baseline to device pixels. A box under a scroll offset part way through its spring was drawn
+        // at a fraction of a pixel, so the two drifted apart by up to a pixel, most visibly in the bounce from overscroll.
+        var (tree, ui, sink) = Make();
+        sink.Compositor.Apply(CompositorCommand.Viewport((int)(400 * scale), (int)(300 * scale), scale, 0));
+        RenderNested(ui);
+        tree.Update(ui, 0);
+        int outer = tree.FindChild(ElementTree<Msg>.RootVisualId, 1), row = tree.FindChild(outer, 105);
+        tree.Wheel(row, 0, 1000, 0); // past the end: it overscrolls, then springs back
+        var scene = new SceneT();
+        int fractional = 0, moving = 0;
+        float last = float.NaN;
+        for (double t = 0.004; t < 1.5; t += 1.0 / 240)
+        {
+            sink.Compositor.Tick(t);
+            sink.Compositor.BuildScene(scene, t);
+            sink.Compositor.TryGetPresented(row, t, out RectF r, out _);
+            float y = r.Y * scale;
+            if (MathF.Abs(y - MathF.Round(y)) > 1e-3f) fractional++;
+            if (y != last) moving++;
+            last = y;
+        }
+        await Assert.That(moving).IsGreaterThan(20);
+        await Assert.That(fractional).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ABoxThatRingsFocusDrawsTheRingOfTheFieldInsideIt()
+    {
+        // A search box: an icon and a field in a row. The ring goes round the row, not tight round the field's text.
+        var (tree, ui, sink) = Make();
+        ui.Reset(400, 300);
+        ui.Root.AlignItems(Align.Start);
+        using (ui.Row().Key(1).Width(240).Padding(10, 0).Border(1, ColorF.White).RingsFocus().Begin())
+        {
+            ui.Box().Key(1).Size(16, 16);
+            ui.TextField(new TextEditor(), "Search").Key(2).Grow().Border(0, ColorF.Transparent);
+        }
+        tree.Update(ui, 0);
+        int row = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        tree.FocusNext(false, 0);
+        await Assert.That(tree.FocusedVisualId).IsEqualTo(tree.FindChild(row, 2));
+        await Assert.That(sink.LastBorderWidth.VisualId).IsEqualTo(row);
+        await Assert.That(sink.LastBorderWidth.Value.X).IsGreaterThanOrEqualTo(2f);
+    }
+
+    [Test]
+    public async Task AStretchingIndicatorsFirstMoveStartsFromWhereItIs()
+    {
+        // A segmented control's pill placed by a page's morph had no trail yet; its first move stretched it out
+        // from the corner of the window, since the trail's edges started at zero.
+        var (tree, ui, sink) = Make();
+        ui.Reset(400, 300);
+        ui.Box().Key(1).Absolute(200, 150).Size(40, 20).Fill(ColorF.White);
+        tree.Update(ui, 0);
+        int pill = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        var to = new System.Numerics.Vector4(260, 150, 40, 20);
+        var spring = new GpuCs.Motion.SpringSpec(0.3, 0);
+        sink.Compositor.Apply(CompositorCommand.Animate(pill, VisualProperty.BoundsTrail, to, spring, 0.1));
+        sink.Compositor.Apply(CompositorCommand.Animate(pill, VisualProperty.Bounds, to, spring, 0.1));
+        var scene = new SceneT();
+        for (double t = 0.1; t < 0.5; t += 1.0 / 60)
+        {
+            sink.Compositor.Tick(t);
+            sink.Compositor.BuildScene(scene, t);
+            sink.Compositor.TryGetPresented(pill, t, out RectF r, out _);
+            await Assert.That(r.X).IsGreaterThanOrEqualTo(199.5f);
+            await Assert.That(r.Y).IsEqualTo(150f);
+            await Assert.That(r.Right).IsLessThanOrEqualTo(300.5f);
+        }
+    }
+
+    [Test]
+    public async Task ARoundedBoxThatSpringsPastZeroWidthDrawsWithoutThrowing()
+    {
+        // A slider's fill on a bouncy spring overshot below zero width; clamping its corner radius to half of
+        // that threw on the render thread and closed the app.
+        var (tree, ui, sink) = Make();
+        ui.Reset(400, 300);
+        using (ui.Box().Key(1).Absolute(100, 100).Size(40, 20).Radius(10).Clip().Fill(ColorF.White).Begin())
+            ui.Box().Key(1).Size(10, 10).Fill(ColorF.Black);
+        tree.Update(ui, 0);
+        int fill = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        sink.Compositor.Apply(CompositorCommand.Animate(fill, VisualProperty.Bounds, new System.Numerics.Vector4(100, 100, 0, 20),
+            new GpuCs.Motion.SpringSpec(0.3, 0.7), 0));
+        var scene = new SceneT();
+        float least = float.MaxValue;
+        for (double t = 0; t < 0.6; t += 1.0 / 240)
+        {
+            sink.Compositor.Tick(t);
+            sink.Compositor.BuildScene(scene, t);
+            sink.Compositor.TryGetBounds(fill, t, out RectF r);
+            least = MathF.Min(least, r.Width);
+        }
+        await Assert.That(least).IsLessThan(0f);
+    }
+
+    [Test]
     [NotInParallel] // allocation counters: a GC triggered by a parallel test skews the per-thread count
     public async Task FirstHoverAndPressAllocateNothing()
     {

@@ -42,10 +42,13 @@ public sealed partial class ElementTree<TMsg>
         _renderRequested = true;
     }
 
-    // Who draws the focus ring for f: a number or password field's box rings round its text and buttons.
+    // Who draws the focus ring for f: a number or password field's box rings round its text and buttons, and so does
+    // a box the app marked RingsFocus round its text field.
     private int RingOwner(int f)
     {
-        if (f < 0 || _nodes[f].Part != ControlPart.FieldText) return f;
+        if (f < 0) return f;
+        if (_editors[f] != null && _nodes[f].Parent >= 0 && _nodes[_nodes[f].Parent].RingsFocus) return _nodes[f].Parent;
+        if (_nodes[f].Part != ControlPart.FieldText) return f;
         int box = _nodes[f].Parent;
         return box >= 0 && _nodes[box].Part is ControlPart.NumberField or ControlPart.PasswordBox or ControlPart.Combo or ControlPart.ChipField ? box : f;
     }

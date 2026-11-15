@@ -91,6 +91,34 @@ public class MorphTests
     }
 
     [Test]
+    public async Task WrappedTextInsideKeepsItsSizeAndTravelsWithTheRest()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var state = new MorphState();
+        using HeadlessHost host = Open(Theme.Dark, 1, fonts, state, out SceneApp app, render: false);
+        Toggle(host, app, state);
+        int panel = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 2);
+        int title = app.Tree.FindChild(panel, 1), body = app.Tree.FindChild(panel, 2);
+        host.Settle();
+        host.Compositor.TryGetBounds(body, host.Now, out RectF bodyEnd);
+        host.Compositor.TryGetBounds(title, host.Now, out RectF titleEnd);
+        await Assert.That(bodyEnd.Height).IsGreaterThan(30f); // it wraps: measured unwrapped, then placed again
+        Toggle(host, app, state);
+        Toggle(host, app, state);
+        panel = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 2);
+        title = app.Tree.FindChild(panel, 1);
+        body = app.Tree.FindChild(panel, 2);
+        for (int i = 0; i < 40; i++)
+        {
+            host.Compositor.TryGetBounds(body, host.Now, out RectF b);
+            host.Compositor.TryGetBounds(title, host.Now, out RectF t);
+            await Assert.That(b.Height).IsEqualTo(bodyEnd.Height);
+            await Assert.That(b.Y - t.Y).IsEqualTo(bodyEnd.Y - titleEnd.Y).Within(0.01f);
+            host.Advance(1.0 / 120);
+        }
+    }
+
+    [Test]
     public async Task TheOldContentsFadeOutAndAreGoneWhenTheMorphEnds()
     {
         using FontLibrary fonts = Headless.BundledFonts();
