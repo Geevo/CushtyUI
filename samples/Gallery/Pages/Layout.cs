@@ -120,7 +120,7 @@ public sealed partial class GalleryApp
 
             bool row = _flexDirection == 0;
             bool stretch = _align == 0;
-            using (ui.Box().Key(2).FillWidth().Height(260).Padding(16).Radius(Look.ControlRadius).Fill(StageFill(t)).Border(1, t.Border)
+            using (ui.Box().Key(2).FillWidth().Height(row ? 260 : 300).Padding(16).Radius(Look.ControlRadius).Fill(StageFill(t)).Border(1, t.Border).Clip()
                 .Direction(row ? Axis.Row : Axis.Column).Justify((Justify)_justify).AlignItems((Align)_align).Gap(_flexGap.Value)
                 .Role(Role.Group).Label("Stage").Begin())
             {
@@ -129,10 +129,12 @@ public sealed partial class GalleryApp
                 {
                     Element<Msg> box = ui.Box().Key(i + 1).Radius(10).Center().Role(Role.Decoration)
                         .LinearGradient(t.Accent.WithAlpha(0.95f - 0.15f * i), Look.Partner(_accent).WithAlpha(0.95f - 0.15f * i), 135);
+                    // In a column the boxes are half as tall, so all four and the widest gap fit the stage.
                     // Stretched, a box keeps only its length along the axis and fills the stage across it.
-                    if (!stretch) box.Size(sizes[i].W, sizes[i].H);
+                    float h = row ? sizes[i].H : sizes[i].H * 0.5f;
+                    if (!stretch) box.Size(sizes[i].W, h);
                     else if (row) box.Width(sizes[i].W);
-                    else box.Height(sizes[i].H * 0.45f);
+                    else box.Height(h);
                     using (box.Begin())
                         ui.Text(Digits.AsSpan(i, 1)).Key(1).Bold().TextColor(t.OnAccent);
                 }
