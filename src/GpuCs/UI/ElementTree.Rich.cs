@@ -164,6 +164,14 @@ public sealed partial class ElementTree<TMsg>
     }
 
     // Focus left the editor: its caret, underline and selection go.
+    // Focus went into a menu: the caret goes, the selection stays (see SetFocus).
+    private void RichParked(int root)
+    {
+        if (_richCaretNode >= 0 && _nodes[_richCaretNode].Alive) Send(CompositorCommand.Caret(_richCaretNode + 1, 0, 0, 0, _now));
+        _richCaretNode = -1;
+        if (_richSelecting == root) _richSelecting = -1;
+    }
+
     private void RichBlurred(int root)
     {
         if (_richCaretNode >= 0 && _nodes[_richCaretNode].Alive)

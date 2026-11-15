@@ -849,6 +849,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (_menuPopup[i] == n) _menuPopup[i] = -1;
         }
         if (_selecting == n) _selecting = -1;
+        if (_parkedSelection == n) _parkedSelection = -1;
         if (_sliding == n) _sliding = -1;
         if (_held == n) _held = -1;
         if (_moveOwner == n) _moveOwner = -1;
@@ -4044,6 +4045,26 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         SetFocus(n >= 0 && IsFocusable(n) ? n : -1);
     }
 
+    // Inside a dismissible popup that isn't a dialog: a menu or a context menu.
+    private bool InPopup(int n)
+    {
+        for (int a = n; a >= 0; a = _nodes[a].Parent)
+            if (_nodes[a].Overlay) return _nodes[a].HasDismiss && !_nodes[a].Modal;
+        return false;
+    }
+
+    private int _parkedSelection = -1; // a text whose selection still shows while a menu has the focus
+
+    // The focus left the menu for somewhere other than the parked text: its selection goes.
+    private void UnparkSelection()
+    {
+        int p = _parkedSelection;
+        _parkedSelection = -1;
+        if (!_nodes[p].Alive) return;
+        if (_nodes[p].Part == ControlPart.RichText) RichBlurred(p);
+        else Send(CompositorCommand.ClearDecorations(p + 1, _now));
+    }
+
     private void SetFocus(int n)
     {
         int old = _focused;
@@ -4053,17 +4074,33 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _semanticChanges++;
         SyncToasts();
         _stickyX = float.NaN;
+        // Focus going into a menu or a context menu leaves a text's selection showing, as Qt and GTK do: only the
+        // caret goes. The selection goes once the focus lands anywhere else.
+        bool toMenu = n >= 0 && InPopup(n);
+        if (_parkedSelection >= 0 && !toMenu && _parkedSelection != n) UnparkSelection();
+        if (_parkedSelection == n) _parkedSelection = -1;
         if (old >= 0 && _nodes[old].Alive)
         {
             SyncPaint(old, interaction: true);
             if (RingOwner(old) != old) SyncPaint(RingOwner(old), interaction: true);
             FieldBlurred(old);
-            if (_nodes[old].Part == ControlPart.RichText) RichBlurred(old);
-            if (_nodes[old].HasSentCaret)
+            bool park = toMenu && (_editors[old] is { HasSelection: true } || (_nodes[old].Part == ControlPart.RichText && Rich(old).HasSelection));
+            if (park)
             {
-                Send(CompositorCommand.Caret(old + 1, 0, 0, 0, _now));
-                Send(CompositorCommand.ClearDecorations(old + 1, _now));
-                _nodes[old].HasSentCaret = false;
+                _parkedSelection = old;
+                if (_nodes[old].Part == ControlPart.RichText) RichParked(old);
+                else if (_nodes[old].HasSentCaret) Send(CompositorCommand.Caret(old + 1, 0, 0, 0, _now));
+                _nodes[old].HasSentCaret = false; // all of it is sent again if the focus comes back
+            }
+            else
+            {
+                if (_nodes[old].Part == ControlPart.RichText) RichBlurred(old);
+                if (_nodes[old].HasSentCaret)
+                {
+                    Send(CompositorCommand.Caret(old + 1, 0, 0, 0, _now));
+                    Send(CompositorCommand.ClearDecorations(old + 1, _now));
+                    _nodes[old].HasSentCaret = false;
+                }
             }
         }
         if (n < 0) return;

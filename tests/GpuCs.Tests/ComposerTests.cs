@@ -1,3 +1,4 @@
+using GpuCs.Compositing;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Platform;
@@ -130,6 +131,47 @@ public class ComposerTests
         host.Click("Paste", Role.MenuItem);
         host.Settle();
         await Assert.That(app.Body.ToHtml()).IsEqualTo("<p>one <b>two</b></p>");
+    }
+
+    [Test]
+    public async Task ASelectionStaysHighlightedWhileTheContextMenuIsOpen()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new MailApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        // A field: its highlight is the window's one decoration.
+        int subject = host.Focus("Subject", Role.TextField).VisualId;
+        host.Type("Plans for the launch");
+        for (int i = 0; i < 6; i++) host.Key(Keys.Left, KeyModifiers.Shift);
+        host.Settle();
+        await Assert.That(host.Compositor.DecorationCount(subject)).IsEqualTo(1);
+        host.ContextClick("Subject", Role.TextField);
+        await Assert.That(host.Find("Cut", Role.MenuItem)).IsNotNull();
+        await Assert.That(app.Subject.SelectionEnd - app.Subject.SelectionStart).IsEqualTo(6);
+        await Assert.That(host.Compositor.DecorationCount(subject)).IsEqualTo(1);
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(FocusedName(host)).IsEqualTo("Subject");
+        await Assert.That(host.Compositor.DecorationCount(subject)).IsEqualTo(1);
+        // The rich body: its highlight is rects on each block's text.
+        host.Focus("Message", Role.TextField);
+        host.Type("one two");
+        for (int i = 0; i < 3; i++) host.Key(Keys.Left, KeyModifiers.Shift);
+        host.Settle();
+        int rects = host.Compositor.CountRects(CommandKind.SelectRect);
+        await Assert.That(rects).IsGreaterThan(0);
+        host.ContextClick("Message", Role.TextField);
+        await Assert.That(host.Find("Cut", Role.MenuItem)).IsNotNull();
+        await Assert.That(host.Compositor.CountRects(CommandKind.SelectRect)).IsEqualTo(rects);
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(FocusedName(host)).IsEqualTo("Message");
+        await Assert.That(host.Compositor.CountRects(CommandKind.SelectRect)).IsEqualTo(rects);
+        // Focus moving on to another field takes the highlight away, as before.
+        host.Click("Subject", Role.TextField);
+        host.Settle();
+        await Assert.That(host.Compositor.CountRects(CommandKind.SelectRect)).IsEqualTo(0);
     }
 
     [Test]

@@ -338,7 +338,7 @@ public class SpellingTests
         await Assert.That(runs.Any(r => r.Misspelled && (r.Marks & RichMark.Code) != 0)).IsFalse();
     }
 
-    [Test]
+    [Test, NotInParallel] // allocation counters, and the no-GC region is process-wide
     public async Task TypingInACheckedLongMessageAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();
@@ -379,7 +379,7 @@ public class SpellingTests
         await Allocations.AssertNone(bytes);
     }
 
-    [Test]
+    [Test, NotInParallel] // allocation counters, and the no-GC region is process-wide
     public async Task TypingInACheckedLongMultiLineFieldAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();
