@@ -3104,6 +3104,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 // A field with its own OnKey sees Escape first (a search field clears on it, then can call
                 // Focus(-1) to leave); one without leaves the field.
                 if (_nodes[n].HasInput && _inputs[n].Key != null) return EditResult.None;
+                if (InDismissible(n)) return EditResult.None; // closes the dialog or popup it is in
                 SetFocus(-1);
                 return EditResult.Handled;
             case Keys.Tab:
@@ -3326,6 +3327,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return -1;
     }
 
+    // True when n is in the top dialog or popup: Escape there closes that, not only the field.
+    private bool InDismissible(int n)
+    {
+        int top = TopDismissible();
+        return top >= 0 && IsInside(n, top);
+    }
+
     // The top-most open dialog, or -1.
     private int TopModal()
     {
@@ -3400,15 +3408,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     /// <summary>
     /// Enter, when the focus isn't on something that takes it: the click message of the open dialog's
-    /// <c>Default()</c> button. False with no dialog, no default, or a disabled one.
+    /// <c>Default()</c> button, or with no dialog or popup open, the window's (a window used as a dialog). False
+    /// with an open popup, no default, or a disabled one.
     /// </summary>
     public bool TryDefault(out TMsg message)
     {
         message = default;
         int top = TopDismissible();
-        if (top < 0 || !_nodes[top].Modal) return false;
+        if (top >= 0 && !_nodes[top].Modal) return false;
         if (_focused >= 0 && _editors[_focused] is { Multiline: true }) return false; // a new line, not the default
-        int d = DefaultIn(top);
+        int d = DefaultIn(top >= 0 ? top : 0);
         if (d < 0) return false;
         message = _clicks[d];
         return true;

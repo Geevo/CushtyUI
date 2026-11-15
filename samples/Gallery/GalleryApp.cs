@@ -31,6 +31,11 @@ public enum Act : byte
     FileOpen, FileStar, FileColour, FileDuplicate, FileDelete, FilesReset,
     SideOpen, SideClose, ReminderOpen, ReminderClose, ReminderPick,
     ToolLike, ToolBoost, ToolWatch, ToolAdd,
+    DialogOpen, DialogCancel, RenameEdit, RenameSave, DeleteYes, DiscardYes, DocRestore,
+    BannerClose, BannerAction, BannersReset,
+    ToastSave, ToastArchive, ToastFail, ToastBurst, ToastChanged,
+    UploadRun, UploadReset, SyncRun, PickFile, FilePicked,
+    PaletteOpen, ExportOpen, Exported, WindowClosed,
 }
 
 public readonly record struct Msg(Act Action, int Id = 0);
@@ -89,6 +94,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
     }
 
     public Page CurrentPage => _page;
+    public int Accent => _accent;
 
     protected override void Render(Ui<Msg> ui)
     {
@@ -115,10 +121,12 @@ public sealed partial class GalleryApp : UiApp<Msg>
                     case Page.Lists: ListsPage(ui); break;
                     case Page.Layout: LayoutPage(ui); break;
                     case Page.Menus: MenusPage(ui); break;
+                    case Page.Dialogs: DialogsPage(ui); break;
                     default: ComingPage(ui); break;
                 }
             }
         }
+        ui.Toasts(_toasts, new Msg(Act.ToastChanged));
     }
 
     // Down the sidebar the new page comes up from below; back up it, down from above.
@@ -309,12 +317,12 @@ public sealed partial class GalleryApp : UiApp<Msg>
         {
             case Act.Go: Go((Page)msg.Id); break;
             case Act.Motion: _motion = msg.Id; break;
-            case Act.Mode: _mode = msg.Id; Theme = Look.Make(_mode, _accent); break;
-            case Act.Accent: _accent = msg.Id; Theme = Look.Make(_mode, _accent); break;
+            case Act.Mode: _mode = msg.Id; Theme = Look.Make(_mode, _accent); ThemeWindows(); break;
+            case Act.Accent: _accent = msg.Id; Theme = Look.Make(_mode, _accent); ThemeWindows(); break;
             case Act.Search: break; // the sidebar filters as it renders
             case Act.FocusSearch: Tree.FocusKeyed("search", ctx.Now); break;
             case Act.SearchKey: _now = ctx.Now; SearchKey(); break;
-            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); break;
+            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); break;
         }
     }
 }

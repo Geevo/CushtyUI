@@ -1737,7 +1737,11 @@ public readonly struct Element<TMsg> where TMsg : struct
 
     public Element<TMsg> OnDismiss(TMsg message) { D.Dismiss = message; D.HasDismiss = true; return this; }
 
-    /// <summary>The button Enter presses in its <c>Dialog</c>, wherever the focus is (unless on another button). It has the focus when the dialog opens.</summary>
+    /// <summary>
+    /// The button Enter presses in its <c>Dialog</c>, wherever the focus is (unless on another button). It has the focus
+    /// when the dialog opens. Outside a dialog, Enter presses it while no dialog or popup is open: the OK of a window
+    /// used as a dialog.
+    /// </summary>
     public Element<TMsg> Default(bool isDefault = true) { D.IsDefault = isDefault; return this; }
 
     /// <summary>

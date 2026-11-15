@@ -377,6 +377,7 @@ public sealed partial class ElementTree<TMsg>
                 else s.SplitBlock();
                 break;
             case Keys.Escape:
+                if (InDismissible(root)) return EditResult.None; // closes the dialog or popup it is in
                 SetFocus(-1);
                 return EditResult.Handled;
             case Keys.Tab:
