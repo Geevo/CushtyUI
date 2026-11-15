@@ -84,6 +84,10 @@ public enum Role : byte
     Status,
     /// <summary>An item of a <see cref="List"/> that is neither an option nor a row: a chip in a <c>ChipField</c>.</summary>
     ListItem,
+    /// <summary>A heading over a part of the window: a list's title, a dialog's section. Screen readers jump between them.</summary>
+    Heading,
+    /// <summary>A row of buttons that act on something (a list's selection, an editor's text).</summary>
+    ToolBar,
 }
 
 /// <summary>Which part of a <c>Select</c> an element is.</summary>

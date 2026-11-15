@@ -80,6 +80,8 @@ public sealed class Compositor
         public bool Trail;
         public float LiquidBlend;   // > 0: a liquid group
         public int LiquidGroup;     // visual id of the group this is a member of, 0 = none
+        public Vector4 BorderSides; // each side's share of the border width; all 0 = whole
+        public float BorderLine;    // GpuCs.UI.BorderLine
     }
 
     private Extra[] _extras = new Extra[8];
@@ -259,6 +261,8 @@ public sealed class Compositor
         // resolves to 0.5 px and smooth scrolling would step. Positions themselves are exact in float.
         public double ChildOffsetX, ChildOffsetY;
         public RectF ChildClip;
+        public Vector4 ClipRadii;       // Clip's corners rounded (tl, tr, br, bl), from rounded clipping ancestors
+        public Vector4 ChildClipRadii;  // ChildClip's
         public bool Visible;        // intersects its clip (else culled from drawing and hit testing)
         public bool InLiquid;       // its box is drawn by its liquid group this frame (set and cleared while building the scene)
         public float Opacity;       // own opacity times the inherited group opacity
@@ -884,6 +888,8 @@ public sealed class Compositor
                 break;
             case VisualProperty.GlassText: e.GlassLook.Text = cmd.Value; break;
             case VisualProperty.GlassRim: e.GlassLook.Rim = cmd.Value; break;
+            case VisualProperty.BorderSides: e.BorderSides = cmd.Value; break;
+            case VisualProperty.BorderLine: e.BorderLine = cmd.Value.X; break;
             case VisualProperty.Liquid:
                 e.LiquidBlend = MathF.Max(0, cmd.Value.X);
                 e.LiquidGroup = BitConverter.SingleToInt32Bits(cmd.Value.Y);
@@ -1325,6 +1331,7 @@ public sealed class Compositor
             }
             double ox = 0, oy = 0;
             RectF clip = RectF.Infinite;
+            Vector4 clipRadii = default;
             float alpha = 1, hitAlpha = 1;
             int world = 0;
             if (v.ClipIndex >= 0)
@@ -1333,6 +1340,7 @@ public sealed class Compositor
                 ox = parent.ChildOffsetX;
                 oy = parent.ChildOffsetY;
                 clip = v.Unclipped ? RectF.Infinite : parent.ChildClip;
+                if (!v.Unclipped) clipRadii = parent.ChildClipRadii;
                 alpha = parent.ChildAlpha;
                 hitAlpha = parent.HitAlpha;
                 world = parent.ChildWorld;
@@ -1344,15 +1352,28 @@ public sealed class Compositor
             f.HitAlpha = hitAlpha * (float)Math.Clamp(v.Tracks[Opacity].Target, 0, 1);
             f.Rect = new RectF((float)(v.Base.X + ox), (float)(v.Base.Y + oy), v.Base.Z, v.Base.W);
             bool singular = false;
-            if (v.Xf != 0) world = PushWorld(ref v, f.Rect, world, ref clip, time, out singular);
+            if (v.Xf != 0)
+            {
+                int outer = world;
+                world = PushWorld(ref v, f.Rect, world, ref clip, time, out singular);
+                if (world != outer) clipRadii = default; // the clip moved into the transform's space: square
+            }
             f.World = world;
             f.Clip = clip;
+            f.ClipRadii = clipRadii;
             f.Visible = !singular && f.Rect.Intersects(clip)
                 && (world == 0 || Bounds(_worlds[world].M, f.Rect).Intersects(_worlds[world].ScreenClip));
             f.ChildWorld = world;
             f.ChildOffsetX = ox - v.BaseScrollX;
             f.ChildOffsetY = oy - v.BaseScrollY;
             f.ChildClip = singular ? default : v.PassThrough ? clip : clip.Intersect(f.Rect);
+            f.ChildClipRadii = clipRadii;
+            if (!singular && !v.PassThrough)
+            {
+                ref SpringTrack radius = ref v.Tracks[Radius];
+                float r = radius.IsActive ? (float)radius.Value(time) : (float)radius.Target;
+                if (r > 0 || clipRadii != default) f.ChildClipRadii = ClipCorners(clip, clipRadii, f.Rect, r, f.ChildClip);
+            }
         }
         _frameTime = time;
         bool xformMoving = false;
@@ -1360,6 +1381,29 @@ public sealed class Compositor
         if (scrollMoved || xformMoving || _xformMoved || _xformMovedLastFrame) ScrollVersion++;
         _xformMovedLastFrame = xformMoving;
         _xformMoved = false;
+    }
+
+    /// <summary>
+    /// The rounding of <paramref name="cut"/>'s corners, <paramref name="outer"/> (rounded by <paramref name="outerRadii"/>)
+    /// cut by a box <paramref name="rect"/> rounded by <paramref name="radius"/>: each corner takes the rounding of the
+    /// rect it comes from, and is square where the two rects cross.
+    /// </summary>
+    private static Vector4 ClipCorners(RectF outer, Vector4 outerRadii, RectF rect, float radius, RectF cut)
+    {
+        radius = Math.Clamp(radius, 0, MathF.Min(rect.Width, rect.Height) * 0.5f);
+        return new Vector4(
+            Corner(cut.X, cut.Y, rect.X, rect.Y, radius, outer.X, outer.Y, outerRadii.X),
+            Corner(cut.Right, cut.Y, rect.Right, rect.Y, radius, outer.Right, outer.Y, outerRadii.Y),
+            Corner(cut.Right, cut.Bottom, rect.Right, rect.Bottom, radius, outer.Right, outer.Bottom, outerRadii.Z),
+            Corner(cut.X, cut.Bottom, rect.X, rect.Bottom, radius, outer.X, outer.Bottom, outerRadii.W));
+
+        static float Corner(float x, float y, float rx, float ry, float r, float ox, float oy, float or)
+        {
+            const float Eps = 0.01f;
+            bool own = MathF.Abs(x - rx) < Eps && MathF.Abs(y - ry) < Eps;
+            bool outers = MathF.Abs(x - ox) < Eps && MathF.Abs(y - oy) < Eps;
+            return own && outers ? MathF.Max(r, or) : own ? r : outers ? or : 0;
+        }
     }
 
     /// <summary>
@@ -1494,6 +1538,7 @@ public sealed class Compositor
             if (opacity <= 0) continue;
             if (v.Xf != 0 && _xforms[v.Xf - 1].Loop != LoopKind.None) _loopsDrawn = true;
             scene.CurrentTransform = f.World;
+            scene.CurrentClipRadii = f.ClipRadii;
             ref Channels t = ref v.Tracks;
             float w = MathF.Max(0, f.Rect.Width), h = MathF.Max(0, f.Rect.Height);
 
@@ -1560,6 +1605,7 @@ public sealed class Compositor
                 q.Opacity = opacity;
                 q.Clip = ToVector(f.Clip);
                 q.Kind = QuadPrimitive.KindRect;
+                if (v.Extra != 0 && (extra.BorderSides != Vector4.Zero || extra.BorderLine != 0)) SidedBorder(ref q, ref extra);
             }
 
             if (v.ImageId != 0 && w > 0 && h > 0 && EmitImage(scene, ref v, ref f, opacity, scale, time)) images++;
@@ -1802,6 +1848,7 @@ public sealed class Compositor
         var font = new FontId(v.Font);
         float pixelSize = v.FontSize * scale;
         Vector4 clip = ToVector(v.ClipText ? f.ChildClip : f.Clip);
+        if (v.ClipText) scene.CurrentClipRadii = f.ChildClipRadii; // the rest of this visual is clipped the same way
         float inv = 1 / scale;
         int emitted = 0;
         ReadOnlySpan<GlyphRef> run = _glyphs.AsSpan(v.GlyphStart, v.GlyphFill);
@@ -2014,6 +2061,7 @@ public sealed class Compositor
         };
         if (kind != CommandKind.BoxRect && color.W <= 0) return;
         Vector4 clip = ToVector(v.ClipText ? f.ChildClip : f.Clip);
+        if (v.ClipText) scene.CurrentClipRadii = f.ChildClipRadii;
         float scale = Scale;
         ReadOnlySpan<TextRect> rects = _rects.AsSpan(v.RectStart, v.RectFill);
         foreach (ref readonly TextRect r in rects)
@@ -2043,6 +2091,18 @@ public sealed class Compositor
             q.Clip = clip;
             q.Kind = QuadPrimitive.KindRect;
         }
+    }
+
+    // A rect quad's border with its own width per side, or dashed or dotted: see QuadPrimitive.KindRect.
+    private static void SidedBorder(ref QuadPrimitive q, ref Extra extra)
+    {
+        float w = q.BorderWidth;
+        Vector4 sides = extra.BorderSides == Vector4.Zero ? Vector4.One : extra.BorderSides;
+        q.GlyphScale = 1 + extra.BorderLine;
+        q.BorderWidth = w * sides.X;
+        q.Glass = w * sides.Y;
+        q.LiquidStart = w * sides.Z;
+        q.LiquidCount = w * sides.W;
     }
 
     /// <summary>
@@ -2080,6 +2140,8 @@ public sealed class Compositor
             ? Straight(ref t, TR, time)
             : SelectionColor.ToVector4();
         Vector4 clip = ToVector(f.ChildClip);
+        Vector4 radii = scene.CurrentClipRadii;
+        scene.CurrentClipRadii = f.ChildClipRadii;
         for (int i = 0; i < _decoCount; i++)
         {
             if (_decoUnderline[i] != underlines) continue;
@@ -2091,6 +2153,7 @@ public sealed class Compositor
             q.Clip = clip;
             q.Kind = QuadPrimitive.KindRect;
         }
+        scene.CurrentClipRadii = radii;
     }
 
     private long BlinkPhase(double time)
@@ -2115,6 +2178,7 @@ public sealed class Compositor
         q.Background = Straight(ref t, TR, time) with { W = 1 };
         q.Opacity = opacity;
         q.Clip = ToVector(f.ChildClip);
+        q.ClipRadii = f.ChildClipRadii;
         q.Kind = QuadPrimitive.KindRect;
     }
 

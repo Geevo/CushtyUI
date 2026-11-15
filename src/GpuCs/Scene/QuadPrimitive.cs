@@ -5,7 +5,7 @@ namespace GpuCs.Scene;
 
 /// <summary>
 /// A rounded, optionally bordered rectangle. This exact layout is uploaded to the GPU as an
-/// instance, so it is kept blittable and 16-byte aligned (112 bytes).
+/// instance, so it is kept blittable and 16-byte aligned (128 bytes).
 /// Coordinates are logical pixels; the renderer applies the DPI scale.
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 16)]
@@ -34,8 +34,18 @@ public struct QuadPrimitive
     public float Glass;
     /// <summary>Liquid quads: the group's first shape in <see cref="Scene.LiquidShapes"/>, and how many (up to 8).</summary>
     public float LiquidStart, LiquidCount;
+    /// <summary>
+    /// Rounds <see cref="Clip"/>'s corners (top-left, top-right, bottom-right, bottom-left; logical px): what is
+    /// drawn is cut to the rounded rect, as a rounded box with overflow hidden cuts its children. Zero: square.
+    /// </summary>
+    public Vector4 ClipRadii;
 
-    public const int SizeInBytes = 112;
+    public const int SizeInBytes = 128;
+    /// <summary>
+    /// A rounded rect with a uniform solid border of <see cref="BorderWidth"/>. With <see cref="GlyphScale"/> 1 (solid),
+    /// 2 (dashed) or 3 (dotted), the border has a width per side instead: <see cref="BorderWidth"/> the top,
+    /// <see cref="Glass"/> the right, <see cref="LiquidStart"/> the bottom and <see cref="LiquidCount"/> the left.
+    /// </summary>
     public const float KindRect = 0;
     public const float KindGlyph = 1;
     public const float KindColorGlyph = 2;

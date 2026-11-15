@@ -1,0 +1,90 @@
+<Project>
+  <!--
+    What an executable built on gpu-cs needs from the build, whichever repository it lives in. gpu-cs's own
+    Directory.Build.targets imports it; an app elsewhere imports it too (MSBuild doesn't carry a referenced
+    project's targets over):
+      <Import Project="path/to/gpu-cs/build/GpuCs.App.targets" />
+    Without it an app still builds and runs, but on WebGPUSharp's Dawn and the system's SDL, HarfBuzz and
+    FreeType, and -p:GpuCsStaticNative=true links nothing in.
+  -->
+  <!-- NativeAOT executables: use the patched ILCompiler and NativeAOT runtime pack instead of the SDK-bundled 10.0.13.
+       VersionOverride, so a repository with central package management needn't list it. -->
+  <PropertyGroup>
+    <GpuCsILCompilerVersion Condition="'$(GpuCsILCompilerVersion)' == ''">10.0.15</GpuCsILCompilerVersion>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(ManagePackageVersionsCentrally)' == 'true'">
+    <PackageReference Include="Microsoft.DotNet.ILCompiler" VersionOverride="$(GpuCsILCompilerVersion)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(ManagePackageVersionsCentrally)' != 'true'">
+    <PackageReference Include="Microsoft.DotNet.ILCompiler" Version="$(GpuCsILCompilerVersion)" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != ''">
+    <RuntimeFrameworkVersion>$(GpuCsILCompilerVersion)</RuntimeFrameworkVersion>
+  </PropertyGroup>
+
+  <!-- gpu-cs's own native build (native/build-linux.sh), in native/out/<rid>.
+       Executables get it as libgpucs-native plus webgpu_dawn next to them (JIT dev loop and tests), in place
+       of WebGPUSharp's Dawn and the system libraries. NativeAOT with -p:GpuCsStaticNative=true links it into
+       the executable instead (opt in until every library is covered). Without native/out the system
+       libraries and WebGPUSharp's Dawn are used, as before. -->
+  <PropertyGroup>
+    <GpuCsNativeRid>$(RuntimeIdentifier)</GpuCsNativeRid>
+    <GpuCsNativeRid Condition="'$(GpuCsNativeRid)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux-x64</GpuCsNativeRid>
+    <GpuCsNativeDir>$(MSBuildThisFileDirectory)../native/out/$(GpuCsNativeRid)/</GpuCsNativeDir>
+    <GpuCsNativeShared Condition="'$(OutputType)' == 'Exe' and Exists('$(GpuCsNativeDir)libgpucs-native.so') and Exists('$(GpuCsNativeDir)libwebgpu_dawn.so')">true</GpuCsNativeShared>
+    <GpuCsNativeShared Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">false</GpuCsNativeShared>
+  </PropertyGroup>
+
+  <!-- WebGPUSharp's Dawn would be listed in deps.json and found first; leave it out so ours is the one loaded. -->
+  <Target Name="GpuCsDropPackageDawn" AfterTargets="ResolvePackageAssets" Condition="'$(GpuCsNativeShared)' == 'true'">
+    <ItemGroup>
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="'%(Filename)' == 'webgpu_dawn'" />
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(Filename)' == 'webgpu_dawn'" />
+    </ItemGroup>
+  </Target>
+  <Target Name="GpuCsCopySharedNative" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(GpuCsNativeShared)' == 'true'">
+    <Copy SourceFiles="$(GpuCsNativeDir)libgpucs-native.so" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(GpuCsNativeDir)libwebgpu_dawn.so" DestinationFiles="$(OutDir)webgpu_dawn.so" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="GpuCsPublishSharedNative" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(GpuCsNativeShared)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'webgpu_dawn'" />
+      <ResolvedFileToPublish Include="$(GpuCsNativeDir)libgpucs-native.so" RelativePath="libgpucs-native.so" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="$(GpuCsNativeDir)libwebgpu_dawn.so" RelativePath="webgpu_dawn.so" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">
+    <RuntimeHostConfigurationOption Include="GpuCs.NativeLinked" Value="true" Trim="true" />
+    <DirectPInvoke Include="webgpu_dawn" />
+    <DirectPInvoke Include="SDL3" />
+    <DirectPInvoke Include="SDL3_image" />
+    <DirectPInvoke Include="harfbuzz" />
+    <DirectPInvoke Include="freetype" />
+    <DirectPInvoke Include="sheenbidi" />
+    <DirectPInvoke Include="unibreak" />
+    <NativeLibrary Include="$(GpuCsNativeDir)webgpu_dawn.o" />
+    <NativeLibrary Include="$(GpuCsNativeDir)libSDL3_image.a" />
+    <NativeLibrary Include="$(GpuCsNativeDir)libwebpdemux.a" />
+    <NativeLibrary Include="$(GpuCsNativeDir)libwebp.a" />
+    <NativeLibrary Include="$(GpuCsNativeDir)libsharpyuv.a" />
+    <NativeLibrary Include="$(GpuCsNativeDir)libSDL3.a" />
+    <NativeLibrary Include="$(GpuCsNativeDir)libharfbuzz-raster.a" />
+    <NativeLibrary Include="$(GpuCsNativeDir)libharfbuzz.a" />
+    <NativeLibrary Include="$(GpuCsNativeDir)libfreetype.a" />
+    <NativeLibrary Include="$(GpuCsNativeDir)libSheenBidi.a" />
+    <NativeLibrary Include="$(GpuCsNativeDir)libunibreak.a" />
+    <NativeLibrary Include="$(GpuCsNativeDir)libpng16.a" />
+    <NativeLibrary Include="$(GpuCsNativeDir)libz.a" />
+  </ItemGroup>
+  <!-- -p:GpuCsLinkMap=true: a linker map in obj/, for the size table per component (native/sizes.py). -->
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsLinkMap)' == 'true'">
+    <LinkerArg Include="-Wl,-Map=$(MSBuildProjectDirectory)/$(IntermediateOutputPath)native.map" />
+  </ItemGroup>
+  <Target Name="GpuCsDropLinkedNative" AfterTargets="ComputeResolvedFilesToPublishList"
+          Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'webgpu_dawn'" />
+    </ItemGroup>
+  </Target>
+</Project>

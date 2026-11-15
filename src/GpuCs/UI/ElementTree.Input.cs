@@ -1,5 +1,6 @@
 using System.Numerics;
 using GpuCs.Platform;
+using GpuCs.Compositing;
 
 namespace GpuCs.UI;
 
@@ -241,6 +242,44 @@ public sealed partial class ElementTree<TMsg>
         }
         bounds = default;
         return false;
+    }
+
+    private int NodeOfKey(long key)
+    {
+        for (int n = 0; n < _highWater; n++)
+            if (_nodes[n].Alive && _nodes[n].Key == key) return n;
+        return -1;
+    }
+
+    /// <summary>Focuses the first element with this key, as a click or Tab would (scrolling it into view). False
+    /// when there is none, or it doesn't take the focus.</summary>
+    public bool FocusKeyed(string key, double now)
+    {
+        int n = NodeOfKey(ElementKeys.Of(key));
+        if (n < 0 || !IsFocusable(n)) return false;
+        _now = now;
+        SetFocus(n);
+        return true;
+    }
+
+    /// <summary>Scrolls the nearest scroller around the first element with this key so the element shows.</summary>
+    public bool RevealKeyed(string key, double now)
+    {
+        int n = NodeOfKey(ElementKeys.Of(key));
+        if (n < 0) return false;
+        _now = now;
+        RevealInScroller(n);
+        return true;
+    }
+
+    /// <summary>Scrolls a <c>Virtualize</c> list (the first element with <paramref name="listKey"/>) so row
+    /// <paramref name="row"/> shows, whether or not that row is realised yet.</summary>
+    public bool RevealRow(string listKey, int row, double now)
+    {
+        int n = NodeOfKey(ElementKeys.Of(listKey));
+        if (n < 0 || !_nodes[n].Virtual || row < 0 || row >= _nodes[n].VCount) return false;
+        Send(CompositorCommand.Reveal(n + 1, RowRect(n, row), now));
+        return true;
     }
 
     // Keys ---------------------------------------------------------------------------------------------

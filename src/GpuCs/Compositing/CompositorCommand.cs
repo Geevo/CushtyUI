@@ -151,6 +151,13 @@ public enum VisualProperty : byte
     /// shape (<see cref="GpuCs.Scene.QuadPrimitive.KindLiquid"/>), as glass when the group is glass.
     /// </summary>
     Liquid,
+    /// <summary>
+    /// Border sides: each side's share of the border width (top, right, bottom, left; all 0 = every side whole), and
+    /// the line in <see cref="Vector4"/> order after them is sent as <see cref="BorderLine"/>. Set at once.
+    /// </summary>
+    BorderSides,
+    /// <summary>The border's line in x (<see cref="GpuCs.UI.BorderLine"/>). Set at once.</summary>
+    BorderLine,
 }
 
 /// <summary>

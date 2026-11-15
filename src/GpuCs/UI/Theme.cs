@@ -12,7 +12,7 @@ public enum SystemTheme : byte { Unknown, Light, Dark }
 /// element (<c>Fill</c>, <c>TextColor</c>, ...) override it. Build one with an object initialiser, or start from
 /// <see cref="Dark"/> or <see cref="Light"/> with <see cref="WithAccent"/>.
 /// </summary>
-public sealed class Theme
+public sealed record Theme
 {
     /// <summary>Dark backgrounds, light text.</summary>
     public bool IsDark { get; init; }

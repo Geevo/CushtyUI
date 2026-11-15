@@ -29,6 +29,7 @@ public sealed unsafe partial class SdlImage : IImageDecoder
     public bool TryDecode(ReadOnlySpan<byte> data, out int width, out int height, out byte[] rgba, out string? error)
     {
         (width, height, rgba, error) = (0, 0, [], null);
+        if (SvgViewBox.Add(data) is { } boxed) data = boxed;
         SdlSurface* decoded;
         fixed (byte* p = data)
         {

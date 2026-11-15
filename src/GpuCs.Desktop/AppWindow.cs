@@ -8,6 +8,9 @@ public sealed record WindowOptions
     public int Width { get; init; } = 480;
     public int Height { get; init; } = 360;
     public bool Resizable { get; init; } = true;
+    /// <summary>The smallest size the user can resize it to, in logical pixels; 0 for no limit.</summary>
+    public int MinWidth { get; init; }
+    public int MinHeight { get; init; }
     /// <summary>
     /// A dialog: the window that opened it takes no input (pointer, keys, drops, assistive actions) until it
     /// closes, and a click there raises the dialog instead. The platform is asked to keep it on top.
@@ -81,6 +84,7 @@ public sealed class AppWindow
         else _system.Close(this);
     }
 
-    internal void Raise() => _system?.Raise(this);
+    /// <summary>Brings the window to the front and asks for keyboard focus (the desktop may only flash it).</summary>
+    public void Raise() { if (IsOpen) _system?.Raise(this); }
     internal void WakeAll() => _system?.Wake();
 }

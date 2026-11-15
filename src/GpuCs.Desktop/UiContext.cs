@@ -126,6 +126,16 @@ public sealed class UiContext : ICompositorSink
         return id;
     }
 
+    // Links ----------------------------------------------------------------------------------------
+
+    internal Func<string, bool>? UrlOpener { get; set; }
+
+    /// <summary>
+    /// Opens <paramref name="url"/> (http, https, mailto or file) in the desktop's browser or the app it belongs to.
+    /// False when the host can't, or the desktop refused it. Headless, it is only recorded (<c>HeadlessHost.OpenedUrls</c>).
+    /// </summary>
+    public bool OpenUrl(string url) => UrlOpener is { } open && open(url);
+
     /// <summary>Marks subsequent commands as caused by an input event (for latency measurement).</summary>
     internal void BeginInput(long stopwatchTimestamp) => _inputTimestamp = stopwatchTimestamp;
     internal void EndInput() => _inputTimestamp = 0;

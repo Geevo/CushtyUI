@@ -39,6 +39,7 @@ public static class HeadlessScript
           windows                       list the open windows (the active one gets the commands)
           window "title"                send the commands to another window
           close                         press the active window's close button (the app may refuse)
+          urls                          the links the app opened, oldest first
           dialog                        list the file dialogs waiting for an answer
           dialog <path>... | cancel     answer the oldest file dialog with paths, or cancel it
           capture <file.png>            render the window and save it (needs a GPU; not with GPUCS_HEADLESS_GPU=0)
@@ -67,7 +68,7 @@ public static class HeadlessScript
     {
         bool interactive = source == "-";
         TextReader input = interactive ? Console.In : File.OpenText(source);
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
+        using FontLibrary? fonts = FontLibrary.CreateDefault(options.Fonts);
         if (fonts != null) options.AddFonts?.Invoke(fonts);
         bool gpu = Environment.GetEnvironmentVariable("GPUCS_HEADLESS_GPU") != "0";
         float scale = float.TryParse(Environment.GetEnvironmentVariable("GPUCS_HEADLESS_SCALE"), NumberStyles.Float, CultureInfo.InvariantCulture, out float s) ? s : 1;
@@ -141,6 +142,9 @@ public static class HeadlessScript
                 break;
             }
             case "help": output.Write(Help); break;
+            case "urls":
+                foreach (string url in root.OpenedUrls) output.WriteLine(url);
+                break;
             case "dump": output.Write(host.Dump()); break;
             case "find": output.Write(host.Find(t[Arg(t, 1)], RoleAt(t, 2)).ToString()); break;
             case "names":

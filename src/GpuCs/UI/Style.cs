@@ -60,6 +60,9 @@ public record struct LayoutStyle
     public float Grow;
     public Axis Direction;
     public Align AlignItems;
+    /// <summary>This child's own cross-axis placement, over its parent's <see cref="AlignItems"/> (null: the parent's).
+    /// Not stretched, an auto-sized child is as wide as its content but no wider than the parent, as CSS fits it.</summary>
+    public Align? AlignSelf;
     public Justify Justify;
     /// <summary>Taken out of flow and placed at <see cref="Offset"/> inside the parent's padding box.</summary>
     public bool Absolute;
@@ -178,12 +181,28 @@ public readonly record struct Transform2D(float TranslateX, float TranslateY, fl
     public bool IsIdentity => TranslateX == 0 && TranslateY == 0 && ScaleX == 1 && ScaleY == 1 && Rotate == 0;
 }
 
+/// <summary>How a border's line is drawn, as CSS's border-style.</summary>
+public enum BorderLine : byte
+{
+    Solid,
+    /// <summary>Dashes three times as long as the border is wide, with gaps as long, fitted to end at each corner.</summary>
+    Dashed,
+    /// <summary>Round dots as wide as the border, a dot's width apart, fitted to end at each corner.</summary>
+    Dotted,
+}
+
 /// <summary>Paint-only properties. A change here never causes layout.</summary>
 public record struct PaintStyle
 {
     public ColorF Fill;
     public ColorF BorderColor;
     public float BorderWidth;
+    /// <summary>
+    /// Each side's share of <see cref="BorderWidth"/>: top, right, bottom, left, from 0 to 1. All zero (the default)
+    /// draws every side at the full width. Set by <c>Border(Edges, ColorF)</c>.
+    /// </summary>
+    public System.Numerics.Vector4 BorderSides;
+    public BorderLine BorderLine;
     public float Radius;
     public float Opacity;
     public ColorF HoverFill;

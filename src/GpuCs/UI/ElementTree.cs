@@ -63,6 +63,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public ColorF SentFill;
         public ColorF SentBorderColor;
         public float SentBorderWidth;
+        public Vector4 SentBorderSides;
+        public BorderLine SentBorderLine;
         public float SentRadius;
         public float SentOpacity;
         public BoxShadow SentShadow;
@@ -89,6 +91,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool Virtual;            // a Virtualize() list: children are rows VFirst.. at a fixed stride
         public int VCount;
         public float VRowHeight;
+        public int[]? VHeaders;         // VirtualHeaders(): the tree's own copy, ascending
+        public int VHeaderCount;
+        public float VHeaderHeight;
         public int VFirst, VEnd;        // the window the last description realised
         public float ScrollY;           // presented scroll offset, from the snapshot
         public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
@@ -120,6 +125,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public SelectPart SelectPart;
         public int OptionIndex;
         public bool TabIndicator;       // a tab list's underline: placed under the selected tab by layout
+        public bool GrowCapped;         // arrange scratch: its share would pass its max (or fall short of its min), so it takes CappedAt and the rest share what is left
+        public float CappedAt;
         public MenuPart MenuPart;
         public bool Expanded;           // a menu title or submenu item whose menu is open
         public bool IsDefault;          // the button Enter presses in its dialog
@@ -136,7 +143,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public ImageState SentImageState;
         public int SentPathId;
         public Vector2 PathSize;        // an Icon's view box size: its natural size in logical px
+        public float AspectAt;          // the width an image or icon with an auto height was last given: its height follows it
         public bool HasContextMenu;
+        public bool HasChange;
         public KeyChord Shortcut;
         public bool HasPoint;           // a popup at Point (window px) instead of beside its anchor
         public Vector2 Point;
@@ -145,6 +154,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool HasInput;           // _inputs[n] holds handlers or screen-reader values
         public long Payload;
         public bool HasDrop;
+        public bool HasResize;
+        public Vector2 ReportedSize; // the size last sent with OnResize
         public bool HasFileDrop;
         public bool IsParagraph;        // its children are spans: their text is laid out as its own
         public bool IsSpan;             // a run of its parent paragraph: gets that paragraph's glyphs for its characters
@@ -207,7 +218,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TextEditor?[] _editors = new TextEditor?[256];
     private TMsg[] _dismiss = new TMsg[256];
     private TMsg[] _contextMenus = new TMsg[256];
+    private TMsg[] _changes = new TMsg[256];
     private TMsg[] _drops = new TMsg[256];
+    private TMsg[] _resizes = new TMsg[256];
     private TMsg[] _fileDrops = new TMsg[256];
     private string?[] _tooltips = new string?[256];
     private SelectState?[] _selects = new SelectState?[256];
@@ -491,11 +504,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Inert = inert;
             node.HasContextMenu = desc.HasContextMenu;
             _contextMenus[n] = desc.ContextMenu;
+            node.HasChange = desc.HasChange;
+            _changes[n] = desc.Change;
             node.Shortcut = desc.Shortcut;
             node.Draggable = desc.Draggable;
             node.Payload = desc.Payload;
             node.HasDrop = desc.HasDrop;
             _drops[n] = desc.Drop;
+            node.HasResize = desc.HasResize;
+            _resizes[n] = desc.Resize;
             node.HasFileDrop = desc.HasFileDrop;
             _fileDrops[n] = desc.FileDrop;
             SyncImage(n, ref desc);
@@ -547,6 +564,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 if (!node.Virtual) _virtualByPath[node.Path] = n;
                 if (!node.Virtual || node.VCount != desc.VirtualCount || node.VRowHeight != desc.RowHeight || node.VFirst != desc.VirtualFirst)
                     MarkDirty(n);
+                if (TakeHeaders(ref node, in desc)) MarkDirty(n);
                 node.Virtual = true;
                 node.VCount = desc.VirtualCount;
                 node.VRowHeight = desc.RowHeight;
@@ -557,6 +575,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             {
                 _virtualByPath.Remove(node.Path);
                 node.Virtual = false;
+                node.VHeaderCount = 0;
                 MarkDirty(n);
             }
             bool textToggled = node.HasText != desc.HasText || node.ShowsPlaceholder != desc.ShowsPlaceholder;
@@ -687,7 +706,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Array.Resize(ref _richLinks, n * 2);
                 Array.Resize(ref _dismiss, n * 2);
                 Array.Resize(ref _contextMenus, n * 2);
+                Array.Resize(ref _changes, n * 2);
                 Array.Resize(ref _drops, n * 2);
+                Array.Resize(ref _resizes, n * 2);
                 Array.Resize(ref _fileDrops, n * 2);
                 Array.Resize(ref _tooltips, n * 2);
                 Array.Resize(ref _inputs, n * 2);
@@ -1213,8 +1234,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         float w = l.Width.Kind == SizeKind.Fixed ? l.Width.Value : contentW + l.Padding.Horizontal;
         float h = l.Height.Kind == SizeKind.Fixed ? l.Height.Value : contentH + l.Padding.Vertical;
-        if (_images[n] is { State: ImageState.Ready } image) (w, h) = ImageSize(in l, image.Size, w, h);
-        else if (node.PathSize.X > 0) (w, h) = ImageSize(in l, node.PathSize, w, h);
+        if (_images[n] is { State: ImageState.Ready } image) (w, h) = ImageSize(in l, image.Size, w, h, node.AspectAt);
+        else if (node.PathSize.X > 0) (w, h) = ImageSize(in l, node.PathSize, w, h, node.AspectAt);
         node.Measured = new Vector2(Clamp(w, l.MinWidth, l.MaxWidth), Clamp(h, l.MinHeight, l.MaxHeight));
         node.MeasureDirty = false;
         return node.Measured;
@@ -1222,14 +1243,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     /// <summary>
     /// An image element's size: the natural size, scaled down (aspect kept) to its max width and height; with
-    /// one side fixed, the other from the aspect ratio. Both fixed: as given. Never smaller than its content.
+    /// one side fixed, the other from the aspect ratio. Both fixed: as given. Never smaller than its content. With an
+    /// auto height, once laid out at a width (<paramref name="at"/>: stretched, grown or shrunk), as tall as the
+    /// aspect ratio makes that width, as a browser sizes an image with <c>width: 100%</c>.
     /// </summary>
-    private static (float W, float H) ImageSize(in LayoutStyle l, Vector2 natural, float w, float h)
+    private static (float W, float H) ImageSize(in LayoutStyle l, Vector2 natural, float w, float h, float at)
     {
         if (natural.X <= 0 || natural.Y <= 0) return (w, h);
         bool fixedW = l.Width.Kind == SizeKind.Fixed, fixedH = l.Height.Kind == SizeKind.Fixed;
         if (fixedW && fixedH) return (w, h);
         if (fixedW) return (w, MathF.Max(h, w * natural.Y / natural.X));
+        if (!fixedH && l.Height.Kind == SizeKind.Auto && at > 0)
+        {
+            float k0 = 1;
+            if (l.MaxWidth > 0) k0 = MathF.Min(k0, l.MaxWidth / natural.X);
+            if (l.MaxHeight > 0) k0 = MathF.Min(k0, l.MaxHeight / natural.Y);
+            return (MathF.Max(w, natural.X * k0), MathF.Max(0, at - l.Padding.Horizontal) * natural.Y / natural.X + l.Padding.Vertical);
+        }
         if (fixedH) return (MathF.Max(w, h * natural.X / natural.Y), h);
         float k = 1;
         if (l.MaxWidth > 0) k = MathF.Min(k, l.MaxWidth / natural.X);
@@ -1246,6 +1276,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.HasRect = true;
         node.ArrangeDirty = false;
         SyncBounds(n);
+        if (node.HasResize && (rect.Width != node.ReportedSize.X || rect.Height != node.ReportedSize.Y))
+        {
+            node.ReportedSize = new Vector2(rect.Width, rect.Height);
+            QueueMessage(_resizes[n]);
+        }
+        if (node.Layout.Height.Kind == SizeKind.Auto && node.Layout.Width.Kind != SizeKind.Fixed && rect.Width != node.AspectAt
+            && (_images[n] is { State: ImageState.Ready } || node.PathSize.X > 0))
+        {
+            // An image's height follows the width it was given: measure again at it.
+            node.AspectAt = rect.Width;
+            float natural = _images[n] is { State: ImageState.Ready } ready ? ready.Size.Y / ready.Size.X : node.PathSize.Y / node.PathSize.X;
+            if (MathF.Abs((rect.Width - node.Layout.Padding.Horizontal) * natural + node.Layout.Padding.Vertical - rect.Height) > 0.25f)
+            {
+                MarkDirty(n);
+                _layoutAgain = true;
+            }
+        }
         if (node.HasText && !RewrapText(n))
         {
             if (_editors[n] != null) SyncEditor(n);
@@ -1287,11 +1334,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             ref Node child = ref _nodes[c];
             if (child.Layout.Absolute || child.IsSpan) continue;
-            float b = row ? child.Measured.X : child.Measured.Y;
+            float b = Basis(c, row);
             baseTotal += b;
             float g = GrowWeight(ref child.Layout, row);
             growTotal += g;
-            if (g > 0 || WrapsAlong(c, row)) shrinkTotal += b; // growable children and wrapping text shrink, in proportion to their size
+            if (g > 0 || ShrinksAlong(c, row)) shrinkTotal += b; // growable children, wrapping and ellipsised text shrink, in proportion to their size
             flow++;
         }
         if (flow > 1) baseTotal += l.Gap * (flow - 1);
@@ -1299,6 +1346,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // Overflow along a scrolling axis scrolls; otherwise growable children give the space back.
         bool scrollsMain = (l.Scroll & (row ? ScrollMode.Horizontal : ScrollMode.Vertical)) != 0;
         float shrink = !scrollsMain && free < 0 && shrinkTotal > 0 ? MathF.Min(1, -free / shrinkTotal) : 0;
+
+        // A growing child that reaches its max size keeps it, and the others share what it couldn't take, as in CSS.
+        bool capping = growTotal > 0 && free > 0;
+        if (capping) free = CapGrowth(n, row, free, ref growTotal);
 
         float lead = 0, between = l.Gap;
         if (growTotal <= 0 && free > 0)
@@ -1331,19 +1382,25 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 continue;
             }
 
-            float size = row ? child.Measured.X : child.Measured.Y;
-            float grow = GrowWeight(ref cl, row);
-            if (grow > 0 && free > 0) size += free * grow / growTotal;
-            else if ((grow > 0 || WrapsAlong(c, row)) && shrink > 0) size -= size * shrink;
+            float size = Basis(c, row);
+            bool capped = capping && child.GrowCapped;
+            float grow = capped ? 0 : GrowWeight(ref cl, row);
+            if (capped) size = child.CappedAt;
+            else if (grow > 0 && free > 0) size += free * grow / growTotal;
+            else if ((grow > 0 || ShrinksAlong(c, row)) && shrink > 0) size -= size * shrink;
             size = row ? Clamp(size, cl.MinWidth, cl.MaxWidth) : Clamp(size, cl.MinHeight, cl.MaxHeight);
 
             Length crossLength = row ? cl.Height : cl.Width;
-            bool stretch = crossLength.Kind == SizeKind.Fill || (crossLength.Kind == SizeKind.Auto && l.AlignItems == Align.Stretch);
+            Align align = cl.AlignSelf ?? l.AlignItems;
+            bool stretch = crossLength.Kind == SizeKind.Fill || (crossLength.Kind == SizeKind.Auto && align == Align.Stretch);
             float crossSize = stretch ? innerCross : (row ? child.Measured.Y : child.Measured.X);
-            // Wrapping text not stretched across a column fits the column instead of overflowing it.
-            if (!stretch && WrapsAlong(c, !row) && (l.Scroll & ScrollMode.Horizontal) == 0) crossSize = MathF.Min(crossSize, innerCross);
+            // Wrapping text not stretched across a column fits the column instead of overflowing it, as does a
+            // child placing itself (AlignSelf) with its size from its content.
+            if (!stretch && (WrapsAlong(c, !row) || cl.AlignSelf.HasValue && crossLength.Kind == SizeKind.Auto)
+                && (l.Scroll & (row ? ScrollMode.Vertical : ScrollMode.Horizontal)) == 0)
+                crossSize = MathF.Min(crossSize, innerCross);
             crossSize = row ? Clamp(crossSize, cl.MinHeight, cl.MaxHeight) : Clamp(crossSize, cl.MinWidth, cl.MaxWidth);
-            float crossOffset = l.AlignItems switch
+            float crossOffset = align switch
             {
                 Align.Center => (innerCross - crossSize) * 0.5f,
                 Align.End => innerCross - crossSize,
@@ -1359,6 +1416,47 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int tab = _nodes[n].Roving is Roving.Tabs or Roving.Segments ? PlaceTabIndicator(n, inner) : -1;
         if (_nodes[n].Layout.Scroll != ScrollMode.None) SyncScrollExtent(n);
         if (tab >= 0) RevealInScroller(tab);
+    }
+
+    // Where a child's size along the main axis starts before growing: its measured size, or a fixed size it grows
+    // from (CSS's flex-basis), which its min doesn't raise until the space is shared (Width(0).Grow() shares by weight).
+    private float Basis(int c, bool row)
+    {
+        ref Node child = ref _nodes[c];
+        Length main = row ? child.Layout.Width : child.Layout.Height;
+        if (main.Kind == SizeKind.Fixed && child.Layout.Grow > 0) return main.Value;
+        return row ? child.Measured.X : child.Measured.Y;
+    }
+
+    // Marks the growing children whose share would take them past their max size, which then take only that, and
+    // returns the space left for the rest, with growTotal less the capped ones' weight. Each capped child gives more to
+    // the rest, so it repeats until no share passes a max (at most once per child).
+    private float CapGrowth(int n, bool row, float free, ref float growTotal)
+    {
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling) _nodes[c].GrowCapped = false;
+        bool capped = true;
+        while (capped && growTotal > 0)
+        {
+            capped = false;
+            for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+            {
+                ref Node child = ref _nodes[c];
+                if (child.GrowCapped || child.Layout.Absolute || child.IsSpan || child.Overlay || child.TabIndicator) continue;
+                float g = GrowWeight(ref child.Layout, row);
+                float max = row ? child.Layout.MaxWidth : child.Layout.MaxHeight;
+                float min = row ? child.Layout.MinWidth : child.Layout.MinHeight;
+                if (g <= 0) continue;
+                float basis = Basis(c, row), share = basis + free * g / growTotal;
+                if (max > 0 && share > max + 0.01f) child.CappedAt = max;
+                else if (min > 0 && share < min - 0.01f) child.CappedAt = min;
+                else continue;
+                child.GrowCapped = true;
+                free -= child.CappedAt - basis;
+                growTotal -= g;
+                capped = true;
+            }
+        }
+        return MathF.Max(0, free);
     }
 
     // A tab list's underline goes under its selected tab (zero width with none), a segmented control's pill behind its
@@ -1709,10 +1807,83 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             bool stretch = cl.Width.Kind == SizeKind.Fill || (cl.Width.Kind == SizeKind.Auto && node.Layout.AlignItems == Align.Stretch);
             float w = Clamp(stretch ? inner.Width : child.Measured.X, cl.MinWidth, cl.MaxWidth);
-            Arrange(c, new RectF(inner.X, inner.Y + index * stride, w, node.VRowHeight));
+            Arrange(c, new RectF(inner.X, inner.Y + RowTop(ref node, index), w, RowSlot(ref node, index)));
             index++;
         }
         SyncScrollExtent(n);
+    }
+
+    // Rows with headers (VirtualHeaders) ----------------------------------------------------------
+
+    // Copies the description's header rows when they differ from the node's; true when they did.
+    private static bool TakeHeaders(ref Node node, in ElementDesc<TMsg> desc)
+    {
+        int count = desc.HeaderRows is null ? 0 : desc.HeaderCount;
+        float height = count > 0 ? desc.HeaderHeight : 0;
+        if (count == node.VHeaderCount && height == node.VHeaderHeight
+            && (count == 0 || desc.HeaderRows.AsSpan(0, count).SequenceEqual(node.VHeaders.AsSpan(0, count))))
+            return false;
+        if (count > 0)
+        {
+            if (node.VHeaders is null || node.VHeaders.Length < count) node.VHeaders = new int[Math.Max(count, 2 * (node.VHeaders?.Length ?? 0))];
+            desc.HeaderRows.AsSpan(0, count).CopyTo(node.VHeaders);
+        }
+        node.VHeaderCount = count;
+        node.VHeaderHeight = height;
+        return true;
+    }
+
+    // How many header rows come before row (not counting the row's own).
+    private static int HeadersBefore(ref Node node, int row)
+    {
+        int lo = 0, hi = node.VHeaderCount;
+        int[] rows = node.VHeaders!;
+        while (lo < hi)
+        {
+            int mid = (lo + hi) >>> 1;
+            if (rows[mid] < row) lo = mid + 1; else hi = mid;
+        }
+        return lo;
+    }
+
+    private static bool HasHeader(ref Node node, int row)
+    {
+        if (node.VHeaderCount == 0) return false;
+        int i = HeadersBefore(ref node, row);
+        return i < node.VHeaderCount && node.VHeaders![i] == row;
+    }
+
+    /// <summary>Row's top, from the list's padding edge.</summary>
+    private static float RowTop(ref Node node, int row)
+    {
+        float top = row * (node.VRowHeight + node.Layout.Gap);
+        return node.VHeaderCount == 0 ? top : top + node.VHeaderHeight * HeadersBefore(ref node, row);
+    }
+
+    /// <summary>Row's height: one row, and its header's room when it has one.</summary>
+    private static float RowSlot(ref Node node, int row) => HasHeader(ref node, row) ? node.VRowHeight + node.VHeaderHeight : node.VRowHeight;
+
+    // The first count rows' height with their gaps (each row's gap after it).
+    private static float RowsHeight(ref Node node, int count, float stride) =>
+        count * stride + (node.VHeaderCount == 0 ? 0 : node.VHeaderHeight * HeadersBefore(ref node, count));
+
+    // The last row whose top is at or above y.
+    private static int RowAt(ref Node node, float y, float stride)
+    {
+        int lo = 0, hi = Math.Max(0, node.VCount - 1);
+        while (lo < hi)
+        {
+            int mid = (lo + hi + 1) >>> 1;
+            if (mid * stride + node.VHeaderHeight * HeadersBefore(ref node, mid) <= y) lo = mid; else hi = mid - 1;
+        }
+        return lo;
+    }
+
+    /// <summary>A virtual row's place in its list, from the list's padding edge: for scrolling it into view.</summary>
+    internal RectF RowRect(int list, int row)
+    {
+        ref Node node = ref _nodes[list];
+        return new RectF(0, node.Layout.Padding.Top + RowTop(ref node, row), node.Rect.Width, RowSlot(ref node, row));
     }
 
     /// <summary>
@@ -1727,8 +1898,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int page = Math.Max(1, (int)MathF.Ceiling(viewport / stride));
         // Clamped to the current extent: after the row count drops (a filter), the last presented offset
         // can lie past the end, which would otherwise ask for an empty window below the last row.
-        float offset = Math.Clamp(node.ScrollY - node.Layout.Padding.Top, 0, MathF.Max(0, count * stride - viewport));
-        int at = (int)(offset / (page * stride));
+        float offset = Math.Clamp(node.ScrollY - node.Layout.Padding.Top, 0, MathF.Max(0, RowsHeight(ref node, count, stride) - viewport));
+        int at = (node.VHeaderCount > 0 ? RowAt(ref node, offset, stride) : (int)(offset / stride)) / page;
         int end = Math.Min(count, (at + 3) * page);
         int first = Math.Min(end, Math.Max(0, (at - 1) * page));
         return new VirtualWindow(first, end);
@@ -1782,6 +1953,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     // True for an auto-width wrapping text node when its width runs along the given axis (row = horizontal).
+    // Can be narrower than it measured: text that wraps, or text that ends in an ellipsis when cut (as CSS shrinks a
+    // flex item whose min-content is nothing).
+    private bool ShrinksAlong(int c, bool row) =>
+        WrapsAlong(c, row) || row && _nodes[c].Layout.Width.Kind == SizeKind.Auto && _nodes[c].HasText && _texts[c] is { Style.Ellipsis: true };
+
     private bool WrapsAlong(int c, bool row) =>
         row && _nodes[c].Layout.Width.Kind == SizeKind.Auto
         && (_nodes[c].HasText && _texts[c] is { Style.Wrap: true } || _nodes[c].Layout is { Wrap: true, Direction: Axis.Row, Grid: false });
@@ -1872,9 +2048,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 size = row ? Clamp(size, cl.MinWidth, cl.MaxWidth) : Clamp(size, cl.MinHeight, cl.MaxHeight);
                 if (size > limit && (grow > 0 || WrapsAlong(c, row))) size = MathF.Max(0, limit);
                 Length crossLength = row ? cl.Height : cl.Width;
-                bool stretch = crossLength.Kind == SizeKind.Fill || (crossLength.Kind == SizeKind.Auto && l.AlignItems == Align.Stretch);
+                Align align = cl.AlignSelf ?? l.AlignItems;
+                bool stretch = crossLength.Kind == SizeKind.Fill || (crossLength.Kind == SizeKind.Auto && align == Align.Stretch);
                 float crossSize = stretch ? depth : CrossOf(c, row);
-                float crossOffset = l.AlignItems switch
+                float crossOffset = align switch
                 {
                     Align.Center => (depth - crossSize) * 0.5f,
                     Align.End => depth - crossSize,
@@ -1918,7 +2095,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             bottom = MathF.Max(bottom, _nodes[c].Rect.Bottom);
         }
         if (node.Virtual && node.VCount > 0) // every row counts, realised or not
-            bottom = node.Rect.Y + node.Layout.Padding.Top + node.VCount * (node.VRowHeight + node.Layout.Gap) - node.Layout.Gap;
+            bottom = node.Rect.Y + node.Layout.Padding.Top + RowsHeight(ref node, node.VCount, node.VRowHeight + node.Layout.Gap) - node.Layout.Gap;
         var extent = new Vector2(
             PixelSnap.Round((right - node.Rect.X + node.Layout.Padding.Right) * PixelScale) / PixelScale,
             PixelSnap.Round((bottom - node.Rect.Y + node.Layout.Padding.Bottom) * PixelScale) / PixelScale);
@@ -2020,10 +2197,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         ColorF borderColor = p.BorderColor;
         float borderWidth = p.BorderWidth;
+        Vector4 sides = p.BorderSides;
+        BorderLine line = p.BorderLine;
         if (n == RingOwner(_focused) && !_quietFocus && !IsListContainer(n))
         {
             borderColor = _theme.FocusRing;
             borderWidth = MathF.Max(2, borderWidth);
+            sides = default; // the ring goes all the way round, solid
+            line = BorderLine.Solid;
         }
 
         float opacity = node.OwnDisabled ? p.Opacity * _theme.DisabledOpacity : p.Opacity;
@@ -2035,6 +2216,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (first || node.SentFill != fill) SendPaint(n, VisualProperty.Fill, fill.ToVector4(), animate, spec);
         if (first || node.SentBorderColor != borderColor) SendPaint(n, VisualProperty.BorderColor, borderColor.ToVector4(), animate, spec);
         if (first || node.SentBorderWidth != borderWidth) SendPaint(n, VisualProperty.BorderWidth, new Vector4(borderWidth, 0, 0, 0), animate, spec);
+        if (first ? sides != default || line != BorderLine.Solid : node.SentBorderSides != sides || node.SentBorderLine != line)
+        {
+            SendPaint(n, VisualProperty.BorderSides, sides, false, spec);
+            SendPaint(n, VisualProperty.BorderLine, new Vector4((float)line, 0, 0, 0), false, spec);
+        }
         if (first || node.SentRadius != p.Radius) SendPaint(n, VisualProperty.CornerRadius, new Vector4(p.Radius, 0, 0, 0), animate, spec);
         if (first && node.Overlay && PopupTransitions)
         {
@@ -2100,6 +2286,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.SentFill = fill;
         node.SentBorderColor = borderColor;
         node.SentBorderWidth = borderWidth;
+        node.SentBorderSides = sides;
+        node.SentBorderLine = line;
         node.SentRadius = p.Radius;
         node.SentOpacity = opacity;
         node.HasSentPaint = true;
@@ -3615,6 +3803,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // Keyboard focus -----------------------------------------------------------------------------
 
     /// <summary>Visual id of the keyboard-focused element, or -1.</summary>
+    /// <summary>The focused text field's <c>OnChange</c> message, after the user edited it.</summary>
+    public bool TryFocusedChange(out TMsg message)
+    {
+        message = default!;
+        if (_focused < 0 || !_nodes[_focused].Alive || !_nodes[_focused].HasChange) return false;
+        message = _changes[_focused];
+        return true;
+    }
+
     public int FocusedVisualId => _focused < 0 ? -1 : _focused + 1;
 
     private bool IsFocusable(int n) => _nodes[n].Alive && !_nodes[n].Disabled

@@ -18,8 +18,9 @@ struct Quad {
     background: vec4f,   // straight rgba
     border_color: vec4f, // straight rgba
     clip: vec4f,         // logical x, y, w, h
-    params: vec4f,       // border width, opacity, kind (0 rect, 1 glyph, 2 colour glyph, 3 image, 4 shadow, 5 gradient, 6 glass, 7 liquid), glyph scale (0 = 1:1)
-    extra: vec4f,        // transform index (0 = none), glass index (liquid: -1 when not glass), liquid first shape, count
+    params: vec4f,       // border width (rects with sides: top), opacity, kind (0 rect, 1 glyph, 2 colour glyph, 3 image, 4 shadow, 5 gradient, 6 glass, 7 liquid), glyph scale (0 = 1:1); rects: border line (0 uniform solid, 1 sided solid, 2 dashed, 3 dotted)
+    extra: vec4f,        // transform index (0 = none), glass index (liquid: -1 when not glass), liquid first shape, count; rects with a border line: right, bottom, left border widths
+    clip_radii: vec4f,   // the clip's corners rounded (tl, tr, br, bl; logical px), 0 = square
 };
 
 // A transform: screen = local.x * linear.xy + local.y * linear.zw + translation.xy (logical px). With one, a quad's
@@ -395,6 +396,33 @@ fn shade_liquid(q: Quad, pixel: vec2f, at: vec2f, aa: f32, s: f32, ti: u32) -> v
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4f {
+    let color = shade(in);
+    let q = quads[in.instance];
+    if (all(q.clip_radii == vec4f(0.0))) {
+        return color;
+    }
+    // A rounded clip: cut to the rounded rect, anti-aliased like a box's own edge.
+    let s = globals.scale;
+    var aa = 1.0;
+    let ti = u32(q.extra.x);
+    if (ti != 0u) {
+        aa = transforms[ti].translation.z;
+    }
+    let half_size = q.clip.zw * s * 0.5;
+    let p = in.local - (q.clip.xy * s + half_size);
+    var r = select(q.clip_radii.w, q.clip_radii.z, p.x >= 0.0);
+    if (p.y < 0.0) {
+        r = select(q.clip_radii.x, q.clip_radii.y, p.x >= 0.0);
+    }
+    r = min(r * s, min(half_size.x, half_size.y));
+    let coverage = clamp(0.5 - rounded_box_sdf(p, half_size, r) * aa, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        discard;
+    }
+    return color * coverage;
+}
+
+fn shade(in: VsOut) -> vec4f {
     let q = quads[in.instance];
     let s = globals.scale;
     let ti = u32(q.extra.x);
@@ -534,6 +562,12 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     }
 
     var color = vec4f(q.background.rgb * q.background.a, q.background.a);
+    if (q.params.w > 0.5) {
+        let border_t = sided_border(q, p, half_size, r, s, aa);
+        let border = vec4f(q.border_color.rgb * q.border_color.a, q.border_color.a) * border_t;
+        color = border + color * (1.0 - border.a);
+        return color * (coverage * q.params.y);
+    }
     let border_width = q.params.x * s;
     if (border_width > 0.0) {
         let inner = rounded_box_sdf(p, half_size - vec2f(border_width), max(r - border_width, 0.0));
@@ -543,6 +577,46 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     }
 
     return color * (coverage * q.params.y);
+}
+
+// A rect's border with a width per side (params.x top, extra.y right, extra.z bottom, extra.w left; logical px) and
+// a line in params.w (1 solid, 2 dashed, 3 dotted): how much of the pixel at p is border.
+fn sided_border(q: Quad, p: vec2f, half_size: vec2f, r: f32, s: f32, aa: f32) -> f32 {
+    let w = vec4f(q.params.x, q.extra.y, q.extra.z, q.extra.w) * s; // top, right, bottom, left
+    // A side without a border pushes the inner box a pixel past the outer edge, so no hairline shows there.
+    let e = select(w, vec4f(-1.0), w <= vec4f(0.0));
+    let inner_half = max(half_size - vec2f((e.w + e.y) * 0.5, (e.x + e.z) * 0.5), vec2f(0.0));
+    let inner_centre = vec2f((e.w - e.y) * 0.5, (e.x - e.z) * 0.5);
+    let inner_r = max(r - max(max(w.x, w.z), max(w.y, w.w)), 0.0);
+    let inner = rounded_box_sdf(p - inner_centre, inner_half, inner_r);
+    var t = clamp(0.5 + inner * aa, 0.0, 1.0);
+    let line = q.params.w;
+    if (line < 1.5 || t <= 0.0) {
+        return t;
+    }
+    // The side the pixel is on: the one it is deepest into, for its width.
+    let d = vec4f(p.y + half_size.y, half_size.x - p.x, half_size.y - p.y, p.x + half_size.x); // from each edge
+    let k = select(d / max(w, vec4f(1e-4)), vec4f(1e9), w <= vec4f(0.0));
+    var side = 0;
+    var depth = k.x;
+    if (k.y < depth) { side = 1; depth = k.y; }
+    if (k.z < depth) { side = 2; depth = k.z; }
+    if (k.w < depth) { side = 3; }
+    let width = w[side];
+    let along = select(p.y + half_size.y, p.x + half_size.x, side == 0 || side == 2);
+    let span = select(2.0 * half_size.y, 2.0 * half_size.x, side == 0 || side == 2);
+    // Dashes 3 widths long (dots 1 width), gaps as long; n of them with n - 1 gaps, ending at each corner.
+    let dash = select(width, 3.0 * width, line < 2.5);
+    let n = max(1.0, round((span / dash + 1.0) * 0.5));
+    let period = 2.0 * span / (2.0 * n - 1.0);
+    let f = fract(along / period) * period; // into this period: the dash is its first half
+    let half_period = period * 0.5;
+    if (line < 2.5) {
+        return t * clamp(min(f, half_period - f) + 0.5, 0.0, 1.0);
+    }
+    let across = d[side] - width * 0.5;
+    let dist = length(vec2f(f - half_period * 0.5, across));
+    return t * clamp(min(half_period, width) * 0.5 - dist + 0.5, 0.0, 1.0);
 }
 """;
 }

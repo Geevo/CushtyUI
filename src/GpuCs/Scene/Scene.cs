@@ -1,3 +1,4 @@
+using System.Numerics;
 namespace GpuCs.Scene;
 
 /// <summary>
@@ -37,6 +38,9 @@ public sealed class Scene
     /// <summary>Stamped on every quad <see cref="AddQuad"/> returns (an index into <see cref="Transforms"/>).</summary>
     public int CurrentTransform { get; set; }
 
+    /// <summary>Stamped on every quad <see cref="AddQuad"/> returns: the rounding of its clip's corners.</summary>
+    public Vector4 CurrentClipRadii { get; set; }
+
     public void Clear()
     {
         _count = 0;
@@ -44,6 +48,7 @@ public sealed class Scene
         _glassCount = 0;
         _liquidCount = 0;
         CurrentTransform = 0;
+        CurrentClipRadii = default;
     }
 
     /// <summary>Adds a transform and returns its index.</summary>
@@ -92,6 +97,7 @@ public sealed class Scene
         ref QuadPrimitive q = ref _quads[_count++];
         q = default;
         q.Transform = CurrentTransform;
+        q.ClipRadii = CurrentClipRadii;
         return ref q;
     }
 }

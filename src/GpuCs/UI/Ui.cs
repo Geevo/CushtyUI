@@ -35,6 +35,9 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Virtual;
     public int VirtualCount;
     public float RowHeight;
+    public int[]? HeaderRows;       // VirtualHeaders(): rows with a header above them, ascending
+    public int HeaderCount;
+    public float HeaderHeight;
     public int VirtualFirst;
     public int VirtualEnd;
     public TextEditor? Editor;      // a TextField: the app's editor (text, caret, selection, composition)
@@ -73,6 +76,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public GpuCs.Imaging.VectorPath? IconPath; // an Icon: drawn in the text colour, fitted into the element's box
     public bool Disabled;           // Disabled(): this element and its subtree take no input and are dimmed
     public bool Inert;              // a shut expander's body: no input, not dimmed, left out of the semantic tree
+    public bool HasChange;
+    public TMsg Change;             // OnChange(): a text field's text edited by the user
     public bool HasContextMenu;
     public TMsg ContextMenu;        // OnContextMenu(): right click, Menu key, Shift+F10
     public KeyChord Shortcut;       // Shortcut(): sends Click when pressed anywhere in the window
@@ -82,7 +87,9 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Draggable;          // Draggable(): a drag source carrying Payload
     public long Payload;
     public bool HasDrop;
-    public TMsg Drop;               // OnDrop(): an in-app drag released over it
+    public TMsg Drop;
+    public bool HasResize;
+    public TMsg Resize;             // OnResize(): its laid-out size changed               // OnDrop(): an in-app drag released over it
     public bool HasFileDrop;
     public TMsg FileDrop;           // OnFileDrop(): files or text dropped from another app
     public bool IsParagraph;        // Paragraph(): its text is its spans' text, shaped and broken as one
@@ -1326,6 +1333,9 @@ public readonly struct Element<TMsg> where TMsg : struct
 
     public Element<TMsg> Key(string key) { D.Key = ElementKeys.Of(key); D.HasKey = true; return this; }
 
+    /// <summary>A key from a 62-bit id, such as a database row's: never the same as an int or a string key.</summary>
+    public Element<TMsg> Key(long key) { D.Key = ElementKeys.Of(key); D.HasKey = true; return this; }
+
     // Layout ---------------------------------------------------------------------------------
 
     public Element<TMsg> Width(Length width) { D.Layout.Width = width; return this; }
@@ -1399,6 +1409,12 @@ public readonly struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Direction(Axis axis) { D.Layout.Direction = axis; return this; }
     public Element<TMsg> AlignItems(Align align) { D.Layout.AlignItems = align; return this; }
     public Element<TMsg> Justify(Justify justify) { D.Layout.Justify = justify; return this; }
+
+    /// <summary>
+    /// Places this element across its parent's main axis itself, over the parent's <c>AlignItems</c>: a block
+    /// centred in a column, say. Not stretched and sized by its content, it is no wider than the parent.
+    /// </summary>
+    public Element<TMsg> AlignSelf(Align align) { D.Layout.AlignSelf = align; return this; }
     public Element<TMsg> Center() { D.Layout.AlignItems = Align.Center; D.Layout.Justify = UI.Justify.Center; return this; }
 
     /// <summary>Removes the element from flow and places it at (x, y) within the parent's padding box.</summary>
@@ -1408,7 +1424,32 @@ public readonly struct Element<TMsg> where TMsg : struct
 
     public Element<TMsg> Fill(ColorF color) { D.Paint.Fill = color; return this; }
     public Element<TMsg> Radius(float radius) { D.Paint.Radius = radius; return this; }
-    public Element<TMsg> Border(float width, ColorF color) { D.Paint.BorderWidth = width; D.Paint.BorderColor = color; return this; }
+    public Element<TMsg> Border(float width, ColorF color)
+    {
+        D.Paint.BorderWidth = width;
+        D.Paint.BorderColor = color;
+        D.Paint.BorderSides = default;
+        return this;
+    }
+
+    /// <summary>
+    /// A border with its own width on each side, in one colour, as CSS's border-top and the rest: zero leaves a side
+    /// out. <c>Border(new Edges(0, 0, 0, 1), color)</c> is a line along the bottom. The widths animate together.
+    /// </summary>
+    public Element<TMsg> Border(Edges widths, ColorF color)
+    {
+        float max = MathF.Max(MathF.Max(widths.Left, widths.Top), MathF.Max(widths.Right, widths.Bottom));
+        ref PaintStyle p = ref D.Paint;
+        p.BorderWidth = MathF.Max(0, max);
+        p.BorderColor = color;
+        p.BorderSides = max <= 0 ? default
+            : new System.Numerics.Vector4(MathF.Max(0, widths.Top) / max, MathF.Max(0, widths.Right) / max, MathF.Max(0, widths.Bottom) / max, MathF.Max(0, widths.Left) / max);
+        if (p.BorderSides == System.Numerics.Vector4.One) p.BorderSides = default;
+        return this;
+    }
+
+    /// <summary>The border's line: solid (the default), dashed or dotted.</summary>
+    public Element<TMsg> BorderLine(BorderLine line) { D.Paint.BorderLine = line; return this; }
     public Element<TMsg> Opacity(float opacity) { D.Paint.Opacity = opacity; return this; }
     // Transforms: drawn only, never laid out. The element and everything inside it move, scale and turn
     // together; hit testing, sliders, text fields and selection follow. They animate with the element's spring.
@@ -1563,12 +1604,29 @@ public readonly struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>
+    /// For a <see cref="Virtualize"/> list: rows that start a group (a month, a letter) get
+    /// <paramref name="headerHeight"/> more room above them for a heading. <paramref name="rows"/> holds their indices in
+    /// ascending order, the first <paramref name="count"/> of it; the list keeps a copy. Each of those rows is
+    /// arranged <c>rowHeight + headerHeight</c> tall: describe the heading at its top and the row under it. Finding a
+    /// row's place costs a binary search, so a long list with many groups scrolls as a plain one does.
+    /// </summary>
+    public Element<TMsg> VirtualHeaders(int[] rows, int count, float headerHeight)
+    {
+        ref ElementDesc<TMsg> d = ref D;
+        d.HeaderRows = rows;
+        d.HeaderCount = Math.Clamp(count, 0, rows.Length);
+        d.HeaderHeight = MathF.Max(0, headerHeight);
+        return this;
+    }
+
     // Text -----------------------------------------------------------------------------------
 
     public Element<TMsg> FontSize(float size) { D.Text.Size = size; return this; }
     public Element<TMsg> Font(FontId font) { D.Text.Font = font; return this; }
     /// <summary>The bold face of the element's font (bold italic if it is italic).</summary>
-    public Element<TMsg> Bold() { D.Text.Font = D.Text.Font.WithBold(); return this; }
+    /// <summary>Bold text; <c>Bold(false)</c> leaves it as it is, for text that is bold only sometimes.</summary>
+    public Element<TMsg> Bold(bool on = true) { if (on) D.Text.Font = D.Text.Font.WithBold(); return this; }
     /// <summary>The italic face of the element's font (bold italic if it is bold).</summary>
     public Element<TMsg> Italic() { D.Text.Font = D.Text.Font.WithItalic(); return this; }
     /// <summary>Underlines the text, in its colour, at the font's underline position and thickness.</summary>
@@ -1611,6 +1669,10 @@ public readonly struct Element<TMsg> where TMsg : struct
     public Element<TMsg> OnClick(TMsg message) { D.Click = message; D.HasClick = true; return this; }
 
     /// <summary>For a <see cref="Ui{TMsg}.Popup"/>: message delivered when the user presses outside it or presses Escape.</summary>
+    /// <summary>For a <c>TextField</c>: delivered after each edit the user makes to its text (typing, deleting, pasting,
+    /// undo), not when the app sets the text. A search box reads the new text here to filter as it is typed.</summary>
+    public Element<TMsg> OnChange(TMsg message) { D.Change = message; D.HasChange = true; return this; }
+
     public Element<TMsg> OnDismiss(TMsg message) { D.Dismiss = message; D.HasDismiss = true; return this; }
 
     /// <summary>The button Enter presses in its <c>Dialog</c>, wherever the focus is (unless on another button). It has the focus when the dialog opens.</summary>
@@ -1794,6 +1856,13 @@ public readonly struct Element<TMsg> where TMsg : struct
     public Element<TMsg> OnDrop(TMsg message) { D.Drop = message; D.HasDrop = true; return this; }
 
     /// <summary>
+    /// <paramref name="message"/> is sent after a layout gives this element a size other than the one last reported
+    /// (its first layout included): read it with <c>BoundsOf</c> to fit the content to it, as a toolbar putting what
+    /// doesn't fit under More. The app describes again after it, before the frame is shown.
+    /// </summary>
+    public Element<TMsg> OnResize(TMsg message) { D.Resize = message; D.HasResize = true; return this; }
+
+    /// <summary>
     /// Makes the element a target for files or text dragged in from another app: <paramref name="message"/> is sent
     /// on the drop, with <see cref="DragState.Files"/> or <see cref="DragState.Text"/> holding what was dropped.
     /// </summary>
@@ -1860,6 +1929,8 @@ public readonly struct Element<TMsg> where TMsg : struct
 internal static class ElementKeys
 {
     public static long Of(int key) => (1L << 62) | (uint)key;
+
+    public static long Of(long key) => (long)((3UL << 62) | ((ulong)key & 0x3FFF_FFFF_FFFF_FFFFUL));
 
     public static long Of(string key)
     {

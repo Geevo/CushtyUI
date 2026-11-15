@@ -56,6 +56,24 @@ public sealed class TextEditor
     /// <summary>The text (a view of a reused buffer: copy it if you keep it).</summary>
     public ReadOnlySpan<char> Text => _text.AsSpan(0, _length);
 
+    /// <summary>
+    /// The text as a string, for app code (validation, saving, sending). It is made once per change of the text and
+    /// kept, so reading it again allocates nothing; <see cref="Text"/> never allocates. Setting it is
+    /// <see cref="SetText"/>: the caret goes to the end and the undo history is forgotten.
+    /// </summary>
+    public string Value
+    {
+        get
+        {
+            if (_value == null || _valueVersion != TextVersion) (_value, _valueVersion) = (_length == 0 ? "" : new string(Text), TextVersion);
+            return _value;
+        }
+        set => SetText(value);
+    }
+
+    private string? _value;
+    private int _valueVersion;
+
     // Spellchecking: the misspelled words, kept by the field showing this editor when it is marked Spellcheck.
     internal SpellMarks? SpellMarks;
 

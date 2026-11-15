@@ -286,6 +286,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
     public sealed override void OnEvent(UiContext ui, in PlatformEvent ev)
     {
         ElementTree<TMsg> tree = Tree;
+        if (ev.Kind is PlatformEventKind.PointerDown or PlatformEventKind.PointerUp or PlatformEventKind.KeyDown or PlatformEventKind.Wheel)
+            _eventModifiers = ev.Modifiers;
         if (ev.Kind is PlatformEventKind.PointerMove or PlatformEventKind.PointerDown or PlatformEventKind.PointerUp or PlatformEventKind.Wheel)
         {
             _pointerX = ev.X;
@@ -473,7 +475,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
                 break;
             }
             case PlatformEventKind.TextInput or PlatformEventKind.TextEditing:
-                if (tree.EditorText(in ev, ui.Now) == EditResult.TextChanged) _invalid = true;
+                if (tree.EditorText(in ev, ui.Now) == EditResult.TextChanged)
+                {
+                    _invalid = true;
+                    if (tree.TryFocusedChange(out TMsg changed)) Dispatch(ui, changed);
+                }
                 break;
             case PlatformEventKind.KeyDown when ev.Key == Keys.Escape && tree.DragActive && !tree.DragExternal:
                 EndDrag(ui);
@@ -663,7 +669,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
     private bool Edit(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent ev)
     {
         EditResult result = tree.EditorKey(in ev, ui.TextInput, ui.Now);
-        if (result == EditResult.TextChanged) _invalid = true;
+        if (result == EditResult.TextChanged)
+        {
+            _invalid = true;
+            if (tree.TryFocusedChange(out TMsg changed)) Dispatch(ui, changed);
+        }
         return result != EditResult.None;
     }
 
@@ -891,6 +901,46 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
         return true;
     }
 
+    private KeyModifiers _eventModifiers;
+
+    /// <summary>The modifier keys held at the press, release, key or wheel that sent the message <see cref="Update"/>
+    /// is handling: Ctrl or Shift on a row's <c>OnClick</c> to add to a selection or extend it.</summary>
+    protected KeyModifiers Modifiers => _eventModifiers;
+
+    // Focus and reveal requests from Update, run once the render that may add their element is laid out.
+    private readonly List<(byte Kind, string Key, int Row)> _requests = [];
+
+    /// <summary>Focuses the element keyed <paramref name="key"/> (the first one) once this update's render is laid
+    /// out, so it can be an element the render adds: "/" focusing the search box, a dialog's first field.</summary>
+    protected void Focus(string key) { _requests.Add((0, key, 0)); Invalidate(); }
+
+    /// <summary>Selects all the text in the <c>Selectable()</c> element keyed <paramref name="key"/>, after this
+    /// update's render: a context menu's Select all.</summary>
+    protected void SelectAllText(string key) { _requests.Add((3, key, 0)); Invalidate(); }
+
+    /// <summary>Scrolls the element keyed <paramref name="key"/> into view in its scroller, after this update's render.</summary>
+    protected void ScrollIntoView(string key) { _requests.Add((1, key, 0)); Invalidate(); }
+
+    /// <summary>Scrolls row <paramref name="row"/> of the <c>Virtualize</c> list keyed <paramref name="listKey"/>
+    /// into view, after this update's render; the row needn't be realised (a key moving the selection past the
+    /// rows on screen).</summary>
+    protected void ScrollToRow(string listKey, int row) { _requests.Add((2, listKey, row)); Invalidate(); }
+
+    private void RunRequests(UiContext ui)
+    {
+        foreach (var (kind, key, row) in _requests)
+        {
+            _ = kind switch
+            {
+                0 => Tree.FocusKeyed(key, ui.Now),
+                1 => Tree.RevealKeyed(key, ui.Now),
+                3 => Tree.SelectAllKeyed(key),
+                _ => Tree.RevealRow(key, row, ui.Now),
+            };
+        }
+        _requests.Clear();
+    }
+
     /// <summary>
     /// An element's rectangle in the window as last presented, found by its key (the first with that key). For
     /// placing a popup or a drop line from <see cref="Update"/>. Empty if no element has the key.
@@ -993,6 +1043,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
             Stats.WindowShifts++;
             if (++windowPasses == 2) break;
         }
+        RunRequests(ui);
         // Rows were just described for the drag's recorded offset: the offset must go in the same batch,
         // or a frame could show these rows at the old offset.
         if (Tree.ScrollbarDragPending)

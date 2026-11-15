@@ -276,6 +276,45 @@ public class RichEditorTests
         await Assert.That(app.Body.LinkClicked).IsEqualTo("https://example.com");
     }
 
+    [Test, NotInParallel] // the no-GC region is process-wide
+    public async Task TypingOnAtTheEndOfALongParagraphAllocatesNothing()
+    {
+        // Mail's compose: one paragraph growing as the user types, a few keys a frame. Once it has been this long
+        // before, typing it again allocates nothing.
+        using FontLibrary fonts = Headless.BundledFonts();
+        var body = RichTextState.FromHtml("<p>Hi</p>");
+        var app = new RichApp(body);
+        using HeadlessHost host = Open(app, fonts);
+        FocusEditor(host);
+        host.Key(Keys.End, KeyModifiers.Ctrl);
+        host.Settle();
+        int length = body.Length;
+        void Round()
+        {
+            for (int i = 0; i < 50; i++)
+            {
+                host.Type(" the quick");
+                host.Settle();
+            }
+            for (int i = 0; i < 50; i++)
+            {
+                for (int k = 0; k < 10; k++) host.Key(Keys.Backspace);
+                host.Settle();
+            }
+        }
+        for (int i = 0; i < 30; i++) Round(); // past the undo history filling to its cap; its text arena grows for a while after
+        await Assert.That(body.Length).IsEqualTo(length);
+        long bytes;
+        using (NoGc.Region())
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 2; i++) Round();
+            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        await Assert.That(body.Length).IsEqualTo(length);
+        await Allocations.AssertNone(bytes);
+    }
+
     [Test]
     public async Task EditingALongMessageAllocatesNothing()
     {

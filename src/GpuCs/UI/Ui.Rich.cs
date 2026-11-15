@@ -22,6 +22,13 @@ public record struct RichTextStyle
     public ColorF Color = default;
     /// <summary>Links' colour; transparent is the theme's accent.</summary>
     public ColorF LinkColor = default;
+    /// <summary>A quote's text colour; transparent is the theme's muted text. With the next two, for an editor on
+    /// a page of its own colour (a white page in a dark theme).</summary>
+    public ColorF QuoteColor = default;
+    /// <summary>The bar down a quote's side; transparent is the theme's border.</summary>
+    public ColorF RuleColor = default;
+    /// <summary>A code block's fill; transparent is the theme's hover fill.</summary>
+    public ColorF CodeFill = default;
 
     internal readonly FontId Face(RichMark marks)
     {
@@ -120,7 +127,7 @@ public sealed partial class Ui<TMsg>
             }
             else if (block.Kind == RichBlockKind.Quote)
             {
-                Box().Key(2).Width(3).FillHeight().Radius(1.5f).Fill(Theme.Border).Role(UI.Role.Decoration);
+                Box().Key(2).Width(3).FillHeight().Radius(1.5f).Fill(style.RuleColor.A > 0 ? style.RuleColor : Theme.Border).Role(UI.Role.Decoration);
                 Box().Key(3).Width(10);
             }
             Element<TMsg> para = Paragraph().Key(4).Wrap().Grow().Font(style.Regular).FontSize(size).TextColor(color);
@@ -129,9 +136,9 @@ public sealed partial class Ui<TMsg>
             p.OptionIndex = b;
             if (block.Kind == RichBlockKind.Code)
             {
-                para.Font(style.Code ?? style.Regular).Fill(Theme.Hover).Radius(4).Padding(8, 6);
+                para.Font(style.Code ?? style.Regular).Fill(style.CodeFill.A > 0 ? style.CodeFill : Theme.Hover).Radius(4).Padding(8, 6);
             }
-            else if (block.Kind == RichBlockKind.Quote) para.TextColor(Theme.MutedText);
+            else if (block.Kind == RichBlockKind.Quote) para.TextColor(style.QuoteColor.A > 0 ? style.QuoteColor : Theme.MutedText);
             using (para.Begin())
             {
                 if (placeholder != null)

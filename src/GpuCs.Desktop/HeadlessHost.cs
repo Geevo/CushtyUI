@@ -172,6 +172,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             Windows = _root,
             Window = handle,
             FileDialogs = FileDialogs,
+            UrlOpener = url => { _root._openedUrls.Add(url); return true; },
             DeliverFileDialog = static (ui, result) => ((HeadlessHost)ui.Windows!)._dialogResults.Enqueue((ui, result)),
         };
         if (root != null) Ui.SharedQuit = root.Ui.SharedQuit;
@@ -215,6 +216,10 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>Every open window's host, the main one first.</summary>
     public IReadOnlyList<HeadlessHost> Windows => _root._windows;
+
+    /// <summary>The links the app opened with <c>UiContext.OpenUrl</c>, oldest first, from every window.</summary>
+    public IReadOnlyList<string> OpenedUrls => _root._openedUrls;
+    private readonly List<string> _openedUrls = [];
 
     /// <summary>
     /// The window a user would be looking at: the last one opened (or raised, or picked with <see cref="Activate"/>);

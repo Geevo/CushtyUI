@@ -19,14 +19,14 @@ public static class DesktopHost
         var clock = new SystemAnimationClock();
         double processAge = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds;
 
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
+        using FontLibrary? fonts = FontLibrary.CreateDefault(options.Fonts);
         if (fonts != null) options.AddFonts?.Invoke(fonts);
         using HarfBuzzShaper? shaper = fonts?.CreateShaper(); // one shaper on the app thread serves every window
         if (fonts == null) Console.Error.WriteLine("[gpu-cs] warning: no font found (set GPUCS_FONT); text will not render.");
         GpuCs.Imaging.ImageSource.InstallDefaultDecoder(SdlImage.TryCreate());
 
         using var windows = new DesktopWindows(options, clock, fonts, shaper);
-        var mainHandle = new AppWindow(app, new WindowOptions { Title = options.Title, Width = options.Width, Height = options.Height }, null, windows) { IsOpen = true };
+        var mainHandle = new AppWindow(app, new WindowOptions { Title = options.Title, Width = options.Width, Height = options.Height, MinWidth = options.MinWidth, MinHeight = options.MinHeight }, null, windows) { IsOpen = true };
         DesktopWindow main = windows.Create(mainHandle, show: false);
         UiContext ui = main.Ui;
         Sdl3Window window = main.Window;

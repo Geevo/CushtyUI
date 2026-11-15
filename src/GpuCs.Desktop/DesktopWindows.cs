@@ -99,6 +99,7 @@ internal sealed class DesktopWindows : IWindowSystem, IDisposable
     {
         WindowOptions o = handle.Options;
         var window = new Sdl3Window(o.Title, o.Width, o.Height, o.Resizable);
+        if (o.MinWidth > 0 || o.MinHeight > 0) window.SetMinimumSize(o.MinWidth, o.MinHeight);
         var queue = new CommandQueue();
         var snapshot = new PresentationSnapshot();
         var ui = new UiContext(queue, snapshot, _clock)
@@ -108,6 +109,7 @@ internal sealed class DesktopWindows : IWindowSystem, IDisposable
             Windows = this,
             Window = handle,
             FileDialogs = new SdlFileDialogs(window),
+            UrlOpener = GpuCs.Platform.Sdl3.SdlUrls.Open,
             ThreadWake = window.WakePlain, // SDL_PushEvent is thread-safe
         };
         ui.DeliverFileDialog = (target, result) =>

@@ -74,10 +74,9 @@ public sealed partial class ElementTree<TMsg>
             return;
         }
         SetFocus(list);
-        ref Node l = ref _nodes[list];
-        float stride = l.VRowHeight + l.Layout.Gap;
         const float Margin = 8;
-        Send(CompositorCommand.Reveal(list + 1, new RectF(0, l.Layout.Padding.Top + row * stride - Margin, l.Rect.Width, l.VRowHeight + 2 * Margin), _now));
+        RectF slot = RowRect(list, row);
+        Send(CompositorCommand.Reveal(list + 1, new RectF(slot.X, slot.Y - Margin, slot.Width, slot.Height + 2 * Margin), _now));
     }
 
     /// <summary>

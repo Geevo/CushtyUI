@@ -90,13 +90,20 @@ public sealed unsafe class FontLibrary : IDisposable
     /// Characters these fonts lack are drawn with fallback fonts found on demand (fontconfig on Linux,
     /// a list of well-known fonts elsewhere); <c>GPUCS_FONT_FALLBACK=0</c> turns that off.
     /// </summary>
-    public static FontLibrary? CreateDefault()
+    public static FontLibrary? CreateDefault() => CreateDefault(null);
+
+    /// <summary>
+    /// As <see cref="CreateDefault()"/>, with the app's own UI faces in <paramref name="app"/> (files it ships, say)
+    /// taking the place of the system's. The environment variables still win, and a face the app leaves out (or
+    /// whose file is missing) comes from the system as before.
+    /// </summary>
+    public static FontLibrary? CreateDefault(UiFontFiles? app)
     {
-        string? regular = Environment.GetEnvironmentVariable("GPUCS_FONT") is { Length: > 0 } r && File.Exists(r) ? r : FirstExisting(RegularCandidates);
+        string? regular = Pick("GPUCS_FONT", app?.Regular) ?? FirstExisting(RegularCandidates);
         if (regular == null) return null;
-        string bold = Environment.GetEnvironmentVariable("GPUCS_FONT_BOLD") is { Length: > 0 } b && File.Exists(b) ? b : FirstExisting(BoldCandidates) ?? regular;
-        string italic = Environment.GetEnvironmentVariable("GPUCS_FONT_ITALIC") is { Length: > 0 } i && File.Exists(i) ? i : FirstExisting(ItalicCandidates) ?? regular;
-        string boldItalic = Environment.GetEnvironmentVariable("GPUCS_FONT_BOLD_ITALIC") is { Length: > 0 } bi && File.Exists(bi) ? bi : FirstExisting(BoldItalicCandidates) ?? bold;
+        string bold = Pick("GPUCS_FONT_BOLD", app?.Bold) ?? FirstExisting(BoldCandidates) ?? regular;
+        string italic = Pick("GPUCS_FONT_ITALIC", app?.Italic) ?? FirstExisting(ItalicCandidates) ?? regular;
+        string boldItalic = Pick("GPUCS_FONT_BOLD_ITALIC", app?.BoldItalic) ?? FirstExisting(BoldItalicCandidates) ?? bold;
         var library = new FontLibrary();
         library.Add(regular);
         library.Add(bold);
@@ -105,6 +112,10 @@ public sealed unsafe class FontLibrary : IDisposable
         library.DiscoverFallbacks = Environment.GetEnvironmentVariable("GPUCS_FONT_FALLBACK") != "0";
         return library;
     }
+
+    private static string? Pick(string variable, string? app) =>
+        Environment.GetEnvironmentVariable(variable) is { Length: > 0 } env && File.Exists(env) ? env
+        : app is { Length: > 0 } && File.Exists(app) ? app : null;
 
     /// <summary>
     /// Whether colour glyphs (COLR emoji) are painted in colour: needs cairo and HarfBuzz 7.0+, and is off
@@ -915,4 +926,14 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
         _color?.Dispose();
         FT.FT_Done_FreeType(_ft);
     }
+}
+
+/// <summary>The files of an app's own UI faces (<see cref="FontLibrary.CreateDefault(UiFontFiles?)"/>): ids 0 to 3.
+/// The bold may be any heavier weight (a semibold, say): it is what <c>Bold()</c> draws.</summary>
+public sealed record UiFontFiles
+{
+    public string? Regular { get; init; }
+    public string? Bold { get; init; }
+    public string? Italic { get; init; }
+    public string? BoldItalic { get; init; }
 }

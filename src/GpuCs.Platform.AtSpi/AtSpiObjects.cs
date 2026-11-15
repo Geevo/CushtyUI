@@ -358,6 +358,8 @@ public sealed unsafe partial class AtSpiBridge
             Role.Notification => (101, "notification"),
             Role.Status => (54, "status bar"),
             Role.ListItem => (32, "list item"),
+            Role.Heading => (83, "heading"),
+            Role.ToolBar => (63, "tool bar"),
             _ => (67, "unknown"),
         };
     }

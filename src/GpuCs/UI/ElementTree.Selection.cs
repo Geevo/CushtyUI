@@ -477,6 +477,27 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>Ctrl+C and Ctrl+A for selectable text, and Shift with the arrows, Home and End to extend it.</summary>
+    /// <summary>Selects all the text inside the first element keyed <paramref name="key"/>, which must be (or be
+    /// inside) a <c>Selectable()</c> element: a menu's Select all. False when there is no such text.</summary>
+    public bool SelectAllKeyed(string key)
+    {
+        int n = NodeOfKey(ElementKeys.Of(key));
+        if (n < 0 || !_nodes[n].Alive) return false;
+        int root = SelectableRoot(n);
+        return root >= 0 && SelectAll(root);
+    }
+
+    private bool SelectAll(int root)
+    {
+        int first = NextText(-1, root), last = LastText(root);
+        if (first < 0) return false;
+        _selRoot = root;
+        _selMode = SelectMode.Character;
+        (_selAnchorNode, _selAnchor, _selFocusNode, _selFocus) = (first, 0, last, _texts[last]!.Text.Length);
+        SyncSelection();
+        return true;
+    }
+
     private EditResult SelectionKey(in PlatformEvent ev, ITextInputHost? host)
     {
         bool shift = (ev.Modifiers & KeyModifiers.Shift) != 0;
@@ -492,13 +513,7 @@ public sealed partial class ElementTree<TMsg>
         {
             int root = _selRoot >= 0 ? _selRoot : _focused >= 0 && _nodes[_focused].Alive ? SelectableRoot(_focused) : -1;
             if (root < 0) return EditResult.None;
-            int first = NextText(-1, root), last = LastText(root);
-            if (first < 0) return EditResult.None;
-            _selRoot = root;
-            _selMode = SelectMode.Character;
-            (_selAnchorNode, _selAnchor, _selFocusNode, _selFocus) = (first, 0, last, _texts[last]!.Text.Length);
-            SyncSelection();
-            return EditResult.Handled;
+            return SelectAll(root) ? EditResult.Handled : EditResult.None;
         }
         if (!shift || _selRoot < 0 || (ev.Modifiers & KeyModifiers.Alt) != 0) return EditResult.None;
         int n = _selFocusNode, at = _selFocus;
