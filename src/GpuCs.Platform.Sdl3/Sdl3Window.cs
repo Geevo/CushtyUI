@@ -67,6 +67,51 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
             Sdl.SDL_SetWindowSize(_window, (int)MathF.Round(width * scale), (int)MathF.Round(height * scale));
         if (s_wakeType == 0) s_wakeType = Sdl.SDL_RegisterEvents(2); // presentation changed, plain wake
         _wakeType = s_wakeType;
+        if (Environment.GetEnvironmentVariable("GPUCS_BENCH_WHEEL") is { Length: > 0 } bench) StartBenchWheel(bench);
+    }
+
+    /// <summary>
+    /// GPUCS_BENCH_WHEEL="x,y,hz,seconds,delay[,notches]": a bench aid. After <c>delay</c> seconds a thread queues
+    /// wheel events at window point (x, y), <c>hz</c> a second for <c>seconds</c>, the direction flipping every
+    /// 1.5 s, then asks the app to quit. They go through SDL's queue like real ones, and the desktop's pointer
+    /// stays where it is.
+    /// </summary>
+    private void StartBenchWheel(string spec)
+    {
+        string[] a = spec.Split(',');
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        float x = float.Parse(a[0], inv), y = float.Parse(a[1], inv), notches = a.Length > 5 ? float.Parse(a[5], inv) : 1;
+        double hz = double.Parse(a[2], inv), seconds = double.Parse(a[3], inv), delay = double.Parse(a[4], inv);
+        uint id = Id;
+        var thread = new Thread(() =>
+        {
+            Thread.Sleep(TimeSpan.FromSeconds(delay));
+            int n = (int)(seconds * hz);
+            long start = Stopwatch.GetTimestamp();
+            for (int i = 0; i < n; i++)
+            {
+                long due = start + (long)(i / hz * Stopwatch.Frequency);
+                while (Stopwatch.GetTimestamp() < due)
+                {
+                    double left = (due - Stopwatch.GetTimestamp()) / (double)Stopwatch.Frequency;
+                    if (left > 0.002) Thread.Sleep(1); else Thread.SpinWait(50);
+                }
+                SdlEvent e = default;
+                e.Wheel.Type = SdlEventType.MouseWheel;
+                e.Wheel.Timestamp = Sdl.SDL_GetTicksNS();
+                e.Wheel.WindowId = id;
+                e.Wheel.Y = (int)(i / (1.5 * hz)) % 2 == 0 ? -notches : notches;
+                e.Wheel.MouseX = x;
+                e.Wheel.MouseY = y;
+                Sdl.SDL_PushEvent(&e);
+            }
+            Thread.Sleep(500);
+            SdlEvent q = default;
+            q.Type = SdlEventType.Quit;
+            q.Timestamp = Sdl.SDL_GetTicksNS();
+            Sdl.SDL_PushEvent(&q);
+        }) { IsBackground = true, Name = "bench wheel" };
+        thread.Start();
     }
 
     private readonly uint _wakeType;
