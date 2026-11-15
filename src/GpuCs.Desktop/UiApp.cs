@@ -826,7 +826,19 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
         if (ui.Now >= _menuHoverDue)
         {
             _menuHoverDue = double.PositiveInfinity;
-            if (Tree.HoveredVisualId == _menuHoverOver && Tree.MenuHover(out TMsg message, out bool delayed) && delayed) Dispatch(ui, message);
+            if (Tree.HoveredVisualId == _menuHoverOver && Tree.MenuHover(out TMsg message, out bool delayed) && delayed)
+            {
+                bool opensNext = Tree.MenuHoverOpensNext;
+                Dispatch(ui, message);
+                // Resting on a submenu item while another submenu is open: that one closes, then this one opens,
+                // without a second rest (the pointer hasn't moved, so none would come).
+                if (opensNext)
+                {
+                    Rebuild(ui, animate: true);
+                    if (Tree.HoveredVisualId == _menuHoverOver && Tree.MenuHover(out message, out delayed) && delayed && !Tree.MenuHoverOpensNext)
+                        Dispatch(ui, message);
+                }
+            }
         }
         if (ui.Now >= _autoScrollAt)
         {

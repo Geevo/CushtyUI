@@ -3802,12 +3802,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// What the pointer resting where it is asks of open menus. Over a title of a bar whose menu is open (another
     /// title's): that title's message, at once (<paramref name="delayed"/> false). Over a closed submenu item: its
     /// message; over another item of a menu with an open submenu: that submenu's dismiss message; both after a
-    /// rest (<paramref name="delayed"/> true). False when nothing is asked.
+    /// rest (<paramref name="delayed"/> true). False when nothing is asked. When the message closes another submenu
+    /// and the pointer is over a closed submenu item, <see cref="MenuHoverOpensNext"/> is true: ask again once the
+    /// window is described without the closed one, for the message that opens this one.
     /// </summary>
     public bool MenuHover(out TMsg message, out bool delayed)
     {
         message = default;
         delayed = false;
+        MenuHoverOpensNext = false;
         int h = _hovered;
         if (h < 0 || !_nodes[h].Alive || _nodes[h].Disabled) return false;
         if (_nodes[h].MenuPart == MenuPart.Title)
@@ -3833,6 +3836,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 if (_nodes[a].Overlay && _nodes[a].HasDismiss) close = a;
             if (!_nodes[close].HasDismiss) return false;
             message = _dismiss[close];
+            MenuHoverOpensNext = _nodes[h].MenuPart == MenuPart.Sub && !_nodes[h].Expanded;
             return true;
         }
         if (_nodes[h].MenuPart == MenuPart.Sub && !_nodes[h].Expanded && top == menu)
@@ -3842,6 +3846,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         return false;
     }
+
+    /// <summary>Whether the last <see cref="MenuHover"/> closes a submenu on the way to opening the hovered one.</summary>
+    public bool MenuHoverOpensNext { get; private set; }
 
     /// <summary>Visual id of the element the pointer is over for <see cref="MenuHover"/>, or -1.</summary>
     public int MenuHoverVisualId => _hovered >= 0 && MenuOf(_hovered) >= 0 ? _hovered + 1 : -1;

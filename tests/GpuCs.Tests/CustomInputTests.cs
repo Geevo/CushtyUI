@@ -443,7 +443,7 @@ public class CustomInputTests
     public async Task LoadRunsOnThePoolAndPostsItsAnswer()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new CustomApp { LoadDelay = 20 };
+        var app = new CustomApp { LoadDelay = 300 }; // long enough that the click returns before the answer, even on a busy machine
         using HeadlessHost host = OpenCustom(app, fonts);
         host.Settle();
         host.Click("Load tasks", Role.Button);

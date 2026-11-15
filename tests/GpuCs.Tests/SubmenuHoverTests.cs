@@ -1,0 +1,80 @@
+using GpuCs.Desktop;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+public readonly record struct SubMsg(int Act, int Arg = 0); // 0 close the submenu, 1 open submenu Arg, 2 pick
+
+public class SubmenuHoverTests
+{
+    private static readonly string[] Subs = ["Size", "Align", "Colour"];
+
+    // An open menu of three submenus side by side and a plain item; one submenu open at a time, by index.
+    private sealed class SubsApp : UiApp<SubMsg>
+    {
+        public int Sub = -1, Opens, Closes;
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            ui.Root.Fill(ui.Theme.Background);
+            using (ui.Box().Key(1).Absolute(20, 20).Size(80, 28).Begin())
+            using (ui.Menu().Key(2).OnDismiss(new SubMsg(2)).Begin())
+            {
+                for (int i = 0; i < Subs.Length; i++)
+                    using (ui.SubMenu(Sub == i, new SubMsg(Sub == i ? 0 : 1, i), Subs[i]).Key(i + 1).Begin())
+                        if (Sub == i)
+                            using (ui.Menu(PopupPlacement.Right).OnDismiss(new SubMsg(0)).Begin())
+                                ui.MenuItem(new SubMsg(2), "Inside").Key(1);
+                ui.MenuItem(new SubMsg(2), "Plain").Key(9);
+            }
+        }
+        protected override void Update(UiContext ui, SubMsg m)
+        {
+            if (m.Act == 1) { Sub = m.Arg; Opens++; }
+            else if (m.Act == 0) { Sub = -1; Closes++; }
+        }
+    }
+
+    private static void MoveOver(HeadlessHost host, string name, Role role)
+    {
+        SemanticNode n = host.Find(name, role);
+        host.PointerMove(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+    }
+
+    [Test]
+    public async Task RestingOnTheNextSubmenuItemClosesTheOpenOneAndOpensIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SubsApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+        MoveOver(host, "Size", Role.MenuItem);
+        host.Advance(0.4);
+        host.Settle();
+        await Assert.That(app.Sub).IsEqualTo(0);
+
+        // Each submenu item rested on opens its own, closing the one before, in one rest.
+        for (int i = 1; i < Subs.Length; i++)
+        {
+            MoveOver(host, Subs[i], Role.MenuItem);
+            host.Advance(0.4);
+            host.Settle();
+            await Assert.That(app.Sub).IsEqualTo(i);
+            await Assert.That(host.Find(Subs[i], Role.MenuItem).Is(SemanticState.Expanded)).IsTrue();
+            await Assert.That(host.Find(Subs[i - 1], Role.MenuItem).Is(SemanticState.Expanded)).IsFalse();
+        }
+        MoveOver(host, "Size", Role.MenuItem);
+        host.Advance(0.4);
+        host.Settle();
+        await Assert.That(app.Sub).IsEqualTo(0);
+        await Assert.That(app.Opens).IsEqualTo(4);
+        await Assert.That(app.Closes).IsEqualTo(3);
+
+        // A plain item only closes it.
+        MoveOver(host, "Plain", Role.MenuItem);
+        host.Advance(0.4);
+        host.Settle();
+        await Assert.That(app.Sub).IsEqualTo(-1);
+        await Assert.That(app.Opens).IsEqualTo(4);
+    }
+}
