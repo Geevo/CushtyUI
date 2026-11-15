@@ -358,6 +358,19 @@ public class RichTextTests
     }
 
     [Test]
+    public async Task WordNumberedListsReadAsNumbered()
+    {
+        // Word writes every list as paragraphs, with the marker it drew hidden in front: "1." or "a." for numbers.
+        var word = Doc("<p class=MsoListParagraphCxSpFirst style='text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span style='mso-list:Ignore'>1.<span style='font:7.0pt \"Times New Roman\"'>&nbsp;&nbsp;&nbsp; </span></span><![endif]>One</p>"
+            + "<p class=MsoListParagraphCxSpMiddle style='mso-list:l0 level2 lfo1'><span style='mso-list:Ignore'>a.<span>&nbsp; </span></span><i>Inner</i></p>"
+            + "<p class=MsoListParagraphCxSpMiddle style='mso-list:l0 level3 lfo1'><span style='mso-list:Ignore'>iv)<span>&nbsp; </span></span>Deeper</p>"
+            + "<p class=MsoListParagraphCxSpLast style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>2.<span>&nbsp; </span></span>Two</p>"
+            + "<p class=MsoListParagraph style='mso-list:l1 level1 lfo2'><span style='font-family:Symbol;mso-list:Ignore'>·<span>&nbsp; </span></span>Dot</p>"
+            + "<p class=MsoListParagraph style='mso-list:l1 level2 lfo2'><span style='mso-list:Ignore'>o<span>&nbsp; </span></span>Ring</p>");
+        await Assert.That(word.ToHtml()).IsEqualTo("<ol><li>One<ol><li><i>Inner</i><ol><li>Deeper</li></ol></li></ol></li><li>Two</li></ol><ul><li>Dot<ul><li>Ring</li></ul></li></ul>");
+    }
+
+    [Test]
     public async Task PlainTextMarksBlocks()
     {
         var s = Doc("<p>Hi</p><ul><li>a</li><li>b<ul><li>c</li></ul></li></ul><ol><li>one</li><li>two</li></ol><blockquote><p>q<br>r</p></blockquote><pre>x\ny</pre>");

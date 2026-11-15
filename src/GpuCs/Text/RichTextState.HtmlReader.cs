@@ -20,6 +20,7 @@ public sealed partial class RichTextState
         private readonly List<RichBlockKind> _lists = new();
         private uint _marks;
         private int _link, _quote, _pre, _skip, _li, _wordLevel;
+        private byte _wordMarker; // a Word list paragraph's hidden marker: 0 not seen yet, 1 a bullet, 2 a number
         private bool _hasContent, _pendingSpace, _afterPre;
         private bool _pendingItem; // an <li> or <pre> with nothing in it yet
         private uint _spaceAttr; // the marks a collapsed space was seen with
@@ -190,6 +191,7 @@ public sealed partial class RichTextState
                 int at = style?.IndexOf("level", StringComparison.OrdinalIgnoreCase) ?? -1;
                 if (at >= 0 && at + 5 < style!.Length && char.IsAsciiDigit(style[at + 5])) level = style[at + 5] - '0';
                 _wordLevel = level;
+                _wordMarker = 0;
             }
             if (style != null) Style(style);
         }
@@ -280,7 +282,11 @@ public sealed partial class RichTextState
 
         private void Text(ReadOnlySpan<char> raw)
         {
-            if (_skip > 0) return;
+            if (_skip > 0)
+            {
+                if (_wordLevel > 0 && _wordMarker == 0 && !_hasContent) WordMarker(raw);
+                return;
+            }
             for (int i = 0; i < raw.Length; i++)
             {
                 char c = raw[i];
@@ -329,6 +335,17 @@ public sealed partial class RichTextState
             Emit(c == '\u00A0' ? ' ' : c); // a no-break space is kept, as a space
         }
 
+        // The first text of the marker Word drew: letters or digits then "." or ")" ("1.", "a.", "iv)") are a number;
+        // anything else ("·", "o", "§") a bullet.
+        private void WordMarker(ReadOnlySpan<char> raw)
+        {
+            raw = raw.TrimStart();
+            if (raw.IsEmpty) return;
+            int n = 0;
+            while (n < raw.Length && char.IsAsciiLetterOrDigit(raw[n])) n++;
+            _wordMarker = n > 0 && n < raw.Length && raw[n] is '.' or ')' ? (byte)2 : (byte)1;
+        }
+
         private void StartBlock()
         {
             if (_hasContent) return;
@@ -337,7 +354,7 @@ public sealed partial class RichTextState
             _pendingItem = false;
             if (_pre > 0) { _kind = RichBlockKind.Code; _level = 0; }
             else if (_lists.Count > 0 && _li > 0) { _kind = _lists[^1]; _level = Math.Min(_lists.Count - 1, MaxLevel); }
-            else if (_wordLevel > 0) { _kind = RichBlockKind.Bullet; _level = Math.Min(_wordLevel - 1, MaxLevel); }
+            else if (_wordLevel > 0) { _kind = _wordMarker == 2 ? RichBlockKind.Numbered : RichBlockKind.Bullet; _level = Math.Min(_wordLevel - 1, MaxLevel); }
             else if (_quote > 0) { _kind = RichBlockKind.Quote; _level = 0; }
             else { _kind = RichBlockKind.Paragraph; _level = 0; }
         }
@@ -380,7 +397,7 @@ public sealed partial class RichTextState
         }
 
         // An entity at s[0] == '&': its text and length, or null.
-        private static string? Entity(ReadOnlySpan<char> s, out int length)
+        internal static string? Entity(ReadOnlySpan<char> s, out int length)
         {
             length = 0;
             int semi = s[..Math.Min(s.Length, 12)].IndexOf(';');
