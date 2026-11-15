@@ -117,6 +117,47 @@ public class TreeViewTests
         await Assert.That(app.Activated).IsEqualTo(2);
     }
 
+    // Clicks a person makes: beside the small arrow, a quick third click, and a click on a folder's name.
+    [Test]
+    public async Task APressBesideTheChevronOpensAThirdClickDoesNotActivateAgainAndOpenOnClickOpensOnTheName()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TreeApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        SemanticNode alpha = Item(host, "Alpha");
+        host.Click(alpha.Bounds.X + 1, alpha.Bounds.Bottom - 2); // left of the arrow and below it, still its target
+        host.Settle();
+        await Assert.That(app.Open[0]).IsTrue();
+        await Assert.That(app.Files.Selected).IsEqualTo(-1);
+
+        SemanticNode a2 = Item(host, "a2.txt");
+        float x = a2.Bounds.X + 60, y = a2.Bounds.Y + 4;
+        host.Click(x, y);
+        host.Click(x, y, clicks: 2);
+        await Assert.That(app.Activated).IsEqualTo(2);
+        app.Activated = -1;
+        host.Click(x, y, clicks: 3); // a click again, not a second activation
+        host.Settle();
+        await Assert.That(app.Activated).IsEqualTo(-1);
+        await Assert.That(app.Files.Selected).IsEqualTo(2);
+
+        SemanticNode beta = Item(host, "Beta");
+        host.Click(beta.Bounds.X + 60, beta.Bounds.Y + 4); // off: the name selects
+        host.Settle();
+        await Assert.That(app.Open[1]).IsFalse();
+        await Assert.That(app.Files.Selected).IsEqualTo(3);
+        app.Files.OpenOnClick = true;
+        host.Click(beta.Bounds.X + 60, beta.Bounds.Y + 4); // on: the name opens, and each click again closes
+        host.Settle();
+        await Assert.That(app.Open[1]).IsTrue();
+        await Assert.That(app.Files.Selected).IsEqualTo(3);
+        host.Click(beta.Bounds.X + 60, beta.Bounds.Y + 4, clicks: 2);
+        host.Settle();
+        await Assert.That(app.Open[1]).IsFalse();
+        await Assert.That(app.Activated).IsEqualTo(-1);
+    }
+
     [Test]
     public async Task ArrowsMoveOpenCloseAndStepBetweenParentAndChild()
     {

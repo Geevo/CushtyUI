@@ -112,10 +112,16 @@ public sealed partial class ElementTree<TMsg>
         {
             TreeRow r = (uint)row < (uint)tree.Count ? tree.Rows[row] : default;
             if (chevron && r.HasChildren) tree.Ask(r.Expanded ? TreeAction.Collapse : TreeAction.Expand, row);
+            else if (tree.OpenOnClick && r.HasChildren)
+            {
+                tree.Selected = row;
+                tree.Ask(r.Expanded ? TreeAction.Collapse : TreeAction.Expand, row); // every click, however quick
+            }
             else
             {
                 tree.Selected = row;
-                tree.Ask(clicks >= 2 ? TreeAction.Activate : TreeAction.Select, row);
+                // The second click of a run activates; a third is a click again, not a second activation undoing it.
+                tree.Ask(clicks == 2 ? TreeAction.Activate : TreeAction.Select, row);
             }
         }
         else if (_controls[n] is TableState table)
@@ -137,7 +143,7 @@ public sealed partial class ElementTree<TMsg>
                 table.Anchor = row;
             }
             table.FocusRow = row;
-            table.Ask(clicks >= 2 && !ctrl && !shift ? TableAction.Activate : TableAction.Select, row);
+            table.Ask(clicks == 2 && !ctrl && !shift ? TableAction.Activate : TableAction.Select, row);
         }
         FocusRow(list, row, quiet: true);
     }

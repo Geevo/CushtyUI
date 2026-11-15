@@ -2251,9 +2251,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         if (node.Virtual && node.VCount > 0) // every row counts, realised or not
             bottom = node.Rect.Y + node.Layout.Padding.Top + RowsHeight(ref node, node.VCount, node.VRowHeight + node.Layout.Gap) - node.Layout.Gap;
-        var extent = new Vector2(
-            PixelSnap.Round((right - node.Rect.X + node.Layout.Padding.Right) * PixelScale) / PixelScale,
-            PixelSnap.Round((bottom - node.Rect.Y + node.Layout.Padding.Bottom) * PixelScale) / PixelScale);
+        // Snapped edge by edge, as the bounds are: content that just fits is exactly as wide as the snapped box, and a
+        // box at half a pixel gets no bar from a whole-size rounding that the box's own edges didn't make.
+        RectF snapped = SnapToPixels(new RectF(node.Rect.X, node.Rect.Y,
+            right + node.Layout.Padding.Right - node.Rect.X, bottom + node.Layout.Padding.Bottom - node.Rect.Y));
+        var extent = new Vector2(snapped.Width, snapped.Height);
         float bar = node.Layout.Scrollbar;
         if (node.HasSentExtent && node.SentExtent == extent && node.SentScrollbar == bar) return;
         node.HasSentExtent = true;
@@ -2630,18 +2632,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (!snapshot.TryGetBounds(n + 1, out RectF rect)) continue;
             snapshot.TryGetScrollOffset(n + 1, out Vector2 offset);
             snapshot.TryGetToLocal(n + 1, out Matrix3x2 toLocal);
+            // Each scroller converts the window point itself, through every transform above it.
             Vector2 at = Vector2.Transform(new Vector2(x, y), toLocal);
-            x = at.X;
-            y = at.Y;
+            bool bars = false;
             for (int axis = 1; axis >= 0; axis--)
             {
                 if (!Scrollbars.Track(rect, node.SentExtent, node.Layout.Scrollbar, axis, out RectF track)) continue;
+                bars = true;
                 RectF hit = axis == 1
                     ? new RectF(track.X - ScrollbarHitSlop, track.Y, track.Width + 2 * ScrollbarHitSlop, track.Height)
                     : new RectF(track.X, track.Y - ScrollbarHitSlop, track.Width, track.Height + 2 * ScrollbarHitSlop);
-                if (!hit.Contains(x, y)) continue;
+                if (!hit.Contains(at.X, at.Y)) continue;
                 Scrollbars.Thumb(rect, node.SentExtent, node.Layout.Scrollbar, axis, axis == 0 ? offset.X : offset.Y, out RectF thumb);
-                float p = axis == 1 ? y : x, start = axis == 1 ? thumb.Y : thumb.X, length = axis == 1 ? thumb.Height : thumb.Width;
+                float p = axis == 1 ? at.Y : at.X, start = axis == 1 ? thumb.Y : thumb.X, length = axis == 1 ? thumb.Height : thumb.Width;
                 if (p >= start && p < start + length)
                 {
                     _dragScroller = n;
@@ -2661,7 +2664,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
                 return true;
             }
-            return false; // the innermost container with bars owns the press
+            // The innermost container showing a bar owns the press; one with nothing to scroll shows none, and an
+            // outer list's bar over it still takes the press.
+            if (bars) return false;
         }
         return false;
     }

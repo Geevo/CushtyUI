@@ -51,7 +51,7 @@ public sealed partial class Ui<TMsg>
     private void TreeItem(TreeState state, in TreeRow row, int index, TMsg changed)
     {
         bool selected = index == state.Selected;
-        Element<TMsg> item = Row().Key(row.Id >= 0 ? row.Id : index).Padding(new Edges(4 + row.Depth * TreeIndent, 0, 8, 0)).Gap(4).AlignItems(Align.Center)
+        Element<TMsg> item = Row().Key(row.Id >= 0 ? row.Id : index).Padding(new Edges(0, 0, 8, 0)).Gap(4).AlignItems(Align.Center)
             .Radius(MathF.Max(0, Theme.Radius - 2)).Fill(selected ? Theme.Selection : ColorF.Transparent)
             .HoverFill(selected ? Theme.Selection : Theme.Hover).OnClick(changed).Role(UI.Role.TreeItem, selected);
         ref ElementDesc<TMsg> d = ref Items[item.Index];
@@ -61,7 +61,9 @@ public sealed partial class Ui<TMsg>
         d.Expanded = row.HasChildren && row.Expanded;
         using (item.Begin())
         {
-            Element<TMsg> chevron = Box().Key(1).Size(16, 16).Role(UI.Role.Decoration);
+            // The chevron's target is everything before it, the row's full height: the arrow alone is small.
+            Element<TMsg> chevron = Row().Key(1).Width(4 + row.Depth * TreeIndent + 16).FillHeight().AlignItems(Align.Center)
+                .Justify(Justify.End).Role(UI.Role.Decoration);
             ref ElementDesc<TMsg> c = ref Items[chevron.Index];
             c.Part = ControlPart.TreeChevron;
             c.Control = state;

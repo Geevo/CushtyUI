@@ -420,6 +420,34 @@ public class SpellingTests
         await Allocations.AssertNone(bytes);
     }
 
+    // Headless frames have no swapchain to hold the app back. On lavapipe this test's edits queued frames far ahead of
+    // the GPU, each holding its uploads until it ran, and the process reached 7 GB.
+    [Test]
+    public async Task HeadlessFramesNeverRunMoreThanTwoAheadOfTheGpu()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var text = new StringBuilder();
+        while (text.Length < 10000) text.Append("some words with a typo in teh middle and mroe here\n");
+        var app = new SpellApp(Prose());
+        app.Field.Multiline = true;
+        app.Field.SetText(text.ToString());
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle(3);
+        host.Focus("Subject", Role.TextField);
+        int most = 0;
+        for (int i = 0; i < 40; i++)
+        {
+            host.Key(Keys.End);
+            host.Type(" helo");
+            host.Settle();
+            most = Math.Max(most, host.FramesUnfinishedOnGpu);
+            for (int k = 0; k < 5; k++) host.Key(Keys.Backspace);
+            host.Settle();
+            most = Math.Max(most, host.FramesUnfinishedOnGpu);
+        }
+        await Assert.That(most).IsLessThanOrEqualTo(2);
+    }
+
     [Test, NotInParallel("atspi")]
     public async Task AScreenReaderHearsAMisspelledWordOverAtSpi()
     {

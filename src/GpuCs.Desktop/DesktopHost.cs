@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using GpuCs.Compositing;
 using GpuCs.Motion;
 using GpuCs.Platform;
@@ -32,6 +33,15 @@ public static class DesktopHost
         Sdl3Window window = main.Window;
         RenderLoop render = main.Render;
         GpuCs.Imaging.ImageSource.Loaded = window.WakePlain; // a finished decode wakes the loop to lay it out
+        // Ctrl+C or a kill closes the app the way its window would: the loop ends, the summary prints, OnClosed runs.
+        Action<PosixSignalContext> stop = context =>
+        {
+            context.Cancel = true;
+            Volatile.Write(ref ui.SharedQuit.Value, true);
+            window.WakePlain();
+        };
+        using var onInterrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, stop);
+        using var onTerminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, stop);
 
         int v = Sdl3Window.SdlVersion;
         (int pw, int ph) = window.PixelSize;

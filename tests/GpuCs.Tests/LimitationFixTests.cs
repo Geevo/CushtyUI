@@ -194,6 +194,28 @@ public class ScrollChainAndHoverTests
         await Assert.That(sink.Compositor.GetScrollOffset(outer, t).Y).IsEqualTo(300f);
     }
 
+    // A list at half a pixel whose rows just fit: its box snaps edge by edge, and so must what it holds, or the
+    // whole-size rounding makes the content a pixel wider than the box and a bar appears that scrolls one pixel.
+    [Test]
+    [Arguments(0.5f, 100.5f)]
+    [Arguments(1.5f, 100.5f)]
+    [Arguments(0.25f, 100.5f)]
+    [Arguments(0.5f, 99.5f)]
+    public async Task ContentThatFitsAListAtHalfAPixelDoesNotScrollSideways(float left, float width)
+    {
+        var (tree, ui, sink) = Make();
+        ui.Reset(400, 300);
+        ui.Root.AlignItems(Align.Start).Padding(new Edges(left, 0, 0, 0));
+        using (ui.Column().Key(1).Width(width).Height(100).Padding(4).Scroll(ScrollMode.Both).Begin())
+            for (int i = 0; i < 3; i++) ui.Box().Key(i).Height(20).FillWidth().Fill(ColorF.White);
+        tree.Update(ui, 0);
+        int list = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        tree.Wheel(tree.FindChild(list, 0), 300, 0, 0);
+        double t = 0;
+        Settle(sink.Compositor, ref t);
+        await Assert.That(sink.Compositor.GetScrollOffset(list, t).X).IsEqualTo(0f);
+    }
+
     [Test]
     public async Task OverscrollRubberBandsTheInnermostAndLeavesTheOuterAlone()
     {

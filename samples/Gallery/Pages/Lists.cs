@@ -88,7 +88,7 @@ public sealed partial class GalleryApp
 
     // The tree: its open folders flattened into rows.
     private readonly Node _project = MakeProject();
-    private readonly TreeState _folders = new(0);
+    private readonly TreeState _folders = new(0) { OpenOnClick = true };
     private TreeRow[] _treeRows = new TreeRow[64];
     private Node[] _treeNodes = new Node[64];
     private int _treeCount;

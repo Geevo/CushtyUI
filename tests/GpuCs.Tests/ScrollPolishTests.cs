@@ -130,6 +130,39 @@ public class ScrollPolishTests
         await Assert.That(tree.VirtualWindowsStale).IsTrue();
     }
 
+    // The press is on the outer list's thumb but inside an inner scroller that has nothing to scroll and shows no bar.
+    // The inner one took the press as the innermost scroller and did nothing with it.
+    [Test]
+    public async Task TheThumbOfAScrolledListTakesAPressOverAnInnerScroller()
+    {
+        var (tree, ui, sink) = Make();
+        ui.Reset(400, 600);
+        ui.Root.AlignItems(Align.Start);
+        using (ui.Column().Key(1).Size(200, 200).Scroll().Scrollbars().Begin())
+        {
+            using (ui.Column().Key(1).Size(200, 400).Scroll().Scrollbars().Begin())
+                ui.Box().Key(1).Height(20).FillWidth().Fill(ColorF.White);
+            ui.Box().Key(2).Height(200).FillWidth().Fill(ColorF.White);
+        }
+        tree.Update(ui, 0);
+        int outer = tree.FindChild(ElementTree<Msg>.RootVisualId, 1), inner = tree.FindChild(outer, 1);
+        double t = 0;
+        tree.Wheel(tree.FindChild(inner, 1), 0, 200, t); // the inner one can't scroll: the outer takes it
+        PresentationSnapshot snap = Settle(sink, ref t);
+        await Assert.That(OffsetY(sink, outer, t)).IsEqualTo(200f);
+
+        RectF rect = tree.LayoutRect(outer);
+        Scrollbars.Thumb(rect, new Vector2(200, 600), 6, 1, 200, out RectF thumb);
+        float x = thumb.X + 3, y = thumb.Y + thumb.Height / 2;
+        int hit = snap.HitTest(x, y);
+        await Assert.That(hit == inner || tree.FindChild(inner, 1) == hit).IsTrue(); // inside the inner scroller
+        await Assert.That(tree.ScrollbarPointerDown(hit, x, y, snap, t)).IsTrue();
+        await Assert.That(tree.DraggingScrollbar).IsTrue();
+        tree.ScrollbarPointerUp(t);
+        Settle(sink, ref t);
+        await Assert.That(OffsetY(sink, outer, t)).IsEqualTo(200f);
+    }
+
     [Test]
     public async Task ClickingTheTrackPagesTowardsThePointer()
     {

@@ -141,8 +141,18 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
     private readonly bool _offscreen;
     private TextureHandle _targetH;
 
+    // Offscreen frames have no swapchain to hold the CPU back, so a fast app could queue frames far ahead of a slow
+    // GPU (lavapipe), each holding its uploads until it runs: one test reached 7 GB. BeginFrame waits while this
+    // many are unfinished. The count is native memory, never freed, as _slotState is: a cancelled callback may still
+    // arrive while the instance is torn down.
+    private const int OffscreenFramesInFlight = 2;
+    private int* _offscreenInFlight;
+
     /// <summary>True for a renderer made by <see cref="CreateOffscreen"/>.</summary>
     public bool IsOffscreen => _offscreen;
+
+    /// <summary>Offscreen: frames submitted that the GPU hasn't finished, as last seen. Never more than two.</summary>
+    public int FramesUnfinished => _offscreen ? Volatile.Read(ref *_offscreenInFlight) : 0;
 
     /// <summary>
     /// A renderer with no window: frames render into an RGBA8Unorm texture of the given size, and
@@ -158,6 +168,7 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
         _instance = WebGPU.CreateInstance() ?? throw new InvalidOperationException("wgpuCreateInstance failed (Dawn not loadable?).");
         _instanceH = WebGPUMarshal.GetHandle(_instance);
         _offscreen = true;
+        _offscreenInFlight = (int*)NativeMemory.AllocZeroed(1, sizeof(int));
         _self = GCHandle.Alloc(this);
         _pacing = PresentPacing.Fifo;
         CreateDeviceResources();
@@ -919,6 +930,11 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
         if (!_configured) return FrameStatus.Skipped;
         if (_offscreen)
         {
+            while (Volatile.Read(ref *_offscreenInFlight) >= OffscreenFramesInFlight && _lossReason == null)
+            {
+                Thread.Yield();
+                WebGPU_FFI.InstanceProcessEvents(_instanceH);
+            }
             _frameTexture = _targetH;
             return FrameStatus.Presented;
         }
@@ -1077,12 +1093,24 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
         if (_offscreen)
         {
             _frameTexture = default; // _targetH keeps the frame for ReadPixels
+            (*_offscreenInFlight)++;
+            var done = new QueueWorkDoneCallbackInfoFFI
+            {
+                Mode = CallbackMode.AllowProcessEvents,
+                Callback = &OnOffscreenFrameDone,
+                Userdata1 = _offscreenInFlight,
+            };
+            WebGPU_FFI.QueueOnSubmittedWorkDone(_queueH, done);
             return;
         }
         _surfaceH.Present();
         _frameTexture.Release();
         _frameTexture = default;
     }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    private static void OnOffscreenFrameDone(QueueWorkDoneStatus status, StringViewFFI message, void* count, void* unused)
+        => (*(int*)count)--; // done, failed or cancelled, the frame no longer waits on the GPU
 
     private void ReleaseTarget()
     {

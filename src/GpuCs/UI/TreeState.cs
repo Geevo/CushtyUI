@@ -27,7 +27,7 @@ public enum TreeAction : byte
     Expand,
     /// <summary>Close the row.</summary>
     Collapse,
-    /// <summary>Enter, or a double click: open the thing the row stands for.</summary>
+    /// <summary>Enter, or a double click (the second click only, not a third): open the thing the row stands for.</summary>
     Activate,
 }
 
@@ -42,6 +42,12 @@ public sealed class TreeState
 
     /// <summary>The selected row (an index into the rows), or -1.</summary>
     public int Selected { get; set; }
+
+    /// <summary>
+    /// A click anywhere on a row with children selects it and opens or closes it, as in an editor's file tree. Off
+    /// (the default), a click selects and only the chevron, or a double click, opens one.
+    /// </summary>
+    public bool OpenOnClick { get; set; }
 
     /// <summary>What the last message asks for.</summary>
     public TreeAction Action { get; internal set; }

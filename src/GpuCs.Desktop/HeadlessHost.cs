@@ -257,6 +257,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public int LastBackdropSegments => _renderer?.LastBackdropSegments ?? 0;
     public int LastBackdropBlurs => _renderer?.LastBackdropBlurs ?? 0;
 
+    /// <summary>Frames submitted that the GPU hasn't finished; the renderer waits while there are two.</summary>
+    public int FramesUnfinishedOnGpu => _renderer?.FramesUnfinished ?? 0;
+
     /// <summary>Adapter and backend of the offscreen renderer, or "none" without one.</summary>
     public string RendererDescription => _renderer is { } r ? $"{r.AdapterName} via Dawn/{r.BackendName}" : "none";
 
@@ -315,6 +318,18 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Ui.Commit();
         AccessibilityBridge?.AfterCommit();
         Frame();
+    }
+
+    /// <summary>
+    /// Resizes the window to <paramref name="width"/> x <paramref name="height"/> logical px, as a drag on its edge
+    /// does: the app lays out again at the new size on the next pump.
+    /// </summary>
+    public void Resize(float width, float height)
+    {
+        int pw = (int)MathF.Round(width * Ui.Scale), ph = (int)MathF.Round(height * Ui.Scale);
+        DesktopHost.ApplySize(Ui, pw, ph, Ui.Scale);
+        _app.OnResize(Ui);
+        Pump();
     }
 
     /// <summary>Moves the clock forward in frame-sized steps, pumping at each.</summary>
