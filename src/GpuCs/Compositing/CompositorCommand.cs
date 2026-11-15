@@ -82,6 +82,11 @@ public enum CommandKind : byte
     SetLoop,
     /// <summary>The window is hidden or minimised (Value.X = 1) or shown again (0): looping motion draws no frames while hidden.</summary>
     SetWindowHidden,
+    /// <summary>
+    /// The visual's children also follow the sideways scroll of the scroller with visual id Value.X (0 stops it): a
+    /// table's header moving with its body.
+    /// </summary>
+    SetScrollFollow,
 }
 
 /// <summary>Looping motions the compositor runs by itself (a spinner turning, an indeterminate progress bar sliding).</summary>
@@ -227,6 +232,10 @@ public struct CompositorCommand
     /// </summary>
     public static CompositorCommand Clip(int id, int clipVisualId, double time, bool unclipped = false, bool passThrough = false) =>
         new() { Kind = CommandKind.SetClip, VisualId = id, Value = new(clipVisualId, unclipped ? 1 : 0, passThrough ? 1 : 0, 0), Time = time };
+
+    /// <summary>The visual's children also move with the sideways scroll of <paramref name="scrollerId"/> (0: none).</summary>
+    public static CompositorCommand ScrollFollow(int id, int scrollerId, double time) =>
+        new() { Kind = CommandKind.SetScrollFollow, VisualId = id, Value = new(scrollerId, 0, 0, 0), Time = time };
 
     public static CompositorCommand Text(int id, int glyphCount, int font, float size, double time, bool clip = false) =>
         new() { Kind = CommandKind.SetText, VisualId = id, Value = new(glyphCount, font, size, clip ? 1 : 0), Time = time };

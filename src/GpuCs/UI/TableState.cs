@@ -46,6 +46,23 @@ public sealed class TableState
     /// <summary>Each column's width in logical px, as the user left it.</summary>
     public float[] Widths { get; }
 
+    /// <summary>
+    /// When the columns are wider than the table, its rows scroll sideways (Shift+wheel, a touchpad, the bar) and the
+    /// header moves with them. Off by default: the columns then fit as they can.
+    /// </summary>
+    public bool ScrollSideways { get; set; }
+
+    /// <summary>The columns' widths added up, in logical px.</summary>
+    public float TotalWidth
+    {
+        get
+        {
+            float sum = 0;
+            for (int i = 0; i < Widths.Length; i++) sum += Widths[i];
+            return sum;
+        }
+    }
+
     /// <summary>The column the header shows as sorted, or -1.</summary>
     public int SortColumn { get; set; } = -1;
 

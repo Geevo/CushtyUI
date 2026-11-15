@@ -121,6 +121,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool HasDismiss;
         public bool SentUnclipped;
         public bool SentPassThrough;
+        public int SentScrollFollow;    // visual id of the scroller this one's children follow sideways (a table's header)
         public bool AlphaGroup;     // has had an opacity other than 1: its children are placed under it to inherit it
         public bool TransformGroup; // has had a transform: its children are placed under it to be drawn through it
         public Transform2D SentTransform;
@@ -2205,7 +2206,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Length crossLength = row ? cl.Height : cl.Width;
                 Align align = cl.AlignSelf ?? l.AlignItems;
                 bool stretch = crossLength.Kind == SizeKind.Fill || (crossLength.Kind == SizeKind.Auto && align == Align.Stretch);
-                float crossSize = stretch ? depth : CrossOf(c, row);
+                // A stretched child still keeps its own least and most size across, as in CSS.
+                float crossSize = !stretch ? CrossOf(c, row)
+                    : row ? Clamp(depth, cl.MinHeight, cl.MaxHeight) : Clamp(depth, cl.MinWidth, cl.MaxWidth);
                 float crossOffset = align switch
                 {
                     Align.Center => (depth - crossSize) * 0.5f,
@@ -2243,6 +2246,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private void SyncScrollExtent(int n)
     {
         ref Node node = ref _nodes[n];
+        if (node.Part == ControlPart.TableBody) FollowTableBody(n);
         float right = node.Rect.X, bottom = node.Rect.Y;
         for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
         {
@@ -2262,6 +2266,22 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.SentExtent = extent;
         node.SentScrollbar = bar;
         Send(CompositorCommand.ScrollExtent(n + 1, extent.X, extent.Y, _now, bar));
+    }
+
+    // A table's header moves sideways with its body, on the render thread, so the titles stay over their columns.
+    private void FollowTableBody(int body)
+    {
+        int table = _nodes[body].Parent;
+        if (table < 0) return;
+        for (int h = _nodes[table].FirstChild; h >= 0; h = _nodes[h].NextSibling)
+        {
+            if (_nodes[h].Part != ControlPart.TableHeader) continue;
+            int source = _nodes[body].Layout.Scroll == ScrollMode.Both ? body + 1 : 0;
+            if (_nodes[h].SentScrollFollow == source) return;
+            _nodes[h].SentScrollFollow = source;
+            Send(CompositorCommand.ScrollFollow(h + 1, source, _now));
+            return;
+        }
     }
 
     private static float GrowWeight(ref LayoutStyle l, bool row)

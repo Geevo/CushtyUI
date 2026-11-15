@@ -1,0 +1,409 @@
+// Layout: rows and columns with their gaps and alignment, growth, wrapping, the grid, splitters, scrolling, absolute
+// placement, tabs, expanders and accordions. Every stage is live: change a setting and the boxes spring to their places.
+
+using GpuCs;
+using GpuCs.UI;
+
+public sealed partial class GalleryApp
+{
+    private static readonly string[] Directions = ["Row", "Column"];
+    private static readonly string[] Justifies = ["Start", "Center", "End", "Between", "Around"];
+    private static readonly string[] Aligns = ["Stretch", "Start", "Center", "End"];
+    private static readonly string[] JustifyNames = ["Start", "Center", "End", "SpaceBetween", "SpaceAround"];
+    private static readonly string[] AlignNames = ["Stretch", "Start", "Center", "End"];
+    private static readonly string[] Tags =
+    [
+        "Typography", "Spacing", "Colour", "Motion", "Glass", "Shadows", "Icons", "Grids", "Splitters", "Scrolling",
+        "Tabs", "Focus", "Accessibility", "Dark mode", "Springs",
+    ];
+    private const string Digits = "123456789";
+    private static readonly string[] GrowLabels = ["Grow(1)", "Grow(2)", "Grow(3)"];
+    private static readonly string[] GridPresets = ["Feature", "Columns", "Even"];
+    private static readonly string[] GridTileNames = ["Revenue", "Visitors", "Orders", "Refunds", "Uptime", "Signups"];
+
+    // Each preset puts the six tiles in a 4 by 3 grid: column, row, column span, row span.
+    private static readonly (int C, int R, int Cs, int Rs)[][] GridCells =
+    [
+        [(0, 0, 2, 2), (2, 0, 2, 1), (2, 1, 1, 1), (3, 1, 1, 1), (0, 2, 1, 1), (1, 2, 3, 1)],
+        [(0, 0, 1, 3), (1, 0, 2, 1), (3, 0, 1, 2), (1, 1, 1, 2), (2, 1, 1, 2), (3, 2, 1, 1)],
+        [(0, 0, 2, 1), (2, 0, 2, 1), (0, 1, 2, 1), (2, 1, 2, 1), (0, 2, 2, 1), (2, 2, 2, 1)],
+    ];
+
+    private static readonly string[] SectionTabs = ["Overview", "Activity", "Members", "Settings"];
+    private static readonly string[] TabTexts =
+    [
+        "A tab list is one Tab stop. Left and Right move between tabs and select them, and Ctrl+Tab cycles from anywhere in the window.",
+        "The underline slides to the selected tab on the theme's spring. When the tabs don't fit, the row scrolls sideways and keeps the selected one in view.",
+        "Put the selected tab's content in a TabPanel under the tabs. Screen readers read it as the panel of that tab.",
+        "Only the selected tab's panel is described, so a hidden tab costs nothing.",
+    ];
+    private static readonly string[] Questions =
+    [
+        "What is an accordion for?",
+        "Can more than one section be open?",
+        "Do the sections below move?",
+    ];
+    private static readonly string[] Answers =
+    [
+        "A long page of answers or settings, where only a few are wanted at a time. Each section is an expander with a rule between them.",
+        "Which sections are open is the app's. This one keeps one open: opening a section closes the last, and opening it again closes it.",
+        "Yes. The accordion animates, so as a section opens the ones below slide down to make room, and slide back as it shuts.",
+    ];
+
+    private int _flexDirection, _justify, _align = 2;
+    private readonly SliderState _flexGap = new(0, 40, 12, step: 1);
+    private readonly SliderState _wrapWidth = new(220, 920, 560, step: 1);
+    private readonly int[] _grow = [1, 2, 1];
+    private int _gridPreset;
+    private readonly SplitState _splitSide = new(220, 140, 260);
+    private readonly SplitState _splitStack = new(150, 70, 70);
+    private readonly SliderState _placeX = new(0, 100, 15, step: 1);
+    private readonly SliderState _placeY = new(0, 100, 25, step: 1);
+    private float _stageWidth = 400, _wrapRoom = 900;
+    private int _sectionTab;
+
+    private float WrapShown => MathF.Min(_wrapWidth.Value, _wrapRoom);
+    private float PlaceX => MathF.Round(_placeX.Value / 100 * MathF.Max(0, _stageWidth - 56));
+    private float PlaceY => MathF.Round(_placeY.Value / 100 * (220 - 56));
+    private bool _advanced, _proxy = true, _offline;
+    private int _openQuestion = 0;
+
+    private void LayoutPage(Ui<Msg> ui)
+    {
+        Header(ui, "COMPONENTS", "Layout",
+            "Rows and columns that space, align, grow and wrap their children, the grid, splitters, scrolling, absolute placement, tabs and expanders. Change a setting and the boxes spring to their new places.");
+        FlexCard(ui, 2);
+        using (ui.Grid().Key(3).Columns(2).Gap(16).Begin())
+        {
+            GrowCard(ui, 1);
+            GridCard(ui, 2);
+        }
+        WrapCard(ui, 4);
+        SplitCard(ui, 5);
+        using (ui.Grid().Key(6).Columns(2).Gap(16).Begin())
+        {
+            ScrollCard(ui, 1);
+            PlaceCard(ui, 2);
+        }
+        using (ui.Grid().Key(7).Columns(2).Gap(16).Begin())
+        {
+            TabsCard(ui, 1);
+            DisclosureCard(ui, 2);
+        }
+    }
+
+    // Rows and columns: direction, justify, align and gap, with the builder that makes what is shown.
+    private void FlexCard(Ui<Msg> ui, int key)
+    {
+        Theme t = ui.Theme;
+        using (Card(ui, key, "Rows and columns", "A row or a column lays its children out along one axis. Justify spreads them along it, align places them across it, and the gap spaces them."))
+        {
+            using (ui.Row().Key(1).Gap(16).WrapItems().AlignItems(Align.Center).Begin())
+            {
+                using (ui.Segmented().Key(1).Label("Direction").Begin())
+                    for (int i = 0; i < Directions.Length; i++)
+                        ui.Segment(_flexDirection == i, new Msg(Act.FlexDirection, i), Directions[i]).Key(i + 1);
+                using (ui.Segmented().Key(2).Label("Justify").Begin())
+                    for (int i = 0; i < Justifies.Length; i++)
+                        ui.Segment(_justify == i, new Msg(Act.FlexJustify, i), Justifies[i]).Key(i + 1);
+                using (ui.Segmented().Key(3).Label("Align").Begin())
+                    for (int i = 0; i < Aligns.Length; i++)
+                        ui.Segment(_align == i, new Msg(Act.FlexAlign, i), Aligns[i]).Key(i + 1);
+                using (ui.Row().Key(4).Gap(10).AlignItems(Align.Center).Begin())
+                {
+                    ui.Text("Gap").Key(1).FontSize(Look.Small).TextColor(t.MutedText);
+                    ui.Slider(_flexGap, new Msg(Act.FlexGap)).Key(2).Width(140).Label("Gap");
+                    Span<char> buf = stackalloc char[16];
+                    ui.Text(Format(buf, $"{_flexGap.Value:0} px")).Key(3).FontSize(Look.Small).TextColor(t.MutedText).Width(40);
+                }
+            }
+
+            bool row = _flexDirection == 0;
+            bool stretch = _align == 0;
+            using (ui.Box().Key(2).FillWidth().Height(260).Padding(16).Radius(Look.ControlRadius).Fill(StageFill(t)).Border(1, t.Border)
+                .Direction(row ? Axis.Row : Axis.Column).Justify((Justify)_justify).AlignItems((Align)_align).Gap(_flexGap.Value)
+                .Role(Role.Group).Label("Stage").Begin())
+            {
+                ReadOnlySpan<(float W, float H)> sizes = [(64, 48), (110, 80), (56, 104), (88, 60)];
+                for (int i = 0; i < sizes.Length; i++)
+                {
+                    Element<Msg> box = ui.Box().Key(i + 1).Radius(10).Center().Role(Role.Decoration)
+                        .LinearGradient(t.Accent.WithAlpha(0.95f - 0.15f * i), Look.Partner(_accent).WithAlpha(0.95f - 0.15f * i), 135);
+                    // Stretched, a box keeps only its length along the axis and fills the stage across it.
+                    if (!stretch) box.Size(sizes[i].W, sizes[i].H);
+                    else if (row) box.Width(sizes[i].W);
+                    else box.Height(sizes[i].H * 0.45f);
+                    using (box.Begin())
+                        ui.Text(Digits.AsSpan(i, 1)).Key(1).Bold().TextColor(t.OnAccent);
+                }
+            }
+
+            Span<char> code = stackalloc char[128];
+            Code(ui, 3, Format(code, $"ui.{Directions[_flexDirection]}().Justify(Justify.{JustifyNames[_justify]}).AlignItems(Align.{AlignNames[_align]}).Gap({_flexGap.Value:0})"));
+        }
+    }
+
+    // Growth: children share the space left over by their weights. Click one to change its weight.
+    private void GrowCard(Ui<Msg> ui, int key)
+    {
+        Theme t = ui.Theme;
+        using (Card(ui, key, "Growth", "Children with Grow share what is left of the row by their weights. Click a box to change its weight. The last box has a fixed width."))
+        {
+            using (ui.Row().Key(1).FillWidth().Height(88).Gap(8).Begin())
+            {
+                for (int i = 0; i < _grow.Length; i++)
+                {
+                    string text = GrowLabels[_grow[i] - 1];
+                    using (ui.Column().Key(i + 1).Grow(_grow[i]).FillHeight().Radius(10).Center().Gap(2)
+                        .Fill(t.Accent.WithAlpha(t.IsDark ? 0.14f + 0.08f * _grow[i] : 0.08f + 0.06f * _grow[i]))
+                        .HoverFill(t.Accent.WithAlpha(t.IsDark ? 0.20f + 0.08f * _grow[i] : 0.12f + 0.06f * _grow[i]))
+                        .PressedFill(t.Accent.WithAlpha(0.40f)).OnClick(new Msg(Act.GrowWeight, i))
+                        .Role(Role.Button).Label(text).Begin())
+                        ui.Text(text).Key(1).FontSize(Look.Small).Bold().TextColor(t.Text).Role(Role.Decoration);
+                }
+                using (ui.Column().Key(9).Width(72).FillHeight().Radius(10).Center().Border(1, t.FieldBorder).Role(Role.Decoration).Begin())
+                    ui.Text("72 px").Key(1).FontSize(Look.Small).TextColor(t.MutedText);
+            }
+            using (ui.Row().Key(2).Gap(8).AlignItems(Align.Center).Begin())
+            {
+                ui.Button(new Msg(Act.GrowReset), "Even them out").Key(1).Disabled(_grow[0] == 1 && _grow[1] == 1 && _grow[2] == 1);
+                ui.Text("Weights go 1, 2, 3, then back to 1.").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+            }
+        }
+    }
+
+    // The grid: tracks, and cells that span them. A preset moves the tiles between cells.
+    private void GridCard(Ui<Msg> ui, int key)
+    {
+        Theme t = ui.Theme;
+        using (Card(ui, key, "Grid", "Column and row tracks, and children that span cells. Pick a layout and the tiles move to their new cells."))
+        {
+            using (ui.Segmented().Key(1).Label("Grid layout").AlignSelf(Align.Start).Begin())
+                for (int i = 0; i < GridPresets.Length; i++)
+                    ui.Segment(_gridPreset == i, new Msg(Act.GridPreset, i), GridPresets[i]).Key(i + 1);
+            (int C, int R, int Cs, int Rs)[] cells = GridCells[_gridPreset];
+            using (ui.Grid().Key(2).Columns(4).Rows(Track.Px(64), Track.Px(64), Track.Px(64)).Gap(8).Role(Role.Group).Label("Tiles").Begin())
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    (int c, int r, int cs, int rs) = cells[i];
+                    bool big = cs * rs >= 3;
+                    using (ui.Column().Key(i + 1).Cell(c, r, cs, rs).Padding(10, 8).Radius(10).Gap(2)
+                        .Fill(i == 0 ? t.Accent.WithAlpha(t.IsDark ? 0.30f : 0.16f) : StageFill(t)).Border(1, t.Border).Role(Role.Decoration).Begin())
+                    {
+                        ui.Text(GridTileNames[i]).Key(1).FontSize(Look.Caption).TextColor(t.MutedText);
+                        ui.Text(TileValues[i]).Key(2).FontSize(big ? Look.Heading : Look.Body).Bold();
+                    }
+                }
+        }
+    }
+
+    private static readonly string[] TileValues = ["$48,210", "12,904", "1,318", "42", "99.98%", "860"];
+
+    // Wrapping: tags flow onto more lines as the box narrows.
+    private void WrapCard(Ui<Msg> ui, int key)
+    {
+        Theme t = ui.Theme;
+        using (Card(ui, key, "Wrapping", "Children that don't fit flow onto the next line. Drag to change the width of the box, and the tags move between lines."))
+        {
+            // The row spans the card; its width, as last laid out, caps the box so it never spills out of the card.
+            using (ui.Row().Key("layout.wrap.room").FillWidth().Gap(16).AlignItems(Align.Center).OnResize(new Msg(Act.LayoutRoom)).Begin())
+            {
+                ui.Slider(_wrapWidth, new Msg(Act.WrapWidth)).Key(1).Width(320).Label("Width");
+                Span<char> buf = stackalloc char[24];
+                ui.Text(Format(buf, $"{WrapShown:0} px wide")).Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+            }
+            using (ui.Row().Key(2).Width(WrapShown).Padding(14).Gap(8, 8).WrapItems().Radius(Look.ControlRadius)
+                .Fill(StageFill(t)).Border(1, t.Accent.WithAlpha(0.35f)).Role(Role.Group).Label("Tags").Begin())
+                for (int i = 0; i < Tags.Length; i++)
+                    ui.Text(Tags[i]).Key(i + 1).FontSize(Look.Small).Padding(12, 6).Radius(99).Fill(t.Surface).Border(1, t.Border);
+        }
+    }
+
+    // Splitters: a sidebar beside two panes stacked one above the other, each divider dragged or moved with the keys.
+    private void SplitCard(Ui<Msg> ui, int key)
+    {
+        Theme t = ui.Theme;
+        using (Card(ui, key, "Splitters", "Drag a divider, or Tab to it and use the arrow keys (Shift for one pixel), Home and End. Each pane keeps to its minimum."))
+        {
+            using (ui.Column().Key(1).FillWidth().Height(300).Radius(Look.ControlRadius).Border(1, t.Border).Clip().Begin())
+            using (ui.Split(_splitSide, new Msg(Act.Split)).Key(1).Label("Sidebar and content").Begin())
+            {
+                Pane(ui, 1, "Sidebar", Shown(_splitSide), "wide", t.Accent.WithAlpha(t.IsDark ? 0.10f : 0.06f));
+                using (ui.Column().Key(2).Grow().FillHeight().Begin())
+                using (ui.Split(_splitStack, new Msg(Act.Split)).Key(1).Direction(Axis.Column).Label("Top and bottom").Begin())
+                {
+                    Pane(ui, 1, "Top", Shown(_splitStack), "tall", StageFill(t));
+                    Pane(ui, 2, "Bottom", -1, "", t.Surface);
+                }
+            }
+        }
+    }
+
+    // Before its first layout a split has shown nothing: its position is what it will show.
+    private static float Shown(SplitState s) => s.Shown > 0 ? s.Shown : s.Position;
+
+    private static void Pane(Ui<Msg> ui, int key, string name, float size, string unit, ColorF fill)
+    {
+        Theme t = ui.Theme;
+        using (ui.Column().Key(key).Grow().FillWidth().FillHeight().Padding(16).Gap(4).Fill(fill).Begin())
+        {
+            ui.Text(name).Key(1).Bold();
+            Span<char> buf = stackalloc char[24];
+            ui.Text(size < 0 ? "Takes the rest" : Format(buf, $"{size:0} px {unit}")).Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+        }
+    }
+
+    // Scrolling: a column that scrolls down, and a row of cards that scrolls sideways, each with overlay bars.
+    private void ScrollCard(Ui<Msg> ui, int key)
+    {
+        Theme t = ui.Theme;
+        using (Card(ui, key, "Scrolling", "Scroll runs on the render thread, so the app isn't called while it moves. Wheel, drag the bars, or click a track to page."))
+        {
+            using (ui.Column().Key(1).FillWidth().Height(150).Scroll().Scrollbars().Radius(Look.ControlRadius).Fill(StageFill(t))
+                .Border(1, t.Border).Role(Role.Group).Label("Release notes").Begin())
+            using (ui.Column().Key(1).FillWidth().Padding(14).Gap(10).Begin())
+                for (int i = 0; i < Notes.Length; i++)
+                    using (ui.Row().Key(i + 1).Gap(10).AlignItems(Align.Start).Begin())
+                    {
+                        ui.Box().Key(1).Size(6, 6).Radius(3).Fill(t.Accent).Translate(0, 7).Role(Role.Decoration);
+                        ui.Text(Notes[i]).Key(2).Grow().FontSize(Look.Small).Wrap().LineHeight(1.4f);
+                    }
+            using (ui.Row().Key(2).FillWidth().Height(112).Scroll(ScrollMode.Horizontal).Scrollbars().Gap(10).Padding(new Edges(0, 0, 0, 12))
+                .Role(Role.Group).Label("Colours").Begin())
+                for (int i = 0; i < 12; i++)
+                {
+                    ColorF a = Look.Accents[i % Look.Accents.Length], b = Look.Partner(i % Look.Accents.Length);
+                    using (ui.Column().Key(i + 1).Size(132, 96).Radius(12).Padding(12).Justify(Justify.End)
+                        .LinearGradient(a, b, 90 + 30 * (i % 4)).Role(Role.Decoration).Begin())
+                        ui.Text(Look.AccentNames[i % Look.AccentNames.Length]).Key(1).Bold().TextColor(ColorF.White);
+                }
+        }
+    }
+
+    private static readonly string[] Notes =
+    [
+        "Tree rows slide out from under their folder as it opens, and tuck back as it shuts.",
+        "Tables can scroll sideways, with the header following the columns.",
+        "A resize in the middle of a frame no longer stops the render thread.",
+        "Headless frames wait for the GPU when two are unfinished.",
+        "Page transitions: fade, slide, push and zoom, each on its own spring.",
+        "Text on a moving page draws with the glyphs it rests with, so nothing pops when it stops.",
+        "Scrolled text stays on its box, and the search box draws its focus ring.",
+        "The thumb of a scrolled list takes a press over an inner scroller.",
+    ];
+
+    // Absolute placement: a box placed by two sliders, and a badge pinned to an avatar's corner.
+    private void PlaceCard(Ui<Msg> ui, int key)
+    {
+        Theme t = ui.Theme;
+        using (Card(ui, key, "Absolute placement", "Absolute(x, y) takes a child out of the flow and puts it at a point in its parent. Move the box with the sliders."))
+        {
+            using (ui.Box().Key("layout.stage").FillWidth().Height(220).OnResize(new Msg(Act.LayoutRoom)).Radius(Look.ControlRadius).Fill(StageFill(t)).Border(1, t.Border).Clip()
+                .Role(Role.Group).Label("Placement").Begin())
+            {
+                // A dotted grid, so the position reads.
+                for (int gy = 1; gy < 5; gy++)
+                    for (int gx = 1; gx * 46 < _stageWidth; gx++)
+                        ui.Box().Key(100 + gy * 16 + gx).Absolute(gx * 46 - 1.5f, gy * 44 - 1.5f).Size(3, 3).Radius(1.5f)
+                            .Fill(t.MutedText.WithAlpha(0.25f)).Role(Role.Decoration);
+                using (ui.Box().Key(1).Absolute(PlaceX, PlaceY).Size(56, 56).Radius(14).Center()
+                    .LinearGradient(t.Accent, Look.Partner(_accent), 135).Shadow(0, 6, 16, t.Accent.WithAlpha(0.35f)).Role(Role.Decoration).Begin())
+                    ui.Icon(Look.Move).Key(1).Size(22, 22).TextColor(t.OnAccent);
+                // An avatar with its badge pinned over the corner.
+                using (ui.Box().Key(2).Absolute(_stageWidth - 88, 136).Size(56, 56).Role(Role.Image).Label("Avatar with 3 new messages").Begin())
+                {
+                    using (ui.Box().Key(1).Size(56, 56).Radius(28).Center().Fill(t.RaisedSurface).Border(1, t.Border).Begin())
+                        ui.Text("AL").Key(1).Bold().TextColor(t.MutedText);
+                    using (ui.Box().Key(2).Absolute(38, -4).Size(22, 22).Radius(11).Center().Fill(t.Error).Border(2, t.Surface).Begin())
+                        ui.Text("3").Key(1).FontSize(Look.Caption).Bold().TextColor(ColorF.White);
+                }
+            }
+            using (ui.Grid().Key(2).Columns(Track.Px(20), Track.Fr(1), Track.Px(56)).Gap(10, 8).AlignItems(Align.Center).Begin())
+            {
+                Span<char> buf = stackalloc char[16];
+                ui.Text("x").Key(1).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Slider(_placeX, new Msg(Act.Place)).Key(2).FillWidth().Label("x");
+                ui.Text(Format(buf, $"{PlaceX:0} px")).Key(3).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text("y").Key(4).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Slider(_placeY, new Msg(Act.Place)).Key(5).FillWidth().Label("y");
+                ui.Text(Format(buf, $"{PlaceY:0} px")).Key(6).FontSize(Look.Small).TextColor(t.MutedText);
+            }
+        }
+    }
+
+    // Tabs, with the selected tab's panel under them.
+    private void TabsCard(Ui<Msg> ui, int key)
+    {
+        Theme t = ui.Theme;
+        using (Card(ui, key, "Tabs", "Sections of one place, one shown at a time. The underline slides to the tab you pick."))
+        {
+            using (ui.Column().Key(1).Gap(0).Begin())
+            {
+                using (ui.Tabs().Key(1).Label("Project").Begin())
+                    for (int i = 0; i < SectionTabs.Length; i++)
+                        ui.Tab(_sectionTab == i, new Msg(Act.SectionTab, i), SectionTabs[i]).Key(i + 1);
+                ui.Box().Key(2).FillWidth().Height(1).Fill(t.Border).Role(Role.Decoration);
+            }
+            using (ui.TabPanel().Key(10 + _sectionTab).Label(SectionTabs[_sectionTab]).Gap(10).MinHeight(120).Begin())
+            {
+                ui.Text(SectionTabs[_sectionTab]).Key(1).FontSize(Look.Heading).Bold();
+                ui.Text(TabTexts[_sectionTab]).Key(2).FontSize(Look.Small).TextColor(t.MutedText).Wrap().LineHeight(1.45f);
+            }
+        }
+    }
+
+    // An expander on its own, and an accordion that keeps one section open.
+    private void DisclosureCard(Ui<Msg> ui, int key)
+    {
+        Theme t = ui.Theme;
+        using (Card(ui, key, "Expanders and accordions", "A header that opens and shuts what is under it. The body springs open, and what follows slides to make room."))
+        using (ui.Column().Key(1).Gap(14).Animate(t.Spring).Begin())
+        {
+            using (ui.Expander(_advanced, new Msg(Act.Expand), "Advanced settings").Key(1).Begin())
+            {
+                ui.Checkbox(_proxy, new Msg(Act.LayoutCheck, 0), "Use a proxy").Key(1);
+                ui.Checkbox(_offline, new Msg(Act.LayoutCheck, 1), "Keep a copy for offline use").Key(2);
+            }
+            using (ui.Accordion().Key(2).Begin())
+                for (int i = 0; i < Questions.Length; i++)
+                    using (ui.Expander(_openQuestion == i, new Msg(Act.Question, i), Questions[i]).Key(i + 1).Begin())
+                        ui.Text(Answers[i]).Key(1).FontSize(Look.Small).TextColor(t.MutedText).Wrap().LineHeight(1.45f);
+        }
+    }
+
+    /// <summary>A builder call, as it would be written, in a tinted strip.</summary>
+    private static void Code(Ui<Msg> ui, int key, ReadOnlySpan<char> code)
+    {
+        Theme t = ui.Theme;
+        using (ui.Row().Key(key).Padding(12, 8).Radius(8).Fill(StageFill(t)).Border(1, t.Border).AlignSelf(Align.Start).Begin())
+            ui.Text(code).Key(1).FontSize(Look.Small).TextColor(t.Accent).Selectable();
+    }
+
+    private static ColorF StageFill(Theme t) => t.IsDark ? new ColorF(1, 1, 1, 0.03f) : new ColorF(0, 0, 0, 0.025f);
+
+    // Formats into a buffer on the caller's stack, so a label that changes as a slider moves allocates nothing.
+    private static ReadOnlySpan<char> Format(Span<char> buffer, [System.Runtime.CompilerServices.InterpolatedStringHandlerArgument(nameof(buffer))] ref MemoryExtensions.TryWriteInterpolatedStringHandler text)
+        => MemoryExtensions.TryWrite(buffer, ref text, out int n) ? buffer[..n] : buffer;
+
+    private void UpdateLayout(Msg msg)
+    {
+        switch (msg.Action)
+        {
+            case Act.FlexDirection: _flexDirection = msg.Id; break;
+            case Act.FlexJustify: _justify = msg.Id; break;
+            case Act.FlexAlign: _align = msg.Id; break;
+            case Act.GrowWeight: _grow[msg.Id] = _grow[msg.Id] % 3 + 1; break;
+            case Act.GrowReset: Array.Fill(_grow, 1); break;
+            case Act.LayoutRoom:
+                if (Tree.TryGetBounds("layout.stage", out RectF stage)) _stageWidth = stage.Width;
+                if (Tree.TryGetBounds("layout.wrap.room", out RectF room)) _wrapRoom = room.Width;
+                break;
+            case Act.GridPreset: _gridPreset = msg.Id; break;
+            case Act.SectionTab: _sectionTab = msg.Id; break;
+            case Act.Expand: _advanced = !_advanced; break;
+            case Act.Question: _openQuestion = _openQuestion == msg.Id ? -1 : msg.Id; break;
+            case Act.LayoutCheck when msg.Id == 0: _proxy = !_proxy; break;
+            case Act.LayoutCheck: _offline = !_offline; break;
+        }
+    }
+}

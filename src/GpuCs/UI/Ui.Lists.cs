@@ -106,14 +106,24 @@ public sealed partial class Ui<TMsg>
         t.Control = state;
         Push(table.Index); // closed with the body, when the app's Begin() on it is disposed
 
-        using (Row().Key("gpu-cs.table.header").Height(ListRowHeight).Padding(4, 0).Fill(Theme.Surface).Role(UI.Role.TableRow).Begin())
+        bool sideways = state.ScrollSideways;
+        // The header clips; its titles sit in a row as wide as the columns, which moves sideways with the body.
+        Element<TMsg> header = Row().Key("gpu-cs.table.header").FillWidth().Height(ListRowHeight).Fill(Theme.Surface).Clip();
+        Items[header.Index].Part = ControlPart.TableHeader;
+        using (header.Begin())
         {
-            TableColumn[] columns = state.Columns;
-            for (int c = 0; c < columns.Length; c++) HeaderCell(state, c, changed);
+            Element<TMsg> titles = Row().Key(1).FillWidth().FillHeight().Padding(4, 0).Role(UI.Role.TableRow);
+            if (sideways) titles.MinWidth(state.TotalWidth + 8);
+            using (titles.Begin())
+            {
+                TableColumn[] columns = state.Columns;
+                for (int c = 0; c < columns.Length; c++) HeaderCell(state, c, changed);
+            }
         }
         Box().Key("gpu-cs.table.rule").Height(1).FillWidth().Fill(Theme.Border).Role(UI.Role.Decoration);
 
         Element<TMsg> body = Column().Key("gpu-cs.table.body").FillWidth().Grow().Padding(4).Virtualize(state.Count, ListRowHeight).Scrollbars();
+        if (sideways) body.Scroll(ScrollMode.Both);
         ref ElementDesc<TMsg> b = ref Items[body.Index];
         b.Part = ControlPart.TableBody;
         b.Control = state;
@@ -165,6 +175,7 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> item = Row().Key(row).AlignItems(Align.Center).Radius(MathF.Max(0, Theme.Radius - 2))
             .Fill(selected ? Theme.Selection : ColorF.Transparent).HoverFill(selected ? Theme.Selection : Theme.Hover)
             .OnClick(body.Click).Role(UI.Role.TableRow, selected);
+        if (state.ScrollSideways) item.MinWidth(state.TotalWidth);
         ref ElementDesc<TMsg> d = ref Items[item.Index];
         d.Part = ControlPart.TableRow;
         d.Control = state;

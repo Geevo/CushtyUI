@@ -84,7 +84,7 @@ public sealed partial class GalleryApp
         new TableColumn("Customer", 300),
         new TableColumn("Status", 150),
         new TableColumn("Date", 170),
-        new TableColumn("Amount", 140, Align: TextAlign.End));
+        new TableColumn("Amount", 140, Align: TextAlign.End)) { ScrollSideways = true };
 
     // The tree: its open folders flattened into rows.
     private readonly Node _project = MakeProject();

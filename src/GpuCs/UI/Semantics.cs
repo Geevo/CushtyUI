@@ -99,7 +99,7 @@ internal enum Roving : byte { None, Radio, Tabs, Segments, List, Grid }
 /// <summary>Which part of a splitter, tree or table an element is.</summary>
 internal enum ControlPart : byte
 {
-    None, Split, Divider, Tree, TreeRow, TreeChevron, Table, TableBody, Header, ColumnEdge, TableRow,
+    None, Split, Divider, Tree, TreeRow, TreeChevron, Table, TableBody, Header, ColumnEdge, TableRow, TableHeader,
     // Fields: the box around a number or password field, the text inside one (or a picker's hex field),
     // a number field's steppers, a password's reveal button, a date or colour field's button, its popup, the calendar's
     // grid, a day, the month buttons, and the colour picker's saturation and brightness square.

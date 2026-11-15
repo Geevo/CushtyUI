@@ -224,6 +224,8 @@ public sealed class Compositor
         public int ClipIndex;       // resolved index of ClipId (-1 = none); see ResolveClips
         public bool Unclipped;      // follows ClipId's scroll offset but is not clipped by it (popups)
         public bool PassThrough;    // an opacity group: visuals placed under it inherit its opacity but are not clipped to it
+        public int ScrollXId;       // != 0: visual id of a scroller whose sideways offset this one's children also follow
+        public int ScrollXIndex;    // resolved index of ScrollXId (-1 = none); see ResolveClips
         public int RetireGroup;     // != 0: closed popup fading out under a ghost id; the group root's ghost id
         public int GlyphStart, GlyphCount, GlyphFill;
         public int RectStart, RectCount, RectFill;  // text rectangles in _rects (spans, underlines, selection)
@@ -534,6 +536,14 @@ public sealed class Compositor
                     _clipsDirty = true;
                 }
                 break;
+            case CommandKind.SetScrollFollow:
+                if (_indexById.TryGetValue(cmd.VisualId, out int fi))
+                {
+                    _visuals[fi].ScrollXId = (int)cmd.Value.X;
+                    _clipsDirty = true;
+                    NeedsRedraw = true;
+                }
+                break;
             case CommandKind.SetText:
                 if (_indexById.TryGetValue(cmd.VisualId, out int ti))
                 {
@@ -647,6 +657,7 @@ public sealed class Compositor
         _tracks[slot] = default;
         v.Id = id;
         v.ClipIndex = -1;
+        v.ScrollXIndex = -1;
         v.Live = true;
         // Default: paint on top of everything created before. Keeps creation order for callers that never set it.
         v.Order = _nextOrder++;
@@ -700,6 +711,7 @@ public sealed class Compositor
         v.T = slot; // freed by Compact, once the hole is closed
         v.Dead = true;
         v.ClipIndex = -1;
+        v.ScrollXIndex = -1;
         _dead++;
         _clipsDirty = true;
     }
@@ -1398,6 +1410,7 @@ public sealed class Compositor
             ref Visual v = ref _visuals[i];
             // An ancestor must paint first (pre-order); anything else is treated as unclipped.
             v.ClipIndex = v.ClipId != 0 && _indexById.TryGetValue(v.ClipId, out int c) && c < i ? c : -1;
+            v.ScrollXIndex = v.ScrollXId != 0 && _indexById.TryGetValue(v.ScrollXId, out int x) ? x : -1;
         }
     }
 
@@ -1481,6 +1494,13 @@ public sealed class Compositor
                 && (world == 0 || Bounds(_worlds[world].M, f.Rect).Intersects(_worlds[world].ScreenClip));
             f.ChildWorld = world;
             f.ChildOffsetX = ox - v.BaseScrollX;
+            if (v.ScrollXIndex >= 0 && _visuals[v.ScrollXIndex].Scrollable)
+            {
+                // Sampled here, not taken from the scroller's frame: it may come later in paint order, and a header
+                // a frame behind its table's columns would shear at every step of a scroll.
+                ref Visual source = ref _visuals[v.ScrollXIndex];
+                f.ChildOffsetX -= SnapScroll(_tracks[source.T][SX].Value(time));
+            }
             f.ChildOffsetY = oy - v.BaseScrollY;
             f.ChildClip = singular ? default : v.PassThrough ? clip : clip.Intersect(f.Rect);
             f.ChildClipRadii = clipRadii;

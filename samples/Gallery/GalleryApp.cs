@@ -23,6 +23,14 @@ public enum Act : byte
     TextWidth, Link,
     Field, Reveal, City, Labels,
     PeopleSearch, Person, OrderTable, Folders, Tile,
+    FlexDirection, FlexJustify, FlexAlign, FlexGap, GrowWeight, GrowReset, GridPreset, WrapWidth, Split, Place,
+    SectionTab, Expand, Question, LayoutCheck, LayoutRoom,
+    MenuOpen, MenuClose, SubOpen, SubClose,
+    NoteBold, NoteItalic, NoteSize, NoteAlign, NotePaper, NoteBlank, NoteRevert, NoteUndo, NoteCount,
+    FileSelect, FileMenu, FileMenuClose, FileSubOpen, FileSubClose,
+    FileOpen, FileStar, FileColour, FileDuplicate, FileDelete, FilesReset,
+    SideOpen, SideClose, ReminderOpen, ReminderClose, ReminderPick,
+    ToolLike, ToolBoost, ToolWatch, ToolAdd,
 }
 
 public readonly record struct Msg(Act Action, int Id = 0);
@@ -77,6 +85,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
         Match(Cities, "", _cityMatches);
         Match(Labels, "", _labelMatches, _labels.Chips);
         InitLists();
+        InitMenus();
     }
 
     public Page CurrentPage => _page;
@@ -104,6 +113,8 @@ public sealed partial class GalleryApp : UiApp<Msg>
                     case Page.Buttons: ButtonsPage(ui); break;
                     case Page.Fields: FieldsPage(ui); break;
                     case Page.Lists: ListsPage(ui); break;
+                    case Page.Layout: LayoutPage(ui); break;
+                    case Page.Menus: MenusPage(ui); break;
                     default: ComingPage(ui); break;
                 }
             }
@@ -303,7 +314,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
             case Act.Search: break; // the sidebar filters as it renders
             case Act.FocusSearch: Tree.FocusKeyed("search", ctx.Now); break;
             case Act.SearchKey: _now = ctx.Now; SearchKey(); break;
-            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateLists(msg); break;
+            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); break;
         }
     }
 }

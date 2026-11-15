@@ -181,4 +181,41 @@ public class TableTests
         await Assert.That(app.Resizes).IsGreaterThan(0);
         await Assert.That(app.Sorts).IsEqualTo(0); // the edge isn't the title
     }
+    // Narrower than its columns (400 px in a 300 px window), a table with ScrollSideways scrolls its rows sideways and
+    // its header moves with them on every frame, not a frame behind. Without it, nothing scrolls sideways.
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ASidewaysTableKeepsItsHeaderOverItsColumnsWhileItScrolls(bool sideways)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TableApp();
+        app.Table.ScrollSideways = sideways;
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 320, Fonts = fonts });
+        host.Settle();
+        float Left(int id) => host.Snapshot.TryGetBounds(id, out RectF r) ? r.X : float.NaN;
+        int title = host.Find("Kind", Role.ColumnHeader).VisualId;
+        IReadOnlyList<SemanticNode> nodes = host.Semantics();
+        int row = Row(host, 0).VisualId, cell = -1;
+        for (int i = 0; i < nodes.Count; i++)
+            if (nodes[i].Name == "File" && nodes[i].Parent >= 0 && nodes[nodes[i].Parent].VisualId == row) { cell = nodes[i].VisualId; break; }
+        await Assert.That(cell).IsGreaterThan(0);
+        float start = Left(title);
+        await Assert.That(Left(cell)).IsEqualTo(start);
+        host.Wheel(150, 200, 120, 0);
+        for (int f = 0; f < 30; f++)
+        {
+            host.Advance(1.0 / 60);
+            await Assert.That(Left(cell)).IsEqualTo(Left(title));
+        }
+        host.Settle();
+        if (sideways)
+        {
+            await Assert.That(Left(title)).IsLessThan(start);
+            await Assert.That(Left(cell)).IsEqualTo(Left(title));
+            host.Click("Name", Role.ColumnHeader); // a title still takes its click where it is drawn
+            await Assert.That(app.Sorts).IsEqualTo(1);
+        }
+        else await Assert.That(Left(title)).IsEqualTo(start);
+    }
 }
