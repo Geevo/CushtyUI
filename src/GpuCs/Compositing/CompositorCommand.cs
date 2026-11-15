@@ -187,6 +187,18 @@ public struct CompositorCommand
     public static CompositorCommand Retire(int id, double time) =>
         new() { Kind = CommandKind.RetireVisual, VisualId = id, Time = time };
 
+    /// <summary>
+    /// Retires a visual and what it places, as <see cref="Retire(int, double)"/>, but leaving on its own terms: it fades
+    /// out on <paramref name="fade"/> (a zero duration: at once) or, when <paramref name="fadeOut"/> is false, keeps its
+    /// opacity. Either way it goes once its opacity and its transform have settled (send the transform it leaves on first).
+    /// </summary>
+    public static CompositorCommand Retire(int id, double time, in SpringSpec fade, bool fadeOut) =>
+        new()
+        {
+            Kind = CommandKind.RetireVisual, VisualId = id, Time = time, Value = new Vector4(1, fadeOut ? 1 : 0, 0, 0),
+            SpringDuration = (float)fade.Duration, SpringBounce = (float)fade.Bounce,
+        };
+
     public static CompositorCommand Set(int id, VisualProperty property, Vector4 value, double time) =>
         new() { Kind = CommandKind.SetProperty, VisualId = id, Property = property, Value = value, Time = time };
 

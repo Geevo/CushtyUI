@@ -17,7 +17,7 @@ public enum Page : byte
 
 public enum Act : byte
 {
-    None, Go, Mode, Accent, Search, FocusSearch, SearchKey,
+    None, Go, Mode, Accent, Motion, Search, FocusSearch, SearchKey,
     Click, Like, Check, Radio, Switch, Segment, RemoveChip, ResetChips,
     HeroSwitch, HeroSlider,
     TextWidth, Link,
@@ -58,16 +58,18 @@ public sealed partial class GalleryApp : UiApp<Msg>
     ];
 
     private static readonly string[] Modes = ["Light", "Dark", "System"];
+    private static readonly string[] Motions = ["Fade", "Slide", "Push", "Zoom"];
 
-    private Page _page;
-    private int _mode, _accent;
+    private Page _page, _from;
+    private int _mode, _accent, _motion = 1;
     private readonly TextEditor _search = new();
     private readonly KeyState _searchKey = new();
     private double _now;
 
-    public GalleryApp(Page page = Page.Home, int mode = 1, int accent = 0)
+    public GalleryApp(Page page = Page.Home, int mode = 1, int accent = 0, int motion = 1)
     {
         _page = page;
+        _motion = motion;
         _mode = mode;
         _accent = accent;
         Theme = Look.Make(_mode, _accent);
@@ -86,9 +88,11 @@ public sealed partial class GalleryApp : UiApp<Msg>
         using (ui.Row().Key(10).Grow().FillWidth().Begin())
         {
             Sidebar(ui);
-            // Each page has its own scroller, so a new page starts at the top; the morph fades one into the other.
-            using (ui.Column().Key((int)_page + 1000).Morph(1).Grow().FillHeight().Scroll().Scrollbars().Padding(new Edges(40, 36, 48, 56))
-                .AlignItems(Align.Center).Begin())
+            // Each page has its own scroller, so a new page starts at the top, and its transition brings it in over the
+            // last; the frame clips them, so neither moves over the sidebar.
+            using (ui.Column().Key(11).Grow().FillHeight().Clip().Begin())
+            using (ui.Column().Key((int)_page + 1000).Morph(1).Transition(PageTransition()).Grow().FillWidth().Scroll().Scrollbars()
+                .Padding(new Edges(40, 36, 48, 56)).AlignItems(Align.Center).Begin())
             using (ui.Column().Key(1).FillWidth().MaxWidth(1060).Gap(28).Begin())
             {
                 switch (_page)
@@ -101,6 +105,19 @@ public sealed partial class GalleryApp : UiApp<Msg>
                 }
             }
         }
+    }
+
+    // Down the sidebar the new page comes up from below; back up it, down from above.
+    private Transition PageTransition()
+    {
+        TransitionEdge from = _page >= _from ? TransitionEdge.Bottom : TransitionEdge.Top;
+        return _motion switch
+        {
+            0 => Transition.Fade(),
+            1 => Transition.Slide(from),
+            2 => Transition.Push(from),
+            _ => Transition.Zoom(inward: _page >= _from),
+        };
     }
 
     // Two soft pools of the accent and its partner behind everything, which the glass sidebar bends.
@@ -177,6 +194,9 @@ public sealed partial class GalleryApp : UiApp<Msg>
                 using (ui.Segmented().Key(1).Label("Appearance").Begin())
                     for (int m = 0; m < Modes.Length; m++)
                         ui.Segment(_mode == m, new Msg(Act.Mode, m), Modes[m]).Key(m + 1).Grow();
+                using (ui.Segmented().Key(3).Label("Page transition").Begin())
+                    for (int m = 0; m < Motions.Length; m++)
+                        ui.Segment(_motion == m, new Msg(Act.Motion, m), Motions[m]).Key(m + 1).Grow();
                 using (ui.Row().Key(2).Gap(8).AlignItems(Align.Center).Role(Role.RadioGroup).Label("Accent").Begin())
                 {
                     for (int a = 0; a < Look.Accents.Length; a++)
@@ -215,7 +235,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
             for (int i = 0; i < Pages.Length; i++)
                 if (Pages[i].Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
                 {
-                    _page = Pages[i].Page;
+                    Go(Pages[i].Page);
                     _search.SetText("");
                     return;
                 }
@@ -226,6 +246,13 @@ public sealed partial class GalleryApp : UiApp<Msg>
             else Tree.Focus(-1, _now);
         }
         else _searchKey.Handled = false;
+    }
+
+    private void Go(Page page)
+    {
+        if (page == _page) return;
+        _from = _page;
+        _page = page;
     }
 
     /// <summary>The top of a page: what kind of page, its name and what it shows.</summary>
@@ -266,7 +293,8 @@ public sealed partial class GalleryApp : UiApp<Msg>
     {
         switch (msg.Action)
         {
-            case Act.Go: _page = (Page)msg.Id; break;
+            case Act.Go: Go((Page)msg.Id); break;
+            case Act.Motion: _motion = msg.Id; break;
             case Act.Mode: _mode = msg.Id; Theme = Look.Make(_mode, _accent); break;
             case Act.Accent: _accent = msg.Id; Theme = Look.Make(_mode, _accent); break;
             case Act.Search: break; // the sidebar filters as it renders

@@ -127,6 +127,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int OptionIndex;
         public bool TabIndicator;       // a tab list's underline: placed under the selected tab by layout
         public bool RingsFocus;         // draws the focus ring of the text field directly inside it
+        public Transition Transition;   // how it replaces the element with the same morph key
         public bool GrowCapped;         // arrange scratch: its share would pass its max (or fall short of its min), so it takes CappedAt and the rest share what is left
         public float CappedAt;
         public MenuPart MenuPart;
@@ -377,6 +378,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (si < 0) continue;
             ref MorphSource src = ref _morphFrom[si];
             src.Matched = true;
+            if (node.Transition.Kind != TransitionKind.Morph)
+            {
+                src.Transitioned = true;
+                src.By = node.Transition;
+                Enter(n, node.Transition, src.Rect);
+                continue;
+            }
             node.MorphFrom = si + 1;
             SpringSpec spec = node.OwnSpring ? node.Spring : MorphSpring;
             Send(CompositorCommand.Set(n + 1, VisualProperty.Fill, src.Fill.ToVector4(), _now));
@@ -391,7 +399,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         for (int s = 0; s < _morphFromCount; s++)
         {
             int n = _morphFrom[s].Node;
-            if (_morphFrom[s].Matched)
+            if (_morphFrom[s].Transitioned) Leave(n, _morphFrom[s].By, _morphFrom[s].Rect);
+            else if (_morphFrom[s].Matched)
             {
                 Send(CompositorCommand.Set(n + 1, VisualProperty.Fill, default, _now));
                 Send(CompositorCommand.Set(n + 1, VisualProperty.BorderWidth, default, _now));
@@ -401,6 +410,70 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 RetireSubtree(n); // the removals below then miss
             }
             RemoveSubtree(n);
+        }
+    }
+
+    // A transition: the element that came starts offset, scaled or clear, and springs to its place; the one that
+    // went (with all it places, as its subtree is a group) leaves the other way under a ghost id.
+    private void Enter(int n, in Transition t, RectF rect)
+    {
+        if (t.Kind == TransitionKind.None) return;
+        SpringSpec spec = t.SpringOrDefault;
+        Vector4 from = TransitionPose(t, rect, entering: true);
+        if (from != IdentityPose)
+        {
+            Send(CompositorCommand.Set(n + 1, VisualProperty.Transform, from, _now));
+            Send(CompositorCommand.Animate(n + 1, VisualProperty.Transform, new Vector4(0, 0, 1, 1), spec, _now));
+        }
+        if (t.Kind != TransitionKind.Push)
+        {
+            Send(CompositorCommand.Set(n + 1, VisualProperty.Opacity, default, _now));
+            Send(CompositorCommand.Animate(n + 1, VisualProperty.Opacity, new Vector4(_nodes[n].SentOpacity, 0, 0, 0), spec, _now));
+        }
+    }
+
+    private void Leave(int n, in Transition t, RectF rect)
+    {
+        SpringSpec spec = t.SpringOrDefault;
+        if (t.Kind != TransitionKind.None)
+        {
+            Vector4 to = TransitionPose(t, rect, entering: false);
+            if (to != IdentityPose) Send(CompositorCommand.Animate(n + 1, VisualProperty.Transform, to, spec, _now));
+        }
+        // The old one fades quicker than the new one comes, so the two aren't half there together for long.
+        SpringSpec fade = t.Kind == TransitionKind.None ? default : new SpringSpec(spec.Duration * LeaveFade, 0);
+        Send(CompositorCommand.Retire(n + 1, _now, fade, fadeOut: t.Kind != TransitionKind.Push));
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling) RetireSubtree(c); // any it doesn't place
+    }
+
+    private static readonly Vector4 IdentityPose = new(0, 0, 1, 1);
+
+    /// <summary>The share of a transition's spring the element that leaves fades out over.</summary>
+    public const double LeaveFade = 0.6;
+
+    // Where an element entering starts, or one leaving ends: translate x, y and scale x, y.
+    private static Vector4 TransitionPose(in Transition t, RectF rect, bool entering)
+    {
+        float sign = entering ? 1 : -1;
+        switch (t.Kind)
+        {
+            case TransitionKind.Slide:
+            case TransitionKind.Push:
+                float d = t.Kind == TransitionKind.Slide ? (t.Distance > 0 ? t.Distance : Transition.SlideDistance) : 0;
+                float dx = t.Kind == TransitionKind.Push ? rect.Width : d, dy = t.Kind == TransitionKind.Push ? rect.Height : d;
+                return t.From switch
+                {
+                    TransitionEdge.Right => new Vector4(sign * dx, 0, 1, 1),
+                    TransitionEdge.Left => new Vector4(-sign * dx, 0, 1, 1),
+                    TransitionEdge.Bottom => new Vector4(0, sign * dy, 1, 1),
+                    _ => new Vector4(0, -sign * dy, 1, 1),
+                };
+            case TransitionKind.Zoom:
+                // Inward: the new one grows from smaller, the old one grows on past its size; outward, both shrink.
+                float s = 1 + (t.Inward ? -sign : sign) * Transition.ZoomScale;
+                return new Vector4(0, 0, s, s);
+            default:
+                return new Vector4(0, 0, 1, 1);
         }
     }
 
@@ -498,6 +571,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Roving = desc.Roving;
             node.TabIndicator = desc.TabIndicator;
             node.RingsFocus = desc.RingsFocus;
+            node.Transition = desc.Transition;
             node.MenuPart = desc.MenuPart;
             node.Expanded = desc.Expanded;
             node.IsDefault = desc.IsDefault;
@@ -553,7 +627,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // Opacity other than 1 makes the node a group for good (an animation ending at 1 doesn't re-place
             // the subtree); a group that doesn't clip passes opacity through without clipping.
             if (desc.Paint.Opacity != 1 || desc.Disabled) node.AlphaGroup = true;
-            if (!desc.Paint.Transform.IsIdentity || desc.Loop.X != 0) node.TransformGroup = true; // a loop moves its subtree too
+            // A loop moves its subtree too, and so does a transition.
+            if (!desc.Paint.Transform.IsIdentity || desc.Loop.X != 0 || desc.Transition.Kind != TransitionKind.Morph) node.TransformGroup = true;
             bool passThrough = (node.AlphaGroup || node.TransformGroup) && !ClipsChildren(in desc);
             if (node.SentClip != clipAncestor || node.SentUnclipped != overlay || node.SentPassThrough != passThrough)
             {
@@ -772,6 +847,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public ColorF Fill;
         public float Radius;
         public bool Matched;
+        public bool Transitioned;       // matched by an element with a transition: it leaves as that says
+        public Transition By;
     }
     private MorphSource[] _morphFrom = new MorphSource[8];
     private int _morphFromCount;

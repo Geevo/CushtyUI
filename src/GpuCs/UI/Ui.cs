@@ -59,6 +59,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public Roving Roving;           // a radio group or tab list: one Tab stop, arrows move within it
     public bool TabIndicator;       // a tab list's underline, placed by layout under the selected tab
     public bool RingsFocus;         // draws the focus ring of a text field directly inside it
+    public Transition Transition;   // how it replaces the element with the same morph key
     public MenuPart MenuPart;       // a menu bar, title, menu, item or submenu item
     public bool Expanded;           // a menu title or submenu item whose menu is open
     public bool IsDefault;          // Default(): the button Enter presses in its dialog
@@ -1520,6 +1521,14 @@ public readonly struct Element<TMsg> where TMsg : struct
 
     /// <inheritdoc cref="Morph(int)"/>
     public Element<TMsg> Morph(string key) { D.Paint.Morph = ElementKeys.Of(key); return this; }
+
+    /// <summary>
+    /// How the element replaces the one with the same morph key (see <see cref="Morph(int)"/>), in place of the
+    /// default morph: the old one leaves with all it holds as the new one comes, by a fade, a slide, a push or a zoom.
+    /// Give it to both (the new one's decides) and give their parent <c>Clip</c>, so neither moves over what is
+    /// beside them. With reduced motion, or when nothing animates, the new one is there at once.
+    /// </summary>
+    public Element<TMsg> Transition(in Transition transition) { D.Transition = transition; return this; }
 
     /// <summary>Draws the element as glass with its own look (see <see cref="Glass()"/>).</summary>
     public Element<TMsg> Glass(in GlassStyle style)

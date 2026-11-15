@@ -119,6 +119,13 @@ public sealed class Compositor
     /// <summary>Settle threshold for rotation, in degrees (0.1 px at 600 px from the origin).</summary>
     public const double RotationRestDelta = 0.01;
 
+    /// <summary>
+    /// Settle threshold for a transform's move, in logical px. What it carries moves in fractions of a pixel, text too,
+    /// so the snap to rest must be too small to see: at <see cref="GeometryRestDelta"/> a page sliding in ended with
+    /// its text's edges changing by 12 levels in one frame, after frames that changed them by 1.
+    /// </summary>
+    public const double MoveRestDelta = 0.01;
+
     [InlineArray(XformChannelCount)]
     private struct XformChannels
     {
@@ -157,7 +164,7 @@ public sealed class Compositor
         x.Tracks[XSx] = new SpringTrack(1);
         x.Tracks[XSy] = new SpringTrack(1);
         for (int c = 0; c < XformChannelCount; c++)
-            x.Tracks[c].RestDelta = c switch { XSx or XSy => ScaleRestDelta, XRot => RotationRestDelta, _ => GeometryRestDelta };
+            x.Tracks[c].RestDelta = c switch { XSx or XSy => ScaleRestDelta, XRot => RotationRestDelta, _ => MoveRestDelta };
         return i + 1;
     }
 
@@ -473,7 +480,7 @@ public sealed class Compositor
                 RemoveVisual(cmd.VisualId);
                 break;
             case CommandKind.RetireVisual:
-                RetireVisual(cmd.VisualId, time);
+                RetireVisual(cmd, time);
                 break;
             case CommandKind.SetProperty:
                 SetProperty(cmd, time);
@@ -732,15 +739,20 @@ public sealed class Compositor
     /// <summary>Visuals still painting after their popup closed (tests/diagnostics).</summary>
     public int RetiringVisualCount { get; private set; }
 
-    private void RetireVisual(int id, double time)
+    private void RetireVisual(in CompositorCommand cmd, double time)
     {
         Compact();
-        if (!_indexById.TryGetValue(id, out int root)) return;
+        if (!_indexById.TryGetValue(cmd.VisualId, out int root)) return;
         int group = _nextGhostId;
         int n = 0;
         RenameToGhost(root, group, ref n);
         ref SpringTrack fade = ref _tracks[_visuals[root].T][Opacity];
-        fade.AnimateTo(0, RetireFade, time);
+        if (cmd.Value.X == 0) fade.AnimateTo(0, RetireFade, time); // a popup closing
+        else if (cmd.Value.Y != 0)
+        {
+            if (cmd.SpringDuration > 0) fade.AnimateTo(0, new SpringSpec(cmd.SpringDuration, cmd.SpringBounce), time);
+            else fade.Snap(0);
+        }
         if (fade.IsActive) _activeTracks++;
         _visuals[root].Live = true;
         _retiringGroups++;
@@ -780,13 +792,19 @@ public sealed class Compositor
         RetiringVisualCount++;
     }
 
+    private static bool XformMoving(ref Xform x)
+    {
+        ref XformChannels t = ref x.Tracks;
+        return t[XTx].IsActive || t[XTy].IsActive || t[XSx].IsActive || t[XSy].IsActive || t[XRot].IsActive;
+    }
+
     private void SweepRetired()
     {
         Compact();
         for (int i = 0; i < _count; i++)
         {
             ref Visual v = ref _visuals[i];
-            if (v.RetireGroup != v.Id || _tracks[v.T][Opacity].IsActive) continue;
+            if (v.RetireGroup != v.Id || _tracks[v.T][Opacity].IsActive || (v.Xf != 0 && XformMoving(ref _xforms[v.Xf - 1]))) continue;
             int group = v.Id;
             _retiringGroups--;
             int w = 0;
@@ -1592,6 +1610,20 @@ public sealed class Compositor
         return true;
     }
 
+    /// <summary>
+    /// Where a visual is drawn on screen, after its own and its ancestors' transforms (the bounding box, if one
+    /// rotates), and the opacity it is drawn at (its own times its ancestors').
+    /// </summary>
+    public bool TryGetOnScreen(int id, double time, out RectF rect, out float opacity)
+    {
+        ComputeFrame(time);
+        if (!_indexById.TryGetValue(id, out int i)) { rect = default; opacity = 0; return false; }
+        ref Frame f = ref _frame[i];
+        rect = f.World == 0 ? f.Rect : Bounds(_worlds[f.World].M, f.Rect);
+        opacity = f.Opacity;
+        return true;
+    }
+
     /// <summary>Diagnostics only (allocates): lists still-moving channels as "id.channel=value→target".</summary>
     public string DescribeActive(double time)
     {
@@ -1882,6 +1914,7 @@ public sealed class Compositor
         float k = MathF.Min(r.Width / info.Width, r.Height / info.Height);
         Vector2 origin = new(r.X + (r.Width - info.Width * k) * 0.5f, r.Y + (r.Height - info.Height * k) * 0.5f);
         RectF clip = f.Clip;
+        Vector2 local = origin;
         float zoom = 1;
         bool resample = false;
         if (f.World != 0)
@@ -1890,13 +1923,20 @@ public sealed class Compositor
             if (SnapsToWindow(in w, out zoom))
             {
                 // A settled scale and move: drawn in the window, rasterized at the size it appears.
+                local = origin;
                 origin = Vector2.Transform(origin, w.M);
                 clip = Bounds(w.M, clip).Intersect(w.ScreenClip);
             }
             else
             {
                 zoom = WorldScale(f.World);
-                if (!w.Settled) zoom = SizeBucket(k * scale * zoom) / (k * scale);
+                if (NearRest(f.World))
+                {
+                    // As text does (see EmitTransformedGlyphs): the bitmap it rests with, where it will be.
+                    zoom = 1;
+                    origin = new Vector2(PixelSnap.Round(origin.X * scale), PixelSnap.Round(origin.Y * scale)) / scale;
+                }
+                else if (!w.Settled) zoom = SizeBucket(k * scale * zoom) / (k * scale);
                 resample = true;
             }
         }
@@ -1914,8 +1954,12 @@ public sealed class Compositor
         else
         {
             float inv = 1 / scale;
+            bool glide = f.World != 0 && !_worlds[f.World].Settled; // a move still moving: see EmitTransformedGlyphs
+            if (glide) origin = local;
             float ox = PixelSnap.Round(origin.X * scale), oy = PixelSnap.Round(origin.Y * scale);
+            if (glide) (ox, oy) = (ox + _worlds[f.World].M.M31 * scale, oy + _worlds[f.World].M.M32 * scale);
             q.Bounds = new Vector4((ox + e.Left) * inv, (oy - e.Top) * inv, e.Width * inv, e.Height * inv);
+            if (glide) q.GlyphScale = 1;
         }
         q.CornerRadii = new Vector4(e.X, e.Y, e.Width, e.Height);
         q.Background = color;
@@ -1992,15 +2036,22 @@ public sealed class Compositor
         {
             Vector4 screenClip = ToVector(Bounds(w.M, clipRect).Intersect(w.ScreenClip));
             float size = pixelSize * zoom, inv = 1 / scale;
+            // A move still moving: the glyphs placed as they will be where the move started from (snapped there),
+            // then carried the exact distance it has gone, blended between pixels as box edges are. So the slow end
+            // of a slide glides rather than stepping a pixel at a time, and lands on the same pixels it settles on.
+            bool glide = !w.Settled;
+            Vector2 move = new Vector2(w.M.M31, w.M.M32) * scale; // a move alone: see SnapsToWindow
             scene.CurrentTransform = 0;
             foreach (ref readonly GlyphRef g in run)
             {
-                Vector2 pen = Vector2.Transform(new Vector2(f.Rect.X + g.X, f.Rect.Y + g.Y), w.M) * scale;
+                Vector2 pen = new Vector2(f.Rect.X + g.X, f.Rect.Y + g.Y);
+                pen = (glide ? pen : Vector2.Transform(pen, w.M)) * scale;
                 float baseline = PixelSnap.Round(pen.Y);
                 float ix = MathF.Floor(pen.X);
                 int bin = Math.Min(GlyphCache.SubpixelBins - 1, (int)((pen.X - ix) * GlyphCache.SubpixelBins));
                 GlyphEntry e = cache.Get(GlyphIds.Font(g.Glyph, font), GlyphIds.Glyph(g.Glyph), size, bin);
                 if (e.Width == 0) continue;
+                if (glide) (ix, baseline) = (ix + move.X, baseline + move.Y);
                 ref QuadPrimitive q = ref scene.AddQuad();
                 q.Bounds = new Vector4((ix + e.Left) * inv, (baseline - e.Top) * inv, e.Width * inv, e.Height * inv);
                 q.CornerRadii = new Vector4(e.X, e.Y, e.Width, e.Height);
@@ -2008,9 +2059,37 @@ public sealed class Compositor
                 q.Opacity = opacity;
                 q.Clip = screenClip;
                 q.Kind = e.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
+                if (glide) q.GlyphScale = 1; // resampled 1:1 at the fractional position
                 emitted++;
             }
             scene.CurrentTransform = f.World;
+            return emitted;
+        }
+        if (!sizeAnimating && NearRest(f.World))
+        {
+            // Close to the size it rests at (a page zooming into place): the glyphs it will be drawn with once it rests,
+            // snapped where they will be, resampled through the transform. As the zoom ends they become exactly those
+            // pixels, rather than switching from a size bucket's glyphs to them.
+            float inv = 1 / scale;
+            Vector4 restClip = ToVector(clipRect);
+            foreach (ref readonly GlyphRef g in run)
+            {
+                float px = (f.Rect.X + g.X) * scale;
+                float baseline = PixelSnap.Round((f.Rect.Y + g.Y) * scale);
+                float ix = MathF.Floor(px);
+                int bin = Math.Min(GlyphCache.SubpixelBins - 1, (int)((px - ix) * GlyphCache.SubpixelBins));
+                GlyphEntry e = cache.Get(GlyphIds.Font(g.Glyph, font), GlyphIds.Glyph(g.Glyph), pixelSize, bin);
+                if (e.Width == 0) continue;
+                ref QuadPrimitive q = ref scene.AddQuad();
+                q.Bounds = new Vector4((ix + e.Left) * inv, (baseline - e.Top) * inv, e.Width * inv, e.Height * inv);
+                q.CornerRadii = new Vector4(e.X, e.Y, e.Width, e.Height);
+                q.Background = color;
+                q.Opacity = opacity;
+                q.Clip = restClip;
+                q.Kind = e.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
+                q.GlyphScale = 1;
+                emitted++;
+            }
             return emitted;
         }
         float raster = pixelSize * WorldScale(f.World);
@@ -2042,8 +2121,27 @@ public sealed class Compositor
     private static bool SnapsToWindow(in World w, out float zoom)
     {
         zoom = w.M.M11;
+        // A move alone is drawn in the window while it moves too: resampled through it at a size bucket, text came
+        // out softer and a little different, and changed back the moment the move settled (a page sliding in popped
+        // at the end).
+        if (IsMove(in w.M)) return true;
         return w.Settled && w.M.M12 == 0 && w.M.M21 == 0 && zoom > 0 && MathF.Abs(zoom - w.M.M22) <= 1e-5f * zoom;
     }
+
+    /// <summary>
+    /// True when world <paramref name="world"/> is still moving, has no turn, and is within a size bucket of the size it
+    /// rests at (taken as its own size): what is under it is drawn from the bitmaps it will rest with.
+    /// </summary>
+    private bool NearRest(int world)
+    {
+        ref World w = ref _worlds[world];
+        if (w.Settled || w.M.M12 != 0 || w.M.M21 != 0) return false;
+        float zoom = WorldScale(world);
+        return zoom > 0.84f && zoom < 1.19f;
+    }
+
+    /// <summary>True when <paramref name="m"/> only moves: no scale and no turn.</summary>
+    private static bool IsMove(in Matrix3x2 m) => m.M11 == 1 && m.M22 == 1 && m.M12 == 0 && m.M21 == 0;
 
     /// <summary>Window px per local px along the more stretched axis of world <paramref name="world"/> (1 for none).</summary>
     private float WorldScale(int world)
