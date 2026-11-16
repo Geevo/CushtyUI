@@ -289,7 +289,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    protected override double NextTick(UiContext ui) => Math.Min(Math.Min(_uploadNext, _syncEnd), _bannerDue);
+    protected override double NextTick(UiContext ui) => Math.Min(Math.Min(Math.Min(_uploadNext, _syncEnd), _bannerDue), _saveDue);
 
     protected override void OnTick(UiContext ui)
     {
@@ -312,6 +312,7 @@ public sealed partial class GalleryApp
             if (_update == 1) _update = 2;
             if (_retry == 1) _retry = 2;
         }
+        MotionTick(now);
         Invalidate();
     }
 

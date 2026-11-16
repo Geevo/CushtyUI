@@ -40,6 +40,8 @@ public enum Act : byte
     RichLinkKey, RichLinkOpen, RichLinkSave, RichLinkRemove, RichLinkCancel,
     DrawLift, DrawAngle, DrawCorner, DrawLine, DrawIcon, DrawFit, DrawPick, DrawPicked, DrawOwnClear,
     DrawTurn, DrawGrow, DrawNudge, DrawFade, DrawTransformReset, DrawPress,
+    MoPill, MoAllPills, MoSend, MoSlide, MoSave, MoSaveReset, MoPanel, MoKind, MoNext, MoPrev, MoCluster, MoClusterPick,
+    MoGlass, MoReduce, MoMode, MoMove,
 }
 
 public readonly record struct Msg(Act Action, int Id = 0);
@@ -128,6 +130,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
                     case Page.Menus: MenusPage(ui); break;
                     case Page.Dialogs: DialogsPage(ui); break;
                     case Page.Drawing: DrawingPage(ui); break;
+                    case Page.Motion: MotionPage(ui); break;
                     default: ComingPage(ui); break;
                 }
             }
@@ -328,7 +331,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
             case Act.Search: break; // the sidebar filters as it renders
             case Act.FocusSearch: Tree.FocusKeyed("search", ctx.Now); break;
             case Act.SearchKey: _now = ctx.Now; SearchKey(); break;
-            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateRich(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); UpdateDrawing(ctx, msg); break;
+            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateRich(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); UpdateDrawing(ctx, msg); UpdateMotion(ctx, msg); break;
         }
     }
 }
