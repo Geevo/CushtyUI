@@ -152,7 +152,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
             Array.Resize(ref _rows, _count * 2);
             Array.Resize(ref _rowIds, _count * 2);
         }
-        _rows[_count] = new TreeRow(RowLabel(in info), info.Depth, first >= 0, open, Id: id);
+        _rows[_count] = new TreeRow(RowLabel(in info), info.Depth, first >= 0, open, Id: id, Detail: RowDetail(in info));
         _rowIds[_count++] = id;
         if (open)
             for (int c = first; c >= 0; c = e.InspectNextSibling(c)) Flatten(e, c);
@@ -166,21 +166,30 @@ public sealed class Inspector : UiApp<InspectorMsg>
         for (int c = e.InspectFirstChild(id); c >= 0; c = e.InspectNextSibling(c)) Count(e, c);
     }
 
-    private static string RowLabel(in ElementInfo info)
+    // What the row is called: what the element is and what it says or is labelled, "Tab 'general'", "Text "CHANNELS"".
+    internal static string RowLabel(in ElementInfo info)
     {
         var sb = new StringBuilder(info.Kind);
-        string key = info.KeyText;
-        if (key.Length > 0) sb.Append(' ').Append(key);
         if (info.Text is { Length: > 0 } text)
         {
             ReadOnlySpan<char> t = text.AsSpan().Trim();
             int nl = t.IndexOfAny('\n', '\r');
             if (nl >= 0) t = t[..nl];
-            sb.Append("  \"").Append(t.Length > 32 ? t[..32] : t).Append(t.Length > 32 ? "…\"" : "\"");
+            sb.Append(" \"").Append(t.Length > 32 ? t[..32] : t).Append(t.Length > 32 ? "…\"" : "\"");
         }
-        else if (info.Label is { Length: > 0 } label) sb.Append("  '").Append(label).Append('\'');
-        if (info.SourceFile != null) sb.Append("  ").Append(FileName(info.SourceFile)).Append(':').Append(info.SourceLine);
+        else if (info.Label is { Length: > 0 } label) sb.Append(" '").Append(label).Append('\'');
         return sb.ToString();
+    }
+
+    // Shown after it, muted: its key, the app's method that described it and the file and line, "#12 · ChSidebar · Chat.cs:456".
+    internal static string? RowDetail(in ElementInfo info)
+    {
+        var sb = new StringBuilder(info.KeyText);
+        if (info.SourceMember is { Length: > 0 } member) Sep(sb).Append(member);
+        if (info.SourceFile != null) Sep(sb).Append(FileName(info.SourceFile)).Append(':').Append(info.SourceLine);
+        return sb.Length > 0 ? sb.ToString() : null;
+
+        static StringBuilder Sep(StringBuilder sb) => sb.Length > 0 ? sb.Append(" · ") : sb;
     }
 
     private static ReadOnlySpan<char> FileName(string path)
@@ -198,11 +207,11 @@ public sealed class Inspector : UiApp<InspectorMsg>
             _title = _selected < 0 ? "Pick an element, or choose one in the tree." : "That element is gone.";
             return;
         }
-        _title = info.KeyText.Length > 0 ? $"{info.Kind} {info.KeyText}" : info.Kind;
+        _title = RowLabel(in info);
         if (info.SourceFile != null)
         {
             _source = $"{info.SourceShort}:{info.SourceLine}";
-            _details.Add(("Source", _source));
+            _details.Add(("Source", info.SourceMember is { Length: > 0 } m ? $"{_source}, in {m}" : _source));
         }
         else
         {
@@ -211,10 +220,12 @@ public sealed class Inspector : UiApp<InspectorMsg>
                 if (up.SourceFile != null)
                 {
                     _source = $"{up.SourceShort}:{up.SourceLine}";
-                    _details.Add(("Source", $"inside {up.Kind} at {_source}"));
+                    _details.Add(("Source", up.SourceMember is { Length: > 0 } m
+                        ? $"inside {RowLabel(in up)} at {_source}, in {m}" : $"inside {RowLabel(in up)} at {_source}"));
                     break;
                 }
         }
+        if (info.KeyText.Length > 0) _details.Add(("Key", info.KeyText));
         RectF b = info.Bounds;
         _details.Add(("Bounds", $"{b.X:0.#}, {b.Y:0.#}  {b.Width:0.#} × {b.Height:0.#}"));
         if (info.Role != Role.None) _details.Add(("Role", info.Role.ToString()));
@@ -239,8 +250,25 @@ public sealed class Inspector : UiApp<InspectorMsg>
             if (!b.Contains(m))
             {
                 int eq = m.IndexOf(" = ", StringComparison.Ordinal);
-                _details.Add(eq > 0 ? ($"{group}.{m[..eq]}", m[(eq + 3)..]) : (group, m));
+                if (eq <= 0)
+                {
+                    _details.Add((group, m));
+                    continue;
+                }
+                string name = m[..eq], value = m[(eq + 3)..];
+                // A morph key is kept as a key is: say it the way it was described.
+                if (name == "Morph" && long.TryParse(value, out long key)) value = ElementInspection.KeyText(key);
+                _details.Add(($"{group}.{name}", value));
             }
+    }
+
+    // ", Name = " starts the next member; a comma inside a value ("top 36, right 48") doesn't.
+    private static bool StartsMember(string record, int at)
+    {
+        while (at < record.Length && record[at] == ' ') at++;
+        if (at >= record.Length || !char.IsAsciiLetterUpper(record[at])) return false;
+        while (at < record.Length && (char.IsAsciiLetterOrDigit(record[at]) || record[at] == '_')) at++;
+        return string.CompareOrdinal(record, at, " = ", 0, 3) == 0;
     }
 
     private static List<string> Members(string record)
@@ -254,7 +282,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
             char c = record[i];
             if (c is '{' or '(' or '[') depth++;
             else if (c is '}' or ')' or ']') depth--;
-            else if (c == ',' && depth == 0)
+            else if (c == ',' && depth == 0 && StartsMember(record, i + 1))
             {
                 list.Add(record[start..i].Trim());
                 start = i + 1;

@@ -669,7 +669,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.SelectPart = desc.SelectPart;
             if (!desc.TabIndicator) node.OptionIndex = desc.OptionIndex; // an underline keeps the tab it was under
             _labels[n] = desc.Label;
-            _sources[n] = new SourceRef(desc.SourceFile, desc.SourceLine);
+            _sources[n] = new SourceRef(desc.SourceFile, desc.SourceLine, desc.SourceMember);
             _a11y[n] = new A11y { LabelledBy = desc.LabelledBy, DescribedBy = desc.DescribedBy, Description = desc.Description, LabelIsFallback = desc.LabelIsFallback };
             node.Role = desc.Role;
             // A tab list's underline follows its selected tab: a selection change re-lays out the list.

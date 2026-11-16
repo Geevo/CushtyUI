@@ -52,6 +52,13 @@ public readonly record struct ColorF(float R, float G, float B, float A = 1f)
 
     public Vector4 ToVector4() => new(R, G, B, A);
 
+    /// <summary>"#RRGGBB", or "#RRGGBBAA" when not opaque, as an inspector shows it.</summary>
+    public override string ToString()
+    {
+        Span<char> text = stackalloc char[9];
+        return new string(text[..UI.ColorState.WriteHex(this, A < 1, text)]);
+    }
+
     /// <summary>"#rgb", "#rrggbb" or "#rrggbbaa" (the # is optional); throws <see cref="FormatException"/> otherwise.</summary>
     public static ColorF Hex(ReadOnlySpan<char> text) =>
         UI.ColorState.TryParseHex(text, alpha: true, out ColorF c) ? c : throw new FormatException($"Not a hex colour: {text}");

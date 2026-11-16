@@ -28,7 +28,8 @@ public enum ElementFlags
 /// <summary>
 /// One element of a window's tree as an inspector shows it. <see cref="Id"/> is the element's place in the tree
 /// (stable while it lives; its visual is <c>Id + 1</c>). <see cref="SourceFile"/> and <see cref="SourceLine"/> are the
-/// app's call that described it; a control's inner parts have none (their nearest ancestor with one says where).
+/// app's call that described it and <see cref="SourceMember"/> the method it was in; a control's inner parts have
+/// none (their nearest ancestor with one says where).
 /// </summary>
 public readonly record struct ElementInfo(
     int Id,
@@ -45,7 +46,8 @@ public readonly record struct ElementInfo(
     string? Tooltip,
     ElementFlags Flags,
     string? SourceFile,
-    int SourceLine)
+    int SourceLine,
+    string? SourceMember)
 {
     /// <summary>The source file as shown: relative to the folder above the framework's <c>src</c> when it's in it.</summary>
     public string? SourceShort => SourceFile is { } f ? ElementInspection.ShortPath(f) : null;
@@ -54,13 +56,7 @@ public readonly record struct ElementInfo(
     /// The element's key as described: <c>#3</c> for <c>Key(3)</c>, <c>#3L</c> for a long, <c>"…"</c> for a string
     /// (only its hash is kept), empty when it has none (it is matched by its place among its siblings).
     /// </summary>
-    public string KeyText => ((ulong)Key >> 62) switch
-    {
-        1 => "#" + (int)(uint)Key,
-        3 => "#" + (Key & 0x3FFF_FFFF_FFFF_FFFFL) + "L",
-        2 => "\"…\"",
-        _ => "",
-    };
+    public string KeyText => ElementInspection.KeyText(Key);
 }
 
 /// <summary>A window's element tree as an inspector reads it, whatever the app's message type.</summary>
@@ -101,6 +97,18 @@ public static class ElementInspection
     /// <summary>The visual id of the inspector's outline: at the top of the range no element uses, never hit.</summary>
     public const int HighlightVisualId = Compositor.InertVisualIds + 1;
 
+    /// <summary>
+    /// A key as described: <c>#3</c> for <c>Key(3)</c>, <c>#3L</c> for a long, <c>"…"</c> for a string (only its hash
+    /// is kept), empty for none. Morph keys are kept the same way.
+    /// </summary>
+    public static string KeyText(long key) => ((ulong)key >> 62) switch
+    {
+        1 => "#" + (int)(uint)key,
+        3 => "#" + (key & 0x3FFF_FFFF_FFFF_FFFFL) + "L",
+        2 => "\"…\"",
+        _ => "",
+    };
+
     /// <summary><paramref name="file"/> relative to the folder above the framework's <c>src</c>, when it's in it.</summary>
     public static string ShortPath(string file)
     {
@@ -114,7 +122,7 @@ public static class ElementInspection
 
 public sealed partial class ElementTree<TMsg> : IElementInspector
 {
-    private readonly record struct SourceRef(string? File, int Line);
+    private readonly record struct SourceRef(string? File, int Line, string? Member);
 
     private int _highlight = -1;
     private RectF _highlightAt;
@@ -158,7 +166,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         if (HoveredVisualId == id + 1) flags |= ElementFlags.Hovered;
         string? text = node.HasText && _texts[id] is { } layout ? layout.Text.ToString() : null;
         info = new ElementInfo(id, node.Parent, depth, node.Key, KindOf(id), PresentedBounds(id), node.Layout, node.Paint,
-            node.Role, _labels[id], text, _tooltips[id], flags, _sources[id].File, _sources[id].Line);
+            node.Role, _labels[id], text, _tooltips[id], flags, _sources[id].File, _sources[id].Line, _sources[id].Member);
         return true;
     }
 

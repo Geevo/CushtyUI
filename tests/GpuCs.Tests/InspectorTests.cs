@@ -15,7 +15,7 @@ public readonly record struct InsMsg(InsAct Act);
 internal sealed class InspectedApp : UiApp<InsMsg>
 {
     public int Saves;
-    public int SaveLine, RowLine, TextLine, CountLine, CheckLine;
+    public int SaveLine, RowLine, TextLine, CountLine, CheckLine, BadgeLine;
 
     private static int Here([CallerLineNumber] int line = 0) => line;
 
@@ -29,6 +29,13 @@ internal sealed class InspectedApp : UiApp<InsMsg>
             CheckLine = Here(); ui.Checkbox(false, new InsMsg(InsAct.None), "Remember").Key(3);
         }
         CountLine = Here(); ui.Text($"Saved {Saves} times").Key(2);
+        Badge(ui);
+    }
+
+    private void Badge(Ui<InsMsg> ui)
+    {
+        BadgeLine = Here(); ui.Box().Key(3).Morph(5).Padding(12, 4).Width(Length.Fill(2)).Height(10).Scale(1.03f)
+            .Fill(new ColorF(1, 0, 0, 0.5f)).Label("Badge");
     }
 
     protected override void Update(UiContext ui, InsMsg message)
@@ -185,5 +192,44 @@ public class InspectorTests
         app.CloseInspector();
         host.Settle();
         await Assert.That(host.Capture().Pixel(inside, y).ToArray().AsSpan().SequenceEqual(before)).IsTrue();
+    }
+
+    [Test]
+    public async Task RowsAndDetailsReadTheWayTheyWereWritten()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new InspectedApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        IElementInspector e = Elements(app);
+
+        // A row says what the element is and what it shows; after it, muted, its key, the app's method and its line.
+        int badge = Find(e, i => i.Label == "Badge");
+        await Assert.That(e.TryInspect(badge, out ElementInfo b)).IsTrue();
+        await Assert.That(Inspector.RowLabel(in b)).IsEqualTo("Column 'Badge'");
+        await Assert.That(Inspector.RowDetail(in b)).IsEqualTo($"#3 · Badge · InspectorTests.cs:{app.BadgeLine}");
+        int count = Find(e, i => i.Text == "Saved 0 times");
+        await Assert.That(e.TryInspect(count, out ElementInfo c)).IsTrue();
+        await Assert.That(Inspector.RowLabel(in c)).IsEqualTo("Text \"Saved 0 times\"");
+        await Assert.That(Inspector.RowDetail(in c)).IsEqualTo($"#2 · Render · InspectorTests.cs:{app.CountLine}");
+
+        // Values as they were written, not as records print: sizes, insets, colours, transforms and morph keys.
+        Inspector inspector = app.OpenInspector();
+        host.Settle();
+        inspector.Select(badge);
+        var details = inspector.Details.ToDictionary(d => d.Name, d => d.Value);
+        await Assert.That(details["Source"]).IsEqualTo($"tests/GpuCs.Tests/InspectorTests.cs:{app.BadgeLine}, in Badge");
+        await Assert.That(details["Key"]).IsEqualTo("#3");
+        await Assert.That(details["Layout.Width"]).IsEqualTo("Fill 2");
+        await Assert.That(details["Layout.Height"]).IsEqualTo("10");
+        await Assert.That(details["Layout.Padding"]).IsEqualTo("4 top and bottom, 12 left and right");
+        await Assert.That(details["Paint.Fill"]).IsEqualTo("#FF000080");
+        await Assert.That(details["Paint.Transform"]).IsEqualTo("scale 1.03");
+        await Assert.That(details["Paint.Morph"]).IsEqualTo("#5");
+
+        // The tree shows the detail beside the label.
+        HeadlessHost window = host.Windows.First(w => w.Title == "Inspector");
+        window.Settle();
+        await Assert.That(window.Dump()).Contains("#2 · Render · InspectorTests.cs:" + app.CountLine);
     }
 }

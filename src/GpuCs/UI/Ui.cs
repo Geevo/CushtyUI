@@ -17,6 +17,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool HasKey;
     public string? SourceFile;  // the app's line that described it (CallerFilePath), null for a control's inner parts
     public int SourceLine;
+    public string? SourceMember; // the app's method it was described in (CallerMemberName)
     public int FirstChild;
     public int LastChild;
     public int NextSibling;
@@ -226,9 +227,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// soft accent edge. Put it among the target's children at <see cref="DropSlot"/>, with the dragged item left
     /// out, and give the target <c>Animate</c> so the others slide aside. Restyle it as any element.
     /// </summary>
-    public Element<TMsg> DropGap([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> DropGap([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> e = Box();
         ref ElementDesc<TMsg> d = ref Items[e.Index];
         d.DropGap = true;
@@ -243,9 +244,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// Describe it (with whatever the preview should look like) while <c>Drag.Active</c>. It is never hit by the
     /// pointer, so targets under it still see the drag, and it is left out of the semantic tree.
     /// </summary>
-    public Element<TMsg> DragPreview([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> DragPreview([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> e = Box();
         ref ElementDesc<TMsg> d = ref Items[e.Index];
         d.Overlay = true;
@@ -302,28 +303,28 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     public Element<TMsg> Root => new(this, 0);
 
     /// <summary>Adds a child to the currently open element. Defaults: column, auto size, stretch, transparent.</summary>
-    public Element<TMsg> Box([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Box([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         return new(this, AddChild());
     }
 
-    public Element<TMsg> Row([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Row([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         return Box().Direction(Axis.Row);
     }
 
-    public Element<TMsg> Column([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Column([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         return Box().Direction(Axis.Column);
     }
 
     /// <summary>A liquid group laid out as a row: see <see cref="Element{TMsg}.Liquid"/>.</summary>
-    public Element<TMsg> Liquid(float blend = 24, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Liquid(float blend = 24, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         return Row().Liquid(blend);
     }
 
@@ -340,9 +341,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     ///     ui.Text("Notes"); ui.TextField(notes, Msg.Notes);
     /// }
     /// </code></example>
-    public Element<TMsg> Grid([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Grid([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> e = Box();
         Items[e.Index].Layout.Grid = true;
         return e;
@@ -367,22 +368,22 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>A flexible, invisible gap that takes remaining space along the parent's main axis.</summary>
-    public Element<TMsg> Spacer(float weight = 1, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Spacer(float weight = 1, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         return Box().Grow(weight);
     }
 
     /// <summary>A text element. Its characters are copied into the pass's arena (no allocation once warm).</summary>
-    public Element<TMsg> Text(string text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Text(string text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         return Text(text.AsSpan());
     }
 
-    public Element<TMsg> Text(ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Text(ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         int start = CharCount;
         AppendChars(text);
         return NewText(start);
@@ -396,9 +397,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// failed; it lays out again when it finishes. Give it a <c>Label</c>, or <c>Role(Role.Decoration)</c> if it
     /// says nothing.
     /// </summary>
-    public Element<TMsg> Image(ImageSource source, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Image(ImageSource source, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(source);
         Element<TMsg> e = Box();
         Items[e.Index].Image = source;
@@ -411,9 +412,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// or a height set, the other follows the aspect ratio. Rasterized once per size on the render thread, so it is
     /// sharp at any scale. Give it a <c>Label</c>, or <c>Role(Role.Decoration)</c> if it says nothing.
     /// </summary>
-    public Element<TMsg> Icon(GpuCs.Imaging.VectorPath path, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Icon(GpuCs.Imaging.VectorPath path, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(path);
         Element<TMsg> e = Box();
         Items[e.Index].IconPath = path;
@@ -427,9 +428,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// to nothing at the bottom edge. The points are sent again only when the series changes. Give it a size, and a
     /// <c>Label</c> that says what it shows.
     /// </summary>
-    public Element<TMsg> Plot(PlotSeries series, float lineWidth = 2, float area = 0, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Plot(PlotSeries series, float lineWidth = 2, float area = 0, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(series);
         Element<TMsg> e = Box();
         ref ElementDesc<TMsg> d = ref Items[e.Index];
@@ -447,9 +448,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// re-render, re-shaping only this field. Single-line unless <see cref="TextEditor.Multiline"/>,
     /// which also wraps. Give it a width (or <c>Grow</c>): an auto-width field sizes to its text.
     /// </summary>
-    public Element<TMsg> TextField(TextEditor editor, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> TextField(TextEditor editor, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         return TextField(editor, placeholder, masked: false);
     }
 
@@ -506,9 +507,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// (<see cref="ButtonKind.Primary"/>) or in the error colour (<see cref="ButtonKind.Destructive"/>). Clicking it,
     /// or Space/Enter while focused, delivers <paramref name="click"/>. Padding, size and the rest can be set after.
     /// </summary>
-    public Element<TMsg> Button(TMsg click, ReadOnlySpan<char> label, ButtonKind kind = ButtonKind.Standard, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Button(TMsg click, ReadOnlySpan<char> label, ButtonKind kind = ButtonKind.Standard, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> button = Text(label).Padding(14, 7).Radius(Theme.Radius).TextAlign(GpuCs.Text.TextAlign.Center)
             .OnClick(click).Role(UI.Role.Button);
         ColorF fill = kind switch
@@ -530,9 +531,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// A checkbox with an optional label. Clicking it, or Space/Enter while focused, delivers
     /// <paramref name="toggle"/>; the app flips its state and the box animates to the new look.
     /// </summary>
-    public Element<TMsg> Checkbox(bool isChecked, TMsg toggle, ReadOnlySpan<char> label = default, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Checkbox(bool isChecked, TMsg toggle, ReadOnlySpan<char> label = default, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> row = Row().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(6)
             .HoverFill(Theme.Hover).OnClick(toggle).Role(UI.Role.Checkbox, isChecked);
         using (row.Begin())
@@ -557,9 +558,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// selected option (or the first), and the arrow keys move to the next enabled option and select it. Name it
     /// with <c>Label</c>. Use <c>using (ui.RadioGroup().Label("Size").Begin()) { ui.Radio(...); ... }</c>.
     /// </summary>
-    public Element<TMsg> RadioGroup([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> RadioGroup([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> group = Column().Gap(2);
         ref ElementDesc<TMsg> d = ref Items[group.Index];
         d.Role = UI.Role.RadioGroup;
@@ -572,9 +573,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// and a label. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
     /// Like every control: its state, then the message it sends, then its label.
     /// </summary>
-    public Element<TMsg> Radio(bool selected, TMsg select, ReadOnlySpan<char> label = default, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Radio(bool selected, TMsg select, ReadOnlySpan<char> label = default, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> row = Row().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(Theme.Radius)
             .HoverFill(Theme.Hover).OnClick(select).Role(UI.Role.RadioButton, selected);
         using (row.Begin())
@@ -599,9 +600,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// or drag of the trackpad) and keeps the selected tab in view. Put the selected tab's content in a
     /// <see cref="TabPanel"/> below it. Use <c>using (ui.Tabs().Label("Sections").Begin()) { ui.Tab(...); ... }</c>.
     /// </summary>
-    public Element<TMsg> Tabs([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Tabs([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> list = Row().Gap(2).Scroll(ScrollMode.Horizontal);
         ref ElementDesc<TMsg> d = ref Items[list.Index];
         d.Role = UI.Role.TabList;
@@ -613,9 +614,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// One tab of <see cref="Tabs"/>: its label, in the text colour when <paramref name="selected"/> and muted
     /// otherwise. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
     /// </summary>
-    public Element<TMsg> Tab(bool selected, TMsg select, ReadOnlySpan<char> label, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Tab(bool selected, TMsg select, ReadOnlySpan<char> label, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         // The list's underline is its first child, added with its first tab (Tabs() can't add children: it isn't open yet).
         ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
         if (parent.Roving == Roving.Tabs && parent.ChildCount == 0)
@@ -637,9 +638,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// segments <c>Grow(1)</c> and the control a width for equal segments.
     /// Use <c>using (ui.Segmented().Label("View").Begin()) { ui.Segment(...); ... }</c>.
     /// </summary>
-    public Element<TMsg> Segmented([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Segmented([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> track = Row().Gap(2).Padding(2).Radius(Theme.Radius + 2).Fill(Over(Theme.Background, Theme.Pressed));
         ref ElementDesc<TMsg> d = ref Items[track.Index];
         d.Role = UI.Role.RadioGroup;
@@ -651,9 +652,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// One segment of <see cref="Segmented"/>: its label, in the text colour when <paramref name="selected"/> and
     /// muted otherwise. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
     /// </summary>
-    public Element<TMsg> Segment(bool selected, TMsg select, ReadOnlySpan<char> label, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Segment(bool selected, TMsg select, ReadOnlySpan<char> label, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         // The pill is the track's first child, added with its first segment, like the tab underline.
         ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
         if (parent.Roving == Roving.Segments && parent.ChildCount == 0)
@@ -693,9 +694,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// }
     /// </code>
     /// </example>
-    public Element<TMsg> MenuBar([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> MenuBar([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> bar = Row().Gap(2).Padding(4, 3).Fill(Theme.Surface).AlignItems(Align.Center);
         ref ElementDesc<TMsg> d = ref Items[bar.Index];
         d.Role = UI.Role.MenuBar;
@@ -708,9 +709,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <paramref name="toggle"/>; so do Down, Enter and Space with it focused, and moving onto it while another
     /// title of the bar is open. Open its <see cref="Menu"/> with <c>Begin()</c> on the title.
     /// </summary>
-    public Element<TMsg> MenuTitle(bool open, TMsg toggle, ReadOnlySpan<char> label, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> MenuTitle(bool open, TMsg toggle, ReadOnlySpan<char> label, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> title = Box().Padding(10, 4).Radius(Theme.Radius).OnClick(toggle).Role(UI.Role.MenuItem)
             .Fill(open ? Theme.Pressed : ColorF.Transparent).HoverFill(open ? Theme.Pressed : Theme.Hover);
         ref ElementDesc<TMsg> d = ref Items[title.Index];
@@ -727,9 +728,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// Up and Down move through its items, typing a letter moves to the next item starting with it, Escape closes
     /// it. A submenu's menu opens to the right (<see cref="PopupPlacement.Right"/>), flipping at the window's edge.
     /// </summary>
-    public Element<TMsg> Menu(PopupPlacement placement = PopupPlacement.Below, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Menu(PopupPlacement placement = PopupPlacement.Below, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> menu = Popup(placement).MinWidth(200)
             .Shadow(0, 6, 18, new ColorF(0, 0, 0, Theme.IsDark ? 0.45f : 0.18f));
         ref ElementDesc<TMsg> d = ref Items[menu.Index];
@@ -747,9 +748,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// ("Ctrl+S"). The chord works while the menu is open; bind it with <see cref="Shortcut"/> too for when it is closed.
     /// In a menu where any item has an icon, the labels of the items without one line up with the rest.
     /// </summary>
-    public Element<TMsg> MenuItem(TMsg click, ReadOnlySpan<char> label, KeyChord shortcut = default, GpuCs.Imaging.VectorPath? icon = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> MenuItem(TMsg click, ReadOnlySpan<char> label, KeyChord shortcut = default, GpuCs.Imaging.VectorPath? icon = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> item = MenuRow(click).Role(UI.Role.MenuItem).Shortcut(shortcut);
         Items[item.Index].MenuPart = MenuPart.Item;
         using (item.Begin())
@@ -761,9 +762,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>A menu item that is checked or not, with a check mark at the right while <paramref name="isChecked"/>.</summary>
-    public Element<TMsg> MenuCheck(bool isChecked, TMsg toggle, ReadOnlySpan<char> label, KeyChord shortcut = default, GpuCs.Imaging.VectorPath? icon = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> MenuCheck(bool isChecked, TMsg toggle, ReadOnlySpan<char> label, KeyChord shortcut = default, GpuCs.Imaging.VectorPath? icon = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> item = MenuRow(toggle).Role(UI.Role.CheckMenuItem, isChecked).Shortcut(shortcut);
         Items[item.Index].MenuPart = MenuPart.Item;
         using (item.Begin())
@@ -830,9 +831,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>A line between groups of menu items.</summary>
-    public Element<TMsg> MenuSeparator([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> MenuSeparator([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> gap = Box().Padding(6, 4).Role(UI.Role.Decoration);
         using (gap.Begin())
             Box().Height(1).Fill(Theme.Border);
@@ -845,9 +846,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// another item of its menu sends the submenu's <c>OnDismiss</c>, as does Left in it. Describe its
     /// <see cref="Menu"/>(<see cref="PopupPlacement.Right"/>) inside it with <c>Begin()</c>.
     /// </summary>
-    public Element<TMsg> SubMenu(bool open, TMsg toggle, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> SubMenu(bool open, TMsg toggle, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> item = MenuRow(toggle).Role(UI.Role.MenuItem);
         if (open) item.Fill(Theme.Hover);
         ref ElementDesc<TMsg> d = ref Items[item.Index];
@@ -870,9 +871,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// gives the focus back. Name it with <c>Label</c> or <c>LabelledBy</c> its title. Describe it while it is
     /// open, anywhere: <c>using (ui.Dialog().OnDismiss(Msg.Cancel).Label("Rename").Begin()) { ... }</c>.
     /// </summary>
-    public Element<TMsg> Dialog([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Dialog([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         // The scrim comes first, a sibling, so the card is drawn and hit above it.
         Element<TMsg> scrim = Box().Fill(Theme.Scrim).Role(UI.Role.Decoration);
         ref ElementDesc<TMsg> s = ref Items[scrim.Index];
@@ -896,16 +897,16 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     internal const string DialogTitleKey = "gpu-cs.dialog.title", DialogTextKey = "gpu-cs.dialog.text";
 
     /// <summary>A dialog's title: larger and bold. Names the <see cref="Dialog"/> it is in when that has no label.</summary>
-    public Element<TMsg> DialogTitle(ReadOnlySpan<char> title, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> DialogTitle(ReadOnlySpan<char> title, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         return Text(title).Key(DialogTitleKey).FontSize(Theme.FontSize + 3).Bold().Wrap();
     }
 
     /// <summary>A message box: <paramref name="title"/>, <paramref name="text"/> and an OK button that sends <paramref name="ok"/> (as does Escape).</summary>
-    public Element<TMsg> MessageBox(ReadOnlySpan<char> title, ReadOnlySpan<char> text, TMsg ok, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> MessageBox(ReadOnlySpan<char> title, ReadOnlySpan<char> text, TMsg ok, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> dialog = Dialog().OnDismiss(ok).Role(UI.Role.Alert).LabelledBy(DialogTitleKey).DescribedBy(DialogTextKey);
         using (dialog.Begin())
         {
@@ -924,9 +925,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// destructive one, where it presses Cancel.
     /// </summary>
     public Element<TMsg> Confirm(ReadOnlySpan<char> title, ReadOnlySpan<char> text, ReadOnlySpan<char> confirmLabel, TMsg confirm, TMsg cancel,
-        ButtonKind kind = ButtonKind.Primary, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+        ButtonKind kind = ButtonKind.Primary, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> dialog = Dialog().OnDismiss(cancel).Role(UI.Role.Alert).LabelledBy(DialogTitleKey).DescribedBy(DialogTextKey);
         bool destructive = kind == ButtonKind.Destructive;
         using (dialog.Begin())
@@ -943,9 +944,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>The content of the selected <see cref="Tab"/>: a column, read out by screen readers as a tab panel.</summary>
-    public Element<TMsg> TabPanel([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> TabPanel([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         return Column().Role(UI.Role.TabPanel);
     }
 
@@ -953,9 +954,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// A progress bar, filled to <paramref name="fraction"/> (0 to 1) in the accent colour. Each new value springs
     /// in. It fills the width it is given; set one with <c>Width</c> in a row.
     /// </summary>
-    public Element<TMsg> Progress(float fraction, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Progress(float fraction, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         float f = float.IsNaN(fraction) ? 0 : Math.Clamp(fraction, 0, 1);
         Element<TMsg> track = ProgressTrack(f);
         using (track.Begin())
@@ -972,9 +973,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// draws frames only while it is on screen: not once removed, scrolled out, at opacity 0, or in a hidden or
     /// minimised window.
     /// </summary>
-    public Element<TMsg> Progress([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Progress([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> track = ProgressTrack(-1);
         using (track.Begin())
         {
@@ -1007,9 +1008,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// A turning arc in the accent colour (20 x 20; <c>Size</c> changes it), for waits of unknown length. Like
     /// <see cref="Progress()"/>, it draws frames only while it is on screen.
     /// </summary>
-    public Element<TMsg> Spinner([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Spinner([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> spinner = Icon(s_arc).Size(20, 20).TextColor(Theme.Accent);
         ref ElementDesc<TMsg> d = ref Items[spinner.Index];
         d.Loop = new Vector4((float)GpuCs.Compositing.LoopKind.Spin, 0.9f, 0, 0);
@@ -1029,9 +1030,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// change the value. Picking another option sets <see cref="SelectState.Selected"/> and delivers
     /// <paramref name="changed"/>. <paramref name="options"/> is the app's array (kept, not copied).
     /// </summary>
-    public Element<TMsg> Select(SelectState state, SelectOption[] options, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Select(SelectState state, SelectOption[] options, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(options);
         state.Options = options;
@@ -1089,9 +1090,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>An on/off switch with an optional label; the knob slides when <paramref name="on"/> changes.</summary>
-    public Element<TMsg> Switch(bool on, TMsg toggle, ReadOnlySpan<char> label = default, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Switch(bool on, TMsg toggle, ReadOnlySpan<char> label = default, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> row = Row().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(6)
             .HoverFill(Theme.Hover).OnClick(toggle).Role(UI.Role.Switch, on);
         using (row.Begin())
@@ -1109,9 +1110,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <see cref="SliderState.Value"/> and deliver <paramref name="changed"/>, at most once per presented frame.
     /// Give it a width (or <c>Grow</c>).
     /// </summary>
-    public Element<TMsg> Slider(SliderState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Slider(SliderState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         float f = state.Fraction;
         Element<TMsg> row = Row().Height(SliderKnob + 4).MinWidth(SliderKnob * 4).AlignItems(Align.Center).Radius(10)
             .OnDrag(state.Drag, changed).OnStep(state.Steps, changed).Value(state.Value, state.Min, state.Max, state.KeyStep);
@@ -1141,9 +1142,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     ///     using (ui.Column().Begin()) Files();
     /// }
     /// </code></example>
-    public Element<TMsg> Split(SplitState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Split(SplitState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
         Element<TMsg> e = Row().FillWidth().FillHeight().AlignItems(Align.Stretch);
         ref ElementDesc<TMsg> d = ref Items[e.Index];
@@ -1208,9 +1209,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// }
     /// </code>
     /// </example>
-    public Element<TMsg> Popup(PopupPlacement placement = PopupPlacement.Below, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Popup(PopupPlacement placement = PopupPlacement.Below, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> e = Box();
         ref ElementDesc<TMsg> d = ref Items[e.Index];
         d.Overlay = true;
@@ -1263,9 +1264,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// }
     /// </code>
     /// </example>
-    public Element<TMsg> ContextMenu([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> ContextMenu([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         return Popup().At(ContextPoint.X, ContextPoint.Y).MinWidth(160);
     }
 
@@ -1293,9 +1294,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>Formats an interpolated string straight into the arena: <c>ui.Text($"{count} items")</c> allocates nothing.</summary>
-    public Element<TMsg> Text([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Text([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         return NewText(text.Start);
     }
 
@@ -1316,33 +1317,33 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// }
     /// </code>
     /// </example>
-    public Element<TMsg> Paragraph([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Paragraph([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         Element<TMsg> e = NewText(CharCount);
         Items[e.Index].IsParagraph = true;
         return e;
     }
 
     /// <summary>A styled run of the enclosing <see cref="Paragraph"/>.</summary>
-    public Element<TMsg> Span(string text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Span(string text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         return Span(text.AsSpan());
     }
 
-    public Element<TMsg> Span(ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Span(ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         int start = CharCount;
         AppendChars(text);
         return NewSpan(start);
     }
 
     /// <summary>Formats an interpolated string straight into the paragraph's text.</summary>
-    public Element<TMsg> Span([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Span([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         return NewSpan(text.Start);
     }
 
@@ -1406,6 +1407,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         d.Position = p.ChildCount++;
         d.SourceFile = _sourceFile;
         d.SourceLine = _sourceLine;
+        d.SourceMember = _sourceMember;
         _sourceFile = null;
         return index;
     }
@@ -1414,12 +1416,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     // calls inside another (Row in Button) leaves it, so the outer one's line stays and a control's parts get none.
     private string? _sourceFile;
     private int _sourceLine;
+    private string? _sourceMember;
 
-    private void Source(string file, int line)
+    private void Source(string file, int line, string member)
     {
         if (file.Length == 0 || file.StartsWith(FrameworkSource, StringComparison.Ordinal)) return;
         _sourceFile = file;
         _sourceLine = line;
+        _sourceMember = member;
     }
 
     /// <summary>

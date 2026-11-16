@@ -32,6 +32,14 @@ public readonly record struct Length(SizeKind Kind, float Value)
     public static Length Px(float value) => new(SizeKind.Fixed, value);
     public static Length Fill(float weight = 1) => new(SizeKind.Fill, weight);
     public static implicit operator Length(float px) => Px(px);
+
+    /// <summary>"Auto", "120" (logical px), "Fill" or "Fill 2" (its weight), as an inspector shows it.</summary>
+    public override string ToString() => Kind switch
+    {
+        SizeKind.Fixed => Value.ToString("0.##"),
+        SizeKind.Fill => Value == 1 ? "Fill" : "Fill " + Value.ToString("0.##"),
+        _ => "Auto",
+    };
 }
 
 /// <summary>Insets in logical pixels.</summary>
@@ -41,6 +49,14 @@ public readonly record struct Edges(float Left, float Top, float Right, float Bo
     public static Edges Symmetric(float horizontal, float vertical) => new(horizontal, vertical, horizontal, vertical);
     public float Horizontal => Left + Right;
     public float Vertical => Top + Bottom;
+
+    /// <summary>"8 all round", "4 top and bottom, 12 left and right", else each side, as an inspector shows them.</summary>
+    public override string ToString()
+    {
+        if (Left == Right && Top == Bottom)
+            return Left == Top ? $"{Left:0.##} all round" : $"{Top:0.##} top and bottom, {Left:0.##} left and right";
+        return $"top {Top:0.##}, right {Right:0.##}, bottom {Bottom:0.##}, left {Left:0.##}";
+    }
 }
 
 /// <summary>Layout-affecting properties. A change here marks the node (and its ancestors) for re-layout.</summary>
@@ -188,6 +204,18 @@ public readonly record struct Transform2D(float TranslateX, float TranslateY, fl
     public static Transform2D Identity => new(0, 0, 1, 1, 0);
 
     public bool IsIdentity => TranslateX == 0 && TranslateY == 0 && ScaleX == 1 && ScaleY == 1 && Rotate == 0;
+
+    /// <summary>What it does, "none" for the identity: "move 4, 0  scale 1.03  rotate 90°", as an inspector shows it.</summary>
+    public override string ToString()
+    {
+        if (IsIdentity) return "none";
+        var parts = new List<string>(3);
+        if (TranslateX != 0 || TranslateY != 0) parts.Add($"move {TranslateX:0.##}, {TranslateY:0.##}");
+        if (ScaleX != 1 || ScaleY != 1) parts.Add(ScaleX == ScaleY ? $"scale {ScaleX:0.###}" : $"scale {ScaleX:0.###} × {ScaleY:0.###}");
+        if (Rotate != 0) parts.Add($"rotate {Rotate:0.##}°");
+        if ((ScaleX != 1 || ScaleY != 1 || Rotate != 0) && (OriginX != 0.5f || OriginY != 0.5f)) parts.Add($"about {OriginX:0.##}, {OriginY:0.##}");
+        return string.Join("  ", parts);
+    }
 }
 
 /// <summary>How a border's line is drawn, as CSS's border-style.</summary>

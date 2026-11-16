@@ -27,9 +27,9 @@ public sealed partial class Ui<TMsg>
     /// data and flattens it again. Fills its parent. When the rows carry <see cref="TreeRow.Id"/>s, opening a row
     /// slides its children out from under it and the rows below make room; closing tucks them back.
     /// </summary>
-    public Element<TMsg> TreeView(TreeState state, TreeRow[] rows, int count, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> TreeView(TreeState state, TreeRow[] rows, int count, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(rows);
         count = Math.Clamp(count, 0, rows.Length);
@@ -75,7 +75,12 @@ public sealed partial class Ui<TMsg>
                     if (row.Id >= 0) Icon(s_chevronRight).Key(1).Size(16, 16).TextColor(Theme.MutedText).Rotate(row.Expanded ? 90 : 0); // it turns
                     else Icon(row.Expanded ? s_chevron : s_chevronRight).Key(1).Size(16, 16).TextColor(Theme.MutedText);
             if (row.Icon is { } icon) Icon(icon).Key(2).Size(16, 16).TextColor(Theme.MutedText).Role(UI.Role.Decoration);
-            Text(row.Label).Key(3).Grow().Ellipsis();
+            if (row.Detail is null) Text(row.Label).Key(3).Grow().Ellipsis();
+            else
+            {
+                Text(row.Label).Key(3).Ellipsis();
+                Text(row.Detail).Key(4).Grow().Ellipsis().TextColor(Theme.MutedText);
+            }
         }
     }
 
@@ -98,9 +103,9 @@ public sealed partial class Ui<TMsg>
     ///             ui.Text($"{files[r].Size} KB");
     ///         }
     /// </code></example>
-    public Element<TMsg> Table(TableState state, int count, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> Table(TableState state, int count, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
         state.SetCount(count);
         Element<TMsg> table = Column().FillWidth().Grow().Clip().Role(UI.Role.Table);
@@ -169,9 +174,9 @@ public sealed partial class Ui<TMsg>
     /// One row of a <see cref="Table"/>, inside its <c>Begin()</c>: describe one element per column in it (text, or a
     /// row of an icon and text); each is given its column's width, padding and alignment, and read as a cell.
     /// </summary>
-    public Element<TMsg> TableRow(TableState state, int row, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    public Element<TMsg> TableRow(TableState state, int row, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
-        Source(callerFile, callerLine);
+        Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
         ref ElementDesc<TMsg> body = ref Items[_stack[_depth - 1]];
         if (body.Part != ControlPart.TableBody) throw new InvalidOperationException("TableRow() goes inside a Table()'s Begin().");
