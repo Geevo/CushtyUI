@@ -296,6 +296,8 @@ public class CompositorTests
     }
 
     [Test]
+    [NotInParallel] // allocation counters: under the full suite on lavapipe the writer thread, which allocates nothing, once in
+    // about 50 runs counted 7,712 B with no GC, the unused rest of its first allocation block; never seen run alone
     public async Task SnapshotPublishesWithoutBlockingOrAllocatingWhileTheAppThreadReads()
     {
         // Frame k publishes k % 50 + 1 entries with ids k * 64 + i, all under the point; the top-most hit
