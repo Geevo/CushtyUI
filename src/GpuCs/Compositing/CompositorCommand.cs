@@ -87,13 +87,15 @@ public enum CommandKind : byte
     /// table's header moving with its body.
     /// </summary>
     SetScrollFollow,
+    /// <summary>A find match highlighted behind the visual's text, in <see cref="ChromeColor.Match"/>; two over each other for the current one.</summary>
+    MatchRect,
 }
 
 /// <summary>Looping motions the compositor runs by itself (a spinner turning, an indeterminate progress bar sliding).</summary>
 public enum LoopKind : byte { None, Spin, Slide }
 
 /// <summary>Colours the compositor draws itself, set from the window's theme.</summary>
-public enum ChromeColor : byte { Selection, Scrollbar, ScrollbarActive, SpellError }
+public enum ChromeColor : byte { Selection, Scrollbar, ScrollbarActive, SpellError, Match }
 
 public enum ScrollToMode : byte
 {

@@ -48,7 +48,10 @@ public sealed partial class GalleryApp
     ];
 
     private static readonly string[] RichViews = ["Edit", "Markdown", "HTML", "Plain text"];
-    private static readonly string[] BlockNames = ["Paragraph", "Bulleted list", "Numbered list", "Quote", "Code block"];
+    private static readonly string[] BlockNames = ["Paragraph", "Bulleted list", "Numbered list", "Quote", "Code block", "Heading 1", "Heading 2", "Heading 3"];
+
+    // The document the toolbar and the link dialog work on: the Rich page's, or the Editor's open one.
+    private RichTextState RichTarget => _page == Page.Editor ? EdState : _rich;
 
     private readonly RichTextState _rich = WithShortcuts(RichTextState.FromHtml(RichSeed));
     private readonly RichTextState _richEmpty = new() { MarkdownShortcuts = true };
@@ -96,7 +99,7 @@ public sealed partial class GalleryApp
                 }
 
             Span<char> buf = stackalloc char[96];
-            RichBlock block = _rich.BlockAt(_rich.Caret);
+            RichBlock block = RichTarget.BlockAt(RichTarget.Caret);
             ReadOnlySpan<char> where = block.IsList
                 ? Format(buf, $"{BlockNames[(int)block.Kind]}, level {block.Level + 1}")
                 : BlockNames[(int)block.Kind];
@@ -160,14 +163,14 @@ public sealed partial class GalleryApp
     [
         ("Ctrl+B", "Bold"), ("Ctrl+I", "Italic"), ("Ctrl+U", "Underline"), ("Ctrl+K", "Link"),
         ("Tab", "Nest a list item"), ("Shift+Tab", "Bring it back"), ("Shift+Enter", "Line break"), ("Ctrl+Z", "Undo"),
-        ("Ctrl+Y", "Redo"), ("Ctrl+Shift+V", "Paste as text"), ("- , 1. , > , ```", "Start a block"),
+        ("Ctrl+Y", "Redo"), ("Ctrl+Shift+V", "Paste as text"), ("# - 1. > ```", "Start a block"),
         ("**b** *i* `c`", "Mark as you type"),
     ];
 
     // Presses on the toolbar leave the focus in the editor, so its caret and selection stay where they are.
     private void RichToolbar(Ui<Msg> ui)
     {
-        RichBlock block = _rich.BlockAt(_rich.Caret);
+        RichBlock block = RichTarget.BlockAt(RichTarget.Caret);
         using (ui.Row().Key(1).Gap(2).AlignItems(Align.Center).KeepsFocus().WrapItems().Begin())
         {
             RichMarkTool(ui, 1, RichMark.Bold, Look.Bold, "Bold");
@@ -183,17 +186,17 @@ public sealed partial class GalleryApp
             RichTool(ui, 11, Look.Outdent, "Outdent", new Msg(Act.RichOutdent), false).Disabled(!block.IsList || block.Level == 0);
             RichTool(ui, 12, Look.Indent, "Indent", new Msg(Act.RichIndent), false).Disabled(!block.IsList || block.Level >= RichTextState.MaxLevel);
             ToolGap(ui, 13);
-            RichTool(ui, 14, Look.Link, _rich.LinkAt(_rich.Caret) != null ? "Edit link" : "Link", new Msg(Act.RichLinkOpen), _rich.LinkAt(_rich.Caret) != null);
+            RichTool(ui, 14, Look.Link, RichTarget.LinkAt(RichTarget.Caret) != null ? "Edit link" : "Link", new Msg(Act.RichLinkOpen), RichTarget.LinkAt(RichTarget.Caret) != null);
             RichTool(ui, 15, Look.Eraser, "Clear formatting", new Msg(Act.RichClear), false);
             ToolGap(ui, 16);
-            RichTool(ui, 17, Look.Undo, "Undo", new Msg(Act.RichUndo), false).Disabled(!_rich.CanUndo);
-            RichTool(ui, 18, Look.Redo, "Redo", new Msg(Act.RichRedo), false).Disabled(!_rich.CanRedo);
+            RichTool(ui, 17, Look.Undo, "Undo", new Msg(Act.RichUndo), false).Disabled(!RichTarget.CanUndo);
+            RichTool(ui, 18, Look.Redo, "Redo", new Msg(Act.RichRedo), false).Disabled(!RichTarget.CanRedo);
         }
     }
 
     private void RichMarkTool(Ui<Msg> ui, int key, RichMark mark, VectorPath icon, string name)
     {
-        RichMarkState state = _rich.MarkState(mark);
+        RichMarkState state = RichTarget.MarkState(mark);
         Element<Msg> tool = RichTool(ui, key, icon, name, new Msg(Act.RichMark, (int)mark), state == RichMarkState.On, state == RichMarkState.Mixed);
         if (state == RichMarkState.Mixed) tool.Checked(null);
     }
@@ -219,11 +222,11 @@ public sealed partial class GalleryApp
     private void RichLinkDialog(Ui<Msg> ui)
     {
         Theme t = ui.Theme;
-        bool editing = _rich.LinkAt(_rich.Caret) != null || _rich.LinkAt(_rich.SelectionStart) != null;
+        bool editing = RichTarget.LinkAt(RichTarget.Caret) != null || RichTarget.LinkAt(RichTarget.SelectionStart) != null;
         using (ui.Dialog().Key(901).OnDismiss(new Msg(Act.RichLinkCancel)).LabelledBy("gpu-cs.dialog.title").Begin())
         {
             ui.DialogTitle(editing ? "Edit the link" : "Add a link");
-            ui.Text(editing ? "The whole link changes, wherever the caret is in it." : _rich.HasSelection ? "The selected text links to this address." : "The address goes in at the caret, as a link.")
+            ui.Text(editing ? "The whole link changes, wherever the caret is in it." : RichTarget.HasSelection ? "The selected text links to this address." : "The address goes in at the caret, as a link.")
                 .Key(2).Wrap().TextColor(t.MutedText);
             ui.TextField(_richAddress, "https://").Key("address").FillWidth().Label("Address").OnChange(new Msg(Act.RichChanged));
             bool empty = _richAddress.Text.Trim().Length == 0;
@@ -253,13 +256,13 @@ public sealed partial class GalleryApp
         switch (msg.Action)
         {
             case Act.RichChanged or Act.RichNote: break; // the toolbar reads the state as it renders
-            case Act.RichMark: _rich.ToggleMark((RichMark)msg.Id); break;
-            case Act.RichBlock: _rich.ToggleBlock((RichBlockKind)msg.Id); break;
-            case Act.RichIndent: _rich.Indent(); break;
-            case Act.RichOutdent: _rich.Outdent(); break;
-            case Act.RichClear: _rich.ClearFormatting(); break;
-            case Act.RichUndo: _rich.Undo(); break;
-            case Act.RichRedo: _rich.Redo(); break;
+            case Act.RichMark: RichTarget.ToggleMark((RichMark)msg.Id); break;
+            case Act.RichBlock: RichTarget.ToggleBlock((RichBlockKind)msg.Id); break;
+            case Act.RichIndent: RichTarget.Indent(); break;
+            case Act.RichOutdent: RichTarget.Outdent(); break;
+            case Act.RichClear: RichTarget.ClearFormatting(); break;
+            case Act.RichUndo: RichTarget.Undo(); break;
+            case Act.RichRedo: RichTarget.Redo(); break;
             case Act.RichView: _richView = msg.Id; ShowRichOut(); break;
             case Act.RichPaste:
                 _snippet = msg.Id;
@@ -273,7 +276,7 @@ public sealed partial class GalleryApp
                 break;
             case Act.RichLinkKey:
                 // Ctrl+click on a link: a browser would open it. Ctrl+K: the link dialog.
-                if (_rich.LinkAction == RichLinkAction.Open && _rich.LinkClicked is { } address)
+                if (RichTarget.LinkAction == RichLinkAction.Open && RichTarget.LinkClicked is { } address)
                 {
                     _toasts.Show($"Would open {address}", NoticeKind.Info);
                     break;
@@ -282,10 +285,10 @@ public sealed partial class GalleryApp
                 break;
             case Act.RichLinkOpen: OpenRichLink(); break;
             case Act.RichLinkSave:
-                _rich.SetLink(_richAddress.Text.Trim().ToString());
+                RichTarget.SetLink(_richAddress.Text.Trim().ToString());
                 _richLinkOpen = false;
                 break;
-            case Act.RichLinkRemove: _rich.SetLink(null); _richLinkOpen = false; break;
+            case Act.RichLinkRemove: RichTarget.SetLink(null); _richLinkOpen = false; break;
             case Act.RichLinkCancel: _richLinkOpen = false; break;
         }
     }
@@ -293,7 +296,7 @@ public sealed partial class GalleryApp
     private void OpenRichLink()
     {
         _richLinkOpen = true;
-        _richAddress.SetText(_rich.LinkAt(_rich.Caret) ?? _rich.LinkAt(_rich.SelectionStart) ?? "https://");
+        _richAddress.SetText(RichTarget.LinkAt(RichTarget.Caret) ?? RichTarget.LinkAt(RichTarget.SelectionStart) ?? "https://");
         _richAddress.SelectAll();
     }
 }

@@ -11,7 +11,6 @@ public sealed partial class RichTextState
         private readonly List<int> _items = new(); // the content column of each open list item, outermost first
         private RichBlockKind _kind;
         private int _level;
-        private uint _base; // marks the whole block has (a heading's bold)
         private bool _open; // a block is open
         private bool _blank; // the line before was blank
         private char _fence; // the open fence's character, '\0' for none
@@ -141,7 +140,7 @@ public sealed partial class RichTextState
                 // A setext heading's underline: the paragraph above is a heading.
                 if (_open && !blankBefore && _kind == RichBlockKind.Paragraph && _items.Count == 0 && IsUnderline(rest))
                 {
-                    _base = (uint)RichMark.Bold;
+                    _kind = rest[0] == '=' ? RichBlockKind.Heading1 : RichBlockKind.Heading2;
                     Flush();
                     return;
                 }
@@ -163,8 +162,7 @@ public sealed partial class RichTextState
                     int close = text.Length;
                     while (close > 0 && text[close - 1] == '#') close--;
                     if (close == 0 || text[close - 1] is ' ' or '\t') text = text[..close].TrimEnd();
-                    Start(RichBlockKind.Paragraph, 0);
-                    _base = (uint)RichMark.Bold;
+                    Start(RichBlock.Heading(h), 0);
                     Append(text);
                     Flush();
                     return;
@@ -277,7 +275,6 @@ public sealed partial class RichTextState
             _open = true;
             _kind = kind;
             _level = level;
-            _base = 0;
             _raw.Clear();
         }
 
@@ -298,7 +295,7 @@ public sealed partial class RichTextState
             else
             {
                 string text = _raw.ToString().TrimEnd();
-                new MarkdownInline(_s, _base).Read(text);
+                new MarkdownInline(_s, 0).Read(text);
             }
             _s.AppendRaw(BlockSeparator, _s.NewTerminator(_kind, _level));
             _raw.Clear();

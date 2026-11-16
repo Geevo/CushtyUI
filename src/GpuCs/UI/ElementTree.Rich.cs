@@ -64,6 +64,27 @@ public sealed partial class ElementTree<TMsg>
         _richMapGeneration = _richGeneration;
     }
 
+    /// <summary>
+    /// Scrolls the rich text editor with this key (or the scroller around it) so block <paramref name="block"/> sits at
+    /// the top, as far as the scroll goes: for an outline that jumps to a heading. False if there is no such block shown.
+    /// </summary>
+    public bool ScrollRichToBlock(string key, int block, double now)
+    {
+        int root = NodeOfKey(ElementKeys.Of(key));
+        if (root < 0 || _nodes[root].Part != ControlPart.RichText) return false;
+        MapRich(root);
+        if ((uint)block >= (uint)_richMapCount || _richMap[block] < 0) return false;
+        RectF r = _nodes[_richMap[block]].Rect;
+        for (int sc = root; sc >= 0; sc = _nodes[sc].Parent)
+        {
+            if (_nodes[sc].Layout.Scroll == ScrollMode.None) continue;
+            float y = r.Y - _nodes[sc].Rect.Y - _nodes[sc].Layout.Padding.Top;
+            Send(CompositorCommand.ScrollTo(sc + 1, float.NaN, Math.Max(0, y), ScrollToMode.Animate, now));
+            return true;
+        }
+        return false;
+    }
+
     private int RichParagraph(int root, int b)
     {
         MapRich(root);

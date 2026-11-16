@@ -58,6 +58,8 @@ public sealed record Theme
     public ColorF Error { get; init; }
     /// <summary>The wavy line under a misspelled word.</summary>
     public ColorF SpellError { get; init; }
+    /// <summary>Find matches in a rich editor, behind the text; the current one is drawn twice over.</summary>
+    public ColorF Match { get; init; }
     /// <summary>Success: a done banner or toast.</summary>
     public ColorF Success { get; init; }
     /// <summary>Warnings: a banner or toast that asks for care.</summary>
@@ -109,6 +111,7 @@ public sealed record Theme
         Selection = new(0.30f, 0.50f, 0.95f, 0.45f),
         Error = new(1f, 0.36f, 0.48f),
         SpellError = new(1f, 0.33f, 0.33f),
+        Match = new(1f, 0.78f, 0.25f, 0.28f),
         Success = new(0.32f, 0.80f, 0.52f),
         Warning = new(0.98f, 0.72f, 0.26f),
         Tooltip = new(0.06f, 0.06f, 0.075f, 0.96f),
@@ -149,6 +152,7 @@ public sealed record Theme
         Selection = new(0.20f, 0.45f, 0.95f, 0.28f),
         Error = new(0.82f, 0.13f, 0.25f),
         SpellError = new(0.86f, 0.10f, 0.10f),
+        Match = new(1f, 0.74f, 0.05f, 0.32f),
         Success = new(0.09f, 0.55f, 0.30f),
         Warning = new(0.78f, 0.48f, 0.02f),
         Tooltip = new(0.14f, 0.15f, 0.17f, 0.96f),

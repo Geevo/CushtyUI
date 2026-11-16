@@ -331,10 +331,12 @@ public sealed class Compositor
     public ColorF ScrollbarActiveColor { get; private set; } = new(1, 1, 1, 0.55f);
     /// <summary>The wavy line under misspelled words.</summary>
     public ColorF SpellErrorColor { get; private set; } = new(1f, 0.33f, 0.33f);
+    /// <summary>Find matches, behind the text.</summary>
+    public ColorF MatchColor { get; private set; } = new(1f, 0.80f, 0.25f, 0.30f);
 
     // The window's own colours (background, selection, scrollbars), four channels each, on springs so a theme
     // change can fade them with everything else. Slot 0 is the background, then ChromeColor + 1.
-    private readonly SpringTrack[] _windowColors = new SpringTrack[4 * 5];
+    private readonly SpringTrack[] _windowColors = new SpringTrack[4 * 6];
     private bool _windowColorsSet;
     private int _windowColorsActive;
 
@@ -356,6 +358,7 @@ public sealed class Compositor
             SeedWindowColor(1 + (int)ChromeColor.Scrollbar, ScrollbarColor);
             SeedWindowColor(1 + (int)ChromeColor.ScrollbarActive, ScrollbarActiveColor);
             SeedWindowColor(1 + (int)ChromeColor.SpellError, SpellErrorColor);
+            SeedWindowColor(1 + (int)ChromeColor.Match, MatchColor);
         }
         int b = slot * 4;
         SpringSpec spec = cmd.SpringDuration > 0 ? new SpringSpec(cmd.SpringDuration, cmd.SpringBounce) : default;
@@ -385,6 +388,7 @@ public sealed class Compositor
         ScrollbarColor = WindowColor(1 + (int)ChromeColor.Scrollbar, time);
         ScrollbarActiveColor = WindowColor(1 + (int)ChromeColor.ScrollbarActive, time);
         SpellErrorColor = WindowColor(1 + (int)ChromeColor.SpellError, time);
+        MatchColor = WindowColor(1 + (int)ChromeColor.Match, time);
     }
 
     // Advances the window colours; returns how many channels still move.
@@ -603,6 +607,7 @@ public sealed class Compositor
             case CommandKind.LineRect:
             case CommandKind.SelectRect:
             case CommandKind.SpellRect:
+            case CommandKind.MatchRect:
                 if (_indexById.TryGetValue(cmd.VisualId, out int rr))
                 {
                     ref Visual rv = ref _visuals[rr];
@@ -1701,6 +1706,7 @@ public sealed class Compositor
             {
                 // A span: its fill and border are drawn in its pieces of each line, not over the paragraph.
                 EmitRects(scene, ref v, ref f, opacity, CommandKind.BoxRect, time);
+                if (v.RectFill > v.BoxRects) EmitRects(scene, ref v, ref f, opacity, CommandKind.MatchRect, time);
                 if (v.RectFill > v.BoxRects) EmitRects(scene, ref v, ref f, opacity, CommandKind.SelectRect, time);
                 if (v.GlyphFill > 0 && _glyphCache != null) glyphs += EmitGlyphs(scene, ref v, ref f, opacity, scale, time);
                 if (v.RectFill > v.BoxRects) EmitRects(scene, ref v, ref f, opacity, CommandKind.LineRect, time);
@@ -1767,6 +1773,7 @@ public sealed class Compositor
 
             bool decorated = v.Id == _decoVisual && _decoCount > 0;
             if (decorated) EmitDecorations(scene, ref f, opacity, underlines: false, time);
+            if (v.RectFill > 0) EmitRects(scene, ref v, ref f, opacity, CommandKind.MatchRect, time);
             if (v.RectFill > 0) EmitRects(scene, ref v, ref f, opacity, CommandKind.SelectRect, time);
             if (v.GlyphFill > 0 && _glyphCache != null)
                 glyphs += EmitGlyphs(scene, ref v, ref f, opacity, scale, time);
@@ -2301,6 +2308,7 @@ public sealed class Compositor
         {
             CommandKind.SelectRect => SelectionColor.ToVector4(),
             CommandKind.SpellRect => SpellErrorColor.ToVector4(),
+            CommandKind.MatchRect => MatchColor.ToVector4(),
             _ => Straight(ref t, TR, time),
         };
         if (kind != CommandKind.BoxRect && color.W <= 0) return;

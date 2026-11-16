@@ -268,10 +268,11 @@ public sealed partial class ElementTree<TMsg>
         ref Node node = ref _nodes[n];
         TextLayout? layout = _texts[n];
         if (!node.HasSentText || layout == null) return;
-        int count = SelectRects(n, layout, send: false) + SpellRects(n, layout, send: false);
+        int count = SelectRects(n, layout, send: false) + SpellRects(n, layout, send: false) + MatchRects(n, layout, send: false);
         Send(CompositorCommand.Rects(n + 1, count, _now));
         SelectRects(n, layout, send: true);
         SpellRects(n, layout, send: true);
+        MatchRects(n, layout, send: true);
     }
 
     private int SelectRects(int n, TextLayout layout, bool send)

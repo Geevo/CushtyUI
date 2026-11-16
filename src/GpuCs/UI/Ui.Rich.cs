@@ -45,6 +45,9 @@ public sealed partial class Ui<TMsg>
     /// <summary>How far each list level is indented (logical px).</summary>
     public const float RichIndent = 24;
 
+    /// <summary>A heading's text size against the body's: level 1, 2 and 3.</summary>
+    public static float RichHeadingScale(int level) => level switch { 1 => 1.6f, 2 => 1.3f, 3 => 1.12f, _ => 1 };
+
     /// <summary>
     /// A rich-text editor for <paramref name="state"/> (app state: the same instance every render). It takes typing,
     /// IME composition, caret and selection keys, undo, rich copy and paste, Ctrl+B, I and U, Enter (a new block;
@@ -99,7 +102,8 @@ public sealed partial class Ui<TMsg>
     {
         // Space above: none at the top, a little between items of one list, more between other blocks.
         float top = b == 0 ? 0 : block.IsList && (before is RichBlockKind.Bullet or RichBlockKind.Numbered) ? 2
-            : block.Kind == RichBlockKind.Quote && before == RichBlockKind.Quote ? 4 : size * 0.6f;
+            : block.Kind == RichBlockKind.Quote && before == RichBlockKind.Quote ? 4
+            : block.IsHeading ? size * (0.4f + 0.6f * RichHeadingScale(block.HeadingLevel)) : size * 0.6f;
         float indent = block.IsList ? block.Level * RichIndent : 0;
         Element<TMsg> row = Row().Key(state.BlockId(b)).Padding(new Edges(indent, top, 0, 0)).AlignItems(Align.Start);
         using (row.Begin())
@@ -137,6 +141,7 @@ public sealed partial class Ui<TMsg>
                 para.Font(style.Code ?? style.Regular).Fill(style.CodeFill.A > 0 ? style.CodeFill : Theme.Hover).Radius(4).Padding(8, 6);
             }
             else if (block.Kind == RichBlockKind.Quote) para.TextColor(style.QuoteColor.A > 0 ? style.QuoteColor : Theme.MutedText);
+            else if (block.IsHeading) para.Font(style.Bold).FontSize(MathF.Round(size * RichHeadingScale(block.HeadingLevel)));
             using (para.Begin())
             {
                 if (placeholder != null)
@@ -157,19 +162,20 @@ public sealed partial class Ui<TMsg>
         ReadOnlySpan<char> preedit = state.Preedit;
         int composeAt = !preedit.IsEmpty && state.BlockOf(state.Caret) == b ? state.Caret : -1;
         bool code = block.Kind == RichBlockKind.Code;
+        RichMark heading = block.IsHeading ? RichMark.Bold : RichMark.None; // a heading is set bold
         int i = start;
         while (i < end || i == composeAt)
         {
             if (i == composeAt)
             {
-                RichSpan(preedit, state.TypingMarks & ~RichMark.Link, 0, in style, linkColor, code, state);
+                RichSpan(preedit, (state.TypingMarks & ~RichMark.Link) | heading, 0, in style, linkColor, code, state);
                 composeAt = -1;
                 if (i == end) break;
             }
             uint attr = state.AttrAt(i);
             int j = i + 1;
             while (j < end && state.AttrAt(j) == attr && j != composeAt) j++;
-            RichSpan(text[i..j], RichTextState.Marks(attr), RichTextState.LinkId(attr), in style, linkColor, code, state);
+            RichSpan(text[i..j], RichTextState.Marks(attr) | heading, RichTextState.LinkId(attr), in style, linkColor, code, state);
             i = j;
         }
     }

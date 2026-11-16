@@ -322,12 +322,60 @@ public class RichTextTests
     }
 
     [Test]
+    public async Task HeadingsReadAndWrite()
+    {
+        // h1 to h3 are headings, h4 to h6 the third level; in a list or a quote a heading is bold text.
+        var s = Doc("<h1>One</h1><h2>Two <i>it</i></h2><h3>Three</h3><h5>Five</h5><ul><li><h2>In</h2></li></ul><blockquote><h1>Q</h1></blockquote>");
+        await Assert.That(s.ToHtml()).IsEqualTo("<h1>One</h1><h2>Two <i>it</i></h2><h3>Three</h3><h3>Five</h3><ul><li><b>In</b></li></ul><blockquote><p><b>Q</b></p></blockquote>");
+        await Assert.That(s.Block(0)).IsEqualTo(new RichBlock(RichBlockKind.Heading1));
+        await Assert.That(s.Block(1).HeadingLevel).IsEqualTo(2);
+        await Assert.That(s.ToPlainText()).StartsWith("One\nTwo it\nThree");
+        // A toggle makes the paragraph a heading and back.
+        s = Doc("<p>plain</p>");
+        s.ToggleBlock(RichBlockKind.Heading2);
+        await Assert.That(s.ToHtml()).IsEqualTo("<h2>plain</h2>");
+        s.ToggleBlock(RichBlockKind.Heading2);
+        await Assert.That(s.ToHtml()).IsEqualTo("<p>plain</p>");
+    }
+
+    [Test]
+    public async Task FindSelectsMatchesAndFollowsEdits()
+    {
+        var s = Doc("<p>One cat, two Cats.</p><p>A catalogue</p>");
+        s.MoveTo(5);
+        // From the selection's start on, ignoring case; next and previous wrap.
+        await Assert.That(s.Find("cat")).IsTrue();
+        await Assert.That(s.MatchCount).IsEqualTo(3);
+        await Assert.That((s.SelectionStart, s.SelectionEnd)).IsEqualTo((13, 16));
+        await Assert.That(s.CurrentMatch).IsEqualTo(1);
+        s.FindNext();
+        await Assert.That(s.CurrentMatch).IsEqualTo(2);
+        s.FindNext();
+        await Assert.That(s.CurrentMatch).IsEqualTo(0);
+        s.FindPrevious();
+        await Assert.That(s.CurrentMatch).IsEqualTo(2);
+        // Typing on narrows from where it is; matching case finds fewer.
+        await Assert.That(s.Find("cata")).IsTrue();
+        await Assert.That(s.MatchCount).IsEqualTo(1);
+        await Assert.That(s.Find("Cat", matchCase: true)).IsTrue();
+        await Assert.That(s.MatchStart(0)).IsEqualTo(13);
+        // An edit finds again.
+        s.Find("dog");
+        await Assert.That(s.MatchCount).IsEqualTo(0);
+        s.MoveTo(0);
+        s.Insert("dog ");
+        await Assert.That(s.MatchCount).IsEqualTo(1);
+        s.ClearFind();
+        await Assert.That(s.MatchCount).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task TheReaderForgivesAndDropsWhatIsNotText()
     {
         var s = Doc("<html><head><title>T</title><style>p{}</style></head><body><!-- c --><script>x()</script>"
             + "<h2>Head</h2><div>one<span class=x>two</span></div><table><tr><td>a</td><td>b</td></tr></table>"
             + "<p>unclosed <b>bold<p>next &#x1F600; &unknown; &#65;</body></html>");
-        await Assert.That(s.ToHtml()).IsEqualTo("<p><b>Head</b></p><p>onetwo</p><p>a b</p><p>unclosed <b>bold</b></p><p>next \U0001F600 &amp;unknown; A</p>");
+        await Assert.That(s.ToHtml()).IsEqualTo("<h2>Head</h2><p>onetwo</p><p>a b</p><p>unclosed <b>bold</b></p><p>next \U0001F600 &amp;unknown; A</p>");
     }
 
     [Test]

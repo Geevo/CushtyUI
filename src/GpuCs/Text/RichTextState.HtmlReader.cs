@@ -10,7 +10,7 @@ public sealed partial class RichTextState
             public string Name;
             public uint Marks;
             public int Link;
-            public int Lists, Quote, Pre, Skip, Li;
+            public int Lists, Quote, Pre, Skip, Li, Heading;
             public int WordLevel; // a Word list paragraph's level + 1, 0 = none
             public bool Block;
         }
@@ -19,7 +19,7 @@ public sealed partial class RichTextState
         private readonly List<Open> _stack = new();
         private readonly List<RichBlockKind> _lists = new();
         private uint _marks;
-        private int _link, _quote, _pre, _skip, _li, _wordLevel;
+        private int _link, _quote, _pre, _skip, _li, _wordLevel, _heading;
         private byte _wordMarker; // a Word list paragraph's hidden marker: 0 not seen yet, 1 a bullet, 2 a number
         private bool _hasContent, _pendingSpace, _afterPre;
         private bool _pendingItem; // an <li> or <pre> with nothing in it yet
@@ -162,10 +162,14 @@ public sealed partial class RichTextState
             _stack.Add(new Open
             {
                 Name = name, Marks = _marks, Link = _link, Lists = _lists.Count, Quote = _quote, Pre = _pre, Skip = _skip,
-                Li = _li, WordLevel = _wordLevel, Block = block,
+                Li = _li, Heading = _heading, WordLevel = _wordLevel, Block = block,
             });
             switch (name)
             {
+                // A heading at the top level is one; in a list, a quote or code, bold.
+                case "h1" or "h2" or "h3" or "h4" or "h5" or "h6" when _lists.Count == 0 && _quote == 0 && _pre == 0 && _wordLevel == 0:
+                    _heading = Math.Min(name[1] - '0', 3);
+                    break;
                 case "b" or "strong" or "h1" or "h2" or "h3" or "h4" or "h5" or "h6": _marks |= (uint)RichMark.Bold; break;
                 case "i" or "em" or "cite" or "var" or "dfn": _marks |= (uint)RichMark.Italic; break;
                 case "u" or "ins": _marks |= (uint)RichMark.Underline; break;
@@ -275,6 +279,7 @@ public sealed partial class RichTextState
                 _pre = o.Pre;
                 _skip = o.Skip;
                 _li = o.Li;
+                _heading = o.Heading;
                 _wordLevel = o.WordLevel;
                 _stack.RemoveAt(j);
             }
@@ -356,6 +361,7 @@ public sealed partial class RichTextState
             else if (_lists.Count > 0 && _li > 0) { _kind = _lists[^1]; _level = Math.Min(_lists.Count - 1, MaxLevel); }
             else if (_wordLevel > 0) { _kind = _wordMarker == 2 ? RichBlockKind.Numbered : RichBlockKind.Bullet; _level = Math.Min(_wordLevel - 1, MaxLevel); }
             else if (_quote > 0) { _kind = RichBlockKind.Quote; _level = 0; }
+            else if (_heading > 0) { _kind = RichBlock.Heading(_heading); _level = 0; }
             else { _kind = RichBlockKind.Paragraph; _level = 0; }
         }
 

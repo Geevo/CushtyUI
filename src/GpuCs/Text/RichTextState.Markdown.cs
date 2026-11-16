@@ -74,6 +74,17 @@ public sealed partial class RichTextState
                 case RichBlockKind.Code:
                     WriteFence(sb, start, end);
                     break;
+                case RichBlockKind.Heading1 or RichBlockKind.Heading2 or RichBlockKind.Heading3:
+                {
+                    sb.Append('#', block.HeadingLevel).Append(' ');
+                    int from = sb.Length;
+                    WriteMarkdownInline(sb, start, end, null, 0);
+                    // A heading's last #s would read as its closing marks.
+                    int run = sb.Length;
+                    while (run > from && sb[run - 1] == '#') run--;
+                    if (run < sb.Length && (run == from || sb[run - 1] != '\\')) sb.Insert(run, '\\');
+                    break;
+                }
                 case RichBlockKind.Quote:
                     sb.Append("> ");
                     WriteMarkdownInline(sb, start, end, "> ", 0);

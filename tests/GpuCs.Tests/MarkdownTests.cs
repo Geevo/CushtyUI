@@ -50,6 +50,7 @@ public class MarkdownTests
     [Arguments("<blockquote><p>one<br>two</p><p>three</p></blockquote><pre>x = 1\n    y</pre><pre></pre>")]
     [Arguments("<p><b>b<i>bi</i></b><i>i</i> <b>(paren)</b>x <i>a</i><b>b</b></p>")]
     [Arguments("<ul><li></li><li>after<br></li></ul><p>x<br></p>")]
+    [Arguments("<h1>Title <i>here</i></h1><p>body</p><h2>Part</h2><h3>Sub</h3><ul><li>a</li></ul><h2># hash</h2>")]
     public async Task MarkdownRoundTrips(string html)
     {
         var s = Doc(html);
@@ -76,12 +77,12 @@ public class MarkdownTests
             var sb = new StringBuilder();
             for (int b = 0; b < count; b++)
             {
-                kinds[b] = (RichBlockKind)rng.Next(5);
-                bool code = kinds[b] == RichBlockKind.Code;
+                kinds[b] = (RichBlockKind)rng.Next(8);
+                bool code = kinds[b] == RichBlockKind.Code, heading = kinds[b] >= RichBlockKind.Heading1;
                 sb.Append("<p>");
                 for (int w = 0, words = rng.Next(1, 7); w < words; w++)
                 {
-                    if (w > 0) sb.Append(rng.Next(8) == 0 ? "<br>" : " ");
+                    if (w > 0) sb.Append(rng.Next(8) == 0 && !heading ? "<br>" : " "); // a Markdown heading is one line
                     string piece = pieces[rng.Next(pieces.Length)];
                     piece = piece switch { "<" => "&lt;", ">" => "&gt;", _ => piece };
                     if (code || rng.Next(3) == 0) { sb.Append(piece); continue; }
@@ -145,7 +146,7 @@ public class MarkdownTests
             line three <u>under</u> &copy; 2*3*4 snake_case_name
             """.Replace("··", "  "); // two spaces at a line's end break it
         await Assert.That(Html(md)).IsEqualTo(
-            "<p><b>Release notes</b></p><p><b>Version 2</b></p>"
+            "<h1>Release notes</h1><h2>Version 2</h2>"
             + "<ul><li>Faster <i>startup</i> and <b>less</b> memory continued on a lazy line</li>"
             + "<li>Links: <a href=\"https://a.test/docs\">docs</a>, <a href=\"https://a.test/raw\">https://a.test/raw</a>, "
             + "<a href=\"https://a.test/bare\">https://a.test/bare</a>. and <a href=\"http://www.a.test\">www.a.test</a>"
@@ -191,6 +192,18 @@ public class MarkdownTests
         s = new RichTextState { MarkdownShortcuts = true };
         Type(s, "a - b");
         await Assert.That(s.ToHtml()).IsEqualTo("<p>a - b</p>");
+        // "# " to "### " make headings; Enter at a heading's end goes on in a paragraph.
+        s = new RichTextState { MarkdownShortcuts = true };
+        Type(s, "# Title");
+        s.SplitBlock();
+        Type(s, "body");
+        s.SplitBlock();
+        Type(s, "### Small");
+        await Assert.That(s.ToHtml()).IsEqualTo("<h1>Title</h1><p>body</p><h3>Small</h3>");
+        await Assert.That(s.ToMarkdown()).IsEqualTo("# Title\n\nbody\n\n### Small");
+        s.MoveTo(3);
+        s.SplitBlock(); // in the middle, both halves stay headings
+        await Assert.That(s.ToHtml()).IsEqualTo("<h1>Tit</h1><h1>le</h1><p>body</p><h3>Small</h3>");
         s = new RichTextState();
         Type(s, "- a");
         await Assert.That(s.ToHtml()).IsEqualTo("<p>- a</p>");

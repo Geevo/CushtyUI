@@ -104,6 +104,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
         public bool Spellcheck;         // a text field or rich editor whose words are checked
         public int SpellHash;           // the squiggles sent on this text's visual (0: none)
+        public int MatchHash;           // the find highlights sent on this text's visual (0: none)
+        public int FindKey;             // a rich editor: the matches and blocks its highlights were last sent for
+        public long FindShown;          // a rich editor: the current match last scrolled into view (its find version and start)
+        public bool FindRoot;           // a rich editor listed in _findRoots
+        public int FindPass;            // the find pass that last visited this root (drops a root listed twice)
         public int SpellKey;            // a spellchecked root: the state its marks were last brought up to
         public int SpellPass;           // the spelling pass that last visited this root (drops a root listed twice)
         public float EditScrollX;       // a single-line field's horizontal scroll, keeping the caret in view
@@ -362,6 +367,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _richGeneration++;
         if (_focused >= 0 && _nodes[_focused].Part == ControlPart.RichText) SyncRich(_focused);
         SyncSpelling(typed, force: true);
+        SyncFind();
         ValidateSelection();
         _semanticChanges++;
         _morphFromCount = 0;
@@ -552,6 +558,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Send(CompositorCommand.Chrome(ChromeColor.Scrollbar, theme.Scrollbar, _now, fade));
         Send(CompositorCommand.Chrome(ChromeColor.ScrollbarActive, theme.ScrollbarActive, _now, fade));
         Send(CompositorCommand.Chrome(ChromeColor.SpellError, theme.SpellError.A > 0 ? theme.SpellError : theme.Error, _now, fade));
+        Send(CompositorCommand.Chrome(ChromeColor.Match, theme.Match.A > 0 ? theme.Match : theme.Warning with { A = 0.3f }, _now, fade));
     }
 
     // After a theme switch: the focus ring and disabled opacity are the tree's, not the description's, so every
@@ -716,6 +723,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.ShowsPlaceholder = desc.ShowsPlaceholder;
             bool spell = desc.Spellcheck && !desc.Masked && (desc.Editor != null || desc.Part == ControlPart.RichText);
             if (spell != node.Spellcheck) { node.Spellcheck = spell; AddSpellRoot(n); } // on: checked from now; off: its marks go
+            if (desc.Part == ControlPart.RichText && !node.FindRoot) { node.FindRoot = true; AddFindRoot(n); }
             if (desc.IsSpan) ReconcileSpan(n, ref desc);
             else if (desc.HasText) ReconcileText(n, items, ref desc);
             else if (node.HasText) ClearText(n);
@@ -1195,8 +1203,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         ref Node node = ref _nodes[n];
         node.HasText = false;
         MarkDirty(n);
-        if (node.HasSentText && (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0)) Send(CompositorCommand.Rects(n + 1, 0, _now));
+        if (node.HasSentText && (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0)) Send(CompositorCommand.Rects(n + 1, 0, _now));
         node.SpellHash = 0;
+        node.MatchHash = 0;
         node.SelA = node.SelB = 0;
         node.SelMore = false;
         if (node.HasSentText) Send(CompositorCommand.Text(n + 1, 0, 0, 0, _now));
@@ -1221,7 +1230,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.HasSentText = true;
             node.SentTextVersion = node.TextVersion;
             node.SentTextBox = box;
-            if (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0) SendSelectRects(n);
+            if (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0) SendSelectRects(n);
             return;
         }
 
@@ -1236,7 +1245,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.HasSentText = true;
         node.SentTextVersion = node.TextVersion;
         node.SentTextBox = box;
-        if (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0) SendSelectRects(n);
+        if (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0) SendSelectRects(n);
     }
 
     /// <summary>

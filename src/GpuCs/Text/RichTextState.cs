@@ -7,12 +7,17 @@ namespace GpuCs.Text;
 public enum RichMark : byte { None = 0, Bold = 1, Italic = 2, Underline = 4, Strikethrough = 8, Code = 16, Link = 32 }
 
 /// <summary>What a block of rich text is.</summary>
-public enum RichBlockKind : byte { Paragraph, Bullet, Numbered, Quote, Code }
+public enum RichBlockKind : byte { Paragraph, Bullet, Numbered, Quote, Code, Heading1, Heading2, Heading3 }
 
 /// <summary>A block's kind and, for list items, its level (0 is the outermost).</summary>
 public readonly record struct RichBlock(RichBlockKind Kind, int Level = 0)
 {
     public bool IsList => Kind is RichBlockKind.Bullet or RichBlockKind.Numbered;
+    public bool IsHeading => Kind >= RichBlockKind.Heading1;
+    /// <summary>1 to 3 for a heading, 0 for any other block.</summary>
+    public int HeadingLevel => IsHeading ? Kind - RichBlockKind.Heading1 + 1 : 0;
+    /// <summary>The heading kind for a level, 1 to 3 (deeper levels are 3).</summary>
+    public static RichBlockKind Heading(int level) => (RichBlockKind)((int)RichBlockKind.Heading1 + Math.Clamp(level, 1, 3) - 1);
 }
 
 /// <summary>Whether a mark is on across the selection (or for what is typed next), off, or on for part of it.</summary>
@@ -23,7 +28,7 @@ public enum RichLinkAction : byte { None, Edit, Open }
 
 /// <summary>
 /// An app-owned rich text document with its caret, selection, IME composition and undo history: paragraphs,
-/// bullet and numbered list items with levels, quotes and code blocks, holding text with bold, italic,
+/// headings at three levels, bullet and numbered list items with levels, quotes and code blocks, holding text with bold, italic,
 /// underline, strikethrough, code and links. Shown and edited by <c>ui.RichTextEditor</c>.
 /// <para>
 /// It is stored flat: one character buffer in which each block ends with '\n' (the last one too, hidden), a
@@ -528,6 +533,8 @@ public sealed partial class RichTextState
         _scratchAttrs[0] = NewTerminator(kind, LevelOf(term));
         _scratchLength = 1;
         Replace(c, 0, group, Coalesce.None, caretAfter: c + 1);
+        // From a heading's end, the text goes on in a paragraph.
+        if (kind >= RichBlockKind.Heading1 && c == end) SetBlocksGrouped(b + 1, RichBlockKind.Paragraph, 0, group);
         // What is typed in the new block carries on the marks before the split (not a link).
         _pending = marks;
         _hasPending = marks != 0;

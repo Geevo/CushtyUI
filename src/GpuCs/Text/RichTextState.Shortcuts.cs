@@ -6,7 +6,7 @@ public sealed partial class RichTextState
 {
     /// <summary>
     /// Whether Markdown formats as it is typed. At a paragraph's start "- ", "* " or "+ " makes a list item,
-    /// "1. " a numbered one, "> " a quote and "```" a code block. Typing the closing <c>**</c>, <c>*</c>,
+    /// "1. " a numbered one, "> " a quote, "# ", "## " and "### " a heading and "```" a code block. Typing the closing <c>**</c>, <c>*</c>,
     /// <c>_</c>, <c>~~</c> or <c>`</c> of a span bolds, slants, strikes or codes it. Undo puts the Markdown back.
     /// </summary>
     public bool MarkdownShortcuts { get; set; }
@@ -37,6 +37,7 @@ public sealed partial class RichTextState
         RichBlockKind to;
         if (p is "-" or "*" or "+") to = RichBlockKind.Bullet;
         else if (p is ">") to = RichBlockKind.Quote;
+        else if (p is "#" or "##" or "###") to = RichBlock.Heading(p.Length);
         else if (p.Length is >= 2 and <= 10 && p[^1] is '.' or ')' && !p[..^1].ContainsAnyExceptInRange('0', '9')) to = RichBlockKind.Numbered;
         else return;
         ToBlock(b, start, caret, to);

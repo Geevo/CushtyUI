@@ -15,7 +15,7 @@ public enum Page : byte
     Board, Inbox, Files, Editor, Mail, Settings, Glass, Springs,
 }
 
-public enum Act : byte
+public enum Act : ushort
 {
     None, Go, Mode, Accent, Motion, Search, FocusSearch, SearchKey,
     Click, Like, Check, Radio, Switch, Segment, RemoveChip, ResetChips,
@@ -49,6 +49,10 @@ public enum Act : byte
     IbFolder, IbUnreadOnly, IbSearch, IbOpen, IbStar, IbUnread, IbArchive, IbKey,
     FbTree, FbTable, FbSplit, FbBack, FbForward, FbUp, FbCrumb, FbFilter, FbNewFolder, FbDelete, FbDeleteYes, FbDeleteNo,
     FbMenu, FbMenuClose, FbOpen, FbSelectAll, FbKey,
+    EdMenu, EdMenuClose, EdSub, EdSubClose, EdChanged, EdSplit, EdNew, EdOpen, EdOpened, EdDrop, EdSave, EdSaveAs, EdExport, EdSaved,
+    EdClose, EdCloseSave, EdCloseDiscard, EdCloseCancel, EdTab, EdTabStep, EdStyle, EdSelectAll, EdCut, EdCopy, EdPaste,
+    EdFind, EdFindText, EdFindCase, EdFindNext, EdFindPrev, EdFindKey, EdFindClose, EdOutlineGo, EdOutlineToggle, EdStatusToggle,
+    EdZoom, EdZoomTo, EdContext, EdContextClose, EdSuggest, EdLearn, EdIgnore, EdKeys, EdAbout, EdDialogClose,
 }
 
 public readonly record struct Msg(Act Action, int Id = 0);
@@ -143,6 +147,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
                     case Page.Board: BoardPage(ui); break;
                     case Page.Inbox: InboxPage(ui); break;
                     case Page.Files: FilesPage(ui); break;
+                    case Page.Editor: EditorPage(ui); break;
                     default: ComingPage(ui); break;
                 }
             }
@@ -343,7 +348,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
             case Act.Search: break; // the sidebar filters as it renders
             case Act.FocusSearch: Tree.FocusKeyed("search", ctx.Now); break;
             case Act.SearchKey: _now = ctx.Now; SearchKey(); break;
-            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateRich(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); UpdateDrawing(ctx, msg); UpdateMotion(ctx, msg); UpdateDrag(msg); UpdateCustom(msg); UpdateBoard(msg); UpdateInbox(msg); UpdateFiles(msg); break;
+            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateRich(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); UpdateDrawing(ctx, msg); UpdateMotion(ctx, msg); UpdateDrag(msg); UpdateCustom(msg); UpdateBoard(msg); UpdateInbox(msg); UpdateFiles(msg); UpdateEditor(ctx, msg); break;
         }
     }
 }

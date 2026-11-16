@@ -182,6 +182,14 @@ public sealed partial class RichTextState
                 WriteInline(sb, start, end, emptyBreak: false, pre: true);
                 sb.Append("</pre>");
             }
+            else if (block.IsHeading)
+            {
+                char n = (char)('0' + block.HeadingLevel);
+                sb.Append("<h").Append(n).Append('>');
+                WriteInline(sb, start, end, emptyBreak: true);
+                if (start < end && _text[end - 1] == LineBreak) sb.Append("<br>");
+                sb.Append("</h").Append(n).Append('>');
+            }
             else
             {
                 sb.Append("<p>");
