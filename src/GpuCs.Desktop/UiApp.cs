@@ -286,14 +286,14 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     public sealed override void OnEvent(UiContext ui, in PlatformEvent ev)
     {
         ElementTree<TMsg> tree = Tree;
-        if (ev.Kind == PlatformEventKind.KeyDown && !ev.Repeat && InspectorShortcut && ev.Key == Keys.I
+        if (DevTools.IsOn && ev.Kind == PlatformEventKind.KeyDown && !ev.Repeat && InspectorShortcut && ev.Key == Keys.I
             && (ev.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.Meta)) == (KeyModifiers.Ctrl | KeyModifiers.Shift))
         {
             if (_inspector != null) CloseInspector();
             else OpenInspector();
             return;
         }
-        if (_inspector != null && InspectorPick(ui, in ev)) return;
+        if (DevTools.IsEnabled && _inspector != null && InspectorPick(ui, in ev)) return;
         if (ev.Kind is PlatformEventKind.PointerDown or PlatformEventKind.PointerUp or PlatformEventKind.KeyDown or PlatformEventKind.Wheel)
             _eventModifiers = ev.Modifiers;
         if (ev.Kind is PlatformEventKind.PointerMove or PlatformEventKind.PointerDown or PlatformEventKind.PointerUp or PlatformEventKind.Wheel)
@@ -308,7 +308,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 if (_theme.FollowsSystem) _invalid = true;
                 break;
             case PlatformEventKind.PresentationChanged:
-                if (_inspector != null) tree.RefreshHighlight(); // the outlined element scrolled or moved
+                if (DevTools.IsEnabled && _inspector != null) tree.RefreshHighlight(); // the outlined element scrolled or moved
                 // A virtualised list scrolled past a page boundary: describe its new window of rows.
                 tree.SyncScrollOffsets(ui.Snapshot);
                 if (tree.VirtualWindowsStale)
@@ -1063,8 +1063,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     private bool _pickSwallowUp; // the click that ended a pick: its release goes nowhere either
 
     /// <summary>
-    /// Ctrl+Shift+I opens an <see cref="Desktop.Inspector"/> on this window, and closes it. On by default; an app that
-    /// doesn't want it in a release turns it off.
+    /// Ctrl+Shift+I opens an <see cref="Desktop.Inspector"/> on this window, and closes it. On by default where
+    /// <see cref="DevTools.IsOn"/>: in <c>dotnet run</c>, and in a published build only with <c>GPUCS_DEVTOOLS=1</c>.
     /// </summary>
     public bool InspectorShortcut { get; set; } = true;
 
@@ -1076,6 +1076,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     /// <summary>Opens the inspector on this window in a window of its own (or raises the one open).</summary>
     public Inspector OpenInspector()
     {
+        if (!DevTools.IsEnabled) throw new InvalidOperationException(DevTools.NotInThisBuild);
         UiContext ui = _context ?? throw new InvalidOperationException("The app has not started.");
         if (_inspector != null)
         {
@@ -1178,7 +1179,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             if (++windowPasses == 2) break;
         }
         RunRequests(ui);
-        if (_inspector != null)
+        if (DevTools.IsEnabled && _inspector != null)
         {
             Tree.RefreshHighlight();
             _inspector.TargetChanged(ui.Now);

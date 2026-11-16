@@ -28,7 +28,7 @@ public static class HeadlessScript
                                         fail the script at its end (the rest still runs); name codes to check
                                         only those, -code to leave one out. Codes:
         {CODES}
-          click "name" [role]           click the middle of an element
+          click "name" [role] [nosettle]  click the middle of an element
           click <x> <y>                 click at a point (logical px)
           menu "name" [role]            right-click an element (opens its context menu)
           drag "from" "to"              drag one element onto another (the middle of each)
@@ -53,6 +53,10 @@ public static class HeadlessScript
           size <w> <h>                  resize the window (logical px) and lay out again
           theme light | dark            change the system's light or dark setting
           capture | shot <file.png>     render the window and save it (needs a GPU; not with GPUCS_HEADLESS_GPU=0)
+          film <file.png> <seconds> ["name" [role]]
+                                        render every frame of the next seconds into one sheet, left to right then
+                                        down, cut to the element and 24 px around it; after click ... nosettle it
+                                        shows a transition as it runs
           names                         fail if a control has no name a screen reader could say (lists them)
           stats                         frames, clock time, renderer
           help                          this text
@@ -281,10 +285,15 @@ public static class HeadlessScript
                 root.Settle();
                 break;
             case "click":
+            {
+                bool settle = t[^1] != "nosettle"; // to film what the click starts
+                if (!settle) t.RemoveAt(t.Count - 1);
                 if (t.Count >= 3 && IsNumber(t[1]) && IsNumber(t[2])) host.Click(Num(t[1]), Num(t[2]));
                 else host.Click(t[Arg(t, 1)], RoleAt(t, 2));
-                host.Settle();
+                if (settle) host.Settle();
                 break;
+            }
+            case "film": Film(host, t, output); break;
             case "menu": host.ContextClick(t[Arg(t, 1)], RoleAt(t, 2)); break;
             case "drag": host.Drag(t[Arg(t, 1)], t[Arg(t, 2)]); break;
             case "dropfile" or "droptext":
@@ -351,6 +360,37 @@ public static class HeadlessScript
             _ => throw new ArgumentException($"unknown check \"{check}\""),
         };
         if (!pass) throw new InvalidOperationException($"expected {check}, found: {n.ToString().TrimEnd()}");
+    }
+
+    // A contact sheet: each frame of the next seconds, 1/60 s apart, cut to an element and tiled in one image.
+    private static void Film(HeadlessHost host, List<string> t, TextWriter output)
+    {
+        string path = Path.GetFullPath(t[Arg(t, 1)]);
+        int frames = Math.Clamp((int)MathF.Round(Num(t[Arg(t, 2)]) * 60), 1, 240);
+        float scale = host.Ui.Scale;
+        RgbaImage first = host.Capture();
+        int x0 = 0, y0 = 0, w = first.Width, h = first.Height;
+        if (t.Count > 3)
+        {
+            RectF b = host.Find(t[3], RoleAt(t, 4)).Bounds;
+            x0 = Math.Max(0, (int)((b.X - 24) * scale));
+            y0 = Math.Max(0, (int)((b.Y - 24) * scale));
+            w = Math.Min(first.Width - x0, (int)((b.Width + 48) * scale));
+            h = Math.Min(first.Height - y0, (int)((b.Height + 48) * scale));
+        }
+        int cols = Math.Max(1, Math.Min(frames, 2400 / Math.Max(1, w + 2))), rows = (frames + cols - 1) / cols;
+        var sheet = new RgbaImage(cols * (w + 2), rows * (h + 2));
+        for (int f = 0; f < frames; f++)
+        {
+            RgbaImage frame = f == 0 ? first : host.Capture();
+            int sx = f % cols * (w + 2), sy = f / cols * (h + 2);
+            for (int y = 0; y < h; y++)
+                frame.Pixels.AsSpan(((y0 + y) * frame.Width + x0) * 4, w * 4)
+                    .CopyTo(sheet.Pixels.AsSpan(((sy + y) * sheet.Width + sx) * 4));
+            host.Advance(1.0 / 60);
+        }
+        Png.Save(sheet, path);
+        output.WriteLine($"saved {frames} frames of {w}x{h}, {cols} a row, to {path}");
     }
 
     private static int Arg(List<string> t, int i) =>

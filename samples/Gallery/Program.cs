@@ -17,10 +17,19 @@ UiFontFiles fonts = new()
     Bold = Path.Combine(AppContext.BaseDirectory, "Fonts", "Inter-SemiBold.ttf"),
 };
 
-if (args.Length > 0 && args[0] == "--check")
-    return GalleryShot.Check(fonts);
-if (args.Length > 1 && args[0] == "--shot")
-    return GalleryShot.Run(args[1], Array.IndexOf(args, "2x") > 1 ? 2 : 1, fonts);
+// Both run headless, a developer tool, which asking for counts as turning on; -p:GpuCsDevTools=false leaves it out.
+if (args.Length > 0 && args[0] is "--check" or "--shot")
+{
+    if (!DevTools.IsEnabled)
+    {
+        Console.Error.WriteLine(DevTools.NotInThisBuild);
+        return 2;
+    }
+    if (args[0] == "--check")
+        return GalleryShot.Check(fonts);
+    if (args.Length > 1)
+        return GalleryShot.Run(args[1], Array.IndexOf(args, "2x") > 1 ? 2 : 1, fonts);
+}
 
 return DesktopHost.Run(new GalleryApp(Environment.GetEnvironmentVariable("GALLERY_PAGE") is { } gp ? Enum.Parse<Page>(gp) : Page.Home), new DesktopOptions
 {

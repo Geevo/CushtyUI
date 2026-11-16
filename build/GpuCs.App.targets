@@ -22,6 +22,17 @@
     <RuntimeFrameworkVersion>$(GpuCsILCompilerVersion)</RuntimeFrameworkVersion>
   </PropertyGroup>
 
+  <!-- The tools for building an app (the headless script and its checks, the inspector) are in every build. A
+       published one keeps them off until asked: the headless flag asks, and the inspector's shortcut needs
+       GPUCS_DEVTOOLS=1. GpuCsDevTools=true makes a published build behave as dotnet run does; false leaves them out
+       of any build and the trimmer removes them. -->
+  <ItemGroup Condition="'$(GpuCsDevTools)' == 'false'">
+    <RuntimeHostConfigurationOption Include="GpuCs.DevTools" Value="false" Trim="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(GpuCsDevTools)' == '' and '$(_IsPublishing)' == 'true'">
+    <RuntimeHostConfigurationOption Include="GpuCs.DevTools.AskFirst" Value="true" />
+  </ItemGroup>
+
   <!-- gpu-cs's own native build (native/build-linux.sh), in native/out/<rid>.
        Executables get it as libgpucs-native plus webgpu_dawn next to them (JIT dev loop and tests), in place
        of WebGPUSharp's Dawn and the system libraries. NativeAOT with -p:GpuCsStaticNative=true links it into

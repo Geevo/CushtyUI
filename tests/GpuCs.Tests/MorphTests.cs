@@ -119,6 +119,34 @@ public class MorphTests
     }
 
     [Test]
+    public async Task AnotherKindOfElementUnderTheSameKeyStartsInItsOwnPlace()
+    {
+        // A banner's button that becomes a spinner under the same key: kept as one element, the spinner sprang from the
+        // button's box and drew the button's fill, turned by its spin, a tall tilted pill across the banner.
+        using FontLibrary fonts = Headless.BundledFonts();
+        var state = new MorphState();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Row().Key(1).Width(400).Height(40).Animate(ElementTree<Msg>.MorphSpring).Begin())
+            {
+                ui.Text("A new version is ready.").Key(1).Grow();
+                if (state.Open) ui.Spinner().Key(5).Size(18, 18);
+                else ui.Button(Msg.Inner, "Restart").Key(5);
+            }
+        });
+        using HeadlessHost host = new(app, new HeadlessOptions { Width = 480, Height = 120, Fonts = fonts, Render = false });
+        host.Settle();
+        int row = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        int button = app.Tree.FindChild(row, 5);
+        Toggle(host, app, state);
+        int spinner = app.Tree.FindChild(row, 5);
+        await Assert.That(spinner).IsNotEqualTo(button);
+        host.Compositor.TryGetBounds(spinner, host.Now, out RectF start);
+        await Assert.That(start.Width).IsEqualTo(18f);
+        await Assert.That(start.Height).IsEqualTo(18f);
+    }
+
+    [Test]
     public async Task TheOldContentsFadeOutAndAreGoneWhenTheMorphEnds()
     {
         using FontLibrary fonts = Headless.BundledFonts();

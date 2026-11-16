@@ -836,6 +836,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 key = ResolveDuplicateKey(n, key);
                 found = _byKey.TryGetValue(new NodeKey(n, key), out cn);
             }
+            // An element that starts or stops looping under the same key, a button that becomes a spinner, is a new
+            // element: kept, the spinner sprang from the button's box and drew its fill, turned by the spin, a tall
+            // tilted pill. The old one goes as any element does (or morphs, with a morph key). Role alone isn't the
+            // test: a password field shown and hidden changes role and keeps its focus.
+            if (found && !_nodes[cn].IsNew && _nodes[cn].SentLoop.X != items[dc].Loop.X)
+            {
+                _byKey.Remove(new NodeKey(n, key));
+                found = false;
+            }
             if (!found)
             {
                 cn = CreateNode(n, key);

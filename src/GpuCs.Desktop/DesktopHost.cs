@@ -16,7 +16,15 @@ public static class DesktopHost
     public static int Run(DesktopApp app, DesktopOptions? options = null)
     {
         options ??= new DesktopOptions();
-        if (HeadlessScript.Requested(out string script, out bool inline)) return HeadlessScript.Run(app, options, script, inline);
+        if (DevTools.IsEnabled)
+        {
+            if (HeadlessScript.Requested(out string script, out bool inline)) return HeadlessScript.Run(app, options, script, inline);
+        }
+        else if (Array.IndexOf(Environment.GetCommandLineArgs(), "--headless") > 0 || Environment.GetEnvironmentVariable("GPUCS_HEADLESS") is { Length: > 0 })
+        {
+            Console.Error.WriteLine("[gpu-cs] " + DevTools.NotInThisBuild);
+            return 2;
+        }
         var clock = new SystemAnimationClock();
         double processAge = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds;
 
