@@ -367,4 +367,63 @@ public class DragTests
             await Allocations.AssertNone(bytes);
         }
     }
+
+    /// <summary>A card with two lines of text and a dot, lifted a little larger as it drags.</summary>
+    private sealed class CardDragApp : UiApp<DMsg>
+    {
+        public new ElementTree<DMsg> Tree => base.Tree;
+
+        protected override void Update(UiContext ctx, DMsg msg) { }
+
+        private static void Face(Ui<DMsg> ui)
+        {
+            ui.Text("Pick a typeface").Key(1).FontSize(15).Bold();
+            ui.Text("Nov 24, two steps").Key(2).FontSize(12);
+            ui.Box().Key(3).Size(10, 10).Radius(5).Fill(Scenes.Accent);
+        }
+
+        protected override void Render(Ui<DMsg> ui)
+        {
+            ui.Root.Padding(20).Fill(new ColorF(1, 1, 1));
+            using (ui.Column().Key(1).Size(180, 90).Padding(12).Gap(6).Radius(10).Fill(Scenes.Panel).Draggable(1).Begin())
+                Face(ui);
+            if (ui.Drag.Active)
+                using (ui.DragPreview().Key(2).Begin())
+                using (ui.Column().Key(1).Size(180, 90).Padding(12).Gap(6).Radius(10).Fill(Scenes.Panel).Scale(1.03f).Begin())
+                    Face(ui);
+        }
+    }
+
+    [Test]
+    public async Task ADraggedCardMovesAsOnePieceAtAFractionalScale()
+    {
+        // At scale 1.25 the pointer's logical positions fall between device pixels. Each line of text and each shape
+        // inside the preview used to snap on its own and step a pixel against the others: the card wobbled inside.
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new CardDragApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Scale = 1.25f, Fonts = fonts });
+        host.Settle();
+        const float scale = 1.25f;
+        host.PointerDown(60, 50);
+        host.PointerMove(80, 70);
+        host.PointerMove(200, 150);
+        host.Settle();
+        byte[]? first = null;
+        int w = (int)(200 * scale), h = (int)(110 * scale), worst = 0;
+        for (int i = 0; i < 12; i++)
+        {
+            host.PointerMove(200 + i * 0.3f, 150 + i * 0.7f);
+            host.Settle();
+            await Assert.That(host.Snapshot.TryGetBounds(app.Tree.NoHitVisualIds[0], out RectF r)).IsTrue();
+            GpuCs.Diagnostics.RgbaImage img = host.Capture();
+            int ox = (int)MathF.Round(r.X * scale) - 8, oy = (int)MathF.Round(r.Y * scale) - 8;
+            var crop = new byte[w * h * 4];
+            for (int y = 0; y < h; y++)
+                img.Pixels.AsSpan(((oy + y) * img.Width + ox) * 4, w * 4).CopyTo(crop.AsSpan(y * w * 4));
+            if (first is null) { first = crop; continue; }
+            for (int k = 0; k < crop.Length; k++) worst = Math.Max(worst, Math.Abs(crop[k] - first[k]));
+        }
+        host.PointerUp(200, 150);
+        await Assert.That(worst).IsLessThanOrEqualTo(2);
+    }
 }

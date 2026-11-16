@@ -3283,8 +3283,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             // A drag preview stays under the pointer: kept inside the window, never flipped to the other side.
             float fx = MathF.Max(win.X, MathF.Min(a.X, win.Right - w)), fy = MathF.Max(win.Y, MathF.Min(a.Y, win.Bottom - h));
+            // On whole device pixels: at a fraction, each line of text and each icon inside snapped to pixels on its
+            // own, at different moments, and they stepped a pixel against each other and the card's edges as it moved.
             Vector2 shift = PresentedShift(node.SentClip);
-            return new RectF(fx - shift.X, fy - shift.Y, w, h);
+            float px = PixelScale;
+            return new RectF(PixelSnap.Round((fx - shift.X) * px) / px, PixelSnap.Round((fy - shift.Y) * px) / px, w, h);
         }
         if (node.MatchAnchorWidth) w = MathF.Max(w, a.Width);
         w = MathF.Min(w, MathF.Max(0, win.Width - 2 * Margin));
