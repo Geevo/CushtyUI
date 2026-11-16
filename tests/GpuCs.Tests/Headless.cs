@@ -25,7 +25,18 @@ internal static class Headless
         return fonts;
     }
 
-    public static string GoldenDir([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "Goldens");
+    // The test project's folder, written in by the build: Release builds map source paths to /_/, so CallerFilePath
+    // no longer says where the goldens are.
+    public static string GoldenDir() => Path.Combine(ProjectDir, "Goldens");
+
+    private static readonly string ProjectDir = FindProjectDir();
+
+    private static string FindProjectDir()
+    {
+        foreach (var a in typeof(Headless).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false))
+            if (a is System.Reflection.AssemblyMetadataAttribute { Key: "ProjectDir", Value: { } dir }) return dir;
+        throw new InvalidOperationException("The test assembly has no ProjectDir metadata.");
+    }
 
     /// <summary>Where a failing comparison writes the actual and diff images.</summary>
     public static string FailureDir => Path.Combine(AppContext.BaseDirectory, "golden-failures");

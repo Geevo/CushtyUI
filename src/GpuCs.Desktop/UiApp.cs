@@ -16,7 +16,7 @@ namespace GpuCs.Desktop;
 /// A message value type (an enum or a small struct). It may hold references the app already keeps, such as an id
 /// string, without allocating; build no new strings for messages in <see cref="Render"/>.
 /// </typeparam>
-public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : struct
+public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected where TMsg : struct
 {
     private UiContext? _context;
     private readonly Ui<TMsg> _ui = new();
@@ -286,6 +286,14 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
     public sealed override void OnEvent(UiContext ui, in PlatformEvent ev)
     {
         ElementTree<TMsg> tree = Tree;
+        if (ev.Kind == PlatformEventKind.KeyDown && !ev.Repeat && InspectorShortcut && ev.Key == Keys.I
+            && (ev.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.Meta)) == (KeyModifiers.Ctrl | KeyModifiers.Shift))
+        {
+            if (_inspector != null) CloseInspector();
+            else OpenInspector();
+            return;
+        }
+        if (_inspector != null && InspectorPick(ui, in ev)) return;
         if (ev.Kind is PlatformEventKind.PointerDown or PlatformEventKind.PointerUp or PlatformEventKind.KeyDown or PlatformEventKind.Wheel)
             _eventModifiers = ev.Modifiers;
         if (ev.Kind is PlatformEventKind.PointerMove or PlatformEventKind.PointerDown or PlatformEventKind.PointerUp or PlatformEventKind.Wheel)
@@ -300,6 +308,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
                 if (_theme.FollowsSystem) _invalid = true;
                 break;
             case PlatformEventKind.PresentationChanged:
+                if (_inspector != null) tree.RefreshHighlight(); // the outlined element scrolled or moved
                 // A virtualised list scrolled past a page boundary: describe its new window of rows.
                 tree.SyncScrollOffsets(ui.Snapshot);
                 if (tree.VirtualWindowsStale)
@@ -1045,6 +1054,97 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
         SyncTextInput(ui);
     }
 
+    // The inspector ----------------------------------------------------------------------------------
+
+    private Inspector? _inspector;
+
+    /// <summary>This window's context once started (for windows of the app that work with it).</summary>
+    internal UiContext? Context => _context;
+    private bool _pickSwallowUp; // the click that ended a pick: its release goes nowhere either
+
+    /// <summary>
+    /// Ctrl+Shift+I opens an <see cref="Desktop.Inspector"/> on this window, and closes it. On by default; an app that
+    /// doesn't want it in a release turns it off.
+    /// </summary>
+    public bool InspectorShortcut { get; set; } = true;
+
+    /// <summary>The inspector open on this window, or null.</summary>
+    public Inspector? Inspector => _inspector;
+
+    IElementInspector IInspected.Elements => Tree;
+
+    /// <summary>Opens the inspector on this window in a window of its own (or raises the one open).</summary>
+    public Inspector OpenInspector()
+    {
+        UiContext ui = _context ?? throw new InvalidOperationException("The app has not started.");
+        if (_inspector != null)
+        {
+            ui.WakeWindows();
+            return _inspector;
+        }
+        _inspector = new Inspector(this) { Theme = _theme };
+        ui.OpenWindow(_inspector, new WindowOptions { Title = "Inspector", Width = 900, Height = 640, MinWidth = 480, MinHeight = 240 });
+        return _inspector;
+    }
+
+    /// <summary>Closes the inspector, if one is open.</summary>
+    public void CloseInspector()
+    {
+        if (_inspector == null) return;
+        Inspector inspector = _inspector;
+        InspectorClosed(inspector);
+        inspector.CloseWindow();
+    }
+
+    void IInspected.InspectorClosed(Inspector inspector) => InspectorClosed(inspector);
+
+    private void InspectorClosed(Inspector inspector)
+    {
+        if (!ReferenceEquals(inspector, _inspector)) return;
+        _inspector = null;
+        _pickSwallowUp = false;
+        _tree?.Highlight(-1);
+    }
+
+    // While the inspector picks, the pointer over this window outlines what's under it and a click keeps it; none of it
+    // reaches the app. Escape stops.
+    private bool InspectorPick(UiContext ui, in PlatformEvent ev)
+    {
+        Inspector inspector = _inspector!;
+        if (_pickSwallowUp && ev.Kind == PlatformEventKind.PointerUp)
+        {
+            _pickSwallowUp = false;
+            return true;
+        }
+        if (!inspector.Picking) return false;
+        switch (ev.Kind)
+        {
+            case PlatformEventKind.PointerMove:
+            {
+                int id = Tree.ElementOfVisual(ui.HitTest(ev.X, ev.Y));
+                if (id >= 0)
+                {
+                    Tree.Highlight(id);
+                    inspector.PickHover(id);
+                    ui.WakeWindows();
+                }
+                return true;
+            }
+            case PlatformEventKind.PointerDown:
+                inspector.PickDone(Tree.ElementOfVisual(ui.HitTest(ev.X, ev.Y)));
+                _pickSwallowUp = true;
+                ui.WakeWindows();
+                return true;
+            case PlatformEventKind.PointerUp:
+                return true;
+            case PlatformEventKind.KeyDown when ev.Key == Keys.Escape:
+                inspector.StopPicking();
+                ui.WakeWindows();
+                return true;
+        }
+        return false;
+    }
+
     private void Rebuild(UiContext ui, bool animate)
     {
         long start = Stopwatch.GetTimestamp();
@@ -1078,6 +1178,12 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
             if (++windowPasses == 2) break;
         }
         RunRequests(ui);
+        if (_inspector != null)
+        {
+            Tree.RefreshHighlight();
+            _inspector.TargetChanged(ui.Now);
+            ui.WakeWindows();
+        }
         // Rows were just described for the drag's recorded offset: the offset must go in the same batch,
         // or a frame could show these rows at the old offset.
         if (Tree.ScrollbarDragPending)

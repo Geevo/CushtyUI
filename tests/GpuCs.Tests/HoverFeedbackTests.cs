@@ -1,0 +1,134 @@
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+// Moving the pointer down a list: the row it enters lights quickly, the row it left goes out fast, so only the row
+// under the pointer reads as hovered. On a spring from rest three or four rows were lit alike.
+public class HoverFeedbackTests
+{
+    private sealed class ListApp(bool animated = false) : UiApp<SubMsg>
+    {
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            ui.Root.Fill(new ColorF(0, 0, 0, 1));
+            if (animated) ui.Root.Animate(new GpuCs.Motion.SpringSpec(0.18)); // as a tree's rows are, to open and close
+            for (int r = 0; r < 3; r++)
+                using (ui.Row().Key(r + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)).Begin())
+                {
+                    ui.Box().Key(1).Grow();
+                    using (ui.Row().Key(2).Padding(4).ShowOnHover().Begin())
+                        ui.Box().Key(1).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).Role(Role.Button).Label($"Action {r}");
+                }
+        }
+
+        protected override void Update(UiContext ui, SubMsg m) { }
+    }
+
+    // The same rows with space between them: a checkbox list, a settings page.
+    private sealed class SpacedApp : UiApp<SubMsg>
+    {
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Gap(20);
+            for (int r = 0; r < 2; r++)
+                ui.Box().Key(r + 1).Width(300).Height(30).HoverFill(new ColorF(1, 1, 1, 1)).Role(Role.Button).Label($"Item {r}");
+        }
+
+        protected override void Update(UiContext ui, SubMsg m) { }
+    }
+
+    // How lit the row is at x = 40 (0 to 255), and how red its action is.
+    private static int Lit(RgbaImage shot, float y) => shot.Pixel(40, (int)y)[1];
+    private static int Red(RgbaImage shot, RectF action) => shot.Pixel((int)action.Center.X, (int)action.Center.Y)[0];
+
+    [Test]
+    public async Task TheRowEnteredLightsQuicklyAndTheRowLeftGoesOutFast()
+    {
+        int[] plain = await Crossing(animated: false);
+        // Rows in a list that animates its rows' motion hover the same way: a tree and a table side by side differed.
+        int[] animated = await Crossing(animated: true);
+        await Assert.That(animated.SequenceEqual(plain)).IsTrue();
+    }
+
+    private static async Task<int[]> Crossing(bool animated)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(new ListApp(animated), new HeadlessOptions { Width = 320, Height = 140, Fonts = fonts });
+        host.Settle();
+        RectF a0 = host.Find("Action 0", Role.Button).Bounds, a1 = host.Find("Action 1", Role.Button).Bounds;
+        float y0 = a0.Center.Y, y1 = a1.Center.Y;
+
+        host.PointerMove(40, y0);
+        host.Advance(0.5);
+        RgbaImage shot = host.Capture();
+        await Assert.That(Lit(shot, y0)).IsGreaterThan(250);
+        await Assert.That(Red(shot, a0)).IsGreaterThan(250);
+
+        // One frame at 60 Hz after moving down a row: the new row and its action about half way on, the old row
+        // about half way out (142 of 255 here: e^-0.6 of the fill; opacity moves on its own shorter curves, as it
+        // blends in linear light). The old spring left the new row at 40 and the old above 210.
+        host.PointerMove(40, y1);
+        host.Advance(1.0 / 60);
+        shot = host.Capture();
+        int[] seen = [Lit(shot, y1), Red(shot, a1), Lit(shot, y0), Red(shot, a0)];
+        await Assert.That(seen[0]).IsGreaterThan(100);
+        await Assert.That(seen[1]).IsGreaterThan(100);
+        await Assert.That(seen[2]).IsLessThan(160);
+        await Assert.That(seen[3]).IsLessThan(192);
+
+        // All the way across within 100 ms.
+        host.Advance(0.1 - 1.0 / 60);
+        shot = host.Capture();
+        await Assert.That(Lit(shot, y0)).IsLessThan(13);
+        await Assert.That(Red(shot, a0)).IsLessThan(13);
+        await Assert.That(Lit(shot, y1)).IsGreaterThan(245);
+        await Assert.That(Red(shot, a1)).IsGreaterThan(245);
+        Console.WriteLine($"HOVER {string.Join(",", seen)}");
+        return seen;
+    }
+
+    [Test]
+    public async Task ItemsWithSpaceBetweenEaseOnAndOff()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(new SpacedApp(), new HeadlessOptions { Width = 320, Height = 140, Fonts = fonts });
+        host.Settle();
+        float y0 = host.Find("Item 0", Role.Button).Bounds.Center.Y, y1 = host.Find("Item 1", Role.Button).Bounds.Center.Y;
+        float gap = host.Find("Item 0", Role.Button).Bounds.Bottom + 10;
+
+        // From nothing: on the way up after a frame, not popped on.
+        host.PointerMove(40, y0);
+        host.Advance(1.0 / 60);
+        int lit = Lit(host.Capture(), y0);
+        await Assert.That(lit > 30 && lit < 200).IsTrue();
+        host.Advance(0.3);
+        await Assert.That(Lit(host.Capture(), y0)).IsGreaterThan(250);
+
+        // Into the space between: on the way down after a frame, not snapped off, and gone by 250 ms.
+        host.PointerMove(40, gap);
+        host.Advance(1.0 / 60);
+        lit = Lit(host.Capture(), y0);
+        await Assert.That(lit > 160 && lit < 250).IsTrue();
+        host.Advance(0.25 - 1.0 / 60);
+        await Assert.That(Lit(host.Capture(), y0)).IsLessThan(13);
+
+        // On to the next item: eased on again.
+        host.PointerMove(40, y1);
+        host.Advance(1.0 / 60);
+        lit = Lit(host.Capture(), y1);
+        await Assert.That(lit > 30 && lit < 200).IsTrue();
+    }
+
+    [Test]
+    public async Task DecayStartsAtFullSpeedAndKeepsItsTimeConstant()
+    {
+        var spec = GpuCs.Motion.SpringSpec.Decay(0.028);
+        GpuCs.Motion.Spring.Evaluate(spec, 1, 0, 0.028, out double x, out _);
+        await Assert.That(x).IsEqualTo(Math.Exp(-1)).Within(0.02);
+        GpuCs.Motion.Spring.Evaluate(spec, 1, 0, 1.0 / 240, out x, out _);
+        await Assert.That(x).IsLessThan(0.9); // a spring from rest would still be above 0.95
+    }
+}

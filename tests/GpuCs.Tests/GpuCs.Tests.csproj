@@ -12,6 +12,10 @@
     <PackageReference Include="TUnit" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Release maps source paths to /_/ (Directory.Build.props); the goldens are found from this instead. -->
+    <AssemblyMetadata Include="ProjectDir" Value="$(MSBuildProjectDirectory)" />
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="..\..\samples\Custom\CustomApp.cs" Link="Samples\CustomApp.cs" />
     <Compile Include="..\..\samples\Mail\MailApp.cs" Link="Samples\MailApp.cs" />
   </ItemGroup>

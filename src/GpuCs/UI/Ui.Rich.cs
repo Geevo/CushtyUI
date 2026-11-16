@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using GpuCs.Text;
 
 namespace GpuCs.UI;
@@ -57,12 +58,18 @@ public sealed partial class Ui<TMsg>
     /// Ctrl+click on a link, set <see cref="RichTextState.LinkAction"/> and deliver <paramref name="link"/>.
     /// It scrolls; give it a height (or <c>Grow</c>). Without one it is four lines tall.
     /// </summary>
-    public Element<TMsg> RichTextEditor(RichTextState state, TMsg changed, TMsg link, RichTextStyle style = default, string? placeholder = null)
-        => RichTextEditor(state, changed, link, hasLink: true, style, placeholder);
+    public Element<TMsg> RichTextEditor(RichTextState state, TMsg changed, TMsg link, RichTextStyle style = default, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    {
+        Source(callerFile, callerLine);
+        return RichTextEditor(state, changed, link, hasLink: true, style, placeholder);
+    }
 
     /// <inheritdoc cref="RichTextEditor(RichTextState, TMsg, TMsg, RichTextStyle, string?)"/>
-    public Element<TMsg> RichTextEditor(RichTextState state, TMsg changed, RichTextStyle style = default, string? placeholder = null)
-        => RichTextEditor(state, changed, default, hasLink: false, style, placeholder);
+    public Element<TMsg> RichTextEditor(RichTextState state, TMsg changed, RichTextStyle style = default, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    {
+        Source(callerFile, callerLine);
+        return RichTextEditor(state, changed, default, hasLink: false, style, placeholder);
+    }
 
     private Element<TMsg> RichTextEditor(RichTextState state, TMsg changed, TMsg link, bool hasLink, RichTextStyle style, string? placeholder)
     {

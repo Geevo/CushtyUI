@@ -21,6 +21,42 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Spring used for hover/press fill changes on elements without their own <c>Animate</c>.</summary>
     public static readonly SpringSpec InteractionSpring = new(0.15, 0);
 
+    /// <summary>
+    /// When hover passes straight from one element to the next (rows that touch), the old one goes out on this: fast
+    /// at first, gone in about 100 ms. On a spring from rest the row the pointer left held near full before it fell,
+    /// so moving across a list lit three or four rows alike.
+    /// </summary>
+    public static readonly SpringSpec FeedbackFade = SpringSpec.Decay(0.028);
+
+    /// <summary>
+    /// <see cref="FeedbackFade"/> for opacity. Opacity blends in linear light, where the eye sees a fade as slower
+    /// than the same curve on a colour: on 28 ms a row's actions read at 80% a frame after the row went out, its
+    /// fill at 56%. On 14 ms they keep within a step of the fill.
+    /// </summary>
+    public static readonly SpringSpec FeedbackFadeOpacity = SpringSpec.Decay(0.014);
+
+    /// <summary>
+    /// ...and the new one comes on on this: most of the way in 60 ms. Switched on in one frame, at 240 Hz rows
+    /// touching each other read as a hard cut next to a list that eased; this way the two cross.
+    /// Press feedback comes on at once.
+    /// </summary>
+    public static readonly SpringSpec FeedbackIn = SpringSpec.Decay(0.025);
+
+    /// <summary>
+    /// <see cref="FeedbackIn"/> for opacity, longer this time: blended in linear light an opacity fading in looks
+    /// further on than a colour on the same curve (220 to the fill's 123 a 60 Hz frame in, on 12.5 ms; 159 on 50 ms).
+    /// </summary>
+    public static readonly SpringSpec FeedbackInOpacity = SpringSpec.Decay(0.05);
+
+    /// <summary>
+    /// When hover comes from nothing or goes to nothing (items with space between them), it eases on and off on
+    /// this instead: a light popping on at once next to empty space reads as a blink, not as one light moving.
+    /// </summary>
+    public static readonly SpringSpec FeedbackSoft = SpringSpec.Decay(0.05);
+
+    /// <summary><see cref="FeedbackSoft"/> for opacity, shorter for the reason <see cref="FeedbackFadeOpacity"/> is.</summary>
+    public static readonly SpringSpec FeedbackSoftOpacity = SpringSpec.Decay(0.025);
+
     /// <summary>Every colour, the window's own included, moves to a new theme together on this, with no bounce.</summary>
     public static readonly SpringSpec ThemeFade = new(0.3, 0);
 
@@ -233,6 +269,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int _hovered = -1;
     private int _pressed = -1;
     private int _focused = -1;
+    private bool _hoverHandover, _revealHandover; // the last hover or reveal change went from one element straight to another
     private int _revealGroup = -1;      // the element under the pointer that shows its ShowOnHover elements
     private TextLayout?[] _texts = new TextLayout?[256];
     // Layouts of removed elements, for the next label: a slot that only ever held boxes would otherwise
@@ -250,6 +287,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private SelectState?[] _selects = new SelectState?[256];
     private object?[] _controls = new object?[256]; // a splitter's, tree's or table's state, on each of its parts
     private string?[] _labels = new string?[256];
+    private SourceRef[] _sources = new SourceRef[256]; // the app's line that described each element (for the inspector)
     private ImageSource?[] _images = new ImageSource?[256];
     private A11y[] _a11y = new A11y[256]; // relations and description: read only when semantics are built
 
@@ -631,6 +669,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.SelectPart = desc.SelectPart;
             if (!desc.TabIndicator) node.OptionIndex = desc.OptionIndex; // an underline keeps the tab it was under
             _labels[n] = desc.Label;
+            _sources[n] = new SourceRef(desc.SourceFile, desc.SourceLine);
             _a11y[n] = new A11y { LabelledBy = desc.LabelledBy, DescribedBy = desc.DescribedBy, Description = desc.Description, LabelIsFallback = desc.LabelIsFallback };
             node.Role = desc.Role;
             // A tab list's underline follows its selected tab: a selection change re-lays out the list.
@@ -901,6 +940,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Array.Resize(ref _selects, n * 2);
                 Array.Resize(ref _controls, n * 2);
                 Array.Resize(ref _labels, n * 2);
+                Array.Resize(ref _sources, n * 2);
                 Array.Resize(ref _a11y, n * 2);
                 Array.Resize(ref _images, n * 2);
                 Array.Resize(ref _gridTracks, n * 2);
@@ -922,6 +962,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _selects[n] = null;
         _controls[n] = null;
         _labels[n] = null;
+        _sources[n] = default;
         _a11y[n] = default;
         _images[n] = null;
         node.Alive = node.IsNew = node.MeasureDirty = node.ArrangeDirty = true;
@@ -2656,6 +2697,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         bool animate = !first && !_snapPaint && (_themeFade || node.Animated || interaction);
         // The theme's spring is for movement; colours change on the quick interaction spring unless asked otherwise.
         SpringSpec spec = _themeFade ? ThemeFade : node.OwnSpring ? node.Spring : InteractionSpring;
+        SpringSpec opacitySpec = spec;
+        if (interaction && !_themeFade)
+        {
+            // Hover and press move on these whatever the element's own spring, which is for its motion: a tree's rows
+            // animate as they open, and hovered on that spring they lagged behind a table's.
+            // Passed straight from one element to the next, feedback comes on quickly where the pointer is and goes
+            // quickly where it was; from or to nothing, it eases on and off. A press shows at once.
+            bool handover = p.ShowOnHover ? _revealHandover : _hoverHandover;
+            bool on = n == _hovered || p.ShowOnHover && opacity > 0;
+            if (n == _pressed) animate = false;
+            spec = !handover ? FeedbackSoft : on ? FeedbackIn : FeedbackFade;
+            opacitySpec = !handover ? FeedbackSoftOpacity : on ? FeedbackInOpacity : FeedbackFadeOpacity;
+        }
 
         if (first || node.SentFill != fill) SendPaint(n, VisualProperty.Fill, fill.ToVector4(), animate, spec);
         if (first || node.SentBorderColor != borderColor) SendPaint(n, VisualProperty.BorderColor, borderColor.ToVector4(), animate, spec);
@@ -2671,7 +2725,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SendPaint(n, VisualProperty.Opacity, default, false, spec);
             SendPaint(n, VisualProperty.Opacity, new Vector4(opacity, 0, 0, 0), true, PopupFadeIn);
         }
-        else if (first || node.SentOpacity != opacity) SendPaint(n, VisualProperty.Opacity, new Vector4(opacity, 0, 0, 0), animate, spec);
+        else if (first || node.SentOpacity != opacity) SendPaint(n, VisualProperty.Opacity, new Vector4(opacity, 0, 0, 0), animate, opacitySpec);
         if (first)
         {
             node.SentShadow = default; // the slot may have held another node
@@ -2792,6 +2846,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (target == _hovered) return revealed;
         int old = _hovered;
         _hovered = target;
+        _hoverHandover = old >= 0 && target >= 0;
         if (old >= 0) SyncPaint(old, interaction: true);
         if (target >= 0) SyncPaint(target, interaction: true);
         SyncToasts();
@@ -4827,6 +4882,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (group == _revealGroup) return false;
         int old = _revealGroup;
         _revealGroup = group;
+        _revealHandover = old >= 0 && group >= 0;
         if (old >= 0 && _nodes[old].Alive) SyncReveals(old);
         if (group >= 0) SyncReveals(group);
         return true;

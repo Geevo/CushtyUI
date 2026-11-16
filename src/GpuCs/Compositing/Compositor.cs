@@ -282,6 +282,12 @@ public sealed class Compositor
     }
 
     private Visual[] _visuals = new Visual[64];
+
+    /// <summary>
+    /// Visual ids from here up are the window's own marks over the content (an inspector's outline): never hit by the
+    /// pointer. Elements use ids below it.
+    /// </summary>
+    public const int InertVisualIds = 0x7F000000;
     // Each visual's spring tracks (about 1.3 KB), by Visual.T. Out of line so that compaction and paint-order sorting,
     // which move visuals, move only the small header: a list scrolling under a large reader moved megabytes a frame.
     private Channels[] _tracks = new Channels[64];
@@ -2606,7 +2612,7 @@ public sealed class Compositor
             // Clipped-out visuals can't be hit; leaving them out keeps the app-side scan short.
             if (_visuals[i].Scrollable) snapshot.AddScroll(_visuals[i].Id, _visuals[i].BaseScroll);
             ref Visual v = ref _visuals[i];
-            if (!f.Visible || v.RetireGroup != 0) continue; // a closing popup can't be hit
+            if (!f.Visible || v.RetireGroup != 0 || v.Id >= InertVisualIds) continue; // a closing popup can't be hit, nor a mark
             // Hit testing follows where opacity is heading: an opening popup is clickable from its first frame,
             // and anything under a group fading to 0 stops taking clicks at once.
             if (v.BoxRects > 0)

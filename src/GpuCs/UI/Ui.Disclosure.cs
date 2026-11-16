@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using GpuCs.Imaging;
 
 namespace GpuCs.UI;
@@ -18,8 +19,9 @@ public sealed partial class Ui<TMsg>
     /// using (ui.Expander(state.Advanced, Msg.ToggleAdvanced, "Advanced").Begin())
     ///     ui.Checkbox(state.Proxy, Msg.ToggleProxy, "Use a proxy");
     /// </code></example>
-    public Element<TMsg> Expander(bool open, TMsg toggle, ReadOnlySpan<char> title)
+    public Element<TMsg> Expander(bool open, TMsg toggle, ReadOnlySpan<char> title, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
     {
+        Source(callerFile, callerLine);
         ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
         bool inAccordion = parent.Part == ControlPart.Accordion;
         // In an accordion, a rule between sections.
@@ -61,8 +63,9 @@ public sealed partial class Ui<TMsg>
     /// Which sections are open is the app's: to keep at most one open, open the one whose index the app keeps and have
     /// each toggle set it (or clear it when that one is toggled again).
     /// </summary>
-    public Element<TMsg> Accordion()
+    public Element<TMsg> Accordion([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
     {
+        Source(callerFile, callerLine);
         Element<TMsg> e = Column().FillWidth().Border(1, Theme.Border).Radius(Theme.Radius).Clip().Animate(Theme.Spring)
             .Fill(Theme.Surface);
         Items[e.Index].Part = ControlPart.Accordion;
@@ -124,10 +127,18 @@ public sealed partial class Ui<TMsg>
     /// status (an alert for <see cref="NoticeKind.Error"/>), announced when it appears without taking the focus.
     /// <c>Begin()</c> it to add actions (buttons) after the text.
     /// </summary>
-    public Element<TMsg> Banner(NoticeKind kind, ReadOnlySpan<char> text) => Banner(kind, text, default, hasClose: false);
+    public Element<TMsg> Banner(NoticeKind kind, ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    {
+        Source(callerFile, callerLine);
+        return Banner(kind, text, default, hasClose: false);
+    }
 
     /// <summary>A banner with a close button at its end that delivers <paramref name="close"/>; the app stops describing it.</summary>
-    public Element<TMsg> Banner(NoticeKind kind, ReadOnlySpan<char> text, TMsg close) => Banner(kind, text, close, hasClose: true);
+    public Element<TMsg> Banner(NoticeKind kind, ReadOnlySpan<char> text, TMsg close, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    {
+        Source(callerFile, callerLine);
+        return Banner(kind, text, close, hasClose: true);
+    }
 
     private Element<TMsg> Banner(NoticeKind kind, ReadOnlySpan<char> text, TMsg close, bool hasClose)
     {
@@ -190,8 +201,9 @@ public sealed partial class Ui<TMsg>
     /// taking the focus. An action, a close or a timeout sets <see cref="ToastState.Event"/> and
     /// <see cref="ToastState.Target"/> and delivers <paramref name="changed"/>.
     /// </summary>
-    public Element<TMsg> Toasts(ToastState state, TMsg changed)
+    public Element<TMsg> Toasts(ToastState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
     {
+        Source(callerFile, callerLine);
         ArgumentNullException.ThrowIfNull(state);
         // Each slot has room around its card for the shadow (its clip would cut it): the stack is that much wider.
         Element<TMsg> stack = Column().Width(MathF.Min(ToastWidth, MathF.Max(0, Width - 32)) + 2 * ToastShadowRoom).Animate(Theme.Spring)

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using GpuCs.Imaging;
 using GpuCs.Text;
 
@@ -22,8 +23,9 @@ public sealed partial class Ui<TMsg>
     /// text is bold; the list is virtualised. <paramref name="suggestions"/> is the app's list (kept, not copied).
     /// Give it a width; <c>Label</c> names it.
     /// </summary>
-    public Element<TMsg> ComboBox(ComboState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null)
+    public Element<TMsg> ComboBox(ComboState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
     {
+        Source(callerFile, callerLine);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(suggestions);
         Element<TMsg> box = FieldBox(ControlPart.Combo);
@@ -44,10 +46,18 @@ public sealed partial class Ui<TMsg>
     /// A chip: a label in a rounded pill, with a remove button when <paramref name="remove"/> is given (it delivers
     /// that message). Read as a list item, its button as "Remove".
     /// </summary>
-    public Element<TMsg> Chip(string label, TMsg remove) => Chip(label, remove, hasRemove: true, selected: false, null);
+    public Element<TMsg> Chip(string label, TMsg remove, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    {
+        Source(callerFile, callerLine);
+        return Chip(label, remove, hasRemove: true, selected: false, null);
+    }
 
     /// <inheritdoc cref="Chip(string, TMsg)"/>
-    public Element<TMsg> Chip(string label) => Chip(label, default!, hasRemove: false, selected: false, null);
+    public Element<TMsg> Chip(string label, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    {
+        Source(callerFile, callerLine);
+        return Chip(label, default!, hasRemove: false, selected: false, null);
+    }
 
     private Element<TMsg> Chip(string label, TMsg remove, bool hasRemove, bool selected, ComboState? state)
     {
@@ -82,8 +92,9 @@ public sealed partial class Ui<TMsg>
     /// <see cref="ComboEvent.Edited"/>. Each chip reads as a list item with a Remove button, before the text. Give it a width;
     /// <c>Label</c> names it. The chips and the text wrap onto more lines as the box fills.
     /// </summary>
-    public Element<TMsg> ChipField(ChipState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null)
+    public Element<TMsg> ChipField(ChipState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
     {
+        Source(callerFile, callerLine);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(suggestions);
         // The chips and the text flow onto more lines as they fill the box; the text takes the rest of its line.

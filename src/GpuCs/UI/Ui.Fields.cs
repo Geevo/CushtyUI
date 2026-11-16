@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using GpuCs.Imaging;
 using GpuCs.Text;
 
@@ -49,8 +50,9 @@ public sealed partial class Ui<TMsg>
     /// leaves the field, and something that isn't a number puts the value back. Each change of
     /// <see cref="NumberState.Value"/> delivers <paramref name="changed"/>. Give it a width; <c>Label</c> names it.
     /// </summary>
-    public Element<TMsg> NumberField(NumberState state, TMsg changed)
+    public Element<TMsg> NumberField(NumberState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
     {
+        Source(callerFile, callerLine);
         ArgumentNullException.ThrowIfNull(state);
         Element<TMsg> box = FieldBox(ControlPart.NumberField);
         using (box.Begin())
@@ -84,16 +86,22 @@ public sealed partial class Ui<TMsg>
     /// history (<see cref="TextEditor.KeepsUndo"/>), so deleted characters don't stay in memory. Otherwise a text
     /// field (<see cref="TextField(TextEditor, string?)"/>). Give it a width; <c>Label</c> names it.
     /// </summary>
-    public Element<TMsg> PasswordField(TextEditor editor, string? placeholder = null) =>
-        PasswordField(editor, placeholder, revealed: false, default, hasReveal: false);
+    public Element<TMsg> PasswordField(TextEditor editor, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    {
+        Source(callerFile, callerLine);
+        return PasswordField(editor, placeholder, revealed: false, default, hasReveal: false);
+    }
 
     /// <summary>
     /// A password field with a button at its end that shows and hides the text: pressing it delivers
     /// <paramref name="toggleReveal"/> (the app flips <paramref name="revealed"/>) and leaves focus in the field.
     /// The button isn't a Tab stop; screen readers can press it.
     /// </summary>
-    public Element<TMsg> PasswordField(TextEditor editor, string? placeholder, bool revealed, TMsg toggleReveal) =>
-        PasswordField(editor, placeholder, revealed, toggleReveal, hasReveal: true);
+    public Element<TMsg> PasswordField(TextEditor editor, string? placeholder, bool revealed, TMsg toggleReveal, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
+    {
+        Source(callerFile, callerLine);
+        return PasswordField(editor, placeholder, revealed, toggleReveal, hasReveal: true);
+    }
 
     private Element<TMsg> PasswordField(TextEditor editor, string? placeholder, bool revealed, TMsg toggle, bool hasReveal)
     {
@@ -122,8 +130,9 @@ public sealed partial class Ui<TMsg>
     /// a click picks the day, Escape or a click outside closes. Days outside the range can't be picked. Picking
     /// another day sets <see cref="DateState.Value"/> and delivers <paramref name="changed"/>.
     /// </summary>
-    public Element<TMsg> DateField(DateState state, TMsg changed)
+    public Element<TMsg> DateField(DateState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
     {
+        Source(callerFile, callerLine);
         ArgumentNullException.ThrowIfNull(state);
         Element<TMsg> button = Row().MinHeight(30).Padding(10, 4).Gap(8).AlignItems(Align.Center).Radius(Theme.Radius)
             .Fill(Theme.Field).Border(1, Theme.FieldBorder).OnClick(changed);
@@ -217,8 +226,9 @@ public sealed partial class Ui<TMsg>
     /// leaves it. Space, Enter or Alt+Down open the picker; Escape or a click outside closes it. Each change of the
     /// colour delivers <paramref name="changed"/>.
     /// </summary>
-    public Element<TMsg> ColorField(ColorState state, TMsg changed)
+    public Element<TMsg> ColorField(ColorState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
     {
+        Source(callerFile, callerLine);
         ArgumentNullException.ThrowIfNull(state);
         state.SyncHex();
         ColorF color = state.Color;

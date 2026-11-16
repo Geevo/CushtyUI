@@ -10,4 +10,9 @@
     <IsAotCompatible>true</IsAotCompatible>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+  <!-- Release builds keep no build machine paths: source lines (CallerFilePath, for the inspector) and debug
+       info say /_/samples/... instead of the folder the repository was in. Debug keeps real paths for debuggers. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)'))=/_/</PathMap>
+  </PropertyGroup>
 </Project>

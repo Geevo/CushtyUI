@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using GpuCs.Imaging;
 using GpuCs.Text;
 
@@ -26,8 +27,9 @@ public sealed partial class Ui<TMsg>
     /// data and flattens it again. Fills its parent. When the rows carry <see cref="TreeRow.Id"/>s, opening a row
     /// slides its children out from under it and the rows below make room; closing tucks them back.
     /// </summary>
-    public Element<TMsg> TreeView(TreeState state, TreeRow[] rows, int count, TMsg changed)
+    public Element<TMsg> TreeView(TreeState state, TreeRow[] rows, int count, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
     {
+        Source(callerFile, callerLine);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(rows);
         count = Math.Clamp(count, 0, rows.Length);
@@ -96,8 +98,9 @@ public sealed partial class Ui<TMsg>
     ///             ui.Text($"{files[r].Size} KB");
     ///         }
     /// </code></example>
-    public Element<TMsg> Table(TableState state, int count, TMsg changed)
+    public Element<TMsg> Table(TableState state, int count, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
     {
+        Source(callerFile, callerLine);
         ArgumentNullException.ThrowIfNull(state);
         state.SetCount(count);
         Element<TMsg> table = Column().FillWidth().Grow().Clip().Role(UI.Role.Table);
@@ -166,8 +169,9 @@ public sealed partial class Ui<TMsg>
     /// One row of a <see cref="Table"/>, inside its <c>Begin()</c>: describe one element per column in it (text, or a
     /// row of an icon and text); each is given its column's width, padding and alignment, and read as a cell.
     /// </summary>
-    public Element<TMsg> TableRow(TableState state, int row)
+    public Element<TMsg> TableRow(TableState state, int row, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0)
     {
+        Source(callerFile, callerLine);
         ArgumentNullException.ThrowIfNull(state);
         ref ElementDesc<TMsg> body = ref Items[_stack[_depth - 1]];
         if (body.Part != ControlPart.TableBody) throw new InvalidOperationException("TableRow() goes inside a Table()'s Begin().");
