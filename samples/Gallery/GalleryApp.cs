@@ -12,7 +12,7 @@ public enum Page : byte
 {
     Home,
     Text, Buttons, Fields, Rich, Lists, Layout, Menus, Dialogs, Drawing, Motion, Drag, Custom,
-    Board, Inbox, Files, Editor, Stocks, Rmm, Mail, Settings, Glass, Springs,
+    Board, Inbox, Files, Editor, Stocks, Rmm, Chat, Mail, Settings, Glass, Springs,
 }
 
 public enum Act : ushort
@@ -54,6 +54,7 @@ public enum Act : ushort
     EdFind, EdFindText, EdFindCase, EdFindNext, EdFindPrev, EdFindKey, EdFindClose, EdOutlineGo, EdOutlineToggle, EdStatusToggle,
     EdZoom, EdZoomTo, EdContext, EdContextClose, EdSuggest, EdLearn, EdIgnore, EdKeys, EdAbout, EdDialogClose,
     SkSelect, SkRange, SkResize, SkHover, SkDrop, SkKey, SkSide, SkType, SkShares, SkLimit, SkReview, SkReviewClose, SkPlace, SkCancelOrder,
+    ChOpen, ChEdges, ChLatest, ChKey, ChSend, ChDraft, ChHeart, ChCheck, ChReply, ChReplyCancel, ChQuote,
     RmFilter, RmSearch, RmTable, RmAlertOpen, RmAck, RmAckAll, RmRestart, RmRestartYes, RmRestartNo, RmWake, RmMenu, RmMenuClose, RmScript, RmUpdates,
 }
 
@@ -86,6 +87,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
         new(Page.Editor, "Editor", "Showcase", Look.Doc),
         new(Page.Stocks, "Stocks", "Showcase", Look.Chart),
         new(Page.Rmm, "RMM", "Showcase", Look.Server),
+        new(Page.Chat, "Chat", "Showcase", Look.Bubble),
         new(Page.Mail, "Mail", "Showcase", Look.Mail),
         new(Page.Settings, "Settings", "Showcase", Look.Sliders),
         new(Page.Glass, "Glass", "Showcase", Look.Drop),
@@ -153,7 +155,8 @@ public sealed partial class GalleryApp : UiApp<Msg>
                     case Page.Files: FilesPage(ui); break;
                     case Page.Editor: EditorPage(ui); break;
                     case Page.Stocks: StocksPage(ui); break;
-            case Page.Rmm: RmmPage(ui); break;
+                    case Page.Rmm: RmmPage(ui); break;
+                    case Page.Chat: ChatPage(ui); break;
                     default: ComingPage(ui); break;
                 }
             }
@@ -354,7 +357,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
             case Act.Search: break; // the sidebar filters as it renders
             case Act.FocusSearch: Tree.FocusKeyed("search", ctx.Now); break;
             case Act.SearchKey: _now = ctx.Now; SearchKey(); break;
-            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateRich(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); UpdateDrawing(ctx, msg); UpdateMotion(ctx, msg); UpdateDrag(msg); UpdateCustom(msg); UpdateBoard(msg); UpdateInbox(msg); UpdateFiles(msg); UpdateEditor(ctx, msg); UpdateStocks(ctx, msg); UpdateRmm(ctx, msg); break;
+            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateRich(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); UpdateDrawing(ctx, msg); UpdateMotion(ctx, msg); UpdateDrag(msg); UpdateCustom(msg); UpdateBoard(msg); UpdateInbox(msg); UpdateFiles(msg); UpdateEditor(ctx, msg); UpdateStocks(ctx, msg); UpdateRmm(ctx, msg); UpdateChat(ctx, msg); break;
         }
     }
 }

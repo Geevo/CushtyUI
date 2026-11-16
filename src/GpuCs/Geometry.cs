@@ -62,6 +62,13 @@ public readonly record struct ColorF(float R, float G, float B, float A = 1f)
     /// <summary>This colour with another alpha.</summary>
     public ColorF WithAlpha(float alpha) => new(R, G, B, alpha);
 
+    /// <summary>
+    /// <paramref name="top"/> laid over <paramref name="under"/>: the hover or pressed look of a filled control,
+    /// <c>ColorF.Over(theme.Accent, theme.Hover)</c>, as the built-in buttons do it.
+    /// </summary>
+    public static ColorF Over(ColorF under, ColorF top) =>
+        new(under.R + (top.R - under.R) * top.A, under.G + (top.G - under.G) * top.A, under.B + (top.B - under.B) * top.A, under.A + top.A * (1 - under.A));
+
     /// <summary>A step <paramref name="t"/> (0 to 1) from this colour towards <paramref name="other"/>, in sRGB as CSS's
     /// color-mix does by default.</summary>
     public ColorF Mix(ColorF other, float t) =>

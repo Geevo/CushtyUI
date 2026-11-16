@@ -118,6 +118,12 @@ public sealed class TextEditor
     /// <summary>Newlines are kept (Enter inserts one). Single-line fields turn pasted line breaks into spaces.</summary>
     public bool Multiline { get; set; }
 
+    /// <summary>
+    /// In a <see cref="Multiline"/> editor, Enter is the app's (its <c>OnKey</c>: send a message, run a command) and
+    /// Shift+Enter starts a new line, as in a chat's message box. Off, Enter starts a new line.
+    /// </summary>
+    public bool EnterSends { get; set; }
+
     /// <summary>Characters beyond this are not inserted.</summary>
     public int MaxLength { get; set; } = int.MaxValue;
 

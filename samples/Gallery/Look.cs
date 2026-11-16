@@ -148,6 +148,7 @@ public static class Look
     public static readonly VectorPath Arrow = Stroke("M5 12h14M13 6l6 6-6 6");
     public static readonly VectorPath Plus = Stroke("M12 5v14M5 12h14");
     public static readonly VectorPath Heart = Stroke("M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z");
+    public static readonly VectorPath Bubble = Stroke("M4 5h16v11H9l-5 4z");
     public static readonly VectorPath Bolt = Stroke("M13 3L5 14h6l-1 7 8-11h-6z");
     public static readonly VectorPath Eye = Stroke("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z");
     public static readonly VectorPath Chip = Stroke("M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4");

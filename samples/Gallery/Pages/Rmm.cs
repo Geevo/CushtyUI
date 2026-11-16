@@ -859,7 +859,7 @@ public sealed partial class GalleryApp
                 ui.Text($"{d.Name} · {RmAgo(b, _rmClock - _alAt[a])}").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
                 if (cleared) ui.Text("Cleared").Key(3).FontSize(Look.Caption).Bold().TextColor(t.Success);
                 else if (_alRepeats[a] > 0)
-                    ui.Text(_alRepeats[a] == 1 ? "Back again" : $"Back again, {_alRepeats[a] + 1} times now").Key(3).FontSize(Look.Caption).Bold().TextColor(c);
+                    (_alRepeats[a] == 1 ? ui.Text("Back again") : ui.Text($"Back again, {_alRepeats[a] + 1} times now")).Key(3).FontSize(Look.Caption).Bold().TextColor(c);
             }
             IconButton(ui, 3, Look.Check, "Acknowledge", t.MutedText, new Msg(Act.RmAck, _alId[a]));
         }

@@ -283,7 +283,13 @@ public sealed partial class ElementTree<TMsg>
     {
         int n = NodeOfKey(ElementKeys.Of(listKey));
         if (n < 0 || !_nodes[n].Virtual || row < 0 || row >= _nodes[n].VCount) return false;
-        Send(CompositorCommand.Reveal(n + 1, RowRect(n, row), now));
+        // The first and last rows take the list's padding with them: revealing the newest message of a chat goes to
+        // the very end, where the list keeps to the end as messages come, not a padding's width short of it.
+        RectF rect = RowRect(n, row);
+        ref Node node = ref _nodes[n];
+        if (row == 0) rect = new RectF(rect.X, 0, rect.Width, rect.Bottom);
+        if (row == node.VCount - 1) rect = new RectF(rect.X, rect.Y, rect.Width, rect.Height + node.Layout.Padding.Bottom);
+        Send(CompositorCommand.Reveal(n + 1, rect, now));
         return true;
     }
 

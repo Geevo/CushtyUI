@@ -19,7 +19,10 @@ public enum CommandKind : byte
     SetText,
     /// <summary>One glyph of the current run: Value = (glyph id, x, baseline y) relative to the visual's origin.</summary>
     TextGlyph,
-    /// <summary>Makes the visual a scroll container: Value = (content width, content height, scrollbar thickness; 0 = no bars).</summary>
+    /// <summary>
+    /// Makes the visual a scroll container: Value = (content width, content height, scrollbar thickness; 0 = no bars,
+    /// 1 to stay at the end: scrolled to the bottom when the content grows, it scrolls on to the new bottom).
+    /// </summary>
     SetScrollExtent,
     /// <summary>Wheel/trackpad input: Value = (dx, dy) in logical px. Applied with rubber-banding on the render thread.</summary>
     ScrollBy,
@@ -77,7 +80,8 @@ public enum CommandKind : byte
     /// <summary>
     /// A looping motion on the visual, sampled from the clock on the render thread: <see cref="LoopKind"/> in
     /// Value.X, the period in seconds in Value.Y; a slide moves from Value.Z to Value.Z + Value.W of the visual's
-    /// own width. Drawn frames continue only while a looping visual is drawn. Kind None stops it.
+    /// own width; a bounce lifts it by Value.W of its own height, Value.Z of a period late. Drawn frames continue only
+    /// while a looping visual is drawn. Kind None stops it.
     /// </summary>
     SetLoop,
     /// <summary>The window is hidden or minimised (Value.X = 1) or shown again (0): looping motion draws no frames while hidden.</summary>
@@ -96,10 +100,18 @@ public enum CommandKind : byte
     PlotStyle,
     /// <summary>One point of a plot, in order: Value = (x, y, 0, 0), 0 to 1 across and up the visual. NaN y: a gap.</summary>
     PlotPoint,
+    /// <summary>
+    /// Content moved inside a scroll container (rows loaded above, a row above the view resized): moves the offset by
+    /// Value = (dx, dy) at once, keeping any scroll in progress, so what is in view stays where it is.
+    /// </summary>
+    ScrollShift,
 }
 
-/// <summary>Looping motions the compositor runs by itself (a spinner turning, an indeterminate progress bar sliding).</summary>
-public enum LoopKind : byte { None, Spin, Slide }
+/// <summary>
+/// Looping motions the compositor runs by itself (a spinner turning, an indeterminate progress bar sliding, typing
+/// dots bouncing in turn).
+/// </summary>
+public enum LoopKind : byte { None, Spin, Slide, Bounce }
 
 /// <summary>Colours the compositor draws itself, set from the window's theme.</summary>
 public enum ChromeColor : byte { Selection, Scrollbar, ScrollbarActive, SpellError, Match }
@@ -268,8 +280,12 @@ public struct CompositorCommand
     public static CompositorCommand Glyph(int id, uint glyph, float x, float y, double time) =>
         new() { Kind = CommandKind.TextGlyph, VisualId = id, Value = new(glyph, x, y, 0), Time = time };
 
-    public static CompositorCommand ScrollExtent(int id, float contentWidth, float contentHeight, double time, float scrollbar = 0) =>
-        new() { Kind = CommandKind.SetScrollExtent, VisualId = id, Value = new(contentWidth, contentHeight, scrollbar, 0), Time = time };
+    public static CompositorCommand ScrollExtent(int id, float contentWidth, float contentHeight, double time, float scrollbar = 0, bool stickToEnd = false) =>
+        new() { Kind = CommandKind.SetScrollExtent, VisualId = id, Value = new(contentWidth, contentHeight, scrollbar, stickToEnd ? 1 : 0), Time = time };
+
+    /// <summary>See <see cref="CommandKind.ScrollShift"/>.</summary>
+    public static CompositorCommand ScrollShift(int id, float dx, float dy, double time) =>
+        new() { Kind = CommandKind.ScrollShift, VisualId = id, Value = new(dx, dy, 0, 0), Time = time };
 
     /// <summary>See <see cref="CommandKind.ScrollTo"/>; pass NaN for an axis to leave it alone.</summary>
     public static CompositorCommand ScrollTo(int id, float x, float y, ScrollToMode mode, double time, bool dragging = false) =>

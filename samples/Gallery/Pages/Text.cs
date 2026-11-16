@@ -95,7 +95,7 @@ public sealed partial class GalleryApp
                     ui.Span("a link that you can press").Underline().TextColor(t.Accent).OnClick(new Msg(Act.Link));
                     ui.Span(", all on shared baselines.");
                 }
-                ui.Text(_linkClicks == 0 ? "The link hasn't been pressed." : _linkClicks == 1 ? "The link was pressed once." : $"The link was pressed {_linkClicks} times.")
+                (_linkClicks == 0 ? ui.Text("The link hasn't been pressed.") : _linkClicks == 1 ? ui.Text("The link was pressed once.") : ui.Text($"The link was pressed {_linkClicks} times."))
                     .Key(2).FontSize(Look.Small).TextColor(t.MutedText);
             }
         }

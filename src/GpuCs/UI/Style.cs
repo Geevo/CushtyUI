@@ -67,12 +67,19 @@ public record struct LayoutStyle
     /// <summary>Taken out of flow and placed at <see cref="Offset"/> inside the parent's padding box.</summary>
     public bool Absolute;
     public Vector2 Offset;
+    /// <summary>
+    /// An absolute element's place in its parent before <see cref="Offset"/>: at the start (the default), the middle
+    /// or the end of each axis. Set by <c>Pin</c>.
+    /// </summary>
+    public Align PinX, PinY;
     /// <summary>Descendants are clipped to this element's bounds.</summary>
     public bool Clip;
     /// <summary>Scroll axes; content along them doesn't size the element. Implies <see cref="Clip"/>.</summary>
     public ScrollMode Scroll;
     /// <summary>Overlay scrollbar thickness on overflowing scroll axes (0 = none). Drawn and moved by the compositor.</summary>
     public float Scrollbar;
+    /// <summary>Scrolled to the bottom, a scroll container stays there as its content grows (a chat, a log).</summary>
+    public bool StickToEnd;
     /// <summary>A grid: children are placed in cells of its column and row tracks instead of in a line.</summary>
     public bool Grid;
     /// <summary>Children that don't fit flow onto more lines (rows of a row, columns of a column), <see cref="RowGap"/>
@@ -211,6 +218,11 @@ public record struct PaintStyle
     public ColorF PressedFill;
     public bool HasHoverFill;
     public bool HasPressedFill;
+    /// <summary>
+    /// Shown only while the pointer is over the nearest element above it that reacts to hover (a row with a hover
+    /// fill or a click), or the focus is inside that element. Set by <c>ShowOnHover</c>.
+    /// </summary>
+    public bool ShowOnHover;
     /// <summary>Glyph colour of text elements.</summary>
     public ColorF TextColor;
     public BoxShadow Shadow;

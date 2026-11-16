@@ -177,6 +177,62 @@ public class ProgressTests
         }
     }
 
+    // The top of the accent-coloured run in column x, between y0 and y1; -1 if none.
+    private static int AccentTop(RgbaImage image, int x, int y0, int y1)
+    {
+        ColorF a = Theme.Dark.Accent;
+        for (int y = y0; y < y1; y++)
+        {
+            Span<byte> p = image.Pixel(x, y);
+            if (Math.Abs(p[0] - a.R * 255) < 30 && Math.Abs(p[1] - a.G * 255) < 30 && Math.Abs(p[2] - a.B * 255) < 30) return y;
+        }
+        return -1;
+    }
+
+    [Test]
+    public async Task TypingDotsBounceInTurnWithoutWakingTheApp()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        int renders = 0;
+        var app = new SceneApp(ui =>
+        {
+            renders++;
+            ui.Root.Padding(20);
+            using (ui.Row().Key(1).Gap(12).Padding(0, 10).AlignItems(Align.Center).Begin())
+                for (int d = 0; d < 3; d++)
+                    ui.Box().Key(d + 1).Size(10, 10).Radius(5).Fill(Theme.Dark.Accent).Bounce(1, 0.8f, d * 0.15f).Role(Role.Decoration);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 120, Height = 80, Fonts = fonts });
+        host.Settle();
+        int rendered = renders;
+        // Dots at x = 20, 42, 64 (10 wide, 12 apart), resting with their tops at y = 30.
+        int[] rest = new int[3], high = new int[3];
+        for (int d = 0; d < 3; d++) rest[d] = high[d] = int.MaxValue;
+        bool turns = false;
+        int framesBefore = host.FramesRendered;
+        for (int i = 0; i < 20; i++)
+        {
+            host.Advance(0.05);
+            RgbaImage image = host.Capture();
+            int[] top = new int[3];
+            for (int d = 0; d < 3; d++)
+            {
+                top[d] = AccentTop(image, 25 + d * 22, 0, 80);
+                high[d] = Math.Min(high[d], top[d]);
+            }
+            // At some moment the first dot is up while the last is still down: they take turns.
+            turns |= top[0] <= 26 && top[2] == 30;
+        }
+        for (int d = 0; d < 3; d++)
+        {
+            await Assert.That(high[d]).IsLessThanOrEqualTo(24); // lifted by 0.8 of 10 px, give or take a pixel
+            await Assert.That(high[d]).IsGreaterThanOrEqualTo(21);
+        }
+        await Assert.That(turns).IsTrue();
+        await Assert.That(host.FramesRendered - framesBefore).IsGreaterThanOrEqualTo(59);
+        await Assert.That(renders).IsEqualTo(rendered);
+    }
+
     /// <summary>Under NativeAOT: a spinner and an indeterminate bar running for 600 frames allocate nothing.</summary>
     [Test]
     public async Task ASpinnerRunningAllocatesNothing()

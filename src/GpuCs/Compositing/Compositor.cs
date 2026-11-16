@@ -242,6 +242,7 @@ public sealed class Compositor
         public bool HasSizeChange;
         public double SizeBucketUntil;  // drawn from size buckets until then (its size is animating)
         public bool Scrollable;
+        public bool StickToEnd;         // at the bottom, stays at the bottom as the content grows
         public bool Overscrolled;
         public bool ClipText;           // glyphs and decorations are clipped to the visual itself (text fields)
         public Vector2 ScrollExtent;
@@ -624,9 +625,24 @@ public sealed class Compositor
                 if (_indexById.TryGetValue(cmd.VisualId, out int ei))
                 {
                     ref Visual sv = ref _visuals[ei];
+                    // At the bottom (or heading there) before the content grew: go on to the new bottom, as a chat or
+                    // a log does when a line comes in. Scrolled up to read, it stays where it is.
+                    bool atEnd = sv.Scrollable && sv.StickToEnd && !sv.ScrollbarDragging
+                        && _tracks[sv.T][SY].Target >= MaxScroll(ref sv, 1) - 1;
                     sv.Scrollable = true;
+                    sv.StickToEnd = cmd.Value.W != 0;
                     sv.ScrollExtent = new Vector2(cmd.Value.X, cmd.Value.Y);
                     sv.ScrollbarSize = cmd.Value.Z;
+                    if (atEnd && sv.StickToEnd)
+                    {
+                        ref SpringTrack end = ref _tracks[sv.T][SY];
+                        double bottom = MaxScroll(ref sv, 1);
+                        if (bottom > end.Target)
+                        {
+                            end.AnimateTo(bottom, ScrollSpring, time);
+                            if (end.IsActive) _activeTracks++;
+                        }
+                    }
                     // Content shrank under the offset (a filtered list, deleted text): jump to the new end,
                     // as browsers do. Springing back would sweep through every row in between, and a
                     // virtualised list would re-render for each page it passed.
@@ -642,8 +658,26 @@ public sealed class Compositor
             case CommandKind.ScrollTo:
                 if (_indexById.TryGetValue(cmd.VisualId, out int ti2)) ScrollTo(ref _visuals[ti2], cmd.Value, time);
                 break;
+            case CommandKind.ScrollShift:
+                if (_indexById.TryGetValue(cmd.VisualId, out int hi) && _visuals[hi].Scrollable)
+                {
+                    ref Visual hv = ref _visuals[hi];
+                    ref Channels ht = ref _tracks[hv.T];
+                    // Rows above measured as they came into view, on the way to the end of a list that keeps to its
+                    // end (jump to the newest message): holding them still would stop that many pixels short of the
+                    // end, and then the list no longer follows what comes in. It goes on to the end instead.
+                    bool toEnd = hv.StickToEnd && !hv.ScrollbarDragging && ht[SY].Target >= MaxScroll(ref hv, 1) - 1;
+                    if (cmd.Value.X != 0) ht[SX].Shift(cmd.Value.X);
+                    if (cmd.Value.Y != 0) ht[SY].Shift(cmd.Value.Y);
+                    if (toEnd && ht[SY].Target != MaxScroll(ref hv, 1))
+                    {
+                        if (ht[SY].IsActive) ht[SY].AnimateTo(MaxScroll(ref hv, 1), ScrollSpring, time);
+                        else ht[SY].Snap(MaxScroll(ref hv, 1));
+                    }
+                }
+                break;
         }
-        if (cmd.Kind is CommandKind.SetProperty or CommandKind.ScrollBy or CommandKind.SetScrollExtent or CommandKind.ScrollIntoView or CommandKind.ScrollTo
+        if (cmd.Kind is CommandKind.SetProperty or CommandKind.ScrollBy or CommandKind.SetScrollExtent or CommandKind.ScrollIntoView or CommandKind.ScrollTo or CommandKind.ScrollShift
             && _indexById.TryGetValue(cmd.VisualId, out int live))
             _visuals[live].Live = true;
         NeedsRedraw = true;
@@ -895,6 +929,10 @@ public sealed class Compositor
 
         bool animate = cmd.SpringDuration > 0;
         SpringSpec spec = animate ? new SpringSpec(cmd.SpringDuration, cmd.SpringBounce) : default;
+        // A list that keeps to its end and is at it (a chat) stays there as it gets shorter or taller: the composer
+        // under it growing a line moves the newest message up with the list's bottom edge, not behind the composer.
+        bool keepEnd = cmd.Property == VisualProperty.Bounds && v.Scrollable && v.StickToEnd && !v.ScrollbarDragging
+            && _tracks[v.T][SY].Target >= MaxScroll(ref v, 1) - 1;
         // Colours are animated premultiplied, so a fade to or from transparent changes only coverage. Straight
         // RGBA would pass through darker shades: transparent is (0, 0, 0, 0), so a hover fill fading in from
         // it is half as bright at half alpha, darker than what is behind it (a dark flash on every hover change).
@@ -911,6 +949,21 @@ public sealed class Compositor
             else
             {
                 track.Snap(target);
+            }
+        }
+        if (keepEnd)
+        {
+            // On the same spring as the height, so the content's bottom edge moves with the list's.
+            ref SpringTrack end = ref _tracks[v.T][SY];
+            double bottom = MaxScroll(ref v, 1);
+            if (end.Target != bottom)
+            {
+                if (animate)
+                {
+                    end.AnimateTo(bottom, spec, time);
+                    if (end.IsActive) _activeTracks++;
+                }
+                else end.Snap(bottom);
             }
         }
     }
@@ -1573,6 +1626,13 @@ public sealed class Compositor
             double cycles = time / x.LoopPeriod;
             float u = (float)(cycles - Math.Floor(cycles));
             if (x.Loop == LoopKind.Spin) deg += 360 * u;
+            else if (x.Loop == LoopKind.Bounce)
+            {
+                // Up and back down in the first 40% of the period, then at rest; LoopFrom delays it.
+                float b = u - x.LoopFrom;
+                b -= MathF.Floor(b);
+                if (b < 0.4f) ty -= x.LoopSpan * rect.Height * MathF.Sin(b / 0.4f * MathF.PI);
+            }
             else
             {
                 u = u < 0.5f ? 4 * u * u * u : 1 - 4 * (1 - u) * (1 - u) * (1 - u); // ease in and out

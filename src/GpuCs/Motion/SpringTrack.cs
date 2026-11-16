@@ -64,6 +64,12 @@ public struct SpringTrack
     }
 
     /// <summary>
+    /// Moves the value and the target by <paramref name="delta"/> together, keeping any motion: content moving under a
+    /// scroller that must hold its place.
+    /// </summary>
+    public void Shift(double delta) => _target += delta;
+
+    /// <summary>
     /// Animates toward <paramref name="target"/> starting at <paramref name="time"/>, preserving the
     /// current position and velocity at that instant.
     /// </summary>

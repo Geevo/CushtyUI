@@ -100,6 +100,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int VHeaderCount;
         public float VHeaderHeight;
         public int VFirst, VEnd;        // the window the last description realised
+        public ListRows? VRows;         // Virtualize(rows, edges): rows of their own heights, measured as they're laid out
+        public int VRowsVersion;        // its Version as last laid out
+        public long ShiftedUntil;       // a snapshot frame: offsets presented before it may not have the last shift yet
+        public bool SentStick;          // StickToEnd() as last sent with the extent
+        public bool RevealGroup;        // has ShowOnHover elements below it that it shows while hovered
+        public bool VRowsSwapped;       // another ListRows took the list over (another chat): put it back where it was read
         public float ScrollY;           // presented scroll offset, from the snapshot
         public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
         public bool Spellcheck;         // a text field or rich editor whose words are checked
@@ -227,6 +233,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int _hovered = -1;
     private int _pressed = -1;
     private int _focused = -1;
+    private int _revealGroup = -1;      // the element under the pointer that shows its ShowOnHover elements
     private TextLayout?[] _texts = new TextLayout?[256];
     // Layouts of removed elements, for the next label: a slot that only ever held boxes would otherwise
     // allocate one the first time it holds text, which a long-running list does for a long time.
@@ -690,7 +697,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // A popup keeps its clip ancestor for the scroll offset it moves with, but isn't clipped by it.
             // Opacity other than 1 makes the node a group for good (an animation ending at 1 doesn't re-place
             // the subtree); a group that doesn't clip passes opacity through without clipping.
-            if (desc.Paint.Opacity != 1 || desc.Disabled) node.AlphaGroup = true;
+            if (desc.Paint.Opacity != 1 || desc.Disabled || desc.Paint.ShowOnHover) node.AlphaGroup = true;
             // A loop moves its subtree too, and so does a transition.
             if (!desc.Paint.Transform.IsIdentity || desc.Loop.X != 0 || desc.Transition.Kind != TransitionKind.Morph) node.TransformGroup = true;
             // A drag preview doesn't clip what it holds: a card scaled up as it lifts keeps its edges.
@@ -708,10 +715,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 // ids, move to their new places; those that come are tucked under the row before them, those that go
                 // tuck away. A scroll changes no count, so rows realised by scrolling just appear.
                 countChange = desc.VirtualCount - node.VCount;
-                rowMotion = node.Virtual && own && _animateLayout && node.HasSentRect && countChange != 0;
+                ListRows? rows = desc.Control as ListRows;
+                // Rows of their own heights don't slide by a stride; a new message can bring its own transition.
+                rowMotion = node.Virtual && own && _animateLayout && node.HasSentRect && countChange != 0 && rows == null;
                 if (!node.Virtual) _virtualByPath[node.Path] = n;
-                if (!node.Virtual || node.VCount != desc.VirtualCount || node.VRowHeight != desc.RowHeight || node.VFirst != desc.VirtualFirst)
+                if (!node.Virtual || node.VCount != desc.VirtualCount || node.VRowHeight != desc.RowHeight || node.VFirst != desc.VirtualFirst
+                    || !ReferenceEquals(node.VRows, rows) || rows != null && rows.Version != node.VRowsVersion)
                     MarkDirty(n);
+                if (!ReferenceEquals(node.VRows, rows) && rows is { Fresh: false }) node.VRowsSwapped = true;
+                node.VRows = rows;
+                node.VRowsVersion = rows?.Version ?? 0;
                 if (TakeHeaders(ref node, in desc)) MarkDirty(n);
                 node.Virtual = true;
                 node.VCount = desc.VirtualCount;
@@ -724,6 +737,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 _virtualByPath.Remove(node.Path);
                 node.Virtual = false;
                 node.VHeaderCount = 0;
+                node.VRows = null;
                 MarkDirty(n);
             }
             bool textToggled = node.HasText != desc.HasText || node.ShowsPlaceholder != desc.ShowsPlaceholder;
@@ -743,6 +757,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 bool isNew = node.IsNew;
                 node.Paint = desc.Paint;
                 node.OwnDisabled = desc.Disabled;
+                if (node.Paint.ShowOnHover && node.Parent >= 0 && FindUp(node.Parent, pressable: false) is >= 0 and int group)
+                    _nodes[group].RevealGroup = true;
                 SyncPaint(n, interaction: disabledToggled && !isNew);
                 if (isNew && node.Paint.Morph != 0 && _animateLayout) AddMorphTarget(n);
             }
@@ -1061,6 +1077,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.Alive = false;
         node.FirstChild = node.NextSibling = -1;
         if (_hovered == n) _hovered = -1;
+        if (_revealGroup == n) _revealGroup = -1;
+        node.RevealGroup = false;
         if (_pressed == n) _pressed = -1;
         if (_focused == n)
             _focused = IsListRow(n) && node.Parent >= 0 && _nodes[node.Parent].Alive ? node.Parent : -1; // the list holds it while the row is away
@@ -1626,9 +1644,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             if (cl.Absolute)
             {
-                float aw = cl.Width.Kind == SizeKind.Fill ? inner.Width : child.Measured.X;
-                float ah = cl.Height.Kind == SizeKind.Fill ? inner.Height : child.Measured.Y;
-                Arrange(c, new RectF(inner.X + cl.Offset.X, inner.Y + cl.Offset.Y, aw, ah));
+                Arrange(c, AbsoluteRect(ref child, inner));
                 continue;
             }
 
@@ -1964,9 +1980,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (child.IsSpan) { Arrange(c, rect); continue; }
             if (cl.Absolute)
             {
-                float aw = cl.Width.Kind == SizeKind.Fill ? inner.Width : child.Measured.X;
-                float ah = cl.Height.Kind == SizeKind.Fill ? inner.Height : child.Measured.Y;
-                Arrange(c, new RectF(inner.X + cl.Offset.X, inner.Y + cl.Offset.Y, aw, ah));
+                Arrange(c, AbsoluteRect(ref child, inner));
                 continue;
             }
             int ce = Math.Min(cols, child.CellColumn + SpanOf(cl.ColumnSpan)), re = Math.Min(rows, child.CellRow + SpanOf(cl.RowSpan));
@@ -2007,7 +2021,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (child.Overlay) continue;
             if (child.Layout.Absolute)
             {
-                Arrange(c, new RectF(inner.X + child.Layout.Offset.X, inner.Y + child.Layout.Offset.Y, child.Measured.X, child.Measured.Y));
+                Arrange(c, AbsoluteRect(ref child, inner));
                 continue;
             }
             if (child.Part == ControlPart.Divider) divider = c;
@@ -2052,15 +2066,99 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (child.Overlay) continue; // placed against its anchor by ArrangeOverlays
             if (cl.Absolute)
             {
-                Arrange(c, new RectF(inner.X + cl.Offset.X, inner.Y + cl.Offset.Y, child.Measured.X, child.Measured.Y));
+                Arrange(c, AbsoluteRect(ref child, inner));
                 continue;
             }
             bool stretch = cl.Width.Kind == SizeKind.Fill || (cl.Width.Kind == SizeKind.Auto && node.Layout.AlignItems == Align.Stretch);
             float w = Clamp(stretch ? inner.Width : child.Measured.X, cl.MinWidth, cl.MaxWidth);
+            // A row of its own height is as tall as it measures; the rows after it follow from there.
+            node.VRows?.Measure(index, child.Measured.Y);
             Arrange(c, new RectF(inner.X, inner.Y + RowTop(ref node, index), w, RowSlot(ref node, index)));
             index++;
         }
         SyncScrollExtent(n);
+        if (node.VRows != null) HoldPlace(n);
+    }
+
+    /// <summary>
+    /// After a list of measured rows is laid out: the first time, it starts at its end if it sticks to it; after that,
+    /// the row that was at the top of the view goes back there, so rows inserted or resized above it don't move what
+    /// is being read. At the end of a list that sticks to it, the compositor follows the end instead.
+    /// </summary>
+    private void HoldPlace(int n)
+    {
+        ref Node node = ref _nodes[n];
+        ListRows rows = node.VRows!;
+        float max = MathF.Max(0, node.SentExtent.Y - node.Rect.Height);
+        if (rows.Fresh)
+        {
+            // Shown for the first time: at its end if it sticks to it, else at its start, wherever the list's last rows were.
+            rows.Fresh = false;
+            node.VRowsSwapped = false;
+            Jump(n, node.Layout.StickToEnd ? max : 0);
+            Anchor(n);
+            return;
+        }
+        if (node.VRowsSwapped)
+        {
+            // Back to rows read before: at the end if they were left there, else with the same row at the top.
+            node.VRowsSwapped = false;
+            int r = rows.AnchorRow;
+            Jump(n, node.Layout.StickToEnd && rows.AtEnd || (uint)r >= (uint)rows.Count ? max
+                : MathF.Min(max, node.Layout.Padding.Top + RowTop(ref node, r) + rows.AnchorWithin));
+            Edges(n);
+            return;
+        }
+        if (node.Layout.StickToEnd && rows.AtEnd) return;
+        int a = rows.AnchorRow;
+        if (a < 0 || a >= rows.Count) return;
+        float want = node.Layout.Padding.Top + RowTop(ref node, a) + rows.AnchorWithin;
+        float delta = MathF.Min(want, max) - node.ScrollY;
+        if (MathF.Abs(delta) < 0.01f) return;
+        Send(CompositorCommand.ScrollShift(n + 1, 0, delta, _now));
+        node.ScrollY += delta;
+        Shifted(n);
+        // The anchor stays as it was (the offset may be clamped short of it); the edges move with the offset.
+        Edges(n);
+    }
+
+    // Puts the list at y at once.
+    private void Jump(int n, float y)
+    {
+        ref Node node = ref _nodes[n];
+        if (MathF.Abs(node.ScrollY - y) < 0.01f) return;
+        Send(CompositorCommand.ScrollTo(n + 1, float.NaN, y, ScrollToMode.Snap, _now));
+        node.ScrollY = y;
+        Shifted(n);
+    }
+
+    // The offset was just moved here: snapshots taken before the render thread applies it would put it back.
+    private void Shifted(int n) => _nodes[n].ShiftedUntil = (Snapshot?.Frame ?? 0) + 2;
+
+    // The row at the top of the view at the list's offset, and the edges it is near; the edges message when they change.
+    private void Anchor(int n)
+    {
+        ref Node node = ref _nodes[n];
+        ListRows rows = node.VRows!;
+        float gap = node.Layout.Gap, y = MathF.Max(0, node.ScrollY - node.Layout.Padding.Top);
+        int a = rows.RowAt(y, gap);
+        rows.AnchorRow = rows.Count == 0 ? -1 : a;
+        rows.AnchorWithin = y - (rows.TopOf(a) + a * gap);
+        Edges(n);
+    }
+
+    // Whether the list is at its end and near its start at its offset; the edges message when either changes.
+    private void Edges(int n)
+    {
+        ref Node node = ref _nodes[n];
+        ListRows rows = node.VRows!;
+        float view = node.Rect.Height, max = MathF.Max(0, node.SentExtent.Y - view);
+        // A third of a screen of slack: a list following its end is a little short of it while it springs there.
+        bool atEnd = node.ScrollY >= max - MathF.Max(2, view / 3), nearStart = node.ScrollY <= view;
+        if (atEnd == rows.AtEnd && nearStart == rows.NearStart) return;
+        rows.AtEnd = atEnd;
+        rows.NearStart = nearStart;
+        QueueMessage(_changes[n]);
     }
 
     // Rows with headers (VirtualHeaders) ----------------------------------------------------------
@@ -2106,15 +2204,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Row's top, from the list's padding edge.</summary>
     private static float RowTop(ref Node node, int row)
     {
+        if (node.VRows is { } rows) return rows.TopOf(row) + row * node.Layout.Gap;
         float top = row * (node.VRowHeight + node.Layout.Gap);
         return node.VHeaderCount == 0 ? top : top + node.VHeaderHeight * HeadersBefore(ref node, row);
     }
 
     /// <summary>Row's height: one row, and its header's room when it has one.</summary>
-    private static float RowSlot(ref Node node, int row) => HasHeader(ref node, row) ? node.VRowHeight + node.VHeaderHeight : node.VRowHeight;
+    private static float RowSlot(ref Node node, int row) => node.VRows is { } rows ? rows.HeightOf(row) : HasHeader(ref node, row) ? node.VRowHeight + node.VHeaderHeight : node.VRowHeight;
 
     // The first count rows' height with their gaps (each row's gap after it).
     private static float RowsHeight(ref Node node, int count, float stride) =>
+        node.VRows is { } rows ? rows.TopOf(count) + count * node.Layout.Gap :
         count * stride + (node.VHeaderCount == 0 ? 0 : node.VHeaderHeight * HeadersBefore(ref node, count));
 
     // The last row whose top is at or above y.
@@ -2144,6 +2244,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private VirtualWindow DesiredWindow(int n, int count, float stride)
     {
         ref Node node = ref _nodes[n];
+        if (node.VRows is { } rows) return MeasuredWindow(ref node, rows);
         float viewport = MathF.Max(stride, node.Rect.Height - node.Layout.Padding.Vertical);
         int page = Math.Max(1, (int)MathF.Ceiling(viewport / stride));
         // Clamped to the current extent: after the row count drops (a filter), the last presented offset
@@ -2153,6 +2254,30 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int end = Math.Min(count, (at + 3) * page);
         int first = Math.Min(end, Math.Max(0, (at - 1) * page));
         return new VirtualWindow(first, end);
+    }
+
+    // Rows of their own heights: the screens around the one holding the top of the view, by pixels.
+    private static VirtualWindow MeasuredWindow(ref Node node, ListRows rows)
+    {
+        int count = Math.Min(rows.Count, node.VCount);
+        if (count == 0) return default;
+        float gap = node.Layout.Gap;
+        float viewport = MathF.Max(rows.Estimate, node.Rect.Height - node.Layout.Padding.Vertical);
+        float total = rows.TopOf(count) + count * gap;
+        float offset = Math.Clamp(node.ScrollY - node.Layout.Padding.Top, 0, MathF.Max(0, total - viewport));
+        int at = (int)(offset / viewport);
+        int first = at < 1 ? 0 : rows.RowAt((at - 1) * viewport, gap);
+        int end = Math.Min(count, rows.RowAt((at + 3) * viewport, gap) + 1);
+        return new VirtualWindow(Math.Min(first, end), end);
+    }
+
+    private static VirtualWindow ReturnWindow(ListRows rows, float viewport)
+    {
+        int count = rows.Count;
+        // The gap isn't known here; a window of four screens is wide enough without it.
+        float top = rows.AtEnd || (uint)rows.AnchorRow >= (uint)count ? rows.Total - viewport : rows.TopOf(rows.AnchorRow);
+        int first = rows.RowAt(MathF.Max(0, top - viewport)), end = Math.Min(count, rows.RowAt(top + 3 * viewport) + 1);
+        return new VirtualWindow(Math.Min(first, end), end);
     }
 
     VirtualWindow IVirtualWindows.WindowFor(long path, int count, float stride, float viewportGuess)
@@ -2165,6 +2290,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         foreach (KeyValuePair<long, int> entry in _virtualByPath)
             if (ReferenceEquals(_controls[entry.Value], control) && _nodes[entry.Value].HasRect) return DesiredWindow(entry.Value, count, stride);
+        // Rows read before in a list that shows other rows now (another chat): the window where they were left.
+        if (control is ListRows { Fresh: false, Count: > 0 } rows) return ReturnWindow(rows, viewportGuess);
         return new VirtualWindow(0, Math.Min(count, (int)MathF.Ceiling(viewportGuess / stride) * 2));
     }
 
@@ -2190,9 +2317,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Takes the presented scroll offsets of virtualised lists from the render thread's snapshot.</summary>
     public void SyncScrollOffsets(PresentationSnapshot snapshot)
     {
+        // A held thumb owns its list's offset; the snapshot lags it (see ScrollbarPointerMove).
         foreach (KeyValuePair<long, int> entry in _virtualByPath)
-            // A held thumb owns its list's offset; the snapshot lags it (see ScrollbarPointerMove).
-            if (entry.Value != _dragScroller && snapshot.TryGetScrollOffset(entry.Value + 1, out Vector2 offset)) _nodes[entry.Value].ScrollY = offset.Y;
+        {
+            int n = entry.Value;
+            ref Node node = ref _nodes[n];
+            // Until the render thread has the last shift, what it presents is from before it.
+            if (node.VRows != null && snapshot.Frame < node.ShiftedUntil) continue;
+            if (n == _dragScroller || !snapshot.TryGetScrollOffset(n + 1, out Vector2 offset)) continue;
+            node.ScrollY = offset.Y;
+            if (node.VRows != null && node.HasRect && !node.VRows.Fresh) Anchor(n);
+        }
     }
 
     /// <summary>Rows realised by the virtualised list with this visual id: [First, End).</summary>
@@ -2275,13 +2410,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             ref Node child = ref _nodes[c];
             if (child.IsSpan) Arrange(c, rect);
-            else if (child.Layout.Absolute && !child.Overlay)
-            {
-                ref LayoutStyle cl = ref child.Layout;
-                float aw = cl.Width.Kind == SizeKind.Fill ? inner.Width : child.Measured.X;
-                float ah = cl.Height.Kind == SizeKind.Fill ? inner.Height : child.Measured.Y;
-                Arrange(c, new RectF(inner.X + cl.Offset.X, inner.Y + cl.Offset.Y, aw, ah));
-            }
+            else if (child.Layout.Absolute && !child.Overlay) Arrange(c, AbsoluteRect(ref child, inner));
         }
         float crossPos = row ? inner.Y : inner.X;
         for (int first = _nodes[n].FirstChild; first >= 0;)
@@ -2355,11 +2484,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             right + node.Layout.Padding.Right - node.Rect.X, bottom + node.Layout.Padding.Bottom - node.Rect.Y));
         var extent = new Vector2(snapped.Width, snapped.Height);
         float bar = node.Layout.Scrollbar;
-        if (node.HasSentExtent && node.SentExtent == extent && node.SentScrollbar == bar) return;
+        bool stick = node.Layout.StickToEnd;
+        if (node.HasSentExtent && node.SentExtent == extent && node.SentScrollbar == bar && node.SentStick == stick) return;
         node.HasSentExtent = true;
         node.SentExtent = extent;
         node.SentScrollbar = bar;
-        Send(CompositorCommand.ScrollExtent(n + 1, extent.X, extent.Y, _now, bar));
+        node.SentStick = stick;
+        Send(CompositorCommand.ScrollExtent(n + 1, extent.X, extent.Y, _now, bar, stick));
     }
 
     // A table's header moves sideways with its body, on the render thread, so the titles stay over their columns.
@@ -2480,6 +2611,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.HasSentRect = true;
     }
 
+    // An absolute child's place in its parent's padding box: pinned to a side or the middle of each axis, then moved by its offset.
+    private static RectF AbsoluteRect(ref Node child, RectF inner)
+    {
+        ref LayoutStyle cl = ref child.Layout;
+        float w = cl.Width.Kind == SizeKind.Fill ? inner.Width : child.Measured.X;
+        float h = cl.Height.Kind == SizeKind.Fill ? inner.Height : child.Measured.Y;
+        float x = cl.PinX switch { Align.Center => (inner.Width - w) / 2, Align.End => inner.Width - w, _ => 0 };
+        float y = cl.PinY switch { Align.Center => (inner.Height - h) / 2, Align.End => inner.Height - h, _ => 0 };
+        return new RectF(inner.X + x + cl.Offset.X, inner.Y + y + cl.Offset.Y, w, h);
+    }
+
     private RectF SnapToPixels(RectF r)
     {
         float s = PixelScale;
@@ -2509,6 +2651,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         float opacity = node.OwnDisabled ? p.Opacity * _theme.DisabledOpacity : p.Opacity;
+        if (p.ShowOnHover && !Revealed(n)) opacity = 0;
         bool first = !node.HasSentPaint;
         bool animate = !first && !_snapPaint && (_themeFade || node.Animated || interaction);
         // The theme's spring is for movement; colours change on the quick interaction spring unless asked otherwise.
@@ -2645,7 +2788,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (modal >= 0 && !IsInside(hit, modal)) hit = -1; // nothing behind a dialog hovers
         _tooltipOwner = TooltipAbove(hit);
         int target = FindUp(hit, pressable: false);
-        if (target == _hovered) return false;
+        bool revealed = Reveal(RevealGroupAt(hit));
+        if (target == _hovered) return revealed;
         int old = _hovered;
         _hovered = target;
         if (old >= 0) SyncPaint(old, interaction: true);
@@ -3191,7 +3335,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             case Keys.Delete: ed.DeleteForward(word: ctrl && !_nodes[n].Masked); break;
             case Keys.Enter:
             case Keys.KeypadEnter:
-                if (!ed.Multiline) return EditResult.None; // the app's to handle (submit)
+                if (!ed.Multiline || ed.EnterSends && !shift) return EditResult.None; // the app's to handle (submit)
                 ed.Insert("\n");
                 break;
             case Keys.Escape:
@@ -3513,7 +3657,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         message = default;
         int top = TopDismissible();
         if (top >= 0 && !_nodes[top].Modal) return false;
-        if (_focused >= 0 && _editors[_focused] is { Multiline: true }) return false; // a new line, not the default
+        if (_focused >= 0 && _editors[_focused] is { Multiline: true, EnterSends: false }) return false; // a new line, not the default
         int d = DefaultIn(top >= 0 ? top : 0);
         if (d < 0) return false;
         message = _clicks[d];
@@ -4594,6 +4738,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (old == n) return;
         _focused = n;
         _quietFocus = false;
+        // Focus going into or out of a row shows or hides the row's ShowOnHover elements.
+        int leftGroup = old >= 0 && _nodes[old].Alive ? RevealGroupAt(old) : -1, enteredGroup = RevealGroupAt(n);
+        if (leftGroup != enteredGroup)
+        {
+            if (leftGroup >= 0) SyncReveals(leftGroup);
+            if (enteredGroup >= 0) SyncReveals(enteredGroup);
+        }
         _semanticChanges++;
         SyncToasts();
         _stickyX = float.NaN;
@@ -4658,6 +4809,44 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         message = default;
         return false;
+    }
+
+    // ShowOnHover --------------------------------------------------------------------------------
+
+    // The nearest element at or above n that shows ShowOnHover elements, or -1.
+    private int RevealGroupAt(int n)
+    {
+        for (; n >= 0; n = _nodes[n].Parent)
+            if (_nodes[n].RevealGroup) return _nodes[n].Disabled ? -1 : n;
+        return -1;
+    }
+
+    // Shows the group's ShowOnHover elements and hides the last group's; true if it changed.
+    private bool Reveal(int group)
+    {
+        if (group == _revealGroup) return false;
+        int old = _revealGroup;
+        _revealGroup = group;
+        if (old >= 0 && _nodes[old].Alive) SyncReveals(old);
+        if (group >= 0) SyncReveals(group);
+        return true;
+    }
+
+    // Repaints the ShowOnHover elements below a group, down to the next group.
+    private void SyncReveals(int group)
+    {
+        for (int c = _nodes[group].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            if (_nodes[c].Paint.ShowOnHover && _nodes[c].HasSentPaint) SyncPaint(c, interaction: true);
+            if (!_nodes[c].RevealGroup) SyncReveals(c);
+        }
+    }
+
+    // A ShowOnHover element shows while its group is under the pointer or holds the focus.
+    private bool Revealed(int n)
+    {
+        int group = FindUp(_nodes[n].Parent, pressable: false);
+        return group >= 0 && (group == _revealGroup || _focused >= 0 && IsInside(_focused, group));
     }
 
     // Nearest ancestor-or-self that reacts to hover (pressable: false) or to a press (true). No

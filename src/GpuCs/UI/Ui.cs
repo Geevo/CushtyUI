@@ -485,9 +485,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return button;
     }
 
-    // b laid over a (source over).
-    private static ColorF Over(ColorF a, ColorF b) =>
-        new(a.R + (b.R - a.R) * b.A, a.G + (b.G - a.G) * b.A, a.B + (b.B - a.B) * b.A, a.A + b.A * (1 - a.A));
+    private static ColorF Over(ColorF a, ColorF b) => ColorF.Over(a, b);
 
     /// <summary>
     /// A checkbox with an optional label. Clicking it, or Space/Enter while focused, delivers
@@ -1340,6 +1338,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         _stack[_depth++] = index;
         if (!d.Virtual) return default;
         float stride = d.RowHeight + d.Layout.Gap;
+        if (d.Control is ListRows { Fresh: true } fresh && d.Layout.StickToEnd)
+        {
+            // Not laid out yet and starting at its end: the rows a window's height or two above the end.
+            int from = fresh.RowAt(MathF.Max(0, fresh.TopOf(fresh.Count) + fresh.Count * d.Layout.Gap - 2 * Height), d.Layout.Gap);
+            d.VirtualFirst = Math.Min(from, fresh.Count);
+            d.VirtualEnd = fresh.Count;
+            return new VirtualWindow(d.VirtualFirst, d.VirtualEnd);
+        }
         VirtualWindow? found = Windows == null ? null
             : d.Control != null ? Windows.WindowFor(d.Control, d.VirtualCount, stride, Height)
             : Windows.WindowFor(d.Path, d.VirtualCount, stride, Height);
@@ -1517,6 +1523,22 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// <summary>Removes the element from flow and places it at (x, y) within the parent's padding box.</summary>
     public Element<TMsg> Absolute(float x, float y) { D.Layout.Absolute = true; D.Layout.Offset = new Vector2(x, y); return this; }
 
+    /// <summary>
+    /// Removes the element from flow and pins it to its parent's padding box: <paramref name="x"/> and
+    /// <paramref name="y"/> say where along each axis (<c>Start</c>, <c>Center</c> or <c>End</c>), then
+    /// <paramref name="dx"/> and <paramref name="dy"/> move it from there. A "jump to latest" button over the bottom of
+    /// a list is <c>Pin(Align.Center, Align.End, 0, -14)</c>. It stays pinned as the parent changes size.
+    /// </summary>
+    public Element<TMsg> Pin(Align x, Align y, float dx = 0, float dy = 0)
+    {
+        ref LayoutStyle l = ref D.Layout;
+        l.Absolute = true;
+        l.PinX = x;
+        l.PinY = y;
+        l.Offset = new Vector2(dx, dy);
+        return this;
+    }
+
     // Paint ----------------------------------------------------------------------------------
 
     public Element<TMsg> Fill(ColorF color) { D.Paint.Fill = color; return this; }
@@ -1548,6 +1570,13 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// <summary>The border's line: solid (the default), dashed or dotted.</summary>
     public Element<TMsg> BorderLine(BorderLine line) { D.Paint.BorderLine = line; return this; }
     public Element<TMsg> Opacity(float opacity) { D.Paint.Opacity = opacity; return this; }
+
+    /// <summary>
+    /// Shows this element only while the pointer is over the row it belongs to (the nearest element above it with a
+    /// hover fill or a click), or the focus is inside that row: the actions on a chat message or a mail row. It fades
+    /// in and out, stays in the accessibility tree and can still be reached with Tab.
+    /// </summary>
+    public Element<TMsg> ShowOnHover() { D.Paint.ShowOnHover = true; return this; }
     // Transforms: drawn only, never laid out. The element and everything inside it move, scale and turn
     // together; hit testing, sliders, text fields and selection follow. They animate with the element's spring.
 
@@ -1566,6 +1595,16 @@ public readonly struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Spin(float secondsPerTurn)
     {
         D.Loop = new Vector4((float)GpuCs.Compositing.LoopKind.Spin, MathF.Max(0.05f, secondsPerTurn), 0, 0);
+        return this;
+    }
+    /// <summary>
+    /// Lifts the element by <paramref name="height"/> of its own height and sets it down again once every
+    /// <paramref name="period"/> seconds, <paramref name="delay"/> of a period late (typing dots take turns with
+    /// delays 0, 0.15 and 0.3). Run by the compositor, like <see cref="Spin"/>: the app is not woken.
+    /// </summary>
+    public Element<TMsg> Bounce(float period, float height = 0.8f, float delay = 0)
+    {
+        D.Loop = new Vector4((float)GpuCs.Compositing.LoopKind.Bounce, MathF.Max(0.05f, period), delay, height);
         return this;
     }
     /// <summary>The point scaling and rotation are about, as fractions of the element's size: (0, 0) top left, (0.5, 0.5) the centre (default).</summary>
@@ -1721,6 +1760,38 @@ public readonly struct Element<TMsg> where TMsg : struct
         d.Layout.Direction = Axis.Column;
         return this;
     }
+
+    /// <summary>
+    /// Makes this a vertically scrolling list of <paramref name="rows"/>, each as tall as it lays out: chat messages, a
+    /// feed. Open it with <c>Begin()</c> and describe rows <c>scope.First</c> to <c>scope.End - 1</c>, in order, each
+    /// keyed by the app's id for it. Rows taller than they were estimated, or inserted above the view, leave what is in
+    /// view where it is. <paramref name="edges"/> comes when <see cref="ListRows.AtEnd"/> or
+    /// <see cref="ListRows.NearStart"/> changes: show "jump to latest", load older rows. Add <c>StickToEnd()</c> for a
+    /// list that starts at its end and follows rows added there.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// using (var rows = ui.Column().Grow().Gap(4).Virtualize(_rows, new Msg(Act.Edges)).StickToEnd().Begin())
+    ///     for (int i = rows.First; i &lt; rows.End; i++)
+    ///         Message(ui, _messages[i]).Key(_messages[i].Id);
+    /// </code>
+    /// </example>
+    public Element<TMsg> Virtualize(ListRows rows, TMsg edges)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        Virtualize(rows.Count, rows.Estimate);
+        ref ElementDesc<TMsg> d = ref D;
+        d.Control = rows;
+        d.Change = edges;
+        return this;
+    }
+
+    /// <summary>
+    /// Scrolled to its end, this scroll container stays there as its content grows, scrolling on to each new end: a
+    /// chat, a log, a terminal. Scrolled up to read, it stays where it is. A <see cref="Virtualize(ListRows, TMsg)"/>
+    /// list also starts at its end.
+    /// </summary>
+    public Element<TMsg> StickToEnd(bool on = true) { D.Layout.StickToEnd = on; return this; }
 
     /// <summary>
     /// For a <see cref="Virtualize"/> list: rows that start a group (a month, a letter) get

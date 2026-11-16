@@ -1,0 +1,109 @@
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Platform;
+using GpuCs.Text;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+// Actions that show on a row only while the pointer is over it, or the focus is inside it: a chat message's react and
+// reply buttons, a mail row's archive. And an overlay pinned to the bottom middle of its parent.
+public class ShowOnHoverTests
+{
+    private sealed class RowsApp : UiApp<SubMsg>
+    {
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            ui.Root.Fill(new ColorF(0, 0, 0, 1));
+            for (int r = 0; r < 2; r++)
+                using (ui.Row().Key(r + 1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Begin())
+                {
+                    ui.Box().Key(1).Grow();
+                    // The actions: a group, so the box itself has no hover fill of its own; the button inside does.
+                    using (ui.Row().Key(2).Padding(4).ShowOnHover().Begin())
+                        ui.Box().Key(1).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).HoverFill(new ColorF(0, 0, 1, 1))
+                            .OnClick(new SubMsg(r + 1)).Role(Role.Button).Label(r == 0 ? "First" : "Second");
+                }
+            // Pinned to the bottom middle of a 300 by 200 box, 10 up.
+            using (ui.Box().Key(9).Absolute(0, 100).Size(300, 200).Begin())
+                ui.Box().Key(1).Size(40, 20).Pin(Align.Center, Align.End, 0, -10).Role(Role.Button).Label("Pinned");
+        }
+
+        public int Clicked;
+        protected override void Update(UiContext ui, SubMsg m) => Clicked = m.Act;
+    }
+
+    private static bool Red(HeadlessHost host, RectF b)
+    {
+        Span<byte> p = host.Capture().Pixel((int)b.Center.X, (int)b.Center.Y);
+        return p[0] > 128 && p[2] < 64;
+    }
+
+    [Test]
+    public async Task ActionsShowOnTheirRowOnlyWhileItIsHoveredOrFocused()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RowsApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 320, Height = 320, Fonts = fonts });
+        host.Settle();
+        RectF first = host.Find("First", Role.Button).Bounds, second = host.Find("Second", Role.Button).Bounds;
+        await Assert.That(Red(host, first)).IsFalse();
+        await Assert.That(Red(host, second)).IsFalse();
+
+        // Over the first row, away from its actions: the first row's show, the second's don't.
+        host.PointerMove(40, first.Center.Y);
+        host.Advance(0.5);
+        await Assert.That(Red(host, first)).IsTrue();
+        await Assert.That(Red(host, second)).IsFalse();
+
+        // Onto the action itself: still showing (it has its own hover).
+        host.PointerMove(first.Center.X, first.Center.Y);
+        host.Advance(0.5);
+        Span<byte> p = host.Capture().Pixel((int)first.Center.X, (int)first.Center.Y);
+        await Assert.That(p[2] > 128).IsTrue();
+        host.Click(first.Center.X, first.Center.Y);
+        await Assert.That(app.Clicked).IsEqualTo(1);
+
+        // Off both rows: hidden again.
+        host.PointerMove(300, 310);
+        host.Advance(0.5);
+        await Assert.That(Red(host, first)).IsFalse();
+
+        // Tabbing into the second row's action shows it.
+        host.Key(Keys.Tab);
+        host.Key(Keys.Tab);
+        host.Advance(0.5);
+        await Assert.That(Red(host, second) || host.Capture().Pixel((int)second.Center.X, (int)second.Center.Y)[2] > 128).IsTrue();
+        await Assert.That(Red(host, first)).IsFalse();
+
+        // Pinned: centred across the box, its bottom 10 above the box's bottom.
+        RectF pinned = host.Find("Pinned", Role.Button).Bounds;
+        await Assert.That(pinned.X).IsEqualTo(130f).Within(0.5f);
+        await Assert.That(pinned.Bottom).IsEqualTo(290f).Within(0.5f);
+    }
+
+    // ColorF.Over is what the GPU draws for one colour over another: a hover look picked in code matches a
+    // translucent hover layer drawn over the fill.
+    [Test]
+    public async Task OverMatchesOneColourDrawnOverAnother()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        ColorF under = new(0.30f, 0.55f, 1f), top = new(1, 1, 1, 0.12f);
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Padding(10).Gap(10);
+            using (ui.Box().Key(1).Size(40, 40).Fill(under).Begin())
+                ui.Box().Key(1).Size(40, 40).Fill(top);
+            ui.Box().Key(2).Size(40, 40).Fill(ColorF.Over(under, top));
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 120, Height = 120, Fonts = fonts });
+        host.Settle();
+        RgbaImage image = host.Capture();
+        // The first box spans y 10 to 50, the second y 60 to 100.
+        byte[] a = image.Pixel(30, 30).ToArray(), b = image.Pixel(30, 80).ToArray();
+        for (int k = 0; k < 4; k++) await Assert.That(Math.Abs(a[k] - b[k])).IsLessThanOrEqualTo(1);
+        // And it isn't the colour underneath.
+        await Assert.That(Math.Abs(a[0] - (int)MathF.Round(under.R * 255))).IsGreaterThan(5);
+    }
+}
