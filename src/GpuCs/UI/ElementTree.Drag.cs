@@ -117,6 +117,33 @@ public sealed partial class ElementTree<TMsg>
         return true;
     }
 
+    // DragState.Slot: the target's Draggable children laid out without the gap (those after it moved back by its
+    // size and the target's gap), and the first whose halfway point, gap included, is past the dragged item's
+    // leading edge. That puts the gap where the item's edge is nearest, and the gap moving doesn't move it.
+    private int SlotIn(int target, DragState d)
+    {
+        bool row = _nodes[target].Layout.Direction == Axis.Row;
+        float lead = row ? d.TargetPoint.X - d.Grab.X : d.TargetPoint.Y - d.Grab.Y;
+        float origin = row ? _nodes[target].Rect.X : _nodes[target].Rect.Y, spacing = _nodes[target].Layout.Gap, shift = 0;
+        int slot = 0;
+        for (int c = _nodes[target].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            ref Node n = ref _nodes[c];
+            if (!n.Alive) continue;
+            float size = row ? n.Rect.Width : n.Rect.Height;
+            if (n.DropGap)
+            {
+                shift += size + spacing;
+                continue;
+            }
+            if (!n.Draggable) continue;
+            float start = (row ? n.Rect.X : n.Rect.Y) - origin - shift;
+            if (lead < start + (size + spacing) / 2) break;
+            slot++;
+        }
+        return slot;
+    }
+
     // The pointer as the drag sees it: on its line, for an axis drag.
     private Vector2 Held(float x, float y) =>
         DragInfo.Axis == DragAxis.Both ? new Vector2(x, y) : Vector2.Clamp(new Vector2(x, y), _dragMin, _dragMax);
@@ -198,12 +225,14 @@ public sealed partial class ElementTree<TMsg>
             if (Snapshot != null && Snapshot.TryMapToLocal(target + 1, point.X, point.Y, out Vector2 local)) point = local;
             d.TargetPoint = new Vector2(point.X - r.X, point.Y - r.Y);
             d.TargetSize = new Vector2(r.Width, r.Height);
+            d.Slot = _external ? -1 : SlotIn(target, d);
             _ui!.DragTarget = _external ? _fileDrops[target] : _drops[target];
             _ui.HasDragTarget = true;
         }
         else
         {
             d.TargetPoint = d.TargetSize = default;
+            d.Slot = -1;
             _ui!.HasDragTarget = false;
         }
         return true;

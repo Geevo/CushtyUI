@@ -80,7 +80,7 @@ public sealed partial class GalleryApp
         using (ui.Row().Key(1).Gap(28).WrapItems().AlignItems(Align.Start).Begin())
         {
             int dragged = DraggingIn(TaskPayload, TaskNames.Length) ? (int)(Drag.Payload - TaskPayload) : -1;
-            int gap = dragged < 0 ? -1 : GapSlot(ui, dragged);
+            int gap = dragged < 0 ? -1 : ui.DropSlot(new Msg(Act.DdListDrop), Array.IndexOf(_order, dragged));
             using (ui.Column().Key(1).Width(380).Height(264).Scroll().Scrollbars().Radius(Look.ControlRadius).Fill(StageFill(t))
                 .Border(1, t.Border).Role(Role.List).Label("Today").Begin())
             // Animate: what moves while the pointer drags snaps unless it asks for a spring, and the rows should slide.
@@ -91,8 +91,7 @@ public sealed partial class GalleryApp
                 {
                     if (v == gap)
                     {
-                        ui.Box().Key(99).FillWidth().Height(RowHeight).Radius(10).Fill(t.Accent.WithAlpha(0.07f))
-                            .Border(1.5f, t.Accent.WithAlpha(0.35f)).Role(Role.Decoration);
+                        ui.DropGap().Key(99).Radius(10);
                         continue;
                     }
                     if (_order[i] == dragged) i++;
@@ -102,7 +101,7 @@ public sealed partial class GalleryApp
             }
             using (ui.Column().Key(2).Gap(10).Width(320).Begin())
             {
-                ui.Text("The list is the drop target. Where the dragged row's middle is in the list, read from Drag.TargetPoint less Drag.Grab, picks the gap. The row and its preview share a Morph key, so it lifts out of the list and settles back in.")
+                ui.Text("The list is the drop target. Drag.Slot says where the row would land, from the rows' own sizes, and DropGap draws the gap there. The row and its Lifted preview share a Morph key, so it lifts out of the list and settles back in.")
                     .Key(1).FontSize(Look.Small).TextColor(t.MutedText).Wrap().LineHeight(1.4f);
                 if (_taskMoved >= 0)
                     ui.Text($"Moved “{TaskNames[_taskMoved]}” to place {Array.IndexOf(_order, _taskMoved) + 1}.").Key(2).FontSize(Look.Small).Wrap();
@@ -116,21 +115,13 @@ public sealed partial class GalleryApp
         int id = _order[at];
         using (ui.Row().Key(100 + id).FillWidth().Height(RowHeight).Padding(10, 0).Gap(10).AlignItems(Align.Center).Radius(10)
             .Fill(_taskMoved == id ? t.Accent.WithAlpha(0.10f) : ColorF.Transparent).Morph(9000 + id)
-            .Draggable(TaskPayload + id).OnKey(_taskKey, new Msg(Act.DdRowKey, at)).Focusable().Cursor(PointerCursor.Grab)
+            .Draggable(TaskPayload + id, DragAxis.Vertical).OnKey(_taskKey, new Msg(Act.DdRowKey, at)).Focusable().Cursor(PointerCursor.Grab)
             .Role(Role.Option).Label(TaskNames[id]).Begin())
         {
             Grip(ui, 1, t.MutedText.WithAlpha(0.7f));
             ui.Text(TaskNames[id]).Key(2).Grow().Ellipsis();
             ui.Text($"{shown + 1}").Key(3).FontSize(Look.Small).TextColor(t.MutedText);
         }
-    }
-
-    // Where the dragged row would land: the slot its middle is over, or where it came from while it's off the list.
-    private int GapSlot(Ui<Msg> ui, int dragged)
-    {
-        if (!ui.IsDragOver(new Msg(Act.DdListDrop))) return Array.IndexOf(_order, dragged);
-        float middle = Drag.TargetPoint.Y - Drag.Grab.Y + RowHeight / 2 - ListPad;
-        return Math.Clamp((int)MathF.Floor(middle / RowHeight), 0, _order.Length - 1);
     }
 
     // Six dots: the grip a row is held by.
@@ -346,8 +337,7 @@ public sealed partial class GalleryApp
             int id = (int)(p - TaskPayload);
             using (ui.DragPreview().Key(900).Begin())
             using (ui.Row().Key(1).Size(drag.SourceSize.X, drag.SourceSize.Y).Padding(10, 0).Gap(10).AlignItems(Align.Center).Radius(10)
-                .Fill(t.RaisedSurface).Border(1, t.Accent.WithAlpha(0.45f)).Scale(1.03f).Morph(9000 + id)
-                .Shadow(0, 14, 30, new ColorF(0, 0, 0, t.IsDark ? 0.5f : 0.16f)).Begin())
+                .Fill(t.RaisedSurface).Lifted().Morph(9000 + id).Begin())
             {
                 Grip(ui, 1, t.Accent);
                 ui.Text(TaskNames[id]).Key(2).Grow().Ellipsis().Bold();
@@ -382,19 +372,15 @@ public sealed partial class GalleryApp
         {
             case Act.DdListDrop when p >= TaskPayload && p < TaskPayload + TaskNames.Length:
             {
-                // The drop lands where the gap was: the same slot Render worked out.
-                int id = (int)(p - TaskPayload);
-                float middle = drag.TargetPoint.Y - drag.Grab.Y + RowHeight / 2 - ListPad;
-                int slot = Math.Clamp((int)MathF.Floor(middle / RowHeight), 0, _order.Length - 1);
-                int from = Array.IndexOf(_order, id);
-                MoveTask(id, slot > from ? slot + 1 : slot);
+                // The drop lands where the gap was.
+                MoveTask((int)(p - TaskPayload), drag.Slot);
                 break;
             }
             case Act.DdRowKey:
             {
                 int at = msg.Id;
                 if (_taskKey.Is(Keys.Up, KeyModifiers.Alt) && at > 0) MoveTask(_order[at], at - 1);
-                else if (_taskKey.Is(Keys.Down, KeyModifiers.Alt) && at < _order.Length - 1) MoveTask(_order[at], at + 2);
+                else if (_taskKey.Is(Keys.Down, KeyModifiers.Alt) && at < _order.Length - 1) MoveTask(_order[at], at + 1);
                 else _taskKey.Handled = false;
                 break;
             }
@@ -486,15 +472,11 @@ public sealed partial class GalleryApp
         _swipeX[i] = direction < 0 ? -460 : 460;
     }
 
-    // Moves a task to before the row at `to` (the row count puts it last).
+    // Moves a task to place `to`.
     private void MoveTask(int id, int to)
     {
-        int from = Array.IndexOf(_order, id);
-        if (from < to) to--;
-        if (from == to) return;
-        if (from < to) Array.Copy(_order, from + 1, _order, from, to - from);
-        else Array.Copy(_order, to, _order, to + 1, from - to);
-        _order[to] = id;
+        if (to < 0) return;
+        Reorder.Move(_order.AsSpan(), Array.IndexOf(_order, id), to);
         _taskMoved = id;
     }
 }

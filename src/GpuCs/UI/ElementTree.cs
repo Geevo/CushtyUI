@@ -165,6 +165,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool Follow;             // a drag preview: at Point, clamped without flipping, never hit
         public bool Draggable;
         public DragAxis DragAxis;
+        public bool DropGap;
         public bool HasInput;           // _inputs[n] holds handlers or screen-reader values
         public long Payload;
         public bool HasDrop;
@@ -645,6 +646,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Draggable = desc.Draggable;
             node.Payload = desc.Payload;
             node.DragAxis = desc.DragAxis;
+            node.DropGap = desc.DropGap;
             node.HasDrop = desc.HasDrop;
             _drops[n] = desc.Drop;
             node.HasResize = desc.HasResize;

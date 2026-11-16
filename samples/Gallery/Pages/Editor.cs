@@ -20,8 +20,6 @@ public sealed partial class GalleryApp
         public string Name;
         public string? Path;
         public string? Shown; // the path as the status bar shows it, with ~ for home
-        public readonly string TabKey;
-        public float TabWidth = 140; // as last laid out, for where a dragged tab lands
         public readonly RichTextState State;
         public int Saved;
         public int CountedAt = -1, Words, Chars;
@@ -29,7 +27,6 @@ public sealed partial class GalleryApp
         public EdDoc(string name, string? path, RichTextState state)
         {
             Key = "ed-doc-" + Id;
-            TabKey = "ed-tab-" + Id;
             Name = name;
             Path = path;
             State = state;
@@ -319,8 +316,7 @@ public sealed partial class GalleryApp
     private void EdMarkCheck(Ui<Msg> ui, int key, RichMark mark, string label, KeyChord chord) =>
         ui.MenuCheck(EdState.MarkState(mark) == RichMarkState.On, new Msg(Act.RichMark, (int)mark), label, chord).Key(key).Disabled(EdCurrent == null);
 
-    private const int EdTabPayload = 100_000, EdTabMorph = 20_000, EdTabGap = 4, EdTabPad = 8;
-    private int _edTabSlot = -1; // where a dragged tab would land, among the others, as last drawn
+    private const int EdTabPayload = 100_000, EdTabMorph = 20_000;
 
     // The open document dragged by its tab, or null.
     private EdDoc? EdDraggedTab()
@@ -338,26 +334,10 @@ public sealed partial class GalleryApp
     {
         EdDoc? dragged = EdDraggedTab();
         var drop = new Msg(Act.EdTabDrop);
-        bool over = dragged != null && ui.IsDragOver(drop);
-        int gap = -1;
-        if (over)
-        {
-            // Where the dragged tab's middle falls among the middles of the others, laid out without it.
-            DragState drag = Drag;
-            float middle = drag.TargetPoint.X - drag.Grab.X + drag.SourceSize.X / 2 - EdTabPad, x = 0;
-            gap = 0;
-            foreach (EdDoc d in _edDocs)
-            {
-                if (d == dragged) continue;
-                if (middle < x + d.TabWidth / 2) break;
-                x += d.TabWidth + EdTabGap;
-                gap++;
-            }
-        }
-        else if (dragged != null) gap = _edDocs.IndexOf(dragged); // off the strip: the gap waits where it came from
-        _edTabSlot = over ? gap : -1;
+        // The gap: where the tab would land, read by gpu-cs from the tabs' own widths.
+        int gap = dragged == null ? -1 : ui.DropSlot(drop, _edDocs.IndexOf(dragged));
 
-        using (ui.Row().Key(2).FillWidth().Padding(new Edges(EdTabPad, 2, 8, 6)).Gap(EdTabGap).AlignItems(Align.Center)
+        using (ui.Row().Key(2).FillWidth().Padding(new Edges(8, 2, 8, 6)).Gap(4).AlignItems(Align.Center)
             .OnDrop(drop).Animate(t.Spring).Role(Role.TabList).Label("Documents").Begin())
         {
             int shown = 0;
@@ -365,7 +345,7 @@ public sealed partial class GalleryApp
             {
                 if (shown == gap && dragged != null)
                 {
-                    ui.Box().Key(-2).Size(Drag.SourceSize.X, 32).Radius(8).Fill(t.Accent.WithAlpha(t.IsDark ? 0.10f : 0.07f)).Role(Role.Decoration);
+                    ui.DropGap().Key(-2);
                     gap = -1;
                 }
                 if (i == _edDocs.Count) break;
@@ -373,13 +353,11 @@ public sealed partial class GalleryApp
                 if (d == dragged) continue;
                 shown++;
                 bool on = i == _edAt;
-                using (ui.Row().Key(d.TabKey).Height(32).MaxWidth(220).Padding(new Edges(12, 0, 6, 0)).Gap(6).AlignItems(Align.Center)
+                using (ui.Row().Key(10 + d.Id).Height(32).MaxWidth(220).Padding(new Edges(12, 0, 6, 0)).Gap(6).AlignItems(Align.Center)
                     .Radius(8).Fill(on ? t.Background : ColorF.Transparent).HoverFill(on ? t.Background : t.Hover)
                     .Border(on ? 1 : 0, on ? t.Border : ColorF.Transparent).Morph(EdTabMorph + d.Id).Draggable(EdTabPayload + d.Id, DragAxis.Horizontal)
                     .OnClick(new Msg(Act.EdTab, i)).Role(Role.Tab, on).Label(d.Name).Begin())
                     EdTabFace(ui, t, d, i, on);
-                RectF r = BoundsOf(d.TabKey);
-                if (r.Width > 0) d.TabWidth = r.Width;
             }
             using (ui.Box().Key(-1).Size(30, 30).Radius(8).Center().HoverFill(t.Hover).PressedFill(t.Pressed).OnClick(new Msg(Act.EdNew))
                 .Role(Role.Button).Label("New document").Tooltip("New document (Ctrl+N)").Begin())
@@ -408,8 +386,7 @@ public sealed partial class GalleryApp
         DragState drag = Drag;
         using (ui.DragPreview().Key(907).Begin())
         using (ui.Row().Key(1).Size(drag.SourceSize.X, drag.SourceSize.Y).Padding(new Edges(12, 0, 6, 0)).Gap(6).AlignItems(Align.Center)
-            .Radius(8).Fill(t.Background).Border(1, t.Accent.WithAlpha(0.6f)).Scale(1.03f).Morph(EdTabMorph + d.Id)
-            .Shadow(0, 8, 22, new ColorF(0, 0, 0, t.IsDark ? 0.6f : 0.18f)).Begin())
+            .Radius(8).Fill(t.Background).Lifted().Morph(EdTabMorph + d.Id).Begin())
             EdTabFace(ui, t, d, i, i == _edAt);
     }
 
@@ -672,8 +649,7 @@ public sealed partial class GalleryApp
     private void EdMoveTab(EdDoc d, int to)
     {
         EdDoc? current = EdCurrent;
-        _edDocs.Remove(d);
-        _edDocs.Insert(Math.Clamp(to, 0, _edDocs.Count), d);
+        Reorder.Move(_edDocs, _edDocs.IndexOf(d), to);
         _edAt = current == null ? -1 : _edDocs.IndexOf(current);
         EdSwitch(_edDocs.IndexOf(d));
     }
@@ -882,8 +858,8 @@ public sealed partial class GalleryApp
             case Act.EdCloseDiscard: EdCloseNow(_edClosing); _edClosing = -1; break;
             case Act.EdCloseCancel: _edClosing = -1; break;
             case Act.EdTab: EdSwitch(msg.Id); break;
-            case Act.EdTabDrop when EdDraggedTab() is { } d && _edTabSlot >= 0:
-                EdMoveTab(d, _edTabSlot);
+            case Act.EdTabDrop when EdDraggedTab() is { } d && Drag.Slot >= 0:
+                EdMoveTab(d, Drag.Slot);
                 break;
             case Act.EdTabMove when EdCurrent is { } d:
                 EdMoveTab(d, Math.Clamp(_edAt + msg.Id, 0, _edDocs.Count - 1));

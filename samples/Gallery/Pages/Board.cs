@@ -180,13 +180,6 @@ public sealed partial class GalleryApp
         return -1;
     }
 
-    // Where in column c the dragged card would land, among the n cards it shows.
-    private static int Slot(DragState drag, int n)
-    {
-        float middle = drag.TargetPoint.Y - drag.Grab.Y + BoardCardHeight / 2 - BoardPad;
-        return Math.Clamp((int)MathF.Floor(middle / (BoardCardHeight + BoardCardGap)), 0, n);
-    }
-
     private void BoardColumn(Ui<Msg> ui, int c, int dragged, Theme t)
     {
         bool refuses = dragged >= 0 && Refuses(c, dragged, _columnCount, _column);
@@ -195,7 +188,7 @@ public sealed partial class GalleryApp
         int n = ShownIn(c, dragged);
         // The gap: where the card would land while it's over this column, or where it came from while it's over none.
         int gap = -1;
-        if (over) gap = Slot(Drag, n);
+        if (over) gap = Math.Clamp(Drag.Slot, 0, n);
         else if (dragged >= 0 && ColumnOf(dragged) == c && !AnyColumnOver(ui, dragged))
         {
             gap = 0;
@@ -231,8 +224,7 @@ public sealed partial class GalleryApp
                 for (int v = 0, i = 0; v <= n; v++)
                 {
                     if (v == gap)
-                        ui.Box().Key(99).FillWidth().Height(BoardCardHeight).Radius(12).Fill(t.Accent.WithAlpha(0.07f))
-                            .Border(1.5f, t.Accent.WithAlpha(0.35f)).Role(Role.Decoration);
+                        ui.DropGap().Key(99).Radius(12);
                     if (i < n) BoardCard(ui, _shown[i++], c, t);
                 }
                 if (n == 0 && gap < 0)
@@ -308,8 +300,7 @@ public sealed partial class GalleryApp
         int steps = _cardSteps[card].Length, done = System.Numerics.BitOperations.PopCount((uint)_cardDone[card]);
         using (ui.DragPreview().Key(903).Begin())
         using (ui.Column().Key(1).Size(drag.SourceSize.X, drag.SourceSize.Y).Padding(12).Gap(8).Radius(12)
-            .Fill(t.RaisedSurface).Border(1, t.Accent.WithAlpha(0.45f)).Scale(1.03f).Morph(9500 + card)
-            .Shadow(0, 14, 30, new ColorF(0, 0, 0, t.IsDark ? 0.5f : 0.16f)).Begin())
+            .Fill(t.RaisedSurface).Lifted().Morph(9500 + card).Begin())
             CardFace(ui, card, t, steps, done);
     }
 
@@ -371,7 +362,7 @@ public sealed partial class GalleryApp
                 int card = (int)(drag.Payload - BoardPayload), to = msg.Id;
                 if (Refuses(to, card, _columnCount, _column)) break;
                 int n = ShownIn(to, card);
-                int slot = Slot(drag, n);
+                int slot = Math.Clamp(drag.Slot, 0, n);
                 // Before the card shown at the slot, or after the last one shown.
                 int before = slot < n ? _shown[slot] : -1;
                 Take(card);

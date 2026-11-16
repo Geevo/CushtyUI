@@ -56,6 +56,15 @@ public sealed class DragState
     /// <summary>The target's presented size.</summary>
     public Vector2 TargetSize { get; internal set; }
 
+    /// <summary>
+    /// Where the dragged item would land among the target's <c>Draggable</c> children, for reordering: 0 before
+    /// the first, their count after the last. The slot whose place is nearest the dragged item's leading edge,
+    /// along the target's direction, with the children laid out as if the <c>DropGap</c> weren't there, so the
+    /// gap moving doesn't move the slot. The dragged item itself is best left out of the target while it is
+    /// dragged. -1 when not over a target. A target that wraps is read as one line.
+    /// </summary>
+    public int Slot { get; internal set; } = -1;
+
     /// <summary>True while <c>Update</c> handles the drop message; the other properties describe the drop.</summary>
     public bool Dropped { get; internal set; }
 
@@ -76,6 +85,7 @@ public sealed class DragState
         Payload = 0;
         Axis = DragAxis.Both;
         Point = Grab = SourceSize = TargetPoint = TargetSize = default;
+        Slot = -1;
         Text = null;
         if (_files.Count > 0) _files.Clear();
     }

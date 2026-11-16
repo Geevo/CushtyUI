@@ -89,6 +89,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Follow;             // a DragPreview: at Point, kept in the window without flipping, never hit
     public bool Draggable;          // Draggable(): a drag source carrying Payload
     public DragAxis DragAxis;       // Draggable(payload, axis): the drag moves only along this axis
+    public bool DropGap;            // DropGap(): the place a dragged item would land, left out of Drag.Slot
     public long Payload;
     public bool HasDrop;
     public TMsg Drop;
@@ -208,6 +209,29 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// </summary>
     public bool IsDragOver(TMsg dropMessage) =>
         Drag.Active && HasDragTarget && EqualityComparer<TMsg>.Default.Equals(DragTarget, dropMessage);
+
+    /// <summary>
+    /// Where a list reordered by drag shows its gap: <see cref="DragState.Slot"/> while the drag is over the
+    /// target whose drop message is <paramref name="dropMessage"/>, else <paramref name="home"/> (where the dragged
+    /// item came from, or -1 for no gap).
+    /// </summary>
+    public int DropSlot(TMsg dropMessage, int home) => IsDragOver(dropMessage) ? Drag.Slot : home;
+
+    /// <summary>
+    /// The gap in a list where a dragged item would land: the dragged item's size, tinted in the accent with a
+    /// soft accent edge. Put it among the target's children at <see cref="DropSlot"/>, with the dragged item left
+    /// out, and give the target <c>Animate</c> so the others slide aside. Restyle it as any element.
+    /// </summary>
+    public Element<TMsg> DropGap()
+    {
+        Element<TMsg> e = Box();
+        ref ElementDesc<TMsg> d = ref Items[e.Index];
+        d.DropGap = true;
+        d.Role = UI.Role.Decoration;
+        Theme t = Theme;
+        return e.Size(Drag.SourceSize.X, Drag.SourceSize.Y).Radius(8).Fill(t.Accent.WithAlpha(t.IsDark ? 0.09f : 0.07f))
+            .Border(1.5f, t.Accent.WithAlpha(0.35f));
+    }
 
     /// <summary>
     /// An overlay that follows the pointer during a drag, at <c>Drag.Point - Drag.Grab</c>, kept inside the window.
@@ -1541,6 +1565,16 @@ public readonly struct Element<TMsg> where TMsg : struct
     }
 
     public Element<TMsg> Shadow(in BoxShadow shadow) { D.Paint.Shadow = shadow; return this; }
+
+    /// <summary>
+    /// The look of something picked up, for what a <c>DragPreview</c> holds: a little larger, edged in the accent,
+    /// on a soft shadow. Flat: tilting makes edges and text jagged.
+    /// </summary>
+    public Element<TMsg> Lifted()
+    {
+        Theme t = _ui.Theme;
+        return Scale(1.03f).Border(1, t.Accent.WithAlpha(0.45f)).Shadow(0, 14, 30, new ColorF(0, 0, 0, t.IsDark ? 0.5f : 0.16f));
+    }
 
     /// <summary>
     /// Makes the element a liquid group: its children's boxes (the first <see cref="Compositing.Compositor.MaxLiquidShapes"/>)
