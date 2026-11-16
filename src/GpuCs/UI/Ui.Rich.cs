@@ -45,8 +45,6 @@ public sealed partial class Ui<TMsg>
     /// <summary>How far each list level is indented (logical px).</summary>
     public const float RichIndent = 24;
 
-    private static readonly string[] s_bullets = ["•", "◦", "▪"];
-
     /// <summary>
     /// A rich-text editor for <paramref name="state"/> (app state: the same instance every render). It takes typing,
     /// IME composition, caret and selection keys, undo, rich copy and paste, Ctrl+B, I and U, Enter (a new block;

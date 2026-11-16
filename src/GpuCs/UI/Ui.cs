@@ -453,15 +453,15 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             .HoverFill(Theme.Hover).OnClick(toggle).Role(UI.Role.Checkbox, isChecked);
         using (row.Begin())
         {
-            // Checked: an accent square with a heavy check mark (U+2714, drawn from a fallback font when the
-            // UI font lacks it); unchecked: an empty field-coloured box.
+            // Checked: an accent square with a drawn check mark (a path, not a glyph, so it looks the same whatever
+            // fonts the system has); unchecked: an empty field-coloured box.
             using (Box().Size(18, 18).Radius(5).Animate(Theme.Spring)
                 .Fill(isChecked ? Theme.Accent : Theme.Field)
                 .Border(isChecked ? 0 : 1.5f, isChecked ? Theme.Accent : Theme.FieldBorder)
                 .Justify(Justify.Center).AlignItems(Align.Center).Begin())
             {
                 // Always present (clear when unchecked), so toggling only animates and creates no visuals.
-                Text("\u2714").FontSize(14).TextColor(isChecked ? Theme.OnAccent : ColorF.Transparent).Role(UI.Role.Decoration);
+                Icon(s_checkBoxTick).Size(14, 14).TextColor(isChecked ? Theme.OnAccent : ColorF.Transparent).Role(UI.Role.Decoration);
             }
             if (!label.IsEmpty) Text(label);
         }
@@ -676,10 +676,16 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             MenuLabel(item.Index, label, icon);
             MenuChord(shortcut);
             // Always present (clear when unchecked), so checking only fades it in.
-            Text("✔").Width(MenuCheckWidth).TextColor(isChecked ? Theme.Accent : ColorF.Transparent).Animate(Theme.Spring).Role(UI.Role.Decoration);
+            Icon(s_menuTick).Size(MenuCheckWidth, MenuCheckWidth).TextColor(isChecked ? Theme.Accent : ColorF.Transparent).Animate(Theme.Spring).Role(UI.Role.Decoration);
         }
         return item;
     }
+
+    // Check marks are drawn, not glyphs: the bundled fonts lack U+2714, and a system font's differs by system.
+    private static readonly GpuCs.Imaging.VectorPath s_checkBoxTick =
+        GpuCs.Imaging.VectorPath.Parse("M1.6 6.7l3.2 3.2 5.8-7.6", 12).WithStroke(2.3f, GpuCs.Imaging.LineCap.Round, GpuCs.Imaging.LineJoin.Round);
+    private static readonly GpuCs.Imaging.VectorPath s_menuTick =
+        GpuCs.Imaging.VectorPath.Parse("M1.6 7.4l3.8 3.8 7.2-9.2", 14).WithStroke(2.7f, GpuCs.Imaging.LineCap.Round, GpuCs.Imaging.LineJoin.Round);
 
     // Menu icons are this size, this far from their label; a check mark is this wide, this far from the shortcut.
     private const float MenuIconSize = 16, MenuIconGap = 10, MenuCheckWidth = 14, MenuRowGap = 24;
