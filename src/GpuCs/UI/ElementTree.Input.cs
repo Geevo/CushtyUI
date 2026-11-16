@@ -253,9 +253,14 @@ public sealed partial class ElementTree<TMsg>
 
     /// <summary>Focuses the first element with this key, as a click or Tab would (scrolling it into view). False
     /// when there is none, or it doesn't take the focus.</summary>
-    public bool FocusKeyed(string key, double now)
+    public bool FocusKeyed(string key, double now) => FocusNodeOfKey(ElementKeys.Of(key), now);
+
+    /// <summary>Focuses the first element with this int key, as <see cref="FocusKeyed(string, double)"/> does.</summary>
+    public bool FocusKeyed(int key, double now) => FocusNodeOfKey(ElementKeys.Of(key), now);
+
+    private bool FocusNodeOfKey(long elementKey, double now)
     {
-        int n = NodeOfKey(ElementKeys.Of(key));
+        int n = NodeOfKey(elementKey);
         if (n < 0 || !IsFocusable(n)) return false;
         _now = now;
         SetFocus(n);

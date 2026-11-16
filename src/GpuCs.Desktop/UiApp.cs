@@ -926,6 +926,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
     /// out, so it can be an element the render adds: "/" focusing the search box, a dialog's first field.</summary>
     protected void Focus(string key) { _requests.Add((0, key, 0)); Invalidate(); }
 
+    /// <summary>Focuses the element with this int key (the first one) once this update's render is laid out: a card
+    /// a key just moved to another column, which makes it a new element there.</summary>
+    protected void Focus(int key) { _requests.Add((4, "", key)); Invalidate(); }
+
     /// <summary>Selects all the text in the <c>Selectable()</c> element keyed <paramref name="key"/>, after this
     /// update's render: a context menu's Select all.</summary>
     protected void SelectAllText(string key) { _requests.Add((3, key, 0)); Invalidate(); }
@@ -947,6 +951,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
                 0 => Tree.FocusKeyed(key, ui.Now),
                 1 => Tree.RevealKeyed(key, ui.Now),
                 3 => Tree.SelectAllKeyed(key),
+                4 => Tree.FocusKeyed(row, ui.Now),
                 _ => Tree.RevealRow(key, row, ui.Now),
             };
         }
