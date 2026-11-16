@@ -171,5 +171,7 @@ public static class Look
     public static readonly VectorPath Outdent = Stroke("M4 5h16M11 10h9M11 14h9M4 19h16M7 9l-3 3 3 3");
     public static readonly VectorPath Link = Stroke("M10 14a4 4 0 0 0 5.7 0l3.2-3.2a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3.2 3.2a4 4 0 0 0 5.7 5.7l1-1");
     public static readonly VectorPath Redo = Stroke("M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3");
+    public static readonly VectorPath StarFill = VectorPath.Parse("M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.5l-5.87 3.08 1.12-6.54L2.5 9.41l6.56-.95z");
+    public static readonly VectorPath Bell = Stroke("M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0");
     public static readonly VectorPath Eraser = Stroke("M4 7V5h12v2M10 5L7.5 19M14 14l6 6M20 14l-6 6");
 }
