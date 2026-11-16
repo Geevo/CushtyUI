@@ -386,6 +386,7 @@ public sealed partial class ElementTree<TMsg>
                 break;
             case Keys.PageUp:
             case Keys.PageDown:
+                if (ctrl) return EditResult.None; // Ctrl+PageUp and PageDown are the app's (tabs)
                 RichPage(root, s, ev.Key == Keys.PageUp, shift);
                 vertical = true;
                 break;

@@ -20,6 +20,8 @@ public sealed partial class GalleryApp
         public string Name;
         public string? Path;
         public string? Shown; // the path as the status bar shows it, with ~ for home
+        public readonly string TabKey;
+        public float TabWidth = 140; // as last laid out, for where a dragged tab lands
         public readonly RichTextState State;
         public int Saved;
         public int CountedAt = -1, Words, Chars;
@@ -27,6 +29,7 @@ public sealed partial class GalleryApp
         public EdDoc(string name, string? path, RichTextState state)
         {
             Key = "ed-doc-" + Id;
+            TabKey = "ed-tab-" + Id;
             Name = name;
             Path = path;
             State = state;
@@ -99,7 +102,7 @@ public sealed partial class GalleryApp
     private static readonly (string Keys, string Does)[] EdKeys =
     [
         ("Ctrl+N", "New document"), ("Ctrl+O", "Open"), ("Ctrl+S", "Save"), ("Ctrl+Shift+S", "Save as"),
-        ("Ctrl+W", "Close the tab"), ("Ctrl+Tab", "Next tab"), ("Ctrl+F", "Find"), ("F3, Shift+F3", "Next, previous match"),
+        ("Ctrl+W", "Close the tab"), ("Ctrl+Tab, Ctrl+PgDn", "Next tab"), ("Ctrl+Shift+PgUp, PgDn", "Move the tab"), ("Ctrl+F", "Find"), ("F3, Shift+F3", "Next, previous match"),
         ("Ctrl+B, I, U", "Bold, italic, underline"), ("Ctrl+K", "Link"), ("Ctrl+= , Ctrl+-", "Zoom in, out"), ("Ctrl+0", "Actual size"),
         ("# , ## , ###", "Headings as you type"), ("- , 1. , >", "Lists and quotes"), ("Tab, Shift+Tab", "Nest a list item"), ("Ctrl+Z, Ctrl+Y", "Undo, redo"),
     ];
@@ -191,6 +194,7 @@ public sealed partial class GalleryApp
                 }
         }
 
+        EdTabPreview(ui, t);
         if (_edContext && EdCurrent != null) EdContextMenu(ui);
         if (_richLinkOpen) RichLinkDialog(ui);
         if ((uint)_edClosing < (uint)_edDocs.Count) EdCloseDialog(ui, t);
@@ -216,6 +220,10 @@ public sealed partial class GalleryApp
         ui.Shortcut(Keys.D0, KeyModifiers.Ctrl, new Msg(Act.EdZoom, 0));
         ui.Shortcut(Keys.Tab, KeyModifiers.Ctrl, new Msg(Act.EdTabStep, 1));
         ui.Shortcut(Keys.Tab, KeyModifiers.Ctrl | KeyModifiers.Shift, new Msg(Act.EdTabStep, -1));
+        ui.Shortcut(Keys.PageUp, KeyModifiers.Ctrl, new Msg(Act.EdTabStep, -1));
+        ui.Shortcut(Keys.PageDown, KeyModifiers.Ctrl, new Msg(Act.EdTabStep, 1));
+        ui.Shortcut(Keys.PageUp, KeyModifiers.Ctrl | KeyModifiers.Shift, new Msg(Act.EdTabMove, -1));
+        ui.Shortcut(Keys.PageDown, KeyModifiers.Ctrl | KeyModifiers.Shift, new Msg(Act.EdTabMove, 1));
     }
 
     private void EdMenuBar(Ui<Msg> ui)
@@ -311,34 +319,98 @@ public sealed partial class GalleryApp
     private void EdMarkCheck(Ui<Msg> ui, int key, RichMark mark, string label, KeyChord chord) =>
         ui.MenuCheck(EdState.MarkState(mark) == RichMarkState.On, new Msg(Act.RichMark, (int)mark), label, chord).Key(key).Disabled(EdCurrent == null);
 
-    // The tabs: one per document, a dot while it has unsaved changes, a close button, and + for a new one.
+    private const int EdTabPayload = 100_000, EdTabMorph = 20_000, EdTabGap = 4, EdTabPad = 8;
+    private int _edTabSlot = -1; // where a dragged tab would land, among the others, as last drawn
+
+    // The open document dragged by its tab, or null.
+    private EdDoc? EdDraggedTab()
+    {
+        DragState drag = Drag;
+        if (!drag.Active || drag.External || drag.Payload < EdTabPayload) return null;
+        foreach (EdDoc d in _edDocs)
+            if (d.Id == drag.Payload - EdTabPayload) return d;
+        return null;
+    }
+
+    // The tabs: one per document, a dot while it has unsaved changes, a close button, and + for a new one. Drag a
+    // tab along the strip and the others part to make room, as cards do on the board; it lands where the gap is.
     private void EdTabs(Ui<Msg> ui, Theme t)
     {
-        using (ui.Row().Key(2).FillWidth().Padding(new Edges(8, 2, 8, 6)).Gap(4).AlignItems(Align.Center).Role(Role.TabList).Label("Documents").Begin())
+        EdDoc? dragged = EdDraggedTab();
+        var drop = new Msg(Act.EdTabDrop);
+        bool over = dragged != null && ui.IsDragOver(drop);
+        int gap = -1;
+        if (over)
         {
-            for (int i = 0; i < _edDocs.Count; i++)
+            // Where the dragged tab's middle falls among the middles of the others, laid out without it.
+            DragState drag = Drag;
+            float middle = drag.TargetPoint.X - drag.Grab.X + drag.SourceSize.X / 2 - EdTabPad, x = 0;
+            gap = 0;
+            foreach (EdDoc d in _edDocs)
             {
-                EdDoc d = _edDocs[i];
-                bool on = i == _edAt;
-                using (ui.Row().Key(d.Id).Height(32).MaxWidth(220).Padding(new Edges(12, 0, 6, 0)).Gap(6).AlignItems(Align.Center)
-                    .Radius(8).Fill(on ? t.Background : ColorF.Transparent).HoverFill(on ? t.Background : t.Hover)
-                    .Border(on ? 1 : 0, on ? t.Border : ColorF.Transparent).OnClick(new Msg(Act.EdTab, i)).Role(Role.Tab, on).Label(d.Name).Begin())
+                if (d == dragged) continue;
+                if (middle < x + d.TabWidth / 2) break;
+                x += d.TabWidth + EdTabGap;
+                gap++;
+            }
+        }
+        else if (dragged != null) gap = _edDocs.IndexOf(dragged); // off the strip: the gap waits where it came from
+        _edTabSlot = over ? gap : -1;
+
+        using (ui.Row().Key(2).FillWidth().Padding(new Edges(EdTabPad, 2, 8, 6)).Gap(EdTabGap).AlignItems(Align.Center)
+            .OnDrop(drop).Animate(t.Spring).Role(Role.TabList).Label("Documents").Begin())
+        {
+            int shown = 0;
+            for (int i = 0; i <= _edDocs.Count; i++)
+            {
+                if (shown == gap && dragged != null)
                 {
-                    ui.Icon(Look.Doc).Key(1).Size(14, 14).TextColor(on ? t.Accent : t.MutedText).Role(Role.Decoration);
-                    ui.Text(d.Name).Key(2).FontSize(Look.Small).Bold(on).TextColor(on ? t.Text : t.MutedText).Ellipsis();
-                    bool dirty = d.Dirty;
-                    using (ui.Box().Key(3).Size(22, 22).Radius(6).Center().HoverFill(t.Hover).PressedFill(t.Pressed)
-                        .OnClick(new Msg(Act.EdClose, i)).Role(Role.Button).Label(dirty ? "Close (not saved)" : "Close").Tooltip(dirty ? "Not saved. Close" : "Close").Begin())
-                    {
-                        if (dirty) ui.Box().Key(1).Size(8, 8).Radius(4).Fill(t.Accent).Role(Role.Decoration);
-                        else ui.Icon(Look.Plus).Key(2).Size(14, 14).Rotate(45).TextColor(t.MutedText).Role(Role.Decoration);
-                    }
+                    ui.Box().Key(-2).Size(Drag.SourceSize.X, 32).Radius(8).Fill(t.Accent.WithAlpha(t.IsDark ? 0.10f : 0.07f)).Role(Role.Decoration);
+                    gap = -1;
                 }
+                if (i == _edDocs.Count) break;
+                EdDoc d = _edDocs[i];
+                if (d == dragged) continue;
+                shown++;
+                bool on = i == _edAt;
+                using (ui.Row().Key(d.TabKey).Height(32).MaxWidth(220).Padding(new Edges(12, 0, 6, 0)).Gap(6).AlignItems(Align.Center)
+                    .Radius(8).Fill(on ? t.Background : ColorF.Transparent).HoverFill(on ? t.Background : t.Hover)
+                    .Border(on ? 1 : 0, on ? t.Border : ColorF.Transparent).Morph(EdTabMorph + d.Id).Draggable(EdTabPayload + d.Id)
+                    .OnClick(new Msg(Act.EdTab, i)).Role(Role.Tab, on).Label(d.Name).Begin())
+                    EdTabFace(ui, t, d, i, on);
+                RectF r = BoundsOf(d.TabKey);
+                if (r.Width > 0) d.TabWidth = r.Width;
             }
             using (ui.Box().Key(-1).Size(30, 30).Radius(8).Center().HoverFill(t.Hover).PressedFill(t.Pressed).OnClick(new Msg(Act.EdNew))
                 .Role(Role.Button).Label("New document").Tooltip("New document (Ctrl+N)").Begin())
                 ui.Icon(Look.Plus).Key(1).Size(16, 16).TextColor(t.MutedText).Role(Role.Decoration);
         }
+    }
+
+    private void EdTabFace(Ui<Msg> ui, Theme t, EdDoc d, int i, bool on)
+    {
+        ui.Icon(Look.Doc).Key(1).Size(14, 14).TextColor(on ? t.Accent : t.MutedText).Role(Role.Decoration);
+        ui.Text(d.Name).Key(2).FontSize(Look.Small).Bold(on).TextColor(on ? t.Text : t.MutedText).Ellipsis();
+        bool dirty = d.Dirty;
+        using (ui.Box().Key(3).Size(22, 22).Radius(6).Center().HoverFill(t.Hover).PressedFill(t.Pressed)
+            .OnClick(new Msg(Act.EdClose, i)).Role(Role.Button).Label(dirty ? "Close (not saved)" : "Close").Tooltip(dirty ? "Not saved. Close" : "Close").Begin())
+        {
+            if (dirty) ui.Box().Key(1).Size(8, 8).Radius(4).Fill(t.Accent).Role(Role.Decoration);
+            else ui.Icon(Look.Plus).Key(2).Size(14, 14).Rotate(45).TextColor(t.MutedText).Role(Role.Decoration);
+        }
+    }
+
+    // The tab under the pointer: lifted, a little larger, on a soft shadow, flat. On a drop it settles into its place.
+    private void EdTabPreview(Ui<Msg> ui, Theme t)
+    {
+        if (EdDraggedTab() is not { } d) return;
+        int i = _edDocs.IndexOf(d);
+        DragState drag = Drag;
+        using (ui.DragPreview().Key(907).Begin())
+        using (ui.Row().Key(1).Size(drag.SourceSize.X, drag.SourceSize.Y).Padding(new Edges(12, 0, 6, 0)).Gap(6).AlignItems(Align.Center)
+            .Radius(8).Fill(t.Background).Border(1, t.Accent.WithAlpha(0.6f)).Scale(1.03f).Morph(EdTabMorph + d.Id)
+            .Shadow(0, 8, 22, new ColorF(0, 0, 0, t.IsDark ? 0.6f : 0.18f)).Begin())
+            EdTabFace(ui, t, d, i, i == _edAt);
     }
 
     private void EdToolbar(Ui<Msg> ui, Theme t)
@@ -596,6 +668,16 @@ public sealed partial class GalleryApp
         EdFocusPaper();
     }
 
+    // Moves a tab to index to among the others, and opens it there.
+    private void EdMoveTab(EdDoc d, int to)
+    {
+        EdDoc? current = EdCurrent;
+        _edDocs.Remove(d);
+        _edDocs.Insert(Math.Clamp(to, 0, _edDocs.Count), d);
+        _edAt = current == null ? -1 : _edDocs.IndexOf(current);
+        EdSwitch(_edDocs.IndexOf(d));
+    }
+
     // A new tab after the open one, opened.
     private void EdAdd(EdDoc doc)
     {
@@ -800,6 +882,12 @@ public sealed partial class GalleryApp
             case Act.EdCloseDiscard: EdCloseNow(_edClosing); _edClosing = -1; break;
             case Act.EdCloseCancel: _edClosing = -1; break;
             case Act.EdTab: EdSwitch(msg.Id); break;
+            case Act.EdTabDrop when EdDraggedTab() is { } d && _edTabSlot >= 0:
+                EdMoveTab(d, _edTabSlot);
+                break;
+            case Act.EdTabMove when EdCurrent is { } d:
+                EdMoveTab(d, Math.Clamp(_edAt + msg.Id, 0, _edDocs.Count - 1));
+                break;
             case Act.EdTabStep when _edDocs.Count > 1: EdSwitch((_edAt + msg.Id + _edDocs.Count) % _edDocs.Count); break;
             case Act.EdStyle when EdCurrent != null:
             {

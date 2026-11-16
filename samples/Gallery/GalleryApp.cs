@@ -50,7 +50,7 @@ public enum Act : ushort
     FbTree, FbTable, FbSplit, FbBack, FbForward, FbUp, FbCrumb, FbFilter, FbNewFolder, FbDelete, FbDeleteYes, FbDeleteNo,
     FbMenu, FbMenuClose, FbOpen, FbSelectAll, FbKey,
     EdMenu, EdMenuClose, EdSub, EdSubClose, EdChanged, EdSplit, EdNew, EdOpen, EdOpened, EdDrop, EdSave, EdSaveAs, EdExport, EdSaved,
-    EdClose, EdCloseSave, EdCloseDiscard, EdCloseCancel, EdTab, EdTabStep, EdStyle, EdSelectAll, EdCut, EdCopy, EdPaste,
+    EdClose, EdCloseSave, EdCloseDiscard, EdCloseCancel, EdTab, EdTabStep, EdTabDrop, EdTabMove, EdStyle, EdSelectAll, EdCut, EdCopy, EdPaste,
     EdFind, EdFindText, EdFindCase, EdFindNext, EdFindPrev, EdFindKey, EdFindClose, EdOutlineGo, EdOutlineToggle, EdStatusToggle,
     EdZoom, EdZoomTo, EdContext, EdContextClose, EdSuggest, EdLearn, EdIgnore, EdKeys, EdAbout, EdDialogClose,
 }
