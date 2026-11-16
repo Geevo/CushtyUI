@@ -559,6 +559,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
                 ev.Kind = PlatformEventKind.PointerMove;
                 ev.X = e.Motion.X * toLogical;
                 ev.Y = e.Motion.Y * toLogical;
+                ev.Modifiers = TranslateMods(Sdl.SDL_GetModState());
                 break;
             case SdlEventType.MouseButtonDown:
             case SdlEventType.MouseButtonUp:
@@ -567,6 +568,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
                 ev.X = e.Button.X * toLogical;
                 ev.Y = e.Button.Y * toLogical;
                 ev.Clicks = e.Button.Clicks;
+                ev.Modifiers = TranslateMods(Sdl.SDL_GetModState()); // Ctrl+click picks a row, Shift+click a range
                 break;
             case SdlEventType.TextInput:
             {

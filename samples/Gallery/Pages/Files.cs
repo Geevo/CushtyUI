@@ -24,6 +24,8 @@ public sealed partial class GalleryApp
         public DiskFolder? Parent = parent;
         public readonly List<DiskFolder> Children = [];
         public readonly int FileCount = files, Seed = seed;
+        private static int s_ids;
+        public readonly int Id = s_ids++;   // the tree's row id, so rows slide and chevrons turn as folders open
         public bool[]? Deleted;   // made on the first delete in this folder
         public int DeletedCount;
         public bool Open;
@@ -123,7 +125,7 @@ public sealed partial class GalleryApp
                 Array.Resize(ref _fbTreeRows, _fbTreeRows.Length * 2);
                 Array.Resize(ref _fbTreeFolders, _fbTreeFolders.Length * 2);
             }
-            _fbTreeRows[_fbTreeCount] = new TreeRow(f.Name, f.Depth, f.Children.Count > 0, f.Open, Look.Folder);
+            _fbTreeRows[_fbTreeCount] = new TreeRow(f.Name, f.Depth, f.Children.Count > 0, f.Open, Look.Folder, f.Id);
             _fbTreeFolders[_fbTreeCount++] = f;
             if (f.Open)
                 foreach (DiskFolder c in f.Children) Add(c);
