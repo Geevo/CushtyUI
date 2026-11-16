@@ -80,6 +80,13 @@ public struct QuadPrimitive
     /// drawn as glass when <see cref="Glass"/> is 0 or more. <see cref="Bounds"/> covers them all.
     /// </summary>
     public const float KindLiquid = 7;
+    /// <summary>
+    /// One segment of a plotted line, with the area under it: <see cref="CornerRadii"/> = its ends (ax, ay, bx, by;
+    /// logical px, ax &lt;= bx), <see cref="BorderWidth"/> the line's width and <see cref="Background"/> its colour, drawn
+    /// with round ends. Under it, from ax up to bx, <see cref="BorderColor"/> fills down to the baseline y in
+    /// <see cref="Glass"/>, fading to nothing there from its full alpha at the y in <see cref="GlyphScale"/> (the plot's top).
+    /// </summary>
+    public const float KindPlot = 8;
 
     /// <summary>Drawn as glass: a glass quad, or a liquid group of glass.</summary>
     public readonly bool IsGlass => Kind == KindGlass || (Kind == KindLiquid && Glass >= 0);

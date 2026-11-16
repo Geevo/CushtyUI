@@ -118,7 +118,7 @@ public sealed partial class ElementTree<TMsg>
         if (node.Virtual) return Role.List;
         if (node.Layout.Scroll != ScrollMode.None) return Role.ScrollView;
         if (node.HasClick) return inMenu ? Role.MenuItem : Role.Button;
-        if (_images[n] != null || node.SentPathId != 0) return Role.Image;
+        if (_images[n] != null || node.SentPathId != 0 || node.SentPlotId != 0) return Role.Image;
         if (node.HasText) return Role.Text;
         return Role.Group;
     }

@@ -123,6 +123,10 @@ public static class Look
     public static readonly VectorPath TextIcon = Stroke("M5 7V5h14v2M12 5v14M9 19h6");
     public static readonly VectorPath Toggle = Stroke("M8 6h8a6 6 0 0 1 0 12H8A6 6 0 0 1 8 6zM16 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z");
     public static readonly VectorPath Field = Stroke("M4 7h16a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM7 10v4");
+    public static readonly VectorPath Server = Stroke("M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01M12 7h4M12 17h4");
+    public static readonly VectorPath Monitor = Stroke("M3 4h18v12H3zM8 20h8M12 16v4");
+    public static readonly VectorPath Laptop = Stroke("M5 5h14v10H5zM2 19h20");
+    public static readonly VectorPath Chart = Stroke("M3 17l6-6 4 4 8-8M15 7h6v6");
     public static readonly VectorPath Pen = Stroke("M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4");
     public static readonly VectorPath List = Stroke("M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01");
     public static readonly VectorPath Layout = Stroke("M4 4h16v16H4zM4 9h16M10 9v11");

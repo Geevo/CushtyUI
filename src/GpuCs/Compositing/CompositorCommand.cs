@@ -89,6 +89,13 @@ public enum CommandKind : byte
     SetScrollFollow,
     /// <summary>A find match highlighted behind the visual's text, in <see cref="ChromeColor.Match"/>; two over each other for the current one.</summary>
     MatchRect,
+    /// <summary>
+    /// Starts a plot's points in the visual's rectangles (after <see cref="SetRects"/>): Value = (line width in logical
+    /// px, the area's opacity under the line, 0, 0). The line is drawn in the text colour.
+    /// </summary>
+    PlotStyle,
+    /// <summary>One point of a plot, in order: Value = (x, y, 0, 0), 0 to 1 across and up the visual. NaN y: a gap.</summary>
+    PlotPoint,
 }
 
 /// <summary>Looping motions the compositor runs by itself (a spinner turning, an indeterminate progress bar sliding).</summary>

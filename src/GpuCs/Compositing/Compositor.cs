@@ -608,6 +608,8 @@ public sealed class Compositor
             case CommandKind.SelectRect:
             case CommandKind.SpellRect:
             case CommandKind.MatchRect:
+            case CommandKind.PlotStyle:
+            case CommandKind.PlotPoint:
                 if (_indexById.TryGetValue(cmd.VisualId, out int rr))
                 {
                     ref Visual rv = ref _visuals[rr];
@@ -1770,6 +1772,7 @@ public sealed class Compositor
 
             if (v.ImageId != 0 && w > 0 && h > 0 && EmitImage(scene, ref v, ref f, opacity, scale, time)) images++;
             if (v.PathId != 0 && w > 0 && h > 0 && _glyphCache != null) glyphs += EmitPath(scene, ref v, ref f, opacity, scale, time);
+            if (v.RectFill > 2 && _rects[v.RectStart].Kind == CommandKind.PlotStyle) EmitPlot(scene, ref v, ref f, opacity, time);
 
             bool decorated = v.Id == _decoVisual && _decoCount > 0;
             if (decorated) EmitDecorations(scene, ref f, opacity, underlines: false, time);
@@ -2342,6 +2345,45 @@ public sealed class Compositor
             q.Opacity = opacity;
             q.Clip = clip;
             q.Kind = QuadPrimitive.KindRect;
+        }
+    }
+
+    /// <summary>
+    /// Draws the visual's plot (see <see cref="CommandKind.PlotStyle"/>): one quad per segment, the line in the text
+    /// colour with round ends and joins, and under it the same colour at the style's opacity fading to nothing at
+    /// the visual's bottom edge. A NaN point leaves a gap.
+    /// </summary>
+    private void EmitPlot(global::GpuCs.Scene.Scene scene, ref Visual v, ref Frame f, float opacity, double time)
+    {
+        Vector4 color = Straight(ref _tracks[v.T], TR, time);
+        if (color.W <= 0) return;
+        ReadOnlySpan<TextRect> rects = _rects.AsSpan(v.RectStart, v.RectFill);
+        float width = MathF.Max(0, rects[0].Rect.X), area = Math.Clamp(rects[0].Rect.Y, 0, 1);
+        Vector4 fill = area > 0 ? color with { W = color.W * area } : default;
+        RectF r = f.Rect;
+        Vector4 clip = ToVector(f.Clip);
+        float reach = width + 1;
+        for (int i = 2; i < rects.Length; i++)
+        {
+            Vector4 p0 = rects[i - 1].Rect, p1 = rects[i].Rect;
+            if (float.IsNaN(p0.Y) || float.IsNaN(p1.Y)) continue;
+            float ax = r.X + p0.X * r.Width, ay = r.Y + (1 - p0.Y) * r.Height;
+            float bx = r.X + p1.X * r.Width, by = r.Y + (1 - p1.Y) * r.Height;
+            if (bx < ax) (ax, ay, bx, by) = (bx, by, ax, ay);
+            float top = MathF.Min(ay, by) - reach, bottom = MathF.Max(ay, by) + reach;
+            if (area > 0) bottom = MathF.Max(bottom, r.Bottom);
+            ref QuadPrimitive q = ref scene.AddQuad();
+            q.Bounds = new Vector4(ax - reach, top, bx - ax + 2 * reach, bottom - top);
+            q.CornerRadii = new Vector4(ax, ay, bx, by);
+            q.Background = color;
+            q.BorderColor = fill;
+            q.BorderWidth = width;
+            q.GlyphScale = r.Y;
+            q.Glass = r.Bottom;
+            q.LiquidStart = q.LiquidCount = 0;
+            q.Opacity = opacity;
+            q.Clip = clip;
+            q.Kind = QuadPrimitive.KindPlot;
         }
     }
 

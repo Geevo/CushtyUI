@@ -77,6 +77,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public ImageSource? Image;      // an Image: drawn in the element's box
     public ImageFit Fit;
     public GpuCs.Imaging.VectorPath? IconPath; // an Icon: drawn in the text colour, fitted into the element's box
+    public PlotSeries? Plot; // a Plot: its line drawn in the text colour
+    public float PlotWidth, PlotArea;
     public bool Disabled;           // Disabled(): this element and its subtree take no input and are dimmed
     public bool Inert;              // a shut expander's body: no input, not dimmed, left out of the semantic tree
     public bool HasChange;
@@ -382,6 +384,25 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         ArgumentNullException.ThrowIfNull(path);
         Element<TMsg> e = Box();
         Items[e.Index].IconPath = path;
+        return e;
+    }
+
+    /// <summary>
+    /// A line chart of <paramref name="series"/> (app state: changed in place, the same instance every render), drawn
+    /// on the GPU across the element's box: <paramref name="lineWidth"/> logical px wide in the text colour
+    /// (<c>TextColor</c>, animated like text), and under it the same colour at <paramref name="area"/> opacity fading
+    /// to nothing at the bottom edge. The points are sent again only when the series changes. Give it a size, and a
+    /// <c>Label</c> that says what it shows.
+    /// </summary>
+    public Element<TMsg> Plot(PlotSeries series, float lineWidth = 2, float area = 0)
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        Element<TMsg> e = Box();
+        ref ElementDesc<TMsg> d = ref Items[e.Index];
+        d.Plot = series;
+        d.PlotWidth = lineWidth;
+        d.PlotArea = area;
+        d.Role = Role.Image;
         return e;
     }
 

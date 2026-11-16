@@ -394,6 +394,34 @@ fn shade_liquid(q: Quad, pixel: vec2f, at: vec2f, aa: f32, s: f32, ti: u32) -> v
     return color * (coverage * q.params.y);
 }
 
+// A plotted segment from radii.xy to radii.zw (logical px): the line (width params.x, colour background) with round
+// ends, over the area under it from a.x up to b.x (colour border_color) down to the baseline extra.y, fading to
+// nothing there from full at params.w. Neighbouring segments' areas meet edge to edge, so none is drawn twice.
+fn shade_plot(q: Quad, at: vec2f, aa: f32, s: f32) -> vec4f {
+    let a = q.radii.xy * s;
+    let b = q.radii.zw * s;
+    let ab = b - a;
+    let h = clamp(dot(at - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    let d = length(at - a - ab * h) - q.params.x * s * 0.5;
+    let line = clamp(0.5 - d * aa, 0.0, 1.0) * q.background.a;
+    var area = 0.0;
+    // Each pixel column belongs to the one segment its centre falls in. Decided on whole columns: `at` comes from
+    // each quad's own interpolation, and compared with an end that lands on a centre it could miss both segments.
+    let column = floor(at.x);
+    if (q.border_color.a > 0.0 && column >= ceil(a.x - 0.5) && column < ceil(b.x - 0.5)) {
+        let y = mix(a.y, b.y, (at.x - a.x) / max(ab.x, 1e-6));
+        let base = q.extra.y * s;
+        let under = clamp((at.y - y) * aa + 0.5, 0.0, 1.0) * clamp((base - at.y) * aa + 0.5, 0.0, 1.0);
+        let fade = clamp((base - at.y) / max(base - q.params.w * s, 1e-4), 0.0, 1.0);
+        area = under * fade * q.border_color.a;
+    }
+    let c = vec4f(q.background.rgb * line, line) + vec4f(q.border_color.rgb * area, area) * (1.0 - line);
+    if (c.a <= 0.0) {
+        discard;
+    }
+    return c * q.params.y;
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4f {
     let color = shade(in);
@@ -445,6 +473,9 @@ fn shade(in: VsOut) -> vec4f {
         }
     }
 
+    if (q.params.z > 7.5) {
+        return shade_plot(q, at, aa, s);
+    }
     if (q.params.z > 6.5) {
         return shade_liquid(q, in.pixel, at, aa, s, ti);
     }

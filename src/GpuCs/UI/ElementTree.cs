@@ -155,6 +155,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public ImageFit SentFit;
         public ImageState SentImageState;
         public int SentPathId;
+        public int SentPlotId, SentPlotVersion; // a Plot's series and its version when last sent
+        public float SentPlotWidth, SentPlotArea;
         public Vector2 PathSize;        // an Icon's view box size: its natural size in logical px
         public float AspectAt;          // the width an image or icon with an auto height was last given: its height follows it
         public bool HasContextMenu;
@@ -656,6 +658,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SyncImage(n, ref desc);
             SyncGridTracks(n, ref desc);
             bool pathToggled = SyncPath(n, ref desc); // an icon is drawn in the text colour
+            pathToggled |= SyncPlot(n, ref desc); // and so is a plot
             if (desc.Loop != node.SentLoop)
             {
                 node.SentLoop = desc.Loop;
@@ -999,6 +1002,34 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return toggled;
     }
 
+    /// <summary>Sends a plot's points when its series, its version or its style changed.</summary>
+    /// <returns>Whether it became or stopped being a plot.</returns>
+    private bool SyncPlot(int n, ref ElementDesc<TMsg> desc)
+    {
+        ref Node node = ref _nodes[n];
+        PlotSeries? series = desc.Plot;
+        int id = series?.Id ?? 0;
+        if (id == 0 && node.SentPlotId == 0) return false;
+        if (id == node.SentPlotId && series!.Version == node.SentPlotVersion && desc.PlotWidth == node.SentPlotWidth
+            && desc.PlotArea == node.SentPlotArea) return false;
+        bool toggled = (id == 0) != (node.SentPlotId == 0);
+        node.SentPlotId = id;
+        if (series == null)
+        {
+            Send(CompositorCommand.Rects(n + 1, 0, _now));
+            return toggled;
+        }
+        node.SentPlotVersion = series.Version;
+        node.SentPlotWidth = desc.PlotWidth;
+        node.SentPlotArea = desc.PlotArea;
+        ReadOnlySpan<float> values = series.Values;
+        Send(CompositorCommand.Rects(n + 1, values.Length + 1, _now));
+        Send(CompositorCommand.Rect(n + 1, CommandKind.PlotStyle, desc.PlotWidth, desc.PlotArea, 0, 0, _now));
+        for (int i = 0; i < values.Length; i++)
+            Send(CompositorCommand.Rect(n + 1, CommandKind.PlotPoint, series.XOf(i), series.YOf(values[i]), 0, 0, _now));
+        return toggled;
+    }
+
     /// <summary>After an update: a disabled element loses hover, press, focus and any drag in progress.</summary>
     private void DropDisabledInteraction()
     {
@@ -1053,17 +1084,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _selects[n] = null;
         _controls[n] = null;
         _images[n] = null;
-        if (_texts[n] is { } spare)
-        {
-            if (_spareTextCount == _spareTexts.Length) Array.Resize(ref _spareTexts, _spareTextCount * 2);
-            _spareTexts[_spareTextCount++] = spare;
-            _texts[n] = null;
-        }
+        ReleaseText(n);
         node.Overlay = false;
         if (_freeCount == _free.Length) Array.Resize(ref _free, _free.Length * 2);
         _free[_freeCount++] = n;
         NodeCount--;
         Send(CompositorCommand.Remove(n + 1, _now));
+    }
+
+    private void ReleaseText(int n)
+    {
+        if (_texts[n] is not { } spare) return;
+        if (_spareTextCount == _spareTexts.Length) Array.Resize(ref _spareTexts, _spareTextCount * 2);
+        _spareTexts[_spareTextCount++] = spare;
+        _texts[n] = null;
     }
 
     // Best fit among the newest spares: the smallest that holds the text, else the largest. Taking
@@ -1081,10 +1115,31 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             bool fits = cap >= length, bestFits = bestCap >= length;
             if (fits ? !bestFits || cap < bestCap : !bestFits && cap > bestCap) { best = i; bestCap = cap; }
         }
+        // None of those fits: look through the older ones before growing one.
+        for (int i = stop - 1; i >= 0 && bestCap < length; i--)
+            if (_spareTexts[i].Capacity >= length) { best = i; bestCap = _spareTexts[i].Capacity; }
         TextLayout layout = _spareTexts[best];
         _spareTexts[best] = _spareTexts[--_spareTextCount];
         _spareTexts[_spareTextCount] = null!;
         return layout;
+    }
+
+    // A text that outgrows its layout trades it for a spare that holds it, if there is one, and only
+    // grows a layout when none does. Best fit hands a short label the smallest spare that holds it; a
+    // table cell laid out for a short client name and then given a longer one grew that layout, one cell
+    // each time a filter brought the rows back, while larger spares sat unused.
+    private bool TradeText(int n, ref TextLayout layout, int length)
+    {
+        if (layout.Capacity >= length || _spareTextCount == 0) return false;
+        TextLayout spare = SpareText(length);
+        if (spare.Capacity < length)
+        {
+            _spareTexts[_spareTextCount++] = spare; // there was room: it just came out
+            return false;
+        }
+        _spareTexts[_spareTextCount++] = layout;
+        _texts[n] = layout = spare;
+        return true;
     }
 
     private void MarkDirty(int n)
@@ -1153,17 +1208,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         node.HasText = true;
         ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
+        bool fresh = _texts[n] == null; // new, or text again after none: a spare knows nothing of this node
         TextLayout layout = _texts[n] ??= SpareText(text.Length); // per node slot, reused when the slot is
         // Once arranged, the wrap width is the arranged content width (kept by Arrange); before
         // that, the best guess is a fixed or maximum width.
-        float wrap = !desc.Text.Wrap ? 0 : node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
+        float wrap = !desc.Text.Wrap ? 0 : fresh || node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
+        fresh |= TradeText(n, ref layout, text.Length);
         // Unchanged label: one span compare and a struct compare, no allocation.
         if (Shaper == null)
         {
             layout.KeepText(text); // no fonts: nothing is shaped, but the semantic tree still has the text
             return;
         }
-        if (!(node.IsNew || layout.NeedsLayout(text, desc.Text, wrap))) return;
+        if (!(node.IsNew || fresh || layout.NeedsLayout(text, desc.Text, wrap))) return;
         layout.Layout(Shaper, text, desc.Text, wrap);
         node.TextVersion++;
         MarkDirty(n);
@@ -1176,6 +1233,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         ref Node node = ref _nodes[n];
         node.HasText = true;
         ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
+        bool fresh = _texts[n] == null;
         TextLayout layout = _texts[n] ??= SpareText(text.Length);
         int runs = 0;
         for (int c = desc.FirstChild; c >= 0; c = items[c].NextSibling)
@@ -1190,23 +1248,26 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _runScratch[runs++] = new TextRun(0, desc.Text.Font, desc.Text.Size);
         }
         ReadOnlySpan<TextRun> runSpan = _runScratch.AsSpan(0, runs);
-        float wrap = !desc.Text.Wrap ? 0 : node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
+        float wrap = !desc.Text.Wrap ? 0 : fresh || node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
+        fresh |= TradeText(n, ref layout, text.Length);
         if (Shaper == null)
         {
             layout.KeepText(text);
             return;
         }
-        if (!(node.IsNew || layout.NeedsLayout(text, desc.Text, wrap, runSpan))) return;
+        if (!(node.IsNew || fresh || layout.NeedsLayout(text, desc.Text, wrap, runSpan))) return;
         layout.Layout(Shaper, text, desc.Text, wrap, runSpan);
         node.TextVersion++;
         MarkDirty(n);
         node.ArrangeDirty = true;
     }
 
+    // A node that no longer shows text gives its layout back, so a long one isn't kept by a box.
     private void ClearText(int n)
     {
         ref Node node = ref _nodes[n];
         node.HasText = false;
+        ReleaseText(n);
         MarkDirty(n);
         if (node.HasSentText && (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0)) Send(CompositorCommand.Rects(n + 1, 0, _now));
         node.SpellHash = 0;
@@ -2516,7 +2577,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.SentGlassText = p.GlassText;
         }
         ColorF textColor = node.ShowsPlaceholder ? p.TextColor with { A = p.TextColor.A * PlaceholderAlpha } : p.TextColor;
-        if ((node.HasText || node.IsSpan || node.SentPathId != 0) && (!node.HasSentTextColor || node.SentTextColor != textColor))
+        if ((node.HasText || node.IsSpan || node.SentPathId != 0 || node.SentPlotId != 0) && (!node.HasSentTextColor || node.SentTextColor != textColor))
         {
             SendPaint(n, VisualProperty.TextColor, textColor.ToVector4(), animate && node.HasSentTextColor, spec);
             node.SentTextColor = textColor;

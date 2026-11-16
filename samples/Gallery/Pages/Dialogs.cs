@@ -289,11 +289,14 @@ public sealed partial class GalleryApp
         }
     }
 
-    protected override double NextTick(UiContext ui) => Math.Min(Math.Min(Math.Min(_uploadNext, _syncEnd), _bannerDue), _saveDue);
+    protected override double NextTick(UiContext ui) =>
+        Math.Min(Math.Min(Math.Min(Math.Min(_uploadNext, _syncEnd), _bannerDue), _saveDue), Math.Min(StocksNextTick(), RmmNextTick()));
 
     protected override void OnTick(UiContext ui)
     {
         double now = ui.Now;
+        StocksTick(now);
+        RmmTick(now);
         if (now >= _uploadNext)
         {
             _upload = MathF.Min(1, _upload + UploadSteps[_uploadStep++ % UploadSteps.Length]);
