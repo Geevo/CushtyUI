@@ -2,6 +2,17 @@ using System.Numerics;
 
 namespace GpuCs.UI;
 
+/// <summary>Which way a drag source moves: anywhere, or held to a line (<c>Draggable(payload, axis)</c>).</summary>
+public enum DragAxis
+{
+    /// <summary>Anywhere in the window.</summary>
+    Both,
+    /// <summary>Left and right only, inside the source's parent: tabs along a strip.</summary>
+    Horizontal,
+    /// <summary>Up and down only, inside the source's parent: rows in a list.</summary>
+    Vertical,
+}
+
 /// <summary>
 /// The drag in progress, if any: an element made <c>Draggable</c> being moved inside the app, or files or text
 /// being dragged in from another app. Read it in <c>Render</c> (to draw a preview, a target's highlight or
@@ -10,6 +21,9 @@ namespace GpuCs.UI;
 /// </summary>
 public sealed class DragState
 {
+    /// <summary>The way the source moves: <c>Draggable(payload, axis)</c>.</summary>
+    public DragAxis Axis { get; internal set; }
+
     private readonly List<string> _files = [];
 
     /// <summary>A drag is in progress (or its drop is being handled).</summary>
@@ -21,7 +35,10 @@ public sealed class DragState
     /// <summary>The source's <c>Draggable</c> payload (in-app drags).</summary>
     public long Payload { get; internal set; }
 
-    /// <summary>The pointer, in window logical px.</summary>
+    /// <summary>
+    /// The pointer, in window logical px. For a source made <c>Draggable(payload, axis)</c>, the pointer held on
+    /// that axis through the press and inside the source's parent.
+    /// </summary>
     public Vector2 Point { get; internal set; }
 
     /// <summary>Where in the source the pointer pressed (from its top-left corner): a preview drawn at <c>Point - Grab</c> stays under the same spot.</summary>
@@ -57,6 +74,7 @@ public sealed class DragState
     {
         Active = External = OverTarget = Dropped = false;
         Payload = 0;
+        Axis = DragAxis.Both;
         Point = Grab = SourceSize = TargetPoint = TargetSize = default;
         Text = null;
         if (_files.Count > 0) _files.Clear();

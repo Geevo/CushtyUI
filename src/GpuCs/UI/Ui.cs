@@ -88,6 +88,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public Vector2 Point;
     public bool Follow;             // a DragPreview: at Point, kept in the window without flipping, never hit
     public bool Draggable;          // Draggable(): a drag source carrying Payload
+    public DragAxis DragAxis;       // Draggable(payload, axis): the drag moves only along this axis
     public long Payload;
     public bool HasDrop;
     public TMsg Drop;
@@ -1917,9 +1918,18 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// <summary>
     /// Makes the element a drag source: pressing on it and moving the pointer 4 px starts a drag that carries
     /// <paramref name="payload"/> (an id of the app's choosing, read back from <see cref="DragState.Payload"/>).
-    /// A press that doesn't move still clicks. Not while disabled.
+    /// A press that doesn't move still clicks. Not while disabled. With <paramref name="axis"/> the drag moves only
+    /// that way, inside the source's parent: a tab slides along its strip, a row up and down its list.
+    /// <see cref="DragState.Point"/> is then the pointer held on that line, so the preview, the target under it
+    /// and the drop all follow the line, wherever the pointer goes.
     /// </summary>
-    public Element<TMsg> Draggable(long payload) { D.Draggable = true; D.Payload = payload; return this; }
+    public Element<TMsg> Draggable(long payload, DragAxis axis = DragAxis.Both)
+    {
+        D.Draggable = true;
+        D.Payload = payload;
+        D.DragAxis = axis;
+        return this;
+    }
 
     /// <summary>
     /// Makes the element a drop target for drags inside the app: releasing a drag over it (or over anything in it

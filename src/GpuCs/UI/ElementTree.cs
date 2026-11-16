@@ -164,6 +164,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public Vector2 Point;
         public bool Follow;             // a drag preview: at Point, clamped without flipping, never hit
         public bool Draggable;
+        public DragAxis DragAxis;
         public bool HasInput;           // _inputs[n] holds handlers or screen-reader values
         public long Payload;
         public bool HasDrop;
@@ -643,6 +644,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Shortcut = desc.Shortcut;
             node.Draggable = desc.Draggable;
             node.Payload = desc.Payload;
+            node.DragAxis = desc.DragAxis;
             node.HasDrop = desc.HasDrop;
             _drops[n] = desc.Drop;
             node.HasResize = desc.HasResize;
@@ -686,7 +688,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (desc.Paint.Opacity != 1 || desc.Disabled) node.AlphaGroup = true;
             // A loop moves its subtree too, and so does a transition.
             if (!desc.Paint.Transform.IsIdentity || desc.Loop.X != 0 || desc.Transition.Kind != TransitionKind.Morph) node.TransformGroup = true;
-            bool passThrough = (node.AlphaGroup || node.TransformGroup) && !ClipsChildren(in desc);
+            // A drag preview doesn't clip what it holds: a card scaled up as it lifts keeps its edges.
+            bool passThrough = (node.AlphaGroup || node.TransformGroup) && !ClipsChildren(in desc) || desc.Follow;
             if (node.SentClip != clipAncestor || node.SentUnclipped != overlay || node.SentPassThrough != passThrough)
             {
                 node.SentClip = clipAncestor;

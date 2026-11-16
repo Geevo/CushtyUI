@@ -16,6 +16,7 @@ public sealed partial class ElementTree<TMsg>
 
     private int _dragCandidate = -1;   // Draggable node pressed on, not yet moved far enough
     private Vector2 _dragStart;
+    private Vector2 _dragMin, _dragMax; // an axis drag: where the pointer is held (min == max on the locked axis)
     private bool _dragging, _external;
     private int _dragTarget = -1;
     private int _autoScroll = -1;      // vertical scroll container the drag was last over
@@ -59,7 +60,7 @@ public sealed partial class ElementTree<TMsg>
         if (_dragging)
         {
             if (_external) return false;
-            DragInfo.Point = new Vector2(x, y);
+            DragInfo.Point = Held(x, y);
             return true;
         }
         int c = _dragCandidate;
@@ -84,8 +85,27 @@ public sealed partial class ElementTree<TMsg>
         d.Clear();
         d.Active = true;
         d.Payload = _nodes[c].Payload;
-        d.Point = new Vector2(x, y);
+        d.Axis = _nodes[c].DragAxis;
         Vector2 start = _dragStart;
+        if (d.Axis != DragAxis.Both)
+        {
+            // Held to the line through the press, and the source kept inside its parent: the pointer may go
+            // from Grab past the parent's left (top) edge to the source's width less Grab past its right (bottom).
+            int parent = _nodes[c].Parent;
+            RectF pr = parent >= 0 ? _nodes[parent].Rect : r;
+            if (parent >= 0 && Snapshot != null && Snapshot.TryGetBounds(parent + 1, out RectF pp)) pr = pp;
+            if (d.Axis == DragAxis.Horizontal)
+            {
+                _dragMin = new Vector2(pr.X + start.X - r.X, start.Y);
+                _dragMax = new Vector2(MathF.Max(_dragMin.X, pr.Right - (r.Right - start.X)), start.Y);
+            }
+            else
+            {
+                _dragMin = new Vector2(start.X, pr.Y + start.Y - r.Y);
+                _dragMax = new Vector2(start.X, MathF.Max(_dragMin.Y, pr.Bottom - (r.Bottom - start.Y)));
+            }
+        }
+        d.Point = Held(x, y);
         if (Snapshot != null && Snapshot.TryMapToLocal(c + 1, start.X, start.Y, out Vector2 local)) start = local;
         d.Grab = new Vector2(start.X - r.X, start.Y - r.Y);
         d.SourceSize = new Vector2(r.Width, r.Height);
@@ -96,6 +116,10 @@ public sealed partial class ElementTree<TMsg>
         _semanticChanges++;
         return true;
     }
+
+    // The pointer as the drag sees it: on its line, for an axis drag.
+    private Vector2 Held(float x, float y) =>
+        DragInfo.Axis == DragAxis.Both ? new Vector2(x, y) : Vector2.Clamp(new Vector2(x, y), _dragMin, _dragMax);
 
     /// <summary>Files or text are being dragged in from another app (the first drop event of a drag).</summary>
     public void ExternalDragBegin()

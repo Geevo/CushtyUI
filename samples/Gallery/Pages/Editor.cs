@@ -375,7 +375,7 @@ public sealed partial class GalleryApp
                 bool on = i == _edAt;
                 using (ui.Row().Key(d.TabKey).Height(32).MaxWidth(220).Padding(new Edges(12, 0, 6, 0)).Gap(6).AlignItems(Align.Center)
                     .Radius(8).Fill(on ? t.Background : ColorF.Transparent).HoverFill(on ? t.Background : t.Hover)
-                    .Border(on ? 1 : 0, on ? t.Border : ColorF.Transparent).Morph(EdTabMorph + d.Id).Draggable(EdTabPayload + d.Id)
+                    .Border(on ? 1 : 0, on ? t.Border : ColorF.Transparent).Morph(EdTabMorph + d.Id).Draggable(EdTabPayload + d.Id, DragAxis.Horizontal)
                     .OnClick(new Msg(Act.EdTab, i)).Role(Role.Tab, on).Label(d.Name).Begin())
                     EdTabFace(ui, t, d, i, on);
                 RectF r = BoundsOf(d.TabKey);
