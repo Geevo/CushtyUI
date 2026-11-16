@@ -341,6 +341,7 @@ public class NoticesTests
     }
 
     [Test]
+    [NotInParallel] // allocation counters
     public async Task ToastsAndExpandersAllocateNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

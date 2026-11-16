@@ -408,6 +408,7 @@ public class FieldsTests
     /// nothing once warm.
     /// </summary>
     [Test]
+    [NotInParallel] // allocation counters
     public async Task FieldsAllocateNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

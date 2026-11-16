@@ -461,6 +461,7 @@ public class MenuBarTests
 
     /// <summary>Under NativeAOT: across the bar, into a submenu, picking, and through a dialog allocate nothing once warm.</summary>
     [Test]
+    [NotInParallel] // allocation counters
     public async Task MenusAndDialogsAllocateNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

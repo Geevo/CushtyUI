@@ -330,6 +330,7 @@ public class ComboTests
         host.Click(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
 
     [Test]
+    [NotInParallel] // allocation counters
     public async Task ComboBoxesAndChipsAllocateNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

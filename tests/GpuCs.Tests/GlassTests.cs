@@ -228,6 +228,7 @@ public class GlassTests
     }
 
     [Test]
+    [NotInParallel] // allocation counters
     public async Task GlassOverAMovingPictureAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

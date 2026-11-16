@@ -177,6 +177,7 @@ public class MorphTests
     }
 
     [Test]
+    [NotInParallel] // allocation counters
     public async Task MorphingBackAndForthAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

@@ -427,6 +427,7 @@ public class RichTextAllocationTests
     }
 
     [Test]
+    [NotInParallel] // allocation counters
     public async Task ScrollingAListOfRichParagraphsAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

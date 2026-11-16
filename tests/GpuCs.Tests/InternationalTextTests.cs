@@ -424,6 +424,7 @@ public class InternationalTextTests
     }
 
     [Test]
+    [NotInParallel] // allocation counters
     public async Task MixedScriptLayoutAllocatesNothingOnceWarm()
     {
         using FontLibrary? fonts = FontLibrary.CreateDefault();

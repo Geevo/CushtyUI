@@ -241,6 +241,7 @@ public class TransitionTests
     }
 
     [Test]
+    [NotInParallel] // allocation counters
     public async Task SwitchingBackAndForthAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

@@ -234,6 +234,7 @@ public class ThemeTests
 
     /// <summary>Under NativeAOT: switching theme back and forth allocates nothing once warm.</summary>
     [Test]
+    [NotInParallel] // allocation counters
     public async Task SwitchingThemeAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

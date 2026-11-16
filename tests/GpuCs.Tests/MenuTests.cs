@@ -288,6 +288,7 @@ public class MenuTests
 
     /// <summary>Under NativeAOT: shortcuts, and opening and closing a context menu, allocate nothing once warm.</summary>
     [Test]
+    [NotInParallel] // allocation counters
     public async Task ShortcutsAndMenusAllocateNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

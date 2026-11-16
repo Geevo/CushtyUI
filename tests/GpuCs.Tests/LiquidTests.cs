@@ -140,6 +140,7 @@ public class LiquidTests
     }
 
     [Test]
+    [NotInParallel] // allocation counters
     public async Task MergingAndSplittingAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

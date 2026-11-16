@@ -235,6 +235,7 @@ public class ProgressTests
 
     /// <summary>Under NativeAOT: a spinner and an indeterminate bar running for 600 frames allocate nothing.</summary>
     [Test]
+    [NotInParallel] // allocation counters
     public async Task ASpinnerRunningAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

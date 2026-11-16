@@ -529,6 +529,7 @@ public class ChoiceTests
 
     /// <summary>Under NativeAOT: opening a select, moving, picking, closing it, and changing tab allocate nothing once warm.</summary>
     [Test]
+    [NotInParallel] // allocation counters
     public async Task SelectsAndTabsAllocateNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

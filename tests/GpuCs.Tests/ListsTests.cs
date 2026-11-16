@@ -145,6 +145,7 @@ public class ListsTests
     /// keys and clicks, and scrolling the 100,000 rows allocate nothing once warm.
     /// </summary>
     [Test]
+    [NotInParallel] // allocation counters
     public async Task SplittersTreesAndTablesAllocateNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

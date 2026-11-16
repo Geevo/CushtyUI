@@ -323,6 +323,7 @@ public class HeadlessTests
     private static string GoldenPath => Headless.GoldenDir();
 
     [Test]
+    [NotInParallel] // allocation counters
     public async Task HeadlessFramesAllocateNothingOnceWarm()
     {
         using FontLibrary fonts = Headless.BundledFonts();

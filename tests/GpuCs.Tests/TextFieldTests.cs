@@ -206,6 +206,7 @@ public class TextEditorTests
     }
 
     [Test]
+    [NotInParallel] // allocation counters
     public async Task GraphemeStepsAllocateNothing()
     {
         var ed = new TextEditor("👨‍👩‍👧‍👦 café 🇯🇵 é " + new string('q', 2000));

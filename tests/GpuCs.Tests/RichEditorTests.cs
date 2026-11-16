@@ -316,6 +316,7 @@ public class RichEditorTests
     }
 
     [Test]
+    [NotInParallel] // allocation counters
     public async Task EditingALongMessageAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

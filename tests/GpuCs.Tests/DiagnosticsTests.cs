@@ -6,6 +6,7 @@ namespace GpuCs.Tests;
 public class DiagnosticsTests
 {
     [Test]
+    [NotInParallel] // allocation counters
     public async Task TheLiveStatsLineFormatsNumbersWithoutAllocating()
     {
         var sb = new StringBuilder(512);
@@ -26,6 +27,7 @@ public class DiagnosticsTests
     }
 
     [Test]
+    [NotInParallel] // allocation counters
     public async Task PercentilesMatchASortedCopyAndAllocateNothing()
     {
         var w = new SampleWindow(1000);

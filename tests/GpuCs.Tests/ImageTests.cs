@@ -184,6 +184,7 @@ public class ImageTests
     }
 
     [Test]
+    [NotInParallel] // allocation counters
     public async Task RedrawingAndResizingImagesAllocatesNothing()
     {
         using var host = Host(Gallery, w: 560, h: 210);
@@ -210,6 +211,7 @@ public class ImageTests
     }
 
     [Test]
+    [NotInParallel] // allocation counters
     public async Task ScrollingAListOfImagesAllocatesNothing()
     {
         using var host = Host(ui =>
