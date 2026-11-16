@@ -9,17 +9,23 @@ namespace GpuCs.Desktop;
 
 /// <summary>
 /// Runs any app headless from a line-based script, so a person or an agent can drive it and look at it with
-/// no window: <c>MyApp --headless script.txt</c>, or <c>--headless</c> alone (or <c>--headless -</c>) to read
+/// no window: <c>MyApp --headless script.txt</c>, <c>MyApp --headless -c "check; shot page.png"</c> for commands
+/// on the command line (separated by <c>;</c>), or <c>--headless</c> alone (or <c>--headless -</c>) to read
 /// commands from stdin one at a time. <c>GPUCS_HEADLESS=script.txt</c> does the same without the argument.
 /// Every command prints its result and then <c>ok</c> or <c>error: ...</c>. A script file stops at the first
 /// error with exit code 1; stdin carries on. Run <c>help</c> for the commands.
 /// </summary>
 public static class HeadlessScript
 {
-    public const string Help = """
+    public static readonly string Help = """
         Commands (names are matched exactly; quote them; a role narrows the match):
           dump                          print the semantic tree (role "name" value state key #id [x,y wxh])
-          find "name" [role]            print one element
+          find "name" [role]            print one element and the app's line that described it
+          tree ["name" [role]] [depth=N] print the element tree (or one element's) with bounds, flags and each
+                                        element's key, method and file:line in the app
+          check [code...] [-code...]    fail if a person would trip on something, each with file:line and a fix;
+                                        name codes to check only those, -code to leave one out. Codes:
+        {CODES}
           click "name" [role]           click the middle of an element
           click <x> <y>                 click at a point (logical px)
           menu "name" [role]            right-click an element (opens its context menu)
@@ -42,21 +48,40 @@ public static class HeadlessScript
           urls                          the links the app opened, oldest first
           dialog                        list the file dialogs waiting for an answer
           dialog <path>... | cancel     answer the oldest file dialog with paths, or cancel it
-          capture <file.png>            render the window and save it (needs a GPU; not with GPUCS_HEADLESS_GPU=0)
+          size <w> <h>                  resize the window (logical px) and lay out again
+          theme light | dark            change the system's light or dark setting
+          capture | shot <file.png>     render the window and save it (needs a GPU; not with GPUCS_HEADLESS_GPU=0)
           names                         fail if a control has no name a screen reader could say (lists them)
           stats                         frames, clock time, renderer
           help                          this text
           quit
         Lines starting with # are comments.
-        """;
+        """.Replace("{CODES}\n", Indent(ElementChecks.Codes, 34));
 
-    /// <summary>True if the command line or environment asks for a headless run; <paramref name="source"/> is a file or "-".</summary>
-    public static bool Requested(out string source)
+    private static string Indent(string lines, int by)
+    {
+        var sb = new StringBuilder();
+        foreach (string line in lines.Split('\n', StringSplitOptions.RemoveEmptyEntries)) sb.Append(' ', by).Append(line.TrimStart()).Append('\n');
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// True if the command line or environment asks for a headless run; <paramref name="source"/> is a file, "-"
+    /// for stdin, or with <paramref name="inline"/> the commands themselves (<c>--headless -c "..."</c>).
+    /// </summary>
+    public static bool Requested(out string source, out bool inline)
     {
         string[] args = Environment.GetCommandLineArgs();
+        inline = false;
         for (int i = 1; i < args.Length; i++)
         {
             if (args[i] != "--headless") continue;
+            if (i + 2 < args.Length && args[i + 1] == "-c")
+            {
+                inline = true;
+                source = args[i + 2];
+                return true;
+            }
             source = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? args[i + 1] : "-";
             return true;
         }
@@ -64,10 +89,10 @@ public static class HeadlessScript
         return source.Length > 0;
     }
 
-    public static int Run(DesktopApp app, DesktopOptions options, string source)
+    public static int Run(DesktopApp app, DesktopOptions options, string source, bool inline = false)
     {
-        bool interactive = source == "-";
-        TextReader input = interactive ? Console.In : File.OpenText(source);
+        bool interactive = source == "-" && !inline;
+        TextReader input = inline ? new StringReader(Lines(source)) : interactive ? Console.In : File.OpenText(source);
         using FontLibrary? fonts = FontLibrary.CreateDefault(options.Fonts);
         if (fonts != null) options.AddFonts?.Invoke(fonts);
         bool gpu = Environment.GetEnvironmentVariable("GPUCS_HEADLESS_GPU") != "0";
@@ -79,6 +104,20 @@ public static class HeadlessScript
         Console.WriteLine($"[gpu-cs] headless {options.Width}x{options.Height} at {scale:0.##}x | {host.RendererDescription}{(interactive ? " | type help" : "")}");
         try { return Execute(host, input, Console.Out, interactive); }
         finally { if (!interactive) input.Dispose(); }
+    }
+
+    /// <summary>Commands on one line separated by <c>;</c> (not inside quotes), one a line.</summary>
+    internal static string Lines(string commands)
+    {
+        var sb = new StringBuilder(commands.Length);
+        bool quoted = false;
+        for (int i = 0; i < commands.Length; i++)
+        {
+            char c = commands[i];
+            if (c == '"' && (i == 0 || commands[i - 1] != '\\')) quoted = !quoted;
+            sb.Append(c == ';' && !quoted ? '\n' : c);
+        }
+        return sb.ToString();
     }
 
     /// <summary>Runs commands from <paramref name="input"/> against <paramref name="host"/>; 1 if a script line failed.</summary>
@@ -146,7 +185,51 @@ public static class HeadlessScript
                 foreach (string url in root.OpenedUrls) output.WriteLine(url);
                 break;
             case "dump": output.Write(host.Dump()); break;
-            case "find": output.Write(host.Find(t[Arg(t, 1)], RoleAt(t, 2)).ToString()); break;
+            case "find":
+            {
+                SemanticNode n = host.Find(t[Arg(t, 1)], RoleAt(t, 2));
+                output.Write(n.ToString());
+                if (ElementInspection.SourceOf(host.Elements, n.VisualId - 1, out ElementInfo at) is { } where)
+                    output.WriteLine($"  at {where}{(at.Id != n.VisualId - 1 ? $", inside {ElementInspection.Describe(in at)}" : "")}");
+                break;
+            }
+            case "tree":
+            {
+                int depth = int.MaxValue, id = 0;
+                var rest = new List<string>();
+                foreach (string a in t.GetRange(1, t.Count - 1))
+                    if (a.StartsWith("depth=", StringComparison.Ordinal)) depth = int.Parse(a.AsSpan(6), CultureInfo.InvariantCulture);
+                    else rest.Add(a);
+                if (rest.Count > 0)
+                    id = host.Find(rest[0], rest.Count > 1 && Semantics.TryParseRole(rest[1], out Role r) ? r : Role.None).VisualId - 1;
+                output.Write(host.ElementDump(id, depth));
+                break;
+            }
+            case "check":
+            {
+                var only = new HashSet<string>();
+                var skip = new HashSet<string>();
+                foreach (string a in t.GetRange(1, t.Count - 1))
+                    if (a.StartsWith('-')) skip.Add(a[1..]); else only.Add(a);
+                List<ElementProblem> found = host.Check().FindAll(p => (only.Count == 0 || only.Contains(p.Code)) && !skip.Contains(p.Code));
+                if (found.Count > 0)
+                {
+                    // The same line described many times (a list's rows) is one problem to fix.
+                    var counts = new Dictionary<string, int>();
+                    var order = new List<string>();
+                    foreach (ElementProblem p in found)
+                    {
+                        string line = p.ToString();
+                        if (counts.TryGetValue(line, out int c)) counts[line] = c + 1;
+                        else { counts[line] = 1; order.Add(line); }
+                    }
+                    var sb = new StringBuilder($"{order.Count} problem(s):");
+                    foreach (string line in order) sb.Append('\n').Append(line).Append(counts[line] > 1 ? $" ({counts[line]} alike)" : "");
+                    throw new InvalidOperationException(sb.ToString());
+                }
+                output.WriteLine("no problems");
+                break;
+            }
             case "names":
             {
                 List<SemanticNode> unnamed = Semantics.FindUnnamed(host.Semantics());
@@ -166,6 +249,16 @@ public static class HeadlessScript
                 output.WriteLine($"settled after {took:0.###} s");
                 break;
             case "advance": host.Advance(Num(t[Arg(t, 1)])); break;
+            case "size": host.Resize(Num(t[Arg(t, 1)]), Num(t[Arg(t, 2)])); host.Settle(); break;
+            case "theme":
+                host.SetSystemTheme(t[Arg(t, 1)].ToLowerInvariant() switch
+                {
+                    "light" => SystemTheme.Light,
+                    "dark" => SystemTheme.Dark,
+                    _ => throw new ArgumentException($"theme is light or dark, not \"{t[1]}\""),
+                });
+                root.Settle();
+                break;
             case "click":
                 if (t.Count >= 3 && IsNumber(t[1]) && IsNumber(t[2])) host.Click(Num(t[1]), Num(t[2]));
                 else host.Click(t[Arg(t, 1)], RoleAt(t, 2));
@@ -208,7 +301,7 @@ public static class HeadlessScript
                 break;
             }
             case "expect": Expect(host, t); break;
-            case "capture":
+            case "capture" or "shot":
             {
                 string path = Path.GetFullPath(t[Arg(t, 1)]);
                 RgbaImage image = host.Capture();

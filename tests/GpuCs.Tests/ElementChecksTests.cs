@@ -1,0 +1,149 @@
+using System.Runtime.CompilerServices;
+using GpuCs.Desktop;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+// What an agent building a page can't see: a control with no name, text past its box, content cut off or off the
+// window, targets too small and close together, faint text. Each is reported with the line that described it, and
+// the same page written well reports nothing, including what looks like a problem and isn't.
+public class ElementChecksTests
+{
+    private sealed class PageApp : UiApp<SubMsg>
+    {
+        private readonly bool broken;
+
+        public PageApp(bool broken)
+        {
+            this.broken = broken;
+            Theme = Theme.System;
+        }
+
+        public readonly Dictionary<string, int> Lines = [];
+
+        private int Here(string code, [CallerLineNumber] int line = 0)
+        {
+            if (broken) Lines[code] = line;
+            return line;
+        }
+
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            var dark = new ColorF(0.2f, 0.2f, 0.2f, 1);
+            ui.Root.Fill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Padding(10).Gap(10);
+
+            Here("unnamed"); ui.Box().Key(1).Size(40, 40).Role(Role.Button).Label(broken ? "" : "Play");
+
+            Here("text-fit"); ui.Text("A line far too long for its box").Key(2).Width(80).Ellipsis(!broken);
+
+            using (ui.Box().Key(3).Width(200).Height(30).Clip().Begin())
+            {
+                Here("cut-off"); ui.Box().Key(1).Size(120, broken ? 60 : 30).Role(Role.Button).Label("Tall");
+            }
+            // Content taller than a scroller just scrolls, and what it hides is no target to crowd the next row.
+            using (ui.Box().Key(4).Width(200).Height(30).Scroll().Begin())
+                ui.Box().Key(1).Size(120, 60).Role(Role.Button).Label("Scrolled");
+
+            Here("off-window"); ui.Text("Far out").Key(5).Absolute(broken ? 395 : 300, 10);
+            // A decoration past the edge is fine: a glow, a backdrop.
+            using (ui.Box().Key(6).Absolute(300, -100).Size(400, 400).Fill(new ColorF(1, 1, 1, 0.02f)).Role(Role.Decoration).Begin())
+                ui.Text("BACKDROP LETTERING").Key(1).FontSize(60).TextColor(new ColorF(1, 1, 1, 0.9f));
+
+            using (ui.Row().Key(7).Gap(broken ? 2 : 30).Begin())
+            {
+                Here("small-target"); ui.Box().Key(1).Size(16, 16).Role(Role.Button).Label("Bold");
+                ui.Box().Key(2).Size(16, 16).Role(Role.Button).Label("Italic");
+            }
+
+            using (ui.Box().Key(8).Fill(dark).Padding(4).Begin())
+            {
+                Here("contrast"); ui.Text("Faint").Key(1).TextColor(broken ? new ColorF(0.3f, 0.3f, 0.3f, 1) : new ColorF(0.9f, 0.9f, 0.9f, 1));
+                // Disabled text may be faint.
+                ui.Text("Off").Key(2).TextColor(new ColorF(0.3f, 0.3f, 0.3f, 1)).Disabled();
+            }
+
+            // Text that fits its box, in a card drawn at half size: what's on screen is smaller, the layout isn't.
+            using (ui.Box().Key(9).Width(200).Scale(0.5f).Begin())
+                ui.Text("Fits when laid out").Key(1);
+        }
+
+        protected override void Update(UiContext ui, SubMsg m) { }
+    }
+
+    private static HeadlessHost Host(PageApp app, FontLibrary fonts)
+    {
+        var host = new HeadlessHost(app, new HeadlessOptions { Width = 420, Height = 400, Fonts = fonts, Render = false });
+        host.Settle();
+        return host;
+    }
+
+    [Test]
+    public async Task EachProblemIsFoundWithItsLine()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PageApp(broken: true);
+        using HeadlessHost host = Host(app, fonts);
+        List<ElementProblem> problems = host.Check();
+        foreach (ElementProblem p in problems) Console.WriteLine(p);
+        foreach ((string code, int line) in app.Lines)
+        {
+            ElementProblem? p = problems.Find(q => q.Code == code);
+            await Assert.That(p).IsNotNull().Because(code);
+            await Assert.That(p!.SourceLine).IsEqualTo(line).Because(code);
+            await Assert.That(p.Where).IsEqualTo($"tests/GpuCs.Tests/ElementChecksTests.cs:{line}").Because(code);
+            await Assert.That(p.Fix.Length).IsGreaterThan(0);
+        }
+        // Bold and Italic crowd each other: both are reported.
+        await Assert.That(problems.Count(p => p.Code == "small-target")).IsEqualTo(2);
+        await Assert.That(problems.Count).IsEqualTo(app.Lines.Count + 1);
+    }
+
+    [Test]
+    public async Task ThePageWrittenWellHasNone()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Host(new PageApp(broken: false), fonts);
+        List<ElementProblem> problems = host.Check();
+        await Assert.That(string.Join("\n", problems)).IsEqualTo("");
+    }
+
+    [Test]
+    public async Task TheScriptChecksTreesAndFindsLines()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PageApp(broken: true);
+        using HeadlessHost host = Host(app, fonts);
+        var output = new StringWriter();
+        string script = HeadlessScript.Lines("""find "Tall"; tree "Bold" depth=0; check -contrast unnamed""");
+        int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
+        string text = output.ToString();
+        Console.WriteLine(text);
+        await Assert.That(code).IsEqualTo(1);
+        await Assert.That(text).Contains($"  at tests/GpuCs.Tests/ElementChecksTests.cs:{app.Lines["cut-off"]} in Render");
+        await Assert.That(text).Contains($"Button 'Bold' [");
+        await Assert.That(text).Contains($"#1 · Render · tests/GpuCs.Tests/ElementChecksTests.cs:{app.Lines["small-target"]}");
+        // Only the codes asked for: one problem, the unnamed button.
+        await Assert.That(text).Contains("1 problem(s):");
+        await Assert.That(text).Contains($"ElementChecksTests.cs:{app.Lines["unnamed"]}: unnamed: Button");
+
+        // Commands on one line split at ; outside quotes.
+        await Assert.That(HeadlessScript.Lines("""type "a; b"; key enter""")).IsEqualTo("type \"a; b\"\n key enter");
+    }
+
+    [Test]
+    public async Task TheScriptResizesAndSwitchesTheme()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(new PageApp(broken: false), new HeadlessOptions { Width = 420, Height = 400, Fonts = fonts, Render = false });
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader("size 300 200\ntheme light\ncheck off-window\n"), output, interactive: false);
+        Console.WriteLine(output);
+        await Assert.That(host.Ui.Width).IsEqualTo(300);
+        await Assert.That(host.Elements.InspectBackground).IsEqualTo(Theme.Light.Background);
+        // "Far out" at x 300 now runs past the narrower window.
+        await Assert.That(code).IsEqualTo(1);
+        await Assert.That(output.ToString()).Contains("off-window: Text \"Far out\"");
+        await Assert.That(output.ToString()).Contains("line 3:");
+    }
+}

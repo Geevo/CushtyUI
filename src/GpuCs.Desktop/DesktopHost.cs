@@ -16,7 +16,7 @@ public static class DesktopHost
     public static int Run(DesktopApp app, DesktopOptions? options = null)
     {
         options ??= new DesktopOptions();
-        if (HeadlessScript.Requested(out string script)) return HeadlessScript.Run(app, options, script);
+        if (HeadlessScript.Requested(out string script, out bool inline)) return HeadlessScript.Run(app, options, script, inline);
         var clock = new SystemAnimationClock();
         double processAge = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds;
 

@@ -167,19 +167,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
     }
 
     // What the row is called: what the element is and what it says or is labelled, "Tab 'general'", "Text "CHANNELS"".
-    internal static string RowLabel(in ElementInfo info)
-    {
-        var sb = new StringBuilder(info.Kind);
-        if (info.Text is { Length: > 0 } text)
-        {
-            ReadOnlySpan<char> t = text.AsSpan().Trim();
-            int nl = t.IndexOfAny('\n', '\r');
-            if (nl >= 0) t = t[..nl];
-            sb.Append(" \"").Append(t.Length > 32 ? t[..32] : t).Append(t.Length > 32 ? "…\"" : "\"");
-        }
-        else if (info.Label is { Length: > 0 } label) sb.Append(" '").Append(label).Append('\'');
-        return sb.ToString();
-    }
+    internal static string RowLabel(in ElementInfo info) => ElementInspection.Describe(in info);
 
     // Shown after it, muted: its key, the app's method that described it and the file and line, "#12 · ChSidebar · Chat.cs:456".
     internal static string? RowDetail(in ElementInfo info)

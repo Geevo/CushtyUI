@@ -708,6 +708,18 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// <summary>The app's semantic tree as it is now presented (see <see cref="Semantics"/>).</summary>
     public IReadOnlyList<SemanticNode> Semantics() => Tree.GetSemantics();
 
+    /// <summary>The window's elements as the inspector reads them, with the app's file and line for each.</summary>
+    public IElementInspector Elements => _app is IInspected i ? i.Elements : throw new InvalidOperationException("The app has no element tree (not a UiApp).");
+
+    /// <summary>What a person would trip on in the window as it is now, each with the app's line (see <see cref="ElementChecks"/>).</summary>
+    public List<ElementProblem> Check() => ElementChecks.Run(Elements, Tree.GetSemantics());
+
+    /// <summary>
+    /// The element tree as indented text with each element's bounds, flags and the app's file, line and method,
+    /// from <paramref name="id"/> (the root by default) down <paramref name="depth"/> levels.
+    /// </summary>
+    public string ElementDump(int id = 0, int depth = int.MaxValue) => ElementInspection.Dump(Elements, id, depth);
+
     /// <summary>The semantic tree as indented text, one element per line.</summary>
     public string Dump() => UI.Semantics.Dump(Tree.GetSemantics());
 

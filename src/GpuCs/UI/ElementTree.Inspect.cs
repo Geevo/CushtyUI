@@ -1,4 +1,5 @@
 using GpuCs.Compositing;
+using GpuCs.Text;
 
 namespace GpuCs.UI;
 
@@ -23,13 +24,16 @@ public enum ElementFlags
     Clips = 1 << 13,
     Focused = 1 << 14,
     Hovered = 1 << 15,
+    /// <summary>Text that ends in "…" where it doesn't fit, so it may be wider than its box.</summary>
+    Ellipsis = 1 << 16,
 }
 
 /// <summary>
 /// One element of a window's tree as an inspector shows it. <see cref="Id"/> is the element's place in the tree
 /// (stable while it lives; its visual is <c>Id + 1</c>). <see cref="SourceFile"/> and <see cref="SourceLine"/> are the
 /// app's call that described it and <see cref="SourceMember"/> the method it was in; a control's inner parts have
-/// none (their nearest ancestor with one says where).
+/// none (their nearest ancestor with one says where). <see cref="TextWidth"/> and <see cref="TextHeight"/> are what its
+/// text takes laid out (its widest line and all its lines), 0 without text.
 /// </summary>
 public readonly record struct ElementInfo(
     int Id,
@@ -47,7 +51,11 @@ public readonly record struct ElementInfo(
     ElementFlags Flags,
     string? SourceFile,
     int SourceLine,
-    string? SourceMember)
+    string? SourceMember,
+    float TextWidth = 0,
+    float TextHeight = 0,
+    float FontSize = 0,
+    RectF LayoutBounds = default)
 {
     /// <summary>The source file as shown: relative to the folder above the framework's <c>src</c> when it's in it.</summary>
     public string? SourceShort => SourceFile is { } f ? ElementInspection.ShortPath(f) : null;
@@ -79,6 +87,9 @@ public interface IElementInspector
 
     /// <summary>The element a hit-tested visual belongs to, or -1.</summary>
     int ElementOfVisual(int visualId);
+
+    /// <summary>The window's colour where no element fills: the theme's background.</summary>
+    ColorF InspectBackground { get; }
 
     /// <summary>
     /// Outlines <paramref name="id"/> in the window, over everything and never hit by the pointer, where it is
@@ -117,6 +128,68 @@ public static class ElementInspection
         return file.StartsWith("/_/", StringComparison.Ordinal) ? file[3..] : file;
     }
 
+    /// <summary>
+    /// What the element is and what it says or is labelled, as an inspector's row reads: <c>Tab 'general'</c>,
+    /// <c>Text "CHANNELS"</c>, <c>Button "Send"</c>. Text is cut at its first line and 32 characters.
+    /// </summary>
+    public static string Describe(in ElementInfo info)
+    {
+        var sb = new System.Text.StringBuilder(info.Kind);
+        if (info.Text is { Length: > 0 } text)
+        {
+            ReadOnlySpan<char> t = text.AsSpan().Trim();
+            int nl = t.IndexOfAny('\n', '\r');
+            if (nl >= 0) t = t[..nl];
+            sb.Append(" \"").Append(t.Length > 32 ? t[..32] : t).Append(t.Length > 32 ? "…\"" : "\"");
+        }
+        else if (info.Label is { Length: > 0 } label) sb.Append(" '").Append(label).Append('\'');
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// The tree from <paramref name="id"/> down <paramref name="depth"/> levels as indented text, one element a line:
+    /// what it is, its bounds, its flags, its key and where the app described it,
+    /// <c>Button "Send" [812,640 64x32] clickable  #3 · Composer · samples/Gallery/Pages/Chat.cs:612</c>.
+    /// A control's inner parts have no line of their own; the control above them has it.
+    /// </summary>
+    public static string Dump(IElementInspector tree, int id = 0, int depth = int.MaxValue)
+    {
+        var sb = new System.Text.StringBuilder();
+        if (tree.TryInspect(id, out ElementInfo top)) Append(tree, sb, top, top.Depth, depth);
+        return sb.ToString();
+    }
+
+    private static void Append(IElementInspector tree, System.Text.StringBuilder sb, in ElementInfo e, int topDepth, int depth)
+    {
+        sb.Append(' ', (e.Depth - topDepth) * 2).Append(Describe(in e));
+        RectF b = e.Bounds;
+        sb.Append(System.FormattableString.Invariant($" [{b.X:0.#},{b.Y:0.#} {b.Width:0.#}x{b.Height:0.#}]"));
+        ElementFlags flags = e.Flags & ~(ElementFlags.Text | ElementFlags.Ellipsis);
+        if (flags != ElementFlags.None) sb.Append(' ').Append(flags.ToString().ToLowerInvariant().Replace(", ", ","));
+        string key = e.KeyText;
+        bool any = false;
+        if (key.Length > 0) { sb.Append("  ").Append(key); any = true; }
+        if (e.SourceMember is { Length: > 0 } m) { sb.Append(any ? " · " : "  ").Append(m); any = true; }
+        if (e.SourceFile != null) sb.Append(any ? " · " : "  ").Append(ShortPath(e.SourceFile)).Append(':').Append(e.SourceLine);
+        sb.Append('\n');
+        if (e.Depth - topDepth >= depth) return;
+        for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
+            if (tree.TryInspect(c, out ElementInfo child)) Append(tree, sb, child, topDepth, depth);
+    }
+
+    /// <summary>
+    /// Where the app described <paramref name="id"/>, "samples/Gallery/Pages/Chat.cs:612 in Composer", or for a control's
+    /// inner part where the control was; <paramref name="at"/> is the element that has the line. Null when none has one.
+    /// </summary>
+    public static string? SourceOf(IElementInspector tree, int id, out ElementInfo at)
+    {
+        for (int p = id; p >= 0 && tree.TryInspect(p, out at); p = at.Parent)
+            if (at.SourceFile != null)
+                return $"{ShortPath(at.SourceFile)}:{at.SourceLine}{(at.SourceMember is { Length: > 0 } m ? $" in {m}" : "")}";
+        at = default;
+        return null;
+    }
+
     private struct NoMessage;
 }
 
@@ -139,6 +212,8 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
     private bool Lives(int id) => id >= 0 && id < _nodes.Length && _nodes[id].Alive;
 
     public int ElementOfVisual(int visualId) => Lives(visualId - 1) ? visualId - 1 : -1;
+
+    public ColorF InspectBackground => _theme.Background;
 
     public bool TryInspect(int id, out ElementInfo info)
     {
@@ -164,9 +239,11 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         if (node.Inert) flags |= ElementFlags.Inert;
         if (FocusedVisualId == id + 1) flags |= ElementFlags.Focused;
         if (HoveredVisualId == id + 1) flags |= ElementFlags.Hovered;
-        string? text = node.HasText && _texts[id] is { } layout ? layout.Text.ToString() : null;
+        TextLayout? layout = node.HasText ? _texts[id] : null;
+        if (layout is { Style.Ellipsis: true }) flags |= ElementFlags.Ellipsis;
         info = new ElementInfo(id, node.Parent, depth, node.Key, KindOf(id), PresentedBounds(id), node.Layout, node.Paint,
-            node.Role, _labels[id], text, _tooltips[id], flags, _sources[id].File, _sources[id].Line, _sources[id].Member);
+            node.Role, _labels[id], layout?.Text.ToString(), _tooltips[id], flags, _sources[id].File, _sources[id].Line, _sources[id].Member,
+            layout?.Width ?? 0, layout?.Height ?? 0, layout?.Style.Size ?? 0, node.Rect);
         return true;
     }
 
