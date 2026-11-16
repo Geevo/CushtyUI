@@ -942,11 +942,26 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
     /// rows on screen).</summary>
     protected void ScrollToRow(string listKey, int row) { _requests.Add((2, listKey, row)); Invalidate(); }
 
+    // A focus whose element isn't there yet because a ScrollToRow beside it has only started scrolling its row in:
+    // tried again after each render until the scroll realises the row, for up to a second. End in a long list,
+    // then focus the last row.
+    private readonly List<(byte Kind, string Key, int Row)> _retries = [];
+    private double _retryUntil;
+
     private void RunRequests(UiContext ui)
     {
+        for (int i = _retries.Count - 1; i >= 0; i--)
+        {
+            var (kind, key, row) = _retries[i];
+            if ((kind == 0 ? Tree.FocusKeyed(key, ui.Now) : Tree.FocusKeyed(row, ui.Now)) || ui.Now > _retryUntil)
+                _retries.RemoveAt(i);
+        }
+        if (_requests.Count > 0) _retries.Clear();
+        bool revealed = false;
+        foreach (var (kind, _, _) in _requests) revealed |= kind == 2;
         foreach (var (kind, key, row) in _requests)
         {
-            _ = kind switch
+            bool done = kind switch
             {
                 0 => Tree.FocusKeyed(key, ui.Now),
                 1 => Tree.RevealKeyed(key, ui.Now),
@@ -954,8 +969,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions where TMsg : st
                 4 => Tree.FocusKeyed(row, ui.Now),
                 _ => Tree.RevealRow(key, row, ui.Now),
             };
+            if (!done && revealed && kind is 0 or 4) { _retries.Add((kind, key, row)); _retryUntil = ui.Now + 1; }
         }
         _requests.Clear();
+        if (_retries.Count > 0) Invalidate();
     }
 
     /// <summary>

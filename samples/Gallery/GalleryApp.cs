@@ -46,6 +46,7 @@ public enum Act : byte
     DdSwipe, DdSwipeKey, DdSwipeReset, DdFiles, DdFilesClear,
     CuKnob, CuRate, CuStarKey, CuStarHover, CuPad, CuPadKey, CuPadX, CuPadY, CuSky, CuAlarm, CuLoad, CuLoaded, CuLoadFailed, CuLoadClear,
     BdSearch, BdTag, BdDrop, BdKey, BdOpen, BdClose, BdStep, BdMoveTo, BdDelete, BdAdd,
+    IbFolder, IbUnreadOnly, IbSearch, IbOpen, IbStar, IbUnread, IbArchive, IbKey,
 }
 
 public readonly record struct Msg(Act Action, int Id = 0);
@@ -138,6 +139,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
                     case Page.Drag: DragPage(ui); break;
                     case Page.Custom: CustomPage(ui); break;
                     case Page.Board: BoardPage(ui); break;
+                    case Page.Inbox: InboxPage(ui); break;
                     default: ComingPage(ui); break;
                 }
             }
@@ -338,7 +340,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
             case Act.Search: break; // the sidebar filters as it renders
             case Act.FocusSearch: Tree.FocusKeyed("search", ctx.Now); break;
             case Act.SearchKey: _now = ctx.Now; SearchKey(); break;
-            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateRich(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); UpdateDrawing(ctx, msg); UpdateMotion(ctx, msg); UpdateDrag(msg); UpdateCustom(msg); UpdateBoard(msg); break;
+            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateRich(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); UpdateDrawing(ctx, msg); UpdateMotion(ctx, msg); UpdateDrag(msg); UpdateCustom(msg); UpdateBoard(msg); UpdateInbox(msg); break;
         }
     }
 }
