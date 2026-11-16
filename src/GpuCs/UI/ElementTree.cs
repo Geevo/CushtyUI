@@ -1647,7 +1647,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             baseTotal += b;
             float g = GrowWeight(ref child.Layout, row);
             growTotal += g;
-            if (g > 0 || ShrinksAlong(c, row)) shrinkTotal += b; // growable children, wrapping and ellipsised text shrink, in proportion to their size
+            if (Shrinks(c, g, row)) shrinkTotal += b; // growable children, wrapping and ellipsised text shrink, in proportion to their size
             flow++;
         }
         if (flow > 1) baseTotal += l.Gap * (flow - 1);
@@ -1694,7 +1694,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             float grow = capped ? 0 : GrowWeight(ref cl, row);
             if (capped) size = child.CappedAt;
             else if (grow > 0 && free > 0) size += free * grow / growTotal;
-            else if ((grow > 0 || ShrinksAlong(c, row)) && shrink > 0) size -= size * shrink;
+            else if (shrink > 0 && Shrinks(c, grow, row)) size -= size * shrink;
             size = row ? Clamp(size, cl.MinWidth, cl.MaxWidth) : Clamp(size, cl.MinHeight, cl.MaxHeight);
 
             Length crossLength = row ? cl.Height : cl.Width;
@@ -2377,6 +2377,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int n = NodeOf(visualId);
         return n >= 0 && _nodes[n].Virtual ? new VirtualWindow(_nodes[n].VFirst, _nodes[n].VEnd) : default;
     }
+
+    // Whether a child gives up room when its line is short: growable children and text that wraps or ellipsises do, in
+    // proportion to their size. Growable text that does neither keeps its width, as a CSS flex item never shrinks below
+    // its content: shrunk, it drew under the value beside it ("Estimated cost" over "$1,831.70"), where kept, it runs
+    // past the line, which a clip or ElementChecks' text-fit shows.
+    private bool Shrinks(int c, float grow, bool row) =>
+        _nodes[c].Layout.Shrink || ShrinksAlong(c, row) || grow > 0 && !(_nodes[c].HasText && (row ? _nodes[c].Layout.Width : _nodes[c].Layout.Height).Kind == SizeKind.Auto);
 
     // True for an auto-width wrapping text node when its width runs along the given axis (row = horizontal).
     // Can be narrower than it measured: text that wraps, or text that ends in an ellipsis when cut (as CSS shrinks a

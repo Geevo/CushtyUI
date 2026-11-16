@@ -45,8 +45,8 @@ public sealed partial class GalleryApp
     {
         Theme t = ui.Theme;
         ColorF white = new(1, 1, 1);
-        using (ui.Row().Key(2).Radius(28).LinearGradient(t.Accent, Look.Partner(_accent), 125).Clip().Padding(new Edges(52, 52, 40, 52))
-            .Gap(40).AlignItems(Align.Center).Shadow(0, 24, 60, t.Accent.WithAlpha(t.IsDark ? 0.30f : 0.28f)).Begin())
+        using (ui.Box().Key(2).Direction(Narrow(ui) ? Axis.Column : Axis.Row).Radius(28).LinearGradient(t.Accent, Look.Partner(_accent), 125).Clip().Padding(new Edges(52, 52, 40, 52))
+            .Gap(40).AlignItems(Narrow(ui) ? Align.Start : Align.Center).Shadow(0, 24, 60, t.Accent.WithAlpha(t.IsDark ? 0.30f : 0.28f)).Begin())
         {
             // Light in the gradient, for the glass to bend.
             ui.Box().Key(1).Absolute(560, -140).Size(420, 420).Radius(210)
@@ -122,7 +122,7 @@ public sealed partial class GalleryApp
     // The app's own numbers, read from its stats as it runs: nothing here is made up.
     private void Numbers(Ui<Msg> ui)
     {
-        using (ui.Grid().Key(3).Columns(4).Gap(16).Begin())
+        using (ui.Grid().Key(3).Columns(Narrow(ui) ? 2 : 4).Gap(16).Begin())
         {
             Number(ui, 1, Pages.Length - 1, "pages to explore", Look.Layout);
             NumberRenders(ui);
@@ -136,7 +136,7 @@ public sealed partial class GalleryApp
         Theme t = ui.Theme;
         ChildScope<Msg> tile = ui.Column().Key(key).Gap(6).Padding(20).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border).Begin();
         using (ui.Box().Key(100).Size(32, 32).Radius(9).Fill(t.Accent.WithAlpha(t.IsDark ? 0.18f : 0.10f)).Center().Role(Role.Decoration).Begin())
-            ui.Icon(icon).Key(1).Size(17, 17).TextColor(t.Accent);
+            ui.Icon(icon).Key(1).Size(17, 17).TextColor(t.AccentText);
         return tile;
     }
 
@@ -154,7 +154,7 @@ public sealed partial class GalleryApp
         using (Tile(ui, 2, Look.Wave))
         {
             ui.Text($"{Stats.RenderCount + 1}").Key(1).FontSize(28).Bold().Padding(new Edges(0, 8, 0, 0));
-            ui.Text("renders so far, this one too").Key(2).FontSize(Look.Small).TextColor(ui.Theme.MutedText);
+            ui.Text("renders so far, this one too").Key(2).FontSize(Look.Small).Wrap().TextColor(ui.Theme.MutedText);
         }
     }
 
@@ -163,7 +163,7 @@ public sealed partial class GalleryApp
         using (Tile(ui, 3, Look.Bolt))
         {
             ui.Text($"{Stats.LastUpdateMs:0.00} ms").Key(1).FontSize(28).Bold().Padding(new Edges(0, 8, 0, 0));
-            ui.Text("to build and lay out the last one").Key(2).FontSize(Look.Small).TextColor(ui.Theme.MutedText);
+            ui.Text("to build and lay out the last one").Key(2).FontSize(Look.Small).Wrap().TextColor(ui.Theme.MutedText);
         }
     }
 
@@ -172,7 +172,7 @@ public sealed partial class GalleryApp
         using (Tile(ui, 4, Look.Chip))
         {
             ui.Text($"{Stats.LastUpdateAllocatedBytes:N0} B").Key(1).FontSize(28).Bold().Padding(new Edges(0, 8, 0, 0));
-            ui.Text("allocated by the last one").Key(2).FontSize(Look.Small).TextColor(ui.Theme.MutedText);
+            ui.Text("allocated by the last one").Key(2).FontSize(Look.Small).Wrap().TextColor(ui.Theme.MutedText);
         }
     }
 

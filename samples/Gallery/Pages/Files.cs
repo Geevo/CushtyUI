@@ -372,7 +372,7 @@ public sealed partial class GalleryApp
                 DiskFolder c = f.Children[e];
                 using (ui.Row().Key(1).Gap(8).AlignItems(Align.Center).Begin())
                 {
-                    ui.Icon(Look.Folder).Key(1).Size(16, 16).TextColor(t.Accent).Role(Role.Decoration);
+                    ui.Icon(Look.Folder).Key(1).Size(16, 16).TextColor(t.AccentText).Role(Role.Decoration);
                     ui.Text(c.Name).Key(2).Ellipsis().Grow();
                 }
                 FbCount(ui, t, c.Children.Count + c.Files);

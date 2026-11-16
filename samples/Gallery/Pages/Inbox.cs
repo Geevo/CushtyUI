@@ -137,21 +137,24 @@ public sealed partial class GalleryApp
 
     private void MailSidebar(Ui<Msg> ui, Theme t)
     {
-        using (ui.Column().Key(1).Width(180).FillHeight().Padding(new Edges(12, 16, 12, 12)).Gap(2).Fill(StageFill(t)).Role(Role.Group).Label("Folders").Begin())
+        // Where the window is narrow, the folders are their icons, named in a tooltip, to leave the reader room.
+        bool narrow = Narrow(ui);
+        using (ui.Column().Key(1).Width(narrow ? 62 : 180).FillHeight().Padding(new Edges(12, 16, 12, 12)).Gap(2).Fill(StageFill(t)).Role(Role.Group).Label("Folders").Begin())
         {
-            ui.Text("Folders").Key(1).FontSize(Look.Caption).Bold().TextColor(t.MutedText).Padding(10, 6);
+            if (!narrow) ui.Text("Folders").Key(1).FontSize(Look.Caption).Bold().TextColor(t.MutedText).Padding(10, 6);
             for (int f = 0; f < MailFolders.Length; f++)
             {
                 bool on = f == _mailFolder;
                 using (ui.Row().Key(f + 2).FillWidth().Height(36).Padding(10, 0).Gap(10).AlignItems(Align.Center).Radius(Look.ControlRadius - 2)
                     .Fill(on ? t.Selection : ColorF.Transparent).HoverFill(on ? t.Selection : t.Hover).PressedFill(t.Pressed)
-                    .OnClick(new Msg(Act.IbFolder, f)).Role(Role.Tab, on).Label(MailFolders[f]).Begin())
+                    .OnClick(new Msg(Act.IbFolder, f)).Role(Role.Tab, on).Label(MailFolders[f]).Tooltip(narrow ? MailFolders[f] : null).Begin())
                 {
-                    ui.Icon(f == 0 ? Look.Inbox : f == 1 ? Look.Star : Look.Archive).Key(1).Size(17, 17).TextColor(on ? t.Accent : t.MutedText).Role(Role.Decoration);
+                    ui.Icon(f == 0 ? Look.Inbox : f == 1 ? Look.Star : Look.Archive).Key(1).Size(17, 17).TextColor(on ? t.AccentText : t.MutedText).Role(Role.Decoration);
+                    if (narrow) continue;
                     ui.Text(MailFolders[f]).Key(2).Grow().FontSize(Look.Small + 0.5f).Bold(on).Role(Role.Decoration);
                     int n = f == 0 ? _mailUnreadInbox : f == 1 ? _mailStarredCount : _mailArchivedCount;
                     if (n > 0)
-                        ui.Text($"{n:N0}").Key(3).FontSize(Look.Caption).TextColor(f == 0 ? t.Accent : t.MutedText).Bold(f == 0).Role(Role.Decoration);
+                        ui.Text($"{n:N0}").Key(3).FontSize(Look.Caption).TextColor(t.Readable(f == 0 ? t.Accent : t.MutedText, on ? t.Selection : default, StageFill(t))).Bold(f == 0).Role(Role.Decoration);
                 }
             }
         }
@@ -159,7 +162,7 @@ public sealed partial class GalleryApp
 
     private void MailList(Ui<Msg> ui, Theme t)
     {
-        using (ui.Column().Key(3).Width(410).FillHeight().Begin())
+        using (ui.Column().Key(3).Width(Narrow(ui) ? 300 : 410).FillHeight().Begin())
         {
             using (ui.Row().Key(1).FillWidth().Padding(new Edges(14, 14, 14, 10)).Gap(10).AlignItems(Align.Center).Begin())
             {
@@ -204,17 +207,17 @@ public sealed partial class GalleryApp
             using (ui.Box().Key(2).Size(36, 36).Radius(18).Fill(tone.WithAlpha(t.IsDark ? 0.28f : 0.16f)).Center().Role(Role.Decoration).Begin())
             {
                 Span<char> initials = [MailFirst[first][0], MailLast[last][0]];
-                ui.Text(initials).Key(1).FontSize(Look.Caption).Bold().TextColor(tone);
+                ui.Text(initials).Key(1).FontSize(Look.Caption).Bold().TextColor(t.Readable(tone, tone.WithAlpha(t.IsDark ? 0.28f : 0.16f), open ? t.Selection : default));
             }
             using (ui.Column().Key(3).Grow().Gap(3).Role(Role.Decoration).Begin())
             {
                 using (ui.Row().Key(1).FillWidth().Gap(8).AlignItems(Align.Center).Begin())
                 {
                     ui.Text($"{MailFirst[first]} {MailLast[last]}").Key(1).Grow().FontSize(Look.Small + 0.5f).Bold(unread).Ellipsis();
-                    MailWhen(ui, i, 2).FontSize(Look.Caption).TextColor(unread ? t.Accent : t.MutedText).Bold(unread);
+                    MailWhen(ui, i, 2).FontSize(Look.Caption).TextColor(t.Readable(unread ? t.Accent : t.MutedText, open ? t.Selection : default)).Bold(unread);
                 }
                 ui.Text(MailTopics[MailTopicOf(i)]).Key(2).FontSize(Look.Small).Bold(unread).Ellipsis();
-                ui.Text(MailLines[MailLineOf(i, 0)]).Key(3).FontSize(Look.Small).TextColor(t.MutedText).Ellipsis();
+                ui.Text(MailLines[MailLineOf(i, 0)]).Key(3).FontSize(Look.Small).TextColor(t.Readable(t.MutedText, open ? t.Selection : default)).Ellipsis();
             }
             using (ui.Box().Key(4).Size(30, 30).Radius(8).Center().HoverFill(t.Hover).PressedFill(t.Pressed)
                 .OnClick(new Msg(Act.IbStar, i)).Role(Role.Checkbox, starred).Label("Star").Tooltip(starred ? "Unstar" : "Star").Begin())
@@ -272,7 +275,7 @@ public sealed partial class GalleryApp
                     using (ui.Box().Key(1).Size(40, 40).Radius(20).Fill(tone.WithAlpha(t.IsDark ? 0.28f : 0.16f)).Center().Role(Role.Decoration).Begin())
                     {
                         Span<char> initials = [MailFirst[first][0], MailLast[last][0]];
-                        ui.Text(initials).Key(1).FontSize(Look.Small).Bold().TextColor(tone);
+                        ui.Text(initials).Key(1).FontSize(Look.Small).Bold().TextColor(t.Readable(tone, tone.WithAlpha(t.IsDark ? 0.28f : 0.16f)));
                     }
                     using (ui.Column().Key(2).Width(1).Grow().Gap(2).Begin())
                     {

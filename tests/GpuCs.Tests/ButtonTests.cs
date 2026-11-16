@@ -66,7 +66,7 @@ public class ButtonTests
         // A point in the padding, clear of the label.
         RgbaImage before = host.Capture();
         await AssertNear(before, (int)save.Bounds.X + 4, (int)save.Bounds.Y + 3, t.Accent);
-        await AssertNear(before, (int)delete.Bounds.X + 4, (int)delete.Bounds.Y + 3, t.Error);
+        await AssertNear(before, (int)delete.Bounds.X + 4, (int)delete.Bounds.Y + 3, t.ErrorFill); // the error colour, darkened where white on it would be under 4.5:1
 
         host.PointerMove(save.Bounds.X + 4, save.Bounds.Y + 3);
         host.Settle();

@@ -33,6 +33,7 @@ public static class ElementChecks
           cut-off      content cut off by a box that clips and doesn't scroll
           off-window   content past the window's edge with nothing to scroll it into view
           small-target a control under 24 x 24 px with others close by, hard to hit
+          squeezed     text pressed into a box a letter or two wide, ending in … or a word a line
           contrast     text too faint against what's behind it (under 4.5:1, or 3:1 from 24 px)
         """;
 
@@ -60,21 +61,23 @@ public static class ElementChecks
 
     private sealed class Walk(IElementInspector tree, List<ElementProblem> problems, RectF window)
     {
-        public readonly List<(int Id, RectF Bounds)> Targets = [];
+        // Each control's whole bounds (its size) and the part that can be hit now (what's close to it).
+        public readonly List<(int Id, RectF Bounds, RectF Hit)> Targets = [];
 
         // WCAG 2.2's target size (minimum): a control under 24 x 24 passes when a 24 px circle on its middle touches no
         // other control and no other small control's circle; its own parts and the control it is part of don't count.
         public void SmallTargets()
         {
-            foreach ((int id, RectF b) in Targets)
+            foreach ((int id, RectF b, RectF hit) in Targets)
             {
+                // A row half scrolled out of view is as big as it was: judge its size whole.
                 if (b.Width >= MinTarget - 0.5f && b.Height >= MinTarget - 0.5f) continue;
                 int crowded = -1;
-                foreach ((int otherId, RectF o) in Targets)
+                foreach ((int otherId, RectF whole, RectF o) in Targets)
                 {
                     if (otherId == id || Inside(id, otherId) || Inside(otherId, id)) continue;
-                    bool small = o.Width < MinTarget - 0.5f || o.Height < MinTarget - 0.5f;
-                    float d = small ? Distance(b.Center, o.Center) : DistanceToRect(b.Center, o);
+                    bool small = whole.Width < MinTarget - 0.5f || whole.Height < MinTarget - 0.5f;
+                    float d = small ? Distance(hit.Center, o.Center) : DistanceToRect(hit.Center, o);
                     if (d < (small ? MinTarget : MinTarget / 2)) { crowded = otherId; break; }
                 }
                 if (crowded < 0 || !tree.TryInspect(id, out ElementInfo e) || !tree.TryInspect(crowded, out ElementInfo near)) continue;
@@ -103,12 +106,12 @@ public static class ElementChecks
         {
             opacity *= e.Paint.Opacity;
             if (opacity <= 0.01f || e.Bounds.Width <= 0 || e.Bounds.Height <= 0) return; // not seen: nothing to trip on
-            if (e.Role == Role.Decoration) return; // a glow, a backdrop: there to look at, not to read or use
             bool popup = (e.Flags & ElementFlags.Popup) != 0;
             if (popup) { clip = -1; clipBounds = window; visible = window; } // over everything, out of its owner's clip
 
             // Content past the box that clips it, or past the window with nothing to scroll it there. A box that
-            // runs over with nothing in it to see (a decoration, empty space) is fine. A child of something already
+            // runs over with nothing in it to read or use (a glow, empty space) is fine. Role.Decoration only hides an
+            // element from a screen reader: what it shows is checked like anything else. A child of something already
             // reported is part of the same problem.
             if (!reported && e.Id != 0 && (e.Flags & ElementFlags.Inert) == 0)
             {
@@ -140,11 +143,18 @@ public static class ElementChecks
                         wide ? $"is {e.TextWidth:0} px wide in a {w:0} px box." : $"is {e.TextHeight:0} px tall in a {h:0} px box.",
                         wide ? "let it wrap (Wrap()), end in … (Ellipsis()), or give it room (Grow(), a wider Width())."
                              : "let its box grow to fit it (no fixed Height()), or make the text shorter or smaller."));
+                // Fits only by ending in … after a letter or two, or by wrapping a word to a line: squeezed by its
+                // neighbours rather than laid out for. Short labels ("OK", "3") are left alone.
+                else if (e.Text.Length > 3 && e.FontSize > 0 && w < e.FontSize * 2.5f
+                         && ((e.Flags & ElementFlags.Ellipsis) != 0 && e.TextWidth > w + 1 || e.TextHeight > e.FontSize * 2.6f))
+                    problems.Add(Problem(tree, e, "squeezed",
+                        $"is squeezed into a {w:0} px wide box{((e.Flags & ElementFlags.Ellipsis) != 0 ? ", ending in … after a letter or two" : ", a word or two a line")}.",
+                        "give it room: a Width() or MinWidth() on it or its column, Grow() on it, or less beside it at this size."));
 
                 if (!disabled && e.Paint.TextColor.A > 0)
                 {
                     ColorF fg = ColorF.Over(background, e.Paint.TextColor with { A = e.Paint.TextColor.A * opacity });
-                    double ratio = Contrast(fg, background);
+                    double ratio = fg.Contrast(background);
                     double need = e.FontSize >= 24 ? 3 : 4.5;
                     if (ratio < need - 0.05)
                         problems.Add(Problem(tree, e, "contrast", $"is {ratio:0.0}:1 against what's behind it, under {need}:1 ({e.Paint.TextColor} on {background with { A = 1 }}).",
@@ -154,7 +164,7 @@ public static class ElementChecks
 
             // A target is where it can be hit: what a scroller or a clipping box hides of it can't be.
             RectF hit = Intersect(visible, e.Bounds);
-            if (!disabled && IsTarget(e) && hit.Width > 0 && hit.Height > 0) Targets.Add((e.Id, hit));
+            if (!disabled && IsTarget(e) && hit.Width > 0 && hit.Height > 0) Targets.Add((e.Id, e.Bounds, hit));
 
             bool clips = (e.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) != 0;
             // A scroller's content may run past it: that's what scrolling is for. Nothing inside it is cut off by it.
@@ -171,7 +181,7 @@ public static class ElementChecks
     // descendants count where it doesn't clip them itself.
     private static float OverflowingContent(IElementInspector tree, in ElementInfo e, RectF box)
     {
-        if (e.Role == Role.Decoration || e.Paint.Opacity <= 0.01f || e.Bounds.Width <= 0 || e.Bounds.Height <= 0) return 0;
+        if (e.Paint.Opacity <= 0.01f || e.Bounds.Width <= 0 || e.Bounds.Height <= 0) return 0;
         bool content = (e.Flags & (ElementFlags.Text | ElementFlags.Clickable)) != 0 || Semantics.NeedsName(e.Role);
         float over = content ? Over(e.Bounds, box) : 0;
         if ((e.Flags & (ElementFlags.Clips | ElementFlags.Scrolls | ElementFlags.Popup)) != 0) return over;
@@ -204,17 +214,6 @@ public static class ElementChecks
 
     private static string At(in ElementInfo box) =>
         box.SourceFile != null ? $" ({ElementInspection.ShortPath(box.SourceFile)}:{box.SourceLine})" : "";
-
-    /// <summary>WCAG's contrast ratio between two opaque sRGB colours, 1 to 21.</summary>
-    public static double Contrast(ColorF a, ColorF b)
-    {
-        double la = Luminance(a), lb = Luminance(b);
-        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
-    }
-
-    private static double Luminance(ColorF c) => 0.2126 * Lin(c.R) + 0.7152 * Lin(c.G) + 0.0722 * Lin(c.B);
-
-    private static double Lin(float c) => c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
 
     private static ElementProblem Problem(IElementInspector tree, in ElementInfo e, string code, string message, string fix)
     {

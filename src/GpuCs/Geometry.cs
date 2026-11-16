@@ -81,6 +81,64 @@ public readonly record struct ColorF(float R, float G, float B, float A = 1f)
     public ColorF Mix(ColorF other, float t) =>
         new(R + (other.R - R) * t, G + (other.G - G) * t, B + (other.B - B) * t, A + (other.A - A) * t);
 
+    /// <summary>WCAG's relative luminance of the colour, 0 for black to 1 for white, ignoring alpha.</summary>
+    public float Luminance => 0.2126f * ToLinear(R) + 0.7152f * ToLinear(G) + 0.0722f * ToLinear(B);
+
+    /// <summary>WCAG's contrast ratio between this colour and <paramref name="other"/>, 1 to 21, ignoring alpha: text
+    /// wants 4.5, or 3 from 24 px or for a control's edge.</summary>
+    public float Contrast(ColorF other)
+    {
+        float a = Luminance, b = other.Luminance;
+        return (MathF.Max(a, b) + 0.05f) / (MathF.Min(a, b) + 0.05f);
+    }
+
+    /// <summary>
+    /// This colour, as little lighter or darker as it takes to reach <paramref name="minContrast"/> against
+    /// <paramref name="background"/>, keeping its hue and chroma in Oklab: the accent as text on a dark page, a tag's colour
+    /// on its own tint, an avatar's fill under white initials (<c>fill.ReadableOn(ColorF.White)</c>). A colour that already
+    /// reads is returned as it is; one that can't reach it either way comes back as black or white, whichever is further.
+    /// </summary>
+    public ColorF ReadableOn(ColorF background, float minContrast = 4.5f)
+    {
+        // The search takes a few microseconds; pages ask for the same few pairs every render, so the answers are kept,
+        // a small table per thread.
+        Readable[] cache = s_readable ??= new Readable[64];
+        int slot = (HashCode.Combine(this, background, minContrast) & int.MaxValue) % cache.Length;
+        ref Readable hit = ref cache[slot];
+        if (hit.Set && hit.From == this && hit.On == background && hit.Min == minContrast) return hit.Result;
+        ColorF result = SearchReadable(background, minContrast);
+        hit = new Readable(this, background, minContrast, result, true);
+        return result;
+    }
+
+    private readonly record struct Readable(ColorF From, ColorF On, float Min, ColorF Result, bool Set);
+
+    [ThreadStatic] private static Readable[]? s_readable;
+
+    private ColorF SearchReadable(ColorF background, float minContrast)
+    {
+        if (Contrast(background) >= minContrast) return this;
+        (float l, float a, float b, _) = ToOklab();
+        float bgL = background.ToOklab().L;
+        // Away from the background first; the other way only if that can't get there.
+        bool lighter = l >= bgL;
+        for (int attempt = 0; attempt < 2; attempt++, lighter = !lighter)
+        {
+            float far = lighter ? 1f : 0f;
+            if (FromOklab(far, a, b, A).Contrast(background) < minContrast) continue;
+            float near = l;
+            for (int i = 0; i < 24; i++)
+            {
+                float mid = (near + far) * 0.5f;
+                if (FromOklab(mid, a, b, A).Contrast(background) >= minContrast) far = mid;
+                else near = mid;
+            }
+            return FromOklab(far, a, b, A);
+        }
+        ColorF white = new(1, 1, 1, A), black = new(0, 0, 0, A);
+        return white.Contrast(background) >= black.Contrast(background) ? white : black;
+    }
+
     /// <summary>The colour in Oklab: lightness 0 to 1, and the a and b axes (about -0.4 to 0.4), with its alpha.</summary>
     public (float L, float A, float B, float Alpha) ToOklab()
     {

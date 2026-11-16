@@ -185,7 +185,7 @@ public sealed partial class GalleryApp
             if (over)
                 using (ui.Column().Key(10).Absolute(0, 0).FillWidth().FillHeight().Center().Gap(10).Fill(t.Surface.WithAlpha(0.88f)).Role(Role.Decoration).Begin())
                 {
-                    ui.Icon(Look.Open).Key(1).Size(32, 32).TextColor(t.Accent);
+                    ui.Icon(Look.Open).Key(1).Size(32, 32).TextColor(t.AccentText);
                     ui.Text("Drop to open it in a new tab").Key(2).FontSize(Look.Lead).Bold();
                     ui.Text("Markdown, HTML or plain text").Key(3).FontSize(Look.Small).TextColor(t.MutedText);
                 }
@@ -367,7 +367,7 @@ public sealed partial class GalleryApp
 
     private void EdTabFace(Ui<Msg> ui, Theme t, EdDoc d, int i, bool on)
     {
-        ui.Icon(Look.Doc).Key(1).Size(14, 14).TextColor(on ? t.Accent : t.MutedText).Role(Role.Decoration);
+        ui.Icon(Look.Doc).Key(1).Size(14, 14).TextColor(on ? t.AccentText : t.MutedText).Role(Role.Decoration);
         ui.Text(d.Name).Key(2).FontSize(Look.Small).Bold(on).TextColor(on ? t.Text : t.MutedText).Ellipsis();
         bool dirty = d.Dirty;
         using (ui.Box().Key(3).Size(22, 22).Radius(6).Center().HoverFill(t.Hover).PressedFill(t.Pressed)
@@ -429,7 +429,7 @@ public sealed partial class GalleryApp
             using (ui.Box().Key(8).Height(30).Padding(10, 0).Center().Radius(8).Fill(_edFindCase ? t.Accent.WithAlpha(t.IsDark ? 0.24f : 0.14f) : ColorF.Transparent)
                 .HoverFill(_edFindCase ? t.Accent.WithAlpha(0.2f) : t.Hover).PressedFill(t.Pressed).OnClick(new Msg(Act.EdFindCase))
                 .Role(Role.Checkbox, _edFindCase).Label("Match case").Tooltip("Match case").KeepsFocus().Begin())
-                ui.Text("Aa").Key(1).FontSize(Look.Small).Bold().TextColor(_edFindCase ? t.Accent : t.Text).Role(Role.Decoration);
+                ui.Text("Aa").Key(1).FontSize(Look.Small).Bold().TextColor(_edFindCase ? t.AccentText : t.Text).Role(Role.Decoration);
             ui.Box().Key(9).Grow();
             IconButton(ui, 10, Look.Plus, "Close (Escape)", t.MutedText, new Msg(Act.EdFindClose)).Rotate(45);
         }

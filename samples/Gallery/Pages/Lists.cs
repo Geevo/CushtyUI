@@ -208,7 +208,7 @@ public sealed partial class GalleryApp
                 if (_person >= 0)
                 {
                     ref Person p = ref _people[_person];
-                    ui.Text($"Selected: {FirstNames[p.First]} {LastNames[p.Last]}").Key(4).FontSize(Look.Small).TextColor(t.Accent);
+                    ui.Text($"Selected: {FirstNames[p.First]} {LastNames[p.Last]}").Key(4).FontSize(Look.Small).TextColor(t.AccentText);
                 }
             }
 
@@ -266,7 +266,7 @@ public sealed partial class GalleryApp
         {
             if (headed)
                 using (ui.Row().Key(1).Height(LetterHeading).Padding(12, 0).AlignItems(Align.End).Begin())
-                    ui.Text(LastNames[p.Last].AsSpan(0, 1)).Key(1).FontSize(Look.Caption).Bold().TextColor(t.Accent);
+                    ui.Text(LastNames[p.Last].AsSpan(0, 1)).Key(1).FontSize(Look.Caption).Bold().TextColor(t.AccentText);
             using (ui.Row().Key(2).Height(PersonRow).FillWidth().Padding(12, 0).Gap(12).AlignItems(Align.Center).Radius(Look.ControlRadius - 2)
                 .Fill(selected ? t.Selection : ColorF.Transparent).HoverFill(selected ? t.Selection : t.Hover)
                 .OnClick(new Msg(Act.Person, index)).Role(Role.Option, selected).Begin())
@@ -276,7 +276,7 @@ public sealed partial class GalleryApp
                     .Justify(Justify.Center).AlignItems(Align.Center).Role(Role.Decoration).Begin())
                 {
                     Span<char> initials = [FirstNames[p.First][0], LastNames[p.Last][0]];
-                    ui.Text(initials).Key(1).FontSize(Look.Caption).Bold().TextColor(tone);
+                    ui.Text(initials).Key(1).FontSize(Look.Caption).Bold().TextColor(t.Readable(tone, tone.WithAlpha(t.IsDark ? 0.28f : 0.16f)));
                 }
                 using (ui.Column().Key(2).Grow().Gap(2).Begin())
                 {

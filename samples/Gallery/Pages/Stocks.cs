@@ -469,7 +469,8 @@ public sealed partial class GalleryApp
             using (ui.Column().Key(2).Width(1).Grow().Gap(20).Begin())
             {
                 ChartCard(ui, 1, t);
-                using (ui.Row().Key(2).FillWidth().Gap(20).AlignItems(Align.Stretch).Begin())
+                // Side by side, or one above the other where the window is too narrow for both.
+                using (ui.Box().Key(2).Direction(Narrow(ui) ? Axis.Column : Axis.Row).FillWidth().Gap(20).AlignItems(Align.Stretch).Begin())
                 {
                     StatsCard(ui, 1, t);
                     TicketCard(ui, 2, t);
@@ -486,7 +487,7 @@ public sealed partial class GalleryApp
     {
         double value = HoldingsValue(), change = HoldingsDayChange(), before = value - change;
         int minutes = 570 + (_dayCount - 1) * 5;
-        using (ui.Row().Key(key).FillWidth().Gap(20).Begin())
+        using (ui.Grid().Key(key).FillWidth().Columns(3).Gap(20).Begin())
         {
             using (SummaryTile(ui, 1, t, "Portfolio"))
             {
@@ -510,14 +511,15 @@ public sealed partial class GalleryApp
                     }
                     ui.Text($"Open · {minutes / 60}:{minutes % 60:00}").Key(2).FontSize(28).Bold();
                 }
-                ui.Text("Five minutes go by every six seconds").Key(3).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text("Five minutes go by every six seconds").Key(3).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
             }
         }
     }
 
     private static ChildScope<Msg> SummaryTile(Ui<Msg> ui, int key, Theme t, string title)
     {
-        ChildScope<Msg> tile = ui.Column().Key(key).Width(1).Grow().Gap(6).Padding(20, 18).Radius(Look.CardRadius).Fill(t.Surface)
+        // A grid cell each (Stocks three across, RMM four or two): the tile fills it.
+        ChildScope<Msg> tile = ui.Column().Key(key).FillWidth().Gap(6).Padding(20, 18).Radius(Look.CardRadius).Fill(t.Surface)
             .Border(1, t.Border).Role(Role.Group).Label(title).Begin();
         ui.Text(title).Key(1).FontSize(Look.Caption).Bold().TextColor(t.MutedText);
         return tile;
@@ -599,7 +601,7 @@ public sealed partial class GalleryApp
                 ui.Text($"{Price(s):N2}").Key(1).Bold().Padding(5, 1).Radius(5)
                     .Fill(flash == 0 ? tone.WithAlpha(0) : tone.WithAlpha(t.IsDark ? 0.28f : 0.18f)).Animate(t.Spring);
                 ui.Text($"{change / _prevClose[s] * 100:+0.00;−0.00}%").Key(2).FontSize(Look.Caption).Bold().TextColor(t.OnAccent)
-                    .Padding(6, 2).Radius(6).Fill(tone).Animate(t.Spring);
+                    .Padding(6, 2).Radius(6).Fill(tone.ReadableOn(t.OnAccent)).Animate(t.Spring);
             }
         }
     }
@@ -623,14 +625,14 @@ public sealed partial class GalleryApp
         ColorF tone = UpDown(t, last - baseline);
         using (ui.Column().Key(key).FillWidth().Gap(16).Padding(24).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border).Begin())
         {
-            using (ui.Row().Key(1).FillWidth().Gap(16).AlignItems(Align.Start).Begin())
+            using (ui.Row().Key(1).FillWidth().Gap(16).WrapItems().AlignItems(Align.Start).Begin())
             {
                 using (ui.Column().Key(1).Gap(4).Grow().Begin())
                 {
                     using (ui.Row().Key(1).Gap(10).AlignItems(Align.Center).Begin())
                     {
-                        ui.Text(StockSym[s]).Key(1).FontSize(Look.Caption).Bold().TextColor(t.Accent).Padding(8, 3).Radius(6)
-                            .Fill(t.Accent.WithAlpha(t.IsDark ? 0.18f : 0.10f));
+                        ColorF chip = t.Accent.WithAlpha(t.IsDark ? 0.18f : 0.10f);
+                        ui.Text(StockSym[s]).Key(1).FontSize(Look.Caption).Bold().TextColor(t.Readable(t.Accent, chip)).Padding(8, 3).Radius(6).Fill(chip);
                         ui.Text(StockName[s]).Key(2).FontSize(Look.Lead).Bold().Ellipsis();
                     }
                     using (ui.Row().Key(2).Gap(12).AlignItems(Align.End).Begin())
@@ -640,7 +642,7 @@ public sealed partial class GalleryApp
                             .FontSize(Look.Lead).Bold().TextColor(UpDown(t, change)).Padding(new Edges(0, 0, 0, 8)).Animate(t.Spring);
                     }
                     if (hovering) HoverTime(ui, 3, t, _hover);
-                    else ui.Text($"{StockSector[s]} · {RangeSpans[_stockRange]}").Key(3).FontSize(Look.Small).TextColor(t.MutedText);
+                    else ui.Text($"{StockSector[s]} · {RangeSpans[_stockRange]}").Key(3).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
                 }
                 using (ui.Segmented().Key(2).Label("Range").Begin())
                     for (int r = 0; r < RangeNames.Length; r++)
@@ -744,7 +746,7 @@ public sealed partial class GalleryApp
     {
         int s = _stock;
         float price = Price(s);
-        using (ui.Column().Key(key).Width(1).Grow().Gap(14).Padding(24).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border).Begin())
+        using (ui.Column().Key(key).Width(Narrow(ui) ? Length.Fill() : 1f).Grow().Gap(14).Padding(24).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border).Begin())
         {
             ui.Text("Key stats").Key(1).FontSize(Look.Lead).Bold();
             using (ui.Grid().Key(2).Columns(2).Gap(10).FillWidth().Begin())
@@ -792,7 +794,7 @@ public sealed partial class GalleryApp
         int qty = (int)_orderShares.Value;
         double total = qty * at;
         bool can = _sell ? qty <= _held[s] : total <= _cash;
-        using (ui.Column().Key(key).Width(1).Grow().Gap(14).Padding(24).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border)
+        using (ui.Column().Key(key).Width(Narrow(ui) ? Length.Fill() : 1f).Grow().Gap(14).Padding(24).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border)
             .Role(Role.Group).Label("Order").Begin())
         {
             using (ui.Row().Key(1).FillWidth().AlignItems(Align.Center).Begin())
@@ -949,7 +951,7 @@ public sealed partial class GalleryApp
                 ChartRetarget();
                 break;
             case Act.SkResize:
-                if (Tree.TryGetBounds("stocks.chart", out RectF chart)) _chartW = chart.Width;
+                if (Tree.TryGetLaidOutBounds("stocks.chart", out RectF chart)) _chartW = chart.Width;
                 break;
             case Act.SkHover:
                 _hover = _chartPointer.Inside && _chartPointer.Point.X < _chartW - ChartGutter

@@ -473,7 +473,7 @@ public sealed partial class GalleryApp
 
     private static Element<Msg> ChFace(Ui<Msg> ui, int key, int who, float size)
     {
-        Element<Msg> face = ui.Box().Key(key).Size(size, size).Radius(size / 2).Fill(ChColours[who]).Center().Role(Role.Decoration);
+        Element<Msg> face = ui.Box().Key(key).Size(size, size).Radius(size / 2).Fill(ChColours[who].ReadableOn(ColorF.White)).Center().Role(Role.Decoration);
         using (face.Begin())
             ui.Text(ChInitials[who]).Key(1).FontSize(size * 0.36f).Bold().TextColor(ColorF.White);
         return face;
@@ -632,8 +632,8 @@ public sealed partial class GalleryApp
             .Fill(mine ? t.Accent.WithAlpha(0.14f) : t.Track).Border(1, mine ? t.Accent : ColorF.Transparent).HoverFill(mine ? t.Accent.WithAlpha(0.22f) : t.Hover)
             .OnClick(click).Role(Role.Button).Selected(mine).Label(icon == Look.Heart ? "Love" : "Done").Transition(Transition.Zoom()).Begin())
         {
-            ui.Icon(icon).Key(1).Size(12, 12).TextColor(mine ? t.Accent : t.MutedText).Role(Role.Decoration);
-            ui.Text($"{count}").Key(2).FontSize(Look.Caption).Bold().TextColor(mine ? t.Accent : t.MutedText);
+            ui.Icon(icon).Key(1).Size(12, 12).TextColor(mine ? t.Readable(t.Accent, t.Accent.WithAlpha(0.14f)) : t.Readable(t.MutedText, t.Track)).Role(Role.Decoration);
+            ui.Text($"{count}").Key(2).FontSize(Look.Caption).Bold().TextColor(mine ? t.Readable(t.Accent, t.Accent.WithAlpha(0.14f)) : t.Readable(t.MutedText, t.Track));
         }
     }
 
@@ -662,8 +662,8 @@ public sealed partial class GalleryApp
                 if (_chReplyTo >= 0 && ChFind(c, _chReplyTo) is { } quoted)
                     using (ui.Row().Key(1).FillWidth().Gap(8).Padding(new Edges(12, 8, 6, 0)).AlignItems(Align.Center).Transition(Transition.Fade()).Begin())
                     {
-                        ui.Icon(Look.Undo).Key(1).Size(14, 14).TextColor(t.Accent).Role(Role.Decoration);
-                        ui.Text(ChReplying[quoted.Who]).Key(2).FontSize(Look.Caption).Bold().TextColor(t.Accent);
+                        ui.Icon(Look.Undo).Key(1).Size(14, 14).TextColor(t.AccentText).Role(Role.Decoration);
+                        ui.Text(ChReplying[quoted.Who]).Key(2).FontSize(Look.Caption).Bold().TextColor(t.AccentText);
                         ui.Text(quoted.Text).Key(3).FontSize(Look.Caption).TextColor(t.MutedText).Ellipsis().Grow();
                         ChTool(ui, 4, t, Look.Plus, "Cancel reply", new Msg(Act.ChReplyCancel));
                     }

@@ -74,6 +74,11 @@ public record struct LayoutStyle
     public float Gap;
     /// <summary>Weight for taking remaining space along the parent's main axis (0 = don't grow).</summary>
     public float Grow;
+    /// <summary>
+    /// Gives way along the parent's main axis when the line is short of room, in proportion to its size and down to
+    /// its min size, as CSS's flex-shrink does: a fixed <c>Width()</c> is then where it starts, not what it must be.
+    /// </summary>
+    public bool Shrink;
     public Axis Direction;
     public Align AlignItems;
     /// <summary>This child's own cross-axis placement, over its parent's <see cref="AlignItems"/> (null: the parent's).

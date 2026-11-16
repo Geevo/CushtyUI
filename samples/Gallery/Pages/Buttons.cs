@@ -41,8 +41,8 @@ public sealed partial class GalleryApp
                     .PressedFill(t.Accent.WithAlpha(t.IsDark ? 0.34f : 0.22f))
                     .OnClick(new Msg(Act.Click, 3)).Role(Role.Button).Label(ButtonNames[3]).Begin())
                 {
-                    ui.Icon(Look.Plus).Key(1).Size(16, 16).TextColor(t.Accent).Role(Role.Decoration);
-                    ui.Text(ButtonNames[3]).Key(2).TextColor(t.Accent).Bold().Role(Role.Decoration);
+                    ui.Icon(Look.Plus).Key(1).Size(16, 16).TextColor(t.Readable(t.Accent, t.Accent.WithAlpha(t.IsDark ? 0.18f : 0.10f))).Role(Role.Decoration);
+                    ui.Text(ButtonNames[3]).Key(2).TextColor(t.Readable(t.Accent, t.Accent.WithAlpha(t.IsDark ? 0.18f : 0.10f))).Bold().Role(Role.Decoration);
                 }
                 using (ui.Box().Key(7).Size(36, 36).Radius(18).Center().Border(1, t.Border)
                     .Fill(_liked ? t.Error.WithAlpha(0.14f) : ColorF.Transparent).HoverFill(t.Hover)

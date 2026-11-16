@@ -225,7 +225,8 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         ElementFlags flags = ElementFlags.None;
         if (node.HasText) flags |= ElementFlags.Text;
         if (node.HasClick) flags |= ElementFlags.Clickable;
-        if (node.Layout.Scroll != ScrollMode.None) flags |= ElementFlags.Scrolls;
+        // A table's header moves sideways with a body that scrolls both ways, so what runs past it scrolls into view too.
+        if (node.Layout.Scroll != ScrollMode.None || node.Part == ControlPart.TableHeader && node.SentScrollFollow != 0) flags |= ElementFlags.Scrolls;
         if (node.Layout.Clip) flags |= ElementFlags.Clips;
         if (node.Virtual) flags |= ElementFlags.Virtual;
         if (node.Layout.StickToEnd) flags |= ElementFlags.StickToEnd;

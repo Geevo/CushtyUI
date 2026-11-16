@@ -485,29 +485,29 @@ public sealed partial class GalleryApp
             if (RmOpen(i, RmAlert.Backup) < 0) backups++;
         }
         int critical = RmAlertsOpen(true), warnings = RmAlertsOpen(false);
-        using (ui.Row().Key(key).FillWidth().Gap(20).Begin())
+        using (ui.Grid().Key(key).FillWidth().Columns(Narrow(ui) ? 2 : 4).Gap(20).Begin())
         {
             using (SummaryTile(ui, 1, t, "Devices"))
             {
                 ui.Text($"{online} online").Key(2).FontSize(28).Bold();
-                ui.Text($"of {dev.Length} · {dev.Length - online} not responding").Key(3).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text($"of {dev.Length} · {dev.Length - online} not responding").Key(3).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
             }
             using (SummaryTile(ui, 2, t, "Alerts"))
             {
                 ui.Text($"{critical + warnings} open").Key(2).FontSize(28).Bold().TextColor(critical > 0 ? t.Error : warnings > 0 ? t.Warning : t.Success)
                     .Animate(t.Spring);
-                ui.Text($"{critical} critical · {warnings} {(warnings == 1 ? "warning" : "warnings")}").Key(3).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text($"{critical} critical · {warnings} {(warnings == 1 ? "warning" : "warnings")}").Key(3).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
             }
             using (SummaryTile(ui, 3, t, "Patching"))
             {
-                ui.Text($"{patched * 100 / dev.Length}% up to date").Key(2).FontSize(28).Bold();
-                if (waiting == 0) ui.Text("Every device is up to date").Key(3).FontSize(Look.Small).TextColor(t.MutedText);
-                else ui.Text($"{waiting} updates waiting on {behind} {(behind == 1 ? "device" : "devices")}").Key(3).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text($"{patched * 100 / dev.Length}%").Key(2).FontSize(28).Bold();
+                if (waiting == 0) ui.Text("Every device is up to date").Key(3).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
+                else ui.Text($"up to date · {waiting} updates waiting on {behind} {(behind == 1 ? "device" : "devices")}").Key(3).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
             }
             using (SummaryTile(ui, 4, t, "Backups"))
             {
                 ui.Text($"{backups} of {dev.Length}").Key(2).FontSize(28).Bold();
-                ui.Text("Last night at 01:00").Key(3).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text("Last night at 01:00").Key(3).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
             }
         }
     }
@@ -547,6 +547,8 @@ public sealed partial class GalleryApp
         int i = _rmRows[r];
         RmDevice d = _rmDev![i];
         bool on = d.State == RmState.Online;
+        // Muted text on a selected row reads on the selection, not the page.
+        ColorF muted = t.Readable(t.MutedText, _rmTable.IsSelected(r) ? t.Selection : default);
         using (ui.TableRow(_rmTable, r).Begin())
         {
             using (ui.Row().Key(1).Gap(10).AlignItems(Align.Center).Begin())
@@ -554,8 +556,8 @@ public sealed partial class GalleryApp
                 ui.Box().Key(1).Size(8, 8).Radius(4).Fill(RmDot(t, i)).Role(Role.Decoration);
                 ui.Text(d.Name).Key(2).Bold().Ellipsis().Grow();
             }
-            ui.Text(RmClients[d.Client]).Key(2).TextColor(t.MutedText);
-            ui.Text(RmOsNames[d.Os]).Key(3).TextColor(t.MutedText);
+            ui.Text(RmClients[d.Client]).Key(2).TextColor(muted);
+            ui.Text(RmOsNames[d.Os]).Key(3).TextColor(muted);
             if (on)
                 using (ui.Row().Key(4).Gap(8).AlignItems(Align.Center).Begin())
                 {
@@ -563,20 +565,20 @@ public sealed partial class GalleryApp
                         ui.Box().Key(1).Size(MathF.Max(3, 52 * d.Cpu / 100), 6).Radius(3).Fill(RmLoad(t, d.Cpu));
                     ui.Text($"{d.Cpu:0}%").Key(2);
                 }
-            else ui.Text("—").Key(4).TextColor(t.MutedText);
+            else ui.Text("—").Key(4).TextColor(muted);
             if (on) ui.Text($"{d.Mem:0}%").Key(5);
-            else ui.Text("—").Key(5).TextColor(t.MutedText);
+            else ui.Text("—").Key(5).TextColor(muted);
             ui.Text($"{d.DiskUsed * 100:0}%").Key(6).TextColor(d.DiskUsed >= 0.9f ? t.Error : t.Text);
-            if (d.Patches == 0) ui.Text("None").Key(7).TextColor(t.MutedText);
+            if (d.Patches == 0) ui.Text("None").Key(7).TextColor(muted);
             else ui.Text($"{d.Patches}").Key(7).TextColor(t.Warning).Bold();
             switch (d.State)
             {
-                case RmState.Online: ui.Text("Now").Key(8).TextColor(t.MutedText); break;
-                case RmState.Restarting: ui.Text("Restarting…").Key(8).TextColor(t.Accent); break;
-                case RmState.Waking: ui.Text("Waking…").Key(8).TextColor(t.Accent); break;
+                case RmState.Online: ui.Text("Now").Key(8).TextColor(muted); break;
+                case RmState.Restarting: ui.Text("Restarting…").Key(8).TextColor(t.AccentText); break;
+                case RmState.Waking: ui.Text("Waking…").Key(8).TextColor(t.AccentText); break;
                 default:
                     Span<char> b = stackalloc char[24];
-                    ui.Text(RmAgo(b, _rmClock - d.Since)).Key(8).TextColor(t.MutedText);
+                    ui.Text(RmAgo(b, _rmClock - d.Since)).Key(8).TextColor(muted);
                     break;
             }
         }
@@ -593,11 +595,11 @@ public sealed partial class GalleryApp
             using (ui.Row().Key(1).FillWidth().Gap(14).AlignItems(Align.Center).Begin())
             {
                 using (ui.Box().Key(1).Size(44, 44).Radius(12).Fill(t.Accent.WithAlpha(0.14f)).Center().Role(Role.Decoration).Begin())
-                    ui.Icon(d.Kind == 2 ? Look.Server : d.Kind == 1 ? Look.Laptop : Look.Monitor).Key(1).Size(22, 22).TextColor(t.Accent);
+                    ui.Icon(d.Kind == 2 ? Look.Server : d.Kind == 1 ? Look.Laptop : Look.Monitor).Key(1).Size(22, 22).TextColor(t.AccentText);
                 using (ui.Column().Key(2).Gap(3).Grow().Begin())
                 {
                     ui.Text(d.Name).Key(1).FontSize(Look.Lead + 2).Bold();
-                    ui.Text($"{RmClients[d.Client]} · {d.Who}").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+                    ui.Text($"{RmClients[d.Client]} · {d.Who}").Key(2).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
                 }
                 RmPill(ui, 3, t, d);
             }
@@ -636,9 +638,11 @@ public sealed partial class GalleryApp
             }
             RmJobLine(ui, 3, t, d);
             // The operating system is the longest fact ("Windows Server 2022"): its column is the widest.
-            using (ui.Grid().Key(4).Columns(Track.Fr(1.6f), Track.Fr(1.1f), Track.Fr(1), Track.Fr(1.1f)).FillWidth().Gap(16).Begin())
+            // Two to a row where the window is narrow.
+            Element<Msg> facts = Narrow(ui) ? ui.Grid().Columns(Track.Fr(1), Track.Fr(1)) : ui.Grid().Columns(Track.Fr(1.6f), Track.Fr(1.1f), Track.Fr(1), Track.Fr(1.1f));
+            using (facts.Key(4).FillWidth().Gap(16).Begin())
             {
-                using (RmFact(ui, 1, t, "Operating system")) ui.Text(RmOsNames[d.Os]).Key(2);
+                using (RmFact(ui, 1, t, "Operating system")) ui.Text(RmOsNames[d.Os]).Key(2).Wrap();
                 using (RmFact(ui, 2, t, "IP address")) ui.Text(d.Ip).Key(2);
                 using (RmFact(ui, 3, t, on ? "Up for" : "Offline for"))
                 {
@@ -729,7 +733,7 @@ public sealed partial class GalleryApp
             {
                 ui.Text(name).Key(1).FontSize(Look.Caption).Bold().TextColor(t.MutedText).Grow();
                 if (float.IsNaN(now)) ui.Text("No data").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
-                else ui.Text($"{now:0}%").Key(2).Bold().TextColor(tone).Animate(t.Spring);
+                else ui.Text($"{now:0}%").Key(2).Bold().TextColor(t.Readable(tone)).Animate(t.Spring);
             }
             using (ui.Box().Key(2).FillWidth().Height(96).Clip().Snap().Begin())
             {
@@ -777,23 +781,23 @@ public sealed partial class GalleryApp
             {
                 switch (_lgKind[k])
                 {
-                    case RmLog.Scan when arg == 0: ui.Text("Patch scan: up to date").Key(1).FontSize(Look.Small); break;
-                    case RmLog.Scan: ui.Text($"Patch scan: {arg:0} updates available").Key(1).FontSize(Look.Small); break;
-                    case RmLog.BackupDone: ui.Text($"Backup finished, {arg:0.0} GB").Key(1).FontSize(Look.Small); break;
-                    case RmLog.RestartAsked: ui.Text("Restart sent by you").Key(1).FontSize(Look.Small); break;
-                    case RmLog.Back: ui.Text("Back online after a restart").Key(1).FontSize(Look.Small); break;
-                    case RmLog.WakeAsked: ui.Text("Wake sent by you").Key(1).FontSize(Look.Small); break;
-                    case RmLog.Woke: ui.Text("Woke up and reported in").Key(1).FontSize(Look.Small); break;
-                    case RmLog.UpdatesStarted: ui.Text($"Installing {arg:0} updates, sent by you").Key(1).FontSize(Look.Small); break;
-                    case RmLog.UpdatesDone: ui.Text($"Installed {arg:0} updates").Key(1).FontSize(Look.Small); break;
+                    case RmLog.Scan when arg == 0: ui.Text("Patch scan: up to date").Key(1).FontSize(Look.Small).Wrap(); break;
+                    case RmLog.Scan: ui.Text($"Patch scan: {arg:0} updates available").Key(1).FontSize(Look.Small).Wrap(); break;
+                    case RmLog.BackupDone: ui.Text($"Backup finished, {arg:0.0} GB").Key(1).FontSize(Look.Small).Wrap(); break;
+                    case RmLog.RestartAsked: ui.Text("Restart sent by you").Key(1).FontSize(Look.Small).Wrap(); break;
+                    case RmLog.Back: ui.Text("Back online after a restart").Key(1).FontSize(Look.Small).Wrap(); break;
+                    case RmLog.WakeAsked: ui.Text("Wake sent by you").Key(1).FontSize(Look.Small).Wrap(); break;
+                    case RmLog.Woke: ui.Text("Woke up and reported in").Key(1).FontSize(Look.Small).Wrap(); break;
+                    case RmLog.UpdatesStarted: ui.Text($"Installing {arg:0} updates, sent by you").Key(1).FontSize(Look.Small).Wrap(); break;
+                    case RmLog.UpdatesDone: ui.Text($"Installed {arg:0} updates").Key(1).FontSize(Look.Small).Wrap(); break;
                     case RmLog.Script:
                         int s = (int)(arg / 100_000);
                         float v = arg - s * 100_000;
                         switch (s)
                         {
-                            case 0: ui.Text($"Clean up disk: {v:0.0} GB freed").Key(1).FontSize(Look.Small); break;
-                            case 3: ui.Text($"Run backup now: {v:0.0} GB backed up").Key(1).FontSize(Look.Small); break;
-                            default: ui.Text($"{RmScripts[s]}: done").Key(1).FontSize(Look.Small); break;
+                            case 0: ui.Text($"Clean up disk: {v:0.0} GB freed").Key(1).FontSize(Look.Small).Wrap(); break;
+                            case 3: ui.Text($"Run backup now: {v:0.0} GB backed up").Key(1).FontSize(Look.Small).Wrap(); break;
+                            default: ui.Text($"{RmScripts[s]}: done").Key(1).FontSize(Look.Small).Wrap(); break;
                         }
                         break;
                 }

@@ -225,7 +225,7 @@ public sealed partial class GalleryApp
             {
                 ui.Icon(Look.Folder).Key(1).Size(28, 28).TextColor(tint).Role(Role.Decoration);
                 ui.Spacer().Key(2);
-                if (_fileStar[i]) ui.Icon(Look.Star).Key(3).Size(16, 16).TextColor(t.Accent).Role(Role.Decoration);
+                if (_fileStar[i]) ui.Icon(Look.Star).Key(3).Size(16, 16).TextColor(t.AccentText).Role(Role.Decoration);
             }
             ui.Text(_files[i]).Key(2).FontSize(Look.Small).Bold().Ellipsis().FillWidth().Role(Role.Decoration);
             if (_fileMenu == i)
@@ -271,7 +271,7 @@ public sealed partial class GalleryApp
                     .HoverFill(t.Hover).PressedFill(t.Pressed).OnClick(new Msg(_reminderOpen ? Act.ReminderClose : Act.ReminderOpen))
                     .Role(Role.Button).Label(_reminder < 0 ? "Remind me" : Reminders[_reminder]).Expanded(_reminderOpen).Begin())
                 {
-                    ui.Icon(Look.Bolt).Key(1).Size(16, 16).TextColor(t.Accent).Role(Role.Decoration);
+                    ui.Icon(Look.Bolt).Key(1).Size(16, 16).TextColor(t.AccentText).Role(Role.Decoration);
                     ui.Text(_reminder < 0 ? "Remind me" : Reminders[_reminder]).Key(2).Role(Role.Decoration);
                     if (_reminderOpen)
                         using (ui.Menu().Key(3).OnDismiss(new Msg(Act.ReminderClose)).MinWidth(220).Label("Remind me").Begin())

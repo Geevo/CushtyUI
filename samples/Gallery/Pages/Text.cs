@@ -69,7 +69,7 @@ public sealed partial class GalleryApp
                 ui.Text("Struck out, but still there").Key(5).Strikethrough().TextColor(t.MutedText);
                 using (ui.Row().Key(6).Gap(14).WrapItems().Begin())
                 {
-                    ui.Text("Accent").Key(1).Bold().TextColor(t.Accent);
+                    ui.Text("Accent").Key(1).Bold().TextColor(t.AccentText);
                     ui.Text("Success").Key(2).Bold().TextColor(t.Success);
                     ui.Text("Warning").Key(3).Bold().TextColor(t.Warning);
                     ui.Text("Error").Key(4).Bold().TextColor(t.Error);
@@ -90,9 +90,9 @@ public sealed partial class GalleryApp
                     ui.Span(" and ");
                     ui.Span("smaller").FontSize(Look.Caption);
                     ui.Span(" text, ");
-                    ui.Span("colour").TextColor(t.Accent).Bold();
+                    ui.Span("colour").TextColor(t.AccentText).Bold();
                     ui.Span(" and ");
-                    ui.Span("a link that you can press").Underline().TextColor(t.Accent).OnClick(new Msg(Act.Link));
+                    ui.Span("a link that you can press").Underline().TextColor(t.AccentText).OnClick(new Msg(Act.Link));
                     ui.Span(", all on shared baselines.");
                 }
                 (_linkClicks == 0 ? ui.Text("The link hasn't been pressed.") : _linkClicks == 1 ? ui.Text("The link was pressed once.") : ui.Text($"The link was pressed {_linkClicks} times."))
@@ -127,7 +127,7 @@ public sealed partial class GalleryApp
             using (Card(ui, 2, "Selection", "Drag across, double-click a word, triple-click a paragraph, then Ctrl+C."))
             using (ui.Column().Key(1).Gap(10).Selectable().Begin())
             {
-                ui.Text("One selection can run across labels and paragraphs.").Key(1).Bold();
+                ui.Text("One selection can run across labels and paragraphs.").Key(1).Wrap().Bold();
                 ui.Text("Start dragging in this line and carry on into the next one: both are selected, and copying takes the text of each, in order.")
                     .Key(2).Wrap().LineHeight(1.5f).TextColor(t.MutedText);
             }

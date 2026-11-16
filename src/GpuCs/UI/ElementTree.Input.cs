@@ -231,6 +231,27 @@ public sealed partial class ElementTree<TMsg>
     /// <inheritdoc cref="TryGetBounds(string, out RectF)"/>
     public bool TryGetBounds(int key, out RectF bounds) => TryGetBoundsOfKey(ElementKeys.Of(key), out bounds);
 
+    /// <summary>
+    /// The element's rectangle from the layout that just ran, by its key: what an <c>OnResize</c> message reports, where
+    /// <see cref="TryGetBounds(string, out RectF)"/> still gives the frame on screen, laid out before the resize.
+    /// </summary>
+    public bool TryGetLaidOutBounds(string key, out RectF bounds) => TryGetLaidOutBoundsOfKey(ElementKeys.Of(key), out bounds);
+
+    /// <inheritdoc cref="TryGetLaidOutBounds(string, out RectF)"/>
+    public bool TryGetLaidOutBounds(int key, out RectF bounds) => TryGetLaidOutBoundsOfKey(ElementKeys.Of(key), out bounds);
+
+    private bool TryGetLaidOutBoundsOfKey(long key, out RectF bounds)
+    {
+        for (int n = 0; n < _highWater; n++)
+        {
+            if (!_nodes[n].Alive || _nodes[n].Key != key) continue;
+            bounds = _nodes[n].Rect;
+            return true;
+        }
+        bounds = default;
+        return false;
+    }
+
     private bool TryGetBoundsOfKey(long key, out RectF bounds)
     {
         for (int n = 0; n < _highWater; n++)

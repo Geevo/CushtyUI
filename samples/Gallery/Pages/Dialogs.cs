@@ -75,7 +75,7 @@ public sealed partial class GalleryApp
             using (ui.Row().Key(1).FillWidth().Gap(14).AlignItems(Align.Center).Padding(14).Radius(Look.ControlRadius).Fill(StageFill(t)).Border(1, t.Border).Begin())
             {
                 using (ui.Box().Key(1).Size(40, 40).Radius(10).Fill(t.Accent.WithAlpha(t.IsDark ? 0.18f : 0.10f)).Center().Role(Role.Decoration).Begin())
-                    ui.Icon(Look.Doc).Key(1).Size(20, 20).TextColor(t.Accent);
+                    ui.Icon(Look.Doc).Key(1).Size(20, 20).TextColor(t.AccentText);
                 using (ui.Column().Key(2).Grow().Gap(2).Begin())
                 {
                     ui.Text(_docGone ? "No document" : _docName).Key(1).Bold().TextColor(_docGone ? t.MutedText : t.Text);

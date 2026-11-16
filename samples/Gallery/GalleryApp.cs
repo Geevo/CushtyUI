@@ -132,7 +132,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
             // last; the frame clips them, so neither moves over the sidebar.
             using (ui.Column().Key(11).Grow().FillHeight().Clip().Begin())
             using (ui.Column().Key((int)_page + 1000).Morph(1).Transition(PageTransition()).Grow().FillWidth().Scroll().Scrollbars()
-                .Padding(new Edges(40, 36, 48, 56)).AlignItems(Align.Center).Begin())
+                .Padding(Narrow(ui) ? new Edges(20, 28, 28, 40) : new Edges(40, 36, 48, 56)).AlignItems(Align.Center).Begin())
             using (ui.Column().Key(1).FillWidth().MaxWidth(1060).Gap(28).Begin())
             {
                 switch (_page)
@@ -191,10 +191,13 @@ public sealed partial class GalleryApp : UiApp<Msg>
             .RadialGradient(partner.WithAlpha(a * 0.45f), partner.WithAlpha(0), toEdges: true).Role(Role.Decoration);
     }
 
+    // Below 1200 px, at the window's smallest, the page takes room from the margins and the sidebar.
+    private static bool Narrow(Ui<Msg> ui) => ui.Width < 1200;
+
     private void Sidebar(Ui<Msg> ui)
     {
         Theme t = ui.Theme;
-        using (ui.Column().Key(1).Width(284).FillHeight().Padding(14).Begin())
+        using (ui.Column().Key(1).Width(Narrow(ui) ? 248 : 284).FillHeight().Padding(14).Begin())
         using (ui.Column().Key(1).Grow().Radius(Look.PanelRadius).Glass().Padding(new Edges(14, 18, 14, 14)).Gap(14).Begin())
         {
             // The mark and the name.
@@ -278,7 +281,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
             .Fill(fill).HoverFill(selected ? fill : t.Hover).PressedFill(t.Pressed)
             .OnClick(new Msg(Act.Go, (int)e.Page)).Role(Role.Tab, selected).Label(e.Name).Begin())
         {
-            ui.Icon(e.Icon).Key(1).Size(18, 18).TextColor(selected ? t.Accent : t.MutedText).Role(Role.Decoration);
+            ui.Icon(e.Icon).Key(1).Size(18, 18).TextColor(selected ? t.AccentText : t.MutedText).Role(Role.Decoration);
             ui.Text(e.Name).Key(2).FontSize(Look.Small + 0.5f).TextColor(t.Text).Bold(selected).Role(Role.Decoration);
         }
     }
@@ -318,7 +321,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
         Theme t = ui.Theme;
         using (ui.Column().Key(1).Gap(10).Begin())
         {
-            ui.Text(kind).Key(1).FontSize(Look.Caption).Bold().TextColor(t.Accent);
+            ui.Text(kind).Key(1).FontSize(Look.Caption).Bold().TextColor(t.AccentText);
             ui.Text(title).Key(2).FontSize(Look.Title).Bold().LineHeight(1.1f);
             ui.Text(text).Key(3).FontSize(Look.Lead).TextColor(t.MutedText).Wrap().MaxWidth(680).LineHeight(1.45f);
         }

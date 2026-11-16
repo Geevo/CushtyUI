@@ -36,6 +36,30 @@ public sealed record Theme
     /// <summary>Marks drawn on the accent: check marks and radio dots.</summary>
     public ColorF OnAccent { get; init; }
 
+    /// <summary>
+    /// The accent as text and icons on <see cref="Background"/>, <see cref="Surface"/> and <see cref="RaisedSurface"/>:
+    /// <see cref="Accent"/> made just light or dark enough to read at 4.5:1 (<see cref="ColorF.ReadableOn"/>), the same
+    /// colour where it already does. Follows the accent and surfaces as they change.
+    /// </summary>
+    public ColorF AccentText => Accent.ReadableOn(Background).ReadableOn(Surface).ReadableOn(RaisedSurface);
+
+    /// <summary>
+    /// <paramref name="text"/> made just light or dark enough to read at <paramref name="minContrast"/> on
+    /// <paramref name="fill"/>, laid over <paramref name="under"/> (a card's or sidebar's own fill), laid over
+    /// <see cref="Surface"/> and <see cref="Background"/>: a tag's colour on its own tint on a card
+    /// (<c>t.Readable(tag, tag.WithAlpha(0.2f), t.RaisedSurface)</c>), or muted text on a selected row
+    /// (<c>t.Readable(t.MutedText, selected ? t.Selection : default)</c>). Leave the fills out for text straight on the page.
+    /// </summary>
+    public ColorF Readable(ColorF text, ColorF fill = default, ColorF under = default, float minContrast = 4.5f) =>
+        text.ReadableOn(ColorF.Over(ColorF.Over(Surface, under), fill), minContrast)
+            .ReadableOn(ColorF.Over(ColorF.Over(Background, under), fill), minContrast);
+
+    /// <summary>
+    /// The fill of a destructive button, under <see cref="OnAccent"/> text: <see cref="Error"/> made dark or light enough
+    /// for the text to read at 4.5:1. A bright error colour reads as text on a dark page, but not under white.
+    /// </summary>
+    public ColorF ErrorFill => Error.ReadableOn(OnAccent);
+
     /// <summary>Background and border of text fields, unchecked boxes and select buttons.</summary>
     public ColorF Field { get; init; }
     public ColorF FieldBorder { get; init; }

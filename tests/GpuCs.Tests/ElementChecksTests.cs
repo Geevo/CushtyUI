@@ -46,9 +46,8 @@ public class ElementChecksTests
                 ui.Box().Key(1).Size(120, 60).Role(Role.Button).Label("Scrolled");
 
             Here("off-window"); ui.Text("Far out").Key(5).Absolute(broken ? 395 : 300, 10);
-            // A decoration past the edge is fine: a glow, a backdrop.
-            using (ui.Box().Key(6).Absolute(300, -100).Size(400, 400).Fill(new ColorF(1, 1, 1, 0.02f)).Role(Role.Decoration).Begin())
-                ui.Text("BACKDROP LETTERING").Key(1).FontSize(60).TextColor(new ColorF(1, 1, 1, 0.9f));
+            // A glow past the edge is fine: nothing in it to read or use.
+            ui.Box().Key(6).Absolute(300, -100).Size(400, 400).Fill(new ColorF(1, 1, 1, 0.02f)).Role(Role.Decoration);
 
             using (ui.Row().Key(7).Gap(broken ? 2 : 30).Begin())
             {
@@ -56,16 +55,34 @@ public class ElementChecksTests
                 ui.Box().Key(2).Size(16, 16).Role(Role.Button).Label("Italic");
             }
 
-            using (ui.Box().Key(8).Fill(dark).Padding(4).Begin())
+            // An avatar: hidden from a screen reader, but its initials are still there to read.
+            using (ui.Box().Key(8).Fill(dark).Padding(4).Role(Role.Decoration).Begin())
             {
                 Here("contrast"); ui.Text("Faint").Key(1).TextColor(broken ? new ColorF(0.3f, 0.3f, 0.3f, 1) : new ColorF(0.9f, 0.9f, 0.9f, 1));
                 // Disabled text may be faint.
                 ui.Text("Off").Key(2).TextColor(new ColorF(0.3f, 0.3f, 0.3f, 1)).Disabled();
             }
 
+            // A row the scroller shows only half of is as big as it was, not a 15 px target crowding the row above.
+            using (ui.Column().Key(10).Width(200).Height(45).Scroll().Begin())
+                for (int r = 0; r < 3; r++)
+                    ui.Box().Key(r + 1).Height(30).Width(Length.Fill()).Role(Role.Option).Label($"Row {r}");
+
             // Text that fits its box, in a card drawn at half size: what's on screen is smaller, the layout isn't.
             using (ui.Box().Key(9).Width(200).Scale(0.5f).Begin())
+            {
                 ui.Text("Fits when laid out").Key(1);
+                // A name used twice: the script shows both rather than guessing.
+                ui.Text("Twice").Key(2);
+                ui.Text("Twice").Key(3);
+            }
+
+            // A name pressed into a letter or two by what's beside it fits, ending in …, but can't be read.
+            using (ui.Row().Key(11).Width(broken ? 60 : 300).Begin())
+            {
+                ui.Box().Key(1).Size(30, 20).Fill(dark).Role(Role.Decoration);
+                Here("squeezed"); ui.Text("Kofi Park").Key(2).Ellipsis();
+            }
         }
 
         protected override void Update(UiContext ui, SubMsg m) { }
@@ -115,7 +132,7 @@ public class ElementChecksTests
         var app = new PageApp(broken: true);
         using HeadlessHost host = Host(app, fonts);
         var output = new StringWriter();
-        string script = HeadlessScript.Lines("""find "Tall"; tree "Bold" depth=0; check -contrast unnamed""");
+        string script = HeadlessScript.Lines("""find "Tall"; tree "Bold" depth=0; check -contrast unnamed; tree "Twice" depth=0; find "Twice"; stats""");
         int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
         string text = output.ToString();
         Console.WriteLine(text);
@@ -126,6 +143,13 @@ public class ElementChecksTests
         // Only the codes asked for: one problem, the unnamed button.
         await Assert.That(text).Contains("1 problem(s):");
         await Assert.That(text).Contains($"ElementChecksTests.cs:{app.Lines["unnamed"]}: unnamed: Button");
+        // The script carries on past what check found: the tree after it is printed, one for each "Twice".
+        await Assert.That(text).Contains("-- 1 of 2: text \"Twice\"");
+        await Assert.That(text).Contains("-- 2 of 2: text \"Twice\"");
+        // find can't pick one: it lists the two, not the whole page, and that does stop the script.
+        await Assert.That(text).Contains("error: line 5: 2 elements match \"Twice\"");
+        await Assert.That(text).DoesNotContain("Semantic tree:");
+        await Assert.That(text).DoesNotContain("frames ");
 
         // Commands on one line split at ; outside quotes.
         await Assert.That(HeadlessScript.Lines("""type "a; b"; key enter""")).IsEqualTo("type \"a; b\"\n key enter");

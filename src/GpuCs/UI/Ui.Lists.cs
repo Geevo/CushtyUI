@@ -147,6 +147,7 @@ public sealed partial class Ui<TMsg>
         float width = state.Widths[column];
         bool sorted = state.SortColumn == column;
         Element<TMsg> cell = Row().Key(column).Width(width).Padding(8, 0).Gap(4).AlignItems(Align.Center).Role(UI.Role.ColumnHeader);
+        ShrinkToFit(state, column, ref Items[cell.Index].Layout);
         if (col.Sortable) cell.HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(changed);
         ref ElementDesc<TMsg> d = ref Items[cell.Index];
         d.Part = ControlPart.Header;
@@ -192,6 +193,15 @@ public sealed partial class Ui<TMsg>
         return item;
     }
 
+    // A table that doesn't scroll sideways fits its columns: where they add up to more than it has, each gives way in
+    // proportion to its width, down to its MinWidth, the titles and the cells alike so they stay over each other.
+    private static void ShrinkToFit(TableState state, int column, ref LayoutStyle layout)
+    {
+        if (state.ScrollSideways) return;
+        layout.Shrink = true;
+        layout.MinWidth = MathF.Min(state.Columns[column].MinWidth, state.Widths[column]);
+    }
+
     // Closing a table row: its cells take their columns' widths.
     private void SizeCells(int row)
     {
@@ -202,6 +212,7 @@ public sealed partial class Ui<TMsg>
             ref ElementDesc<TMsg> cell = ref Items[c];
             cell.Layout.Width = Length.Px(state.Widths[column]);
             cell.Layout.Grow = 0;
+            ShrinkToFit(state, column, ref cell.Layout);
             if (cell.Layout.Padding == default) cell.Layout.Padding = Edges.Symmetric(8, 0);
             cell.Layout.Clip = true;
             if (cell.HasText)

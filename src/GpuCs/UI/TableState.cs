@@ -48,7 +48,8 @@ public sealed class TableState
 
     /// <summary>
     /// When the columns are wider than the table, its rows scroll sideways (Shift+wheel, a touchpad, the bar) and the
-    /// header moves with them. Off by default: the columns then fit as they can.
+    /// header moves with them. Off by default: the columns then give way where the table is narrower than they add up
+    /// to, each in proportion to its width and down to its <see cref="TableColumn.MinWidth"/>.
     /// </summary>
     public bool ScrollSideways { get; set; }
 

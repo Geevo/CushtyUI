@@ -209,7 +209,7 @@ public sealed partial class GalleryApp
         Element<Msg> b = ui.Box().Key(key).Size(34, 34).Radius(8).Center().Fill(fill).HoverFill(on ? fill : t.Hover).PressedFill(t.Pressed)
             .OnClick(click).Role(Role.Button).Label(name).Checked(on).Tooltip(name);
         using (b.Begin())
-            ui.Icon(icon).Key(1).Size(18, 18).TextColor(on ? t.Accent : mixed ? t.Accent.WithAlpha(0.7f) : t.Text).Role(Role.Decoration);
+            ui.Icon(icon).Key(1).Size(18, 18).TextColor(on ? t.AccentText : mixed ? t.AccentText.WithAlpha(0.7f) : t.Text).Role(Role.Decoration);
         return b;
     }
 

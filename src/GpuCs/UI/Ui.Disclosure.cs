@@ -249,7 +249,7 @@ public sealed partial class Ui<TMsg>
                 if (toast.Action is { } action)
                 {
                     Element<TMsg> button = Text(action).Key("gpu-cs.toast.action").Padding(10, 5).Radius(Theme.Radius).Bold()
-                        .TextColor(Theme.Accent).HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(changed).Role(UI.Role.Button);
+                        .TextColor(Theme.AccentText).HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(changed).Role(UI.Role.Button);
                     ToastPart(button, ControlPart.ToastAction, state, toast.Id);
                 }
                 Element<TMsg> close = CloseButton(changed).Key("gpu-cs.notice.close");

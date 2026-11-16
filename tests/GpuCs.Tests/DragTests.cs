@@ -337,6 +337,7 @@ public class DragTests
 
     /// <summary>Under NativeAOT: dragging a row about, with its preview and highlight, and dropping it allocate nothing once warm.</summary>
     [Test]
+    [NotInParallel] // allocation counters
     public async Task DraggingAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();

@@ -515,7 +515,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         ColorF fill = kind switch
         {
             ButtonKind.Primary => Theme.Accent,
-            ButtonKind.Destructive => Theme.Error,
+            ButtonKind.Destructive => Theme.ErrorFill,
             _ => Theme.RaisedSurface,
         };
         // Hover and pressed darken or lighten the button's own colour (the theme's are translucent overlays).
@@ -1577,6 +1577,12 @@ public readonly struct Element<TMsg> where TMsg : struct
     public Element<TMsg> FillWidth() { D.Layout.Width = Length.Fill(); return this; }
     public Element<TMsg> FillHeight() { D.Layout.Height = Length.Fill(); return this; }
     public Element<TMsg> Grow(float weight = 1) { D.Layout.Grow = weight; return this; }
+    /// <summary>
+    /// Lets this element give way when its row (or column) is short of room, in proportion to its size and down to its
+    /// <see cref="MinWidth"/> (or <see cref="MinHeight"/>), as CSS's flex-shrink. Its <see cref="Width(float)"/> is then
+    /// where it starts: <c>.Width(200).Shrink().MinWidth(120)</c> is 200 where it fits and narrower where it doesn't.
+    /// </summary>
+    public Element<TMsg> Shrink(bool shrink = true) { D.Layout.Shrink = shrink; return this; }
     public Element<TMsg> Padding(float all) { D.Layout.Padding = Edges.All(all); return this; }
     public Element<TMsg> Padding(float horizontal, float vertical) { D.Layout.Padding = Edges.Symmetric(horizontal, vertical); return this; }
     public Element<TMsg> Padding(Edges padding) { D.Layout.Padding = padding; return this; }
@@ -2192,8 +2198,8 @@ public readonly struct Element<TMsg> where TMsg : struct
 
     /// <summary>
     /// <paramref name="message"/> is sent after a layout gives this element a size other than the one last reported
-    /// (its first layout included): read it with <c>BoundsOf</c> to fit the content to it, as a toolbar putting what
-    /// doesn't fit under More. The app describes again after it, before the frame is shown.
+    /// (its first layout included): read it with <c>Tree.TryGetLaidOutBounds</c> to fit the content to it, as a toolbar
+    /// putting what doesn't fit under More (<c>TryGetBounds</c> still gives the size on screen from before). The app describes again after it, before the frame is shown.
     /// </summary>
     public Element<TMsg> OnResize(TMsg message) { D.Resize = message; D.HasResize = true; return this; }
 
@@ -2216,8 +2222,11 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// <summary>For an <see cref="Ui{TMsg}.Image"/>: how the image is fitted into the element's box.</summary>
     public Element<TMsg> Fit(ImageFit fit) { D.Fit = fit; return this; }
 
-    /// <summary>Text shown in a bubble below this element after the pointer rests on it for <c>UiApp.TooltipDelay</c>.</summary>
-    public Element<TMsg> Tooltip(string text) { D.Tooltip = text; return this; }
+    /// <summary>
+    /// Text shown in a bubble below this element after the pointer rests on it for <c>UiApp.TooltipDelay</c>; null
+    /// for none, so one only some sizes need reads <c>.Tooltip(narrow ? name : null)</c>.
+    /// </summary>
+    public Element<TMsg> Tooltip(string? text) { D.Tooltip = text; return this; }
 
     // Semantics ------------------------------------------------------------------------------
 

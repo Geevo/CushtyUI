@@ -66,7 +66,7 @@ public sealed partial class GalleryApp
                 .Shadow(Dark(ElevationShadows[_lifted ? 3 : 0], t)).Translate(0, _lifted ? -8 : 0).Animate(t.Spring)
                 .Justify(Justify.SpaceBetween).OnClick(new Msg(Act.DrawLift)).Role(Role.Switch, _lifted).Label("Raise the card").Begin())
             {
-                ui.Icon(Look.Bolt).Key(1).Size(18, 18).TextColor(t.Accent).Role(Role.Decoration);
+                ui.Icon(Look.Bolt).Key(1).Size(18, 18).TextColor(t.AccentText).Role(Role.Decoration);
                 ui.Text(_lifted ? "Press to lower" : "Press to raise").Key(2).FontSize(Look.Small).Bold().Role(Role.Decoration);
             }
             using (ui.Column().Key(6).Size(132, 96).Padding(14).Radius(14).LinearGradient(t.Accent, partner, 135)
@@ -132,7 +132,7 @@ public sealed partial class GalleryApp
                     using (ui.Box().Key(i + 1).Size(44, 44).Radius(Look.ControlRadius).Center()
                         .Fill(on ? t.Accent.WithAlpha(t.IsDark ? 0.22f : 0.12f) : ColorF.Transparent).HoverFill(on ? t.Accent.WithAlpha(t.IsDark ? 0.22f : 0.12f) : t.Hover)
                         .OnClick(new Msg(Act.DrawIcon, i)).Role(Role.RadioButton, on).Label(Icons[i].Name).Tooltip(Icons[i].Name).Begin())
-                        ui.Icon(Icons[i].Path).Key(1).Size(22, 22).TextColor(on ? t.Accent : t.Text).Role(Role.Decoration);
+                        ui.Icon(Icons[i].Path).Key(1).Size(22, 22).TextColor(on ? t.AccentText : t.Text).Role(Role.Decoration);
                 }
             using (ui.Column().Key(2).Gap(14).Begin())
             {
@@ -141,7 +141,7 @@ public sealed partial class GalleryApp
                 {
                     ui.Icon(Icons[_icon].Path).Key(1).Size(16, 16);
                     ui.Icon(Icons[_icon].Path).Key(2).Size(24, 24);
-                    ui.Icon(Icons[_icon].Path).Key(3).Size(48, 48).TextColor(t.Accent);
+                    ui.Icon(Icons[_icon].Path).Key(3).Size(48, 48).TextColor(t.AccentText);
                     using (ui.Box().Key(4).Size(72, 72).Radius(20).LinearGradient(t.Accent, partner, 135).Center()
                         .Shadow(0, 8, 20, t.Accent.WithAlpha(0.35f)).Begin())
                         ui.Icon(Icons[_icon].Path).Key(1).Size(40, 40).TextColor(t.OnAccent);
@@ -191,7 +191,7 @@ public sealed partial class GalleryApp
                     .Translate(_nudge == 1 ? 140 : _nudge == 2 ? -140 : 0, 0).Opacity(_fade == 1 ? 0.35f : 1).Animate(t.Spring).Begin())
                 {
                     (_presses == 0 ? ui.Text("Press the button, turned or not.") : _presses == 1 ? ui.Text("Pressed once.") : ui.Text($"Pressed {_presses} times."))
-                        .Key(1).FontSize(Look.Small).Bold();
+                        .Key(1).FontSize(Look.Small).Bold().Wrap();
                     ui.Button(new Msg(Act.DrawPress), "Press me", ButtonKind.Primary).Key(2).AlignSelf(Align.Start);
                 }
                 using (ui.Column().Key(2).Width(200).FillHeight().Padding(18).Gap(12).Radius(Look.ControlRadius).Fill(t.Hover).AlignItems(Align.Center).Justify(Justify.Center).Begin())

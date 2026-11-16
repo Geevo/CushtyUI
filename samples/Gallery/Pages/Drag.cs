@@ -165,7 +165,7 @@ public sealed partial class GalleryApp
                     {
                         using (ui.Row().Key(1).Gap(8).AlignItems(Align.Center).Begin())
                         {
-                            ui.Icon(BucketIcons[b]).Key(1).Size(16, 16).TextColor(closed ? t.MutedText : t.Accent).Role(Role.Decoration);
+                            ui.Icon(BucketIcons[b]).Key(1).Size(16, 16).TextColor(closed ? t.MutedText : t.AccentText).Role(Role.Decoration);
                             ui.Text(BucketNames[b]).Key(2).Bold().Grow();
                             if (closed) ui.Text("Closed").Key(3).FontSize(Look.Caption).TextColor(t.MutedText);
                         }
@@ -301,7 +301,7 @@ public sealed partial class GalleryApp
                 .Fill(over ? t.Accent.WithAlpha(0.12f) : StageFill(t)).Border(over ? 2 : 1, over ? t.Accent : t.Border)
                 .OnFileDrop(new Msg(Act.DdFiles)).Role(Role.Group).Label("Drop files or text here").Begin())
             {
-                ui.Icon(Look.Open).Key(1).Size(26, 26).TextColor(over ? t.Accent : t.MutedText).Role(Role.Decoration);
+                ui.Icon(Look.Open).Key(1).Size(26, 26).TextColor(over ? t.AccentText : t.MutedText).Role(Role.Decoration);
                 if (over)
                     ui.Text("Let go to drop it here.").Key(2).Bold();
                 else if (_droppedFiles.Count == 0 && _droppedText is null)
@@ -350,7 +350,7 @@ public sealed partial class GalleryApp
             using (ui.Row().Key(1).Height(32).Padding(10, 0).Gap(6).AlignItems(Align.Center).Radius(16).Fill(t.RaisedSurface).Border(1, t.Accent)
                 .Shadow(0, 8, 18, new ColorF(0, 0, 0, t.IsDark ? 0.45f : 0.18f)).Begin())
             {
-                ui.Icon(BucketIcons[SortKinds[i]]).Key(1).Size(14, 14).TextColor(t.Accent);
+                ui.Icon(BucketIcons[SortKinds[i]]).Key(1).Size(14, 14).TextColor(t.AccentText);
                 ui.Text(SortFiles[i]).Key(2).FontSize(Look.Small);
             }
         }

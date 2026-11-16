@@ -145,7 +145,7 @@ public sealed partial class GalleryApp
 
     private static Element<Msg> Face(Ui<Msg> ui, int key, int who, float size, Theme t)
     {
-        Element<Msg> face = ui.Box().Key(key).Size(size, size).Radius(size / 2).Fill(PeopleColors[who]).Center().Tooltip(People[who]);
+        Element<Msg> face = ui.Box().Key(key).Size(size, size).Radius(size / 2).Fill(PeopleColors[who].ReadableOn(ColorF.White)).Center().Tooltip(People[who]);
         using (face.Begin())
             ui.Text(Initials[who]).Key(1).FontSize(size * 0.34f).Bold().TextColor(ColorF.White).Role(Role.Decoration);
         return face;
@@ -271,7 +271,7 @@ public sealed partial class GalleryApp
     private void CardFace(Ui<Msg> ui, int card, Theme t, int steps, int done)
     {
         ColorF tag = TagColors[_cardTag[card]];
-        ui.Text(TagNames[_cardTag[card]]).Key(1).FontSize(Look.Caption - 0.5f).Bold().TextColor(tag).Padding(7, 2).Radius(6)
+        ui.Text(TagNames[_cardTag[card]]).Key(1).FontSize(Look.Caption - 0.5f).Bold().TextColor(t.Readable(tag, tag.WithAlpha(t.IsDark ? 0.22f : 0.12f), t.RaisedSurface)).Padding(7, 2).Radius(6)
             .Fill(tag.WithAlpha(t.IsDark ? 0.22f : 0.12f)).AlignSelf(Align.Start).Role(Role.Decoration);
         ui.Text(_cardTitle[card]).Key(2).FontSize(Look.Body).Bold().Ellipsis().Role(Role.Decoration);
         using (ui.Row().Key(3).Gap(10).AlignItems(Align.Center).Role(Role.Decoration).Begin())
@@ -313,7 +313,7 @@ public sealed partial class GalleryApp
             ColorF tag = TagColors[_cardTag[card]];
             using (ui.Row().Key(1).Gap(8).AlignItems(Align.Center).Begin())
             {
-                ui.Text(TagNames[_cardTag[card]]).Key(1).FontSize(Look.Caption).Bold().TextColor(tag).Padding(7, 2).Radius(6)
+                ui.Text(TagNames[_cardTag[card]]).Key(1).FontSize(Look.Caption).Bold().TextColor(t.Readable(tag, tag.WithAlpha(t.IsDark ? 0.22f : 0.12f), t.RaisedSurface)).Padding(7, 2).Radius(6)
                     .Fill(tag.WithAlpha(t.IsDark ? 0.22f : 0.12f));
                 ui.Text($"in {ColumnNames[c]}").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
             }

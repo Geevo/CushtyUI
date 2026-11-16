@@ -422,8 +422,8 @@ public static class Semantics
     }
 
     /// <summary>
-    /// The one element with this name (and role). Throws with the whole dump if there is none, or if more
-    /// than one is visible, so a failing script shows what was on screen.
+    /// The one element with this name (and role). Throws with the whole dump if there is none, so a failing script
+    /// shows what was on screen, or with the matches if more than one is visible.
     /// </summary>
     public static SemanticNode Find(IReadOnlyList<SemanticNode> nodes, string name, Role role = Role.None)
     {
@@ -438,8 +438,10 @@ public static class Semantics
             if (visible == 1) return only!;
         }
         string what = role == Role.None ? Quote(name) : $"{RoleName(role)} {Quote(name)}";
-        throw new InvalidOperationException(
-            (all.Count == 0 ? $"No element {what}." : $"{all.Count} elements match {what}; give one a distinct label or key.")
-            + "\nSemantic tree:\n" + Dump(nodes));
+        if (all.Count == 0) throw new InvalidOperationException($"No element {what}.\nSemantic tree:\n" + Dump(nodes));
+        // Several: the matches are what tells them apart, not the whole page.
+        var sb = new StringBuilder($"{all.Count} elements match {what}; give one a distinct label or key, or name a role:");
+        foreach (SemanticNode n in all) sb.Append("\n  ").Append(n.ToString().Trim());
+        throw new InvalidOperationException(sb.ToString());
     }
 }

@@ -13,7 +13,8 @@ namespace GpuCs.Desktop;
 /// on the command line (separated by <c>;</c>), or <c>--headless</c> alone (or <c>--headless -</c>) to read
 /// commands from stdin one at a time. <c>GPUCS_HEADLESS=script.txt</c> does the same without the argument.
 /// Every command prints its result and then <c>ok</c> or <c>error: ...</c>. A script file stops at the first
-/// error with exit code 1; stdin carries on. Run <c>help</c> for the commands.
+/// error with exit code 1; stdin carries on. <c>check</c> finding problems is not such an error: the script goes on
+/// (to the <c>shot</c> after it, say) and exits with 1 at its end. Run <c>help</c> for the commands.
 /// </summary>
 public static class HeadlessScript
 {
@@ -21,10 +22,11 @@ public static class HeadlessScript
         Commands (names are matched exactly; quote them; a role narrows the match):
           dump                          print the semantic tree (role "name" value state key #id [x,y wxh])
           find "name" [role]            print one element and the app's line that described it
-          tree ["name" [role]] [depth=N] print the element tree (or one element's) with bounds, flags and each
-                                        element's key, method and file:line in the app
-          check [code...] [-code...]    fail if a person would trip on something, each with file:line and a fix;
-                                        name codes to check only those, -code to leave one out. Codes:
+          tree ["name" [role]] [depth=N] print the element tree (or that of each element so named) with bounds,
+                                        flags and each element's key, method and file:line in the app
+          check [code...] [-code...]    list what a person would trip on, each with file:line and a fix, and
+                                        fail the script at its end (the rest still runs); name codes to check
+                                        only those, -code to leave one out. Codes:
         {CODES}
           click "name" [role]           click the middle of an element
           click <x> <y>                 click at a point (logical px)
@@ -124,7 +126,7 @@ public static class HeadlessScript
     public static int Execute(HeadlessHost host, TextReader input, TextWriter output, bool interactive)
     {
         host.Settle();
-        int lineNo = 0;
+        int lineNo = 0, result = 0;
         while (input.ReadLine() is { } line)
         {
             lineNo++;
@@ -138,6 +140,11 @@ public static class HeadlessScript
                 Execute(host, t, output);
                 output.WriteLine("ok");
             }
+            catch (ProblemsFound e)
+            {
+                output.WriteLine($"{(interactive ? "" : $"line {lineNo}: ")}{e.Message}");
+                result = 1; // the rest of the script still runs: the shot after a check is what shows the problem
+            }
             catch (Exception e) when (e is InvalidOperationException or ArgumentException or FormatException or IOException or TimeoutException)
             {
                 output.WriteLine($"error: {(interactive ? "" : $"line {lineNo}: ")}{e.Message}");
@@ -146,8 +153,11 @@ public static class HeadlessScript
             output.Flush();
             if (host.QuitRequested) break;
         }
-        return 0;
+        return result;
     }
+
+    // What check found: reported, and the script fails at its end rather than here.
+    private sealed class ProblemsFound(string message) : Exception(message);
 
     private static void Execute(HeadlessHost root, List<string> t, TextWriter output)
     {
@@ -200,9 +210,20 @@ public static class HeadlessScript
                 foreach (string a in t.GetRange(1, t.Count - 1))
                     if (a.StartsWith("depth=", StringComparison.Ordinal)) depth = int.Parse(a.AsSpan(6), CultureInfo.InvariantCulture);
                     else rest.Add(a);
-                if (rest.Count > 0)
-                    id = host.Find(rest[0], rest.Count > 1 && Semantics.TryParseRole(rest[1], out Role r) ? r : Role.None).VisualId - 1;
-                output.Write(host.ElementDump(id, depth));
+                if (rest.Count == 0)
+                {
+                    output.Write(host.ElementDump(id, depth));
+                    break;
+                }
+                // Every element so named, one tree after another: a name the page uses twice shows both.
+                Role role = rest.Count > 1 && Semantics.TryParseRole(rest[1], out Role r) ? r : Role.None;
+                List<SemanticNode> all = Semantics.FindAll(host.Semantics(), rest[0], role);
+                if (all.Count <= 1) all = [host.Find(rest[0], role)]; // none: fails with what there is
+                for (int i = 0; i < all.Count; i++)
+                {
+                    if (all.Count > 1) output.WriteLine($"-- {i + 1} of {all.Count}: {all[i].ToString().Trim()}");
+                    output.Write(host.ElementDump(all[i].VisualId - 1, depth));
+                }
                 break;
             }
             case "check":
@@ -225,7 +246,7 @@ public static class HeadlessScript
                     }
                     var sb = new StringBuilder($"{order.Count} problem(s):");
                     foreach (string line in order) sb.Append('\n').Append(line).Append(counts[line] > 1 ? $" ({counts[line]} alike)" : "");
-                    throw new InvalidOperationException(sb.ToString());
+                    throw new ProblemsFound(sb.ToString());
                 }
                 output.WriteLine("no problems");
                 break;

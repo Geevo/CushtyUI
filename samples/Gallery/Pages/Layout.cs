@@ -189,11 +189,11 @@ public sealed partial class GalleryApp
                 {
                     (int c, int r, int cs, int rs) = cells[i];
                     bool big = cs * rs >= 3;
-                    using (ui.Column().Key(i + 1).Cell(c, r, cs, rs).Padding(10, 8).Radius(10).Gap(2)
+                    using (ui.Column().Key(i + 1).Cell(c, r, cs, rs).Padding(Narrow(ui) ? 6 : 10, 8).Radius(10).Gap(2)
                         .Fill(i == 0 ? t.Accent.WithAlpha(t.IsDark ? 0.30f : 0.16f) : StageFill(t)).Border(1, t.Border).Role(Role.Decoration).Begin())
                     {
-                        ui.Text(GridTileNames[i]).Key(1).FontSize(Look.Caption).TextColor(t.MutedText);
-                        ui.Text(TileValues[i]).Key(2).FontSize(big ? Look.Heading : Look.Body).Bold();
+                        ui.Text(GridTileNames[i]).Key(1).FontSize(Look.Caption).TextColor(t.Readable(t.MutedText, i == 0 ? t.Accent.WithAlpha(t.IsDark ? 0.30f : 0.16f) : StageFill(t)));
+                        ui.Text(TileValues[i]).Key(2).FontSize(big && !Narrow(ui) ? Look.Heading : Look.Body).Bold();
                     }
                 }
         }
@@ -316,7 +316,7 @@ public sealed partial class GalleryApp
                 {
                     using (ui.Box().Key(1).Size(56, 56).Radius(28).Center().Fill(t.RaisedSurface).Border(1, t.Border).Begin())
                         ui.Text("AL").Key(1).Bold().TextColor(t.MutedText);
-                    using (ui.Box().Key(2).Absolute(38, -4).Size(22, 22).Radius(11).Center().Fill(t.Error).Border(2, t.Surface).Begin())
+                    using (ui.Box().Key(2).Absolute(38, -4).Size(22, 22).Radius(11).Center().Fill(t.ErrorFill).Border(2, t.Surface).Begin())
                         ui.Text("3").Key(1).FontSize(Look.Caption).Bold().TextColor(ColorF.White);
                 }
             }
@@ -378,7 +378,7 @@ public sealed partial class GalleryApp
     {
         Theme t = ui.Theme;
         using (ui.Row().Key(key).Padding(12, 8).Radius(8).Fill(StageFill(t)).Border(1, t.Border).AlignSelf(Align.Start).Begin())
-            ui.Text(code).Key(1).FontSize(Look.Small).TextColor(t.Accent).Selectable();
+            ui.Text(code).Key(1).FontSize(Look.Small).TextColor(t.AccentText).Selectable();
     }
 
     private static ColorF StageFill(Theme t) => t.IsDark ? new ColorF(1, 1, 1, 0.03f) : new ColorF(0, 0, 0, 0.025f);
@@ -397,8 +397,8 @@ public sealed partial class GalleryApp
             case Act.GrowWeight: _grow[msg.Id] = _grow[msg.Id] % 3 + 1; break;
             case Act.GrowReset: Array.Fill(_grow, 1); break;
             case Act.LayoutRoom:
-                if (Tree.TryGetBounds("layout.stage", out RectF stage)) _stageWidth = stage.Width;
-                if (Tree.TryGetBounds("layout.wrap.room", out RectF room)) _wrapRoom = room.Width;
+                if (Tree.TryGetLaidOutBounds("layout.stage", out RectF stage)) _stageWidth = stage.Width;
+                if (Tree.TryGetLaidOutBounds("layout.wrap.room", out RectF room)) _wrapRoom = room.Width;
                 break;
             case Act.GridPreset: _gridPreset = msg.Id; break;
             case Act.SectionTab: _sectionTab = msg.Id; break;
