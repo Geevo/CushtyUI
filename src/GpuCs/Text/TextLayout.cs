@@ -142,6 +142,9 @@ public sealed class TextLayout
     // Any width at or beyond the widest paragraph breaks exactly like "no wrapping".
     private float Effective(float wrap) => !Style.Wrap || wrap <= 0 || wrap >= MaxContentWidth - 0.01f ? 0 : wrap;
 
+    /// <summary>The longest text (in UTF-16 units) this layout takes without growing a buffer.</summary>
+    internal int Capacity => Math.Min(_text.Length, _shaped.Length);
+
     /// <summary>Records the text without shaping it (a tree with no shaper still reports its text).</summary>
     public void KeepText(ReadOnlySpan<char> text)
     {

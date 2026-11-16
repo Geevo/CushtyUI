@@ -1053,7 +1053,26 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Send(CompositorCommand.Remove(n + 1, _now));
     }
 
-    private TextLayout SpareText() => _spareTextCount > 0 ? _spareTexts[--_spareTextCount] : new TextLayout();
+    // Best fit among the newest spares: the smallest that holds the text, else the largest. Taking
+    // just the top hands a date to a layout that held "Folder", so rows scrolling in grew one recycled
+    // layout after another for many passes; matched by size, each kind of text keeps finding a layout
+    // that already fits it.
+    private TextLayout SpareText(int length)
+    {
+        if (_spareTextCount == 0) return new TextLayout();
+        int best = _spareTextCount - 1, stop = Math.Max(0, _spareTextCount - 32);
+        int bestCap = _spareTexts[best].Capacity;
+        for (int i = best - 1; i >= stop && bestCap != length; i--)
+        {
+            int cap = _spareTexts[i].Capacity;
+            bool fits = cap >= length, bestFits = bestCap >= length;
+            if (fits ? !bestFits || cap < bestCap : !bestFits && cap > bestCap) { best = i; bestCap = cap; }
+        }
+        TextLayout layout = _spareTexts[best];
+        _spareTexts[best] = _spareTexts[--_spareTextCount];
+        _spareTexts[_spareTextCount] = null!;
+        return layout;
+    }
 
     private void MarkDirty(int n)
     {
@@ -1121,7 +1140,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         node.HasText = true;
         ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
-        TextLayout layout = _texts[n] ??= SpareText(); // per node slot, reused when the slot is
+        TextLayout layout = _texts[n] ??= SpareText(text.Length); // per node slot, reused when the slot is
         // Once arranged, the wrap width is the arranged content width (kept by Arrange); before
         // that, the best guess is a fixed or maximum width.
         float wrap = !desc.Text.Wrap ? 0 : node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
@@ -1144,7 +1163,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         ref Node node = ref _nodes[n];
         node.HasText = true;
         ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
-        TextLayout layout = _texts[n] ??= SpareText();
+        TextLayout layout = _texts[n] ??= SpareText(text.Length);
         int runs = 0;
         for (int c = desc.FirstChild; c >= 0; c = items[c].NextSibling)
         {

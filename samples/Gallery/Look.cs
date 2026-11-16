@@ -173,6 +173,12 @@ public static class Look
     public static readonly VectorPath Redo = Stroke("M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3");
     public static readonly VectorPath StarFill = VectorPath.Parse("M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.5l-5.87 3.08 1.12-6.54L2.5 9.41l6.56-.95z");
     public static readonly VectorPath Archive = Stroke("M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4");
+    public static readonly VectorPath Back = Stroke("M19 12H5M11 6l-6 6 6 6");
+    public static readonly VectorPath Forward = Stroke("M5 12h14M13 6l6 6-6 6");
+    public static readonly VectorPath Up = Stroke("M12 19V5M6 11l6-6 6 6");
+    public static readonly VectorPath FolderPlus = Stroke("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v6M9 13h6");
+    public static readonly VectorPath Chevron = Stroke("M9 6l6 6-6 6");
+    public static readonly VectorPath FileIcon = Stroke("M6 3h8l4 4v14H6zM14 3v4h4");
     public static readonly VectorPath Clock = Stroke("M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM12 7.5V12l3 2");
     public static readonly VectorPath Steps = Stroke("M4 6.5l1.5 1.5 3-3M4 13.5l1.5 1.5 3-3M11 7h9M11 14h9M11 19.5h9M4.5 19.5h3");
     public static readonly VectorPath Bell = Stroke("M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0");

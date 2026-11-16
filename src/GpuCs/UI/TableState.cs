@@ -122,6 +122,19 @@ public sealed class TableState
         SelectedCount = Count;
     }
 
+    /// <summary>
+    /// The rows were replaced (another folder, a filter): forgets the selection, the focus and the anchor, and
+    /// takes the new row count now rather than at the next render, so <see cref="Select"/> reaches every row
+    /// straight away. Use it to select again the rows that were selected before.
+    /// </summary>
+    public void Reset(int count)
+    {
+        ClearSelection();
+        FocusRow = -1;
+        Anchor = -1;
+        SetCount(count);
+    }
+
     // The builder sets the row count each render: rows past it are forgotten.
     internal void SetCount(int count)
     {
