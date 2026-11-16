@@ -299,7 +299,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    // The card under the pointer: lifted, tilted a little, on a deep shadow.
+    // The card under the pointer: lifted, a little larger, on a soft shadow. No tilt: it makes the edges and text jagged.
     private void BoardPreview(Ui<Msg> ui, Theme t)
     {
         DragState drag = Drag;
@@ -308,8 +308,8 @@ public sealed partial class GalleryApp
         int steps = _cardSteps[card].Length, done = System.Numerics.BitOperations.PopCount((uint)_cardDone[card]);
         using (ui.DragPreview().Key(903).Begin())
         using (ui.Column().Key(1).Size(drag.SourceSize.X, drag.SourceSize.Y).Padding(12).Gap(8).Radius(12)
-            .Fill(t.RaisedSurface).Border(1, t.Accent.WithAlpha(0.5f)).Rotate(-2.5f).Scale(1.03f).Morph(9500 + card)
-            .Shadow(0, 18, 36, new ColorF(0, 0, 0, t.IsDark ? 0.55f : 0.2f)).Begin())
+            .Fill(t.RaisedSurface).Border(1, t.Accent.WithAlpha(0.45f)).Scale(1.03f).Morph(9500 + card)
+            .Shadow(0, 14, 30, new ColorF(0, 0, 0, t.IsDark ? 0.5f : 0.16f)).Begin())
             CardFace(ui, card, t, steps, done);
     }
 
