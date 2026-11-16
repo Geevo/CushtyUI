@@ -379,17 +379,26 @@ public class DragTests
         {
             ui.Text("Pick a typeface").Key(1).FontSize(15).Bold();
             ui.Text("Nov 24, two steps").Key(2).FontSize(12);
-            ui.Box().Key(3).Size(10, 10).Radius(5).Fill(Scenes.Accent);
+            // The clock 28.4 px in: half a device pixel at 1.25, where float error rounded it either way as the card moved.
+            using (ui.Row().Key(3).Gap(6.4f).AlignItems(Align.Center).Begin())
+            {
+                ui.Box().Key(1).Size(10, 10).Radius(5).Fill(Scenes.Accent);
+                ui.Icon(Clock).Key(2).Size(14, 14).TextColor(new ColorF(0.8f, 0.8f, 0.85f));
+                ui.Text("Nov 24").Key(3).FontSize(12);
+            }
         }
+
+        private static readonly GpuCs.Imaging.VectorPath Clock = GpuCs.Imaging.VectorPath.Parse("M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM12 7.5V12l3 2")
+            .WithStroke(1.75f, GpuCs.Imaging.LineCap.Round, GpuCs.Imaging.LineJoin.Round);
 
         protected override void Render(Ui<DMsg> ui)
         {
             ui.Root.Padding(20).Fill(new ColorF(1, 1, 1));
-            using (ui.Column().Key(1).Size(180, 90).Padding(12).Gap(6).Radius(10).Fill(Scenes.Panel).Draggable(1).Begin())
+            using (ui.Column().Key(1).Size(180, 90).Padding(12).Gap(6).Radius(10).Fill(Scenes.Panel).Morph(77).Draggable(1).Begin())
                 Face(ui);
             if (ui.Drag.Active)
                 using (ui.DragPreview().Key(2).Begin())
-                using (ui.Column().Key(1).Size(180, 90).Padding(12).Gap(6).Radius(10).Fill(Scenes.Panel).Scale(1.03f).Begin())
+                using (ui.Column().Key(1).Size(180, 90).Padding(12).Gap(6).Radius(10).Fill(Scenes.Panel).Scale(1.03f).Morph(77).Begin())
                     Face(ui);
         }
     }
@@ -410,10 +419,11 @@ public class DragTests
         host.Settle();
         byte[]? first = null;
         int w = (int)(200 * scale), h = (int)(110 * scale), worst = 0;
-        for (int i = 0; i < 12; i++)
+        for (int i = 0; i < 40; i++)
         {
+            // One move a frame, as a hand drags: nothing gets to rest between moves.
             host.PointerMove(200 + i * 0.3f, 150 + i * 0.7f);
-            host.Settle();
+            host.Advance(1.0 / 60, 1.0 / 60);
             await Assert.That(host.Snapshot.TryGetBounds(app.Tree.NoHitVisualIds[0], out RectF r)).IsTrue();
             GpuCs.Diagnostics.RgbaImage img = host.Capture();
             int ox = (int)MathF.Round(r.X * scale) - 8, oy = (int)MathF.Round(r.Y * scale) - 8;

@@ -2037,8 +2037,8 @@ public sealed class Compositor
             // Pen position in physical px: integer pixel + subpixel bin horizontally, whole-pixel baseline.
             float px = (f.Rect.X + g.X) * scale - glide.X;
             float baseline = PixelSnap.Round((f.Rect.Y + g.Y) * scale - glide.Y);
-            float ix = MathF.Floor(px);
-            int bin = Math.Min(GlyphCache.SubpixelBins - 1, (int)((px - ix) * GlyphCache.SubpixelBins));
+            float ix = PixelSnap.Floor(px);
+            int bin = Math.Min(GlyphCache.SubpixelBins - 1, (int)((px + 1f / 256 - ix) * GlyphCache.SubpixelBins));
             GlyphEntry e = cache.Get(GlyphIds.Font(g.Glyph, font), GlyphIds.Glyph(g.Glyph), pixelSize, bin);
             if (e.Width == 0) continue;
             ref QuadPrimitive q = ref scene.AddQuad();
@@ -2094,8 +2094,8 @@ public sealed class Compositor
                 Vector2 pen = new Vector2(f.Rect.X + g.X, f.Rect.Y + g.Y);
                 pen = (glide ? pen : Vector2.Transform(pen, w.M)) * scale;
                 float baseline = PixelSnap.Round(pen.Y);
-                float ix = MathF.Floor(pen.X);
-                int bin = Math.Min(GlyphCache.SubpixelBins - 1, (int)((pen.X - ix) * GlyphCache.SubpixelBins));
+                float ix = PixelSnap.Floor(pen.X);
+                int bin = Math.Min(GlyphCache.SubpixelBins - 1, (int)((pen.X + 1f / 256 - ix) * GlyphCache.SubpixelBins));
                 GlyphEntry e = cache.Get(GlyphIds.Font(g.Glyph, font), GlyphIds.Glyph(g.Glyph), size, bin);
                 if (e.Width == 0) continue;
                 if (glide) (ix, baseline) = (ix + move.X, baseline + move.Y);
@@ -2123,8 +2123,8 @@ public sealed class Compositor
             {
                 float px = (f.Rect.X + g.X) * scale;
                 float baseline = PixelSnap.Round((f.Rect.Y + g.Y) * scale);
-                float ix = MathF.Floor(px);
-                int bin = Math.Min(GlyphCache.SubpixelBins - 1, (int)((px - ix) * GlyphCache.SubpixelBins));
+                float ix = PixelSnap.Floor(px);
+                int bin = Math.Min(GlyphCache.SubpixelBins - 1, (int)((px + 1f / 256 - ix) * GlyphCache.SubpixelBins));
                 GlyphEntry e = cache.Get(GlyphIds.Font(g.Glyph, font), GlyphIds.Glyph(g.Glyph), pixelSize, bin);
                 if (e.Width == 0) continue;
                 ref QuadPrimitive q = ref scene.AddQuad();

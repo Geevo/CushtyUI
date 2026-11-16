@@ -106,7 +106,15 @@ public static class PixelSnap
     /// <summary>
     /// Rounds to the nearest whole number with halves going up. Unlike <see cref="MathF.Round(float)"/>
     /// (halves to even), this commutes with integer shifts: an edge at 365.5 and one at 372.5 both round up,
-    /// so a box moved by whole pixels keeps its snapped size.
+    /// so a box moved by whole pixels keeps its snapped size. A half a hair under (float error: an icon half a pixel
+    /// into a card at 1.25, the card at 1501 one frame and 1502 the next) rounds up too, or the icon stepped a pixel
+    /// against the card in some frames of a drag and not others.
     /// </summary>
-    public static float Round(float v) => MathF.Floor(v + 0.5f);
+    public static float Round(float v) => MathF.Floor(v + (0.5f + 1f / 256));
+
+    /// <summary>
+    /// The whole pixel a glyph's pen falls in, as <see cref="Round"/> does: a pen a hair under a whole pixel counts as on
+    /// it, or a letter stepped a pixel against the rest of its line in some frames of a drag.
+    /// </summary>
+    public static float Floor(float v) => MathF.Floor(v + 1f / 256);
 }
