@@ -5141,6 +5141,24 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return -1;
     }
 
+    /// <summary>
+    /// The layout rectangle of the first element that is <paramref name="part"/> (a caption button, <c>Ui.WindowButtons</c>),
+    /// in logical px; false when there is none. Walks the tree without allocating.
+    /// </summary>
+    public bool TryGetWindowPartRect(WindowPart part, out RectF rect)
+    {
+        rect = default;
+        if (NodeCount == 0) return false;
+        for (int n = 0; n >= 0;)
+        {
+            if (_nodes[n].WindowPart == part) { rect = _nodes[n].Rect; return true; }
+            if (_nodes[n].FirstChild >= 0) { n = _nodes[n].FirstChild; continue; }
+            while (n >= 0 && _nodes[n].NextSibling < 0) n = _nodes[n].Parent;
+            if (n >= 0) n = _nodes[n].NextSibling;
+        }
+        return false;
+    }
+
     /// <summary>Target layout rectangle (not the animated, presented one).</summary>
     public RectF LayoutRect(int visualId)
     {

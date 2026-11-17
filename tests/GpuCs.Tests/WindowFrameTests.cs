@@ -138,6 +138,54 @@ public class WindowFrameTests
         }
     }
 
+    [Test]
+    public async Task WindowsPutsItsFlatButtonsInTheTopRightCornerOfAThirtyPixelBar()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        // A system window on Windows 11 at 100%, measured: its caption buttons are 46 px wide, run from the window's top
+        // edge down 30 px with no gap, and the last is flush with the right edge. Nothing at the start of the bar.
+        using HeadlessHost host = Open(new FramedApp(), fonts, style: FrameStyle.Windows);
+        RectF min = host.Find("Minimize", Role.Button).Bounds, max = host.Find("Maximize", Role.Button).Bounds,
+            close = host.Find("Close", Role.Button).Bounds;
+        await Assert.That(close).IsEqualTo(new RectF(554, 0, 46, 30));
+        await Assert.That(max).IsEqualTo(new RectF(508, 0, 46, 30));
+        await Assert.That(min).IsEqualTo(new RectF(462, 0, 46, 30));
+        await Assert.That(host.Find("Notes").Bounds.Height).IsLessThanOrEqualTo(30f);
+        await Assert.That(host.Ui.FrameStyle.TitleBarHeight).IsEqualTo(30f);
+        await Assert.That(host.Ui.FrameStyle.Margin).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task WindowsButtonsShadeTowardsTheTextAndCloseGoesRedAsTheSystemsDo()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(new FramedApp(), fonts, style: FrameStyle.Windows);
+        RectF max = host.Find("Maximize", Role.Button).Bounds, close = host.Find("Close", Role.Button).Bounds;
+        // A corner of each button, clear of its 10 px glyph in the middle.
+        float restAt = Level(PixelAt(host.Capture(), max.X + 4, max.Y + 4));
+        host.PointerMove(max.X + 23, max.Y + 15);
+        float hovered = Level(PixelAt(host.Capture(), max.X + 4, max.Y + 4));
+        // The dark theme shades by 6% of its text colour, as the system's own buttons do.
+        await Assert.That(hovered).IsGreaterThan(restAt + 8);
+        await Assert.That(hovered).IsLessThan(restAt + 40);
+        host.PointerMove(close.X + 23, close.Y + 15);
+        ColorF red = PixelAt(host.Capture(), close.X + 4, close.Y + 4);
+        await Assert.That((MathF.Round(red.R * 255), MathF.Round(red.G * 255), MathF.Round(red.B * 255))).IsEqualTo((196f, 43f, 28f)); // #C42B1C
+        // Its glyph turns white on the red.
+        ColorF glyph = PixelAt(host.Capture(), close.X + 23, close.Y + 15);
+        await Assert.That(glyph.G).IsGreaterThan(0.6f);
+    }
+
+    [Test]
+    public async Task TheFrameStyleIsWindowsOnWindowsOrWhenAskedFor()
+    {
+        await Assert.That(FrameStyle.Detect("windows", null).Name).IsEqualTo("windows");
+        await Assert.That(FrameStyle.Detect("WINDOWS", "KDE").Name).IsEqualTo("windows");
+        await Assert.That(FrameStyle.Detect("adwaita", null).Name).IsEqualTo("adwaita");
+        await Assert.That(FrameStyle.Detect(null, "KDE").Name).IsEqualTo("breeze");
+        if (OperatingSystem.IsWindows()) await Assert.That(FrameStyle.Current.Name).IsEqualTo("windows");
+    }
+
     private static ColorF PixelAt(RgbaImage image, float x, float y)
     {
         Span<byte> p = image.Pixel((int)x, (int)y);

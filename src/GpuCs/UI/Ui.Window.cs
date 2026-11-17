@@ -114,6 +114,7 @@ public sealed partial class Ui<TMsg>
             {
                 if (!Wanted(part, minimize, maximize)) continue;
                 if (style.Name == "breeze") BreezeButton(part, style);
+                else if (style.Name == "windows") WindowsButton(part, style);
                 else AdwaitaButton(part, style);
             }
         }
@@ -122,7 +123,48 @@ public sealed partial class Ui<TMsg>
     private static bool Wanted(WindowPart part, bool minimize, bool maximize) =>
         part == WindowPart.Close || part == WindowPart.Minimize && minimize || part == WindowPart.Maximize && maximize;
 
-    private Element<TMsg> CaptionButton(WindowPart part, float size)
+    // Windows 11's caption glyphs (Segoe Fluent Icons' ChromeMinimize, ChromeMaximize, ChromeRestore, ChromeClose) as
+    // plain shapes of our own in their 10 px box, 1 px lines.
+    private static readonly VectorPath s_winMinimize = VectorPath.Parse("M0 4.5H10", 10).WithStroke(1, LineCap.Butt, LineJoin.Miter);
+    private static readonly VectorPath s_winMaximize =
+        VectorPath.Parse("M1.5 .5H8.5Q9.5 .5 9.5 1.5V8.5Q9.5 9.5 8.5 9.5H1.5Q.5 9.5 .5 8.5V1.5Q.5 .5 1.5 .5Z", 10).WithStroke(1, LineCap.Butt, LineJoin.Round);
+    private static readonly VectorPath s_winRestore =
+        VectorPath.Parse("M2.5 2.5V1.5Q2.5 .5 3.5 .5H8.5Q9.5 .5 9.5 1.5V6.5Q9.5 7.5 8.5 7.5H7.5M1.5 2.5H6.5Q7.5 2.5 7.5 3.5V8.5Q7.5 9.5 6.5 9.5H1.5Q.5 9.5 .5 8.5V3.5Q.5 2.5 1.5 2.5Z", 10)
+            .WithStroke(1, LineCap.Butt, LineJoin.Round);
+    private static readonly VectorPath s_winClose = VectorPath.Parse("M0 0L10 10M10 0L0 10", 10).WithStroke(1, LineCap.Butt, LineJoin.Miter);
+
+    // Windows 11: a flat button of the title bar's width, 46 x 32, its glyph 10 px in the middle in the text colour. The
+    // pointer shades it a few per cent towards the text; close goes red (#C42B1C) with a white glyph. DWM changes them
+    // at once.
+    private void WindowsButton(WindowPart part, FrameStyle style)
+    {
+        float w = style.ButtonBoxWidth, h = style.ButtonSize;
+        bool close = part == WindowPart.Close;
+        VectorPath glyph = part switch
+        {
+            WindowPart.Minimize => s_winMinimize,
+            WindowPart.Maximize => WindowMaximized ? s_winRestore : s_winMaximize,
+            _ => s_winClose,
+        };
+        ColorF text = Theme.Text;
+        ColorF red = new(0xC4 / 255f, 0x2B / 255f, 0x1C / 255f);
+        float ax = (w - 10) / 2, ay = (h - 10) / 2;
+        Element<TMsg> button = CaptionButton(part, w, h).InstantFeedback();
+        // Measured on a system window (msinfo32, light): the bar F3F3F3, hovered E9E9E9, 4.1% black; dark is 6% white.
+        float hover = Theme.IsDark ? 0.06f : 0.041f;
+        button.Fill(ColorF.Transparent)
+            .HoverFill(close ? red : text.WithAlpha(text.A * hover))
+            .PressedFill(close ? red.WithAlpha(0.9f) : text.WithAlpha(text.A * hover * 0.7f));
+        using (button.Begin())
+        {
+            Icon(glyph).Key(1).Size(10, 10).Absolute(ax, ay).TextColor(text).Role(UI.Role.Decoration);
+            if (close) Icon(glyph).Key(2).Size(10, 10).Absolute(ax, ay).TextColor(ColorF.White).InstantFeedback().ShowOnHover().Role(UI.Role.Decoration);
+        }
+    }
+
+    private Element<TMsg> CaptionButton(WindowPart part, float size) => CaptionButton(part, size, size);
+
+    private Element<TMsg> CaptionButton(WindowPart part, float width, float size)
     {
         (string label, string key) = part switch
         {
@@ -130,7 +172,7 @@ public sealed partial class Ui<TMsg>
             WindowPart.Maximize => WindowMaximized ? ("Restore", "gpu-cs.window.maximize") : ("Maximize", "gpu-cs.window.maximize"),
             _ => ("Close", "gpu-cs.window.close"),
         };
-        Element<TMsg> button = Box().Key(key).Size(size, size)
+        Element<TMsg> button = Box().Key(key).Size(width, size)
             .OnClick(default!).TabIndex(-1).KeepsFocus().Role(UI.Role.Button).Label(label).Tooltip(label);
         Items[button.Index].WindowPart = part;
         return button;

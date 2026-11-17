@@ -28,4 +28,10 @@ public interface IWindowControls
     bool BeginMove();
     /// <summary>The system's window menu (move, size, keep above, close) at a point in the window, logical px.</summary>
     bool ShowWindowMenu(float x, float y);
+    /// <summary>
+    /// Where the app's maximise button is, in the window's logical px, or an empty rectangle for none. Windows 11 shows
+    /// its snap layouts while the pointer rests on a window's maximise button, so the window answers that the point is
+    /// one; the app still gets the pointer there as its own (hover, press, click). Nothing elsewhere.
+    /// </summary>
+    void SetMaximizeButton(RectF rect) { }
 }

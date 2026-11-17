@@ -22,6 +22,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     private readonly Ui<TMsg> _ui = new();
     private ElementTree<TMsg>? _tree;
     private bool _invalid = true;
+    private RectF _maximizeButton; // Windows: where the snap layouts show (IWindowControls.SetMaximizeButton)
     private int _imageCompletions;     // ImageSource.Completions when last rendered
     private long _pacedFrame = -1;     // UiContext.PaceTick when paced pointer work (thumb or slider drag) was last flushed
     private long _pacedInputStamp;     // input timestamp of the oldest paced move not yet sent
@@ -1256,6 +1257,12 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             if (!Tree.VirtualWindowsStale) break;
             Stats.WindowShifts++;
             if (++windowPasses == 2) break;
+        }
+        if (_ui.CustomFrame && OperatingSystem.IsWindows())
+        {
+            // Windows 11's snap layouts show over the window's maximise button, which only the app knows the place of.
+            RectF button = Tree.TryGetWindowPartRect(WindowPart.Maximize, out RectF r) ? r : default;
+            if (button != _maximizeButton) { _maximizeButton = button; ui.WindowControls?.SetMaximizeButton(button); }
         }
         RunRequests(ui);
         if (DevTools.IsEnabled && _inspector != null)

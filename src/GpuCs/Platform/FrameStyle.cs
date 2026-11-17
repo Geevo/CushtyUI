@@ -17,7 +17,7 @@ public enum FrameEdge : byte { None, TopLeft, Top, TopRight, Right, BottomRight,
 /// </summary>
 public sealed class FrameStyle
 {
-    /// <summary>"breeze" or "adwaita".</summary>
+    /// <summary>"breeze", "adwaita" or "windows".</summary>
     public required string Name { get; init; }
 
     /// <summary>Radius of the window's top and bottom corners, logical px, while it floats (square when maximised or tiled).</summary>
@@ -84,8 +84,14 @@ public sealed class FrameStyle
     public WindowPart[] ButtonsStart { get; init; } = [];
     public WindowPart[] ButtonsEnd { get; init; } = [WindowPart.Minimize, WindowPart.Maximize, WindowPart.Close];
 
-    /// <summary>A caption button's box, logical px square: what takes the click.</summary>
+    /// <summary>A caption button's box, logical px, square unless <see cref="ButtonWidth"/> says otherwise: what takes the click.</summary>
     public float ButtonSize { get; init; } = 34;
+
+    /// <summary>A caption button's width where it isn't <see cref="ButtonSize"/> (Windows' are wider than they are high); 0 for square.</summary>
+    public float ButtonWidth { get; init; }
+
+    /// <summary>The caption button's width, logical px.</summary>
+    public float ButtonBoxWidth => ButtonWidth > 0 ? ButtonWidth : ButtonSize;
 
     /// <summary>Between two caption buttons, logical px.</summary>
     public float ButtonGap { get; init; }
@@ -115,15 +121,17 @@ public sealed class FrameStyle
     }
     private static string? s_gtkLayout;
 
-    /// <summary>The desktop's style: Breeze from the user's KDE settings under Plasma, Adwaita elsewhere, or as
-    /// GPUCS_FRAME_STYLE (breeze, adwaita) says.</summary>
-    public static FrameStyle Current => s_current ??= Detect(Environment.GetEnvironmentVariable("GPUCS_FRAME_STYLE"),
+    /// <summary>The desktop's style: Windows' on Windows, Breeze from the user's KDE settings under Plasma, Adwaita
+    /// elsewhere, or as GPUCS_FRAME_STYLE (breeze, adwaita, windows) says.</summary>
+    public static FrameStyle Current => s_current ??= Detect(
+        Environment.GetEnvironmentVariable("GPUCS_FRAME_STYLE") ?? (OperatingSystem.IsWindows() ? "windows" : null),
         Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"));
     private static FrameStyle? s_current;
 
     internal static FrameStyle Detect(string? forced, string? desktop)
     {
         if (string.Equals(forced, "breeze", StringComparison.OrdinalIgnoreCase)) return Breeze(KdeConfigDirs());
+        if (string.Equals(forced, "windows", StringComparison.OrdinalIgnoreCase)) return Windows;
         if (!string.Equals(forced, "adwaita", StringComparison.OrdinalIgnoreCase)
             && desktop != null && desktop.Split(':').Contains("KDE", StringComparer.OrdinalIgnoreCase)) return Breeze(KdeConfigDirs());
         string? layout = s_gtkLayout ?? ReadIni(KdeConfigDirs(), "gtk-4.0/settings.ini", "Settings").GetValueOrDefault("gtk-decoration-layout");
@@ -221,6 +229,24 @@ public sealed class FrameStyle
         ButtonSidePad = 6, // the header bar's 7 px padding, less its -1 px margin each side
         ButtonTopPad = 6,
         ButtonsEnd = [WindowPart.Close],
+    };
+
+    /// <summary>
+    /// Windows 11's frame, drawn by DWM: the window has no margin of ours (DWM draws the shadow, the corners and the
+    /// 1 px border outside the client area, which covers the whole window), no outline or corners of our own, and the
+    /// title bar is 30 px with the caption buttons flush with the window's top and right edge, 46 x 30, minimise,
+    /// maximise and close in that order (WindowsFrame has the native side).
+    /// </summary>
+    public static FrameStyle Windows { get; } = new()
+    {
+        Name = "windows",
+        Active = [],
+        Inactive = [],
+        Margin = 0,
+        TitleBarHeight = 30, // a system window's caption on Windows 11 at 100%, measured: its buttons span y 1 to 29 below the 1 px border
+        ButtonSize = 30,
+        ButtonWidth = 46,
+        ButtonsEnd = [WindowPart.Minimize, WindowPart.Maximize, WindowPart.Close],
     };
 
     /// <summary>

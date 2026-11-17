@@ -86,6 +86,12 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             // The edges resize the window; the title bar's drag, double click and menu are the app's (WindowMove).
             Sdl.SDL_SetWindowHitTest(_window, &HitTest, (void*)(nint)Id);
             if (VideoDriver == "wayland") WindowMove.PrepareWayland(GetPointer(Sdl.SDL_GetWindowProperties(_window), "SDL.window.wayland.display"));
+            if (OperatingSystem.IsWindows())
+            {
+                // An overlapped window to the system, with the whole of it the client area: DWM draws the shadow.
+                _hwnd = GetPointer(Sdl.SDL_GetWindowProperties(_window), "SDL.window.win32.hwnd");
+                if (_hwnd != 0) WindowsFrame.Apply(_hwnd);
+            }
         }
         if (s_wakeType == 0) s_wakeType = Sdl.SDL_RegisterEvents(2); // presentation changed, plain wake
         _wakeType = s_wakeType;
@@ -180,7 +186,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     // A frame of our own on Wayland: the surface is the window and a margin on each side, in which the app draws the
     // window's shadow (Compositor.Inset) and the edges can be taken from a little outside the window, as with the
     // system's frames. The margin goes while the window is maximized, fullscreen or tiled. (WindowMove has the
-    // protocol.) Elsewhere a frame of our own has neither yet: X11 needs _GTK_FRAME_EXTENTS, Windows its own frame.
+    // protocol.) Elsewhere a frame of our own has neither yet: X11 needs _GTK_FRAME_EXTENTS. On Windows DWM draws the
+    // shadow and the corners outside the window (WindowsFrame), so there is no margin of ours.
     // The sizes are the desktop's own windows' (FrameStyle.Current: KWin's Breeze decoration under Plasma, libadwaita
     // elsewhere): the margin is as far as their shadow reaches, the edges are taken from outside the window only, and
     // a corner from as far along each edge as theirs. Compositor.EmitWindowFrame draws the shadow.
@@ -238,18 +245,29 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     // A press this far along an edge from a corner resizes from the corner.
     private const float ResizeCorner = 16;
 
-    public bool IsMaximized => (Sdl.SDL_GetWindowFlags(_window) & Sdl.WindowMaximized) != 0;
+    // Windows: the handle of a window with a frame of our own, which Windows' own commands then drive (WindowsFrame).
+    private readonly nint _hwnd;
 
-    public void Minimize() => Sdl.SDL_MinimizeWindow(_window);
+    public bool IsMaximized => _hwnd != 0 && OperatingSystem.IsWindows()
+        ? WindowsFrame.IsMaximized(_hwnd)
+        : (Sdl.SDL_GetWindowFlags(_window) & Sdl.WindowMaximized) != 0;
+
+    public void Minimize()
+    {
+        if (_hwnd != 0 && OperatingSystem.IsWindows()) WindowsFrame.Minimize(_hwnd);
+        else Sdl.SDL_MinimizeWindow(_window);
+    }
 
     public void ToggleMaximize()
     {
-        if (IsMaximized) Sdl.SDL_RestoreWindow(_window);
+        if (_hwnd != 0 && OperatingSystem.IsWindows()) WindowsFrame.ToggleMaximize(_hwnd);
+        else if (IsMaximized) Sdl.SDL_RestoreWindow(_window);
         else Sdl.SDL_MaximizeWindow(_window);
     }
 
     public bool BeginMove()
     {
+        if (_hwnd != 0 && OperatingSystem.IsWindows()) return WindowsFrame.BeginMove(_hwnd);
         uint props = Sdl.SDL_GetWindowProperties(_window);
         if (VideoDriver == "wayland") return WindowMove.WaylandMove(GetPointer(props, "SDL.window.wayland.xdg_toplevel"));
         if (VideoDriver == "x11")
@@ -260,7 +278,65 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             fixed (byte* n = Utf8("SDL.window.x11.window")) xWindow = Sdl.SDL_GetNumberProperty(props, n, 0);
             return WindowMove.X11Move(GetPointer(props, "SDL.window.x11.display"), (nint)xWindow, (int)x, (int)y);
         }
-        return false; // Windows and macOS: not done yet (docs/windows-bringup.md)
+        return false; // macOS: not done yet
+    }
+
+    /// <inheritdoc/>
+    public void SetMaximizeButton(RectF rect)
+    {
+        if (_hwnd == 0 || !OperatingSystem.IsWindows()) return;
+        float s = WindowUnitsPerLogical;
+        WindowsFrame.SetMaximizeButton(_hwnd, (int)MathF.Floor(rect.X * s), (int)MathF.Floor(rect.Y * s),
+            (int)MathF.Ceiling(rect.Width * s), (int)MathF.Ceiling(rect.Height * s));
+    }
+
+    // Windows: the pointer is over the maximise button as the system's non-client area, which SDL isn't told of. These
+    // tell the app, as SDL's own pointer events do (window pixels).
+    internal static void PushPointerMove(nint hwnd, int x, int y)
+    {
+        Sdl3Window? w = ByHandle(hwnd);
+        if (w == null) return;
+        SdlEvent e = default;
+        e.Motion.Type = SdlEventType.MouseMotion;
+        e.Motion.Timestamp = Sdl.SDL_GetTicksNS();
+        e.Motion.WindowId = w.Id;
+        e.Motion.X = x;
+        e.Motion.Y = y;
+        Sdl.SDL_PushEvent(&e);
+    }
+
+    internal static void PushPointerButton(nint hwnd, int x, int y, bool down)
+    {
+        Sdl3Window? w = ByHandle(hwnd);
+        if (w == null) return;
+        SdlEvent e = default;
+        e.Button.Type = down ? SdlEventType.MouseButtonDown : SdlEventType.MouseButtonUp;
+        e.Button.Timestamp = Sdl.SDL_GetTicksNS();
+        e.Button.WindowId = w.Id;
+        e.Button.Button = 1;
+        e.Button.Down = down ? (byte)1 : (byte)0;
+        e.Button.Clicks = 1;
+        e.Button.X = x;
+        e.Button.Y = y;
+        Sdl.SDL_PushEvent(&e);
+    }
+
+    internal static void PushPointerLeft(nint hwnd)
+    {
+        Sdl3Window? w = ByHandle(hwnd);
+        if (w == null) return;
+        SdlEvent e = default;
+        e.Type = SdlEventType.WindowMouseLeave;
+        e.Timestamp = Sdl.SDL_GetTicksNS();
+        e.WindowId = w.Id;
+        Sdl.SDL_PushEvent(&e);
+    }
+
+    private static Sdl3Window? ByHandle(nint hwnd)
+    {
+        foreach (Sdl3Window w in s_windows.Values)
+            if (w._hwnd == hwnd) return w;
+        return null;
     }
 
     public bool ShowWindowMenu(float x, float y)
