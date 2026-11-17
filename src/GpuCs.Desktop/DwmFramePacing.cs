@@ -96,6 +96,7 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
     private long _lastSubmit;
     private long _frameStart;            // when the frame being made started
     private long _sampled;               // when its state was sampled: right after the swapchain image was acquired
+    private long _beforePresent;         // when Present was called
     private long _work;                  // upper estimate of a frame's start to its submit
     private long _margin;                // what DWM needs after our submit: grows with missed frames
     private long _lastLate;              // when DWM last missed a frame (the margin narrows after 2 s without one)
@@ -186,10 +187,19 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
 
     public void Poll() { }
 
+    private Action? _beforeStart;        // the app thread's paced work, run once, just before a paced frame samples its state
+    private bool _paceThisFrame;
+
+    /// <summary>
+    /// Before the acquire. Dawn's FIFO swapchain has two buffers, so the next frame cannot be acquired until the one before
+    /// it has flipped, whenever it starts: waiting here would only move the wait. A frame of a continuing animation is paced
+    /// in <see cref="Acquired"/> instead, with the image held; here only the choice is made.
+    /// </summary>
     public void Pace(Func<bool> stop, Action beforeStart)
     {
         long now = Stopwatch.GetTimestamp();
         _frameStart = now;
+        _paceThisFrame = false;
         if (!Refresh()) { beforeStart(); return; }
         // The margin narrows 0.25 ms for each 2 s without a missed frame.
         if (_margin > _frequency * 3 / 2000 && now - _lastLate > 2 * _frequency)
@@ -197,26 +207,14 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
             _margin -= _frequency / 4000;
             _lastLate = now;
         }
-        long lead = _work + _margin;
         bool run = _lastContinuing && now - _lastSubmit < 3 * _period;
         if (!run || PacingDisabled || _work >= _period) { beforeStart(); return; }
+        _beforeStart = beforeStart;
+        _paceThisFrame = true;
         PacedFrames++;
-        long target = NextRefresh(now + lead);
-        long ms = _frequency / 1000, start = target - lead, wakeApp = start - AppMarginMs * ms;
-        bool woken = false;
-        while (!stop())
-        {
-            now = Stopwatch.GetTimestamp();
-            if (!woken && now >= wakeApp - ms / 2) { beforeStart(); woken = true; }
-            long left = (woken ? start : wakeApp) - now;
-            if (woken && left < ms / 2) break; // wakes up to half a millisecond early, never late
-            Sleep(left - ms / 2);
-        }
-        if (!woken) beforeStart();
-        _frameStart = Stopwatch.GetTimestamp();
     }
 
-    /// <summary>How long before a paced frame starts the app is woken for its paced work (as on Linux).</summary>
+    /// <summary>How long before a paced frame samples its state the app is woken for its paced work (as on Linux).</summary>
     public const int AppMarginMs = 3;
 
     // Sleeps until about 'ticks' have passed, on the high-resolution timer, in steps of at most a millisecond so that
@@ -230,31 +228,62 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
         if (SetWaitableTimer(_timer, &due, 0, 0, 0, false)) WaitForSingleObject(_timer, 5);
     }
 
+    /// <summary>
+    /// Right after the swapchain image was acquired, at a flip. A paced frame now waits, holding the image, until
+    /// <c>lead</c> (its own work and the margin) before the refresh it can make, then samples its state: the state is that
+    /// much old when seen, instead of a whole refresh as when it is sampled at the flip and shown at the next.
+    /// </summary>
     public void Acquired(long time)
     {
-        // The acquire counts in the frame's work up to 2 ms; beyond that it was waiting for an image.
-        if (_frameStart != 0) _frameStart = Math.Max(_frameStart, time - _frequency / 500);
-        _sampled = time;
+        if (!_paceThisFrame)
+        {
+            // The acquire counts in the frame's work up to 2 ms; beyond that it was waiting for an image.
+            if (_frameStart != 0) _frameStart = Math.Max(_frameStart, time - _frequency / 500);
+            _sampled = time;
+            return;
+        }
+        _paceThisFrame = false;
+        long lead = _work + _margin, now = time;
+        long target = NextRefresh(now + lead);
+        long ms = _frequency / 1000, start = target - lead, wakeApp = start - AppMarginMs * ms;
+        bool woken = false;
+        while (true)
+        {
+            now = Stopwatch.GetTimestamp();
+            if (!woken && now >= wakeApp - ms / 2) { _beforeStart!(); woken = true; }
+            long left = (woken ? start : wakeApp) - now;
+            if (left < ms / 2 && woken) break; // wakes up to half a millisecond early, never late
+            if (now - time > 2 * _period) break; // never hold the image for more than two refreshes
+            Sleep(left - ms / 2);
+        }
+        if (!woken) _beforeStart!();
+        _frameStart = _sampled = Stopwatch.GetTimestamp();
     }
 
+    // Present blocks until the refresh under FIFO, so what a frame cost, and when it will be seen, are read from just before
+    // the call: after it returns the refresh that shows the frame has passed, and the frame looked a refresh older and
+    // 8 ms more work than it was.
     public void BeforePresent(long inputStamp, bool continuing)
     {
         _lastContinuing = continuing;
         if (continuing) ContinuingFrames++;
+        long now = Stopwatch.GetTimestamp();
+        _beforePresent = now;
+        if (_frameStart != 0 && _period > 0)
+        {
+            // The recent peak: a frame that overran it was late.
+            long w = Math.Min(now - _frameStart, _frequency / 30);
+            _work = w > _work ? w : _work + (w - _work) / 128;
+            // The refresh that shows this frame, taken as the first at least 0.5 ms from now.
+            long shown = NextRefresh(now + _frequency / 2000);
+            SampleToRefreshMs.Add((shown - (_sampled != 0 ? _sampled : _frameStart)) * 1000.0 / _frequency);
+            SubmitToRefreshMs.Add((shown - now) * 1000.0 / _frequency);
+        }
     }
 
     public void AfterPresent(long submit)
     {
         _lastSubmit = submit;
-        if (_frameStart != 0 && _period > 0)
-        {
-            long w = Math.Min(submit - _frameStart, _frequency / 30);
-            _work = w > _work ? w : _work + (w - _work) / 128;
-            // The refresh that shows this frame, taken as the first at least 0.5 ms from now.
-            long shown = NextRefresh(submit + _frequency / 2000);
-            SampleToRefreshMs.Add((shown - (_sampled != 0 ? _sampled : _frameStart)) * 1000.0 / _frequency);
-            SubmitToRefreshMs.Add((shown - submit) * 1000.0 / _frequency);
-        }
         _frameStart = 0;
         _sampled = 0;
     }
