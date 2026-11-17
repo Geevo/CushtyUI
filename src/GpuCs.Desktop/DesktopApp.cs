@@ -46,6 +46,12 @@ public abstract class DesktopApp
     /// <summary>The app's elements as a semantic tree (roles, names, state), or null if it has none.</summary>
     public virtual GpuCs.UI.ISemanticTree? SemanticTree => null;
 
+    /// <summary>
+    /// Whether the app's colours follow the OS's light or dark preference; false for an app that keeps a theme of its
+    /// own, which the headless <c>theme</c> and <c>sweep</c> commands then say rather than check one theme twice.
+    /// </summary>
+    public virtual bool FollowsSystemTheme => true;
+
     /// <summary>What assistive technologies can do to the app's elements, or null if nothing.</summary>
     public virtual GpuCs.UI.ISemanticActions? SemanticActions => null;
 }

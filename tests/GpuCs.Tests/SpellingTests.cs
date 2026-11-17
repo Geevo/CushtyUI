@@ -6,7 +6,6 @@ using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
-using Mail;
 
 namespace GpuCs.Tests;
 
@@ -472,16 +471,14 @@ public class SpellingTests
     public async Task MailsSpellingMatchesItsGolden(bool dark, float scale)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        MailFonts.Sans = new RichTextStyle { Code = new FontId(4) };
-        MailFonts.HasMono = false;
-        var app = new MailApp(Prose()) { Theme = dark ? Theme.Dark : Theme.Light };
-        app.To.Chips.Add("Ann Archer");
-        app.To.Chips.Add("Bob Baker");
-        using HeadlessHost host = new(app, new HeadlessOptions { Width = MailApp.Width, Height = MailApp.Height, Scale = scale, Fonts = fonts });
+        var app = new GalleryApp(Page.Mail, dark ? 1 : 0) { Checker = Prose() };
+        app.MailTo.Chips.Add("Ann Archer");
+        app.MailTo.Chips.Add("Bob Baker");
+        using HeadlessHost host = GalleryTests.Open(app, fonts, scale);
         host.Settle();
         host.TypeInto("Subject", "Plans for the lauch");
         host.Focus("Message", Role.TextField);
-        MailShot.ComposeTypos(host);
+        ComposeTypos(host);
         host.Focus("Subject", Role.TextField);
         host.Key(Keys.End);
         host.Key(Keys.Left);
@@ -491,12 +488,24 @@ public class SpellingTests
         await Assert.That(host.Find("launch", Role.MenuItem)).IsNotNull();
         await Assert.That(Squiggles(host)).IsEqualTo(6); // lauch, wher, Teh, venu, teh, ofice
 
-        ImageDiff diff = Headless.CheckGolden(host, $"spelling-{(dark ? "dark" : "light")}@{scale:0}x");
+        ImageDiff diff = Headless.CheckGolden(host, $"spelling-{(dark ? "dark" : "light")}@{scale:0}x", GalleryTests.Tolerance);
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
 
         // Add to dictionary takes the squiggle away
         host.Click("Add “lauch” to dictionary", Role.MenuItem);
         host.Settle(2);
         await Assert.That(Squiggles(host)).IsEqualTo(5);
+    }
+
+    // A body with typos in it, the last word still being typed (so not marked yet).
+    private static void ComposeTypos(HeadlessHost host)
+    {
+        host.Type("Hi all,\nHere is wher the launch stands. Teh print run is booked and the ");
+        host.Key('b', KeyModifiers.Ctrl);
+        host.Type("venu");
+        host.Key('b', KeyModifiers.Ctrl);
+        host.Type(" is still to confirm.\nThanks,");
+        host.Key(Keys.Enter, KeyModifiers.Shift);
+        host.Type("Robin, from teh ofice");
     }
 }

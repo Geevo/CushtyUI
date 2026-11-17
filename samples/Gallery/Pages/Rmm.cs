@@ -695,7 +695,7 @@ public sealed partial class GalleryApp
         {
             ui.Box().Key(1).Size(8, 8).Radius(4).Fill(c).Role(Role.Decoration);
             ui.Text(d.State switch { RmState.Online => "Online", RmState.Offline => "Offline", RmState.Restarting => "Restarting", _ => "Waking" })
-                .Key(2).FontSize(Look.Small).Bold().TextColor(c);
+                .Key(2).FontSize(Look.Small).Bold().TextColor(t.Readable(c, c.WithAlpha(0.14f)));
         }
     }
 
@@ -820,7 +820,7 @@ public sealed partial class GalleryApp
                 for (int a = 0; a < _alCount; a++) if (!_alCleared[a]) open++;
                 ui.Text("Alerts").Key(1).FontSize(Look.Lead).Bold();
                 ui.Text($"{open}").Key(2).FontSize(Look.Caption).Bold().Padding(7, 2).Radius(9)
-                    .Fill(open == 0 ? t.Track : t.Error.WithAlpha(0.16f)).TextColor(open == 0 ? t.MutedText : t.Error)
+                    .Fill(open == 0 ? t.Track : t.Error.WithAlpha(0.16f)).TextColor(open == 0 ? t.MutedText : t.Readable(t.Error, t.Error.WithAlpha(0.16f)))
                     .Tooltip("Open alerts");
                 ui.Spacer().Key(3);
                 ui.Button(new Msg(Act.RmAckAll), "Acknowledge all").Key(4).Disabled(_alCount == 0);

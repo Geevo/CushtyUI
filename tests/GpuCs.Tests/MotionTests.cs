@@ -1,4 +1,3 @@
-using Custom;
 using GpuCs.Compositing;
 using GpuCs.Desktop;
 using GpuCs.Motion;
@@ -6,7 +5,6 @@ using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
-using Mail;
 using SceneT = GpuCs.Scene.Scene;
 
 namespace GpuCs.Tests;
@@ -32,8 +30,8 @@ public class MotionTests
     public async Task WhatAnExpanderPushesDownSlidesWithIt()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new MailApp();
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = MailApp.Width, Height = MailApp.Height, Fonts = fonts });
+        var app = new GalleryApp(Page.Mail) { LoadDictionaries = false };
+        using HeadlessHost host = GalleryTests.Open(app, fonts);
         host.Settle();
         float before = Presented(host, "Subject", Role.TextField).Y;
         host.Click("Cc and Bcc", Role.Button);
@@ -49,8 +47,8 @@ public class MotionTests
     public async Task AThemeChangeFadesEveryColourTogether()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new MailApp { Theme = Theme.Light };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = MailApp.Width, Height = MailApp.Height, Fonts = fonts });
+        var app = new GalleryApp(Page.Mail) { LoadDictionaries = false, Theme = Theme.Light };
+        using HeadlessHost host = GalleryTests.Open(app, fonts);
         host.Settle();
         await Assert.That(host.Compositor.Background).IsEqualTo(Theme.Light.Background);
         app.Theme = Theme.Dark;
@@ -69,10 +67,10 @@ public class MotionTests
         using FontLibrary fonts = Headless.BundledFonts();
         foreach (bool reduced in new[] { false, true })
         {
-            var app = new MailApp { Theme = Theme.Light };
+            var app = new GalleryApp(Page.Mail) { LoadDictionaries = false, Theme = Theme.Light };
             if (reduced) app.ReducedMotion = true;
             else app.Motion = MotionMode.Off;
-            using var host = new HeadlessHost(app, new HeadlessOptions { Width = MailApp.Width, Height = MailApp.Height, Fonts = fonts });
+            using HeadlessHost host = GalleryTests.Open(app, fonts);
             host.Settle();
             app.Theme = Theme.Dark;
             host.Advance(1 / 60.0);
@@ -188,20 +186,23 @@ public class MotionTests
     public async Task WhatThePointerDragsFollowsItWithoutASpring()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new CustomApp();
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = CustomApp.Width, Height = CustomApp.Height, Fonts = fonts });
+        var app = new GalleryApp(Page.Drag);
+        using HeadlessHost host = GalleryTests.Open(app, fonts);
         host.Settle();
-        SemanticNode row = host.Find("Email the team", Role.ListItem);
-        float x = row.Bounds.X + 200, y = row.Bounds.Y + row.Bounds.Height / 2;
+        // A swipe notice is held by OnDrag and snaps to the pointer while it's held: nothing it does springs.
+        SemanticNode card = host.Find("Your parcel is out for delivery. Swipe or press Delete to dismiss", Role.Group);
+        RectF box = host.ScrollIntoView(card);
+        host.Settle();
+        float x = box.X + 100, y = box.Y + box.Height / 2;
         host.PointerDown(x, y);
-        host.PointerMove(x, y + 10);
+        host.PointerMove(x + 10, y);
         host.Settle();
         for (int i = 2; i <= 4; i++)
         {
-            host.PointerMove(x, y + i * 10);
+            host.PointerMove(x + i * 10, y);
             await Assert.That(host.Compositor.DescribeActive(host.Now)).IsEqualTo("");
         }
-        host.PointerUp(x, y + 40);
+        host.PointerUp(x + 40, y);
     }
 
     private sealed class NotesApp : UiApp<SMsg>

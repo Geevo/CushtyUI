@@ -1608,7 +1608,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // size there: then it fits its content up to that size and scrolls beyond it (a select's list). A dialog
         // fits its content too: placing it in the window bounds it.
         if ((l.Scroll & ScrollMode.Horizontal) != 0 && l.MaxWidth <= 0) contentW = 0;
-        if ((l.Scroll & ScrollMode.Vertical) != 0 && l.MaxHeight <= 0 && !node.Modal) contentH = 0;
+        // A multi-line field scrolls its own text, but grows with it until something bounds its height.
+        if ((l.Scroll & ScrollMode.Vertical) != 0 && l.MaxHeight <= 0 && !node.Modal && _editors[n] == null) contentH = 0;
 
         float w = l.Width.Kind == SizeKind.Fixed ? l.Width.Value : contentW + l.Padding.Horizontal;
         float h = l.Height.Kind == SizeKind.Fixed ? l.Height.Value : contentH + l.Padding.Vertical;
@@ -2407,6 +2408,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     /// <summary>
+    /// True if an image this tree shows has finished loading (or failed) since it was last described: re-render, so it
+    /// lays out at its natural size and is drawn. An image finishing in another window, or nowhere on screen, is false.
+    /// </summary>
+    public bool ImagesChanged
+    {
+        get
+        {
+            for (int n = 0; n < _highWater; n++)
+                if (_images[n] is { } image && image.State != _nodes[n].SentImageState) return true;
+            return false;
+        }
+    }
+
+    /// <summary>
     /// True if a virtualised list needs a different window of rows than the last description gave it
     /// (scrolled across a page boundary, resized, or laid out for the first time): re-render.
     /// </summary>
@@ -2631,6 +2646,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             right = MathF.Max(right, _nodes[c].Rect.Right);
             bottom = MathF.Max(bottom, _nodes[c].Rect.Bottom);
         }
+        if (_editors[n] != null && _texts[n] is { } text) // a multi-line field: its own text is what scrolls
+            bottom = MathF.Max(bottom, node.Rect.Y + node.Layout.Padding.Top + text.Height);
         if (node.Virtual && node.VCount > 0) // every row counts, realised or not
             bottom = node.Rect.Y + node.Layout.Padding.Top + RowsHeight(ref node, node.VCount, node.VRowHeight + node.Layout.Gap) - node.Layout.Gap;
         // Snapped edge by edge, as the bounds are: content that just fits is exactly as wide as the snapped box, and a
@@ -3291,6 +3308,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         node.EditScrollX = scroll;
         SyncText(n);
+        if (node.Layout.Scroll != ScrollMode.None) SyncScrollExtent(n);
 
         if (n != _focused) return;
         float ox = node.Rect.X + l.Padding.Left - node.SentRect.X - scroll;
@@ -3311,9 +3329,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         else if (ed.HasSelection && !node.ShowsPlaceholder)
             AddRanges(n, layout, ed.SelectionStart, ed.SelectionEnd, ox, oy, contentW, CommandKind.Highlight);
 
-        // Keep the caret visible inside an enclosing scroll container (multi-line fields grow).
+        // Keep the caret visible: in the field itself once its height is bounded, else in a scroll container round it.
         if (ed.Multiline && (!node.HasSentCaret || node.SentCaret != caretRect))
-            for (int s = node.Parent; s >= 0; s = _nodes[s].Parent)
+            for (int s = n; s >= 0; s = _nodes[s].Parent)
             {
                 if (_nodes[s].Layout.Scroll == ScrollMode.None) continue;
                 RectF origin = _nodes[s].Rect;
@@ -3375,6 +3393,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         float dy = layout.PlaceOffsetY(MathF.Max(0, node.Rect.Height - l.Padding.Vertical));
         float lx = x - rect.X - l.Padding.Left + node.EditScrollX;
         float ly = y - rect.Y - l.Padding.Top - dy;
+        if (l.Scroll != ScrollMode.None && snapshot != null && snapshot.TryGetScrollOffset(n + 1, out Vector2 scrolled)) ly += scrolled.Y;
         int line = layout.LineAt(ly);
         return FromDisplay(ed, layout.HitTestLine(line, lx - layout.AlignOffset(line, MathF.Max(0, node.Rect.Width - l.Padding.Horizontal))));
     }

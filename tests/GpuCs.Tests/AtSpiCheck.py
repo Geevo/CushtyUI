@@ -541,30 +541,68 @@ if mode == "notices":
     print("OK")
     sys.exit(0)
 
+if mode == "gallery":
+    # Every page of the Gallery, opened from its tab in the sidebar: every control a screen reader meets has a name.
+    controls = {"push button", "toggle button", "check box", "radio button", "entry", "password text", "slider",
+                "spin button", "combo box", "menu item", "check menu item", "radio menu item", "link", "page tab",
+                "list item", "switch", "scroll bar", "tree item", "table row", "table cell"}
+    def tabs(o, out):
+        if o.get_role_name() == "page tab":
+            out.append(o.get_name())
+        for i in range(o.get_child_count()):
+            tabs(o.get_child_at_index(i), out)
+        return out
+    def unnamed(o, path, out, seen):
+        role = o.get_role_name()
+        st = states(o).split()
+        seen[0] += 1
+        # A table row is read from its cells, as GTK's are, and has no name of its own.
+        if (role in controls or "focusable" in st) and role != "table row" and not (o.get_name() or "").strip():
+            out.append(f"{path}/{role}")
+        for i in range(o.get_child_count()):
+            c = o.get_child_at_index(i)
+            if c is not None:
+                unnamed(c, f"{path}/{role}:{o.get_name()!r}"[-120:], out, seen)
+        return out
+    pages = tabs(app, [])
+    check(len(pages) >= 20, f"the sidebar's pages: {pages}")
+    bad = []
+    for name in pages:
+        find(app, name, "page tab").get_action_iface().do_action(0)
+        pump(0.6)
+        check("selected" in states(find(app, name, "page tab")).split(), f"{name} opened")
+        seen = [0]
+        missing = unnamed(app, "", [], seen)
+        print(f"page {name}: {seen[0]} nodes, {len(missing)} unnamed")
+        bad += [f"{name}: {m}" for m in missing]
+    check(not bad, "every control is named:\n" + "\n".join(bad))
+    print("OK")
+    sys.exit(0)
+
 if mode == "custom":
     # A knob read as a slider: its value in words and numbers, set, incremented and decremented.
-    g = find(app, "Gain", "slider")
+    g = find(app, "Bass", "slider")
     check(g is not None, "the knob is a slider")
     v = g.get_value_iface()
-    check(v.get_current_value() == 60 and v.get_maximum_value() == 100, f"at 60 of 100: {v.get_current_value()}")
-    check(Atspi.Value.get_text(v) == "60 %" if hasattr(Atspi.Value, "get_text") else True, "read as 60 %")
+    check(v.get_current_value() == 62 and v.get_maximum_value() == 100, f"at 62 of 100: {v.get_current_value()}")
+    check(Atspi.Value.get_text(v) == "62 %" if hasattr(Atspi.Value, "get_text") else True, "read as 62 %")
     check(v.set_current_value(75), "set to 75")
     pump()
-    check(find(app, "Gain", "slider").get_value_iface().get_current_value() == 75, "the knob turned to 75")
-    a = find(app, "Gain", "slider").get_action_iface()
+    check(find(app, "Bass", "slider").get_value_iface().get_current_value() == 75, "the knob turned to 75")
+    a = find(app, "Bass", "slider").get_action_iface()
     names = [a.get_action_name(i) for i in range(a.get_n_actions())]
     check("increment" in names and "decrement" in names, f"increment and decrement: {names}")
     a.do_action(names.index("increment"))
     pump()
-    check(find(app, "Gain", "slider").get_value_iface().get_current_value() == 76, "incremented")
-    a = find(app, "Gain", "slider").get_action_iface()
+    check(find(app, "Bass", "slider").get_value_iface().get_current_value() == 76, "incremented")
+    a = find(app, "Bass", "slider").get_action_iface()
     a.do_action(names.index("decrement"))
     a.do_action(names.index("decrement"))
     pump()
-    check(find(app, "Gain", "slider").get_value_iface().get_current_value() == 74, "decremented twice")
+    check(find(app, "Bass", "slider").get_value_iface().get_current_value() == 74, "decremented twice")
     # Stars read as a radio group of radio buttons, the rating checked; pressing one picks it.
-    r = find(app, "Rating", "grouping")
-    check(r is not None and "focusable" in states(r).split(), "the stars are a focusable grouping named Rating")
+    r = find(app, "Your rating", "grouping")
+    check(r is not None and "focusable" in states(r).split(), "the stars are a focusable grouping named Your rating")
     three = find(r, "3 stars", "radio button")
     check(three is not None and "checked" in states(three).split(), "3 stars is checked")
     five = find(r, "5 stars", "radio button")
@@ -573,11 +611,6 @@ if mode == "custom":
     pump()
     check("checked" in states(find(app, "5 stars", "radio button")).split(), "pressing 5 stars checks it")
     check("checked" not in states(find(app, "3 stars", "radio button")).split(), "and 3 stars no longer")
-    # The rows: a list of list items, the first selected.
-    t = find(app, "Tasks", "list")
-    check(t is not None, "the tasks are a list")
-    d = find(t, "Draft the proposal", "list item")
-    check(d is not None and "selected" in states(d).split() and "focusable" in states(d).split(), f"a selected, focusable list item: {states(d) if d else None}")
     print("OK")
     sys.exit(0)
 

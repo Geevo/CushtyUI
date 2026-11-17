@@ -236,31 +236,43 @@ public class ScrollChainAndHoverTests
     [Test]
     [Arguments(1f)]
     [Arguments(1.5f)]
-    public async Task ContentMovesInWholeDevicePixelsWhileItScrolls(float scale)
+    public async Task TextStaysWithItsBoxWhileItScrolls(float scale)
     {
         // Text snaps its baseline to device pixels. A box under a scroll offset part way through its spring was drawn
         // at a fraction of a pixel, so the two drifted apart by up to a pixel, most visibly in the bounce from overscroll.
-        var (tree, ui, sink) = Make();
+        // Snapping the offset kept them together but stepped the whole page a pixel at a time as the bounce came to
+        // rest; the offset is exact now and the text carried with it, so it keeps the same place in its box throughout.
+        var sink = new RecordingSink(new GlyphCache(new FakeRasterizer(), 256, 1024));
         sink.Compositor.Apply(CompositorCommand.Viewport((int)(400 * scale), (int)(300 * scale), scale, 0));
-        RenderNested(ui);
+        var tree = new ElementTree<Msg>(sink) { Shaper = new FakeShaper() };
+        var ui = new Ui<Msg>();
+        ui.Reset(400, 300);
+        ui.Root.AlignItems(Align.Start);
+        using (ui.Column().Key(1).Size(200, 200).Scroll().Begin())
+            for (int i = 0; i < 20; i++)
+                if (i == 15) ui.Text("ab").Key(i).Height(20).Fill(ColorF.White);
+                else ui.Box().Key(i).Height(20).Fill(ColorF.White);
         tree.Update(ui, 0);
-        int outer = tree.FindChild(ElementTree<Msg>.RootVisualId, 1), row = tree.FindChild(outer, 105);
+        int outer = tree.FindChild(ElementTree<Msg>.RootVisualId, 1), row = tree.FindChild(outer, 15);
         tree.Wheel(row, 0, 1000, 0); // past the end: it overscrolls, then springs back
         var scene = new SceneT();
-        int fractional = 0, moving = 0;
-        float last = float.NaN;
+        int moving = 0;
+        float last = float.NaN, low = float.MaxValue, high = float.MinValue;
         for (double t = 0.004; t < 1.5; t += 1.0 / 240)
         {
             sink.Compositor.Tick(t);
             sink.Compositor.BuildScene(scene, t);
             sink.Compositor.TryGetPresented(row, t, out RectF r, out _);
-            float y = r.Y * scale;
-            if (MathF.Abs(y - MathF.Round(y)) > 1e-3f) fractional++;
-            if (y != last) moving++;
-            last = y;
+            float glyph = float.NaN;
+            foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph) { glyph = q.Bounds.Y; break; }
+            if (float.IsNaN(glyph)) continue; // scrolled out of view
+            float inBox = (glyph - r.Y) * scale;
+            (low, high) = (MathF.Min(low, inBox), MathF.Max(high, inBox));
+            if (r.Y != last) moving++;
+            last = r.Y;
         }
         await Assert.That(moving).IsGreaterThan(20);
-        await Assert.That(fractional).IsEqualTo(0);
+        await Assert.That(high - low).IsLessThan(0.01f); // device px
     }
 
     [Test]

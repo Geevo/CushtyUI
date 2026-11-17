@@ -76,6 +76,8 @@ public static class DesktopHost
         windows.ApplyPending(); // windows opened from OnStart
         window.Show();
 
+        LiveScript? live = DevTools.IsEnabled ? LiveScript.FromCommandLine()?.Bind(app, render) : null;
+
         // Whole-loop allocation check: frame and update counters miss whatever runs between them.
         double loopBaselineAt = ui.Now + LoopWarmUpSeconds;
         long mainBase = -1, processBase = 0;
@@ -88,6 +90,7 @@ public static class DesktopHost
                 processBase = GC.GetTotalAllocatedBytes(precise: true);
             }
             int timeout = windows.TimeoutMs();
+            if (live != null && live.TimeoutMs(ui.Now) is int liveMs and >= 0) timeout = timeout < 0 ? liveMs : Math.Min(timeout, liveMs);
             if (displayPending)
             {
                 double shown = render.FirstPresentTime;
@@ -134,6 +137,7 @@ public static class DesktopHost
                 got = Sdl3Window.PollAny(out ev);
             }
             windows.DeliverDialogs();
+            live?.Step(ui);
             for (int i = 0; i < open.Count && !ui.QuitRequested; i++)
             {
                 DesktopWindow w = open[i];
@@ -165,7 +169,7 @@ public static class DesktopHost
         if (fonts != null) Console.WriteLine($"  fonts                 : {string.Join(", ", fonts.Paths.Select(Path.GetFileName))}");
         if (windows.RenderError is { } error && error != render.Error) Console.WriteLine($"  error in another window: {error.Message}");
         app.OnClosed(ui);
-        return windows.RenderError == null ? 0 : 1;
+        return windows.RenderError == null && live?.Failed != true ? 0 : 1;
     }
 
     private const double DisplaySettleSeconds = 0.05;

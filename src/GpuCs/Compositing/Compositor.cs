@@ -114,8 +114,11 @@ public sealed class Compositor
     private const int XformChannelCount = 5;
     private const int XTx = 0, XTy = 1, XSx = 2, XSy = 3, XRot = 4;
 
-    /// <summary>Settle threshold for scale channels (a 2,000 px element then rests within 0.1 px).</summary>
-    public const double ScaleRestDelta = 0.00005;
+    /// <summary>
+    /// Settle threshold for scale channels: 700 px from the origin, half a wide window, rests within 1/256 px, under a
+    /// level at a sharp edge. At 0.00005 a page zooming into place changed by 8 levels everywhere in its last frame.
+    /// </summary>
+    public const double ScaleRestDelta = 0.000005;
 
     /// <summary>Settle threshold for rotation, in degrees (0.1 px at 600 px from the origin).</summary>
     public const double RotationRestDelta = 0.01;
@@ -140,6 +143,16 @@ public sealed class Compositor
         public float OriginX, OriginY;
         public LoopKind Loop;           // a looping motion added to the tracks' values (SetLoop)
         public float LoopPeriod, LoopFrom, LoopSpan;
+        public float SpinTurn;          // degrees added to a spin's angle, so a held or resumed spin goes on from where it was
+        public bool SpinHeld;           // a spin held still at SpinTurn: nothing moves, so no frames are drawn for it
+    }
+
+    // A spin's angle at a time: its turn plus, unless held, how far the clock has turned it.
+    private static float SpinAngle(in Xform x, double time)
+    {
+        if (x.SpinHeld || x.LoopPeriod <= 0) return x.SpinTurn;
+        double cycles = time / x.LoopPeriod;
+        return x.SpinTurn + (float)(360 * (cycles - Math.Floor(cycles)));
     }
 
     private Xform[] _xforms = new Xform[8];
@@ -221,6 +234,7 @@ public sealed class Compositor
         public Vector4 Base;        // sampled x, y, w, h (before ancestors' scroll offsets)
         public float BaseOpacity;
         public Vector2 BaseScroll;       // presented scroll offset (float copy for snapshots)
+        public Vector2 ScrollCarry;      // while its scroll moves: how far its content is drawn from where it rests (see Frame.Carry)
         public double BaseScrollX, BaseScrollY;
         public int ClipId;          // visual id of the clipping/scrolling ancestor, 0 = none
         public int ClipIndex;       // resolved index of ClipId (-1 = none); see ResolveClips
@@ -280,6 +294,11 @@ public sealed class Compositor
         public float Opacity;       // own opacity times the inherited group opacity
         public float ChildAlpha;    // group opacity passed to visuals placed under this one (= Opacity)
         public float HitAlpha;      // opacity targets multiplied down the chain: what hit testing goes by
+        // Logical px: how far scrolling ancestors still moving carry this visual from where it will rest, the offsets
+        // there being whole device pixels. Text and icons snap where they rest and are carried the rest, blended between
+        // pixels, so a slow scroll (the bounce back from overscroll) glides rather than stepping a pixel at a time.
+        public Vector2 Carry;
+        public Vector2 ChildCarry;  // what visuals placed under this one are carried: Carry plus its own scroll's
     }
 
     private Visual[] _visuals = new Visual[64];
@@ -592,8 +611,21 @@ public sealed class Compositor
                     _xforms[lv.Xf - 1].OriginX = _xforms[lv.Xf - 1].OriginY = 0.5f;
                 }
                 ref Xform lx = ref _xforms[lv.Xf - 1];
-                lx.Loop = (LoopKind)cmd.Value.X;
-                (lx.LoopPeriod, lx.LoopFrom, lx.LoopSpan) = (cmd.Value.Y, cmd.Value.Z, cmd.Value.W);
+                var kind = (LoopKind)cmd.Value.X;
+                bool held = kind == LoopKind.Spin && cmd.Value.Z != 0;
+                if (kind == LoopKind.Spin && lx.Loop == LoopKind.Spin)
+                {
+                    // Held, resumed or turning at a new speed, a spin goes on from the angle it has now rather than
+                    // jumping to the one the clock gives the new speed.
+                    float angle = SpinAngle(lx, cmd.Time) % 360;
+                    lx.LoopPeriod = cmd.Value.Y;
+                    lx.SpinHeld = false;
+                    lx.SpinTurn = held ? angle : angle - SpinAngle(lx with { SpinTurn = 0 }, cmd.Time);
+                }
+                else lx.SpinTurn = 0;
+                lx.SpinHeld = held;
+                lx.Loop = kind;
+                (lx.LoopPeriod, lx.LoopFrom, lx.LoopSpan) = (cmd.Value.Y, held ? 0 : cmd.Value.Z, cmd.Value.W);
                 NeedsRedraw = true;
                 break;
             }
@@ -790,7 +822,7 @@ public sealed class Compositor
         {
             // Geometry settles to 1/20 px; colours and opacity to ~1/1000. A position carries the visual's text, which glides
             // in fractions of a pixel while it moves (see EmitGlyphs), so it rests as a transform's move does.
-            _tracks[v.T][c].RestDelta = c <= Y ? MoveRestDelta
+            _tracks[v.T][c].RestDelta = c <= Y || c == SX || c == SY ? MoveRestDelta
                 : c <= H || c == Radius || c == BorderW || c >= SX ? GeometryRestDelta : ColorRestDelta;
         }
         int capacity = _indexById.Capacity;
@@ -1570,6 +1602,18 @@ public sealed class Compositor
 
     private double SnapScroll(double offset) => Math.Floor(offset * Scale + 0.5) / Scale;
 
+    /// <summary>
+    /// A scroll offset as drawn: whole device pixels at rest, exact while it moves, with <paramref name="carry"/> how far
+    /// that puts what it scrolls from where the offset will rest (logical px; 0 at rest).
+    /// </summary>
+    private double PresentedScroll(ref SpringTrack track, double time, out float carry)
+    {
+        double value = track.Value(time);
+        if (!track.IsActive) { carry = 0; return SnapScroll(value); }
+        carry = (float)(SnapScroll(track.Target) - value);
+        return value;
+    }
+
     private void ComputeFrame(double time)
     {
         EnsureOrder();
@@ -1598,13 +1642,15 @@ public sealed class Compositor
                 v.BaseOpacity = Math.Clamp((float)t[Opacity].Value(time), 0, 1);
                 if (v.Scrollable)
                 {
-                    // Whole device pixels: text snaps its baseline to them, so a fractional offset left boxes gliding
-                    // while their text stepped, a pixel adrift in a slow spring (the bounce back from overscroll).
-                    double sx = SnapScroll(t[SX].Value(time)), sy = SnapScroll(t[SY].Value(time));
+                    // At rest, whole device pixels, where text snaps. Moving, exact: snapped every frame the whole page
+                    // stepped a pixel at a time in a slow spring (the bounce back from overscroll), so its content is
+                    // drawn where it is and its text carried there from where it will rest (Frame.Carry).
+                    double sx = PresentedScroll(ref t[SX], time, out float cx), sy = PresentedScroll(ref t[SY], time, out float cy);
                     if (sx != v.BaseScrollX || sy != v.BaseScrollY) scrollMoved = true;
                     v.BaseScrollX = sx;
                     v.BaseScrollY = sy;
                     v.BaseScroll = new Vector2((float)sx, (float)sy);
+                    v.ScrollCarry = new Vector2(cx, cy);
                 }
                 v.Resample = false;
             }
@@ -1613,9 +1659,11 @@ public sealed class Compositor
             Vector4 clipRadii = rootRadii;
             float alpha = 1, hitAlpha = 1;
             int world = 0;
+            Vector2 carry = default;
             if (v.ClipIndex >= 0)
             {
                 ref Frame parent = ref _frame[v.ClipIndex];
+                carry = parent.ChildCarry;
                 ox = parent.ChildOffsetX;
                 oy = parent.ChildOffsetY;
                 clip = v.Unclipped ? root : parent.ChildClip;
@@ -1643,13 +1691,16 @@ public sealed class Compositor
             f.Visible = !singular && f.Rect.Intersects(clip)
                 && (world == 0 || Bounds(_worlds[world].M, f.Rect).Intersects(_worlds[world].ScreenClip));
             f.ChildWorld = world;
+            f.Carry = carry;
+            f.ChildCarry = v.Scrollable ? carry + v.ScrollCarry : carry;
             f.ChildOffsetX = ox - v.BaseScrollX;
             if (v.ScrollXIndex >= 0 && _visuals[v.ScrollXIndex].Scrollable)
             {
                 // Sampled here, not taken from the scroller's frame: it may come later in paint order, and a header
                 // a frame behind its table's columns would shear at every step of a scroll.
                 ref Visual source = ref _visuals[v.ScrollXIndex];
-                f.ChildOffsetX -= SnapScroll(_tracks[source.T][SX].Value(time));
+                f.ChildOffsetX -= PresentedScroll(ref _tracks[source.T][SX], time, out float sourceCarry);
+                f.ChildCarry.X += sourceCarry;
             }
             f.ChildOffsetY = oy - v.BaseScrollY;
             f.ChildClip = singular ? default : v.PassThrough ? clip : clip.Intersect(f.Rect);
@@ -1712,7 +1763,7 @@ public sealed class Compositor
             // Looping motion counts as settled: it doesn't move what is hit (decorations), so it doesn't wake the app.
             double cycles = time / x.LoopPeriod;
             float u = (float)(cycles - Math.Floor(cycles));
-            if (x.Loop == LoopKind.Spin) deg += 360 * u;
+            if (x.Loop == LoopKind.Spin) deg += SpinAngle(x, time);
             else if (x.Loop == LoopKind.Bounce)
             {
                 // Up and back down in the first 40% of the period, then at rest; LoopFrom delays it.
@@ -1851,7 +1902,7 @@ public sealed class Compositor
             if (!f.Visible) { culled++; continue; }
             float opacity = f.Opacity / GroupAlpha;
             if (opacity <= 0) continue;
-            if (v.Xf != 0 && _xforms[v.Xf - 1].Loop != LoopKind.None) _loopsDrawn = true;
+            if (v.Xf != 0 && _xforms[v.Xf - 1].Loop != LoopKind.None && !_xforms[v.Xf - 1].SpinHeld) _loopsDrawn = true;
             scene.CurrentTransform = f.World;
             scene.CurrentClipRadii = f.ClipRadii;
             ref Channels t = ref _tracks[v.T];
@@ -1928,6 +1979,10 @@ public sealed class Compositor
             if (v.PathId != 0 && w > 0 && h > 0 && _glyphCache != null) glyphs += EmitPath(scene, ref v, ref f, opacity, scale, time);
             if (v.RectFill > 2 && _rects[v.RectStart].Kind == CommandKind.PlotStyle) EmitPlot(scene, ref v, ref f, opacity, time);
 
+            // A multi-line field scrolls its own text, caret and marks, not children: they move by its offset, clipped
+            // to it as they always are, while its box and bar stay put.
+            RectF box = f.Rect;
+            if (v.ClipText && v.Scrollable) f.Rect = new RectF(box.X - (float)v.BaseScrollX, box.Y - (float)v.BaseScrollY, box.Width, box.Height);
             bool decorated = v.Id == _decoVisual && _decoCount > 0;
             if (decorated) EmitDecorations(scene, ref f, opacity, underlines: false, time);
             if (v.RectFill > 0) EmitRects(scene, ref v, ref f, opacity, CommandKind.MatchRect, time);
@@ -1938,6 +1993,7 @@ public sealed class Compositor
             if (v.RectFill > 0) EmitRects(scene, ref v, ref f, opacity, CommandKind.SpellRect, time);
             if (decorated) EmitDecorations(scene, ref f, opacity, underlines: true, time);
             if (v.Id == _caretVisual) EmitCaret(scene, ref f, opacity, scale, time);
+            f.Rect = box;
         }
         while (_groupDepth > 0) EndGroup(scene);
         // Scrollbars go over all content. (Drawn last rather than after each container's subtree: a
@@ -2107,8 +2163,10 @@ public sealed class Compositor
                 break;
         }
         // Whole device pixels: a letterboxed image otherwise starts mid-pixel and every edge is soft.
-        float l = PixelSnap.Round(dst.X * scale), t = PixelSnap.Round(dst.Y * scale);
-        float rr = PixelSnap.Round(dst.Right * scale), b = PixelSnap.Round(dst.Bottom * scale);
+        // Under a scroll still moving, snapped where it will rest and carried from there with the text (Frame.Carry).
+        Vector2 c = f.Carry * scale;
+        float l = PixelSnap.Round(dst.X * scale - c.X) + c.X, t = PixelSnap.Round(dst.Y * scale - c.Y) + c.Y;
+        float rr = PixelSnap.Round(dst.Right * scale - c.X) + c.X, b = PixelSnap.Round(dst.Bottom * scale - c.Y) + c.Y;
         if (rr <= l || b <= t) return false;
 
         float ws = WorldScale(f.World);
@@ -2187,7 +2245,8 @@ public sealed class Compositor
             else if (f.World == 0)
             {
                 // Its own move, as text's (see EmitGlyphs): snapped where it rests, carried the rest of the way.
-                Vector2 own = Glide(ref _tracks[v.T], time, scale, out glide);
+                Vector2 own = Glide(ref _tracks[v.T], time, scale, out glide) + f.Carry * scale;
+                glide |= own != Vector2.Zero;
                 if (glide) (ox, oy) = (PixelSnap.Round(origin.X * scale - own.X) + own.X, PixelSnap.Round(origin.Y * scale - own.Y) + own.Y);
             }
             q.Bounds = new Vector4((ox + e.Left) * inv, (oy - e.Top) * inv, e.Width * inv, e.Height * inv);
@@ -2235,6 +2294,8 @@ public sealed class Compositor
         // be where it rests, snapped there, then carried the exact distance it still has to go, blended between pixels as
         // box edges are. Snapped every frame, text stepped a pixel at a time against its own box.
         Vector2 glide = Glide(ref t, time, scale, out bool gliding);
+        Vector2 carried = (v.ClipText && v.Scrollable ? f.ChildCarry : f.Carry) * scale; // its own scroll moves its text too
+        if (carried != Vector2.Zero) (glide, gliding) = (glide + carried, true);
         foreach (ref readonly GlyphRef g in run)
         {
             // Pen position in physical px: integer pixel + subpixel bin horizontally, whole-pixel baseline.
@@ -2291,16 +2352,18 @@ public sealed class Compositor
             // of a slide glides rather than stepping a pixel at a time, and lands on the same pixels it settles on.
             bool glide = !w.Settled;
             Vector2 move = new Vector2(w.M.M31, w.M.M32) * scale; // a move alone: see SnapsToWindow
+            Vector2 carried = f.Carry * (scale * zoom); // scrolling inside the transform: as in EmitGlyphs
             scene.CurrentTransform = 0;
             foreach (ref readonly GlyphRef g in run)
             {
                 Vector2 pen = new Vector2(f.Rect.X + g.X, f.Rect.Y + g.Y);
-                pen = (glide ? pen : Vector2.Transform(pen, w.M)) * scale;
-                float baseline = PixelSnap.Round(pen.Y);
+                pen = (glide ? pen : Vector2.Transform(pen, w.M)) * scale - carried;
+                float baseline = PixelSnap.Round(pen.Y) + carried.Y;
                 float ix = PixelSnap.Floor(pen.X);
                 int bin = Math.Min(GlyphCache.SubpixelBins - 1, (int)((pen.X + 1f / 256 - ix) * GlyphCache.SubpixelBins));
                 GlyphEntry e = cache.Get(GlyphIds.Font(g.Glyph, font), GlyphIds.Glyph(g.Glyph), size, bin);
                 if (e.Width == 0) continue;
+                ix += carried.X;
                 if (glide) (ix, baseline) = (ix + move.X, baseline + move.Y);
                 ref QuadPrimitive q = ref scene.AddQuad();
                 q.Bounds = new Vector4((ix + e.Left) * inv, (baseline - e.Top) * inv, e.Width * inv, e.Height * inv);
@@ -2309,7 +2372,7 @@ public sealed class Compositor
                 q.Opacity = opacity;
                 q.Clip = screenClip;
                 q.Kind = e.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
-                if (glide) q.GlyphScale = 1; // resampled 1:1 at the fractional position
+                if (glide || carried != Vector2.Zero) q.GlyphScale = 1; // resampled 1:1 at the fractional position
                 emitted++;
             }
             scene.CurrentTransform = f.World;

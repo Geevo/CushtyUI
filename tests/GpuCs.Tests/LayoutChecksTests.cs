@@ -162,6 +162,35 @@ public class LayoutChecksTests
         await Assert.That(host.AllocatedBytes - before).IsEqualTo(0);
     }
 
+    // Text with a culture of the app's own formats each hole for it, a date's day and month names and a number's
+    // separators, with nothing allocated, where {date.ToString(format, culture)} in a hole makes a string each render.
+    [Test]
+    public async Task TextFormatsForACultureWithNothingAllocated()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        // The tests run with invariant globalization, so the culture is one of the test's own.
+        var french = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.InvariantCulture.Clone();
+        french.DateTimeFormat.DayNames = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+        french.DateTimeFormat.MonthNames = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre", ""];
+        french.DateTimeFormat.MonthGenitiveNames = french.DateTimeFormat.MonthNames;
+        french.NumberFormat.NumberGroupSeparator = " ";
+        french.NumberFormat.NumberDecimalSeparator = ",";
+        var date = new DateOnly(2026, 11, 17);
+        var app = new SceneApp(ui =>
+        {
+            ui.Text(french, $"{date:dddd d MMMM}, {1234.5:N1}").Key(1);
+            ui.Button(Msg.Inner, ui.Format(french, $"Le {date:d MMMM}")).Key(2);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 100, Fonts = fonts, Render = false });
+        host.Settle();
+        await Assert.That(host.Semantics().Any(n => n.Name == "mardi 17 novembre, 1 234,5")).IsTrue();
+        await Assert.That(host.Find("Le 17 novembre").Role).IsEqualTo(Role.Button);
+        for (int i = 0; i < 5; i++) { app.Rerender(); host.Advance(1.0 / 60); }
+        long before = host.AllocatedBytes;
+        for (int i = 0; i < 20; i++) { app.Rerender(); host.Advance(1.0 / 60); }
+        await Assert.That(host.AllocatedBytes - before).IsEqualTo(0);
+    }
+
     // Expander and Table hand back their body: a key on it keys the whole control, so a section removed from the
     // middle doesn't hand its open state to the next.
     [Test]
@@ -194,7 +223,7 @@ public class LayoutChecksTests
         string dir = Path.Combine(Path.GetTempPath(), $"gpucs-sweep-{Environment.ProcessId}");
         try
         {
-            using HeadlessHost host = Host(new PageApp(broken: false), fonts, render: true);
+            using HeadlessHost host = Host(new PageApp(broken: false) { Theme = Theme.System }, fonts, render: true);
             var output = new StringWriter();
             int code = HeadlessScript.Execute(host, new StringReader($"sweep shots={dir}\n"), output, interactive: false);
             string text = output.ToString();
@@ -207,7 +236,7 @@ public class LayoutChecksTests
             await Assert.That(host.Ui.Width).IsEqualTo(600);
 
             // Broken at 300 px only: the label says where.
-            using HeadlessHost broken = Host(new PageApp(broken: true), fonts);
+            using HeadlessHost broken = Host(new PageApp(broken: true) { Theme = Theme.System }, fonts);
             output = new StringWriter();
             code = HeadlessScript.Execute(broken, new StringReader("sweep 300x400 light spills\n"), output, interactive: false);
             Console.WriteLine(output);
@@ -221,6 +250,33 @@ public class LayoutChecksTests
         }
     }
 
+    // An app with a theme of its own looks the same whatever the system says: sweep checks it once a size and says so,
+    // where it used to label one theme light and dark both, and theme stops the script rather than change nothing.
+    [Test]
+    public async Task SweepAndThemeSayWhenTheAppKeepsItsOwnTheme()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PageApp(broken: false) { Theme = Theme.Dark };
+        using HeadlessHost host = Host(app, fonts);
+        await Assert.That(host.FollowsSystemTheme).IsFalse();
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader("sweep\n"), output, interactive: false);
+        string text = output.ToString();
+        Console.WriteLine(text);
+        await Assert.That(code).IsEqualTo(0);
+        await Assert.That(text).Contains("the app keeps a theme of its own");
+        await Assert.That(text).Contains("600x500 own theme: no problems");
+        await Assert.That(text).DoesNotContain("light");
+
+        output = new StringWriter();
+        code = HeadlessScript.Execute(host, new StringReader("theme light\n"), output, interactive: false);
+        await Assert.That(code).IsEqualTo(1);
+        await Assert.That(output.ToString()).Contains("Theme.Follow(light, dark)");
+
+        app.Theme = Theme.Follow(Theme.Light, Theme.Dark);
+        await Assert.That(host.FollowsSystemTheme).IsTrue();
+    }
+
     // A page that stacks below 500 px: Below remembers the width, and sweep with no sizes checks 499 and 500 as well as
     // the smallest and its own size, where a layout written for one side of the line breaks on the other.
     [Test]
@@ -232,7 +288,7 @@ public class LayoutChecksTests
             bool narrow = ui.Below(500);
             using (ui.Row().Key(1).Gap(8).Begin())
                 ui.Text(ui.ByWidth(450, "S", 700, "M", "L")).Key(narrow ? 2 : 1);
-        });
+        }) { Theme = Theme.System };
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 300, MinWidth = 400, MinHeight = 200, Fonts = fonts, Render = false });
         host.Settle();
         await Assert.That(string.Join(",", host.Breakpoints.ToArray())).IsEqualTo("450,500,700");

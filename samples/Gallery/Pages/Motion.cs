@@ -138,12 +138,13 @@ public sealed partial class GalleryApp
             {
                 RectF r = SlideRects[_slide];
                 using (ui.Column().Key(10 + _slide).Absolute(r.X, r.Y).Size(r.Width, r.Height).Padding(20).Gap(6).Radius(_slide == 2 ? 75 : 20)
-                    .LinearGradient(LaneColors[_slide * 2 % LaneColors.Length], LaneColors[(_slide * 2 + 3) % LaneColors.Length], 135)
+                    .LinearGradient(LaneColors[_slide * 2 % LaneColors.Length].ReadableOn(ColorF.White, 5.5f),
+                        LaneColors[(_slide * 2 + 3) % LaneColors.Length].ReadableOn(ColorF.White, 5.5f), 135)
                     .Justify(_slide == 2 ? Justify.Center : Justify.End).AlignItems(_slide == 2 ? Align.Center : Align.Start)
                     .Morph(7003).Transition(SlideTransition()).Begin())
                 {
                     ui.Text(SlideTitles[_slide]).Key(1).FontSize(Look.Lead).Bold().TextColor(new ColorF(1, 1, 1));
-                    if (_slide != 2) ui.Text(SlideTexts[_slide]).Key(2).FontSize(Look.Small).TextColor(new ColorF(1, 1, 1, 0.85f)).Wrap();
+                    if (_slide != 2) ui.Text(SlideTexts[_slide]).Key(2).FontSize(Look.Small).TextColor(new ColorF(1, 1, 1, 0.92f)).Wrap();
                 }
             }
         }

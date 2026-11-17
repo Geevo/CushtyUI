@@ -27,14 +27,14 @@ public class AccessibilityTests
     /// Runs AtSpiCheck.py in <paramref name="mode"/> against the app in <paramref name="host"/> on the real
     /// accessibility bus, pumping the app thread while the client works. Skips the test where there is no bus or no Python.
     /// </summary>
-    internal static (int Code, string Log) RunAtSpi(HeadlessHost host, string mode, Action<HeadlessHost>? step = null)
+    internal static (int Code, string Log) RunAtSpi(HeadlessHost host, string mode, Action<HeadlessHost>? step = null, double seconds = 30)
     {
-        var (code, log, _, _) = RunAtSpiCheck(host, mode, step);
+        var (code, log, _, _) = RunAtSpiCheck(host, mode, step, seconds);
         return (code, log);
     }
 
     // step runs on the app thread between pumps, for what the client can't do itself (a key press).
-    private static (int Code, string Log, AtSpiBridge Bridge, bool ListenedBefore) RunAtSpiCheck(HeadlessHost host, string mode, Action<HeadlessHost>? step = null)
+    private static (int Code, string Log, AtSpiBridge Bridge, bool ListenedBefore) RunAtSpiCheck(HeadlessHost host, string mode, Action<HeadlessHost>? step = null, double seconds = 30)
     {
         host.Settle();
         AtSpiBridge bridge = host.AccessibilityBridge ?? throw new InvalidOperationException("GPUCS_ACCESSIBILITY=0 turned the bridge off");
@@ -57,7 +57,7 @@ public class AccessibilityTests
         python.BeginErrorReadLine();
         // The app thread: answer requests and let motion run while the client works.
         clock.Restart();
-        while (!python.HasExited && clock.Elapsed.TotalSeconds < 30)
+        while (!python.HasExited && clock.Elapsed.TotalSeconds < seconds)
         {
             host.Clock.Set(host.Now + 1.0 / 60);
             host.Pump();

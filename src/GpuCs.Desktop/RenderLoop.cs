@@ -40,6 +40,10 @@ internal sealed class RenderLoop
     public long RenderThreadTotalAllocatedBytes { get; private set; }
     /// <summary>Wayland: when frames reached the screen (wp_presentation), and the pacing that uses it.</summary>
     public WaylandPresentationFeedback? Feedback { get; private set; }
+
+    private volatile bool _resetStats;
+    /// <summary>Asks the render thread to start <see cref="Stats"/> and <see cref="Feedback"/> over before its next frame (a live script's measure).</summary>
+    public void RequestStatsReset() => _resetStats = true;
     private bool _continuing; // the previous frame left something animating: this one continues a run
     private readonly Func<bool> _stopping;
     private readonly Action _beforeFrameStart; // answers the app's wake request just before a paced frame starts
@@ -188,10 +192,18 @@ internal sealed class RenderLoop
         long reportFrames = 0;
         int gen0AtReport = GC.CollectionCount(0);
         const int WarmupFrames = 30;
+        long framesEver = 0; // the warm-up is once a run, not again after a reset
         double tickMs = 1000.0 / Stopwatch.Frequency;
 
         while (!_stop)
         {
+            if (_resetStats)
+            {
+                _resetStats = false;
+                Stats.Reset();
+                Feedback?.Reset();
+                lastPresent = 0;
+            }
             // 1. Apply pending commands (cheap; no app code runs here).
             pendingInput = Drain(renderer, pendingInput);
 
@@ -293,7 +305,7 @@ internal sealed class RenderLoop
             bool grew = GrowthCount(renderer) != growthsBefore;
             Stats.FramesRendered++;
             Stats.SceneQuadCapacity = _scene.Capacity;
-            if (Stats.FramesRendered > WarmupFrames)
+            if (++framesEver > WarmupFrames)
             {
                 Stats.FrameAllocatedBytes += allocated;
                 if (allocated > 0) Stats.AllocatingFrames++;

@@ -1,0 +1,485 @@
+using System.Numerics;
+using GpuCs.Compositing;
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Platform;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+// The Gallery (samples/Gallery), compiled in: every page opens clean, names its controls, idles and matches its
+// golden, and the pages that replaced the Mail and Custom samples do what those samples were tested for.
+public class GalleryTests
+{
+    // Pages that are live by design: prices tick, devices report, people type.
+    private static readonly Page[] Live = [Page.Stocks, Page.Rmm, Page.Chat];
+
+    public static IEnumerable<Page> AllPages() => Enum.GetValues<Page>();
+
+    // The Gallery's glow behind the sidebar is a wide blur, and lavapipe's sums come out up to 3 levels from NVIDIA's at a
+    // few pixels of it: 2 levels, the default, failed every page on lavapipe by 2 to 7 pixels.
+    internal const int Tolerance = 3;
+
+    internal static HeadlessHost Open(GalleryApp app, FontLibrary fonts, float scale = 1, int width = GalleryApp.Width, int height = GalleryApp.Height) =>
+        new(app, new HeadlessOptions { Width = width, Height = height, Scale = scale, Fonts = fonts });
+
+    private static GalleryApp App(Page page, bool dark = true) => new(page, dark ? 1 : 0) { LoadDictionaries = false };
+
+    private static string FocusedName(HeadlessHost host) => host.Focused?.Name ?? "(none)";
+
+    private static Vector2 Centre(SemanticNode n) => new(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+
+    // Brings an element into view and finds it again where it now is.
+    private static SemanticNode Show(HeadlessHost host, string name, Role role)
+    {
+        host.ScrollIntoView(host.Find(name, role), 24);
+        host.Settle();
+        return host.Find(name, role);
+    }
+
+    // The star in "Your rating"; the disabled row beside it has stars of the same names.
+    private static SemanticNode Star(HeadlessHost host, int n)
+    {
+        string name = $"{n} stars";
+        foreach (SemanticNode s in host.Semantics())
+            if (s.Role == Role.RadioButton && s.Name == name && s.Is(SemanticState.Focusable)) return s;
+        throw new InvalidOperationException($"no enabled star \"{name}\"");
+    }
+
+    // ---- Every page ------------------------------------------------------------------------------------------------
+
+    [Test]
+    [MethodDataSource(nameof(AllPages))]
+    public async Task EveryPageOpensCleanAndIdles(Page page)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        foreach (bool dark in (bool[])[false, true])
+        {
+            using HeadlessHost host = Open(App(page, dark), fonts);
+            host.Settle();
+            List<ElementProblem> problems = host.Check();
+            await Assert.That(string.Join("\n", problems.Select(p => p.ToString()))).IsEqualTo("");
+            if (Array.IndexOf(Live, page) >= 0) continue;
+            int frames = host.FramesRendered;
+            host.Advance(3);
+            await Assert.That(host.FramesRendered - frames).IsEqualTo(0).Because($"{page} drew frames at rest");
+        }
+    }
+
+    [Test]
+    [MethodDataSource(nameof(AllPages))]
+    public async Task EveryPageMatchesItsGolden(Page page)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        foreach (bool dark in (bool[])[false, true])
+        {
+            using HeadlessHost host = Open(App(page, dark), fonts);
+            host.Settle();
+            ImageDiff diff = Headless.CheckGolden(host, $"page-{page.ToString().ToLowerInvariant()}-{(dark ? "dark" : "light")}@1x", Tolerance);
+            await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+        }
+    }
+
+    [Test, NotInParallel("atspi")]
+    public async Task EveryControlOnEveryPageIsNamedOverAtSpi()
+    {
+        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(App(Page.Home), new HeadlessOptions
+        {
+            Width = GalleryApp.Width, Height = GalleryApp.Height, Fonts = fonts, Render = false, Accessibility = true,
+        });
+        var (code, log) = AccessibilityTests.RunAtSpi(host, "gallery", seconds: 240);
+        await Assert.That(code).IsEqualTo(0).Because(log);
+        await Assert.That(log).Contains("page Mail:");
+        await Assert.That(log).Contains("OK");
+    }
+
+    // ---- Mail: the composer ----------------------------------------------------------------------------------------
+
+    private static HeadlessHost OpenMail(GalleryApp app, FontLibrary fonts)
+    {
+        HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        return host;
+    }
+
+    [Test]
+    public async Task ToolbarPressesKeepTheCaretInTheBody()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        GalleryApp app = App(Page.Mail);
+        using HeadlessHost host = OpenMail(app, fonts);
+        host.Focus("Message", Role.TextField);
+        host.Type("plain ");
+        host.Click("Bold", Role.Button);
+        await Assert.That(FocusedName(host)).IsEqualTo("Message");
+        await Assert.That(host.Find("Bold", Role.Button).Is(SemanticState.Checked)).IsTrue();
+        host.Type("bold");
+        host.Click("Bold", Role.Button);
+        host.Type(" ");
+        host.Click("Numbered list", Role.Button);
+        host.Type("x");
+        host.Settle();
+        await Assert.That(FocusedName(host)).IsEqualTo("Message");
+        await Assert.That(app.MailBody.ToHtml()).IsEqualTo("<ol><li>plain <b>bold</b> x</li></ol>");
+        await Assert.That(host.Find("Numbered list", Role.Button).Is(SemanticState.Checked)).IsTrue();
+        await Assert.That(host.Find("Bold", Role.Button).Is(SemanticState.Checked)).IsFalse();
+    }
+
+    [Test]
+    public async Task AToolbarMenuTakesTheKeysQuietlyAndGivesThemBack()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        GalleryApp app = App(Page.Mail);
+        using HeadlessHost host = OpenMail(app, fonts);
+        host.Focus("Message", Role.TextField);
+        host.Type("Hello");
+        host.Click("Size", Role.Button);
+        host.Settle();
+        await Assert.That(host.Find("Size", Role.Button).Is(SemanticState.Expanded)).IsTrue();
+        await Assert.That(host.Focused!.Role).IsEqualTo(Role.CheckMenuItem); // the menu has the keys
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(FocusedName(host)).IsEqualTo("Message");
+        host.Click("Size", Role.Button);
+        host.Settle();
+        host.Click("Large", Role.CheckMenuItem);
+        host.Settle();
+        await Assert.That(FocusedName(host)).IsEqualTo("Message");
+        host.Type(" there");
+        await Assert.That(app.MailBody.ToPlainText()).IsEqualTo("Hello there");
+    }
+
+    [Test]
+    public async Task TheLinkDialogOpensOnItsFieldAndEnterSetsTheLink()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        GalleryApp app = App(Page.Mail);
+        using HeadlessHost host = OpenMail(app, fonts);
+        host.Focus("Message", Role.TextField);
+        host.Type("see the notes");
+        for (int i = 0; i < 9; i++) host.Key(Keys.Left, KeyModifiers.Shift);
+        host.Click("Link", Role.Button);
+        host.Settle();
+        await Assert.That(app.MailLinkOpen).IsTrue();
+        await Assert.That(FocusedName(host)).IsEqualTo("Address");
+        host.Key('a', KeyModifiers.Ctrl);
+        host.Type("https://example.org/notes");
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.MailLinkOpen).IsFalse();
+        await Assert.That(FocusedName(host)).IsEqualTo("Message");
+        await Assert.That(app.MailBody.ToHtml()).IsEqualTo("<p>see <a href=\"https://example.org/notes\">the notes</a></p>");
+
+        // Ctrl+K on the link edits it: the dialog shows its address and can remove it.
+        host.Key(Keys.Left);
+        host.Key('k', KeyModifiers.Ctrl);
+        host.Settle();
+        await Assert.That(app.MailLinkOpen).IsTrue();
+        await Assert.That(host.Find("Address", Role.TextField).Value).IsEqualTo("https://example.org/notes");
+        host.Click("Remove link", Role.Button);
+        host.Settle();
+        await Assert.That(app.MailBody.ToHtml()).IsEqualTo("<p>see the notes</p>");
+    }
+
+    [Test]
+    public async Task TheContextMenuCutsAndPastesRichText()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        GalleryApp app = App(Page.Mail);
+        using HeadlessHost host = OpenMail(app, fonts);
+        host.Focus("Message", Role.TextField);
+        host.Type("one ");
+        host.Key('b', KeyModifiers.Ctrl);
+        host.Type("two");
+        for (int i = 0; i < 3; i++) host.Key(Keys.Left, KeyModifiers.Shift);
+        host.ContextClick("Message", Role.TextField);
+        await Assert.That(app.MailBody.HasSelection).IsTrue();
+        host.Click("Cut", Role.MenuItem);
+        host.Settle();
+        await Assert.That(app.MailBody.ToPlainText()).IsEqualTo("one ");
+        await Assert.That(host.TextInput.ClipboardHtml).IsEqualTo("<p><b>two</b></p>");
+        await Assert.That(FocusedName(host)).IsEqualTo("Message");
+        host.Key(Keys.Home);
+        // A right press puts the caret where it was pressed, as desktops do: the middle of the body is after the text.
+        host.ContextClick("Message", Role.TextField);
+        await Assert.That(app.MailBody.Caret).IsEqualTo(4);
+        host.Click("Paste", Role.MenuItem);
+        host.Settle();
+        await Assert.That(app.MailBody.ToHtml()).IsEqualTo("<p>one <b>two</b></p>");
+    }
+
+    [Test]
+    public async Task ASelectionStaysHighlightedWhileTheContextMenuIsOpen()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        GalleryApp app = App(Page.Mail);
+        using HeadlessHost host = OpenMail(app, fonts);
+        // A field: its highlight is the window's one decoration.
+        int subject = host.Focus("Subject", Role.TextField).VisualId;
+        host.Type("Plans for the launch");
+        for (int i = 0; i < 6; i++) host.Key(Keys.Left, KeyModifiers.Shift);
+        host.Settle();
+        await Assert.That(host.Compositor.DecorationCount(subject)).IsEqualTo(1);
+        host.ContextClick("Subject", Role.TextField);
+        await Assert.That(host.Find("Cut", Role.MenuItem)).IsNotNull();
+        await Assert.That(app.MailSubject.SelectionEnd - app.MailSubject.SelectionStart).IsEqualTo(6);
+        await Assert.That(host.Compositor.DecorationCount(subject)).IsEqualTo(1);
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(FocusedName(host)).IsEqualTo("Subject");
+        await Assert.That(host.Compositor.DecorationCount(subject)).IsEqualTo(1);
+        // The rich body: its highlight is rects on each block's text.
+        host.Focus("Message", Role.TextField);
+        host.Type("one two");
+        for (int i = 0; i < 3; i++) host.Key(Keys.Left, KeyModifiers.Shift);
+        host.Settle();
+        int rects = host.Compositor.CountRects(CommandKind.SelectRect);
+        await Assert.That(rects).IsGreaterThan(0);
+        host.ContextClick("Message", Role.TextField);
+        await Assert.That(host.Find("Cut", Role.MenuItem)).IsNotNull();
+        await Assert.That(host.Compositor.CountRects(CommandKind.SelectRect)).IsEqualTo(rects);
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(FocusedName(host)).IsEqualTo("Message");
+        await Assert.That(host.Compositor.CountRects(CommandKind.SelectRect)).IsEqualTo(rects);
+        // Focus moving on to another field takes the highlight away, as before.
+        host.Click("Subject", Role.TextField);
+        host.Settle();
+        await Assert.That(host.Compositor.CountRects(CommandKind.SelectRect)).IsEqualTo(0);
+    }
+
+    // Writes the body as someone would: marks with the shortcuts, a list from the toolbar, Enter on an empty item to
+    // leave it, Shift+Enter for the line break in the sign-off.
+    private static void Compose(HeadlessHost host)
+    {
+        host.Type("Hi all,\nHere is where the launch stands. ");
+        host.Key('b', KeyModifiers.Ctrl);
+        host.Type("Pat");
+        host.Key('b', KeyModifiers.Ctrl);
+        host.Type(", could you check the ");
+        host.Key('i', KeyModifiers.Ctrl);
+        host.Type("dates");
+        host.Key('i', KeyModifiers.Ctrl);
+        host.Type(" with your team?\n");
+        host.Click("Bulleted list", Role.Button);
+        host.PointerMove(1, 1);
+        host.Type("Print run booked\nSlides with ");
+        host.Key('u', KeyModifiers.Ctrl);
+        host.Type("Dee");
+        host.Key('u', KeyModifiers.Ctrl);
+        host.Type("\nStill to confirm the venue");
+        host.Key(Keys.Enter);
+        host.Key(Keys.Enter);
+        host.Type("Thanks,");
+        host.Key(Keys.Enter, KeyModifiers.Shift);
+        host.Type("Robin");
+    }
+
+    [Test]
+    public async Task SendShowsHtmlAndPlainTextAndUndoBringsTheDraftBack()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        GalleryApp app = App(Page.Mail);
+        using HeadlessHost host = OpenMail(app, fonts);
+        // A contact from the suggestions, one outside the company: the banner warns.
+        host.Focus("To", Role.TextField);
+        host.Type("pat");
+        host.Settle();
+        host.Key(Keys.Down);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(string.Join("|", app.MailTo.Chips)).IsEqualTo("Pat Partner");
+        await Assert.That(host.Find("Pat Partner is outside example.org. Check before sending.", Role.Status)).IsNotNull();
+        host.Focus("Message", Role.TextField);
+        Compose(host);
+        string html = app.MailBody.ToHtml();
+        await Assert.That(html).IsEqualTo("<p>Hi all,</p><p>Here is where the launch stands. <b>Pat</b>, could you check the <i>dates</i> with your team?</p>"
+            + "<ul><li>Print run booked</li><li>Slides with <u>Dee</u></li><li>Still to confirm the venue</li></ul><p>Thanks,<br>Robin</p>");
+        host.Click("Send", Role.Button);
+        host.Settle();
+        await Assert.That(app.MailSentHtml).IsEqualTo(html);
+        await Assert.That(host.Find("Message sent", Role.Dialog).Name).IsEqualTo("Message sent");
+        await Assert.That(app.MailBody.IsEmpty).IsTrue();
+        await Assert.That(app.MailTo.Chips.Count).IsEqualTo(0);
+        host.Key(Keys.Escape);
+        host.Settle();
+        host.Click("Undo", Role.Button);
+        host.Settle();
+        await Assert.That(app.MailBody.ToHtml()).IsEqualTo(html);
+        await Assert.That(string.Join("|", app.MailTo.Chips)).IsEqualTo("Pat Partner");
+    }
+
+    // ---- Make your own: controls built from the input hooks --------------------------------------------------------
+
+    [Test]
+    public async Task TheCustomPageIsIdleFocusedHoveredAndMidDrag()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(App(Page.Custom), fonts);
+        host.Settle();
+        int Idle()
+        {
+            host.Settle();
+            int frames = host.FramesRendered;
+            host.Advance(2);
+            return host.FramesRendered - frames;
+        }
+        await Assert.That(Idle()).IsEqualTo(0);
+        host.Focus("Bass", Role.Slider);
+        host.Key(Keys.Right);
+        host.ScrollIntoView(Star(host, 4), 24);
+        host.Settle();
+        Vector2 star = Centre(Star(host, 4));
+        host.PointerMove(star.X, star.Y);
+        await Assert.That(Idle()).IsEqualTo(0);
+        Vector2 pad = Centre(Show(host, "Mix pad", Role.Group));
+        host.PointerDown(pad.X, pad.Y);
+        for (int i = 1; i <= 6; i++) { host.PointerMove(pad.X + i * 5, pad.Y + i * 5); host.Settle(); }
+        await Assert.That(Idle()).IsEqualTo(0); // held still mid-drag
+        host.PointerUp(pad.X + 30, pad.Y + 30);
+        await Assert.That(Idle()).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task TheKnobTurnsByDragWheelKeysAndScreenReader()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        GalleryApp app = App(Page.Custom);
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        SemanticNode knob = Show(host, "Bass", Role.Slider);
+        await Assert.That(knob.Value).IsEqualTo("62 %");
+        Vector2 at = Centre(knob);
+        host.PointerDown(at.X, at.Y);
+        await Assert.That(host.TextInput.Cursor).IsEqualTo(PointerCursor.Grabbing);
+        host.PointerMove(at.X, at.Y - 40); // up 40 px: 20 more
+        host.Settle();
+        host.PointerUp(at.X, at.Y - 40);
+        await Assert.That(host.Find("Bass", Role.Slider).Number).IsEqualTo(82.0);
+        await Assert.That(host.Find("Bass", Role.Slider).Is(SemanticState.Focused)).IsTrue();
+        host.Wheel(at.X, at.Y, 0, -40); // up two notches
+        await Assert.That(host.Find("Bass", Role.Slider).Number).IsEqualTo(84.0);
+        host.Key(Keys.Home);
+        await Assert.That(host.Find("Bass", Role.Slider).Number).IsEqualTo(0.0);
+        var actions = (ISemanticActions)app;
+        await Assert.That(actions.SetValue(knob.VisualId, 35)).IsTrue();
+        await Assert.That(actions.Step(knob.VisualId, 1)).IsTrue();
+        host.Settle();
+        knob = host.Find("Bass", Role.Slider);
+        await Assert.That(knob.Value).IsEqualTo("36 %");
+        await Assert.That(knob.Number).IsEqualTo(36.0);
+    }
+
+    [Test]
+    public async Task TheStarsAreARadioGroupWithKeysAndHover()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        GalleryApp app = App(Page.Custom);
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        SemanticNode group = Show(host, "Your rating", Role.RadioGroup);
+        bool Checked(int stars) => Star(host, stars).Is(SemanticState.Checked);
+        await Assert.That(Checked(3)).IsTrue();
+        await Assert.That(Checked(4)).IsFalse();
+        Vector2 five = Centre(Star(host, 5));
+        host.Click(five.X, five.Y);
+        host.Settle();
+        await Assert.That(Checked(5)).IsTrue();
+        host.Focus("Your rating", Role.RadioGroup); // one stop: the stars themselves have TabIndex -1
+        host.Key(Keys.Left);
+        await Assert.That(Checked(4)).IsTrue();
+        host.Key('2');
+        await Assert.That(Checked(2)).IsTrue();
+        host.Key(Keys.Tab); // not the stars' key: Tab moves on, past the disabled stars
+        await Assert.That(FocusedName(host)).IsEqualTo("Mix pad");
+        // Hover lights the stars up to the pointer and says so under them, and leaving puts them back.
+        group = host.Find("Your rating", Role.RadioGroup);
+        host.PointerMove(group.Bounds.X + RatingState.Inset + 3.5f * (RatingState.StarSize + RatingState.Gap), Centre(group).Y);
+        host.Settle();
+        await Assert.That(app.RatingHovered).IsEqualTo(4);
+        host.PointerMove(4, 4);
+        host.Settle();
+        await Assert.That(app.RatingHovered).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task LoadRunsOnThePoolAndPostsItsAnswer()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        GalleryApp app = App(Page.Custom);
+        app.LoadDelay = 300; // long enough that the click returns before the answer, even on a busy machine
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        Show(host, "Load tasks", Role.Button);
+        host.Click("Load tasks", Role.Button);
+        await Assert.That(host.Find("Loading", Role.ProgressBar).Name).IsEqualTo("Loading");
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (host.Semantics().Any(n => n.Name == "Loading") && clock.Elapsed.TotalSeconds < 10)
+        {
+            Thread.Sleep(1);
+            host.Clock.Set(host.Now + 1.0 / 60);
+            host.Pump();
+        }
+        host.Settle();
+        await Assert.That(host.Find("Fetched tasks", Role.List)).IsNotNull();
+        await Assert.That(host.Semantics().Count(n => n.Role == Role.ListItem)).IsGreaterThan(0);
+    }
+
+    [Test, NotInParallel("atspi")]
+    public async Task ScreenReadersTurnTheKnobAndPickAStar()
+    {
+        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(App(Page.Custom), new HeadlessOptions
+        {
+            Width = GalleryApp.Width, Height = GalleryApp.Height, Fonts = fonts, Render = false, Accessibility = true,
+        });
+        var (code, log) = AccessibilityTests.RunAtSpi(host, "custom");
+        await Assert.That(code).IsEqualTo(0).Because(log);
+        await Assert.That(log).Contains("OK");
+    }
+
+    [Test, NotInParallel] // allocation counters, in a no-GC region
+    public async Task CustomControlsAllocateNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        GalleryApp app = App(Page.Custom);
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        var actions = (ISemanticActions)app;
+        // The knob and the stars both in view, found once: finding reads the whole tree.
+        SemanticNode knob = Show(host, "Bass", Role.Slider);
+        SemanticNode five = Star(host, 5), two = Star(host, 2);
+        Vector2 k = Centre(knob), s5 = Centre(five), s2 = Centre(two);
+        void Round()
+        {
+            // The knob: a drag, keys and a screen reader's steps and value.
+            host.PointerDown(k.X, k.Y);
+            for (int i = 1; i <= 8; i++) { host.PointerMove(k.X + i, k.Y - i * 4); host.Settle(); }
+            host.PointerUp(k.X + 8, k.Y - 32);
+            host.Key(Keys.Right);
+            host.Key(Keys.PageDown);
+            actions.Step(knob.VisualId, 1);
+            actions.SetValue(knob.VisualId, 40);
+            host.Settle();
+            // Clicks on the stars.
+            host.Click(s5.X, s5.Y);
+            host.Click(s2.X, s2.Y);
+            host.Settle();
+        }
+        for (int i = 0; i < 10; i++) Round();
+        long bytes;
+        using (NoGc.Region())
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 10; i++) Round();
+            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        await Assert.That(host.Find("Bass", Role.Slider).Number).IsEqualTo(40.0);
+        await Assert.That(Star(host, 2).Is(SemanticState.Checked)).IsTrue();
+        await Allocations.AssertNone(bytes);
+    }
+}

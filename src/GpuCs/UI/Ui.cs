@@ -520,6 +520,12 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         d.LabelIsFallback = true;
         d.Text.Wrap = editor.Multiline;
         d.Text.Top = editor.Multiline;
+        if (editor.Multiline)
+        {
+            // It grows with its text; given a height or a max, it scrolls the rest, with a bar as any scroller has.
+            d.Layout.Scroll = ScrollMode.Vertical;
+            d.Layout.Scrollbar = 6;
+        }
         d.Layout.Padding = Edges.Symmetric(8, 6);
         d.Paint.Fill = Theme.Field;
         d.Paint.BorderWidth = 1;
@@ -1342,6 +1348,20 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>
+    /// <see cref="Text(ref UiTextHandler{TMsg}, string, int, string)"/> with numbers and dates formatted for a culture of
+    /// the app's own: <c>ui.Text(culture, $"{date:dddd d MMMM}")</c>, where <c>{date.ToString(format, culture)}</c> in a
+    /// hole makes a string every render.
+    /// </summary>
+    public Element<TMsg> Text(IFormatProvider? provider, [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        return NewText(text.Start);
+    }
+
+    /// <summary><see cref="Format(ref UiTextHandler{TMsg})"/> for a culture of the app's own.</summary>
+    public ReadOnlySpan<char> Format(IFormatProvider? provider, [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text) => Chars.AsSpan(text.Start, CharCount - text.Start);
+
+    /// <summary>
     /// A paragraph of styled runs: open it with <c>Begin()</c> and describe its text as <see cref="Span(string)"/>s.
     /// The spans are shaped, ordered and broken into lines as one text, with their baselines lined up; each is its own
     /// element, so its colour animates and, with <c>OnClick</c>, it is an inline link. Spans start with the paragraph's
@@ -1804,10 +1824,13 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// <summary>
     /// Turns the element and what is in it a full turn every <paramref name="secondsPerTurn"/>, run by the compositor
     /// (the app is not woken). Like <see cref="Ui{TMsg}.Spinner"/>, it draws frames only while it is on screen.
+    /// With <paramref name="turning"/> false it stops where it is and draws nothing more, and turning again goes on
+    /// from there, as a change of speed does: a picture that turns while music plays. Starting or stopping a spin
+    /// with <c>Spin</c> and no <c>Spin</c> instead makes it a new element, as a button becoming a spinner is.
     /// </summary>
-    public Element<TMsg> Spin(float secondsPerTurn)
+    public Element<TMsg> Spin(float secondsPerTurn, bool turning = true)
     {
-        D.Loop = new Vector4((float)GpuCs.Compositing.LoopKind.Spin, MathF.Max(0.05f, secondsPerTurn), 0, 0);
+        D.Loop = new Vector4((float)GpuCs.Compositing.LoopKind.Spin, MathF.Max(0.05f, secondsPerTurn), turning ? 0 : 1, 0);
         return this;
     }
     /// <summary>
@@ -2378,6 +2401,7 @@ internal static class ElementKeys
 public ref struct UiTextHandler<TMsg> where TMsg : struct
 {
     private readonly Ui<TMsg> _ui;
+    private readonly IFormatProvider? _provider;
     internal readonly int Start;
 
     public UiTextHandler(int literalLength, int formattedCount, Ui<TMsg> ui)
@@ -2386,6 +2410,9 @@ public ref struct UiTextHandler<TMsg> where TMsg : struct
         Start = ui.CharCount;
         ui.EnsureChars(literalLength + formattedCount * 8);
     }
+
+    public UiTextHandler(int literalLength, int formattedCount, Ui<TMsg> ui, IFormatProvider? provider) : this(literalLength, formattedCount, ui)
+        => _provider = provider;
 
     public void AppendLiteral(string value) => _ui.AppendChars(value);
     public void AppendFormatted(string? value) => _ui.AppendChars(value);
@@ -2403,7 +2430,7 @@ public ref struct UiTextHandler<TMsg> where TMsg : struct
         {
             while (true)
             {
-                if (((ISpanFormattable)value).TryFormat(_ui.FreeChars, out int written, format, null))
+                if (((ISpanFormattable)value).TryFormat(_ui.FreeChars, out int written, format, _provider))
                 {
                     _ui.CharCount += written;
                     return;
@@ -2411,6 +2438,6 @@ public ref struct UiTextHandler<TMsg> where TMsg : struct
                 _ui.GrowChars();
             }
         }
-        _ui.AppendChars(value?.ToString());
+        _ui.AppendChars(value is IFormattable f ? f.ToString(format, _provider) : value?.ToString());
     }
 }

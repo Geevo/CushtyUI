@@ -135,15 +135,33 @@ public sealed partial class GalleryApp
     private RichTextState EdState => _edDocs.Count > 0 ? _edDocs[_edAt].State : _edNone;
     private EdDoc? EdCurrent => _edDocs.Count > 0 ? _edDocs[_edAt] : null;
 
+    // The app's spellchecker, shared by Editor and Mail: the system's dictionaries, loaded off the app thread on first
+    // use; until then every word counts as right.
+    /// <summary>Whether spelling loads the system's dictionaries; tests and goldens turn it off, so every word is right
+    /// on every machine.</summary>
+    public bool LoadDictionaries { get; init; } = true;
+
+    /// <summary>A spellchecker of the caller's own for Editor and Mail, in place of the system's dictionaries.</summary>
+    public SpellChecker? Checker { init { _edChecker = value; Spelling = value; } }
+
+    private SpellChecker GallerySpelling()
+    {
+        if (_edChecker == null)
+        {
+            _edChecker = new SpellChecker();
+            if (LoadDictionaries) _ = _edChecker.LoadAsync();
+            Spelling = _edChecker;
+        }
+        return _edChecker;
+    }
+
     private void InitEditor()
     {
         _edReady = true;
         _edDocs.Add(new EdDoc("Launch plan.md", null, RichTextState.FromMarkdown(EdLaunchPlan)));
         _edDocs.Add(new EdDoc("Meeting notes.md", null, RichTextState.FromMarkdown(EdMeetingNotes)));
         // Spelling from the system's dictionaries, loaded off the app thread; until then every word counts as right.
-        _edChecker = new SpellChecker();
-        _ = _edChecker.LoadAsync();
-        Spelling = _edChecker;
+        GallerySpelling();
     }
 
     private void EditorPage(Ui<Msg> ui)

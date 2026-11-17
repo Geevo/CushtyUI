@@ -28,8 +28,8 @@ public static class HeadlessScript
                                         fail the script at its end (the rest still runs); name codes to check
                                         only those, -code to leave one out. Codes:
         {CODES}
-          click "name" [role] [nosettle]  click the middle of an element
-          click <x> <y>                 click at a point (logical px)
+          click "name" [role] [double] [nosettle]  click the middle of an element (scrolled into view), twice with double
+          click <x> <y> [double]        click at a point (logical px)
           menu "name" [role]            right-click an element (opens its context menu)
           drag "from" "to"              drag one element onto another (the middle of each)
           dropfile "name" <path>...     drop files from another app onto an element
@@ -51,7 +51,8 @@ public static class HeadlessScript
           dialog                        list the file dialogs waiting for an answer
           dialog <path>... | cancel     answer the oldest file dialog with paths, or cancel it
           size <w> <h>                  resize the window (logical px) and lay out again
-          theme light | dark            change the system's light or dark setting
+          theme light | dark            change the system's light or dark setting (an error if the app keeps a
+                                        theme of its own, which it would not follow)
           capture | shot <file.png> ["name" [role]] [pad=N]
                                         render the window and save it (needs a GPU; not with GPUCS_HEADLESS_GPU=0);
                                         with an element, scrolled into view and cut to it and 24 px (or N) around
@@ -62,7 +63,8 @@ public static class HeadlessScript
           sweep [WxH...] [light|dark...] [shots=<dir>] [code... -code...]
                                         check at each size and theme (by default the smallest the window
                                         allows and its own size, light and dark), with a shot of each in <dir>,
-                                        then go back; fails as check does, each problem with its size and theme
+                                        then go back; fails as check does, each problem with its size and theme;
+                                        an app with a theme of its own is checked in it alone, and says so
           diff <a.png> [b.png] [out=<diff.png>] [tolerance=N]
                                         where two images differ (one: against the window now), as a box in
                                         logical px, with the difference in red in out=
@@ -260,15 +262,20 @@ public static class HeadlessScript
             case "alloc":
             {
                 if (t.Count < 2) throw new ArgumentException("alloc needs a command to measure, e.g. alloc advance 2 (try help)");
-                long bytes = root.AllocatedBytes;
+                long bytes = root.AllocatedBytes, inRender = root.AppRenderAllocatedBytes;
                 int pumps = root.Pumps, allocating = root.AllocatingPumps;
                 Execute(root, t.GetRange(1, t.Count - 1), output);
                 bytes = root.AllocatedBytes - bytes;
+                inRender = root.AppRenderAllocatedBytes - inRender;
                 pumps = root.Pumps - pumps;
                 allocating = root.AllocatingPumps - allocating;
                 output.WriteLine($"allocated {bytes:N0} B in {allocating} of {pumps} frame(s)"
                     + (pumps > 0 ? $", {bytes / (double)pumps:N0} B a frame" : "")
-                    + (bytes > 0 ? " (run it once before to leave out first-time work: caches, glyphs, layouts)" : ""));
+                    + (bytes > 0 ? $"; {inRender:N0} B of it in the app's Render, {bytes - inRender:N0} B in Update, the tree and the frame" : "")
+                    + (bytes > 0 ? " (run it once before to leave out first-time work: caches, glyphs, layouts)" : "")
+                    + (bytes > 0 && System.Runtime.JitInfo.GetCompiledMethodCount() > 0
+                        ? "\n  under JIT, code run a few times a second can stay unoptimised, where $\"{n}\" into a span boxes n"
+                          + " (24 B a hole): measure the published NativeAOT build before calling it a leak" : ""));
                 break;
             }
             case "names":
@@ -313,6 +320,9 @@ public static class HeadlessScript
             case "advance": host.Advance(Num(t[Arg(t, 1)])); break;
             case "size": host.Resize(Num(t[Arg(t, 1)]), Num(t[Arg(t, 2)])); host.Settle(); break;
             case "theme":
+                if (!host.FollowsSystemTheme)
+                    throw new ArgumentException("the app keeps a theme of its own, so the system's light or dark changes nothing; "
+                        + "set UiApp.Theme to Theme.System or Theme.Follow(light, dark) to follow it, or switch the app's own way");
                 host.SetSystemTheme(t[Arg(t, 1)].ToLowerInvariant() switch
                 {
                     "light" => SystemTheme.Light,
@@ -325,7 +335,14 @@ public static class HeadlessScript
             {
                 bool settle = t[^1] != "nosettle"; // to film what the click starts
                 if (!settle) t.RemoveAt(t.Count - 1);
-                if (t.Count >= 3 && IsNumber(t[1]) && IsNumber(t[2])) host.Click(Num(t[1]), Num(t[2]));
+                bool twice = t.Count >= 3 && t[^1] == "double";
+                if (twice) t.RemoveAt(t.Count - 1);
+                if (t.Count >= 3 && IsNumber(t[1]) && IsNumber(t[2]))
+                {
+                    host.Click(Num(t[1]), Num(t[2]));
+                    if (twice) host.Click(Num(t[1]), Num(t[2]), clicks: 2);
+                }
+                else if (twice) host.DoubleClick(t[Arg(t, 1)], RoleAt(t, 2));
                 else host.Click(t[Arg(t, 1)], RoleAt(t, 2));
                 if (settle) host.Settle();
                 break;
@@ -449,6 +466,14 @@ public static class HeadlessScript
             if (!sizes.Exists(s => s.W == w0 && s.H == h0)) sizes.Add((w0, h0));
         }
         if (themes.Count == 0) themes.AddRange([SystemTheme.Light, SystemTheme.Dark]);
+        // An app with a theme of its own looks the same under either, so check it once and say why.
+        bool follows = host.FollowsSystemTheme;
+        if (!follows)
+        {
+            themes.Clear();
+            themes.Add(nowTheme);
+            output.WriteLine("the app keeps a theme of its own (not Theme.System or Theme.Follow), so only it is checked, once a size");
+        }
         if (shots != null) Directory.CreateDirectory(shots);
         var all = new List<string>();
         try
@@ -459,7 +484,7 @@ public static class HeadlessScript
                     host.Resize(w, h);
                     root.SetSystemTheme(theme);
                     root.Settle();
-                    string label = $"{w:0}x{h:0} {(theme == SystemTheme.Dark ? "dark" : "light")}";
+                    string label = $"{w:0}x{h:0} {(!follows ? "own theme" : theme == SystemTheme.Dark ? "dark" : "light")}";
                     List<string> lines = Report(host, only, skip, $"[{label}] ");
                     all.AddRange(lines);
                     string shot = "";
@@ -578,15 +603,15 @@ public static class HeadlessScript
         return cut;
     }
 
-    private static int Arg(List<string> t, int i) =>
+    internal static int Arg(List<string> t, int i) =>
         i < t.Count ? i : throw new ArgumentException($"\"{t[0]}\" needs more arguments (try help)");
 
-    private static Role RoleAt(List<string> t, int i) =>
+    internal static Role RoleAt(List<string> t, int i) =>
         i < t.Count && Semantics.TryParseRole(t[i], out Role role) ? role : Role.None;
 
     private static bool IsNumber(string s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
 
-    private static float Num(string s) => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
+    internal static float Num(string s) => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
 
     /// <summary>"ctrl+shift+tab" → (Tab, Ctrl|Shift). Single characters are their own key code.</summary>
     internal static (int Key, KeyModifiers Mods) ParseKey(string combo)

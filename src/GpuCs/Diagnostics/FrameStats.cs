@@ -110,6 +110,16 @@ public sealed class FrameStats
     /// <summary>Glyph atlas bytes uploaded while recovering from device losses, all losses together.</summary>
     public long RecoveryAtlasBytes;
     public SampleWindow RecoveryMs { get; } = new(64);
+
+    /// <summary>
+    /// Starts the measurements over: every window and count, not what the device supports, the scene's capacity
+    /// or the device losses. Call it from the thread that records them (RenderLoop.RequestStatsReset asks it to).
+    /// </summary>
+    public void Reset()
+    {
+        CpuMs.Clear(); IntervalMs.Clear(); InputLatencyMs.Clear(); GpuUs.Clear();
+        FramesRendered = DeferredForBatch = FrameAllocatedBytes = AllocatingFrames = GrowthFrames = GrowthBytes = IdleWakeups = InputsWithoutPresent = 0;
+    }
 }
 
 /// <summary>

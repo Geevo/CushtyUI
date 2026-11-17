@@ -55,6 +55,12 @@ public enum Act : ushort
     EdZoom, EdZoomTo, EdContext, EdContextClose, EdSuggest, EdLearn, EdIgnore, EdKeys, EdAbout, EdDialogClose,
     SkSelect, SkRange, SkResize, SkHover, SkDrop, SkKey, SkSide, SkType, SkShares, SkLimit, SkReview, SkReviewClose, SkPlace, SkCancelOrder,
     ChOpen, ChEdges, ChLatest, ChKey, ChSend, ChDraft, ChHeart, ChCheck, ChReply, ChReplyCancel, ChQuote,
+    StSection, StReveal, StNotify, StDigest, StField, StDiscard, StSave,
+    GlTab, GlLook, GlSolid, GlPlayer, GlCluster, GlPlay, GlNotify, GlDismiss,
+    SpPreset, SpSlide, SpStage,
+    MlTo, MlCc, MlBcc, MlCopies, MlSend, MlDiscard, MlSentClose, MlBody, MlMenu, MlMenuClose, MlFamily, MlSize, MlColour,
+    MlMark, MlBlock, MlClear, MlLink, MlLinkOk, MlLinkRemove, MlLinkCancel, MlContext, MlContextClose, MlCut, MlCopy, MlPaste,
+    MlSuggestion, MlLearn, MlIgnore, MlSpelling, MlLanguage,
     RmFilter, RmSearch, RmTable, RmAlertOpen, RmAck, RmAckAll, RmRestart, RmRestartYes, RmRestartNo, RmWake, RmMenu, RmMenuClose, RmScript, RmUpdates,
 }
 
@@ -103,7 +109,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
     private readonly KeyState _searchKey = new();
     private double _now;
 
-    public GalleryApp(Page page = Page.Home, int mode = 1, int accent = 0, int motion = 1)
+    public GalleryApp(Page page = Page.Home, int mode = 2, int accent = 0, int motion = 1)
     {
         _page = page;
         _motion = motion;
@@ -158,7 +164,10 @@ public sealed partial class GalleryApp : UiApp<Msg>
                     case Page.Stocks: StocksPage(ui); break;
                     case Page.Rmm: RmmPage(ui); break;
                     case Page.Chat: ChatPage(ui); break;
-                    default: ComingPage(ui); break;
+                    case Page.Mail: MailPage(ui); break;
+                    case Page.Settings: SettingsPage(ui); break;
+                    case Page.Glass: GlassPage(ui); break;
+                    case Page.Springs: SpringsPage(ui); break;
                 }
             }
         }
@@ -355,14 +364,6 @@ public sealed partial class GalleryApp : UiApp<Msg>
         return card;
     }
 
-    private void ComingPage(Ui<Msg> ui)
-    {
-        string name = "";
-        for (int i = 0; i < Pages.Length; i++)
-            if (Pages[i].Page == _page) name = Pages[i].Name;
-        Header(ui, Pages[(int)_page].Group == "Showcase" ? "SHOWCASE" : "COMPONENTS", name, "This page is next. The design comes first: the home page and Buttons and choices show it.");
-    }
-
     protected override void Update(UiContext ctx, Msg msg)
     {
         switch (msg.Action)
@@ -374,7 +375,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
             case Act.Search: break; // the sidebar filters as it renders
             case Act.FocusSearch: Tree.FocusKeyed("search", ctx.Now); break;
             case Act.SearchKey: _now = ctx.Now; SearchKey(); break;
-            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateRich(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); UpdateDrawing(ctx, msg); UpdateMotion(ctx, msg); UpdateDrag(msg); UpdateCustom(msg); UpdateBoard(msg); UpdateInbox(msg); UpdateFiles(msg); UpdateEditor(ctx, msg); UpdateStocks(ctx, msg); UpdateRmm(ctx, msg); UpdateChat(ctx, msg); break;
+            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateRich(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); UpdateDrawing(ctx, msg); UpdateMotion(ctx, msg); UpdateDrag(msg); UpdateCustom(msg); UpdateBoard(msg); UpdateInbox(msg); UpdateFiles(msg); UpdateEditor(ctx, msg); UpdateStocks(ctx, msg); UpdateRmm(ctx, msg); UpdateChat(ctx, msg); UpdateMail(ctx, msg); UpdateSettings(msg); UpdateGlass(msg); UpdateSprings(msg); break;
         }
     }
 }

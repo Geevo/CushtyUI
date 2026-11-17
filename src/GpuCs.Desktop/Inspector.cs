@@ -13,6 +13,8 @@ internal interface IInspected
 {
     IElementInspector Elements { get; }
     ReadOnlySpan<float> Breakpoints { get; }
+    /// <summary>What the app's own Render calls have allocated so far, so alloc can say whose bytes they were.</summary>
+    long AppRenderAllocatedBytes { get; }
     bool Reveal(int visualId, float margin);
     void InspectorClosed(Inspector inspector);
 }

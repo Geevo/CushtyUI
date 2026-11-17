@@ -45,7 +45,7 @@ public sealed partial class GalleryApp
     {
         Theme t = ui.Theme;
         ColorF white = new(1, 1, 1);
-        using (ui.Box().Key(2).Direction(ui.ByWidth(Wide, Axis.Column, Axis.Row)).Radius(28).LinearGradient(t.Accent, Look.Partner(_accent), 125).Clip().Padding(new Edges(52, 52, 40, 52))
+        using (ui.Box().Key(2).Direction(ui.ByWidth(Wide, Axis.Column, Axis.Row)).Radius(28).LinearGradient(t.Accent.ReadableOn(white, 7f), Look.Partner(_accent).ReadableOn(white, 7f), 125).Clip().Padding(new Edges(52, 52, 40, 52))
             .Gap(40).AlignItems(ui.ByWidth(Wide, Align.Start, Align.Center)).Shadow(0, 24, 60, t.Accent.WithAlpha(t.IsDark ? 0.30f : 0.28f)).Begin())
         {
             // Light in the gradient, for the glass to bend.
@@ -89,7 +89,7 @@ public sealed partial class GalleryApp
                     using (ui.Column().Key(2).Grow().Gap(2).Begin())
                     {
                         ui.Text("Boost").Key(1).Bold().TextColor(white);
-                        ui.Text(_heroOn ? "On, at full speed" : "Off").Key(2).FontSize(Look.Caption).TextColor(white.WithAlpha(0.75f));
+                        ui.Text(_heroOn ? "On, at full speed" : "Off").Key(2).FontSize(Look.Caption).TextColor(white.WithAlpha(0.9f));
                     }
                     ui.Switch(_heroOn, new Msg(Act.HeroSwitch)).Key(3).Label("Boost");
                 }
@@ -97,7 +97,7 @@ public sealed partial class GalleryApp
                 {
                     using (ui.Row().Key(1).Begin())
                     {
-                        ui.Text("Level").Key(1).Grow().FontSize(Look.Small).TextColor(white.WithAlpha(0.85f));
+                        ui.Text("Level").Key(1).Grow().FontSize(Look.Small).TextColor(white.WithAlpha(0.92f));
                         ui.Text($"{_heroLevel.Value:0}%").Key(2).FontSize(Look.Small).Bold().TextColor(white);
                     }
                     ui.Slider(_heroLevel, new Msg(Act.HeroSlider)).Key(2).FillWidth().Label("Level");

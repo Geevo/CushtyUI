@@ -480,6 +480,59 @@ public class ScrollAndFocusTests
         await Assert.That(sink.Compositor.IsAnimating).IsFalse();
     }
 
+    // The bounce back from overscroll ends slowly, well under a pixel a frame. With the offset snapped to whole pixels
+    // the page held still for frames and then jumped a pixel, a judder the user saw as it came to rest; now its text
+    // moves every frame the offset does, between pixels, and rests on whole pixels, sharp.
+    [Test]
+    public async Task TextGlidesAsOverscrollSpringsBackAndRestsOnWholePixels()
+    {
+        var sink = new RecordingSink(new GlyphCache(new FakeRasterizer(), 256, 1024));
+        sink.Compositor.Apply(CompositorCommand.Viewport(400, 300, 1, 0));
+        var tree = new ElementTree<Msg>(sink) { Shaper = new FakeShaper() };
+        var ui = new Ui<Msg>();
+        ui.Reset(400, 300);
+        ui.Root.AlignItems(Align.Start);
+        using (ui.Column().Key(1).Size(200, 200).Scroll().Begin())
+            for (int i = 0; i < 20; i++)
+                ui.Text("ab").Key(i).Height(20);
+        tree.Update(ui, 0);
+        tree.Wheel(Row(tree, 0), 0, -200, 0); // past the top
+
+        var scene = new SceneT();
+        double t = 0;
+        float lastOffset = float.NaN, lastY = float.NaN;
+        int slow = 0, held = 0, between = 0;
+        for (int i = 0; i < 2000 && (sink.Compositor.Tick(t) || i < 2); i++, t += 1 / 240.0)
+        {
+            sink.Compositor.BuildScene(scene, t);
+            float offset = sink.Compositor.GetScrollOffset(List(tree), t).Y, y = FirstGlyphY(scene);
+            float moved = MathF.Abs(offset - lastOffset);
+            if (moved is > 0.05f and < 1f)
+            {
+                slow++;
+                if (y == lastY) held++;
+                if (y != MathF.Round(y)) between++;
+            }
+            (lastOffset, lastY) = (offset, y);
+        }
+        sink.Compositor.BuildScene(scene, t);
+        await Assert.That(slow).IsGreaterThan(20);
+        await Assert.That(held).IsEqualTo(0);
+        await Assert.That(between).IsGreaterThan(slow / 2);
+
+        float rest = FirstGlyphY(scene);
+        await Assert.That(rest).IsEqualTo(MathF.Round(rest));
+        int resampled = 0;
+        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph && q.GlyphScale != 0) resampled++;
+        await Assert.That(resampled).IsEqualTo(0); // sharp, not resampled
+    }
+
+    private static float FirstGlyphY(SceneT scene)
+    {
+        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph) return q.Bounds.Y;
+        return float.NaN;
+    }
+
     [Test]
     public async Task ScrollExtentClampsAtTheEnd()
     {

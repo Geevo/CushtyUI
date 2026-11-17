@@ -433,7 +433,7 @@ public sealed partial class GalleryApp
         {
             using (ui.Row().Key(1).FillWidth().Gap(10).AlignItems(Align.Center).Padding(new Edges(6, 0, 6, 12)).Begin())
             {
-                using (ui.Box().Key(1).Size(30, 30).Radius(9).LinearGradient(ColorF.FromRgb(0x14A894), ColorF.FromRgb(0x4F8CFF), 135).Center()
+                using (ui.Box().Key(1).Size(30, 30).Radius(9).LinearGradient(ColorF.FromRgb(0x14A894).ReadableOn(ColorF.White), ColorF.FromRgb(0x4F8CFF).ReadableOn(ColorF.White), 135).Center()
                     .Role(Role.Decoration).Begin())
                     ui.Text("L").Key(1).Bold().TextColor(ColorF.White);
                 using (ui.Column().Key(2).Gap(1).Begin())

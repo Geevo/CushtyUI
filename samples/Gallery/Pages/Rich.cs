@@ -314,9 +314,31 @@ public static class GalleryFonts
         "C:/Windows/Fonts/consola.ttf", "/System/Library/Fonts/Menlo.ttc",
     ];
 
+    // A serif for Mail's font menu, where the system has one: regular, bold, italic and bold italic.
+    public static FontId? Serif, SerifBold, SerifItalic, SerifBoldItalic;
+
+    private static readonly string[] SerifFiles =
+    [
+        "/usr/share/fonts/google-noto/NotoSerif-{0}.ttf", "/usr/share/fonts/truetype/noto/NotoSerif-{0}.ttf",
+        "/usr/share/fonts/liberation-serif-fonts/LiberationSerif-{0}.ttf", "/usr/share/fonts/truetype/liberation/LiberationSerif-{0}.ttf",
+        "/usr/share/fonts/dejavu-serif-fonts/DejaVuSerif-{0}.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif-{0}.ttf",
+    ];
+
     public static void Add(GpuCs.Text.FreeType.FontLibrary fonts)
     {
         foreach (string path in Mono)
-            if (File.Exists(path)) { Code = fonts.Add(path); return; }
+            if (File.Exists(path)) { Code = fonts.Add(path); break; }
+        foreach (string pattern in SerifFiles)
+        {
+            if (!File.Exists(string.Format(pattern, "Regular"))) continue;
+            Serif = fonts.Add(string.Format(pattern, "Regular"));
+            SerifBold = Face(fonts, pattern, "Bold") ?? Serif;
+            SerifItalic = Face(fonts, pattern, "Italic") ?? Serif;
+            SerifBoldItalic = Face(fonts, pattern, "BoldItalic") ?? SerifBold;
+            break;
+        }
     }
+
+    private static FontId? Face(GpuCs.Text.FreeType.FontLibrary fonts, string pattern, string face) =>
+        File.Exists(string.Format(pattern, face)) ? fonts.Add(string.Format(pattern, face)) : null;
 }

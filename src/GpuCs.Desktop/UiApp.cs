@@ -102,6 +102,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
     private Theme _theme = Theme.Dark;
 
+    /// <inheritdoc/>
+    public override bool FollowsSystemTheme => _theme.FollowsSystem;
+
     /// <summary>
     /// Reduced motion: animated changes snap to their end instead of springing. Like <see cref="Theme"/>, set it
     /// here, before start or from <see cref="Update"/>; it is the window's <see cref="UiContext.ReducedMotion"/>.
@@ -815,12 +818,13 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             _invalid = true;
         }
         // An image finished loading on a worker (the host was woken for it): describe again, so it lays out
-        // at its natural size and is drawn.
+        // at its natural size and is drawn. The count is the process's, so only if one this window shows changed:
+        // an image in another window used to render this one again.
         int completions = ImageSource.Completions;
         if (completions != _imageCompletions)
         {
             _imageCompletions = completions;
-            _invalid = true;
+            if (tree.ImagesChanged) _invalid = true;
         }
         if (!tree.ScrollbarDragPending && !_slidePending && !_dragPending && !_hoverPending)
         {
@@ -1140,6 +1144,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
     IElementInspector IInspected.Elements => Tree;
     ReadOnlySpan<float> IInspected.Breakpoints => _ui.Breakpoints;
+    long IInspected.AppRenderAllocatedBytes => Stats.AppRenderAllocatedBytes;
 
     /// <summary>Opens the inspector on this window in a window of its own (or raises the one open).</summary>
     public Inspector OpenInspector()
@@ -1237,7 +1242,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         for (int pass = 0; pass < 3; pass++)
         {
             _ui.Reset(ui.Width, ui.Height);
+            long renderBefore = GC.GetAllocatedBytesForCurrentThread();
             Render(_ui);
+            Stats.AppRenderAllocatedBytes += GC.GetAllocatedBytesForCurrentThread() - renderBefore;
             if (Stats.TooltipShownFor > 0) _ui.TooltipBubble(_tooltipText!, Stats.TooltipShownFor);
             Tree.Update(_ui, ui.Now, animate);
             if (Stats.TooltipShownFor > 0 && Tree.TooltipOwnerVisualId != Stats.TooltipShownFor)

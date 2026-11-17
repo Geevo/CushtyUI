@@ -240,6 +240,106 @@ public class TransformTests
         await Assert.That(Differing("settled", fresh.Capture(), host.Capture(), 1)).IsEqualTo(0);
     }
 
+    // A page zooming into place (the Gallery's Zoom transition) rested once its scale was within 0.00005 of 1. That left
+    // its edges 700 px from the middle 0.035 px from where they rest, which at a sharp edge is 8 levels: the whole page
+    // changed at once in the last frame, a pop after frames changing 2. Now its last frame changes no more than they do.
+    [Test]
+    public async Task APageZoomingIntoPlaceEndsWithoutAPop()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        bool zoomed = false;
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Fill(Card);
+            using (ui.Column().Key(1).Size(1400, 600).Padding(20).Gap(12).Scale(zoomed ? 1 : 0.94f).Animate(Transition.DefaultSpring).Begin())
+                for (int i = 0; i < 12; i++)
+                    using (ui.Row().Key(i).Gap(12).Begin())
+                        for (int j = 0; j < 6; j++)
+                            ui.Text("Places to type").Key(j).Width(200).Height(30).Fill(Edge).Radius(4).Border(1, Ink).TextColor(Ink);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 1440, Height = 640, Fonts = fonts });
+        host.Settle();
+        zoomed = true;
+        app.Rerender();
+        RgbaImage last = host.Capture();
+        int lastChange = 0, frames = 0;
+        for (int i = 0; i < 1000; i++)
+        {
+            int before = host.FramesRendered;
+            host.Clock.Set(host.Now + 1 / 240.0);
+            host.Pump();
+            if (host.FramesRendered == before) break;
+            RgbaImage image = host.Capture();
+            lastChange = MaxChange(last, image);
+            last = image;
+            frames++;
+        }
+        await Assert.That(frames).IsGreaterThan(20);
+        await Assert.That(lastChange).IsLessThanOrEqualTo(3);
+    }
+
+    private static int MaxChange(RgbaImage a, RgbaImage b)
+    {
+        int max = 0;
+        for (int i = 0; i < a.Pixels.Length; i++) max = Math.Max(max, Math.Abs(a.Pixels[i] - b.Pixels[i]));
+        return max;
+    }
+
+    // Where a spinning square's red corner piece is, as an angle about the square's centre (150, 150), in degrees.
+    private static float RedAngle(RgbaImage image)
+    {
+        double sx = 0, sy = 0;
+        int n = 0;
+        for (int y = 0; y < image.Height; y++)
+            for (int x = 0; x < image.Width; x++)
+            {
+                Span<byte> p = image.Pixel(x, y);
+                if (p[0] > 200 && p[1] < 80 && p[2] < 80) { sx += x; sy += y; n++; }
+            }
+        return n == 0 ? float.NaN : (float)(Math.Atan2(sy / n - 150, sx / n - 150) * 180 / Math.PI);
+    }
+
+    private static float Turned(float from, float to) => ((to - from) % 360 + 540) % 360 - 180;
+
+    [Test]
+    public async Task AHeldSpinStopsWhereItIsDrawsNothingAndGoesOnFromThere()
+    {
+        bool turning = true;
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Fill(ColorF.White);
+            using (ui.Box().Key(1).Absolute(50, 50).Size(200, 200).Fill(new ColorF(0.9f, 0.9f, 0.95f)).Spin(4, turning).Begin())
+                ui.Box().Key(1).Absolute(150, 80).Size(40, 40).Fill(new ColorF(1, 0, 0));
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 300 });
+        host.Settle();
+        host.Advance(1);
+        int spinner = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        float a = RedAngle(host.Capture());
+
+        // Held: it stays where it was, a frame's turn at most, and draws nothing more.
+        turning = false;
+        app.Rerender();
+        host.Pump();
+        float held = RedAngle(host.Capture());
+        await Assert.That(Math.Abs(Turned(a, held))).IsLessThan(3f);
+        int frames = host.FramesRendered;
+        host.Advance(2);
+        await Assert.That(host.FramesRendered).IsEqualTo(frames);
+        await Assert.That(RedAngle(host.Capture())).IsEqualTo(held).Within(0.01f);
+        // It is the same element, not a new one fading in over the old (as starting or stopping a spin makes it).
+        await Assert.That(app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 1)).IsEqualTo(spinner);
+
+        // Turning again, it goes on from there: a quarter turn a second, not from where the clock would have put it.
+        turning = true;
+        app.Rerender();
+        host.Pump();
+        await Assert.That(Math.Abs(Turned(held, RedAngle(host.Capture())))).IsLessThan(3f);
+        host.Advance(1);
+        await Assert.That(Turned(held, RedAngle(host.Capture()))).IsEqualTo(90f).Within(4f);
+        await Assert.That(host.FramesRendered).IsGreaterThan(frames + 30);
+    }
+
     [Test]
     public async Task ACardMovingUnderAStillPointerBecomesHovered()
     {

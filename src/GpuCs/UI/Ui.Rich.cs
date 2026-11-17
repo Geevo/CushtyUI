@@ -79,7 +79,7 @@ public sealed partial class Ui<TMsg>
         ColorF color = style.Color.A > 0 ? style.Color : Theme.Text;
         ColorF linkColor = style.LinkColor.A > 0 ? style.LinkColor : Theme.Accent;
 
-        Element<TMsg> root = Column().Scroll().MinHeight(MathF.Ceiling(size * 1.35f) * 4 + 20).Padding(12, 10).Fill(Theme.Field).Border(1, Theme.FieldBorder).Radius(Theme.Radius);
+        Element<TMsg> root = Column().Scroll().Scrollbars().MinHeight(MathF.Ceiling(size * 1.35f) * 4 + 20).Padding(12, 10).Fill(Theme.Field).Border(1, Theme.FieldBorder).Radius(Theme.Radius);
         ref ElementDesc<TMsg> d = ref Items[root.Index];
         d.Part = ControlPart.RichText;
         d.Control = state;

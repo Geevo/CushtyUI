@@ -117,6 +117,31 @@ public class ImageTests
         await Assert.That((Rect(4).Width, Rect(4).Height)).IsEqualTo((600f, 400f));
     }
 
+    // An image finishing loads anywhere in the process; only a window that shows it renders again. Every window
+    // rendered again for any image, so a page in one test drew a second time when another test's photo loaded.
+    [Test]
+    public async Task AnImageLoadingElsewhereDoesNotRenderThisWindowAgain()
+    {
+        TestImages.InstallDecoder();
+        var plain = new SceneApp(ui => ui.Text("No images here").Key(1));
+        using var host = new HeadlessHost(plain, new HeadlessOptions { Width = 300, Height = 200, Render = false });
+        host.Settle();
+        int renders = plain.Stats.RenderCount;
+
+        using ImageSource photo = ImageSource.Load(TestImages.PathOf("photo.jpg"));
+        await Assert.That(photo.Wait(TimeSpan.FromSeconds(10))).IsTrue();
+        host.Advance(3);
+        await Assert.That(plain.Stats.RenderCount).IsEqualTo(renders);
+
+        // A window showing it while it loads renders once more when it is ready.
+        using ImageSource badge = ImageSource.Load(TestImages.PathOf("badge.png"));
+        var shows = new SceneApp(ui => { ui.Root.AlignItems(Align.Start); ui.Image(badge).Key(1).Label("Badge"); });
+        using var other = new HeadlessHost(shows, new HeadlessOptions { Width = 300, Height = 200, Render = false });
+        await Assert.That(badge.Wait(TimeSpan.FromSeconds(10))).IsTrue();
+        other.Settle();
+        await Assert.That(other.Find("Badge", Role.Image).Bounds.Width).IsEqualTo(64f);
+    }
+
     [Test]
     public async Task UnlabelledImagesAreFlaggedAndDecorationsAreNot()
     {

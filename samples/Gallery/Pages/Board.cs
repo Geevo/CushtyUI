@@ -116,7 +116,7 @@ public sealed partial class GalleryApp
     {
         using (ui.Row().Key(key).FillWidth().Gap(14).AlignItems(Align.Center).WrapItems().Begin())
         {
-            using (ui.Row().Key(1).Width(250).Height(36).Gap(8).AlignItems(Align.Center).Padding(10, 0).Radius(Look.ControlRadius)
+            using (ui.Row().Key(1).Width(250).Shrink().MinWidth(160).Height(36).Gap(8).AlignItems(Align.Center).Padding(10, 0).Radius(Look.ControlRadius)
                 .Fill(t.Field).Border(1, t.FieldBorder).RingsFocus().Begin())
             {
                 ui.Icon(Look.Search).Key(1).Size(16, 16).TextColor(t.MutedText).Role(Role.Decoration);

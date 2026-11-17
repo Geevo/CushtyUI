@@ -24,6 +24,11 @@ The loop for a page you wrote:
 6. `film sheet.png 0.3 "name"` after `click ... nosettle`: every frame of an animation in one picture.
 7. `gpu 600`: what the GPU takes a frame on this page, and how many layers and passes it drew.
 
+8. On a real desktop, `--live "<script>"` drives the real window at real speed through the same input
+   path as a person, and `quit` prints frame times, input to present and what the app's thread allocated
+   since `measure`: `Gallery --live 'click "Inbox" tab; wait 1; wheel "Inbox" list 3; measure; wheel "Inbox" list 10; quit'`.
+   `--live help` lists its commands. The benchmarks in the README are such scripts.
+
 `help` in the script lists every command. From C#, `HeadlessHost` does the same (`host.Check()`,
 `host.Click("Save", Role.Button)`, `host.Capture()`).
 
@@ -38,7 +43,9 @@ loop, an icon button with no name.
 - `Render(ui)` describes the window from state; `Update(ui, msg)` changes state. Messages are structs.
 - Key anything that can appear, disappear or move: list rows, popups, conditional parts (`.Key(i)`).
 - Colours from `ui.Theme` (`t.Accent`, `t.AccentText`, `t.Readable(text, fill, under)`), not literals.
-- Text with numbers in it: `ui.Text($"{n} items")`, or `ui.Format($"...")` for a call taking a span.
+- Text with numbers in it: `ui.Text($"{n} items")`, or `ui.Format($"...")` for a call taking a span. A format
+  goes after a colon in the hole and a culture first, `ui.Text(culture, $"{date:dddd d MMMM}")`, never
+  `{x.ToString(...)}`, which makes a string each render (GPUCS001 says so).
 - Equal columns: `.Share()`. Content-sized growth: `.Grow()`. A fixed width that may give way: `.Shrink()`.
 - A layout that changes with the window: `ui.Below(1200)` or `ui.ByWidth(1200, narrow, wide)`, so `sweep`
   knows the breakpoint.

@@ -73,7 +73,7 @@ public sealed partial class GalleryApp
                 ui.TextField(_name, "Your name").Key(2).FillWidth().Label("Name");
                 bool bad = !LooksLikeEmail(_email.Text);
                 FieldLabel(ui, 3, "Email");
-                ui.TextField(_email, "you@example.com").Key(4).FillWidth().Label("Email").OnChange(new Msg(Act.Field))
+                ui.TextField(_email, "you@example.com").Key(4).FillWidth().Label("Email").DescribedBy(5).OnChange(new Msg(Act.Field))
                     .Border(1, bad ? t.Error : t.FieldBorder);
                 ui.Text(bad ? "That doesn't look like an email address yet." : "Looks good.").Key(5).FontSize(Look.Small)
                     .TextColor(bad ? t.Error : t.Success);
@@ -131,7 +131,7 @@ public sealed partial class GalleryApp
             {
                 ui.DateField(_date, new Msg(Act.Field)).Key(1).Width(200).Label("Arrival");
                 int nights = _date.Value.DayNumber - (_date.Today ?? _date.Value).DayNumber;
-                ui.Text($"{_date.Value.ToString("dddd d MMMM", _date.Culture)}, in {nights} days.").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text(_date.Culture, $"{_date.Value:dddd d MMMM}, in {nights} days.").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
             }
 
             using (Card(ui, 2, "Colour", "Drag in the square, or type a hex value."))

@@ -59,7 +59,7 @@ public static class ElementChecks
                     problems.Add(Problem(tree, info, "unnamed", "has no name a screen reader could say.",
                         "give it text, .Label(\"...\") or .LabelledBy(key) of the text that names it."));
         var ctx = new Walk(tree, problems, rootInfo.Bounds);
-        ctx.Visit(rootInfo, clip: -1, clipBounds: rootInfo.Bounds, visible: rootInfo.Bounds, background: tree.InspectBackground, opacity: 1, reported: false);
+        ctx.Visit(rootInfo, clip: -1, clipBounds: rootInfo.Bounds, visible: rootInfo.Bounds, background: tree.InspectBackground, background2: tree.InspectBackground, opacity: 1, reported: false);
         ctx.SmallTargets();
         return problems;
     }
@@ -107,7 +107,9 @@ public static class ElementChecks
             return MathF.Sqrt(dx * dx + dy * dy);
         }
 
-        public void Visit(in ElementInfo e, int clip, RectF clipBounds, RectF visible, ColorF background, float opacity, bool reported)
+        // background2 is what's behind at the far end of a gradient (else the same as background): text over a gradient
+        // has to read against both ends.
+        public void Visit(in ElementInfo e, int clip, RectF clipBounds, RectF visible, ColorF background, ColorF background2, float opacity, bool reported)
         {
             opacity *= e.Paint.Opacity;
             if (opacity <= 0.01f || e.Bounds.Width <= 0 || e.Bounds.Height <= 0) return; // not seen: nothing to trip on
@@ -134,8 +136,16 @@ public static class ElementChecks
             }
 
             ColorF behind = background;
-            if (e.Paint.Fill.A > 0 && e.Paint.Gradient == GradientKind.None)
+            if (e.Paint.Gradient != GradientKind.None)
+            {
                 background = ColorF.Over(background, e.Paint.Fill with { A = e.Paint.Fill.A * opacity });
+                background2 = ColorF.Over(background2, e.Paint.GradientTo with { A = e.Paint.GradientTo.A * opacity });
+            }
+            else if (e.Paint.Fill.A > 0)
+            {
+                background = ColorF.Over(background, e.Paint.Fill with { A = e.Paint.Fill.A * opacity });
+                background2 = ColorF.Over(background2, e.Paint.Fill with { A = e.Paint.Fill.A * opacity });
+            }
             if (e.Id != 0) Children(e, behind, background);
 
             bool disabled = (e.Flags & ElementFlags.Disabled) != 0;
@@ -160,11 +170,14 @@ public static class ElementChecks
 
                 if (!disabled && e.Paint.TextColor.A > 0)
                 {
-                    ColorF fg = ColorF.Over(background, e.Paint.TextColor with { A = e.Paint.TextColor.A * opacity });
-                    double ratio = fg.Contrast(background);
+                    ColorF ink = e.Paint.TextColor with { A = e.Paint.TextColor.A * opacity };
+                    ColorF fg = ColorF.Over(background, ink), fg2 = ColorF.Over(background2, ink);
+                    double ratio = fg.Contrast(background), ratio2 = fg2.Contrast(background2);
+                    ColorF under = ratio2 < ratio ? background2 : background;
+                    ratio = Math.Min(ratio, ratio2);
                     double need = e.FontSize >= 24 ? 3 : 4.5;
                     if (ratio < need - 0.05)
-                        problems.Add(Problem(tree, e, "contrast", $"is {ratio:0.0}:1 against what's behind it, under {need}:1 ({e.Paint.TextColor} on {background with { A = 1 }}).",
+                        problems.Add(Problem(tree, e, "contrast", $"is {ratio:0.0}:1 against what's behind it, under {need}:1 ({e.Paint.TextColor} on {under with { A = 1 }}{(background2 != background ? ", where its gradient is lightest or darkest" : "")}).",
                             "use the theme's Text or MutedText colour, or a darker or lighter one."));
                 }
             }
@@ -180,7 +193,7 @@ public static class ElementChecks
             bool scrolls = (e.Flags & ElementFlags.Scrolls) != 0;
             for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
                 if (tree.TryInspect(c, out ElementInfo child))
-                    Visit(child, childClip, scrolls ? Infinite : childBounds, clips ? Intersect(visible, e.Bounds) : visible, background, opacity, reported);
+                    Visit(child, childClip, scrolls ? Infinite : childBounds, clips ? Intersect(visible, e.Bounds) : visible, background, background2, opacity, reported);
         }
     }
 

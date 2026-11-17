@@ -335,6 +335,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// Fakes the OS switching between light and dark: every window gets the event the desktop host would send.
     /// Handled by the next <see cref="Pump"/>.
     /// </summary>
+    /// <summary>Whether the active app's colours follow <see cref="SetSystemTheme"/> (see <see cref="DesktopApp.FollowsSystemTheme"/>).</summary>
+    public bool FollowsSystemTheme => _app.FollowsSystemTheme;
+
     public void SetSystemTheme(SystemTheme theme)
     {
         HeadlessHost root = _root;
@@ -383,6 +386,8 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// reports. The host's own work between pumps (finding an element by name, say) isn't counted.
     /// </summary>
     public long AllocatedBytes => _root._allocated;
+    /// <summary>Of what the app's thread allocated, what the app's own <c>Render</c> allocated, every window's together.</summary>
+    public long AppRenderAllocatedBytes => _root._windows.Sum(h => h._app is IInspected i ? i.AppRenderAllocatedBytes : 0);
     public int Pumps => _root._pumps;
     public int AllocatingPumps => _root._allocatingPumps;
     private long _allocated;
@@ -847,13 +852,30 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         }
     }
 
-    /// <summary>Clicks the middle of the visible part of the element with this name (and role).</summary>
+    /// <summary>
+    /// Clicks the middle of the visible part of the element with this name (and role), scrolling it into view
+    /// first if it is scrolled out of sight, as a person would.
+    /// </summary>
     public SemanticNode Click(string name, Role role = Role.None)
     {
         SemanticNode n = Find(name, role);
         if (!n.Is(SemanticState.Visible))
+        {
+            ScrollIntoView(n);
+            n = Find(name, role);
+        }
+        if (!n.Is(SemanticState.Visible))
             throw new InvalidOperationException($"Can't click {n.Role} \"{name}\": it isn't visible.\nSemantic tree:\n{Dump()}");
         Click(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+        return n;
+    }
+
+    /// <summary>Double-clicks the middle of the element with this name (and role), scrolled into view as <see cref="Click(string, Role)"/> does.</summary>
+    public SemanticNode DoubleClick(string name, Role role = Role.None)
+    {
+        SemanticNode n = Click(name, role);
+        n = Find(name, role);
+        Click(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2, clicks: 2);
         return n;
     }
 

@@ -1,16 +1,6 @@
 <Solution>
   <Folder Name="/samples/">
-    <Project Path="samples/Board/Board.csproj" />
-    <Project Path="samples/Controls/Controls.csproj" />
-    <Project Path="samples/Editor/Editor.csproj" />
-    <Project Path="samples/Files/Files.csproj" />
     <Project Path="samples/Gallery/Gallery.csproj" />
-  <Project Path="samples/Custom/Custom.csproj" />
-  <Project Path="samples/Mail/Mail.csproj" />
-    <Project Path="samples/Settings/Settings.csproj" />
-    <Project Path="samples/Glass/Glass.csproj" />
-    <Project Path="samples/Inbox/Inbox.csproj" />
-    <Project Path="samples/SpringShapes/SpringShapes.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/GpuCs.Analyzers/GpuCs.Analyzers.csproj" />

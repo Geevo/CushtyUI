@@ -116,6 +116,48 @@ public class ElementChecksTests
         await Assert.That(problems.Count).IsEqualTo(app.Lines.Count + 1);
     }
 
+    // White text on a gradient from a deep blue to a pale one, on a dark page: it reads at one end and not the other.
+    // The check used to skip a gradient's fill and measure against the page, which passed it.
+    private sealed class GradientApp(bool readable) : UiApp<SubMsg>
+    {
+        public int Line;
+
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            ColorF deep = new(0.05f, 0.10f, 0.45f), pale = new(0.70f, 0.85f, 1f);
+            ui.Root.Fill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Padding(10);
+            using (ui.Box().Key(1).Size(200, 80).Padding(12)
+                .LinearGradient(deep, readable ? pale.ReadableOn(ColorF.White) : pale, 90).Begin())
+            {
+                Line = Here() + 1; // the compiler's line: NativeAOT has no line numbers in stack frames
+                ui.Text("On a gradient").Key(1).TextColor(ColorF.White);
+            }
+        }
+
+        private static int Here([CallerLineNumber] int line = 0) => line;
+
+        protected override void Update(UiContext ui, SubMsg m) { }
+    }
+
+    [Test]
+    public async Task TextOnAGradientReadsAgainstBothEnds()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new GradientApp(readable: false);
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 420, Height = 400, Fonts = fonts, Render = false });
+        host.Settle();
+        List<ElementProblem> problems = host.Check();
+        await Assert.That(problems.Count).IsEqualTo(1).Because(string.Join("\n", problems));
+        await Assert.That(problems[0].Code).IsEqualTo("contrast");
+        await Assert.That(problems[0].SourceLine).IsEqualTo(app.Line);
+        await Assert.That(problems[0].ToString()).Contains("where its gradient is lightest or darkest");
+
+        // The pale end made dark enough for white: nothing to report.
+        using var good = new HeadlessHost(new GradientApp(readable: true), new HeadlessOptions { Width = 420, Height = 400, Fonts = fonts, Render = false });
+        good.Settle();
+        await Assert.That(string.Join("\n", good.Check())).IsEqualTo("");
+    }
+
     [Test]
     public async Task ThePageWrittenWellHasNone()
     {

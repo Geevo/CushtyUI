@@ -115,6 +115,13 @@ internal sealed unsafe class WaylandPresentationFeedback : IDisposable
     public double MarginMs => _margin * 1000.0 / Stopwatch.Frequency;
     public double RefreshMs => _refresh * 1000.0 / Stopwatch.Frequency;
 
+    /// <summary>Starts the windows and counts over, on the render thread.</summary>
+    public void Reset()
+    {
+        InputToScreenMs.Clear(); SubmitToScreenMs.Clear();
+        ContinuingFrames = RepeatedRefreshes = PacedFrames = LateFrames = Discarded = 0;
+    }
+
     public bool Available => _presentation != 0 && _clockId == 1; // CLOCK_MONOTONIC
 
     public static WaylandPresentationFeedback? TryCreate(NativeSurface surface)

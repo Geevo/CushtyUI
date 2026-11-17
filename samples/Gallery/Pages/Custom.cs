@@ -417,6 +417,9 @@ public sealed partial class GalleryApp
     /// <summary>How long the pretend fetch takes, in ms (the probe uses less).</summary>
     public int LoadDelay { get; set; } = 1200;
 
+    /// <summary>The star under the pointer, 0 for none.</summary>
+    public int RatingHovered => _rating.Hovered;
+
     private void PadKey()
     {
         KeyState k = _padKey;

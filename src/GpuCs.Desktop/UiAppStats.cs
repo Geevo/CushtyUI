@@ -15,6 +15,9 @@ public sealed class UiAppStats
     /// <summary>Managed bytes allocated on the app thread by all render passes so far.</summary>
     public long RenderAllocatedBytes { get; internal set; }
 
+    /// <summary>Of <see cref="RenderAllocatedBytes"/>, what the app's own <c>Render</c> allocated (the rest is the tree: reconcile, layout, commands).</summary>
+    public long AppRenderAllocatedBytes { get; internal set; }
+
     /// <summary>Number of render passes so far (scroll frames and springs never add to it).</summary>
     public int RenderCount { get; internal set; }
 

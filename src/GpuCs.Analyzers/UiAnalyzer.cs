@@ -78,6 +78,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
     private static void InterpolatedString(OperationAnalysisContext c, Types types)
     {
         var op = (IInterpolatedStringOperation)c.Operation;
+        HolesMakingStrings(c, types, op);
         if (op.ConstantValue.HasValue || op.Type?.SpecialType != SpecialType.System_String) return;
         IOperation? at = op.Parent;
         bool branch = false;
@@ -94,6 +95,30 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             : span ? $"ui.Format($\"...\") formats into the render's own text with nothing allocated: {name}(..., ui.Format($\"...\"))"
             : $"{name} keeps a string, so make it once: a field set when the value changes, or a static array for a fixed set ({name}(Names[i]))";
         c.ReportDiagnostic(Diagnostic.Create(StringEachRender, op.Syntax.GetLocation(), $"$\"...\" passed to {name}", how));
+    }
+
+    // GPUCS001 too: {x.ToString(...)} in a hole of a $"..." the UI formats itself makes the string the handler is
+    // there to avoid; the hole takes the format after a colon, and a culture goes first: ui.Text(culture, $"{x:N1}").
+    private static void HolesMakingStrings(OperationAnalysisContext c, Types types, IInterpolatedStringOperation op)
+    {
+        IOperation? at = op.Parent;
+        while (at is IConversionOperation or IParenthesizedOperation or IInterpolatedStringHandlerCreationOperation) at = at.Parent;
+        if (at is not IArgumentOperation { Parent: IInvocationOperation call } || !types.IsUiCall(call.TargetMethod)) return;
+        foreach (IInterpolatedStringContentOperation part in op.Parts)
+        {
+            IOperation? hole = part switch
+            {
+                IInterpolationOperation i => i.Expression,
+                IInterpolatedStringAppendOperation { AppendCall: IInvocationOperation append } when append.Arguments.Length > 0 => append.Arguments[0].Value,
+                _ => null,
+            };
+            while (hole is IConversionOperation conv) hole = conv.Operand;
+            if (hole is not IInvocationOperation { TargetMethod.Name: "ToString" } made || made.Instance == null) continue;
+            string how = made.Arguments.Length == 0
+                ? "put the value itself in the hole, {value}, and it is formatted into the render's own text"
+                : "put the value in the hole with its format after a colon, {value:format}, and a culture first, ui.Text(culture, $\"...\"), and it is formatted into the render's own text";
+            c.ReportDiagnostic(Diagnostic.Create(StringEachRender, made.Syntax.GetLocation(), $"{made.Syntax} in $\"...\" passed to {call.TargetMethod.Name}", how));
+        }
     }
 
     private static void Invocation(OperationAnalysisContext c, Types types)

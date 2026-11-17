@@ -20,8 +20,9 @@
     <AssemblyMetadata Include="ProjectDir" Value="$(MSBuildProjectDirectory)" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\..\samples\Custom\CustomApp.cs" Link="Samples\CustomApp.cs" />
-    <Compile Include="..\..\samples\Mail\MailApp.cs" Link="Samples\MailApp.cs" />
+    <Compile Include="..\..\samples\Gallery\GalleryApp.cs" Link="Gallery\GalleryApp.cs" />
+    <Compile Include="..\..\samples\Gallery\Look.cs" Link="Gallery\Look.cs" />
+    <Compile Include="..\..\samples\Gallery\Pages\*.cs" Link="Gallery\Pages\%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Images\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

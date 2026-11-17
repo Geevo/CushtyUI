@@ -69,7 +69,7 @@ public sealed partial class GalleryApp
                 ui.Icon(Look.Bolt).Key(1).Size(18, 18).TextColor(t.AccentText).Role(Role.Decoration);
                 ui.Text(_lifted ? "Press to lower" : "Press to raise").Key(2).FontSize(Look.Small).Bold().Role(Role.Decoration);
             }
-            using (ui.Column().Key(6).Size(132, 96).Padding(14).Radius(14).LinearGradient(t.Accent, partner, 135)
+            using (ui.Column().Key(6).Size(132, 96).Padding(14).Radius(14).LinearGradient(t.Accent.ReadableOn(t.OnAccent), partner.ReadableOn(t.OnAccent), 135)
                 .Shadow(0, 12, 28, t.Accent.WithAlpha(0.45f)).Justify(Justify.End).Begin())
                 ui.Text("A coloured glow").Key(1).FontSize(Look.Small).Bold().TextColor(t.OnAccent);
             using (ui.Column().Key(7).Size(132, 96).Padding(14).Radius(14).Fill(t.RaisedSurface)
@@ -173,7 +173,7 @@ public sealed partial class GalleryApp
             }
         }
 
-        using (Card(ui, 7, "Transforms and opacity", "Move, scale, turn and fade an element after layout: what is in it goes too, and still takes clicks where it is drawn."))
+        using (Card(ui, 7, "Transforms and opacity", "Move, scale, turn and fade an element after layout: what is in it goes too, and still takes clicks where it is drawn. Double-click the stage to put it back."))
         {
             using (ui.Row().Key(1).Gap(10).WrapItems().Begin())
             {
@@ -185,10 +185,11 @@ public sealed partial class GalleryApp
             }
             using (ui.Row().Key(2).Height(240).Gap(16).Begin())
             {
-                using (ui.Box().Key(1).Grow().FillHeight().Radius(Look.ControlRadius).Fill(t.Hover).Clip().Center().Begin())
+                using (ui.Box().Key(1).Grow().FillHeight().Radius(Look.ControlRadius).Fill(t.Hover).Clip().Center()
+                    .OnDoubleClick(new Msg(Act.DrawTransformReset)).Begin())
                 using (ui.Column().Key(1).Size(220, 128).Padding(18).Gap(10).Radius(Look.CardRadius).Fill(t.RaisedSurface).Border(1, t.Border)
-                    .Shadow(Dark(ElevationShadows[2], t)).Rotate(_turns * 30).Scale(_scaleStep == 1 ? 1.25f : _scaleStep == 2 ? 0.75f : 1)
-                    .Translate(_nudge == 1 ? 140 : _nudge == 2 ? -140 : 0, 0).Opacity(_fade == 1 ? 0.35f : 1).Animate(t.Spring).Begin())
+                    .Shadow(Dark(ElevationShadows[2], t)).Transform(Placed())
+                    .Opacity(_fade == 1 ? 0.35f : 1).Animate(t.Spring).Begin())
                 {
                     (_presses == 0 ? ui.Text("Press the button, turned or not.") : _presses == 1 ? ui.Text("Pressed once.") : ui.Text($"Pressed {_presses} times."))
                         .Key(1).FontSize(Look.Small).Bold().Wrap();
@@ -203,6 +204,13 @@ public sealed partial class GalleryApp
                 }
             }
         }
+    }
+
+    // Where the buttons have put the card: turned, scaled and moved, in one transform.
+    private Transform2D Placed()
+    {
+        float scale = _scaleStep == 1 ? 1.25f : _scaleStep == 2 ? 0.75f : 1;
+        return new Transform2D(_nudge == 1 ? 140 : _nudge == 2 ? -140 : 0, 0, scale, scale, _turns * 30);
     }
 
     // In dark mode shadows need more weight to show against the dark surface.

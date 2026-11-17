@@ -16,9 +16,9 @@ drive them, check a page for problems with file and line, and look at screenshot
 ## Examples
 
 - [Gallery](samples/Gallery/GalleryApp.cs): 24 pages, one per area of the framework (`samples/Gallery/Pages/`)
-- [Inbox](samples/Inbox/Program.cs): text, scrolling, a virtualised list, text fields
-- [Controls](samples/Controls/Program.cs): checkboxes, switches, sliders, popups, tooltips
-- [Mail](samples/Mail/MailApp.cs): a mail client page with a rich-text editor and spellchecking
+- [Inbox page](samples/Gallery/Pages/Inbox.cs): text, scrolling, a virtualised list, text fields
+- [Buttons and choices](samples/Gallery/Pages/Buttons.cs): checkboxes, switches, sliders, popups, tooltips
+- [Mail page](samples/Gallery/Pages/Mail.cs): a message being written, with a rich-text editor and spellchecking
 
 ## Optional
 

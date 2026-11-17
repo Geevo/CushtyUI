@@ -74,6 +74,10 @@ public class UiAnalyzerTests
         const string Name = "Ada";
         ui.Box().Key(7).Label($"Hello {Name}");
         if (_busy) ui.Text("Saving").Key(8); else ui.Text($"{_count} saved").Key(8);
+        ui.Text($"{_count.ToString("N0")} items").Key(9); // GPUCS001
+        ui.Text($"{_count.ToString()} items").Key(10); // GPUCS001
+        ui.Text(System.Globalization.CultureInfo.InvariantCulture, $"{_count:N0} items").Key(11);
+        ui.Text($"{_word.Length} letters").Key(12);
         """);
 
     [Test]

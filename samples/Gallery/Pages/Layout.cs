@@ -21,12 +21,13 @@ public sealed partial class GalleryApp
     private static readonly string[] GridPresets = ["Feature", "Columns", "Even"];
     private static readonly string[] GridTileNames = ["Revenue", "Visitors", "Orders", "Refunds", "Uptime", "Signups"];
 
-    // Each preset puts the six tiles in a 4 by 3 grid: column, row, column span, row span.
+    // Each preset puts the six tiles in a 4 by 3 grid: column, row, column span, row span. Even gives only the
+    // spans and lets the grid place the tiles in the next free cells, in order.
     private static readonly (int C, int R, int Cs, int Rs)[][] GridCells =
     [
         [(0, 0, 2, 2), (2, 0, 2, 1), (2, 1, 1, 1), (3, 1, 1, 1), (0, 2, 1, 1), (1, 2, 3, 1)],
         [(0, 0, 1, 3), (1, 0, 2, 1), (3, 0, 1, 2), (1, 1, 1, 2), (2, 1, 1, 2), (3, 2, 1, 1)],
-        [(0, 0, 2, 1), (2, 0, 2, 1), (0, 1, 2, 1), (2, 1, 2, 1), (0, 2, 2, 1), (2, 2, 2, 1)],
+        [(-1, -1, 2, 1), (-1, -1, 2, 1), (-1, -1, 2, 1), (-1, -1, 2, 1), (-1, -1, 2, 1), (-1, -1, 2, 1)],
     ];
 
     private static readonly string[] SectionTabs = ["Overview", "Activity", "Members", "Settings"];
@@ -128,7 +129,8 @@ public sealed partial class GalleryApp
                 for (int i = 0; i < sizes.Length; i++)
                 {
                     Element<Msg> box = ui.Box().Key(i + 1).Radius(10).Center().Role(Role.Decoration)
-                        .LinearGradient(t.Accent.WithAlpha(0.95f - 0.15f * i), Look.Partner(_accent).WithAlpha(0.95f - 0.15f * i), 135);
+                        .LinearGradient(t.Accent.Mix(Look.Partner(_accent), 0.2f * i).ReadableOn(t.OnAccent),
+                            Look.Partner(_accent).Mix(t.Accent, 0.2f * i).ReadableOn(t.OnAccent), 135);
                     // In a column the boxes are half as tall, so all four and the widest gap fit the stage.
                     // Stretched, a box keeps only its length along the axis and fills the stage across it.
                     float h = row ? sizes[i].H : sizes[i].H * 0.5f;
@@ -189,7 +191,9 @@ public sealed partial class GalleryApp
                 {
                     (int c, int r, int cs, int rs) = cells[i];
                     bool big = cs * rs >= 3;
-                    using (ui.Column().Key(i + 1).Cell(c, r, cs, rs).Padding(ui.ByWidth(Wide, 6, 10), 8).Radius(10).Gap(2)
+                    Element<Msg> tile = ui.Column().Key(i + 1);
+                    tile = c < 0 ? tile.CellSpan(cs, rs) : tile.Cell(c, r, cs, rs);
+                    using (tile.Padding(ui.ByWidth(Wide, 6, 10), 8).Radius(10).Gap(2)
                         .Fill(i == 0 ? t.Accent.WithAlpha(t.IsDark ? 0.30f : 0.16f) : StageFill(t)).Border(1, t.Border).Role(Role.Decoration).Begin())
                     {
                         ui.Text(GridTileNames[i]).Key(1).FontSize(Look.Caption).TextColor(t.Readable(t.MutedText, i == 0 ? t.Accent.WithAlpha(t.IsDark ? 0.30f : 0.16f) : StageFill(t)));
@@ -276,7 +280,7 @@ public sealed partial class GalleryApp
                 {
                     ColorF a = Look.Accents[i % Look.Accents.Length], b = Look.Partner(i % Look.Accents.Length);
                     using (ui.Column().Key(i + 1).Size(132, 96).Radius(12).Padding(12).Justify(Justify.End)
-                        .LinearGradient(a, b, 90 + 30 * (i % 4)).Role(Role.Decoration).Begin())
+                        .LinearGradient(a.ReadableOn(ColorF.White), b.ReadableOn(ColorF.White), 90 + 30 * (i % 4)).Role(Role.Decoration).Begin())
                         ui.Text(Look.AccentNames[i % Look.AccentNames.Length]).Key(1).Bold().TextColor(ColorF.White);
                 }
         }
