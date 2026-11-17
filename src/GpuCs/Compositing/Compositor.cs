@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using GpuCs.Imaging;
 using GpuCs.Motion;
+using GpuCs.Platform;
 using GpuCs.Scene;
 using GpuCs.Text;
 
@@ -340,10 +341,12 @@ public sealed class Compositor
     public ColorF SpellErrorColor { get; private set; } = new(1f, 0.33f, 0.33f);
     /// <summary>Find matches, behind the text.</summary>
     public ColorF MatchColor { get; private set; } = new(1f, 0.80f, 0.25f, 0.30f);
+    /// <summary>The theme's text colour, which a frame of the window's own mixes its outline from.</summary>
+    public ColorF WindowTextColor { get; private set; } = new(0.92f, 0.92f, 0.94f);
 
     // The window's own colours (background, selection, scrollbars), four channels each, on springs so a theme
     // change can fade them with everything else. Slot 0 is the background, then ChromeColor + 1.
-    private readonly SpringTrack[] _windowColors = new SpringTrack[4 * 6];
+    private readonly SpringTrack[] _windowColors = new SpringTrack[4 * 7];
     private bool _windowColorsSet;
     private int _windowColorsActive;
 
@@ -366,6 +369,7 @@ public sealed class Compositor
             SeedWindowColor(1 + (int)ChromeColor.ScrollbarActive, ScrollbarActiveColor);
             SeedWindowColor(1 + (int)ChromeColor.SpellError, SpellErrorColor);
             SeedWindowColor(1 + (int)ChromeColor.Match, MatchColor);
+            SeedWindowColor(1 + (int)ChromeColor.WindowText, WindowTextColor);
         }
         int b = slot * 4;
         SpringSpec spec = cmd.SpringDuration > 0 ? new SpringSpec(cmd.SpringDuration, cmd.SpringBounce) : default;
@@ -396,6 +400,7 @@ public sealed class Compositor
         ScrollbarActiveColor = WindowColor(1 + (int)ChromeColor.ScrollbarActive, time);
         SpellErrorColor = WindowColor(1 + (int)ChromeColor.SpellError, time);
         MatchColor = WindowColor(1 + (int)ChromeColor.Match, time);
+        WindowTextColor = WindowColor(1 + (int)ChromeColor.WindowText, time);
     }
 
     // Advances the window colours; returns how many channels still move.
@@ -484,6 +489,53 @@ public sealed class Compositor
         : RectF.Infinite;
     public ColorF Background { get; private set; } = new(0.08f, 0.08f, 0.1f);
 
+    /// <summary>How a window drawing its own frame draws it: its shadow, corners and outline (the desktop's by default).</summary>
+    public FrameStyle FrameStyle { get; set; } = FrameStyle.Current;
+
+    // The window's corners (top-left, top-right, bottom-right, bottom-left) while it has a margin, square without.
+    private Vector4 WindowRadii
+    {
+        get
+        {
+            if (Inset <= 0) return default;
+            float top = FrameStyle.CornerAt(FrameStyle.TopCorner, Scale), bottom = FrameStyle.CornerAt(FrameStyle.BottomCorner, Scale);
+            return new Vector4(top, top, bottom, bottom);
+        }
+    }
+
+    // Focus, for the frame's shadow: the target, and where the change towards it began (progress, value shown, time).
+    private bool _frameActive = true, _frameFading;
+    private float _frameFromProgress = 1, _frameFromValue = 1;
+    private double _frameFromTime;
+
+    private void SetFrameActive(bool active, double time)
+    {
+        if (active == _frameActive) return;
+        float p = FrameActiveAt(time, out _, out float progress);
+        (_frameFromProgress, _frameFromValue, _frameFromTime) = (progress, p, time);
+        _frameActive = active;
+        _frameFading = true;
+        _activeTracks++;
+        NeedsRedraw = true;
+    }
+
+    /// <summary>How active the frame looks at <paramref name="time"/>, 0 to 1.</summary>
+    public float FrameActiveAt(double time, out bool done) => FrameActiveAt(time, out done, out _);
+
+    private float FrameActiveAt(double time, out bool done, out float progress)
+    {
+        if (!_frameFading)
+        {
+            done = true;
+            progress = _frameActive ? 1 : 0;
+            return progress;
+        }
+        (progress, float value) = FrameStyle.Fade(_frameFromProgress, _frameFromValue, _frameActive, Math.Max(0, time - _frameFromTime));
+        float target = _frameActive ? 1 : 0;
+        done = value == target && progress == target;
+        return value;
+    }
+
     public bool IsAnimating => _activeTracks > 0;
 
     /// <summary>
@@ -545,6 +597,9 @@ public sealed class Compositor
                 NeedsRedraw = true;
                 break;
             }
+            case CommandKind.SetWindowActive:
+                SetFrameActive(cmd.Value.X != 0, time);
+                break;
             case CommandKind.SetWindowHidden:
                 _hidden = cmd.Value.X != 0;
                 if (!_hidden) NeedsRedraw = true;
@@ -1141,6 +1196,13 @@ public sealed class Compositor
             }
         }
         active += TickWindowColors(time);
+        if (_frameFading)
+        {
+            FrameActiveAt(time, out bool done);
+            if (done) _frameFading = false;
+            else active++;
+            NeedsRedraw = true;
+        }
         _activeTracks = active;
         _lastSampleTime = time;
         if (_retiringGroups > 0) SweepRetired();
@@ -1522,6 +1584,7 @@ public sealed class Compositor
         // Round a window drawing its own shadow, nothing of the app's reaches the margin: a glow or a popup past the
         // window's edge is cut there, as the system's frame would cut it.
         RectF root = WindowClip;
+        Vector4 rootRadii = WindowRadii;
         _worlds[0] = new World { M = Matrix3x2.Identity, Inverse = Matrix3x2.Identity, ScreenClip = root, Settled = true };
         bool scrollMoved = false;
         for (int i = 0; i < _count; i++)
@@ -1547,7 +1610,7 @@ public sealed class Compositor
             }
             double ox = 0, oy = 0;
             RectF clip = root;
-            Vector4 clipRadii = default;
+            Vector4 clipRadii = rootRadii;
             float alpha = 1, hitAlpha = 1;
             int world = 0;
             if (v.ClipIndex >= 0)
@@ -1556,7 +1619,7 @@ public sealed class Compositor
                 ox = parent.ChildOffsetX;
                 oy = parent.ChildOffsetY;
                 clip = v.Unclipped ? root : parent.ChildClip;
-                if (!v.Unclipped) clipRadii = parent.ChildClipRadii;
+                clipRadii = v.Unclipped ? rootRadii : parent.ChildClipRadii;
                 alpha = parent.ChildAlpha;
                 hitAlpha = parent.HitAlpha;
                 world = parent.ChildWorld;
@@ -1772,7 +1835,7 @@ public sealed class Compositor
         for (int w = 1; w < _worldCount; w++) scene.AddTransform(TransformPrimitive.From(_worlds[w].M, _worlds[w].ScreenClip));
         int glyphs = 0, culled = 0, images = 0;
         float scale = Scale;
-        if (Inset > 0) EmitWindowFrame(scene, scale);
+        if (Inset > 0) EmitWindowFrame(scene, scale, time);
         _loopsDrawn = false;
         LastLiquidGroups = 0;
         for (int i = 0; i < _count; i++)
@@ -1878,6 +1941,7 @@ public sealed class Compositor
             if (v.ScrollbarSize <= 0 || !v.Scrollable || !_frame[i].Visible || _frame[i].Opacity <= 0) continue;
             ref Frame f = ref _frame[i];
             scene.CurrentTransform = f.World;
+            scene.CurrentClipRadii = f.ClipRadii;
             for (int axis = 0; axis < 2; axis++)
             {
                 if (!Scrollbars.Thumb(f.Rect, v.ScrollExtent, v.ScrollbarSize, axis, axis == 0 ? v.BaseScrollX : v.BaseScrollY, out RectF thumb)) continue;
@@ -1893,6 +1957,8 @@ public sealed class Compositor
             }
         }
         scene.CurrentTransform = 0;
+        scene.CurrentClipRadii = default;
+        if (Inset > 0) EmitInnerOutline(scene, scale);
         LastGlyphCount = glyphs;
         LastImageCount = images;
         LastCulledCount = culled;
@@ -2333,43 +2399,75 @@ public sealed class Compositor
 
     private static Extra _noExtra; // never written: Gradient stays None
 
-    /// <summary>The visual's drop shadow, behind its fill: the casting shape is its rect offset and grown by the spread.</summary>
-    // A window with its own frame: its shadow in the margin round it, then its background, under everything else.
-    // Two layers as the desktop draws round its own windows, a wide soft one and a tight one at the edge.
-    // A window's own frame, as GTK 3 draws a client-side one under KDE's Breeze theme (gtk-3.0/gtk.css, decoration):
-    // box-shadow: 0 0 16px rgba(0,0,0,0.5), 0 2px 8px rgba(0,0,0,0.3), cast by a box with 5 px corners. GTK blurs with
-    // the CSS radius as the standard deviation (gtkcairoblur.c: three box blurs of 1.88 r), not half of it as browsers
-    // do, so these are sigmas. Measured against a GTK window in KWin, both over the same backdrop.
-    private const float FrameCorner = 5;
-
-    private void EmitWindowFrame(global::GpuCs.Scene.Scene scene, float scale)
+    // A window with its own frame: its shadow in the margin round it, its outline and its background, under everything
+    // else, as FrameStyle says the desktop's frames are drawn. The shadow changes with focus (SetFrameActive).
+    private void EmitWindowFrame(global::GpuCs.Scene.Scene scene, float scale, double time)
     {
         float inset = Inset / scale, w = ViewportPixelWidth / scale - 2 * inset, h = ViewportPixelHeight / scale - 2 * inset;
         if (w <= 0 || h <= 0) return;
+        FrameStyle style = FrameStyle;
         var surface = new Vector4(-inset, -inset, w + 2 * inset, h + 2 * inset);
-        WindowShadow(scene, surface, w, h, 0.5f, sigma: 16, offsetY: 0);
-        WindowShadow(scene, surface, w, h, 0.3f, sigma: 8, offsetY: 2);
+        Vector4 radii = WindowRadii;
+        Span<FrameShadow> shadows = stackalloc FrameShadow[4];
+        int n = style.ShadowsAt(FrameActiveAt(time, out _), shadows);
+        float corner = style.CornerAt(style.TopCorner, scale) + style.ShadowCornerExtra;
+        for (int i = 0; i < n; i++)
+        {
+            FrameShadow s = shadows[i];
+            float alpha = s.Alpha * style.ShadowColor.A;
+            if (alpha <= 0) continue;
+            float sw = w + 2 * s.Spread, sh = h + 2 * s.Spread;
+            if (sw <= 0 || sh <= 0) continue;
+            ref QuadPrimitive q = ref scene.AddQuad();
+            q.Bounds = new Vector4(s.X - s.Spread, s.Y - s.Spread, sw, sh);
+            q.CornerRadii = new Vector4(MathF.Max(0, corner + (style.ShadowCornerGrows ? s.Spread : 0)));
+            q.Background = style.ShadowColor.ToVector4() with { W = alpha };
+            q.BorderColor = new Vector4(s.X, s.Y, s.Spread, 0); // cut out under the window
+            q.BorderWidth = s.Sigma;
+            q.Opacity = 1;
+            q.Clip = surface;
+            q.Kind = QuadPrimitive.KindShadow;
+        }
+        if (style.OutlineContrast > 0)
+        {
+            // Outside the window, so under its background: a ring the outline's width round it.
+            float o = FrameStyle.OutlineWidth(scale);
+            ref QuadPrimitive q = ref scene.AddQuad();
+            q.Bounds = new Vector4(-o, -o, w + 2 * o, h + 2 * o);
+            q.CornerRadii = new Vector4(radii.X + o, radii.Y + o, radii.Z + o, radii.W + o);
+            q.Background = Background.Mix(WindowTextColor, style.OutlineContrast).ToVector4() with { W = 1 };
+            q.Opacity = 1;
+            q.Clip = surface;
+            q.Kind = QuadPrimitive.KindRect;
+        }
+        ref QuadPrimitive bg = ref scene.AddQuad();
+        bg.Bounds = new Vector4(0, 0, w, h);
+        bg.CornerRadii = radii;
+        bg.Background = Background.ToVector4() with { W = 1 };
+        bg.Opacity = 1;
+        bg.Clip = surface;
+        bg.Kind = QuadPrimitive.KindRect;
+    }
+
+    // Adwaita's outline is the window's own, inside its edge, over what the app drew there.
+    private void EmitInnerOutline(global::GpuCs.Scene.Scene scene, float scale)
+    {
+        ColorF color = FrameStyle.InnerOutline;
+        if (color.A <= 0) return;
+        float inset = Inset / scale, w = ViewportPixelWidth / scale - 2 * inset, h = ViewportPixelHeight / scale - 2 * inset;
+        if (w <= 0 || h <= 0) return;
         ref QuadPrimitive q = ref scene.AddQuad();
         q.Bounds = new Vector4(0, 0, w, h);
-        q.Background = Background.ToVector4() with { W = 1 };
+        q.CornerRadii = WindowRadii;
+        q.Background = default;
+        q.BorderColor = color.ToVector4();
+        q.BorderWidth = 1;
         q.Opacity = 1;
-        q.Clip = surface;
+        q.Clip = new Vector4(0, 0, w, h);
         q.Kind = QuadPrimitive.KindRect;
     }
 
-    private static void WindowShadow(global::GpuCs.Scene.Scene scene, Vector4 surface, float w, float h, float alpha, float sigma, float offsetY)
-    {
-        ref QuadPrimitive q = ref scene.AddQuad();
-        q.Bounds = new Vector4(0, offsetY, w, h);
-        q.CornerRadii = new Vector4(FrameCorner);
-        q.Background = new Vector4(0, 0, 0, alpha);
-        q.BorderColor = new Vector4(0, offsetY, 0, 0);
-        q.BorderWidth = sigma;
-        q.Opacity = 1;
-        q.Clip = surface;
-        q.Kind = QuadPrimitive.KindShadow;
-    }
-
+    /// <summary>The visual's drop shadow, behind its fill: the casting shape is its rect offset and grown by the spread.</summary>
     private static void EmitShadow(global::GpuCs.Scene.Scene scene, ref Extra extra, ref Channels t, ref Frame f, float w, float h, float opacity, double time)
     {
         ref ExtraChannels e = ref extra.Tracks;

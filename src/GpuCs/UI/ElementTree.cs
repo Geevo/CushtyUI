@@ -613,6 +613,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Send(CompositorCommand.Chrome(ChromeColor.ScrollbarActive, theme.ScrollbarActive, _now, fade));
         Send(CompositorCommand.Chrome(ChromeColor.SpellError, theme.SpellError.A > 0 ? theme.SpellError : theme.Error, _now, fade));
         Send(CompositorCommand.Chrome(ChromeColor.Match, theme.Match.A > 0 ? theme.Match : theme.Warning with { A = 0.3f }, _now, fade));
+        Send(CompositorCommand.Chrome(ChromeColor.WindowText, theme.Text, _now, fade));
     }
 
     // After a theme switch: the focus ring and disabled opacity are the tree's, not the description's, so every

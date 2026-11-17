@@ -182,8 +182,11 @@ public static class DesktopHost
             case PlatformEventKind.None:
             case PlatformEventKind.DisplayChanged:
             case PlatformEventKind.Wake:
+                return;
             case PlatformEventKind.Activated:
             case PlatformEventKind.Deactivated:
+                // A frame of the window's own changes its shadow with focus, as the desktop's frames do.
+                ui.Send(CompositorCommand.WindowActive(ev.Kind == PlatformEventKind.Activated, ui.Now));
                 return;
             case PlatformEventKind.Quit:
                 ui.Quit();

@@ -181,12 +181,12 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     // window's shadow (Compositor.Inset) and the edges can be taken from a little outside the window, as with the
     // system's frames. The margin goes while the window is maximized, fullscreen or tiled. (WindowMove has the
     // protocol.) Elsewhere a frame of our own has neither yet: X11 needs _GTK_FRAME_EXTENTS, Windows its own frame.
-    // The sizes are GTK 3's for a client-side frame under KDE's Breeze theme, so the window is taken as a GTK one is:
-    // the margin is as far as the shadow reaches (gtkwindow.c get_shadow_width: blur 16 reaches floor(16 * 1.88 * 1.5
-    // + 0.5) = 45), the edges are taken from the decoration's 10 px margin outside the window and not inside it, and
-    // a corner from 20 px along each edge (decoration-resize-handle). Compositor.EmitWindowFrame draws the shadow.
-    private const float ShadowMargin = 45;
-    private const float ResizeOutside = 10, ResizeCornerOutside = 20;
+    // The sizes are the desktop's own windows' (FrameStyle.Current: KWin's Breeze decoration under Plasma, libadwaita
+    // elsewhere): the margin is as far as their shadow reaches, the edges are taken from outside the window only, and
+    // a corner from as far along each edge as theirs. Compositor.EmitWindowFrame draws the shadow.
+    private static readonly FrameStyle s_style = FrameStyle.Current;
+    private static float ShadowMargin => s_style.Margin;
+    private static float ResizeOutside => s_style.ResizeOutside;
     private readonly bool _ownShadow;
     private float _margin;
     private int _frameW, _frameH, _frameMargin = -1;
@@ -284,16 +284,12 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         float unit = self.WindowUnitsPerLogical, border = ResizeBorder * unit, corner = ResizeCorner * unit;
         float x = point->X, y = point->Y;
         if (self._margin > 0)
-        {
-            // The window is inset in its surface; its edge reaches outside it (the input region ends there).
-            float m = self._margin * unit;
-            x -= m - ResizeOutside * unit;
-            y -= m - ResizeOutside * unit;
-            w -= (int)(2 * (m - ResizeOutside * unit));
-            h -= (int)(2 * (m - ResizeOutside * unit));
-            border = ResizeOutside * unit;
-            corner = (ResizeOutside + ResizeCornerOutside) * unit;
-        }
+            return s_style.EdgeAt(x / unit - self.Offset, y / unit - self.Offset, w / unit - 2 * self.Offset, h / unit - 2 * self.Offset) switch
+            {
+                FrameEdge.TopLeft => TopLeft, FrameEdge.Top => Top, FrameEdge.TopRight => TopRight, FrameEdge.Right => Right,
+                FrameEdge.BottomRight => BottomRight, FrameEdge.Bottom => Bottom, FrameEdge.BottomLeft => BottomLeft,
+                FrameEdge.Left => Left, _ => Normal,
+            };
         bool left = x < border, right = x >= w - border, top = y < border, bottom = y >= h - border;
         bool nearLeft = x < corner, nearRight = x >= w - corner, nearTop = y < corner, nearBottom = y >= h - corner;
         if ((top && nearLeft) || (left && nearTop)) return TopLeft;

@@ -105,6 +105,8 @@ public enum CommandKind : byte
     /// Value = (dx, dy) at once, keeping any scroll in progress, so what is in view stays where it is.
     /// </summary>
     ScrollShift,
+    /// <summary>Whether the window has focus (Value.X 1 or 0), for the shadow of a frame of its own.</summary>
+    SetWindowActive,
 }
 
 /// <summary>
@@ -114,7 +116,12 @@ public enum CommandKind : byte
 public enum LoopKind : byte { None, Spin, Slide, Bounce }
 
 /// <summary>Colours the compositor draws itself, set from the window's theme.</summary>
-public enum ChromeColor : byte { Selection, Scrollbar, ScrollbarActive, SpellError, Match }
+public enum ChromeColor : byte
+{
+    Selection, Scrollbar, ScrollbarActive, SpellError, Match,
+    /// <summary>The theme's text: a frame of the window's own mixes its outline from it and the background.</summary>
+    WindowText,
+}
 
 public enum ScrollToMode : byte
 {
@@ -308,6 +315,10 @@ public struct CompositorCommand
         new() { Kind = CommandKind.SetPath, VisualId = id, Value = new(pathId, 0, 0, 0), Time = time };
 
     /// <summary>The window's background; with a spring it moves there (a theme fade), without one it is set at once.</summary>
+    /// <summary>The window gained or lost focus: a frame of its own fades its shadow as the desktop's frames do.</summary>
+    public static CompositorCommand WindowActive(bool active, double time) =>
+        new() { Kind = CommandKind.SetWindowActive, Value = new System.Numerics.Vector4(active ? 1 : 0, 0, 0, 0), Time = time };
+
     public static CompositorCommand Background(ColorF color, double time, in SpringSpec spring = default) =>
         new() { Kind = CommandKind.SetBackground, Value = color.ToVector4(), Time = time, SpringDuration = (float)spring.Duration, SpringBounce = (float)spring.Bounce };
 
