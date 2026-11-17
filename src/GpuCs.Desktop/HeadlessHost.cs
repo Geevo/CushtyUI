@@ -40,6 +40,10 @@ public sealed record HeadlessOptions
 
     /// <summary>The OS's light or dark preference the windows start with (<see cref="HeadlessHost.SetSystemTheme"/> changes it).</summary>
     public SystemTheme SystemTheme { get; init; }
+
+    /// <summary>The smallest the app lets its window be (its <see cref="DesktopOptions.MinWidth"/>): <c>sweep</c> checks there.</summary>
+    public int MinWidth { get; init; }
+    public int MinHeight { get; init; }
 }
 
 /// <summary>Text input for a headless host: records what the app asked for and keeps an in-memory clipboard.</summary>
@@ -304,7 +308,31 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         }
     }
 
+    /// <summary>The window's size as the app started it, and the smallest it allows (0 where it sets none).</summary>
+    public (int Width, int Height, int MinWidth, int MinHeight) StartSize => (_options.Width, _options.Height, _options.MinWidth, _options.MinHeight);
+
+    /// <summary>
+    /// Managed bytes the app's thread allocated while pumping (events, <c>Update</c>, <c>Render</c>, layout, the
+    /// frame), across every window, and how many pumps did and how many there were: what the script's <c>alloc</c>
+    /// reports. The host's own work between pumps (finding an element by name, say) isn't counted.
+    /// </summary>
+    public long AllocatedBytes => _root._allocated;
+    public int Pumps => _root._pumps;
+    public int AllocatingPumps => _root._allocatingPumps;
+    private long _allocated;
+    private int _pumps, _allocatingPumps;
+
     private void PumpOne()
+    {
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        PumpOneInner();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        _root._allocated += bytes;
+        _root._pumps++;
+        if (bytes > 0) _root._allocatingPumps++;
+    }
+
+    private void PumpOneInner()
     {
         Ui.CrossThreadWake = false; // what another thread queued is taken by OnEventsHandled below
         while (!Ui.QuitRequested && Ui.TryTakePostedEvent(out PlatformEvent ev))
@@ -707,6 +735,17 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>The app's semantic tree as it is now presented (see <see cref="Semantics"/>).</summary>
     public IReadOnlyList<SemanticNode> Semantics() => Tree.GetSemantics();
+
+    /// <summary>Scrolls each scroller the element is in so it and <paramref name="margin"/> px round it show, and settles; its bounds after.</summary>
+    public RectF ScrollIntoView(SemanticNode node, float margin = 8)
+    {
+        if (_app is IInspected i) i.Reveal(node.VisualId, margin);
+        Settle();
+        return Tree.GetSemantics().FirstOrDefault(n => n.VisualId == node.VisualId)?.Bounds ?? node.Bounds;
+    }
+
+    /// <summary>The widths the app's layout changes at, as its Render asked <see cref="Ui{TMsg}.Below"/>, smallest first.</summary>
+    public ReadOnlySpan<float> Breakpoints => _app is IInspected i ? i.Breakpoints : [];
 
     /// <summary>The window's elements as the inspector reads them, with the app's file and line for each.</summary>
     public IElementInspector Elements => _app is IInspected i ? i.Elements : throw new InvalidOperationException("The app has no element tree (not a UiApp).");

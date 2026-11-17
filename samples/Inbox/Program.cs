@@ -254,7 +254,7 @@ public sealed class InboxApp(int rowCount, int glyphTarget, double benchSeconds,
 
             ui.Text("A long label that does not fit in its box is truncated with an ellipsis at the arranged width")
                 .Key(7).Ellipsis().TextColor(Muted);
-            ui.Text(_selected < 0 ? "No message selected" : $"Selected #{_selected + 1} from {Sender(_selected)}")
+            (_selected < 0 ? ui.Text("No message selected") : ui.Text($"Selected #{_selected + 1} from {Sender(_selected)}"))
                 .Key(8).Ellipsis().TextColor(accent).Animate(SpringSpec.Smooth);
             ui.TextField(_search, "Search senders…").Key(11);
             // A multi-line field grows with its text; its scroller keeps the caret in view.

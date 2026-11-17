@@ -16,6 +16,7 @@ public sealed partial class GalleryApp
     private const int StockPayload = 7000, DaySlots = 79, ChartMax = 256, StockOrders = 8;
     private const double StockTick = 1.0, SlotSeconds = 6;
     private const float ChartHeight = 300, ChartGutter = 64;
+    private const float CardsSideBySide = 1300; // the stats and order cards share a row from this window width
 
     private static readonly string[] StockSym = ["NOVA", "PLSM", "QNTA", "HLX", "MERI", "KITE", "TIDE", "ORBT"];
     private static readonly string[] StockName =
@@ -466,11 +467,12 @@ public sealed partial class GalleryApp
         using (ui.Row().Key(3).FillWidth().Gap(20).AlignItems(Align.Stretch).Begin())
         {
             Watchlist(ui, 1, t);
-            using (ui.Column().Key(2).Width(1).Grow().Gap(20).Begin())
+            using (ui.Column().Key(2).Share().Gap(20).Begin())
             {
                 ChartCard(ui, 1, t);
-                // Side by side, or one above the other where the window is too narrow for both.
-                using (ui.Box().Key(2).Direction(Narrow(ui) ? Axis.Column : Axis.Row).FillWidth().Gap(20).AlignItems(Align.Stretch).Begin())
+                // Side by side, or one above the other where the window is too narrow for both: wider than the
+                // rest of the page needs, as the two share what the watchlist leaves.
+                using (ui.Box().Key(2).Direction(ui.ByWidth(CardsSideBySide, Axis.Column, Axis.Row)).FillWidth().Gap(20).AlignItems(Align.Stretch).Begin())
                 {
                     StatsCard(ui, 1, t);
                     TicketCard(ui, 2, t);
@@ -589,7 +591,7 @@ public sealed partial class GalleryApp
                 .Role(Role.Option, on).Label(StockName[s]).Animate(t.Spring);
         using (row.Height(60).Padding(10, 0).Gap(10).AlignItems(Align.Center).Radius(12).Morph(9600 + s).Begin())
         {
-            using (ui.Column().Key(1).Width(1).Grow().Gap(2).Begin())
+            using (ui.Column().Key(1).Share().Gap(2).Begin())
             {
                 ui.Text(StockSym[s]).Key(1).Bold();
                 ui.Text(StockName[s]).Key(2).FontSize(Look.Caption).TextColor(t.MutedText).Ellipsis();
@@ -742,11 +744,14 @@ public sealed partial class GalleryApp
     }
 
     // The day in numbers, and where the price is in its year.
+    // The stats and order cards: half the row each where they sit side by side, the full width stacked.
+    private static Element<Msg> HalfOrFull(Ui<Msg> ui, Element<Msg> card) => ui.Below(CardsSideBySide) ? card.FillWidth() : card.Share();
+
     private void StatsCard(Ui<Msg> ui, int key, Theme t)
     {
         int s = _stock;
         float price = Price(s);
-        using (ui.Column().Key(key).Width(Narrow(ui) ? Length.Fill() : 1f).Grow().Gap(14).Padding(24).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border).Begin())
+        using (HalfOrFull(ui, ui.Column().Key(key)).Gap(14).Padding(24).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border).Begin())
         {
             ui.Text("Key stats").Key(1).FontSize(Look.Lead).Bold();
             using (ui.Grid().Key(2).Columns(2).Gap(10).FillWidth().Begin())
@@ -794,10 +799,10 @@ public sealed partial class GalleryApp
         int qty = (int)_orderShares.Value;
         double total = qty * at;
         bool can = _sell ? qty <= _held[s] : total <= _cash;
-        using (ui.Column().Key(key).Width(Narrow(ui) ? Length.Fill() : 1f).Grow().Gap(14).Padding(24).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border)
+        using (HalfOrFull(ui, ui.Column().Key(key)).Gap(14).Padding(24).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border)
             .Role(Role.Group).Label("Order").Begin())
         {
-            using (ui.Row().Key(1).FillWidth().AlignItems(Align.Center).Begin())
+            using (ui.Row().Key(1).FillWidth().Gap(12).AlignItems(Align.Center).Begin())
             {
                 ui.Text($"Trade {StockSym[s]}").Key(1).FontSize(Look.Lead).Bold().Grow();
                 using (ui.Segmented().Key(2).Label("Side").Begin())
@@ -806,7 +811,7 @@ public sealed partial class GalleryApp
                     ui.Segment(_sell, new Msg(Act.SkSide, 1), "Sell").Key(2);
                 }
             }
-            using (ui.Row().Key(2).FillWidth().Gap(12).AlignItems(Align.End).Begin())
+            using (ui.Row().Key(2).FillWidth().Gap(12).AlignItems(Align.End).WrapItems().Begin())
             {
                 using (ui.Column().Key(1).Gap(6).Begin())
                 {
@@ -898,7 +903,7 @@ public sealed partial class GalleryApp
         {
             using (ui.Row().Key(1).FillWidth().Padding(12, 6).Begin())
                 for (int c = 0; c < HoldingHeads.Length; c++)
-                    ui.Text(HoldingHeads[c]).Key(c + 1).Width(1).Grow().FontSize(Look.Caption).Bold().TextColor(t.MutedText)
+                    ui.Text(HoldingHeads[c]).Key(c + 1).Share().FontSize(Look.Caption).Bold().TextColor(t.MutedText)
                         .TextAlign(c == 0 ? TextAlign.Start : TextAlign.End);
             int shown = 0;
             for (int s = 0; s < 8; s++)
@@ -910,7 +915,7 @@ public sealed partial class GalleryApp
                     .Fill(s == _stock ? t.Accent.WithAlpha(t.IsDark ? 0.12f : 0.07f) : ColorF.Transparent).HoverFill(t.Hover)
                     .OnClick(new Msg(Act.SkSelect, s)).Role(Role.TableRow).Label(StockName[s]).Begin())
                 {
-                    using (ui.Row().Key(1).Width(1).Grow().Gap(8).AlignItems(Align.Center).Begin())
+                    using (ui.Row().Key(1).Share().Gap(8).AlignItems(Align.Center).Begin())
                     {
                         ui.Text(StockSym[s]).Key(1).Bold();
                         ui.Text(StockName[s]).Key(2).FontSize(Look.Caption).TextColor(t.MutedText).Ellipsis();
@@ -929,7 +934,7 @@ public sealed partial class GalleryApp
     }
 
     private static Element<Msg> HoldingCell(Ui<Msg> ui, int key, Element<Msg> text) =>
-        text.Key(key).Width(1).Grow().TextAlign(TextAlign.End);
+        text.Key(key).Share().TextAlign(TextAlign.End);
 
     private void UpdateStocks(UiContext ctx, Msg msg)
     {

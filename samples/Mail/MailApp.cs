@@ -304,7 +304,7 @@ public sealed class MailApp : UiApp<Msg>
                 for (int i = 0; i < m.Suggestions.Length; i++)
                     ui.MenuItem(new Msg(Act.Suggestion, i), m.Suggestions[i]).Key(20 + i).Bold();
                 if (m.Suggestions.Length == 0) ui.MenuItem(new Msg(Act.CloseContext), "No suggestions").Key(19).Disabled();
-                ui.MenuItem(new Msg(Act.Learn), $"Add “{m.Word}” to dictionary").Key(30);
+                ui.MenuItem(new Msg(Act.Learn), ui.Format($"Add “{m.Word}” to dictionary")).Key(30);
                 ui.MenuItem(new Msg(Act.Ignore), "Ignore").Key(31);
                 ui.MenuSeparator().Key(32);
             }

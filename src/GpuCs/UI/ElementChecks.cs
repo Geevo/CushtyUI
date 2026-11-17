@@ -35,6 +35,11 @@ public static class ElementChecks
           small-target a control under 24 x 24 px with others close by, hard to hit
           squeezed     text pressed into a box a letter or two wide, ending in … or a word a line
           contrast     text too faint against what's behind it (under 4.5:1, or 3:1 from 24 px)
+          unkeyed      three or more siblings from one line (a loop) with no Key(): state and motion follow places
+          lone-item    a wrapping row whose last line holds one item under fuller lines
+          cell-fill    a grid cell's child with a fixed Width() narrower than its neighbours, not filling its cell
+          no-padding   text touching the edge of the card or panel it sits on
+          spills       content running past the card or panel it sits on, which doesn't clip it
         """;
 
     /// <summary>The smallest a control may be on either side, as WCAG 2.2's target size (minimum) asks.</summary>
@@ -59,7 +64,7 @@ public static class ElementChecks
         return problems;
     }
 
-    private sealed class Walk(IElementInspector tree, List<ElementProblem> problems, RectF window)
+    private sealed partial class Walk(IElementInspector tree, List<ElementProblem> problems, RectF window)
     {
         // Each control's whole bounds (its size) and the part that can be hit now (what's close to it).
         public readonly List<(int Id, RectF Bounds, RectF Hit)> Targets = [];
@@ -128,8 +133,10 @@ public static class ElementChecks
                 }
             }
 
+            ColorF behind = background;
             if (e.Paint.Fill.A > 0 && e.Paint.Gradient == GradientKind.None)
                 background = ColorF.Over(background, e.Paint.Fill with { A = e.Paint.Fill.A * opacity });
+            if (e.Id != 0) Children(e, behind, background);
 
             bool disabled = (e.Flags & ElementFlags.Disabled) != 0;
             if ((e.Flags & ElementFlags.Text) != 0 && e.Text is { Length: > 0 } && !IsEditor(e.Role))
@@ -188,6 +195,158 @@ public static class ElementChecks
         for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
             if (tree.TryInspect(c, out ElementInfo child)) over = MathF.Max(over, OverflowingContent(tree, child, box));
         return over;
+    }
+
+    // What only looking at the page showed before: loops without keys, a lone item on a wrapped line, a grid cell
+    // its child doesn't fill and text against a card's edge.
+    private sealed partial class Walk
+    {
+        private readonly List<ElementInfo> _kids = [];
+
+        private void Children(in ElementInfo e, ColorF behind, ColorF background)
+        {
+            _kids.Clear();
+            for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
+                if (tree.TryInspect(c, out ElementInfo child) && child.Paint.Opacity > 0.01f) _kids.Add(child);
+            if (_kids.Count == 0) return;
+            if ((e.Flags & ElementFlags.Virtual) == 0) Unkeyed();
+            if (e.Layout.Wrap && e.Layout.Direction == Axis.Row) LoneItem(e);
+            if (e.Layout.Grid) CellFill();
+            Card(e, behind, background);
+        }
+
+        private void Unkeyed()
+        {
+            for (int i = 0; i < _kids.Count; i++)
+            {
+                ElementInfo a = _kids[i];
+                if (a.SourceFile == null || a.KeyText.Length > 0) continue;
+                int same = 0;
+                bool first = true;
+                for (int j = 0; j < _kids.Count; j++)
+                {
+                    ElementInfo b = _kids[j];
+                    if (b.SourceLine != a.SourceLine || b.SourceFile != a.SourceFile) continue;
+                    if (b.KeyText.Length > 0) { same = 0; break; } // keyed from the same line: the app chose
+                    if (j < i) first = false;
+                    same++;
+                }
+                if (same >= 3 && first)
+                    problems.Add(Problem(tree, a, "unkeyed",
+                        $"and {same - 1} siblings come from one line with no Key(): when one is added, removed or moved, the rest take its state (focus, hover, text, motion) by place.",
+                        "give each .Key(id) with something of the item's own (an id, a name), not its index."));
+            }
+        }
+
+        private const float TileHeight = 40;
+
+        private void LoneItem(in ElementInfo e)
+        {
+            if (_kids.Count < 4) return;
+            int lines = 1, firstLine = 0, lastLine = 0;
+            float top = _kids[0].Bounds.Y;
+            foreach (ElementInfo k in _kids)
+            {
+                if (k.Layout.Absolute) continue;
+                if (k.Bounds.Y > top + 1)
+                {
+                    if (lines == 1) firstLine = lastLine;
+                    lines++;
+                    lastLine = 0;
+                    top = k.Bounds.Y;
+                }
+                lastLine++;
+            }
+            if (lines == 1) return;
+            if (lines == 2) firstLine = _kids.Count - lastLine;
+            // Tiles, not words: chips, tags and buttons wrap as text does, and one alone on a line reads fine.
+            // A caption after them is text, not a tile.
+            if (lastLine == 1 && firstLine >= 3 && _kids[^1].Bounds.Height >= TileHeight && _kids[0].Bounds.Height >= TileHeight
+                && (_kids[^1].Flags & ElementFlags.Text) == 0 && !e.Layout.Balance)
+                problems.Add(Problem(tree, _kids[^1], "lone-item",
+                    $"is alone on the last line of {ElementInspection.Describe(in e)}{At(e)}, under lines of {firstLine}.",
+                    "balance the lines (WrapItems(balance: true)), use a Grid() of Fr columns, or let the items Grow() to fill each line."));
+        }
+
+        private void CellFill()
+        {
+            float widest = 0;
+            foreach (ElementInfo k in _kids)
+                if (k.Layout.ColumnSpan <= 1 && !k.Layout.Absolute) widest = MathF.Max(widest, k.Bounds.Width);
+            foreach (ElementInfo k in _kids)
+                if (k.Layout.Width.Kind == SizeKind.Fixed && k.Layout.ColumnSpan <= 1 && k.Bounds.Width < widest * 0.85f)
+                    problems.Add(Problem(tree, k, "cell-fill",
+                        $"is {k.Bounds.Width:0} px wide (its Width({k.Layout.Width.Value:0})) in a grid whose cells are {widest:0} px.",
+                        "drop the Width() and let the cell size it (FillWidth()), or MaxWidth() it."));
+        }
+
+        // A box drawn apart from what's behind it (its own fill or a border) whose text starts at its very edge.
+        private void Card(in ElementInfo e, ColorF behind, ColorF background)
+        {
+            bool drawn = e.Paint.BorderWidth > 0 && e.Paint.BorderColor.A > 0.1f
+                || e.Paint.Fill.A > 0.1f && background.Contrast(behind) > 1.08;
+            if (!drawn || e.Bounds.Width < 48 || e.Bounds.Height < 24 || (e.Flags & ElementFlags.Clickable) != 0 || IsEditor(e.Role)) return;
+            // Past the edge of a box that doesn't clip: drawn over the box's border and what's beside it. A box that
+            // clips or scrolls is cut-off's.
+            if ((e.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) == 0)
+                foreach (ElementInfo k in _kids)
+                {
+                    if (k.Layout.Absolute || (k.Flags & ElementFlags.Popup) != 0) continue;
+                    float over = OverflowingContent(tree, k, e.Bounds);
+                    if (over > 1)
+                    {
+                        ElementInfo at = Spiller(k, e.Bounds) is int sp && tree.TryInspect(sp, out ElementInfo inner) ? inner : k;
+                        problems.Add(Problem(tree, at, "spills",
+                            $"runs {over:0} px past the edge of {ElementInspection.Describe(in e)}{At(e)}, which it sits on.",
+                            "let it wrap (Wrap()) or shrink (Shrink(), Ellipsis()), or give the box more room at this size."));
+                        return;
+                    }
+                }
+            int text = -1;
+            float inset = TextInset(e.Id, e.Bounds, depth: 0, ref text);
+            if (inset < 2 && tree.TryInspect(text, out ElementInfo near))
+                problems.Add(Problem(tree, e, "no-padding",
+                    $"has {ElementInspection.Describe(in near)}{At(near)} {MathF.Max(0, inset):0} px from its edge.",
+                    "give it Padding() (12 to 16 is usual for a card), or the text a margin of its own."));
+        }
+
+        // The innermost text or control that runs past the box: the one to wrap or shrink.
+        private int? Spiller(in ElementInfo e, RectF box)
+        {
+            for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
+                if (tree.TryInspect(c, out ElementInfo k) && OverflowingContent(tree, k, box) > 1)
+                    return (k.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) != 0 ? k.Id : Spiller(k, box) ?? k.Id;
+            return null;
+        }
+
+        // How close any text drawn inside comes to the box's left, top or right edge: where its glyphs start, past
+        // its own padding. Stops at boxes drawn on their own (a nested card judges its own text).
+        private float TextInset(int id, RectF box, int depth, ref int text)
+        {
+            float least = float.MaxValue;
+            if (depth > 6) return least;
+            for (int c = tree.InspectFirstChild(id); c >= 0; c = tree.InspectNextSibling(c))
+            {
+                if (!tree.TryInspect(c, out ElementInfo k) || k.Paint.Opacity <= 0.01f || k.Layout.Absolute) continue;
+                if (k.Paint.Fill.A > 0.1f || k.Paint.BorderWidth > 0 || (k.Flags & (ElementFlags.Clickable | ElementFlags.Scrolls)) != 0) continue;
+                if ((k.Flags & ElementFlags.Text) != 0 && k.Text is { Length: > 0 } && k.TextWidth > 0)
+                {
+                    Edges p = k.Layout.Padding;
+                    float inset = MathF.Min(k.Bounds.X + p.Left - box.X, k.Bounds.Y + p.Top - box.Y);
+                    // Right-aligned text ends at its box's right.
+                    if (k.Bounds.Right - p.Right >= box.Right - 0.5f && k.TextWidth >= k.Bounds.Width - p.Left - p.Right - 1)
+                        inset = MathF.Min(inset, box.Right - (k.Bounds.Right - p.Right));
+                    if (inset < least) { least = inset; text = k.Id; }
+                }
+                else
+                {
+                    int t = -1;
+                    float inset = TextInset(k.Id, box, depth + 1, ref t);
+                    if (inset < least) { least = inset; text = t; }
+                }
+            }
+            return least;
+        }
     }
 
     private static readonly RectF Infinite = new(-1e9f, -1e9f, 2e9f, 2e9f);

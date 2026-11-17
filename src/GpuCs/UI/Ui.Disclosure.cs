@@ -55,6 +55,7 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> body = Column().Key("gpu-cs.expander.body").FillWidth().Gap(8)
             .Padding(new Edges(inAccordion ? 36 : 32, 4, inAccordion ? 12 : 8, inAccordion ? 12 : 8));
         Items[body.Index].Part = ControlPart.ExpanderBody;
+        Items[body.Index].KeyTo = outer.Index + 1;
         return body;
     }
 

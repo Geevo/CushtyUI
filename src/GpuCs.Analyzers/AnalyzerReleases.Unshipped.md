@@ -1,0 +1,12 @@
+; Unshipped analyzer release
+; https://github.com/dotnet/roslyn-analyzers/blob/main/src/Microsoft.CodeAnalysis.Analyzers/ReleaseTrackingAnalyzers.Help.md
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+GPUCS001 | GpuCs | Warning | A string built every render
+GPUCS002 | GpuCs | Info | A colour that isn't the theme's
+GPUCS003 | GpuCs | Warning | Use Share() to split a row evenly
+GPUCS004 | GpuCs | Warning | An element made in a loop without a key
+GPUCS005 | GpuCs | Warning | A button with only an icon and no name

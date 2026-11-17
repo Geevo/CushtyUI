@@ -284,6 +284,9 @@ public interface ISemanticActions
 
     /// <summary>Expands (true) or collapses (false) an expandable element: a click on it if it is in the other state.</summary>
     bool Expand(int visualId, bool expand) => false;
+
+    /// <summary>Scrolls each scroller the element is in so it shows (AT-SPI's ScrollTo, UIA's ScrollIntoView).</summary>
+    bool ScrollIntoView(int visualId) => false;
 }
 
 /// <summary>

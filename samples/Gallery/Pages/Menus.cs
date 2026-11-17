@@ -199,7 +199,7 @@ public sealed partial class GalleryApp
         Theme t = ui.Theme;
         using (Card(ui, key, "Context menus", "Right-click a folder, or focus one and press Shift+F10 or the Menu key. Star it, colour it, duplicate it or delete it, from the menu or with its shortcut on the selected folder."))
         {
-            using (ui.Row().Key(1).Gap(12).WrapItems().Animate(t.Spring).Role(Role.Group).Label("Folders").Begin())
+            using (ui.Row().Key(1).Gap(12).WrapItems(balance: true).Animate(t.Spring).Role(Role.Group).Label("Folders").Begin())
                 for (int i = 0; i < _fileCount; i++) FileTile(ui, i);
             using (ui.Row().Key(2).Gap(12).AlignItems(Align.Center).Begin())
             {

@@ -49,7 +49,7 @@ public sealed partial class GalleryApp
 
         using (Card(ui, 2, "Springs", "A spring is a duration and a bounce. Press a pill to send it to the other end, again before it lands to turn it mid-flight. Each lane has its own spring."))
         {
-            using (ui.Row().Key(1).Gap(16).WrapItems().Begin())
+            using (ui.Row().Key(1).Gap(16).WrapItems(balance: true).Begin())
                 for (int i = 0; i < LaneSprings.Length; i++) Lane(ui, i);
             ui.Button(new Msg(Act.MoAllPills), "Send them all").Key(2).AlignSelf(Align.Start);
             using (ui.Row().Key(3).Gap(32).WrapItems().AlignItems(Align.Center).Padding(new Edges(12, 0, 0, 0)).Begin())

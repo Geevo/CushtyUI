@@ -52,11 +52,22 @@ public static class HeadlessScript
           dialog <path>... | cancel     answer the oldest file dialog with paths, or cancel it
           size <w> <h>                  resize the window (logical px) and lay out again
           theme light | dark            change the system's light or dark setting
-          capture | shot <file.png>     render the window and save it (needs a GPU; not with GPUCS_HEADLESS_GPU=0)
-          film <file.png> <seconds> ["name" [role]]
+          capture | shot <file.png> ["name" [role]] [pad=N]
+                                        render the window and save it (needs a GPU; not with GPUCS_HEADLESS_GPU=0);
+                                        with an element, scrolled into view and cut to it and 24 px (or N) around
+          film <file.png> <seconds> ["name" [role]] [pad=N]
                                         render every frame of the next seconds into one sheet, left to right then
-                                        down, cut to the element and 24 px around it; after click ... nosettle it
+                                        down, cut to the element and 24 px (or N) around it; after click ... nosettle it
                                         shows a transition as it runs
+          sweep [WxH...] [light|dark...] [shots=<dir>] [code... -code...]
+                                        check at each size and theme (by default the smallest the window
+                                        allows and its own size, light and dark), with a shot of each in <dir>,
+                                        then go back; fails as check does, each problem with its size and theme
+          diff <a.png> [b.png] [out=<diff.png>] [tolerance=N]
+                                        where two images differ (one: against the window now), as a box in
+                                        logical px, with the difference in red in out=
+          alloc <command...>            run a command and say what the app allocated in the frames it ran
+                                        (alloc advance 2, alloc scroll "Inbox" 600); run it once before
           names                         fail if a control has no name a screen reader could say (lists them)
           stats                         frames, clock time, renderer
           help                          this text
@@ -106,6 +117,7 @@ public static class HeadlessScript
         using var host = new HeadlessHost(app, new HeadlessOptions
         {
             Title = options.Title, Width = options.Width, Height = options.Height, Scale = scale, Fonts = fonts, Render = gpu,
+            MinWidth = options.MinWidth, MinHeight = options.MinHeight,
         });
         Console.WriteLine($"[gpu-cs] headless {options.Width}x{options.Height} at {scale:0.##}x | {host.RendererDescription}{(interactive ? " | type help" : "")}");
         try { return Execute(host, input, Console.Out, interactive); }
@@ -236,23 +248,25 @@ public static class HeadlessScript
                 var skip = new HashSet<string>();
                 foreach (string a in t.GetRange(1, t.Count - 1))
                     if (a.StartsWith('-')) skip.Add(a[1..]); else only.Add(a);
-                List<ElementProblem> found = host.Check().FindAll(p => (only.Count == 0 || only.Contains(p.Code)) && !skip.Contains(p.Code));
-                if (found.Count > 0)
-                {
-                    // The same line described many times (a list's rows) is one problem to fix.
-                    var counts = new Dictionary<string, int>();
-                    var order = new List<string>();
-                    foreach (ElementProblem p in found)
-                    {
-                        string line = p.ToString();
-                        if (counts.TryGetValue(line, out int c)) counts[line] = c + 1;
-                        else { counts[line] = 1; order.Add(line); }
-                    }
-                    var sb = new StringBuilder($"{order.Count} problem(s):");
-                    foreach (string line in order) sb.Append('\n').Append(line).Append(counts[line] > 1 ? $" ({counts[line]} alike)" : "");
-                    throw new ProblemsFound(sb.ToString());
-                }
+                List<string> lines = Report(host, only, skip);
+                if (lines.Count > 0) throw new ProblemsFound($"{lines.Count} problem(s):\n" + string.Join('\n', lines));
                 output.WriteLine("no problems");
+                break;
+            }
+            case "sweep": Sweep(root, t, output); break;
+            case "diff": Diff(host, t, output); break;
+            case "alloc":
+            {
+                if (t.Count < 2) throw new ArgumentException("alloc needs a command to measure, e.g. alloc advance 2 (try help)");
+                long bytes = root.AllocatedBytes;
+                int pumps = root.Pumps, allocating = root.AllocatingPumps;
+                Execute(root, t.GetRange(1, t.Count - 1), output);
+                bytes = root.AllocatedBytes - bytes;
+                pumps = root.Pumps - pumps;
+                allocating = root.AllocatingPumps - allocating;
+                output.WriteLine($"allocated {bytes:N0} B in {allocating} of {pumps} frame(s)"
+                    + (pumps > 0 ? $", {bytes / (double)pumps:N0} B a frame" : "")
+                    + (bytes > 0 ? " (run it once before to leave out first-time work: caches, glyphs, layouts)" : ""));
                 break;
             }
             case "names":
@@ -333,8 +347,12 @@ public static class HeadlessScript
             case "expect": Expect(host, t); break;
             case "capture" or "shot":
             {
+                float pad = TakePad(t);
                 string path = Path.GetFullPath(t[Arg(t, 1)]);
+                // With an element: scrolled into view and cut to it, so a part below the fold can be looked at.
+                if (t.Count > 2) host.ScrollIntoView(host.Find(t[2], RoleAt(t, 3)), pad);
                 RgbaImage image = host.Capture();
+                if (t.Count > 2) image = Crop(image, host.Find(t[2], RoleAt(t, 3)).Bounds, pad, host.Ui.Scale);
                 Png.Save(image, path);
                 output.WriteLine($"saved {image.Width}x{image.Height} to {path}");
                 break;
@@ -362,9 +380,133 @@ public static class HeadlessScript
         if (!pass) throw new InvalidOperationException($"expected {check}, found: {n.ToString().TrimEnd()}");
     }
 
+    // check's lines: the same line described many times (a list's rows) is one problem to fix.
+    private static List<string> Report(HeadlessHost host, HashSet<string> only, HashSet<string> skip, string prefix = "")
+    {
+        var counts = new Dictionary<string, int>();
+        var order = new List<string>();
+        foreach (ElementProblem p in host.Check())
+        {
+            if (only.Count > 0 && !only.Contains(p.Code) || skip.Contains(p.Code)) continue;
+            string line = p.ToString();
+            if (counts.TryGetValue(line, out int c)) counts[line] = c + 1;
+            else { counts[line] = 1; order.Add(line); }
+        }
+        return order.ConvertAll(line => prefix + line + (counts[line] > 1 ? $" ({counts[line]} alike)" : ""));
+    }
+
+    // check at each size and theme, a shot of each when asked, then back to where it was.
+    private static void Sweep(HeadlessHost root, List<string> t, TextWriter output)
+    {
+        HeadlessHost host = root.Active;
+        var sizes = new List<(float W, float H)>();
+        var themes = new List<SystemTheme>();
+        var only = new HashSet<string>();
+        var skip = new HashSet<string>();
+        string? shots = null;
+        foreach (string a in t.GetRange(1, t.Count - 1))
+        {
+            int x = a.IndexOf('x');
+            if (a.StartsWith("shots=", StringComparison.Ordinal)) shots = Path.GetFullPath(a[6..]);
+            else if (a is "light" or "dark") themes.Add(a == "light" ? SystemTheme.Light : SystemTheme.Dark);
+            else if (x > 0 && IsNumber(a[..x]) && IsNumber(a[(x + 1)..])) sizes.Add((Num(a[..x]), Num(a[(x + 1)..])));
+            else if (a.StartsWith('-')) skip.Add(a[1..]);
+            else only.Add(a);
+        }
+        (int w0, int h0, int minW, int minH) = host.StartSize;
+        float nowW = host.Ui.Width, nowH = host.Ui.Height;
+        SystemTheme nowTheme = host.Ui.SystemTheme;
+        if (sizes.Count == 0)
+        {
+            if (minW > 0 || minH > 0) sizes.Add((Math.Max(minW, 1), Math.Max(minH, 1))); // the smallest it allows
+            // Just under each width the app's layout changes at (ui.Below), and at it, within what the window allows.
+            foreach (float b in host.Breakpoints.ToArray())
+                foreach (float w in (float[])[b - 1, b])
+                    if (w >= minW && !sizes.Exists(s => s.W == w)) sizes.Add((w, h0));
+            if (!sizes.Exists(s => s.W == w0 && s.H == h0)) sizes.Add((w0, h0));
+        }
+        if (themes.Count == 0) themes.AddRange([SystemTheme.Light, SystemTheme.Dark]);
+        if (shots != null) Directory.CreateDirectory(shots);
+        var all = new List<string>();
+        try
+        {
+            foreach ((float w, float h) in sizes)
+                foreach (SystemTheme theme in themes)
+                {
+                    host.Resize(w, h);
+                    root.SetSystemTheme(theme);
+                    root.Settle();
+                    string label = $"{w:0}x{h:0} {(theme == SystemTheme.Dark ? "dark" : "light")}";
+                    List<string> lines = Report(host, only, skip, $"[{label}] ");
+                    all.AddRange(lines);
+                    string shot = "";
+                    if (shots != null)
+                    {
+                        string path = Path.Combine(shots, $"{w:0}x{h:0}-{(theme == SystemTheme.Dark ? "dark" : "light")}.png");
+                        Png.Save(host.Capture(), path);
+                        shot = $", {path}";
+                    }
+                    output.WriteLine($"{label}: {(lines.Count == 0 ? "no problems" : $"{lines.Count} problem(s)")}{shot}");
+                }
+        }
+        finally
+        {
+            host.Resize(nowW, nowH);
+            root.SetSystemTheme(nowTheme);
+            root.Settle();
+        }
+        if (all.Count > 0) throw new ProblemsFound($"{all.Count} problem(s):\n" + string.Join('\n', all));
+    }
+
+    // Two images, or one and the window now: where they differ, in logical px, and a picture of it.
+    private static void Diff(HeadlessHost host, List<string> t, TextWriter output)
+    {
+        var files = new List<string>();
+        string? outPath = null;
+        int tolerance = 2;
+        foreach (string a in t.GetRange(1, t.Count - 1))
+            if (a.StartsWith("out=", StringComparison.Ordinal)) outPath = Path.GetFullPath(a[4..]);
+            else if (a.StartsWith("tolerance=", StringComparison.Ordinal)) tolerance = int.Parse(a.AsSpan(10), CultureInfo.InvariantCulture);
+            else files.Add(a);
+        if (files.Count is 0 or > 2) throw new ArgumentException("diff <a.png> [b.png] [out=diff.png] [tolerance=N] (one image: against the window now)");
+        RgbaImage a0 = Png.Load(Path.GetFullPath(files[0]));
+        RgbaImage b0 = files.Count == 2 ? Png.Load(Path.GetFullPath(files[1])) : host.Capture();
+        if (a0.Width != b0.Width || a0.Height != b0.Height)
+        {
+            output.WriteLine($"sizes differ: {a0.Width}x{a0.Height} and {b0.Width}x{b0.Height}");
+            return;
+        }
+        var picture = outPath != null ? new RgbaImage(a0.Width, a0.Height) : null;
+        ImageDiff d = ImageDiff.Compare(a0, b0, tolerance, picture);
+        if (d.PixelsOverTolerance == 0)
+        {
+            output.WriteLine(d.MaxDelta == 0 ? "same" : $"same within {tolerance} (largest difference {d.MaxDelta})");
+            return;
+        }
+        // The box round what changed, in the window's logical px.
+        int x0 = a0.Width, y0 = a0.Height, x1 = -1, y1 = -1;
+        byte[] pa = a0.Pixels, pb = b0.Pixels;
+        for (int i = 0; i < pa.Length; i += 4)
+        {
+            int m = Math.Max(Math.Max(Math.Abs(pa[i] - pb[i]), Math.Abs(pa[i + 1] - pb[i + 1])), Math.Max(Math.Abs(pa[i + 2] - pb[i + 2]), Math.Abs(pa[i + 3] - pb[i + 3])));
+            if (m <= tolerance) continue;
+            int x = i / 4 % a0.Width, y = i / 4 / a0.Width;
+            x0 = Math.Min(x0, x); y0 = Math.Min(y0, y); x1 = Math.Max(x1, x); y1 = Math.Max(y1, y);
+        }
+        float s = host.Ui.Scale;
+        output.WriteLine($"{d.PixelsOverTolerance:N0} px differ by more than {tolerance} (largest {d.MaxDelta}), "
+            + $"within [{x0 / s:0},{y0 / s:0} {(x1 - x0 + 1) / s:0}x{(y1 - y0 + 1) / s:0}]");
+        if (picture != null)
+        {
+            Png.Save(picture, outPath!);
+            output.WriteLine($"saved the difference in red to {outPath}");
+        }
+    }
+
     // A contact sheet: each frame of the next seconds, 1/60 s apart, cut to an element and tiled in one image.
     private static void Film(HeadlessHost host, List<string> t, TextWriter output)
     {
+        float pad = TakePad(t);
         string path = Path.GetFullPath(t[Arg(t, 1)]);
         int frames = Math.Clamp((int)MathF.Round(Num(t[Arg(t, 2)]) * 60), 1, 240);
         float scale = host.Ui.Scale;
@@ -373,10 +515,10 @@ public static class HeadlessScript
         if (t.Count > 3)
         {
             RectF b = host.Find(t[3], RoleAt(t, 4)).Bounds;
-            x0 = Math.Max(0, (int)((b.X - 24) * scale));
-            y0 = Math.Max(0, (int)((b.Y - 24) * scale));
-            w = Math.Min(first.Width - x0, (int)((b.Width + 48) * scale));
-            h = Math.Min(first.Height - y0, (int)((b.Height + 48) * scale));
+            x0 = Math.Max(0, (int)((b.X - pad) * scale));
+            y0 = Math.Max(0, (int)((b.Y - pad) * scale));
+            w = Math.Min(first.Width - x0, (int)((b.Width + 2 * pad) * scale));
+            h = Math.Min(first.Height - y0, (int)((b.Height + 2 * pad) * scale));
         }
         int cols = Math.Max(1, Math.Min(frames, 2400 / Math.Max(1, w + 2))), rows = (frames + cols - 1) / cols;
         var sheet = new RgbaImage(cols * (w + 2), rows * (h + 2));
@@ -391,6 +533,26 @@ public static class HeadlessScript
         }
         Png.Save(sheet, path);
         output.WriteLine($"saved {frames} frames of {w}x{h}, {cols} a row, to {path}");
+    }
+
+    // pad=N: how much round an element a picture keeps (24 px), more to see what it moves into.
+    private static float TakePad(List<string> t)
+    {
+        int i = t.FindIndex(a => a.StartsWith("pad=", StringComparison.Ordinal));
+        if (i <= 0) return 24;
+        float pad = Num(t[i][4..]);
+        t.RemoveAt(i);
+        return pad;
+    }
+
+    private static RgbaImage Crop(RgbaImage image, RectF b, float pad, float scale)
+    {
+        int x0 = Math.Clamp((int)((b.X - pad) * scale), 0, image.Width - 1), y0 = Math.Clamp((int)((b.Y - pad) * scale), 0, image.Height - 1);
+        int w = Math.Clamp((int)((b.Width + 2 * pad) * scale), 1, image.Width - x0), h = Math.Clamp((int)((b.Height + 2 * pad) * scale), 1, image.Height - y0);
+        var cut = new RgbaImage(w, h);
+        for (int y = 0; y < h; y++)
+            image.Pixels.AsSpan(((y0 + y) * image.Width + x0) * 4, w * 4).CopyTo(cut.Pixels.AsSpan(y * w * 4));
+        return cut;
     }
 
     private static int Arg(List<string> t, int i) =>

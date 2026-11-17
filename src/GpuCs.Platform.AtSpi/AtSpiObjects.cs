@@ -803,7 +803,13 @@ public sealed unsafe partial class AtSpiBridge
                 _view = null;
                 return BoolReply(msg, ok);
             }
-            case "SetExtents" or "SetPosition" or "SetSize" or "ScrollTo" or "ScrollToPoint": return BoolReply(msg, false);
+            case "ScrollTo":
+            {
+                bool ok = _actions?.ScrollIntoView(v.Nodes[i].VisualId) ?? false;
+                _view = null;
+                return BoolReply(msg, ok);
+            }
+            case "SetExtents" or "SetPosition" or "SetSize" or "ScrollToPoint": return BoolReply(msg, false);
             default: return 0;
         }
     }

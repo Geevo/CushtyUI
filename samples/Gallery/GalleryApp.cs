@@ -132,7 +132,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
             // last; the frame clips them, so neither moves over the sidebar.
             using (ui.Column().Key(11).Grow().FillHeight().Clip().Begin())
             using (ui.Column().Key((int)_page + 1000).Morph(1).Transition(PageTransition()).Grow().FillWidth().Scroll().Scrollbars()
-                .Padding(Narrow(ui) ? new Edges(20, 28, 28, 40) : new Edges(40, 36, 48, 56)).AlignItems(Align.Center).Begin())
+                .Padding(ui.ByWidth(Wide, new Edges(20, 28, 28, 40), new Edges(40, 36, 48, 56))).AlignItems(Align.Center).Begin())
             using (ui.Column().Key(1).FillWidth().MaxWidth(1060).Gap(28).Begin())
             {
                 switch (_page)
@@ -192,12 +192,13 @@ public sealed partial class GalleryApp : UiApp<Msg>
     }
 
     // Below 1200 px, at the window's smallest, the page takes room from the margins and the sidebar.
-    private static bool Narrow(Ui<Msg> ui) => ui.Width < 1200;
+    // Under this the Gallery narrows its padding and sidebar and stacks what sits side by side (ui.Below, ui.ByWidth).
+    private const float Wide = 1200;
 
     private void Sidebar(Ui<Msg> ui)
     {
         Theme t = ui.Theme;
-        using (ui.Column().Key(1).Width(Narrow(ui) ? 248 : 284).FillHeight().Padding(14).Begin())
+        using (ui.Column().Key(1).Width(ui.ByWidth(Wide, 248, 284)).FillHeight().Padding(14).Begin())
         using (ui.Column().Key(1).Grow().Radius(Look.PanelRadius).Glass().Padding(new Edges(14, 18, 14, 14)).Gap(14).Begin())
         {
             // The mark and the name.

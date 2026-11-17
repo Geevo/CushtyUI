@@ -922,6 +922,15 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         return true;
     }
 
+    bool ISemanticActions.ScrollIntoView(int visualId) => ((IInspected)this).Reveal(visualId, 8);
+
+    bool IInspected.Reveal(int visualId, float margin)
+    {
+        if (_context is not { } ui || !Tree.RevealVisual(visualId, ui.Now, margin)) return false;
+        AfterAction(ui);
+        return true;
+    }
+
     private KeyModifiers _eventModifiers;
 
     /// <summary>The modifier keys held at the press, release, key or wheel that sent the message <see cref="Update"/>
@@ -1072,6 +1081,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     public Inspector? Inspector => _inspector;
 
     IElementInspector IInspected.Elements => Tree;
+    ReadOnlySpan<float> IInspected.Breakpoints => _ui.Breakpoints;
 
     /// <summary>Opens the inspector on this window in a window of its own (or raises the one open).</summary>
     public Inspector OpenInspector()

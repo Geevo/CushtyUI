@@ -197,7 +197,7 @@ public sealed partial class GalleryApp
         }
 
         ColorF dot = c switch { 0 => t.MutedText, 1 => t.Accent, 2 => t.Warning, _ => t.Success };
-        using (ui.Column().Key(c + 1).Width(1).Grow().Gap(10).Padding(new Edges(8, 12, 8, 8)).Radius(Look.CardRadius)
+        using (ui.Column().Key(c + 1).Share().Gap(10).Padding(new Edges(8, 12, 8, 8)).Radius(Look.CardRadius)
             .Fill(over ? t.Accent.WithAlpha(t.IsDark ? 0.10f : 0.06f) : StageFill(t))
             .Border(1, refuses ? t.Error.WithAlpha(0.6f) : over ? t.Accent.WithAlpha(0.5f) : t.Border)
             .Role(Role.Group).Label(ColumnNames[c]).Begin())

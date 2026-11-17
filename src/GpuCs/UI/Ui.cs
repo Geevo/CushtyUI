@@ -15,6 +15,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
 {
     public long Key;
     public bool HasKey;
+    public int KeyTo;           // 1 + the element a Key() on this one names: a control's outer element, when it hands back its body
     public string? SourceFile;  // the app's line that described it (CallerFilePath), null for a control's inner parts
     public int SourceLine;
     public string? SourceMember; // the app's method it was described in (CallerMemberName)
@@ -273,6 +274,38 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <summary>Viewport size in logical pixels for this pass.</summary>
     public float Width { get; private set; }
     public float Height { get; private set; }
+
+    /// <summary>
+    /// Whether the window is narrower than <paramref name="width"/> logical px, for a layout that changes with the
+    /// window: <c>Columns(ui.Below(1200) ? 2 : 4)</c>. The width is remembered (<see cref="Breakpoints"/>), so the
+    /// headless script's <c>sweep</c> checks the page just under it and at it.
+    /// </summary>
+    public bool Below(float width)
+    {
+        Remember(width);
+        return Width < width;
+    }
+
+    /// <summary><paramref name="narrow"/> when the window is narrower than <paramref name="at"/> (<see cref="Below"/>), else <paramref name="wide"/>.</summary>
+    public T ByWidth<T>(float at, T narrow, T wide) => Below(at) ? narrow : wide;
+
+    /// <summary>Three sizes: <paramref name="narrow"/> under <paramref name="at"/>, <paramref name="medium"/> under <paramref name="at2"/>, else <paramref name="wide"/>.</summary>
+    public T ByWidth<T>(float at, T narrow, float at2, T medium, T wide) => Below(at) ? narrow : Below(at2) ? medium : wide;
+
+    /// <summary>The widths <see cref="Below"/> has been asked about since the window opened (up to 8), smallest first.</summary>
+    public ReadOnlySpan<float> Breakpoints => _breakpoints.AsSpan(0, _breakpointCount);
+    private readonly float[] _breakpoints = new float[8];
+    private int _breakpointCount;
+
+    private void Remember(float width)
+    {
+        int i = 0;
+        while (i < _breakpointCount && _breakpoints[i] < width) i++;
+        if (i < _breakpointCount && _breakpoints[i] == width || _breakpointCount == _breakpoints.Length) return;
+        Array.Copy(_breakpoints, i, _breakpoints, i + 1, _breakpointCount - i);
+        _breakpoints[i] = width;
+        _breakpointCount++;
+    }
 
     // Starts a new description pass (UiApp does this). The root is sized to the viewport.
     internal void Reset(float width, float height)
@@ -1293,6 +1326,13 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return false;
     }
 
+    /// <summary>
+    /// Formats an interpolated string into this render's text, as <see cref="Text(ref UiTextHandler{TMsg}, string, int, string)"/>
+    /// does, for a call that takes <see cref="ReadOnlySpan{T}"/> of char: <c>ui.MenuItem(add, ui.Format($"Add “{word}”"))</c>
+    /// allocates nothing where <c>$"..."</c> alone makes a string every render. The span holds until the next render.
+    /// </summary>
+    public ReadOnlySpan<char> Format([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text) => Chars.AsSpan(text.Start, CharCount - text.Start);
+
     /// <summary>Formats an interpolated string straight into the arena: <c>ui.Text($"{count} items")</c> allocates nothing.</summary>
     public Element<TMsg> Text([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
@@ -1557,13 +1597,25 @@ public readonly struct Element<TMsg> where TMsg : struct
 
     // Identity -------------------------------------------------------------------------------
 
-    /// <summary>Stable identity among siblings. Without a key, identity is the position among siblings.</summary>
-    public Element<TMsg> Key(int key) { D.Key = ElementKeys.Of(key); D.HasKey = true; return this; }
+    /// <summary>
+    /// Stable identity among siblings. Without a key, identity is the position among siblings. On a control that hands
+    /// back its body to fill (<c>Expander</c>, <c>Table</c>), it keys the whole control.
+    /// </summary>
+    public Element<TMsg> Key(int key) => SetKey(ElementKeys.Of(key));
 
-    public Element<TMsg> Key(string key) { D.Key = ElementKeys.Of(key); D.HasKey = true; return this; }
+    public Element<TMsg> Key(string key) => SetKey(ElementKeys.Of(key));
 
     /// <summary>A key from a 62-bit id, such as a database row's: never the same as an int or a string key.</summary>
-    public Element<TMsg> Key(long key) { D.Key = ElementKeys.Of(key); D.HasKey = true; return this; }
+    public Element<TMsg> Key(long key) => SetKey(ElementKeys.Of(key));
+
+    private Element<TMsg> SetKey(long key)
+    {
+        int to = D.KeyTo;
+        ref ElementDesc<TMsg> d = ref to != 0 ? ref _ui.Items[to - 1] : ref D;
+        d.Key = key;
+        d.HasKey = true;
+        return this;
+    }
 
     // Layout ---------------------------------------------------------------------------------
 
@@ -1578,6 +1630,13 @@ public readonly struct Element<TMsg> where TMsg : struct
     public Element<TMsg> FillHeight() { D.Layout.Height = Length.Fill(); return this; }
     public Element<TMsg> Grow(float weight = 1) { D.Layout.Grow = weight; return this; }
     /// <summary>
+    /// Takes a share of its row's (or column's) room by <paramref name="weight"/> alone, whatever its content: three
+    /// cards with <c>Share()</c> are a third each, and <c>Share(2)</c> beside <c>Share()</c> two thirds. <see cref="Grow"/>
+    /// and <see cref="FillWidth"/> start from the content's size and share only what is left, so a card with more text
+    /// gets more. This is CSS's <c>flex: 1</c>, and what <c>Width(1).Grow()</c> was written for.
+    /// </summary>
+    public Element<TMsg> Share(float weight = 1) { D.Layout.Grow = weight; D.Layout.GrowFromZero = true; return this; }
+    /// <summary>
     /// Lets this element give way when its row (or column) is short of room, in proportion to its size and down to its
     /// <see cref="MinWidth"/> (or <see cref="MinHeight"/>), as CSS's flex-shrink. Its <see cref="Width(float)"/> is then
     /// where it starts: <c>.Width(200).Shrink().MinWidth(120)</c> is 200 where it fits and narrower where it doesn't.
@@ -1591,9 +1650,12 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// <summary>
     /// Children that don't fit flow onto more lines: a row's onto rows below, a column's into columns beside, spaced by
     /// <c>Gap(along, between)</c>. Growable children share what is left of their line. It asks for one line's length
-    /// and shrinks to fit like wrapping text.
+    /// and shrinks to fit like wrapping text. With <paramref name="balance"/> the lines are filled evenly, as CSS's
+    /// <c>text-wrap: balance</c> does for words: in as few lines, each as short as it can be, so seven tiles that fit
+    /// six to a line go four and three, not six and one alone. Good for tiles and cards; chips and tags read fine
+    /// filled line by line.
     /// </summary>
-    public Element<TMsg> WrapItems(bool wrap = true) { D.Layout.Wrap = wrap; return this; }
+    public Element<TMsg> WrapItems(bool wrap = true, bool balance = false) { D.Layout.Wrap = wrap; D.Layout.Balance = balance; return this; }
 
     /// <summary>A grid's gaps between columns and between rows; a wrapping row's between items and between lines.</summary>
     public Element<TMsg> Gap(float column, float row) { D.Layout.Gap = column; D.Layout.RowGap = row; return this; }

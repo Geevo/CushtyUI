@@ -56,7 +56,7 @@ public sealed partial class GalleryApp
             "Shadows, gradients, borders, corners, icons and images, all drawn on the GPU. Each one animates with the element's spring, so a change of shadow, corner or turn moves rather than jumps.");
 
         using (Card(ui, 2, "Shadows", "Offset, blur, spread and colour, as CSS's box-shadow, following the corners. Press the last card to raise it."))
-        using (ui.Row().Key(1).Gap(20).WrapItems().Padding(new Edges(4, 4, 4, 24)).Begin())
+        using (ui.Row().Key(1).Gap(20).WrapItems(balance: true).Padding(new Edges(4, 4, 4, 24)).Begin())
         {
             for (int i = 0; i < Elevations.Length; i++)
                 using (ui.Column().Key(i + 1).Size(132, 96).Padding(14).Radius(14).Fill(t.RaisedSurface).Shadow(Dark(ElevationShadows[i], t))
@@ -94,7 +94,7 @@ public sealed partial class GalleryApp
 
         using (Card(ui, 4, "Borders and corners", "A width for each side, solid, dashed or dotted, around any radius. Drag the radius from a square to a circle."))
         {
-            using (ui.Row().Key(1).Gap(16).WrapItems().Begin())
+            using (ui.Row().Key(1).Gap(16).WrapItems(balance: true).Begin())
             {
                 using (Edge(ui, 1).Border(1, t.FieldBorder).Begin()) EdgeLabel(ui, "1 px all round");
                 using (Edge(ui, 2).Border(2, t.Accent).BorderLine(BorderLine.Dashed).Begin()) EdgeLabel(ui, "2 px dashed");

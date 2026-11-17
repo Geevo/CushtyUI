@@ -482,7 +482,7 @@ public sealed partial class GalleryApp
     private void ChConversation(Ui<Msg> ui, int key, Theme t)
     {
         ChChannel c = _chs![_ch];
-        using (ui.Column().Key(key).Width(1).Grow().FillHeight().Begin())
+        using (ui.Column().Key(key).Share().FillHeight().Begin())
         {
             // Who and what this is.
             using (ui.Row().Key(1).FillWidth().Height(60).Padding(20, 0).Gap(12).AlignItems(Align.Center).Begin())

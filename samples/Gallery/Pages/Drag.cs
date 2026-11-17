@@ -153,7 +153,7 @@ public sealed partial class GalleryApp
                 for (int i = 0; i < SortFiles.Length; i++)
                     if (_fileBucket[i] < 0) FileChip(ui, i, t);
             }
-            using (ui.Row().Key(2).Gap(12).WrapItems().Animate(t.Spring).Begin())
+            using (ui.Row().Key(2).Gap(12).WrapItems(balance: true).Animate(t.Spring).Begin())
                 for (int b = 0; b < BucketNames.Length; b++)
                 {
                     bool closed = b == 3;

@@ -138,7 +138,7 @@ public sealed partial class GalleryApp
     private void MailSidebar(Ui<Msg> ui, Theme t)
     {
         // Where the window is narrow, the folders are their icons, named in a tooltip, to leave the reader room.
-        bool narrow = Narrow(ui);
+        bool narrow = ui.Below(Wide);
         using (ui.Column().Key(1).Width(narrow ? 62 : 180).FillHeight().Padding(new Edges(12, 16, 12, 12)).Gap(2).Fill(StageFill(t)).Role(Role.Group).Label("Folders").Begin())
         {
             if (!narrow) ui.Text("Folders").Key(1).FontSize(Look.Caption).Bold().TextColor(t.MutedText).Padding(10, 6);
@@ -162,7 +162,7 @@ public sealed partial class GalleryApp
 
     private void MailList(Ui<Msg> ui, Theme t)
     {
-        using (ui.Column().Key(3).Width(Narrow(ui) ? 300 : 410).FillHeight().Begin())
+        using (ui.Column().Key(3).Width(ui.ByWidth(Wide, 300, 410)).FillHeight().Begin())
         {
             using (ui.Row().Key(1).FillWidth().Padding(new Edges(14, 14, 14, 10)).Gap(10).AlignItems(Align.Center).Begin())
             {
@@ -277,7 +277,7 @@ public sealed partial class GalleryApp
                         Span<char> initials = [MailFirst[first][0], MailLast[last][0]];
                         ui.Text(initials).Key(1).FontSize(Look.Small).Bold().TextColor(t.Readable(tone, tone.WithAlpha(t.IsDark ? 0.28f : 0.16f)));
                     }
-                    using (ui.Column().Key(2).Width(1).Grow().Gap(2).Begin())
+                    using (ui.Column().Key(2).Share().Gap(2).Begin())
                     {
                         ui.Text($"{MailFirst[first]} {MailLast[last]}").Key(1).Bold().Ellipsis();
                         ui.Text($"{MailFirstLow[first]}@{MailLastLow[last]}.example, to me").Key(2).FontSize(Look.Small).TextColor(t.MutedText).Ellipsis();

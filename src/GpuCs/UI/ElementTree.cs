@@ -78,6 +78,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool Alive;
         public bool IsNew;
         public int MorphFrom;           // 1 + index in _morphFrom this update when it starts from a morph source
+        public int ReplacedBy;          // 1 + the node that took its key this update (a button that became a spinner)
+        public bool ReplacerLoops;      //   and whether that one loops
         public uint MorphGeneration;    // == _generation: this update it (or an ancestor) morphs, its contents
         public Vector2 MorphShift;      //   start shifted by this (the source's corner less its own)
         public SpringSpec MorphSpec;
@@ -419,6 +421,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         SyncFind();
         ValidateSelection();
         _semanticChanges++;
+        FinishReplacements();
         _morphFromCount = 0;
     }
 
@@ -459,6 +462,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         for (int s = 0; s < _morphFromCount; s++)
         {
             int n = _morphFrom[s].Node;
+            if (_morphFrom[s].Replacer != 0) continue; // after layout, when its replacement's place is known
             if (_morphFrom[s].Transitioned) Leave(n, _morphFrom[s].By, _morphFrom[s].Rect);
             else if (_morphFrom[s].Matched)
             {
@@ -838,17 +842,25 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             // An element that starts or stops looping under the same key, a button that becomes a spinner, is a new
             // element: kept, the spinner sprang from the button's box and drew its fill, turned by the spin, a tall
-            // tilted pill. The old one goes as any element does (or morphs, with a morph key). Role alone isn't the
-            // test: a password field shown and hidden changes role and keeps its focus.
+            // tilted pill. The old one shrinks into the new one's box as it fades, and the new one comes in where it
+            // is (FinishReplacements). Role alone isn't the test: a password field shown and hidden changes role and
+            // keeps its focus.
+            int replaced = -1;
             if (found && !_nodes[cn].IsNew && _nodes[cn].SentLoop.X != items[dc].Loop.X)
             {
                 _byKey.Remove(new NodeKey(n, key));
                 found = false;
+                replaced = cn;
             }
             if (!found)
             {
                 cn = CreateNode(n, key);
                 orderChanged = true;
+                if (replaced >= 0)
+                {
+                    _nodes[replaced].ReplacedBy = cn + 1;
+                    _nodes[replaced].ReplacerLoops = items[dc].Loop.X != 0;
+                }
             }
 
             if (!orderChanged)
@@ -893,7 +905,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 RemoveSubtree(old);
                 continue;
             }
-            if (_nodes[old].Paint.Morph != 0 && _nodes[old].HasSentRect && _nodes[old].HasSentPaint && _animateLayout) AddMorphSource(old);
+            if (_nodes[old].HasSentRect && _nodes[old].HasSentPaint && _animateLayout && (_nodes[old].Paint.Morph != 0 || _nodes[old].ReplacedBy != 0))
+                AddMorphSource(old);
             else RemoveSubtree(old);
         }
         _scratchTop = oldStart;
@@ -911,10 +924,49 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         if (_morphFromCount == _morphFrom.Length) Array.Resize(ref _morphFrom, _morphFromCount * 2);
         ref Node node = ref _nodes[n];
+        // Replaced, it is no morph source for others: it goes into what took its key.
+        int replacer = node.ReplacedBy;
         _morphFrom[_morphFromCount++] = new MorphSource
         {
-            Key = node.Paint.Morph, Node = n, Rect = node.SentRect, Fill = node.SentFill, Radius = node.SentRadius,
+            Key = replacer != 0 ? 0 : node.Paint.Morph, Node = n, Rect = node.SentRect, Fill = node.SentFill, Radius = node.SentRadius,
+            Matched = replacer != 0, Replacer = replacer,
         };
+        // What stopped looping (a spinner that becomes a button again) grows from its box, as a morph does.
+        if (replacer != 0 && !node.ReplacerLoops) _nodes[replacer - 1].MorphFrom = _morphFromCount;
+    }
+
+    // An element that started or stopped looping under another's key (Reconcile): now that layout has placed the new
+    // one, the old one, its box and contents, shrinks or grows into the new one's box and fades as it goes; the new
+    // one fades in, a spinner growing from half its size where it turns (the button's own size, turned by its spin,
+    // was the tilted pill). A button that comes back has grown from the spinner's box (SyncBounds).
+    private void FinishReplacements()
+    {
+        for (int s = 0; s < _morphFromCount; s++)
+        {
+            if (_morphFrom[s].Replacer == 0) continue;
+            int old = _morphFrom[s].Node, nw = _morphFrom[s].Replacer - 1;
+            RectF from = _morphFrom[s].Rect;
+            if (_nodes[nw].Alive && _nodes[nw].HasSentRect)
+            {
+                RectF to = _nodes[nw].SentRect;
+                SpringSpec spec = _nodes[nw].OwnSpring ? _nodes[nw].Spring : MorphSpring;
+                var pose = new Vector4(to.X + to.Width / 2 - (from.X + from.Width / 2), to.Y + to.Height / 2 - (from.Y + from.Height / 2),
+                    from.Width > 0 ? to.Width / from.Width : 1, from.Height > 0 ? to.Height / from.Height : 1);
+                Send(CompositorCommand.Animate(old + 1, VisualProperty.Transform, pose, spec, _now));
+                Send(CompositorCommand.Retire(old + 1, _now, new SpringSpec(spec.Duration * LeaveFade, 0), fadeOut: true));
+                for (int c = _nodes[old].FirstChild; c >= 0; c = _nodes[c].NextSibling) RetireSubtree(c);
+                if (_nodes[nw].HasSentPaint)
+                {
+                    FadeIn(nw, VisualProperty.Opacity, new Vector4(_nodes[nw].SentOpacity, 0, 0, 0));
+                    if (_nodes[nw].SentLoop.X != 0)
+                    {
+                        Send(CompositorCommand.Set(nw + 1, VisualProperty.Transform, new Vector4(0, 0, 0.5f, 0.5f), _now));
+                        Send(CompositorCommand.Animate(nw + 1, VisualProperty.Transform, IdentityPose, spec, _now));
+                    }
+                }
+            }
+            RemoveSubtree(old);
+        }
     }
 
     private void AddMorphTarget(int n)
@@ -1007,6 +1059,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool Matched;
         public bool Transitioned;       // matched by an element with a transition: it leaves as that says
         public Transition By;
+        public int Replacer;            // 1 + the element that took its key and started or stopped looping (FinishReplacements)
     }
     private MorphSource[] _morphFrom = new MorphSource[8];
     private int _morphFromCount;
@@ -1740,6 +1793,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         ref Node child = ref _nodes[c];
         Length main = row ? child.Layout.Width : child.Layout.Height;
+        if (child.Layout.GrowFromZero && child.Layout.Grow > 0) return 0;
         if (main.Kind == SizeKind.Fixed && child.Layout.Grow > 0) return main.Value;
         return row ? child.Measured.X : child.Measured.Y;
     }
@@ -2431,10 +2485,46 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return c;
     }
 
+    // How many lines a wrapping container's children take at a line length of `limit`.
+    private int LinesAt(int n, bool row, float limit)
+    {
+        int lines = 0;
+        for (int c = _nodes[n].FirstChild; c >= 0;)
+        {
+            int next = LineEnd(c, row, limit, _nodes[n].Layout.Gap, out _, out _, out _);
+            if (next == c) break;
+            lines++;
+            c = next;
+        }
+        return lines;
+    }
+
+    // The line length a balanced wrapping container breaks at: the shortest that takes no more lines than `limit`
+    // does, found by halving to a tenth of a px.
+    private float BalancedLimit(int n, bool row, float limit)
+    {
+        if (!_nodes[n].Layout.Balance) return limit;
+        int lines = LinesAt(n, row, limit);
+        if (lines <= 1) return limit;
+        float lo = 0;
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+            if (InLine(c)) lo = MathF.Max(lo, MainOf(c, row));
+        float hi = limit;
+        if (lo >= hi) return limit;
+        while (hi - lo > 0.1f)
+        {
+            float mid = (lo + hi) * 0.5f;
+            if (LinesAt(n, row, mid) <= lines) hi = mid;
+            else lo = mid;
+        }
+        return hi;
+    }
+
     // How deep a wrapping container's lines are at a line length of `limit`.
     private float WrappedCross(int n, bool row, float limit)
     {
         ref LayoutStyle l = ref _nodes[n].Layout;
+        limit = BalancedLimit(n, row, limit);
         float total = 0;
         int lines = 0;
         for (int c = _nodes[n].FirstChild; c >= 0;)
@@ -2470,9 +2560,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             else if (child.Layout.Absolute && !child.Overlay) Arrange(c, AbsoluteRect(ref child, inner));
         }
         float crossPos = row ? inner.Y : inner.X;
+        float breakAt = BalancedLimit(n, row, limit); // growable children still share up to the whole line
         for (int first = _nodes[n].FirstChild; first >= 0;)
         {
-            int next = LineEnd(first, row, limit, l.Gap, out float length, out float depth, out float growTotal);
+            int next = LineEnd(first, row, breakAt, l.Gap, out float length, out float depth, out float growTotal);
             if (next == first) break;
             float free = limit - length, pos = row ? inner.X : inner.Y;
             for (int c = first; c != next; c = _nodes[c].NextSibling)

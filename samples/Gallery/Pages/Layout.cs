@@ -169,7 +169,7 @@ public sealed partial class GalleryApp
             using (ui.Row().Key(2).Gap(8).AlignItems(Align.Center).Begin())
             {
                 ui.Button(new Msg(Act.GrowReset), "Even them out").Key(1).Disabled(_grow[0] == 1 && _grow[1] == 1 && _grow[2] == 1);
-                ui.Text("Weights go 1, 2, 3, then back to 1.").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text("Weights go 1, 2, 3, then back to 1.").Key(2).FontSize(Look.Small).TextColor(t.MutedText).Wrap();
             }
         }
     }
@@ -189,11 +189,11 @@ public sealed partial class GalleryApp
                 {
                     (int c, int r, int cs, int rs) = cells[i];
                     bool big = cs * rs >= 3;
-                    using (ui.Column().Key(i + 1).Cell(c, r, cs, rs).Padding(Narrow(ui) ? 6 : 10, 8).Radius(10).Gap(2)
+                    using (ui.Column().Key(i + 1).Cell(c, r, cs, rs).Padding(ui.ByWidth(Wide, 6, 10), 8).Radius(10).Gap(2)
                         .Fill(i == 0 ? t.Accent.WithAlpha(t.IsDark ? 0.30f : 0.16f) : StageFill(t)).Border(1, t.Border).Role(Role.Decoration).Begin())
                     {
                         ui.Text(GridTileNames[i]).Key(1).FontSize(Look.Caption).TextColor(t.Readable(t.MutedText, i == 0 ? t.Accent.WithAlpha(t.IsDark ? 0.30f : 0.16f) : StageFill(t)));
-                        ui.Text(TileValues[i]).Key(2).FontSize(big && !Narrow(ui) ? Look.Heading : Look.Body).Bold();
+                        ui.Text(TileValues[i]).Key(2).FontSize(big && !ui.Below(Wide) ? Look.Heading : Look.Body).Bold();
                     }
                 }
         }

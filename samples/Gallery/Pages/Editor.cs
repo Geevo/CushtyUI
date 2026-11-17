@@ -538,7 +538,7 @@ public sealed partial class GalleryApp
                 for (int i = 0; i < m.Suggestions.Length && i < 6; i++)
                     ui.MenuItem(new Msg(Act.EdSuggest, i), m.Suggestions[i]).Key(20 + i).Bold();
                 if (m.Suggestions.Length == 0) ui.MenuItem(new Msg(Act.EdContextClose), "No suggestions").Key(19).Disabled();
-                ui.MenuItem(new Msg(Act.EdLearn), $"Add “{m.Word}” to the dictionary").Key(30);
+                ui.MenuItem(new Msg(Act.EdLearn), ui.Format($"Add “{m.Word}” to the dictionary")).Key(30);
                 ui.MenuItem(new Msg(Act.EdIgnore), "Ignore").Key(31);
                 ui.MenuSeparator().Key(32);
             }
@@ -558,7 +558,7 @@ public sealed partial class GalleryApp
         EdDoc d = _edDocs[_edClosing];
         using (ui.Dialog().Key(903).OnDismiss(new Msg(Act.EdCloseCancel)).LabelledBy("gpu-cs.dialog.title").Begin())
         {
-            ui.DialogTitle($"Save changes to {d.Name}?");
+            ui.DialogTitle(ui.Format($"Save changes to {d.Name}?"));
             ui.Text("Your changes are lost if you don't save them.").Key(2).Wrap().TextColor(t.MutedText);
             using (ui.Row().Key(3).Gap(8).Begin())
             {

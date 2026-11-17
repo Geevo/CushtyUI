@@ -138,6 +138,7 @@ public sealed partial class Ui<TMsg>
         b.Click = changed;
         b.Roving = Roving.List;
         b.Role = UI.Role.Group;
+        b.KeyTo = table.Index + 1;
         return body;
     }
 
@@ -175,6 +176,7 @@ public sealed partial class Ui<TMsg>
     /// One row of a <see cref="Table"/>, inside its <c>Begin()</c>: describe one element per column in it (text, or a
     /// row of an icon and text); each is given its column's width, padding and alignment, and read as a cell.
     /// </summary>
+    [Keyed]
     public Element<TMsg> TableRow(TableState state, int row, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);

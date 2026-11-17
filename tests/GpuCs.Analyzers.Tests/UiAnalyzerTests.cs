@@ -1,0 +1,146 @@
+using System.Collections.Immutable;
+using GpuCs.Analyzers;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+namespace GpuCs.Analyzers.Tests;
+
+// Each rule on a page written wrong, found at the lines marked "// GPUCS00n", and the same page written right with
+// nothing found. The pages compile against gpu-cs itself, so a renamed call breaks the test rather than the rule.
+public class UiAnalyzerTests
+{
+    private const string Header = """
+        using System;
+        using GpuCs;
+        using GpuCs.UI;
+        using GpuCs.Imaging;
+        public struct M { }
+        public class Page
+        {
+            private static readonly string[] Names = ["Ada", "Grace", "Edsger"];
+            private static readonly VectorPath Gear = VectorPath.Parse("M0 0h24v24H0z");
+            private static readonly ColorF Series = ColorF.FromRgb(0x4F8CFF);
+            private int _count;
+            private bool _busy;
+            private string _word = "teh";
+            public void Render(Ui<M> ui)
+            {
+                Theme t = ui.Theme;
+        """;
+
+    private const string Footer = """
+            }
+        }
+        """;
+
+    private static async Task<List<(string Id, int Line)>> Analyze(string body)
+    {
+        string source = Header + "\n" + body + "\n" + Footer;
+        string[] tpa = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
+        var refs = tpa.Where(p => Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal) || Path.GetFileName(p) is "netstandard.dll" or "mscorlib.dll")
+            .Select(p => MetadataReference.CreateFromFile(p)).ToList();
+        refs.Add(MetadataReference.CreateFromFile(typeof(GpuCs.UI.Ui<>).Assembly.Location));
+        var compilation = CSharpCompilation.Create("Page", [CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview))], refs,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable,
+                specificDiagnosticOptions: new Dictionary<string, ReportDiagnostic> { ["GPUCS002"] = ReportDiagnostic.Warn }));
+        ImmutableArray<Diagnostic> errors = [.. compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)];
+        if (errors.Length > 0) throw new InvalidOperationException("The page doesn't compile:\n" + string.Join("\n", errors));
+        ImmutableArray<Diagnostic> found = await compilation.WithAnalyzers([new UiAnalyzer()]).GetAnalyzerDiagnosticsAsync();
+        int first = Header.Split('\n').Length + 1; // the body's first line, 1-based
+        foreach (Diagnostic d in found) Console.WriteLine($"{d.Id} at body line {d.Location.GetLineSpan().StartLinePosition.Line + 2 - first}: {d.GetMessage()}");
+        return [.. found.Select(d => (d.Id, d.Location.GetLineSpan().StartLinePosition.Line + 2 - first)).OrderBy(x => x.Item2).ThenBy(x => x.Id)];
+    }
+
+    // The lines of the body marked "// GPUCS00n", 1-based.
+    private static List<(string Id, int Line)> Marked(string body) =>
+        [.. body.Split('\n').Select((text, i) => (text, i)).Where(x => x.text.Contains("// GPUCS", StringComparison.Ordinal))
+            .Select(x => (x.text[(x.text.IndexOf("// GPUCS", StringComparison.Ordinal) + 3)..].Trim(), x.i + 1)).OrderBy(x => x.Item2).ThenBy(x => x.Item1)];
+
+    private static async Task Check(string body)
+    {
+        List<(string Id, int Line)> found = await Analyze(body);
+        await Assert.That(string.Join(", ", found)).IsEqualTo(string.Join(", ", Marked(body)));
+    }
+
+    [Test]
+    public Task AStringBuiltEachRenderIsFound() => Check("""
+        ui.Text($"{_count} items").Key(1);
+        ui.Text(_busy ? "Saving" : $"{_count} saved").Key(2); // GPUCS001
+        ui.Box().Key(3).Label($"Item {_count}"); // GPUCS001
+        ui.MenuItem(default, $"Add {_word} to the dictionary").Key(4); // GPUCS001
+        ui.MenuItem(default, ui.Format($"Add {_word} to the dictionary")).Key(5);
+        ui.Box().Key(6).Label("Plain");
+        const string Name = "Ada";
+        ui.Box().Key(7).Label($"Hello {Name}");
+        if (_busy) ui.Text("Saving").Key(8); else ui.Text($"{_count} saved").Key(8);
+        """);
+
+    [Test]
+    public Task ALiteralColourIsFound() => Check("""
+        ui.Box().Key(1).Fill(ColorF.FromRgb(0x14A894)); // GPUCS002
+        ui.Text("Hi").Key(2).TextColor(new ColorF(1, 0, 0)); // GPUCS002
+        ui.Box().Key(3).Fill(t.Accent).Border(1, t.Border);
+        ui.Box().Key(4).Fill(Series);
+        ui.Box().Key(5).Shadow(0, 4, 12, new ColorF(0, 0, 0, 0.2f));
+        """);
+
+    [Test]
+    public Task GrowingFromAFixedPixelIsFound() => Check("""
+        using (ui.Row().Key(1).Begin())
+        {
+            ui.Box().Key(1).Width(1).Grow(); // GPUCS003
+            ui.Box().Key(2).Grow().Width(0); // GPUCS003
+            ui.Box().Key(3).Share();
+            ui.Box().Key(4).Grow().Height(1);
+            ui.Box().Key(5).Width(200).Grow();
+        }
+        using (ui.Column().Key(2).Begin())
+        {
+            ui.Box().Key(1).Height(1).Grow(); // GPUCS003
+            ui.Box().Key(2).Width(1).Grow();
+        }
+        """);
+
+    [Test]
+    public Task AnElementMadeInALoopWithoutAKeyIsFound() => Check("""
+        using (ui.Row().Key(1).Begin())
+            for (int i = 0; i < Names.Length; i++)
+                ui.Text(Names[i]); // GPUCS004
+        using (ui.Row().Key(2).Begin())
+            foreach (string n in Names)
+                using (ui.Column().Begin()) // GPUCS004
+                    ui.Text(n);
+        using (ui.Row().Key(3).Begin())
+            for (int i = 0; i < Names.Length; i++)
+            {
+                ui.Text(Names[i]).Key(i);
+                using (ui.Column().Key(Names[i]).Begin())
+                    ui.Text("inside a keyed parent");
+                Element<M> e = ui.Box();
+                e.Key(i + 10);
+            }
+        ui.Text("not in a loop");
+        var table = new TableState();
+        using (var rows = ui.Table(table, 3, default).Key(4).Begin())
+            for (int r = rows.First; r < rows.End; r++)
+                using (ui.TableRow(table, r).Begin())
+                    ui.Text("a [Keyed] call keys itself").Key(1);
+        """);
+
+    [Test]
+    public Task AnIconOnlyButtonWithNoNameIsFound() => Check("""
+        using (ui.Box().Key(1).OnClick(default).Begin()) // GPUCS005
+            ui.Icon(Gear).Key(1);
+        using (ui.Box().Key(2).OnClick(default).Label("Settings").Tooltip("Settings").Begin())
+            ui.Icon(Gear).Key(1);
+        using (ui.Box().Key(3).OnClick(default).Begin())
+        {
+            ui.Icon(Gear).Key(1);
+            ui.Text("Settings").Key(2);
+        }
+        ui.Button(default, "").Key(4); // GPUCS005
+        ui.Button(default, "").Key(5).Label("Close");
+        ui.Button(default, "Save").Key(6);
+        """);
+}

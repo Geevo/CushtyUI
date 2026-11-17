@@ -45,8 +45,8 @@ public sealed partial class GalleryApp
     {
         Theme t = ui.Theme;
         ColorF white = new(1, 1, 1);
-        using (ui.Box().Key(2).Direction(Narrow(ui) ? Axis.Column : Axis.Row).Radius(28).LinearGradient(t.Accent, Look.Partner(_accent), 125).Clip().Padding(new Edges(52, 52, 40, 52))
-            .Gap(40).AlignItems(Narrow(ui) ? Align.Start : Align.Center).Shadow(0, 24, 60, t.Accent.WithAlpha(t.IsDark ? 0.30f : 0.28f)).Begin())
+        using (ui.Box().Key(2).Direction(ui.ByWidth(Wide, Axis.Column, Axis.Row)).Radius(28).LinearGradient(t.Accent, Look.Partner(_accent), 125).Clip().Padding(new Edges(52, 52, 40, 52))
+            .Gap(40).AlignItems(ui.ByWidth(Wide, Align.Start, Align.Center)).Shadow(0, 24, 60, t.Accent.WithAlpha(t.IsDark ? 0.30f : 0.28f)).Begin())
         {
             // Light in the gradient, for the glass to bend.
             ui.Box().Key(1).Absolute(560, -140).Size(420, 420).Radius(210)
@@ -122,7 +122,7 @@ public sealed partial class GalleryApp
     // The app's own numbers, read from its stats as it runs: nothing here is made up.
     private void Numbers(Ui<Msg> ui)
     {
-        using (ui.Grid().Key(3).Columns(Narrow(ui) ? 2 : 4).Gap(16).Begin())
+        using (ui.Grid().Key(3).Columns(ui.ByWidth(Wide, 2, 4)).Gap(16).Begin())
         {
             Number(ui, 1, Pages.Length - 1, "pages to explore", Look.Layout);
             NumberRenders(ui);

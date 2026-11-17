@@ -74,6 +74,8 @@ public record struct LayoutStyle
     public float Gap;
     /// <summary>Weight for taking remaining space along the parent's main axis (0 = don't grow).</summary>
     public float Grow;
+    /// <summary>Grows from nothing rather than from its content's size, so growing siblings split the line by weight alone (<c>Share</c>).</summary>
+    public bool GrowFromZero;
     /// <summary>
     /// Gives way along the parent's main axis when the line is short of room, in proportion to its size and down to
     /// its min size, as CSS's flex-shrink does: a fixed <c>Width()</c> is then where it starts, not what it must be.
@@ -106,6 +108,8 @@ public record struct LayoutStyle
     /// <summary>Children that don't fit flow onto more lines (rows of a row, columns of a column), <see cref="RowGap"/>
     /// apart. It asks for the length of one line and shrinks like wrapping text.</summary>
     public bool Wrap;
+    /// <summary>Wrapped lines evenly filled (as CSS's text-wrap: balance): as short as they can be in as few lines.</summary>
+    public bool Balance;
     /// <summary>A grid's gap between rows (<see cref="Gap"/> is between columns).</summary>
     public float RowGap;
     /// <summary>In a grid: the cell's column and row, 1-based (0 = placed in the next free cell).</summary>

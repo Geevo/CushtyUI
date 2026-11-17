@@ -5,6 +5,8 @@
     <PublishAot>true</PublishAot>
     <!-- The tests press Ctrl+Shift+I in the NativeAOT build too: on as in dotnet run, not waiting to be asked. -->
     <GpuCsDevTools>true</GpuCsDevTools>
+    <!-- Its pages are written wrong on purpose, for the checks to find. -->
+    <GpuCsAnalyzers>false</GpuCsAnalyzers>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
   </PropertyGroup>
   <ItemGroup>

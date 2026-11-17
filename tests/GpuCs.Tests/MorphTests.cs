@@ -119,7 +119,7 @@ public class MorphTests
     }
 
     [Test]
-    public async Task AnotherKindOfElementUnderTheSameKeyStartsInItsOwnPlace()
+    public async Task AnElementThatStartsLoopingUnderTheSameKeyTakesOverFromTheOld()
     {
         // A banner's button that becomes a spinner under the same key: kept as one element, the spinner sprang from the
         // button's box and drew the button's fill, turned by its spin, a tall tilted pill across the banner.
@@ -144,6 +144,22 @@ public class MorphTests
         host.Compositor.TryGetBounds(spinner, host.Now, out RectF start);
         await Assert.That(start.Width).IsEqualTo(18f);
         await Assert.That(start.Height).IsEqualTo(18f);
+        // It isn't a snap: the button shrinks into the spinner as it fades, and the spinner fades in.
+        await Assert.That(host.Compositor.RetiringVisualCount).IsGreaterThan(0);
+        host.Compositor.TryGetOnScreen(spinner, host.Now, out _, out float opacity);
+        await Assert.That(opacity).IsLessThan(0.5f);
+        host.Settle();
+        await Assert.That(host.Compositor.RetiringVisualCount).IsEqualTo(0);
+
+        // And back: the button grows from the spinner's box.
+        Toggle(host, app, state);
+        int again = app.Tree.FindChild(row, 5);
+        await Assert.That(again).IsNotEqualTo(spinner);
+        host.Compositor.TryGetBounds(again, host.Now, out RectF from);
+        await Assert.That(from.Width).IsLessThan(30f);
+        host.Settle();
+        host.Compositor.TryGetBounds(again, host.Now, out RectF end);
+        await Assert.That(end.Width).IsGreaterThan(50f);
     }
 
     [Test]

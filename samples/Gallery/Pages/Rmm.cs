@@ -13,6 +13,7 @@ using GpuCs.UI;
 public sealed partial class GalleryApp
 {
     private const int RmHistory = 60, RmAlertMax = 24, RmLogMax = 64;
+    private const float FactsInARow = 1300; // a device's four facts share one row from this window width
 
     private enum RmState : byte { Online, Offline, Restarting, Waking }
     private enum RmAlert : byte { Cpu, Disk, Offline, Backup, Antivirus }
@@ -485,7 +486,7 @@ public sealed partial class GalleryApp
             if (RmOpen(i, RmAlert.Backup) < 0) backups++;
         }
         int critical = RmAlertsOpen(true), warnings = RmAlertsOpen(false);
-        using (ui.Grid().Key(key).FillWidth().Columns(Narrow(ui) ? 2 : 4).Gap(20).Begin())
+        using (ui.Grid().Key(key).FillWidth().Columns(ui.ByWidth(Wide, 2, 4)).Gap(20).Begin())
         {
             using (SummaryTile(ui, 1, t, "Devices"))
             {
@@ -589,7 +590,7 @@ public sealed partial class GalleryApp
     {
         RmDevice d = _rmDev![_rmSel];
         bool on = d.State == RmState.Online, busy = d.Updating || d.Script >= 0;
-        using (ui.Column().Key(key).Width(1).Grow().Gap(18).Padding(20).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border)
+        using (ui.Column().Key(key).Share().Gap(18).Padding(20).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border)
             .Role(Role.Group).Label("Device").Begin())
         {
             using (ui.Row().Key(1).FillWidth().Gap(14).AlignItems(Align.Center).Begin())
@@ -638,8 +639,8 @@ public sealed partial class GalleryApp
             }
             RmJobLine(ui, 3, t, d);
             // The operating system is the longest fact ("Windows Server 2022"): its column is the widest.
-            // Two to a row where the window is narrow.
-            Element<Msg> facts = Narrow(ui) ? ui.Grid().Columns(Track.Fr(1), Track.Fr(1)) : ui.Grid().Columns(Track.Fr(1.6f), Track.Fr(1.1f), Track.Fr(1), Track.Fr(1.1f));
+            // Two to a row until the window has room for four, wider than the rest of the page needs.
+            Element<Msg> facts = ui.Below(FactsInARow) ? ui.Grid().Columns(Track.Fr(1), Track.Fr(1)) : ui.Grid().Columns(Track.Fr(1.6f), Track.Fr(1.1f), Track.Fr(1), Track.Fr(1.1f));
             using (facts.Key(4).FillWidth().Gap(16).Begin())
             {
                 using (RmFact(ui, 1, t, "Operating system")) ui.Text(RmOsNames[d.Os]).Key(2).Wrap();
@@ -661,13 +662,13 @@ public sealed partial class GalleryApp
             }
             using (ui.Row().Key(6).FillWidth().Gap(24).AlignItems(Align.Start).Begin())
             {
-                using (ui.Column().Key(1).Width(1).Grow().Gap(12).Begin())
+                using (ui.Column().Key(1).Share().Gap(12).Begin())
                 {
                     ui.Text("Disks").Key(1).FontSize(Look.Caption).Bold().TextColor(t.MutedText);
                     RmVolume(ui, 2, t, "C:", d.DiskUsed, d.DiskGb);
                     if (d.Disk2Gb > 0) RmVolume(ui, 3, t, "D:", d.Disk2Used, d.Disk2Gb);
                 }
-                using (ui.Column().Key(2).Width(1).Grow().Gap(10).Begin())
+                using (ui.Column().Key(2).Share().Gap(10).Begin())
                 {
                     ui.Text("Activity").Key(1).FontSize(Look.Caption).Bold().TextColor(t.MutedText);
                     using (ui.Column().Key(2).FillWidth().Gap(8).Animate(t.Spring).Role(Role.List).Label("Activity").Begin())
@@ -727,7 +728,7 @@ public sealed partial class GalleryApp
     private static void RmChart(Ui<Msg> ui, int key, Theme t, RmDevice d, PlotSeries series, string name, string label, float now)
     {
         ColorF tone = float.IsNaN(now) ? t.MutedText : RmLoad(t, now);
-        using (ui.Column().Key(key).Width(1).Grow().Gap(8).Padding(14, 12).Radius(10).Border(1, t.Border).Begin())
+        using (ui.Column().Key(key).Share().Gap(8).Padding(14, 12).Radius(10).Border(1, t.Border).Begin())
         {
             using (ui.Row().Key(1).FillWidth().AlignItems(Align.Center).Begin())
             {
@@ -763,8 +764,8 @@ public sealed partial class GalleryApp
             }
             using (ui.Row().Key(2).FillWidth().Height(8).Radius(4).Fill(t.Track).Clip().Role(Role.Decoration).Begin())
             {
-                ui.Box().Key(1).Width(0).Grow(used).FillHeight().Radius(4).Fill(c);
-                ui.Box().Key(2).Width(0).Grow(1 - used);
+                ui.Box().Key(1).Share(used).FillHeight().Radius(4).Fill(c);
+                ui.Box().Key(2).Share(1 - used);
             }
         }
     }

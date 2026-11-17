@@ -288,6 +288,22 @@ public sealed partial class ElementTree<TMsg>
         return true;
     }
 
+    /// <summary>Scrolls every scroller the element is in, innermost first, so the element shows; false if there is none.</summary>
+    public bool RevealVisual(int visualId, double now, float margin = 8)
+    {
+        int n = NodeOf(visualId);
+        if (n < 0) return false;
+        _now = now;
+        RectF r = _nodes[n].Rect;
+        for (int s = _nodes[n].Parent; s >= 0; s = _nodes[s].Parent)
+        {
+            if (_nodes[s].Layout.Scroll == ScrollMode.None) continue;
+            RectF origin = _nodes[s].Rect;
+            Send(CompositorCommand.Reveal(s + 1, new RectF(r.X - origin.X - margin, r.Y - origin.Y - margin, r.Width + 2 * margin, r.Height + 2 * margin), _now));
+        }
+        return true;
+    }
+
     /// <summary>Scrolls the nearest scroller around the first element with this key so the element shows.</summary>
     public bool RevealKeyed(string key, double now)
     {

@@ -1,0 +1,59 @@
+# Working on gpu-cs, and building apps with it
+
+Notes for a coding agent (and anyone new). The README is the reference; this is what to do and in what order.
+Each command here exists in the tree; if one doesn't work, that's a bug to report or fix.
+
+## You can't see the window, so ask the app
+
+Every app built on `DesktopHost` runs headless from a script, NativeAOT and published builds included:
+
+```bash
+dotnet run --project samples/Gallery -- --headless -c "size 1000 640; check; shot /tmp/page.png"
+```
+
+The loop for a page you wrote:
+
+1. `check`: unnamed controls, text past its box, content cut off, targets under 24 px, contrast under
+   4.5:1, rows with no key and more, one line a problem with `file:line` and a fix in the framework's calls.
+2. `sweep`: `check` at the window's smallest size, each side of each breakpoint (`ui.Below`, `ui.ByWidth`)
+   and its own size, light and dark. A layout breaks most often at a breakpoint itself.
+3. `shot page.png`, or `shot part.png "Order" group` for one element scrolled into view, then look at the
+   picture. `check` passes pages that look wrong: a tile alone on a line, two labels touching.
+4. `tree "name" depth=2` and `find "name"` say where an element is, how big, and the line that made it.
+5. `alloc <command>` after one warm-up run: what a frame allocates. Steady frames allocate nothing.
+6. `film sheet.png 0.3 "name"` after `click ... nosettle`: every frame of an animation in one picture.
+
+`help` in the script lists every command. From C#, `HeadlessHost` does the same (`host.Check()`,
+`host.Click("Save", Role.Button)`, `host.Capture()`).
+
+## The compiler finds the rest
+
+The analyzers (GPUCS001 to 005, in the README) run in every app's build. Fix what they report rather than
+silencing them: a `$""` string each render, a literal colour, `Width(1).Grow()`, an unkeyed element in a
+loop, an icon button with no name.
+
+## Writing pages
+
+- `Render(ui)` describes the window from state; `Update(ui, msg)` changes state. Messages are structs.
+- Key anything that can appear, disappear or move: list rows, popups, conditional parts (`.Key(i)`).
+- Colours from `ui.Theme` (`t.Accent`, `t.AccentText`, `t.Readable(text, fill, under)`), not literals.
+- Text with numbers in it: `ui.Text($"{n} items")`, or `ui.Format($"...")` for a call taking a span.
+- Equal columns: `.Share()`. Content-sized growth: `.Grow()`. A fixed width that may give way: `.Shrink()`.
+- A layout that changes with the window: `ui.Below(1200)` or `ui.ByWidth(1200, narrow, wide)`, so `sweep`
+  knows the breakpoint.
+- Name every control a screen reader would meet: its own text, `.Label("...")` or `.LabelledBy(key)`.
+
+## Changing the framework
+
+When a page is hard to write, the fix usually belongs in gpu-cs, not in the page: a missing call, a check
+that should have caught it, a default that's wrong. Add it with a test that fails without the change, and
+say in the commit what was measured.
+
+- Build: `dotnet build GpuCs.slnx -c Release` (warnings are errors).
+- One test class: `dotnet run --project tests/GpuCs.Tests -c Release -- --treenode-filter "/*/*/LayoutChecksTests/*"`.
+- The full suite renders on the GPU and runs many windows at once: give it a memory cap and a timeout.
+  It runs under JIT and, for anything claimed allocation-free, under NativeAOT
+  (`dotnet publish tests/GpuCs.Tests -c Release -p:GpuCsStaticNative=true`), where the 0 B checks count.
+- Analyzer tests: `dotnet run --project tests/GpuCs.Analyzers.Tests -c Release`.
+- Breaking API changes are fine; there are no outside users yet.
+- Measure before claiming: a number from a run, a screenshot looked at, a test that fails without the fix.

@@ -12,6 +12,8 @@ public readonly record struct InspectorMsg(InspectorAct Act);
 internal interface IInspected
 {
     IElementInspector Elements { get; }
+    ReadOnlySpan<float> Breakpoints { get; }
+    bool Reveal(int visualId, float margin);
     void InspectorClosed(Inspector inspector);
 }
 

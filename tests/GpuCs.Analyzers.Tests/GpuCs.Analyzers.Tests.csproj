@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The analyzers run in the compiler, so their tests run on the JIT only (Roslyn doesn't run under NativeAOT). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>false</IsAotCompatible>
+    <GpuCsAnalyzers>false</GpuCsAnalyzers>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GpuCs.Analyzers\GpuCs.Analyzers.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs\GpuCs.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="TUnit" />
+  </ItemGroup>
+</Project>

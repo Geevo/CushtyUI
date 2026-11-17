@@ -13,6 +13,7 @@
     <Project Path="samples/SpringShapes/SpringShapes.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/GpuCs.Analyzers/GpuCs.Analyzers.csproj" />
     <Project Path="src/GpuCs.Desktop/GpuCs.Desktop.csproj" />
     <Project Path="src/GpuCs.Graphics.WebGpu/GpuCs.Graphics.WebGpu.csproj" />
     <Project Path="src/GpuCs.Platform.AtSpi/GpuCs.Platform.AtSpi.csproj" />
@@ -21,6 +22,7 @@
     <Project Path="src/GpuCs/GpuCs.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/GpuCs.Analyzers.Tests/GpuCs.Analyzers.Tests.csproj" />
     <Project Path="tests/GpuCs.Tests/GpuCs.Tests.csproj" />
   </Folder>
 </Solution>

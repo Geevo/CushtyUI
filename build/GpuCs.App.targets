@@ -22,6 +22,14 @@
     <RuntimeFrameworkVersion>$(GpuCsILCompilerVersion)</RuntimeFrameworkVersion>
   </PropertyGroup>
 
+  <!-- gpu-cs's analyzers (src/GpuCs.Analyzers): mistakes in UI code found as it is typed, GPUCS001 to GPUCS005.
+       Every executable gets them; GpuCsAnalyzers=false leaves them out, and <NoWarn>GPUCS002</NoWarn> or an
+       .editorconfig line (dotnet_diagnostic.GPUCS002.severity = none) turns one off. -->
+  <ItemGroup Condition="'$(GpuCsAnalyzers)' != 'false' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/GpuCs.Analyzers/GpuCs.Analyzers.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0" />
+  </ItemGroup>
+
   <!-- The tools for building an app (the headless script and its checks, the inspector) are in every build. A
        published one keeps them off until asked: the headless flag asks, and the inspector's shortcut needs
        GPUCS_DEVTOOLS=1. GpuCsDevTools=true makes a published build behave as dotnet run does; false leaves them out

@@ -1,0 +1,26 @@
+# gpu-cs
+
+> A minimal, NativeAOT-first, GPU-accelerated UI framework for C#/.NET 10. SDL3 for windows and input, Dawn
+> (WebGPU) for drawing, springs on a render thread. Apps describe the window from state in `Render(ui)` with a
+> fluent element API and change state in `Update(ui, msg)`; steady frames allocate nothing.
+
+Every app runs headless from a script (`--headless -c "check; shot a.png"`), so an agent can find elements,
+drive them, check a page for problems with file and line, and look at screenshots without a display.
+
+## Docs
+
+- [README](README.md): the element API, controls, text, layout, the headless script, analyzers, accessibility, building
+- [AGENTS.md](AGENTS.md): how to build and check a page without seeing it, and how to change the framework
+- [Architecture](docs/architecture.md): design, threads, measurements and known risks
+
+## Examples
+
+- [Gallery](samples/Gallery/GalleryApp.cs): 24 pages, one per area of the framework (`samples/Gallery/Pages/`)
+- [Inbox](samples/Inbox/Program.cs): text, scrolling, a virtualised list, text fields
+- [Controls](samples/Controls/Program.cs): checkboxes, switches, sliders, popups, tooltips
+- [Mail](samples/Mail/MailApp.cs): a mail client page with a rich-text editor and spellchecking
+
+## Optional
+
+- [Rune pitfalls](docs/rune-pitfalls.md): lessons from another GPU UI framework, mapped onto gpu-cs
+- [Windows bring-up](docs/windows-bringup.md)
