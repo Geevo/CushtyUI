@@ -73,6 +73,11 @@ public static class DesktopHost
         // Accessibility connects in the background; requests are answered on this thread between batches.
         using AtSpiBridge? a11y = app.SemanticTree != null
             ? AtSpiBridge.Start(windows.Semantics, windows.Semantics, options.Title, window.WakePlain, frames: windows.Semantics) : null;
+        // Windows: UI Automation, answered from each window's WM_GETOBJECT, which the window procedure hands to the bridge.
+        using GpuCs.Platform.Uia.UiaBridge? uia = OperatingSystem.IsWindows() && app.SemanticTree != null
+            ? GpuCs.Platform.Uia.UiaBridge.Start(windows.Semantics, windows.Semantics, hwnd => windows.FrameOf(hwnd), window.WakePlain) : null;
+        if (uia != null)
+            Sdl3Window.GetObject = (nint hwnd, nint wParam, nint lParam, out nint result) => uia.TryHandleGetObject(hwnd, wParam, lParam, out result);
         windows.ApplyPending(); // windows opened from OnStart
         window.Show();
 
@@ -132,6 +137,7 @@ public static class DesktopHost
                 while (!ui.QuitRequested && w.Ui.TryTakePostedEvent(out PlatformEvent posted)) Handle(w.App, w.Ui, in posted);
             }
             a11y?.Pump();
+            uia?.Pump();
             for (int i = 0; i < open.Count; i++)
             {
                 DesktopWindow w = open[i];
@@ -143,6 +149,7 @@ public static class DesktopHost
             }
             windows.ApplyPending();
             a11y?.AfterCommit();
+            uia?.AfterCommit();
             if (GpuCs.Diagnostics.ResizeTrace.Enabled && got) GpuCs.Diagnostics.ResizeTrace.Log("main", "committed");
         }
         // Windows resizes a window as soon as its size loop has been told, and until a frame of the new size arrives it shows
@@ -201,6 +208,7 @@ public static class DesktopHost
             if (windows.RenderError != null) break;
         }
 
+        Sdl3Window.GetObject = null;
         Sdl3Window.ModalPump = null;
         Sdl3Window.ModalSizing = null;
         long mainLoop = mainBase < 0 ? -1 : GC.GetAllocatedBytesForCurrentThread() - mainBase;
@@ -330,6 +338,12 @@ public static class DesktopHost
             Console.WriteLine($"  input->screen ms      : {fb.InputToScreenMs.Compute()} (wp_presentation)");
             Console.WriteLine($"  submit->screen ms     : {fb.SubmitToScreenMs.Compute()}");
             Console.WriteLine($"  animation             : {fb.ContinuingFrames} continuing frames, {fb.RepeatedRefreshes} refreshes showed no new frame; {(fb.PacedFrames == 0 ? "not paced" : $"{fb.PacedFrames} paced, {fb.LateFrames} a refresh late, lead {fb.LeadMs:F2} ms (frame {fb.WorkMs:F2} + margin {fb.MarginMs:F2})")}, refresh {fb.RefreshMs:F2} ms; {fb.Discarded} discarded");
+        }
+        if (render.Dwm is { } dwm)
+        {
+            Console.WriteLine($"  sample->refresh ms    : {dwm.SampleToRefreshMs.Compute()} (how old a frame's state is when its refresh shows it)");
+            Console.WriteLine($"  submit->refresh ms    : {dwm.SubmitToRefreshMs.Compute()}");
+            Console.WriteLine($"  animation             : {dwm.ContinuingFrames} continuing frames, {dwm.MissedFrames} missed by DWM; {(dwm.PacedFrames == 0 ? "not paced" : $"{dwm.PacedFrames} paced, lead {dwm.LeadMs:F2} ms (frame {dwm.WorkMs:F2} + margin {dwm.MarginMs:F2})")}, refresh {dwm.RefreshMs:F2} ms");
         }
         Console.WriteLine($"  gpu pass µs           : {(s.GpuTimingSupported ? s.GpuUs.Compute().ToString() : "unavailable (no timestamp-query feature, or GPUCS_GPU_TIMING=0)")}");
         Console.WriteLine($"  frame allocations     : {s.FrameAllocatedBytes} bytes total, {s.AllocatingFrames} allocating frames (after 30 warm-up)");

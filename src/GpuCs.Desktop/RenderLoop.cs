@@ -40,6 +40,9 @@ internal sealed class RenderLoop
     public long RenderThreadTotalAllocatedBytes { get; private set; }
     /// <summary>Wayland: when frames reached the screen (wp_presentation), and the pacing that uses it.</summary>
     public WaylandPresentationFeedback? Feedback { get; private set; }
+    /// <summary>Windows: pacing from DWM's composition timing, which also measures what it paces.</summary>
+    public DwmFramePacing? Dwm { get; private set; }
+    private IFramePacer? _pacer;
 
     private volatile bool _resetStats;
     private long _presentedSize;
@@ -114,7 +117,9 @@ internal sealed class RenderLoop
         }
         _ready.Set();
         Feedback = WaylandPresentationFeedback.TryCreate(_surface);
-        _snapshot.PaceAtFrameStart = Feedback != null && !WaylandPresentationFeedback.PacingDisabled;
+        Dwm = OperatingSystem.IsWindows() ? DwmFramePacing.TryCreate(_surface) : null;
+        _pacer = (IFramePacer?)Feedback ?? Dwm;
+        _snapshot.PaceAtFrameStart = Feedback != null && !WaylandPresentationFeedback.PacingDisabled || Dwm != null && !DwmFramePacing.PacingDisabled;
         if (_options.LiveStats && Feedback != null)
             Console.WriteLine($"[gpu-cs] presentation feedback: wp_presentation{(WaylandPresentationFeedback.PacingDisabled ? ", pacing off (GPUCS_PACING=fifo)" : ", frames paced to it")}");
 
@@ -123,6 +128,7 @@ internal sealed class RenderLoop
             Loop(renderer);
             Feedback?.Drain(200);
             Feedback?.Dispose();
+            Dwm?.Dispose();
         }
         catch (Exception e)
         {
@@ -204,7 +210,7 @@ internal sealed class RenderLoop
             {
                 _resetStats = false;
                 Stats.Reset();
-                Feedback?.Reset();
+                _pacer?.Reset();
                 lastPresent = 0;
             }
             // 1. Apply pending commands (cheap; no app code runs here).
@@ -226,7 +232,7 @@ internal sealed class RenderLoop
             {
                 lastPresent = 0;
                 _continuing = false;
-                Feedback?.Poll();
+                _pacer?.Poll();
                 // Input whose commands changed nothing on screen (a wheel at the end of a list, a hover
                 // that stayed put) has no present to measure. Without this, its timestamp was charged to
                 // whatever frame came next, seconds later.
@@ -253,12 +259,12 @@ internal sealed class RenderLoop
             // 3a. With the compositor's presentation times, a frame starts just before the refresh that will show
             //     it, with nothing queued ahead, instead of as soon as the swapchain has an image: under FIFO
             //     that ran two frames ahead of the display while anything animated or a drag streamed in.
-            Feedback?.Pace(_stopping, _beforeFrameStart);
+            _pacer?.Pace(_stopping, _beforeFrameStart);
 
             bool wasAnimating = _compositor.IsAnimating;
             long tAcquire = Stopwatch.GetTimestamp();
             FrameStatus status = renderer.BeginFrame();
-            Feedback?.Acquired(Stopwatch.GetTimestamp());
+            _pacer?.Acquired(Stopwatch.GetTimestamp());
             if (GpuCs.Diagnostics.ResizeTrace.Enabled)
                 GpuCs.Diagnostics.ResizeTrace.Log("render", $"acquire {status} in {Stopwatch.GetElapsedTime(tAcquire).TotalMilliseconds:F2} ms (viewport {_compositor.ViewportPixelWidth}x{_compositor.ViewportPixelHeight})");
             if (status == FrameStatus.DeviceLost)
@@ -287,10 +293,10 @@ internal sealed class RenderLoop
             long aTick = GC.GetAllocatedBytesForCurrentThread();
             _compositor.BuildScene(_scene, now);
             long aBuild = GC.GetAllocatedBytesForCurrentThread();
-            Feedback?.BeforePresent(pendingInput, _continuing);
+            _pacer?.BeforePresent(pendingInput, _continuing);
             renderer.EndFrame(_scene, _compositor.ClearColor, _compositor.Scale, _glyphs, _compositor.Images);
             Volatile.Write(ref _presentedSize, ((long)_compositor.ViewportPixelWidth << 32) | (uint)_compositor.ViewportPixelHeight);
-            Feedback?.AfterPresent(Stopwatch.GetTimestamp());
+            _pacer?.AfterPresent(Stopwatch.GetTimestamp());
             _continuing = _compositor.IsAnimating || _compositor.IsLooping;
             long aEnd = GC.GetAllocatedBytesForCurrentThread();
             _compositor.WriteSnapshot(_snapshot, now);

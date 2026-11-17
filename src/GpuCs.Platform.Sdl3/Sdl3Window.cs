@@ -93,6 +93,12 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
                 if (_hwnd != 0) WindowsFrame.Apply(_hwnd);
             }
         }
+        else if (OperatingSystem.IsWindows())
+        {
+            // The system's frame: our procedure is still put in front, for what is asked of every window (UI Automation).
+            nint hwnd = GetPointer(Sdl.SDL_GetWindowProperties(_window), "SDL.window.win32.hwnd");
+            if (hwnd != 0) WindowsFrame.Attach(hwnd);
+        }
         if (s_wakeType == 0) s_wakeType = Sdl.SDL_RegisterEvents(2); // presentation changed, plain wake
         _wakeType = s_wakeType;
         if (Environment.GetEnvironmentVariable("GPUCS_BENCH_WHEEL") is { Length: > 0 } wheel) StartBench(wheel, key: false);
@@ -273,6 +279,16 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
 
     // Windows: the handle of a window with a frame of our own, which Windows' own commands then drive (WindowsFrame).
     private readonly nint _hwnd;
+
+    /// <summary>The window's native handle on Windows (any frame), 0 elsewhere.</summary>
+    public nint NativeHandle => OperatingSystem.IsWindows() ? GetPointer(Sdl.SDL_GetWindowProperties(_window), "SDL.window.win32.hwnd") : 0;
+
+    /// <summary>
+    /// Windows: answers a <c>WM_GETOBJECT</c> (a UI Automation client asking for the window's provider): true with the
+    /// result to return, or false for SDL's. Set by the host; called on the main thread inside the window procedure.
+    /// </summary>
+    public delegate bool GetObjectHandler(nint window, nint wParam, nint lParam, out nint result);
+    public static GetObjectHandler? GetObject { get; set; }
 
     public bool IsMaximized => _hwnd != 0 && OperatingSystem.IsWindows()
         ? WindowsFrame.IsMaximized(_hwnd)

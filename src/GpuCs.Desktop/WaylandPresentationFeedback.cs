@@ -24,7 +24,7 @@ namespace GpuCs.Desktop;
 /// its own event queue, dispatched on its render thread. Allocation-free after creation.
 /// GPUCS_PACING=fifo turns the pacing off (feedback is still measured).
 /// </summary>
-internal sealed unsafe class WaylandPresentationFeedback : IDisposable
+internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposable
 {
     public static readonly bool PacingDisabled = Environment.GetEnvironmentVariable("GPUCS_PACING") == "fifo";
 

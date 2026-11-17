@@ -55,6 +55,14 @@ internal sealed class DesktopWindows : IWindowSystem, IDisposable
     /// <summary>Open windows, the main one first.</summary>
     public List<DesktopWindow> Open { get; } = [];
 
+    /// <summary>The semantic tree's visual id of the window with this native handle (Windows), or -1: its root, once the tree has been read.</summary>
+    public int FrameOf(nint nativeWindow)
+    {
+        foreach (DesktopWindow w in Open)
+            if (w.Window.NativeHandle == nativeWindow) return w.Handle.FrameId;
+        return -1;
+    }
+
     /// <summary>The first error of any render thread.</summary>
     public Exception? RenderError
     {

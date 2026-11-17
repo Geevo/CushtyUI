@@ -26,6 +26,7 @@ namespace GpuCs.Platform.Sdl3;
 internal static unsafe partial class WindowsFrame
 {
     private const int GwlStyle = -16, GwlpWndProc = -4;
+    private const uint UiaGetObject = 0x003D; // WM_GETOBJECT
     private const uint WsPopup = 0x80000000, WsCaption = 0x00C00000, WsSysMenu = 0x00080000, WsThickFrame = 0x00040000,
         WsMinimizeBox = 0x00020000, WsMaximizeBox = 0x00010000;
     private const uint WmNcDestroy = 0x0082, WmNcCalcSize = 0x0083, WmNcHitTest = 0x0084, WmNcMouseMove = 0x00A0,
@@ -52,21 +53,33 @@ internal static unsafe partial class WindowsFrame
         public Rect MaximizeButton; // client px, empty for none
         public bool Over;           // the pointer is on the button as a non-client area
         public bool Down;           // the button is held, the window plain client area until it is let go
+        public bool Custom;         // the window draws its own frame (Apply): the rest of this procedure is for those
         public bool Sizing;         // Windows is in its loop for a drag of the window's edge or title bar
         public bool Pumping;        // the app is being run from inside it
     }
 
     private static readonly ConcurrentDictionary<nint, State> s_windows = new();
 
+    /// <summary>
+    /// Puts our procedure in front of SDL's, for messages SDL doesn't know: <c>WM_GETOBJECT</c> (UI Automation) for any window,
+    /// and everything below for one that draws its own frame. Call once, before it is shown.
+    /// </summary>
+    public static void Attach(nint window)
+    {
+        if (s_windows.ContainsKey(window)) return;
+        // Registered before the procedure is swapped in, which may be called at once.
+        var state = new State();
+        s_windows[window] = state;
+        state.Previous = SetWindowLongPtrW(window, GwlpWndProc, (nint)(delegate* unmanaged<nint, uint, nint, nint, nint>)&WindowProc);
+    }
+
     /// <summary>Makes the window a framed one that draws its own frame. Call once, before it is shown.</summary>
     public static void Apply(nint window)
     {
         uint style = (uint)GetWindowLongPtrW(window, GwlStyle);
         style = (style & ~WsPopup) | WsCaption | WsSysMenu | WsThickFrame | WsMinimizeBox | WsMaximizeBox;
-        // Registered before the procedure is swapped in, which may be called at once.
-        var state = new State();
-        s_windows[window] = state;
-        state.Previous = SetWindowLongPtrW(window, GwlpWndProc, (nint)(delegate* unmanaged<nint, uint, nint, nint, nint>)&WindowProc);
+        Attach(window);
+        s_windows[window].Custom = true;
         SetWindowLongPtrW(window, GwlStyle, (nint)style);
         // Has the frame measured again, through the procedure above.
         SetWindowPos(window, 0, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
@@ -117,8 +130,15 @@ internal static unsafe partial class WindowsFrame
     private static nint WindowProc(nint window, uint message, nint wParam, nint lParam)
     {
         if (!s_windows.TryGetValue(window, out State? state) || state.Previous == 0) return DefWindowProcW(window, message, wParam, lParam);
+        // A window with the system's frame: only what is asked of every window, the rest is SDL's and Windows'.
+        if (!state.Custom && message != UiaGetObject && message != WmNcDestroy) return CallWindowProcW(state.Previous, window, message, wParam, lParam);
         switch (message)
         {
+            case UiaGetObject:
+                // A UI Automation client asking for this window's provider: the app's bridge answers for the windows it has.
+                if (Sdl3Window.GetObject is { } getObject && getObject(window, wParam, lParam, out nint provider)) return provider;
+                break;
+
             case WmNcCalcSize:
                 // The client area is the whole window, with nothing of the system's frame. Maximised, a window with a
                 // sizing border overhangs the screen by that border on every side: keep to the screen's work area.
