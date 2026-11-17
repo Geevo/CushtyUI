@@ -169,6 +169,7 @@ public static class DesktopHost
                 int inset = target.Window.Inset;
                 WaitForPresent(target, pw2 + 2 * inset, ph2 + 2 * inset);
             };
+            if (Environment.GetEnvironmentVariable("GPUCS_SIZING_AHEAD") != "0") // 0: let the window lead (a diagnostic)
             Sdl3Window.ModalSizing = (id, pw2, ph2) =>
             {
                 if (ui.QuitRequested || pw2 <= 0 || ph2 <= 0) return;

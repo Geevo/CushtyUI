@@ -49,13 +49,16 @@
   <PropertyGroup>
     <GpuCsNativeRid>$(RuntimeIdentifier)</GpuCsNativeRid>
     <GpuCsNativeRid Condition="'$(GpuCsNativeRid)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux-x64</GpuCsNativeRid>
+    <GpuCsNativeRid Condition="'$(GpuCsNativeRid)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-x64</GpuCsNativeRid>
     <GpuCsNativeDir>$(MSBuildThisFileDirectory)../native/out/$(GpuCsNativeRid)/</GpuCsNativeDir>
     <GpuCsNativeShared Condition="'$(OutputType)' == 'Exe' and Exists('$(GpuCsNativeDir)libgpucs-native.so') and Exists('$(GpuCsNativeDir)libwebgpu_dawn.so')">true</GpuCsNativeShared>
     <GpuCsNativeShared Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">false</GpuCsNativeShared>
+    <!-- Windows: our Dawn (native/scripts/dawn-windows.ps1, with native/patches/dawn applied) in place of WebGPUSharp's. -->
+    <GpuCsNativeDawnWin Condition="'$(OutputType)' == 'Exe' and $([MSBuild]::IsOSPlatform('Windows')) and Exists('$(GpuCsNativeDir)webgpu_dawn.dll')">true</GpuCsNativeDawnWin>
   </PropertyGroup>
 
   <!-- WebGPUSharp's Dawn would be listed in deps.json and found first; leave it out so ours is the one loaded. -->
-  <Target Name="GpuCsDropPackageDawn" AfterTargets="ResolvePackageAssets" Condition="'$(GpuCsNativeShared)' == 'true'">
+  <Target Name="GpuCsDropPackageDawn" AfterTargets="ResolvePackageAssets" Condition="'$(GpuCsNativeShared)' == 'true' or '$(GpuCsNativeDawnWin)' == 'true'">
     <ItemGroup>
       <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="'%(Filename)' == 'webgpu_dawn'" />
       <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(Filename)' == 'webgpu_dawn'" />
@@ -64,6 +67,15 @@
   <Target Name="GpuCsCopySharedNative" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(GpuCsNativeShared)' == 'true'">
     <Copy SourceFiles="$(GpuCsNativeDir)libgpucs-native.so" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(GpuCsNativeDir)libwebgpu_dawn.so" DestinationFiles="$(OutDir)webgpu_dawn.so" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="GpuCsCopyWindowsDawn" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(GpuCsNativeDawnWin)' == 'true'">
+    <Copy SourceFiles="$(GpuCsNativeDir)webgpu_dawn.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="GpuCsPublishWindowsDawn" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(GpuCsNativeDawnWin)' == 'true' and '$(GpuCsStaticNative)' != 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'webgpu_dawn'" />
+      <ResolvedFileToPublish Include="$(GpuCsNativeDir)webgpu_dawn.dll" RelativePath="webgpu_dawn.dll" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
   </Target>
   <Target Name="GpuCsPublishSharedNative" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(GpuCsNativeShared)' == 'true'">
     <ItemGroup>
