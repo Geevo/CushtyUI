@@ -186,7 +186,7 @@ public class SemanticsTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SettingsApp();
         using var host = Host(app, fonts);
-        var output = new StringWriter();
+        var output = new StringWriter { NewLine = "\n" }; // the script's lines end the same on every OS
         int code = HeadlessScript.Execute(host, new StringReader("""
             # comments and blank lines are skipped
 

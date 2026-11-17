@@ -1,0 +1,7 @@
+# The repo is stored with LF and must be checked out with LF everywhere: the tests compare raw string
+# literals in the sources with text the app writes with \n, so a CRLF checkout (core.autocrlf on
+# Windows) fails them.
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+*.otf binary

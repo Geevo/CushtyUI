@@ -310,7 +310,7 @@ public class WindowTests
                 close
                 windows
                 """;
-            var output = new StringWriter();
+            var output = new StringWriter { NewLine = "\n" }; // the script's lines end the same on every OS
             int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
             string text = output.ToString();
             await Assert.That(code).IsEqualTo(0).Because(text);

@@ -8,4 +8,5 @@ artifacts/
 # native build: fetched sources, outputs and compiler cache
 native/src/
 native/out/
+native/build/
 native/.cache/
