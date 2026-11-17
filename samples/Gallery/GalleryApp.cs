@@ -202,7 +202,8 @@ public sealed partial class GalleryApp : UiApp<Msg>
         Theme t = ui.Theme;
         using (ui.TitleBar().Key(9).Padding(new Edges(16, 0, 0, 0)).Begin())
         {
-            ui.Text("gpu-cs · Gallery").Key(1).Grow().FontSize(Look.Small).TextColor(ui.WindowActive ? t.Text : t.MutedText);
+            ui.WindowButtons(TitleBarSide.Start);
+            ui.Text("gpu-cs · Gallery").Key(1).Grow().FontSize(Look.Small).TextColor(t.Text);
             ui.WindowButtons();
         }
     }

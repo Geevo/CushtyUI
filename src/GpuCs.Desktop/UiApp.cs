@@ -586,7 +586,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             // Fields' own keys (a number's steps, a calendar's days), then a focused text field's (caret, selection,
             // editing, clipboard, undo).
             case PlatformEventKind.KeyDown when ev.Key == Keys.Space && ev.Modifiers == KeyModifiers.Alt && !ev.Repeat && ui.Frame == WindowFrame.Custom:
-                ui.ShowWindowMenu(0, Ui<TMsg>.TitleBarHeight); // the system's frame opens it at its title bar
+                ui.ShowWindowMenu(0, ui.FrameStyle.TitleBarHeight); // the system's frame opens it at its title bar
                 break;
             case PlatformEventKind.KeyDown when tree.FieldKey(ev.Key, ev.Modifiers, ui.Now, out bool fieldSend, out TMsg fieldMessage):
                 if (fieldSend) Dispatch(ui, fieldMessage);
@@ -1229,6 +1229,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         _ui.CustomFrame = ui.Frame == WindowFrame.Custom;
         _ui.WindowMaximized = ui.IsMaximized;
         _ui.WindowActive = ui.IsActive;
+        _ui.FrameStyle = ui.FrameStyle;
         // A pass can leave a virtualised list needing other rows (first layout, a resize): describe again.
         // Twice is enough: the second pass is laid out at the sizes the first one settled.
         // One more drops a tooltip whose element this render removed.

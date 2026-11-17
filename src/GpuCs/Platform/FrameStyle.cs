@@ -1,4 +1,5 @@
 using System.Globalization;
+using GpuCs.UI;
 
 namespace GpuCs.Platform;
 
@@ -76,6 +77,44 @@ public sealed class FrameStyle
     /// <summary>Logical px of surface round the window on each side, what the shadow reaches (at least <see cref="ResizeOutside"/>).</summary>
     public required int Margin { get; init; }
 
+    /// <summary>Height of the title bar, logical px: Breeze's from the title font and button size, libadwaita's header bar's 47.</summary>
+    public float TitleBarHeight { get; init; } = 36;
+
+    /// <summary>The caption buttons at the start of the title bar and at its end, in order, as the desktop lays them out.</summary>
+    public WindowPart[] ButtonsStart { get; init; } = [];
+    public WindowPart[] ButtonsEnd { get; init; } = [WindowPart.Minimize, WindowPart.Maximize, WindowPart.Close];
+
+    /// <summary>A caption button's box, logical px square: what takes the click.</summary>
+    public float ButtonSize { get; init; } = 34;
+
+    /// <summary>Between two caption buttons, logical px.</summary>
+    public float ButtonGap { get; init; }
+
+    /// <summary>From the window's side to the outermost caption button, and from the bar's top to the buttons, logical px.</summary>
+    public float ButtonSidePad { get; init; }
+    public float ButtonTopPad { get; init; }
+
+    /// <summary>
+    /// Breeze: the close button's red (the colour scheme's inactive header ForegroundNegative, as KWin's decoration
+    /// palette takes it), lightened 150% under the pointer and darkened 200% while pressed as QColor does.
+    /// </summary>
+    public ColorF CloseColor { get; init; }
+
+    /// <summary>Breeze's OutlineCloseButton: the close button sits on its red circle even when the pointer isn't on it.</summary>
+    public bool CloseAlwaysRed { get; init; }
+
+    /// <summary>
+    /// The desktop's button layout in GTK's form (<c>org.gnome.desktop.wm.preferences button-layout</c>, e.g.
+    /// <c>appmenu:minimize,maximize,close</c>), which the host reads from the settings portal before the first window
+    /// opens, as GTK does in a sandbox. Used by the Adwaita style; null to read GTK's settings.ini or take GNOME's default.
+    /// </summary>
+    public static string? GtkButtonLayout
+    {
+        get => s_gtkLayout;
+        set { s_gtkLayout = value; if (s_current?.Name == "adwaita") s_current = null; }
+    }
+    private static string? s_gtkLayout;
+
     /// <summary>The desktop's style: Breeze from the user's KDE settings under Plasma, Adwaita elsewhere, or as
     /// GPUCS_FRAME_STYLE (breeze, adwaita) says.</summary>
     public static FrameStyle Current => s_current ??= Detect(Environment.GetEnvironmentVariable("GPUCS_FRAME_STYLE"),
@@ -84,10 +123,60 @@ public sealed class FrameStyle
 
     internal static FrameStyle Detect(string? forced, string? desktop)
     {
-        if (string.Equals(forced, "adwaita", StringComparison.OrdinalIgnoreCase)) return Adwaita;
         if (string.Equals(forced, "breeze", StringComparison.OrdinalIgnoreCase)) return Breeze(KdeConfigDirs());
-        if (desktop != null && desktop.Split(':').Contains("KDE", StringComparer.OrdinalIgnoreCase)) return Breeze(KdeConfigDirs());
-        return Adwaita;
+        if (!string.Equals(forced, "adwaita", StringComparison.OrdinalIgnoreCase)
+            && desktop != null && desktop.Split(':').Contains("KDE", StringComparer.OrdinalIgnoreCase)) return Breeze(KdeConfigDirs());
+        string? layout = s_gtkLayout ?? ReadIni(KdeConfigDirs(), "gtk-4.0/settings.ini", "Settings").GetValueOrDefault("gtk-decoration-layout");
+        return layout == null ? Adwaita : WithGtkLayout(Adwaita, layout);
+    }
+
+    // The style with its buttons laid out as GTK's "start:end" layout says.
+    internal static FrameStyle WithGtkLayout(FrameStyle style, string layout)
+    {
+        var (start, end) = ParseGtkLayout(layout);
+        return new FrameStyle
+        {
+            Name = style.Name, TopCorner = style.TopCorner, BottomCorner = style.BottomCorner, ShadowCornerGrows = style.ShadowCornerGrows,
+            Active = style.Active, Inactive = style.Inactive, FadeSeconds = style.FadeSeconds, CssEaseOut = style.CssEaseOut,
+            InnerOutline = style.InnerOutline, ResizeOutside = style.ResizeOutside, CornerAlong = style.CornerAlong,
+            CornerFromTop = style.CornerFromTop, FarCornersExclusive = style.FarCornersExclusive, ResizeInCorners = style.ResizeInCorners,
+            Margin = style.Margin, TitleBarHeight = style.TitleBarHeight, ButtonSize = style.ButtonSize, ButtonGap = style.ButtonGap,
+            ButtonSidePad = style.ButtonSidePad, ButtonTopPad = style.ButtonTopPad, ButtonsStart = start, ButtonsEnd = end,
+        };
+    }
+
+    /// <summary>GTK's decoration layout, "minimize,maximize:close": the buttons before the colon go at the start.</summary>
+    internal static (WindowPart[] Start, WindowPart[] End) ParseGtkLayout(string layout)
+    {
+        int colon = layout.IndexOf(':');
+        string start = colon < 0 ? layout : layout[..colon], end = colon < 0 ? "" : layout[(colon + 1)..];
+        static WindowPart[] Parts(string side)
+        {
+            var parts = new List<WindowPart>();
+            foreach (string name in side.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                WindowPart part = name switch { "minimize" => WindowPart.Minimize, "maximize" => WindowPart.Maximize, "close" => WindowPart.Close, _ => WindowPart.None };
+                if (part != WindowPart.None && !parts.Contains(part)) parts.Add(part);
+            }
+            return [.. parts];
+        }
+        return (Parts(start), Parts(end));
+    }
+
+    /// <summary>KWin's ButtonsOnLeft and ButtonsOnRight, a letter a button: I minimise, A maximise, X close.</summary>
+    internal static (WindowPart[] Start, WindowPart[] End) ParseKWinButtons(string left, string right)
+    {
+        static WindowPart[] Parts(string side)
+        {
+            var parts = new List<WindowPart>();
+            foreach (char c in side)
+            {
+                WindowPart part = c switch { 'I' => WindowPart.Minimize, 'A' => WindowPart.Maximize, 'X' => WindowPart.Close, _ => WindowPart.None };
+                if (part != WindowPart.None && !parts.Contains(part)) parts.Add(part);
+            }
+            return [.. parts];
+        }
+        return (Parts(left), Parts(right));
     }
 
     /// <summary>The corner radius as drawn at <paramref name="scale"/>.</summary>
@@ -123,6 +212,15 @@ public sealed class FrameStyle
         FarCornersExclusive = true,
         ResizeInCorners = true,
         Margin = 25,
+        // _header-bar.scss: headerbar min-height 47px, its box padded 6px 7px 7px; windowcontrols border-spacing 3px,
+        // each button min-width 24px and padding 5px (34 x 34), its image a 24 px circle (16 px icon, padding 4px).
+        // GNOME's own default layout, appmenu:close, unless the desktop says otherwise.
+        TitleBarHeight = 47,
+        ButtonSize = 34,
+        ButtonGap = 3,
+        ButtonSidePad = 6, // the header bar's 7 px padding, less its -1 px margin each side
+        ButtonTopPad = 6,
+        ButtonsEnd = [WindowPart.Close],
     };
 
     /// <summary>
@@ -141,6 +239,32 @@ public sealed class FrameStyle
     {
         var breeze = ReadIni(configDirs, "breezerc", "Common");
         var kde = ReadIni(configDirs, "kdeglobals", "KDE");
+        var windeco = ReadIni(configDirs, "breezerc", "Windeco");
+        var kwin = ReadIni(configDirs, "kwinrc", "org.kde.kdecoration2");
+        var wm = ReadIni(configDirs, "kdeglobals", "WM");
+        ColorF red = ParseColor(ReadIni(configDirs, "kdeglobals", "Colors:Header][Inactive").GetValueOrDefault("ForegroundNegative"))
+            ?? ParseColor(ReadIni(configDirs, "kdeglobals", "Colors:Header").GetValueOrDefault("ForegroundNegative"))
+            ?? new ColorF(218 / 255f, 68 / 255f, 83 / 255f);
+        // KWin's defaults: the window menu and on-all-desktops left, help, minimise, maximise and close right.
+        var (start, end) = ParseKWinButtons(kwin.GetValueOrDefault("ButtonsOnLeft", "MS"), kwin.GetValueOrDefault("ButtonsOnRight", "HIAX"));
+        // The title font, kdeglobals' [WM] activeFont (Noto Sans 10 by default), in px at 96 dpi. KDecoration's gridUnit
+        // is the height of its 'M' rounded up to even, the title bar the taller of the font and the button plus 4 px
+        // above and below (TitleBar_TopMargin, TitleBar_BottomMargin x smallSpacing). Taken with Noto Sans's metrics
+        // (cap height 0.714, ascent 1.069, descent 0.293 of the em): 10 pt gives 10, 20 px buttons and a 28 px bar,
+        // as measured on KWin 6.8.
+        float pt = ParseFloat(wm.GetValueOrDefault("activeFont")?.Split(',') is { Length: > 1 } f ? f[1] : null, 10);
+        float px = pt * 96 / 72;
+        int grid = (int)MathF.Ceiling(px * 0.714f - 0.01f);
+        if (grid % 2 != 0) grid++;
+        float button = windeco.GetValueOrDefault("ButtonSize") switch
+        {
+            "ButtonTiny" => grid,
+            "ButtonSmall" => (int)(grid * 1.5f),
+            "ButtonLarge" => (int)(grid * 2.5f),
+            "ButtonVeryLarge" => (int)(grid * 3.5f),
+            _ => grid * 2,
+        };
+        float fontHeight = MathF.Round(px * 1.069f) + MathF.Round(px * 0.293f);
         string size = breeze.GetValueOrDefault("ShadowSize", "ShadowLarge");
         // s_shadowParams: (offset y, shadow1 radius, opacity, shadow2 radius, opacity, offset y)
         (int Offset, int R1, float A1, int R2, float A2, int O2)? p = size switch
@@ -188,6 +312,15 @@ public sealed class FrameStyle
             CornerAlong = 2 * LargeSpacing,
             CornerFromTop = 4 + 2 * LargeSpacing,
             Margin = margin + 1, // and a pixel for the outline
+            TitleBarHeight = MathF.Max(fontHeight, button) + 8,
+            ButtonsStart = start,
+            ButtonsEnd = end,
+            ButtonSize = button,
+            ButtonGap = 4, // TitleBar_ButtonSpacing x smallSpacing
+            ButtonSidePad = 4, // TitleBar_SideMargin x smallSpacing
+            ButtonTopPad = 4, // TitleBar_TopMargin x smallSpacing
+            CloseColor = red,
+            CloseAlwaysRed = ParseBool(breeze.GetValueOrDefault("OutlineCloseButton"), false),
         };
     }
 
@@ -332,6 +465,28 @@ public sealed class FrameStyle
             }
         }
         return values;
+    }
+
+    /// <summary>QColor::lighter (factor 150) and darker (200): the HSV value scaled, saturation giving way past white.</summary>
+    public static ColorF QtLighter(ColorF c, float factor)
+    {
+        float max = MathF.Max(c.R, MathF.Max(c.G, c.B)), min = MathF.Min(c.R, MathF.Min(c.G, c.B));
+        float h = 0, sat = max > 0 ? (max - min) / max : 0, v = max;
+        if (max > min)
+        {
+            float d = max - min;
+            h = max == c.R ? (c.G - c.B) / d : max == c.G ? 2 + (c.B - c.R) / d : 4 + (c.R - c.G) / d;
+            if (h < 0) h += 6;
+        }
+        v *= factor;
+        if (v > 1) { sat = MathF.Max(0, sat - (v - 1)); v = 1; }
+        int i = (int)MathF.Floor(h) % 6;
+        float fr = h - MathF.Floor(h), p = v * (1 - sat), q = v * (1 - sat * fr), t = v * (1 - sat * (1 - fr));
+        return i switch
+        {
+            0 => new(v, t, p, c.A), 1 => new(q, v, p, c.A), 2 => new(p, v, t, c.A),
+            3 => new(p, q, v, c.A), 4 => new(t, p, v, c.A), _ => new(v, p, q, c.A),
+        };
     }
 
     private static int ParseInt(string? s, int fallback) => int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : fallback;

@@ -34,6 +34,12 @@ public static class DesktopHost
         if (fonts == null) Console.Error.WriteLine("[gpu-cs] warning: no font found (set GPUCS_FONT); text will not render.");
         GpuCs.Imaging.ImageSource.InstallDefaultDecoder(SdlImage.TryCreate());
 
+        // libadwaita's buttons go where the desktop's button layout says, which GNOME keeps in GSettings: read it from
+        // the settings portal, as GTK does in a sandbox, before the first frame is drawn.
+        if (options.Frame == WindowFrame.Custom && FrameStyle.GtkButtonLayout == null && FrameStyle.Current.Name == "adwaita"
+            && PortalSettings.ReadString("org.gnome.desktop.wm.preferences", "button-layout") is { Length: > 0 } layout)
+            FrameStyle.GtkButtonLayout = layout;
+
         using var windows = new DesktopWindows(options, clock, fonts, shaper);
         var mainHandle = new AppWindow(app, new WindowOptions { Title = options.Title, Width = options.Width, Height = options.Height, MinWidth = options.MinWidth, MinHeight = options.MinHeight, Frame = options.Frame }, null, windows) { IsOpen = true };
         DesktopWindow main = windows.Create(mainHandle, show: false);

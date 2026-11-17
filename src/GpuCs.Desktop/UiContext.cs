@@ -113,6 +113,9 @@ public sealed class UiContext : ICompositorSink
     /// <summary>Who draws this window's frame: the system, or the app (<see cref="WindowFrame.Custom"/>).</summary>
     public WindowFrame Frame { get; internal set; }
 
+    /// <summary>How the desktop draws a window's frame and caption buttons, which a custom frame follows (<see cref="FrameStyle.Current"/>).</summary>
+    public FrameStyle FrameStyle { get; internal set; } = FrameStyle.Current;
+
     /// <summary>The window is maximized.</summary>
     public bool IsMaximized => WindowControls?.IsMaximized ?? false;
 

@@ -143,6 +143,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public long ShiftedUntil;       // a snapshot frame: offsets presented before it may not have the last shift yet
         public bool SentStick;          // StickToEnd() as last sent with the extent
         public bool RevealGroup;        // has ShowOnHover elements below it that it shows while hovered
+        public bool HasSharers;         // has SharesHover elements below it that follow its hover and press
         public bool VRowsSwapped;       // another ListRows took the list over (another chat): put it back where it was read
         public float ScrollY;           // presented scroll offset, from the snapshot
         public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
@@ -805,6 +806,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.OwnDisabled = desc.Disabled;
                 if (node.Paint.ShowOnHover && node.Parent >= 0 && FindUp(node.Parent, pressable: false) is >= 0 and int group)
                     _nodes[group].RevealGroup = true;
+                if (node.Paint.SharesHover && node.Parent >= 0 && FindUp(node.Parent, pressable: false) is >= 0 and int owner)
+                    _nodes[owner].HasSharers = true;
                 SyncPaint(n, interaction: disabledToggled && !isNew);
                 if (isNew && node.Paint.Morph != 0 && _animateLayout) AddMorphTarget(n);
             }
@@ -1156,8 +1159,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private void DropDisabledInteraction()
     {
         if (_focused >= 0 && _nodes[_focused].Disabled) SetFocus(-1);
-        if (_hovered >= 0 && _nodes[_hovered].Disabled) { int h = _hovered; _hovered = -1; SyncPaint(h, interaction: true); }
-        if (_pressed >= 0 && _nodes[_pressed].Disabled) { int p = _pressed; _pressed = -1; SyncPaint(p, interaction: true); }
+        if (_hovered >= 0 && _nodes[_hovered].Disabled) { int h = _hovered; _hovered = -1; SyncInteraction(h); }
+        if (_pressed >= 0 && _nodes[_pressed].Disabled) { int p = _pressed; _pressed = -1; SyncInteraction(p); }
         if (_sliding >= 0 && _nodes[_sliding].Disabled) _sliding = -1;
         if (_held >= 0 && _nodes[_held].Disabled) _held = -1;
         if (_selecting >= 0 && _nodes[_selecting].Disabled) _selecting = -1;
@@ -1185,6 +1188,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_hovered == n) _hovered = -1;
         if (_revealGroup == n) _revealGroup = -1;
         node.RevealGroup = false;
+        node.HasSharers = false;
         if (_pressed == n) _pressed = -1;
         if (_focused == n)
             _focused = IsListRow(n) && node.Parent >= 0 && _nodes[node.Parent].Alive ? node.Parent : -1; // the list holds it while the row is away
@@ -2786,8 +2790,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         ref Node node = ref _nodes[n];
         ref PaintStyle p = ref node.Paint;
         ColorF fill = p.Fill;
-        if (n == _pressed && p.HasPressedFill) fill = p.PressedFill;
-        else if ((n == _hovered || n == _pressed) && p.HasHoverFill) fill = p.HoverFill;
+        int state = n; // whose hover and press this element shows: its own, or with SharesHover its owner's
+        if (p.SharesHover) state = node.Parent >= 0 ? FindUp(node.Parent, pressable: false) : -1;
+        if (state >= 0 && state == _pressed && p.HasPressedFill) fill = p.PressedFill;
+        else if (state >= 0 && (state == _hovered || state == _pressed) && p.HasHoverFill) fill = p.HoverFill;
 
         ColorF borderColor = p.BorderColor;
         float borderWidth = p.BorderWidth;
@@ -2819,6 +2825,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (n == _pressed) animate = false;
             spec = !handover ? FeedbackSoft : on ? FeedbackIn : FeedbackFade;
             opacitySpec = !handover ? FeedbackSoftOpacity : on ? FeedbackInOpacity : FeedbackFadeOpacity;
+            if (p.Feedback == FeedbackMotion.Instant) animate = false;
+        }
+        if (p.Feedback == FeedbackMotion.Spring && !_themeFade)
+        {
+            // Any change to its paint, a press too, as a CSS transition moves it.
+            animate = !first && !_snapPaint;
+            spec = opacitySpec = p.FeedbackSpring;
         }
 
         if (first || node.SentFill != fill) SendPaint(n, VisualProperty.Fill, fill.ToVector4(), animate, spec);
@@ -2957,8 +2970,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int old = _hovered;
         _hovered = target;
         _hoverHandover = old >= 0 && target >= 0;
-        if (old >= 0) SyncPaint(old, interaction: true);
-        if (target >= 0) SyncPaint(target, interaction: true);
+        if (old >= 0) SyncInteraction(old);
+        if (target >= 0) SyncInteraction(target);
         SyncToasts();
         return true;
     }
@@ -2975,7 +2988,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         else if (HandlerAbove(NodeOf(hitVisualId), InputKind.Focus) >= 0) FocusForPress(NodeOf(hitVisualId)); // a custom control takes the focus, quietly
         else if (_focused >= 0) SetFocus(-1); // pointer interaction hides the keyboard focus ring
         _pressed = target;
-        if (target >= 0) SyncPaint(target, interaction: true);
+        if (target >= 0) SyncInteraction(target);
         return target >= 0;
     }
 
@@ -2988,7 +3001,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int pressed = _pressed;
         if (pressed < 0) return false;
         _pressed = -1;
-        SyncPaint(pressed, interaction: true);
+        SyncInteraction(pressed);
         int over = NodeOf(hitVisualId);
         for (int n = over; n >= 0; n = _nodes[n].Parent)
         {
@@ -5017,6 +5030,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return WindowPart.None;
     }
 
+    // An element's hover or press changed: repaint it and the SharesHover elements that follow it.
+    private void SyncInteraction(int n)
+    {
+        SyncPaint(n, interaction: true);
+        if (_nodes[n].HasSharers) SyncSharers(n);
+    }
+
+    private void SyncSharers(int owner)
+    {
+        for (int c = _nodes[owner].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            ref Node x = ref _nodes[c];
+            if (x.Paint.SharesHover && x.HasSentPaint) SyncPaint(c, interaction: true);
+            if (!x.HasClick && !x.Paint.HasHoverFill || x.Paint.SharesHover) SyncSharers(c); // below another owner: its own
+        }
+    }
+
     // ShowOnHover --------------------------------------------------------------------------------
 
     // The nearest element at or above n that shows ShowOnHover elements, or -1.
@@ -5064,6 +5094,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             ref Node x = ref _nodes[n];
             if (x.Disabled) return -1;
+            if (x.Paint.SharesHover) continue; // it follows the one above
             if (x.HasClick || (pressable ? x.Paint.HasPressedFill || x.Draggable : x.Paint.HasHoverFill)) return n;
         }
         return -1;

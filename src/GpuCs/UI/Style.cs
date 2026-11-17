@@ -237,6 +237,17 @@ public enum BorderLine : byte
     Dotted,
 }
 
+/// <summary>How an element's hover and press feedback moves (see <c>Element.InstantFeedback</c> and <c>Element.FeedbackSpring</c>).</summary>
+public enum FeedbackMotion : byte
+{
+    /// <summary>gpu-cs's feedback curves: quick where the pointer goes, eased on and off from nothing.</summary>
+    Default,
+    /// <summary>In one frame, as KWin's Breeze buttons change.</summary>
+    Instant,
+    /// <summary>On the element's own spring.</summary>
+    Spring,
+}
+
 /// <summary>Paint-only properties. A change here never causes layout.</summary>
 public record struct PaintStyle
 {
@@ -260,6 +271,14 @@ public record struct PaintStyle
     /// fill or a click), or the focus is inside that element. Set by <c>ShowOnHover</c>.
     /// </summary>
     public bool ShowOnHover;
+    /// <summary>
+    /// Takes its hover and press from the nearest element above it that reacts to them: <see cref="HoverFill"/> and
+    /// <see cref="PressedFill"/> show while that one is hovered or pressed. Set by <c>SharesHover</c>.
+    /// </summary>
+    public bool SharesHover;
+    /// <summary>How hover and press feedback moves on this element; <see cref="FeedbackSpring"/> with <see cref="FeedbackMotion.Spring"/>.</summary>
+    public FeedbackMotion Feedback;
+    public GpuCs.Motion.SpringSpec FeedbackSpring;
     /// <summary>Glyph colour of text elements.</summary>
     public ColorF TextColor;
     public BoxShadow Shadow;

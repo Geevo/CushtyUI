@@ -1,7 +1,12 @@
 using System.Runtime.CompilerServices;
 using GpuCs.Imaging;
+using GpuCs.Motion;
+using GpuCs.Platform;
 
 namespace GpuCs.UI;
+
+/// <summary>Which end of a title bar a set of caption buttons is for (<see cref="Ui{TMsg}.WindowButtons"/>).</summary>
+public enum TitleBarSide : byte { End, Start }
 
 // A title bar the app draws itself, for a window opened with a custom frame (WindowFrame.Custom).
 public sealed partial class Ui<TMsg>
@@ -16,32 +21,57 @@ public sealed partial class Ui<TMsg>
     public bool WindowMaximized { get; internal set; }
 
     /// <summary>
-    /// The window is the active one, with the keyboard. A title bar dims its text while it isn't, as the system's
-    /// does. Set by the host before each pass; true where the host can't tell.
+    /// The window is the active one, with the keyboard. <see cref="TitleBar"/> already looks as the desktop's does
+    /// while it isn't (libadwaita halves its opacity; Breeze leaves it), so its text needn't dim itself.
+    /// Set by the host before each pass; true where the host can't tell.
     /// </summary>
     public bool WindowActive { get; internal set; } = true;
 
-    /// <summary>The height of <see cref="TitleBar"/> and its caption buttons, in logical px.</summary>
-    public const float TitleBarHeight = 36;
+    /// <summary>
+    /// How the desktop draws its windows' frames, which <see cref="TitleBar"/> and <see cref="WindowButtons"/> follow:
+    /// KWin's Breeze under Plasma, libadwaita's elsewhere (<see cref="FrameStyle.Current"/>). Set by the host.
+    /// </summary>
+    public FrameStyle FrameStyle { get; internal set; } = FrameStyle.Current;
 
-    private const float CaptionButtonWidth = 46;
+    /// <summary>The height of <see cref="TitleBar"/>, in logical px: the desktop's own title bar's.</summary>
+    public float TitleBarHeight => FrameStyle.TitleBarHeight;
 
-    private static readonly VectorPath s_minimize = VectorPath.Parse("M7 12h10").WithStroke(1.25f, LineCap.Butt, LineJoin.Miter);
-    private static readonly VectorPath s_maximize = VectorPath.Parse("M7 7h10v10h-10z").WithStroke(1.25f, LineCap.Butt, LineJoin.Miter);
-    private static readonly VectorPath s_restore =
-        VectorPath.Parse("M7 9h8v8h-8zM9 9v-2h8v8h-2").WithStroke(1.25f, LineCap.Butt, LineJoin.Miter);
-    private static readonly VectorPath s_captionClose = VectorPath.Parse("M7 7l10 10M17 7l-10 10").WithStroke(1.25f, LineCap.Butt, LineJoin.Miter);
+    // Breeze's marks (breezebutton.cpp), in its 20-unit box: drawn at (x + 1, y + 1) with a 1.01 pen, round caps.
+    private static readonly VectorPath s_breezeClose = BreezeMark("M6 6L14 14M14 6L6 14", LineJoin.Miter);
+    private static readonly VectorPath s_breezeMaximize = BreezeMark("M5 12L10 7L15 12", LineJoin.Miter);
+    private static readonly VectorPath s_breezeRestore = BreezeMark("M5 10L10 5L15 10L10 15Z", LineJoin.Round);
+    private static readonly VectorPath s_breezeMinimize = BreezeMark("M5 8L10 13L15 8", LineJoin.Miter);
+
+    private static VectorPath BreezeMark(string data, LineJoin join) => VectorPath.Parse(data, 20).WithStroke(1.01f, LineCap.Round, join);
+
+    // Adwaita's 16 px window-*-symbolic icons as GTK 4.22 draws them, as plain shapes of our own: an X of two 2 px
+    // bars corner to corner of the middle 8 px, cut square by it (fitted to a real window's pixels), a 2 px bar along
+    // its bottom, a 2 px ring round it, and a 2 px ring round the middle 6 px.
+    private static readonly VectorPath s_adwClose =
+        VectorPath.Parse("M4 4H5.414L12 10.586V12H10.586L4 5.414ZM12 4V5.414L5.414 12H4V10.586L10.586 4Z", 16);
+    private static readonly VectorPath s_adwMinimize = VectorPath.Parse("M4 10h8v2h-8z", 16);
+    private static readonly VectorPath s_adwMaximize = VectorPath.Parse("M4 4h8v8h-8zM6 6v4h4v-4z", 16, FillRule.EvenOdd);
+    private static readonly VectorPath s_adwRestore = VectorPath.Parse("M5 5h6v6h-6zM7 7v2h2v-2z", 16, FillRule.EvenOdd);
+
+    // GTK's 200 ms ease-out-quad transition on a window control's circle (_window-controls.scss), and libadwaita's
+    // 200 ms ease-out on a header bar going to the backdrop (_header-bar.scss): the decays closest to each curve, at
+    // most 7% and 9% of the change away from it.
+    private static readonly SpringSpec s_adwFeedback = SpringSpec.Decay(0.071);
+    private static readonly SpringSpec s_adwBackdrop = SpringSpec.Decay(0.08);
 
     /// <summary>
-    /// A title bar for a window with a custom frame: a row across the top, <see cref="TitleBarHeight"/> high, that moves
-    /// the window when dragged, maximizes or restores it on a double click and opens the system's window menu on a
-    /// right click, as the system's own bar does. <c>Begin()</c> it and put the title, tabs, a search field or menus in
-    /// it; whatever takes a click of its own (a button, a field, a tab) keeps it, and the bar does the rest. End it with
-    /// <see cref="WindowButtons"/>. With the system's frame (<see cref="CustomFrame"/> false) it is an ordinary row.
+    /// A title bar for a window with a custom frame: a row across the top, as high as the desktop's own
+    /// (<see cref="TitleBarHeight"/>), that moves the window when dragged, maximizes or restores it on a double click
+    /// and opens the system's window menu on a right click, as the system's own bar does. <c>Begin()</c> it and put the
+    /// title, tabs, a search field or menus in it; whatever takes a click of its own (a button, a field, a tab) keeps
+    /// it, and the bar does the rest. Start it with <c>WindowButtons(TitleBarSide.Start)</c> and end it with
+    /// <see cref="WindowButtons"/>, so the buttons go where the desktop puts them. With the system's frame
+    /// (<see cref="CustomFrame"/> false) it is an ordinary row.
     /// </summary>
     /// <example><code>
     /// using (ui.TitleBar().Begin())
     /// {
+    ///     ui.WindowButtons(TitleBarSide.Start);
     ///     ui.Text("Notes").Grow().Padding(12, 0);
     ///     ui.WindowButtons();
     /// }
@@ -49,39 +79,111 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> TitleBar([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        return Row().FillWidth().Height(TitleBarHeight).AlignItems(Align.Center).WindowDrag();
+        Element<TMsg> bar = Row().FillWidth().Height(TitleBarHeight).AlignItems(Align.Center).WindowDrag();
+        // libadwaita shows a header bar's contents at half opacity while the window isn't active; Breeze leaves them.
+        if (CustomFrame && FrameStyle.Name == "adwaita") bar.Opacity(WindowActive ? 1 : 0.5f).PaintSpring(s_adwBackdrop);
+        return bar;
     }
 
     /// <summary>
-    /// Minimize, maximize (restore while maximized) and close buttons, as the system draws at the end of its title
-    /// bar, each <see cref="TitleBarHeight"/> high, named for a screen reader and with a tooltip. The host does what
-    /// they say: close asks the app as the system's close button does (<c>OnCloseRequested</c>). Tab skips them and a click
-    /// leaves the focus where it was, as with the system's; Alt+Space opens the window menu. Nothing when the window has the system's frame.
+    /// The caption buttons the desktop puts at this end of its title bars, in its order and drawn as it draws them:
+    /// Breeze's round buttons under Plasma, from KWin's ButtonsOnLeft and ButtonsOnRight; libadwaita's elsewhere,
+    /// from the desktop's button layout (close alone at the end on GNOME). Each is named for a screen reader and has a
+    /// tooltip. The host does what they say: close asks the app as the system's close button does
+    /// (<c>OnCloseRequested</c>). Tab skips them and a click leaves the focus where it was, as with the system's;
+    /// Alt+Space opens the window menu. <paramref name="minimize"/> and <paramref name="maximize"/> false leave those
+    /// out, for a window that can't. Nothing when the window has the system's frame.
     /// </summary>
-    public void WindowButtons(bool minimize = true, bool maximize = true, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    public void WindowButtons(TitleBarSide side = TitleBarSide.End, bool minimize = true, bool maximize = true,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         if (!CustomFrame) return;
+        FrameStyle style = FrameStyle;
+        WindowPart[] parts = side == TitleBarSide.Start ? style.ButtonsStart : style.ButtonsEnd;
+        int shown = 0;
+        foreach (WindowPart part in parts)
+            if (Wanted(part, minimize, maximize)) shown++;
+        if (shown == 0) return;
         Source(callerFile, callerLine, callerMember);
-        if (minimize) CaptionButton(WindowPart.Minimize, s_minimize, "Minimize", "gpu-cs.window.minimize");
-        if (maximize)
-            CaptionButton(WindowPart.Maximize, WindowMaximized ? s_restore : s_maximize, WindowMaximized ? "Restore" : "Maximize", "gpu-cs.window.maximize");
-        CaptionButton(WindowPart.Close, s_captionClose, "Close", "gpu-cs.window.close");
+        float pad = style.ButtonSidePad;
+        Edges padding = side == TitleBarSide.Start ? new Edges(pad, style.ButtonTopPad, 0, 0) : new Edges(0, style.ButtonTopPad, pad, 0);
+        using (Row().Key(side == TitleBarSide.Start ? "gpu-cs.window.start" : "gpu-cs.window.end").AlignSelf(Align.Start)
+                   .Padding(padding).Gap(style.ButtonGap).Begin())
+        {
+            foreach (WindowPart part in parts)
+            {
+                if (!Wanted(part, minimize, maximize)) continue;
+                if (style.Name == "breeze") BreezeButton(part, style);
+                else AdwaitaButton(part, style);
+            }
+        }
     }
 
-    private void CaptionButton(WindowPart part, VectorPath icon, string label, string key)
+    private static bool Wanted(WindowPart part, bool minimize, bool maximize) =>
+        part == WindowPart.Close || part == WindowPart.Minimize && minimize || part == WindowPart.Maximize && maximize;
+
+    private Element<TMsg> CaptionButton(WindowPart part, float size)
     {
-        bool close = part == WindowPart.Close;
-        Element<TMsg> button = Box().Key(key).Size(CaptionButtonWidth, TitleBarHeight).Center()
-            .HoverFill(close ? Theme.ErrorFill : Theme.Hover).PressedFill(close ? Theme.ErrorFill with { A = 0.8f } : Theme.Pressed)
+        (string label, string key) = part switch
+        {
+            WindowPart.Minimize => ("Minimize", "gpu-cs.window.minimize"),
+            WindowPart.Maximize => WindowMaximized ? ("Restore", "gpu-cs.window.maximize") : ("Maximize", "gpu-cs.window.maximize"),
+            _ => ("Close", "gpu-cs.window.close"),
+        };
+        Element<TMsg> button = Box().Key(key).Size(size, size)
             .OnClick(default!).TabIndex(-1).KeepsFocus().Role(UI.Role.Button).Label(label).Tooltip(label);
         Items[button.Index].WindowPart = part;
-        using (button.Begin())
+        return button;
+    }
+
+    // Breeze (breezebutton.cpp): the mark in the title's colour; under the pointer a circle 18/20 of the button in that
+    // colour with the mark in the bar's, close's circle red lightened 150%; pressed, the circle 30% of the way from the
+    // bar's colour to the title's, close's red darkened 200%. KWin changes them at once, with no animation.
+    private void BreezeButton(WindowPart part, FrameStyle style)
+    {
+        float size = style.ButtonSize, unit = size / 20;
+        bool close = part == WindowPart.Close;
+        VectorPath mark = part switch
         {
-            Icon(icon).Size(16, 16).TextColor(WindowActive ? Theme.Text : Theme.MutedText);
-            // On close's red the glyph goes white: a second one over the first, shown while the button is hovered.
-            if (close)
-                Icon(icon).Size(16, 16).Absolute((CaptionButtonWidth - 16) / 2, (TitleBarHeight - 16) / 2).TextColor(Theme.OnAccent).ShowOnHover()
-                    .Role(UI.Role.Decoration);
+            WindowPart.Minimize => s_breezeMinimize,
+            WindowPart.Maximize => WindowMaximized ? s_breezeRestore : s_breezeMaximize,
+            _ => s_breezeClose,
+        };
+        if (unit < 1) mark = mark.WithStroke(1.01f / unit, LineCap.Round, mark.Stroke.Join);
+        // Breeze's colour schemes keep the title's colour while the window isn't active.
+        ColorF text = Theme.Text, bar = Theme.Background;
+        ColorF red = style.CloseColor;
+        bool redAtRest = close && style.CloseAlwaysRed;
+        using (CaptionButton(part, size).InstantFeedback().Begin())
+        {
+            Icon(mark).Key(1).Size(size, size).Absolute(0, 0).TextColor(text).Role(UI.Role.Decoration);
+            Box().Key(2).Size(18 * unit, 18 * unit).Absolute(unit, unit).Radius(9 * unit).SharesHover().InstantFeedback()
+                .Fill(redAtRest ? red : ColorF.Transparent)
+                .HoverFill(close ? WindowActive ? FrameStyle.QtLighter(red, 1.5f) : red : text)
+                .PressedFill(close ? FrameStyle.QtLighter(red, 0.5f) : bar.Mix(text, 0.3f)).Role(UI.Role.Decoration);
+            Element<TMsg> over = Icon(mark).Key(3).Size(size, size).Absolute(0, 0).TextColor(bar).InstantFeedback().Role(UI.Role.Decoration);
+            if (!redAtRest) over.ShowOnHover();
+        }
+    }
+
+    // libadwaita (_window-controls.scss): a 34 px button with a 24 px circle of the bar's text colour at 10%, 15%
+    // hovered and 30% pressed, fading over 200 ms, and a 16 px icon in the middle.
+    private void AdwaitaButton(WindowPart part, FrameStyle style)
+    {
+        float size = style.ButtonSize;
+        VectorPath icon = part switch
+        {
+            WindowPart.Minimize => s_adwMinimize,
+            WindowPart.Maximize => WindowMaximized ? s_adwRestore : s_adwMaximize,
+            _ => s_adwClose,
+        };
+        ColorF text = Theme.Text;
+        using (CaptionButton(part, size).Begin())
+        {
+            Box().Key(1).Size(24, 24).Absolute((size - 24) / 2, (size - 24) / 2).Radius(12).SharesHover().PaintSpring(s_adwFeedback)
+                .Fill(text.WithAlpha(text.A * 0.10f)).HoverFill(text.WithAlpha(text.A * 0.15f)).PressedFill(text.WithAlpha(text.A * 0.30f))
+                .Role(UI.Role.Decoration);
+            Icon(icon).Key(2).Size(16, 16).Absolute((size - 16) / 2, (size - 16) / 2).TextColor(text).Role(UI.Role.Decoration);
         }
     }
 }

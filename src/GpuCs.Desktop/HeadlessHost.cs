@@ -47,6 +47,9 @@ public sealed record HeadlessOptions
 
     /// <summary>Who draws the main window's frame (<see cref="DesktopOptions.Frame"/>); a custom one's controls are <see cref="HeadlessHost.WindowControls"/>.</summary>
     public WindowFrame Frame { get; init; }
+
+    /// <summary>The desktop's frame to draw a custom frame as (<see cref="FrameStyle.Adwaita"/>, <see cref="FrameStyle.Breeze"/>); null for this desktop's own.</summary>
+    public FrameStyle? FrameStyle { get; init; }
 }
 
 /// <summary>
@@ -220,6 +223,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             UrlOpener = url => { _root._openedUrls.Add(url); return true; },
             WindowControls = WindowControls,
             Frame = handle.Options.Frame,
+            FrameStyle = (root?._options ?? options).FrameStyle ?? FrameStyle.Current,
             DeliverFileDialog = static (ui, result) => ((HeadlessHost)ui.Windows!)._dialogResults.Enqueue((ui, result)),
         };
         if (root != null) Ui.SharedQuit = root.Ui.SharedQuit;
@@ -237,7 +241,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             Ui.Shaper = _shaper;
         }
         _glyphs ??= new GlyphCache(NoGlyphs.Instance); // vector paths need it without fonts too
-        Compositor = new Compositor(_glyphs);
+        Compositor = new Compositor(_glyphs) { FrameStyle = Ui.FrameStyle };
         GpuCs.Imaging.ImageSource.InstallDefaultDecoder(GpuCs.Platform.Sdl3.SdlImage.TryCreate());
         int pw = (int)MathF.Round(options.Width * options.Scale), ph = (int)MathF.Round(options.Height * options.Scale);
         if (options.Render) _renderer = WebGpuRenderer.CreateOffscreen(pw, ph);
@@ -332,6 +336,17 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         HeadlessHost root = _root;
         for (int i = 0; i < root._windows.Count; i++)
             root._windows[i].Ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.SystemThemeChanged, SystemTheme = theme });
+    }
+
+    /// <summary>
+    /// The window gains or loses the keyboard as when the user clicks another app: <c>ui.WindowActive</c> changes and
+    /// the app renders again, and a frame of the window's own changes its shadow, as on the desktop.
+    /// </summary>
+    public void SetWindowActive(bool active)
+    {
+        Window.IsActive = active;
+        Ui.Send(CompositorCommand.WindowActive(active, Ui.Now));
+        Ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged });
     }
 
     /// <summary>Queues an event; it is handled by the next <see cref="Pump"/>. A zero timestamp means "now".</summary>

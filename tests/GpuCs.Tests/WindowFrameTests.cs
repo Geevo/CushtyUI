@@ -1,4 +1,6 @@
 using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
@@ -14,12 +16,15 @@ public class WindowFrameTests
     {
         public int Acted, CloseAsked;
 
+        public FramedApp() => Theme = Theme.Dark;
+
         protected override void Render(Ui<FrameMsg> ui)
         {
             using (ui.Column().Key(1).Grow().Begin())
             {
                 using (ui.TitleBar().Key(1).Begin())
                 {
+                    ui.WindowButtons(TitleBarSide.Start);
                     ui.Text("Notes").Key(1).Grow().Padding(12, 0);
                     ui.Button(new FrameMsg(1), "Share").Key(2);
                     ui.WindowButtons();
@@ -37,9 +42,12 @@ public class WindowFrameTests
         }
     }
 
-    private static HeadlessHost Open(FramedApp app, FontLibrary fonts, WindowFrame frame = WindowFrame.Custom)
+    // Breeze with KWin's default layout: minimize, maximize and close at the end.
+    private static readonly FrameStyle s_breeze = FrameStyle.Breeze([]);
+
+    private static HeadlessHost Open(FramedApp app, FontLibrary fonts, WindowFrame frame = WindowFrame.Custom, FrameStyle? style = null)
     {
-        var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 300, Fonts = fonts, Frame = frame });
+        var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 300, Fonts = fonts, Frame = frame, FrameStyle = style ?? s_breeze });
         host.Settle();
         return host;
     }
@@ -82,7 +90,141 @@ public class WindowFrameTests
         host.Click("Restore", Role.Button); // the maximize button says so while maximized
         host.Settle();
         await Assert.That(host.WindowControls.IsMaximized).IsFalse();
-        await Assert.That(host.Find("Maximize", Role.Button).Bounds.Width).IsEqualTo(46f);
+        await Assert.That(host.Find("Maximize", Role.Button).Bounds.Width).IsEqualTo(20f);
+    }
+
+    private static string TempKwinrc(string kwinrc)
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "gpucs-buttons-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "kwinrc"), kwinrc);
+        return dir;
+    }
+
+    [Test]
+    public async Task TheButtonsAreTheDesktopsOwnWhereItPutsThem()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        // Breeze under Noto Sans 10 pt: a 28 px bar, 20 px buttons 4 px from the top and the side and 4 apart.
+        using (HeadlessHost host = Open(new FramedApp(), fonts))
+        {
+            RectF min = host.Find("Minimize", Role.Button).Bounds, max = host.Find("Maximize", Role.Button).Bounds,
+                close = host.Find("Close", Role.Button).Bounds;
+            await Assert.That(close).IsEqualTo(new RectF(576, 4, 20, 20));
+            await Assert.That((max.X, max.Width, min.X)).IsEqualTo((552f, 20f, 528f));
+            await Assert.That(host.Find("Notes").Bounds.Height).IsLessThanOrEqualTo(28f);
+        }
+        // KWin's own layout: close first on the left, then maximize and minimize on the right.
+        string dir = TempKwinrc("[org.kde.kdecoration2]\nButtonsOnLeft=XM\nButtonsOnRight=AI\n");
+        try
+        {
+            using HeadlessHost host = Open(new FramedApp(), fonts, style: FrameStyle.Breeze([dir]));
+            await Assert.That(host.Find("Close", Role.Button).Bounds.X).IsEqualTo(4f);
+            await Assert.That(host.Find("Maximize", Role.Button).Bounds.X).IsEqualTo(552f);
+            await Assert.That(host.Find("Minimize", Role.Button).Bounds.X).IsEqualTo(576f);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+        // libadwaita: GNOME's default is close alone, a 34 px button 6 px from the top and the side of a 47 px bar.
+        using (HeadlessHost host = Open(new FramedApp(), fonts, style: FrameStyle.Adwaita))
+        {
+            await Assert.That(host.Find("Close", Role.Button).Bounds).IsEqualTo(new RectF(560, 6, 34, 34));
+            await Assert.That(host.Dump().Contains("Minimize")).IsFalse();
+        }
+        using (HeadlessHost host = Open(new FramedApp(), fonts, style: FrameStyle.WithGtkLayout(FrameStyle.Adwaita, "close:minimize,maximize")))
+        {
+            await Assert.That(host.Find("Close", Role.Button).Bounds.X).IsEqualTo(6f);
+            await Assert.That(host.Find("Maximize", Role.Button).Bounds.X).IsEqualTo(560f);
+            await Assert.That(host.Find("Minimize", Role.Button).Bounds.X).IsEqualTo(523f); // 3 px apart
+        }
+    }
+
+    private static ColorF PixelAt(RgbaImage image, float x, float y)
+    {
+        Span<byte> p = image.Pixel((int)x, (int)y);
+        return new ColorF(p[0] / 255f, p[1] / 255f, p[2] / 255f, p[3] / 255f);
+    }
+
+    private static float Level(ColorF c) => c.R * 255;
+
+    [Test]
+    public async Task BreezesCircleLightsAtOnceFromAnywhereOnTheButton()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FramedApp();
+        using HeadlessHost host = Open(app, fonts);
+        RectF max = host.Find("Maximize", Role.Button).Bounds;
+        // (10, 15) of the 20 px button is inside its 18 px circle and clear of the chevron.
+        float before = Level(PixelAt(host.Capture(), max.X + 10, max.Y + 15));
+        host.PointerMove(max.X + 0.5f, max.Y + 0.5f); // the button's corner, outside the circle
+        float hovered = Level(PixelAt(host.Capture(), max.X + 10, max.Y + 15));
+        await Assert.That(before).IsLessThan(40f);
+        await Assert.That(hovered).IsEqualTo(Level(Theme.Dark.Text)).Within(1.5f); // the title's colour, the first frame
+    }
+
+    [Test]
+    public async Task AdwaitasCircleFadesOverGtksTransition()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(new FramedApp(), fonts, style: FrameStyle.Adwaita);
+        RectF close = host.Find("Close", Role.Button).Bounds;
+        float x = close.X + 17, y = close.Y + 7.5f; // inside the 24 px circle, above the icon
+        float rest = Level(PixelAt(host.Capture(), x, y));
+        host.PointerMove(close.X + 1, close.Y + 1); // outside the circle
+        host.Advance(0.6);
+        float hovered = Level(PixelAt(host.Capture(), x, y));
+        float text = Level(Theme.Dark.Text), under = (rest - 0.10f * text) / 0.90f;
+        await Assert.That(rest).IsEqualTo(under + 0.10f * (text - under)).Within(1f);
+        await Assert.That(hovered).IsEqualTo(under + 0.15f * (text - under)).Within(1f); // 10% to 15%
+    }
+
+    private sealed class SwatchApp : UiApp<FrameMsg>
+    {
+        protected override void Render(Ui<FrameMsg> ui)
+        {
+            ui.Box().Key(1).Size(100, 100).Fill(ColorF.Black).HoverFill(ColorF.White).OnClick(new FrameMsg(1)).PaintSpring(SpringSpec.Decay(0.071));
+        }
+
+        protected override void Update(UiContext ui, FrameMsg m) { }
+    }
+
+    [Test]
+    public async Task PaintSpringMovesHoverOnItsOwnCurve()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(new SwatchApp(), new HeadlessOptions { Width = 200, Height = 200, Fonts = fonts });
+        host.Settle();
+        host.PointerMove(50, 50);
+        host.Advance(0.1);
+        // 100 ms into a decay of 71 ms it is 1 - e^(-0.1 / 0.071) = 76% of the way, as GTK's 200 ms ease-out-quad is 75%.
+        await Assert.That(PixelAt(host.Capture(), 50, 50).R).IsEqualTo(0.755f).Within(0.05f);
+        host.Advance(0.6);
+        await Assert.That(PixelAt(host.Capture(), 50, 50).R).IsEqualTo(1f).Within(0.01f);
+    }
+
+    [Test]
+    public async Task AnInactiveWindowsBarFadesToHalfUnderAdwaitaAndStaysUnderBreeze()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using (HeadlessHost host = Open(new FramedApp(), fonts, style: FrameStyle.Adwaita))
+        {
+            RectF close = host.Find("Close", Role.Button).Bounds;
+            float under = Level(PixelAt(host.Capture(), 300, 2)), glyph = Level(PixelAt(host.Capture(), close.Center.X, close.Center.Y));
+            host.SetWindowActive(false);
+            host.Advance(0.6);
+            float dimmed = Level(PixelAt(host.Capture(), close.Center.X, close.Center.Y));
+            // Half way to the bar. GTK fades the bar as one layer; gpu-cs fades each element, so the circle under the
+            // icon still shows through it at half its 10%: 0.025 of the way from the bar to the text, 5.5 levels here.
+            await Assert.That(dimmed).IsEqualTo((glyph + under) / 2).Within(7f);
+            await Assert.That(dimmed).IsLessThan(glyph - 50);
+        }
+        using (HeadlessHost host = Open(new FramedApp(), fonts))
+        {
+            RectF close = host.Find("Close", Role.Button).Bounds;
+            float glyph = Level(PixelAt(host.Capture(), close.Center.X, close.Center.Y));
+            host.SetWindowActive(false);
+            host.Advance(0.6);
+            await Assert.That(Level(PixelAt(host.Capture(), close.Center.X, close.Center.Y))).IsEqualTo(glyph).Within(1f);
+        }
     }
 
     [Test]

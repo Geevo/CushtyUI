@@ -1772,6 +1772,24 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// in and out, stays in the accessibility tree and can still be reached with Tab.
     /// </summary>
     public Element<TMsg> ShowOnHover() { D.Paint.ShowOnHover = true; return this; }
+
+    /// <summary>
+    /// Takes its hover and press from the nearest element above it that reacts to them (a button, a clickable row):
+    /// its <see cref="HoverFill"/> and <see cref="PressedFill"/> show while that one is hovered or pressed, and the
+    /// pointer over it is over that one. For a part of a control that changes with it, such as the circle inside a
+    /// caption button that is smaller than the button's box.
+    /// </summary>
+    public Element<TMsg> SharesHover() { D.Paint.SharesHover = true; return this; }
+
+    /// <summary>Hover and press feedback on this element changes in one frame, not on gpu-cs's feedback curves.</summary>
+    public Element<TMsg> InstantFeedback() { D.Paint.Feedback = FeedbackMotion.Instant; return this; }
+
+    /// <summary>
+    /// Changes to this element's paint (fill, colours, opacity), hover and press included, move on
+    /// <paramref name="spring"/> rather than gpu-cs's own curves; its layout doesn't. For a native control's own
+    /// transition, as libadwaita's 200 ms on a window control's circle.
+    /// </summary>
+    public Element<TMsg> PaintSpring(SpringSpec spring) { D.Paint.Feedback = FeedbackMotion.Spring; D.Paint.FeedbackSpring = spring; return this; }
     // Transforms: drawn only, never laid out. The element and everything inside it move, scale and turn
     // together; hit testing, sliders, text fields and selection follow. They animate with the element's spring.
 
