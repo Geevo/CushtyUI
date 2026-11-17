@@ -16,13 +16,19 @@ namespace GpuCs.Desktop;
 /// moment it is seen: <see cref="Pace"/>. Only frames that continue an animation, drag or burst of typing are paced; the
 /// first one after idle starts at once. A margin that proved too small (DWM missed a frame) grows by a quarter of a
 /// millisecond and narrows again after 2 s without one. While frames take a refresh or more, they start at once, as under
-/// FIFO. <c>GPUCS_PACING=fifo</c> turns the pacing off; the statistics are still measured.
+/// FIFO. Pacing is opt-in, <c>GPUCS_PACING=dwm</c> (see <see cref="PacingDisabled"/>); the statistics are measured regardless.
 /// </para>
 /// Allocation-free after creation.
 /// </summary>
 internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
 {
-    public static readonly bool PacingDisabled = Environment.GetEnvironmentVariable("GPUCS_PACING") == "fifo";
+    /// <summary>
+    /// Off unless <c>GPUCS_PACING=dwm</c>: DWM's timing is the compositor's, the primary monitor's on a mixed setup (a window on a
+    /// 60 Hz monitor beside a 240 Hz primary is still presented every 4.2 ms), and DWM refuses a window handle, so a frame
+    /// that proved late cannot be seen and the margin cannot adapt. At 240 Hz it measured no better than FIFO, and nothing has
+    /// shown it to help at a lower rate, so FIFO is the default and the statistics are measured regardless.
+    /// </summary>
+    public static readonly bool PacingDisabled = Environment.GetEnvironmentVariable("GPUCS_PACING") != "dwm";
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)] // dwmapi.h packs it: sizeof is 292, not 320
     private struct TimingInfo // DWM_TIMING_INFO
