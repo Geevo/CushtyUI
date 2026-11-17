@@ -11,12 +11,13 @@ namespace GpuCs.Platform.Sdl3;
 /// of any window, translated by the window it belongs to (its scale, its text state) and stamped with its
 /// <see cref="PlatformEvent.WindowId"/>. Events of no window (quit) carry 0.</para>
 /// </summary>
-public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
+public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowControls
 {
     private nint _window;
     private nint _metalView;
     private int _lastPixelW, _lastPixelH;
     private float _lastScale;
+    private int _lastInset;
     private readonly double _nsToStopwatch = Stopwatch.Frequency / 1e9;
 
     public string VideoDriver { get; }
@@ -33,8 +34,13 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
     /// <summary>Windows open now.</summary>
     public static int OpenCount => s_windows.Count;
 
-    public Sdl3Window(string title, int width, int height, bool resizable = true)
+    /// <summary>Who draws the title bar and frame: with <see cref="WindowFrame.Custom"/>, the app.</summary>
+    public WindowFrame Frame { get; }
+
+    public Sdl3Window(string title, int width, int height, bool resizable = true, WindowFrame frame = WindowFrame.System)
     {
+        Frame = frame;
+        _resizable = resizable;
         Sdl.EnsureResolver();
         // Let the window manager compositor stay in charge on X11; keep the screensaver policy default.
         SetHint("SDL_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR", "0");
@@ -48,9 +54,18 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         VideoDriver = Marshal.PtrToStringUTF8((nint)Sdl.SDL_GetCurrentVideoDriver()) ?? "?";
         ulong flags = (resizable ? Sdl.WindowResizable : 0) | Sdl.WindowHighPixelDensity | Sdl.WindowHidden;
         if (OperatingSystem.IsMacOS()) flags |= 0x20000000; // SDL_WINDOW_METAL
+        if (frame == WindowFrame.Custom) flags |= Sdl.WindowBorderless;
+        // Wayland: a frame of our own has a margin round it for its shadow, transparent, and part of the surface.
+        if (frame == WindowFrame.Custom && VideoDriver == "wayland" && Environment.GetEnvironmentVariable("GPUCS_NO_SHADOW") != "1")
+        {
+            flags |= Sdl.WindowTransparent;
+            _ownShadow = true;
+            _margin = ShadowMargin;
+        }
+        int m = (int)_margin;
         fixed (byte* t = Utf8(title))
         {
-            _window = Sdl.SDL_CreateWindow(t, width, height, flags);
+            _window = Sdl.SDL_CreateWindow(t, width + 2 * m, height + 2 * m, flags);
         }
         if (_window == 0)
         {
@@ -66,6 +81,12 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         float scale = Scale, density = Sdl.SDL_GetWindowPixelDensity(_window);
         if (scale != 1 && MathF.Abs(density - 1) < 0.01f)
             Sdl.SDL_SetWindowSize(_window, (int)MathF.Round(width * scale), (int)MathF.Round(height * scale));
+        if (frame == WindowFrame.Custom)
+        {
+            // The edges resize the window; the title bar's drag, double click and menu are the app's (WindowMove).
+            Sdl.SDL_SetWindowHitTest(_window, &HitTest, (void*)(nint)Id);
+            if (VideoDriver == "wayland") WindowMove.PrepareWayland(GetPointer(Sdl.SDL_GetWindowProperties(_window), "SDL.window.wayland.display"));
+        }
         if (s_wakeType == 0) s_wakeType = Sdl.SDL_RegisterEvents(2); // presentation changed, plain wake
         _wakeType = s_wakeType;
         if (Environment.GetEnvironmentVariable("GPUCS_BENCH_WHEEL") is { Length: > 0 } wheel) StartBench(wheel, key: false);
@@ -150,7 +171,137 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
     /// <summary>Asks the window manager to raise the window and give it focus.</summary>
     public void Raise() => Sdl.SDL_RaiseWindow(_window);
 
-    public void SetMinimumSize(int width, int height) => Sdl.SDL_SetWindowMinimumSize(_window, width, height);
+    public void SetMinimumSize(int width, int height)
+    {
+        int m = _ownShadow ? (int)ShadowMargin : 0; // the surface's size, and the margin is the surface's
+        Sdl.SDL_SetWindowMinimumSize(_window, width + 2 * m, height + 2 * m);
+    }
+
+    // A frame of our own on Wayland: the surface is the window and a margin on each side, in which the app draws the
+    // window's shadow (Compositor.Inset) and the edges can be taken from a little outside the window, as with the
+    // system's frames. The margin goes while the window is maximized, fullscreen or tiled. (WindowMove has the
+    // protocol.) Elsewhere a frame of our own has neither yet: X11 needs _GTK_FRAME_EXTENTS, Windows its own frame.
+    // The sizes are GTK 3's for a client-side frame under KDE's Breeze theme, so the window is taken as a GTK one is:
+    // the margin is as far as the shadow reaches (gtkwindow.c get_shadow_width: blur 16 reaches floor(16 * 1.88 * 1.5
+    // + 0.5) = 45), the edges are taken from the decoration's 10 px margin outside the window and not inside it, and
+    // a corner from 20 px along each edge (decoration-resize-handle). Compositor.EmitWindowFrame draws the shadow.
+    private const float ShadowMargin = 45;
+    private const float ResizeOutside = 10, ResizeCornerOutside = 20;
+    private readonly bool _ownShadow;
+    private float _margin;
+    private int _frameW, _frameH, _frameMargin = -1;
+    private nint _toplevel;
+
+    /// <summary>
+    /// Physical px of transparent margin round the window on each side, where the app draws its shadow (0 when the
+    /// system draws the frame, or the window is maximized). <see cref="PixelSize"/> and pointer positions are the
+    /// window's, inside it.
+    /// </summary>
+    public int Inset => (int)MathF.Round(_margin * Scale);
+
+    // The margin in logical px as the app's coordinates use it (the inset, rounded to whole pixels, over the scale).
+    private float Offset => _margin == 0 ? 0 : Inset / Scale;
+
+    /// <summary>A configure from the compositor, before SDL takes it: its size is the window's, SDL's is the surface's.</summary>
+    internal void OnConfigure(ref int width, ref int height, bool floating)
+    {
+        _margin = floating ? ShadowMargin : 0;
+        if (width <= 0 || height <= 0) return; // SDL keeps its size, the surface's
+        int m = (int)_margin;
+        width += 2 * m;
+        height += 2 * m;
+        UpdateFrame(width, height);
+    }
+
+    private void UpdateFrame()
+    {
+        if (!_ownShadow) return;
+        int w, h;
+        Sdl.SDL_GetWindowSize(_window, &w, &h);
+        UpdateFrame(w, h);
+    }
+
+    private void UpdateFrame(int w, int h)
+    {
+        int m = (int)_margin;
+        if (!_ownShadow || (w == _frameW && h == _frameH && m == _frameMargin)) return;
+        (_frameW, _frameH, _frameMargin) = (w, h, m);
+        uint props = Sdl.SDL_GetWindowProperties(_window);
+        WindowMove.SetFrame(GetPointer(props, "SDL.window.wayland.xdg_surface"), GetPointer(props, "SDL.window.wayland.surface"),
+            m, m, Math.Max(1, w - 2 * m), Math.Max(1, h - 2 * m), (int)ResizeOutside);
+    }
+
+    private readonly bool _resizable;
+
+    /// <summary>How far in from the edge of a window without a system frame a press resizes it, logical px.</summary>
+    public const float ResizeBorder = 6;
+    // A press this far along an edge from a corner resizes from the corner.
+    private const float ResizeCorner = 16;
+
+    public bool IsMaximized => (Sdl.SDL_GetWindowFlags(_window) & Sdl.WindowMaximized) != 0;
+
+    public void Minimize() => Sdl.SDL_MinimizeWindow(_window);
+
+    public void ToggleMaximize()
+    {
+        if (IsMaximized) Sdl.SDL_RestoreWindow(_window);
+        else Sdl.SDL_MaximizeWindow(_window);
+    }
+
+    public bool BeginMove()
+    {
+        uint props = Sdl.SDL_GetWindowProperties(_window);
+        if (VideoDriver == "wayland") return WindowMove.WaylandMove(GetPointer(props, "SDL.window.wayland.xdg_toplevel"));
+        if (VideoDriver == "x11")
+        {
+            float x, y;
+            Sdl.SDL_GetGlobalMouseState(&x, &y);
+            long xWindow;
+            fixed (byte* n = Utf8("SDL.window.x11.window")) xWindow = Sdl.SDL_GetNumberProperty(props, n, 0);
+            return WindowMove.X11Move(GetPointer(props, "SDL.window.x11.display"), (nint)xWindow, (int)x, (int)y);
+        }
+        return false; // Windows and macOS: not done yet (docs/windows-bringup.md)
+    }
+
+    public bool ShowWindowMenu(float x, float y)
+    {
+        float toWindow = WindowUnitsPerLogical;
+        return Sdl.SDL_ShowWindowSystemMenu(_window, (int)((x + Offset) * toWindow), (int)((y + Offset) * toWindow)) != 0;
+    }
+
+    // Window units (what SDL's hit test and system menu take) per logical px: 1 where windows are sized in logical
+    // units (Wayland, macOS), the scale where they are in pixels (X11, Windows).
+    private float WindowUnitsPerLogical => MathF.Abs(Sdl.SDL_GetWindowPixelDensity(_window) - 1) < 0.01f ? Scale : 1;
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    private static int HitTest(nint window, SdlPoint* point, void* data)
+    {
+        const int Normal = 0, TopLeft = 2, Top = 3, TopRight = 4, Right = 5, BottomRight = 6, Bottom = 7, BottomLeft = 8, Left = 9;
+        if (!s_windows.TryGetValue((uint)(nint)data, out Sdl3Window? self) || !self._resizable) return Normal;
+        if ((Sdl.SDL_GetWindowFlags(window) & (Sdl.WindowMaximized | Sdl.WindowFullscreen)) != 0) return Normal;
+        int w, h;
+        Sdl.SDL_GetWindowSize(window, &w, &h);
+        float unit = self.WindowUnitsPerLogical, border = ResizeBorder * unit, corner = ResizeCorner * unit;
+        float x = point->X, y = point->Y;
+        if (self._margin > 0)
+        {
+            // The window is inset in its surface; its edge reaches outside it (the input region ends there).
+            float m = self._margin * unit;
+            x -= m - ResizeOutside * unit;
+            y -= m - ResizeOutside * unit;
+            w -= (int)(2 * (m - ResizeOutside * unit));
+            h -= (int)(2 * (m - ResizeOutside * unit));
+            border = ResizeOutside * unit;
+            corner = (ResizeOutside + ResizeCornerOutside) * unit;
+        }
+        bool left = x < border, right = x >= w - border, top = y < border, bottom = y >= h - border;
+        bool nearLeft = x < corner, nearRight = x >= w - corner, nearTop = y < corner, nearBottom = y >= h - corner;
+        if ((top && nearLeft) || (left && nearTop)) return TopLeft;
+        if ((top && nearRight) || (right && nearTop)) return TopRight;
+        if ((bottom && nearLeft) || (left && nearBottom)) return BottomLeft;
+        if ((bottom && nearRight) || (right && nearBottom)) return BottomRight;
+        return top ? Top : bottom ? Bottom : left ? Left : right ? Right : Normal;
+    }
 
     internal nint Handle => _window;
 
@@ -198,7 +349,27 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         get { Sdl.EnsureResolver(); return Sdl.SDL_GetVersion(); }
     }
 
-    public void Show() => Sdl.SDL_ShowWindow(_window);
+    public void Show()
+    {
+        Sdl.SDL_ShowWindow(_window);
+        if (!_ownShadow || _toplevel != 0) return;
+        // SDL makes the xdg_toplevel when the window is first shown, and has taken its first configure by now.
+        uint props = Sdl.SDL_GetWindowProperties(_window);
+        nint toplevel = GetPointer(props, "SDL.window.wayland.xdg_toplevel");
+        if (GetPointer(props, "SDL.window.wayland.libdecor_frame") == 0 && WindowMove.HookToplevel(toplevel, this))
+        {
+            _toplevel = toplevel;
+            if ((Sdl.SDL_GetWindowFlags(_window) & (Sdl.WindowMaximized | Sdl.WindowFullscreen)) != 0) _margin = 0;
+            UpdateFrame();
+            return;
+        }
+        // Not SDL's own xdg_toplevel, or a libwayland we don't know: no margin, no shadow.
+        Console.Error.WriteLine("[gpu-cs] the window's own frame has no shadow here (its configures can't be read)");
+        int w, h, m = (int)_margin;
+        Sdl.SDL_GetWindowSize(_window, &w, &h);
+        _margin = 0;
+        Sdl.SDL_SetWindowSize(_window, w - 2 * m, h - 2 * m);
+    }
 
     public void SetTitle(string title)
     {
@@ -227,9 +398,9 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
     {
         get
         {
-            int w, h;
+            int w, h, inset = Inset;
             Sdl.SDL_GetWindowSizeInPixels(_window, &w, &h);
-            return (w, h);
+            return (Math.Max(0, w - 2 * inset), Math.Max(0, h - 2 * inset));
         }
     }
 
@@ -294,6 +465,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
             ev = default;
             return false;
         }
+        WindowMove.Drain();
         ev = Route(in e);
         return true;
     }
@@ -308,6 +480,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
             ev = default;
             return false;
         }
+        WindowMove.Drain();
         ev = Route(in e);
         return true;
     }
@@ -421,7 +594,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         float toWindow = Scale / MathF.Max(0.01f, Sdl.SDL_GetWindowPixelDensity(_window));
         var rect = new SdlRect
         {
-            X = (int)MathF.Floor(area.X * toWindow), Y = (int)MathF.Floor(area.Y * toWindow),
+            X = (int)MathF.Floor((area.X + Offset) * toWindow), Y = (int)MathF.Floor((area.Y + Offset) * toWindow),
             W = (int)MathF.Ceiling(area.Width * toWindow), H = (int)MathF.Ceiling(area.Height * toWindow),
         };
         Sdl.SDL_SetTextInputArea(_window, &rect, (int)MathF.Round(caretX * toWindow));
@@ -479,7 +652,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         var ev = new PlatformEvent { Timestamp = ToStopwatch(e.Timestamp) };
         // SDL reports pointer positions in window coordinates. Convert to logical pixels:
         // window coords × pixel density = physical px; ÷ display scale = logical px.
-        float toLogical = Sdl.SDL_GetWindowPixelDensity(_window) / Scale;
+        float toLogical = Sdl.SDL_GetWindowPixelDensity(_window) / Scale, offset = Offset;
         if (e.Type == _wakeType && _wakeType != 0)
         {
             ev.Kind = PlatformEventKind.PresentationChanged;
@@ -510,9 +683,11 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
             case SdlEventType.WindowRestored:
             case SdlEventType.WindowExposed:
             {
+                UpdateFrame();
                 (int w, int h) = PixelSize;
                 float scale = Scale;
-                if (w == _lastPixelW && h == _lastPixelH && scale == _lastScale && e.Type != SdlEventType.WindowShown)
+                int inset = Inset;
+                if (w == _lastPixelW && h == _lastPixelH && scale == _lastScale && inset == _lastInset && e.Type != SdlEventType.WindowShown)
                 {
                     // Exposed at an unchanged size still needs a frame: during an interactive resize SDL's
                     // Wayland backend sends it once per new configure and only acks (and reports the new
@@ -526,13 +701,15 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
                     ev.Width = w;
                     ev.Height = h;
                     ev.Scale = scale;
+                    ev.Inset = inset;
                     break;
                 }
-                (_lastPixelW, _lastPixelH, _lastScale) = (w, h, scale);
+                (_lastPixelW, _lastPixelH, _lastScale, _lastInset) = (w, h, scale, inset);
                 ev.Kind = PlatformEventKind.Resized;
                 ev.Width = w;
                 ev.Height = h;
                 ev.Scale = scale;
+                ev.Inset = inset;
                 break;
             }
             case SdlEventType.WindowDisplayChanged:
@@ -541,6 +718,10 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
             case SdlEventType.SystemThemeChanged:
                 ev.Kind = PlatformEventKind.SystemThemeChanged;
                 ev.SystemTheme = SystemTheme;
+                break;
+            case SdlEventType.WindowMaximized:
+                UpdateFrame();
+                ev.Kind = PlatformEventKind.WindowStateChanged; // the host compares and tells the app
                 break;
             case SdlEventType.WindowFocusGained:
                 ev.Kind = PlatformEventKind.Activated;
@@ -557,16 +738,16 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
                 break;
             case SdlEventType.MouseMotion:
                 ev.Kind = PlatformEventKind.PointerMove;
-                ev.X = e.Motion.X * toLogical;
-                ev.Y = e.Motion.Y * toLogical;
+                ev.X = e.Motion.X * toLogical - offset;
+                ev.Y = e.Motion.Y * toLogical - offset;
                 ev.Modifiers = TranslateMods(Sdl.SDL_GetModState());
                 break;
             case SdlEventType.MouseButtonDown:
             case SdlEventType.MouseButtonUp:
                 ev.Kind = e.Type == SdlEventType.MouseButtonDown ? PlatformEventKind.PointerDown : PlatformEventKind.PointerUp;
                 ev.Button = e.Button.Button switch { 1 => PointerButton.Left, 2 => PointerButton.Middle, 3 => PointerButton.Right, _ => PointerButton.None };
-                ev.X = e.Button.X * toLogical;
-                ev.Y = e.Button.Y * toLogical;
+                ev.X = e.Button.X * toLogical - offset;
+                ev.Y = e.Button.Y * toLogical - offset;
                 ev.Clicks = e.Button.Clicks;
                 ev.Modifiers = TranslateMods(Sdl.SDL_GetModState()); // Ctrl+click picks a row, Shift+click a range
                 break;
@@ -610,8 +791,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
                 // One notch = WheelLineHeight logical px; trackpads deliver fractional notches.
                 float flip = e.Wheel.Direction == 1 ? -1 : 1;
                 ev.Kind = PlatformEventKind.Wheel;
-                ev.X = e.Wheel.MouseX * toLogical;
-                ev.Y = e.Wheel.MouseY * toLogical;
+                ev.X = e.Wheel.MouseX * toLogical - offset;
+                ev.Y = e.Wheel.MouseY * toLogical - offset;
                 ev.DeltaX = e.Wheel.X * flip * WheelLineHeight;
                 ev.DeltaY = -e.Wheel.Y * flip * WheelLineHeight;
                 ev.Modifiers = TranslateMods(Sdl.SDL_GetModState());
@@ -622,13 +803,13 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
                 break;
             case SdlEventType.DropPosition:
                 ev.Kind = PlatformEventKind.DropPosition;
-                ev.X = e.Drop.X * toLogical;
-                ev.Y = e.Drop.Y * toLogical;
+                ev.X = e.Drop.X * toLogical - offset;
+                ev.Y = e.Drop.Y * toLogical - offset;
                 break;
             case SdlEventType.DropComplete:
                 ev.Kind = PlatformEventKind.DropComplete;
-                ev.X = e.Drop.X * toLogical;
-                ev.Y = e.Drop.Y * toLogical;
+                ev.X = e.Drop.X * toLogical - offset;
+                ev.Y = e.Drop.Y * toLogical - offset;
                 break;
             case SdlEventType.DropFile:
             case SdlEventType.DropText:
@@ -636,8 +817,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
                 // A path or text of any length: handed out MaxText characters at a time, Continued on all but the last.
                 int length = Decode(e.Drop.Data);
                 ev.Kind = e.Type == SdlEventType.DropFile ? PlatformEventKind.DropFile : PlatformEventKind.DropText;
-                ev.X = e.Drop.X * toLogical;
-                ev.Y = e.Drop.Y * toLogical;
+                ev.X = e.Drop.X * toLogical - offset;
+                ev.Y = e.Drop.Y * toLogical - offset;
                 int n = ev.SetText(_text.AsSpan(0, length));
                 _pendingKind = ev.Kind;
                 _pendingOffset = n;
@@ -686,6 +867,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost
         if (_window == 0) return;
         if (_metalView != 0) { Sdl.SDL_Metal_DestroyView(_metalView); _metalView = 0; }
         s_windows.Remove(Id);
+        if (_toplevel != 0) { WindowMove.Unhook(_toplevel); _toplevel = 0; }
         if (s_pending == this) s_pending = null;
         Sdl.SDL_DestroyWindow(_window);
         _window = 0;

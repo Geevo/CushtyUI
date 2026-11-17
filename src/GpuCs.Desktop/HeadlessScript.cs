@@ -117,7 +117,7 @@ public static class HeadlessScript
         using var host = new HeadlessHost(app, new HeadlessOptions
         {
             Title = options.Title, Width = options.Width, Height = options.Height, Scale = scale, Fonts = fonts, Render = gpu,
-            MinWidth = options.MinWidth, MinHeight = options.MinHeight,
+            MinWidth = options.MinWidth, MinHeight = options.MinHeight, Frame = options.Frame,
         });
         Console.WriteLine($"[gpu-cs] headless {options.Width}x{options.Height} at {scale:0.##}x | {host.RendererDescription}{(interactive ? " | type help" : "")}");
         try { return Execute(host, input, Console.Out, interactive); }

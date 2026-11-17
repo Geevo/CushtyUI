@@ -235,9 +235,13 @@ public struct CompositorCommand
             SpringDuration = (float)spring.Duration, SpringBounce = (float)spring.Bounce,
         };
 
-    /// <summary>Viewport in physical pixels (x, y) and DPI scale (z).</summary>
-    public static CompositorCommand Viewport(int pixelWidth, int pixelHeight, float scale, double time) =>
-        new() { Kind = CommandKind.SetViewport, Value = new(pixelWidth, pixelHeight, scale, 0), Time = time };
+    /// <summary>
+    /// Viewport in physical pixels (x, y) and DPI scale (z). <paramref name="inset"/> (w) is the physical px of
+    /// transparent margin round the window on each side, part of the surface, where a window with its own frame
+    /// draws its shadow: the surface is the window plus twice the inset.
+    /// </summary>
+    public static CompositorCommand Viewport(int pixelWidth, int pixelHeight, float scale, double time, int inset = 0) =>
+        new() { Kind = CommandKind.SetViewport, Value = new(pixelWidth, pixelHeight, scale, inset), Time = time };
 
     public static CompositorCommand Order(int id, int order, double time) =>
         new() { Kind = CommandKind.SetOrder, VisualId = id, Value = new(order, 0, 0, 0), Time = time };

@@ -125,6 +125,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
         ui.Root.Fill(t.Background);
         ui.Shortcut('k', KeyModifiers.Ctrl, new Msg(Act.FocusSearch));
         Glow(ui);
+        if (ui.CustomFrame) TitleBar(ui);
         using (ui.Row().Key(10).Grow().FillWidth().Begin())
         {
             Sidebar(ui);
@@ -194,6 +195,17 @@ public sealed partial class GalleryApp : UiApp<Msg>
     // Below 1200 px, at the window's smallest, the page takes room from the margins and the sidebar.
     // Under this the Gallery narrows its padding and sidebar and stacks what sits side by side (ui.Below, ui.ByWidth).
     private const float Wide = 1200;
+
+    // The window's own title bar: the Gallery draws its frame (WindowFrame.Custom), so the bar runs across the glow.
+    private static void TitleBar(Ui<Msg> ui)
+    {
+        Theme t = ui.Theme;
+        using (ui.TitleBar().Key(9).Padding(new Edges(16, 0, 0, 0)).Begin())
+        {
+            ui.Text("gpu-cs · Gallery").Key(1).Grow().FontSize(Look.Small).TextColor(ui.WindowActive ? t.Text : t.MutedText);
+            ui.WindowButtons();
+        }
+    }
 
     private void Sidebar(Ui<Msg> ui)
     {

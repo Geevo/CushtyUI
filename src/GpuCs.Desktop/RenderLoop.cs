@@ -273,7 +273,7 @@ internal sealed class RenderLoop
             _compositor.BuildScene(_scene, now);
             long aBuild = GC.GetAllocatedBytesForCurrentThread();
             Feedback?.BeforePresent(pendingInput, _continuing);
-            renderer.EndFrame(_scene, _compositor.Background, _compositor.Scale, _glyphs, _compositor.Images);
+            renderer.EndFrame(_scene, _compositor.ClearColor, _compositor.Scale, _glyphs, _compositor.Images);
             Feedback?.AfterPresent(Stopwatch.GetTimestamp());
             _continuing = _compositor.IsAnimating || _compositor.IsLooping;
             long aEnd = GC.GetAllocatedBytesForCurrentThread();
@@ -371,6 +371,8 @@ internal sealed class RenderLoop
             if (cmd.Kind == CommandKind.SetViewport)
             {
                 renderer.Resize((int)cmd.Value.X, (int)cmd.Value.Y);
+                renderer.Origin = cmd.Value.W;
+                renderer.Transparent = cmd.Value.W > 0;
                 if (GpuCs.Diagnostics.ResizeTrace.Enabled) GpuCs.Diagnostics.ResizeTrace.Log("render", $"viewport {(int)cmd.Value.X}x{(int)cmd.Value.Y} applied");
             }
             // Keep the earliest unpresented input so latency covers the oldest waiting event.

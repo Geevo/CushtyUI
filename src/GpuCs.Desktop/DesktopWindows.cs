@@ -20,6 +20,8 @@ internal sealed class DesktopWindow
     public FreeTypeRasterizer? Rasterizer;
     /// <summary>Events for it arrived in this batch (it publishes even if it sent nothing).</summary>
     public bool HadEvents;
+    /// <summary>Whether it was maximized when the app last heard (a change sends WindowStateChanged).</summary>
+    public bool WasMaximized;
     public DesktopApp App => Handle.App;
 }
 
@@ -98,7 +100,7 @@ internal sealed class DesktopWindows : IWindowSystem, IDisposable
     public DesktopWindow Create(AppWindow handle, bool show)
     {
         WindowOptions o = handle.Options;
-        var window = new Sdl3Window(o.Title, o.Width, o.Height, o.Resizable);
+        var window = new Sdl3Window(o.Title, o.Width, o.Height, o.Resizable, o.Frame);
         if (o.MinWidth > 0 || o.MinHeight > 0) window.SetMinimumSize(o.MinWidth, o.MinHeight);
         var queue = new CommandQueue();
         var snapshot = new PresentationSnapshot();
@@ -111,6 +113,8 @@ internal sealed class DesktopWindows : IWindowSystem, IDisposable
             FileDialogs = new SdlFileDialogs(window),
             UrlOpener = GpuCs.Platform.Sdl3.SdlUrls.Open,
             ThreadWake = window.WakePlain, // SDL_PushEvent is thread-safe
+            WindowControls = window,
+            Frame = o.Frame,
         };
         ui.DeliverFileDialog = (target, result) =>
         {
@@ -127,7 +131,7 @@ internal sealed class DesktopWindows : IWindowSystem, IDisposable
         var render = new RenderLoop(queue, snapshot, _clock, surface, renderOptions, rasterizer);
         render.PresentationChanged = window.Wake; // one delegate, created once
         (int pw, int ph) = window.PixelSize;
-        render.Start(pw, ph);
+        render.Start(pw + 2 * window.Inset, ph + 2 * window.Inset);
 
         if (handle.Parent != null && Find(handle.Parent) is { } parent) window.SetParent(parent.Window, o.Modal);
         var w = new DesktopWindow
@@ -138,7 +142,7 @@ internal sealed class DesktopWindows : IWindowSystem, IDisposable
         Open.Add(w);
         Semantics.Add(handle);
 
-        DesktopHost.ApplySize(ui, pw, ph, window.Scale);
+        DesktopHost.ApplySize(ui, pw, ph, window.Scale, window.Inset);
         ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
         ui.SystemTheme = Sdl3Window.SystemTheme;
         handle.App.OnStart(ui);

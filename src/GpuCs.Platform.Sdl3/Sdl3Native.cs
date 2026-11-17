@@ -71,6 +71,11 @@ internal unsafe struct SdlSurface
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct SdlPoint
+{
+    public int X, Y;
+}
+
 internal struct SdlRect
 {
     public int X, Y, W, H;
@@ -201,6 +206,11 @@ internal static unsafe partial class Sdl
     public const uint InitVideo = 0x20;
     public const ulong WindowHidden = 0x8;
     public const ulong WindowResizable = 0x20;
+    public const ulong WindowBorderless = 0x10;
+    public const ulong WindowTransparent = 0x40000000;
+    public const ulong WindowMinimized = 0x40;
+    public const ulong WindowMaximized = 0x80;
+    public const ulong WindowFullscreen = 0x1;
     public const ulong WindowHighPixelDensity = 0x2000;
 
     static Sdl() => NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, Resolve);
@@ -258,6 +268,13 @@ internal static unsafe partial class Sdl
     [LibraryImport(Lib)] public static partial byte SDL_SetWindowModal(nint window, byte modal);
     [LibraryImport(Lib)] public static partial byte SDL_RaiseWindow(nint window);
     [LibraryImport(Lib)] public static partial byte SDL_SetWindowMinimumSize(nint window, int w, int h);
+    [LibraryImport(Lib)] public static partial ulong SDL_GetWindowFlags(nint window);
+    [LibraryImport(Lib)] public static partial byte SDL_MinimizeWindow(nint window);
+    [LibraryImport(Lib)] public static partial byte SDL_MaximizeWindow(nint window);
+    [LibraryImport(Lib)] public static partial byte SDL_RestoreWindow(nint window);
+    [LibraryImport(Lib)] public static partial byte SDL_ShowWindowSystemMenu(nint window, int x, int y);
+    [LibraryImport(Lib)] public static partial byte SDL_SetWindowHitTest(nint window, delegate* unmanaged[Cdecl]<nint, SdlPoint*, void*, int> callback, void* data);
+    [LibraryImport(Lib)] public static partial uint SDL_GetGlobalMouseState(float* x, float* y);
 
     // SDL_dialog.h. The callback runs on whatever thread SDL finishes the dialog on.
     [LibraryImport(Lib)] public static partial void SDL_ShowFileDialogWithProperties(int type, delegate* unmanaged[Cdecl]<void*, byte**, int, void> callback, void* userdata, uint props);

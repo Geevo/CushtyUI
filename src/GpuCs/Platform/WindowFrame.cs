@@ -1,0 +1,31 @@
+namespace GpuCs.Platform;
+
+/// <summary>Who draws a window's title bar and frame.</summary>
+public enum WindowFrame : byte
+{
+    /// <summary>The system's title bar and frame.</summary>
+    System,
+    /// <summary>
+    /// None from the system: the app draws its title bar (<c>ui.TitleBar()</c> and <c>ui.WindowButtons()</c>). The
+    /// window still moves, resizes from its edges, maximises on a double click of the bar and shows the system's
+    /// window menu on a right click, as one with a system frame does.
+    /// </summary>
+    Custom,
+}
+
+/// <summary>What a window can be asked to do by the controls an app draws in place of the system's frame (main thread).</summary>
+public interface IWindowControls
+{
+    bool IsMaximized { get; }
+    void Minimize();
+    /// <summary>Maximises the window, or restores it when it is maximised.</summary>
+    void ToggleMaximize();
+    /// <summary>
+    /// Hands the pointer to the system to move the window, while the left button is held after a press in the window.
+    /// The system moves the window until the button is released (snapping to edges where it does); the app gets no
+    /// release. False where it can't.
+    /// </summary>
+    bool BeginMove();
+    /// <summary>The system's window menu (move, size, keep above, close) at a point in the window, logical px.</summary>
+    bool ShowWindowMenu(float x, float y);
+}

@@ -389,10 +389,10 @@ public sealed unsafe partial class WebGpuRenderer
         if ((r.Radius & 1) != 0) r.Radius++; // taps go in pairs
         // The lens reads up to its depth outside the glass.
         float pad = MathF.Max(0, s.Depth) * scale / 4 + 1;
-        r.OX0 = Math.Clamp((int)MathF.Floor(s.X0 * scale / 4 - pad), 0, qw);
-        r.OY0 = Math.Clamp((int)MathF.Floor(s.Y0 * scale / 4 - pad), 0, qh);
-        r.OX1 = Math.Clamp((int)MathF.Ceiling(s.X1 * scale / 4 + pad), 0, qw);
-        r.OY1 = Math.Clamp((int)MathF.Ceiling(s.Y1 * scale / 4 + pad), 0, qh);
+        r.OX0 = Math.Clamp((int)MathF.Floor((s.X0 * scale + _origin) / 4 - pad), 0, qw);
+        r.OY0 = Math.Clamp((int)MathF.Floor((s.Y0 * scale + _origin) / 4 - pad), 0, qh);
+        r.OX1 = Math.Clamp((int)MathF.Ceiling((s.X1 * scale + _origin) / 4 + pad), 0, qw);
+        r.OY1 = Math.Clamp((int)MathF.Ceiling((s.Y1 * scale + _origin) / 4 + pad), 0, qh);
         int m = r.Radius + 1;
         r.AX0 = Math.Max(0, r.OX0 - m);
         r.AY0 = Math.Max(0, r.OY0 - m);
@@ -417,7 +417,7 @@ public sealed unsafe partial class WebGpuRenderer
     /// <summary>A hash of everything that decides a backdrop: the quads drawn before it within its reach, and its region.</summary>
     private ulong BackdropHash(ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<TransformPrimitive> transforms, ReadOnlySpan<LiquidShape> liquids, in Segment s, in Regions r, float scale, ColorF clear)
     {
-        float x0 = r.AX0 * 4 / scale, y0 = r.AY0 * 4 / scale, x1 = r.AX1 * 4 / scale, y1 = r.AY1 * 4 / scale;
+        float x0 = (r.AX0 * 4 - _origin) / scale, y0 = (r.AY0 * 4 - _origin) / scale, x1 = (r.AX1 * 4 - _origin) / scale, y1 = (r.AY1 * 4 - _origin) / scale;
         ulong h = Mix(0xCBF29CE484222325UL, ((ulong)(uint)r.OX0 << 32) | (uint)r.OY0);
         h = Mix(h, ((ulong)(uint)r.OX1 << 32) | (uint)r.OY1);
         h = Mix(h, ((ulong)(uint)r.AX0 << 48) ^ ((ulong)(uint)r.AY0 << 32) ^ ((ulong)(uint)r.AX1 << 16) ^ (uint)r.AY1);

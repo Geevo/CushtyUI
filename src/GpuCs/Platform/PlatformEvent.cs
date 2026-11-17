@@ -62,6 +62,11 @@ public enum PlatformEventKind : byte
     DisplayChanged,
     /// <summary>The OS switched between light and dark (<see cref="PlatformEvent.SystemTheme"/>). Sent to every window.</summary>
     SystemThemeChanged,
+    /// <summary>
+    /// The window was maximized or restored, or became active or inactive: what a title bar the app draws itself
+    /// shows (<c>UiContext.IsMaximized</c>, <c>IsActive</c>). Sent by the host after the event that changed it.
+    /// </summary>
+    WindowStateChanged,
 }
 
 [Flags]
@@ -82,6 +87,11 @@ public struct PlatformEvent
     public int Width;
     public int Height;
     public float Scale;
+    /// <summary>
+    /// Resized and Exposed: physical px of transparent margin round the window on each side, part of its surface,
+    /// where a window with its own frame draws its shadow. <see cref="Width"/> and <see cref="Height"/> are the window's.
+    /// </summary>
+    public int Inset;
     /// <summary>Platform key code (SDL keycode for the SDL backend; letters are lower-case ASCII).</summary>
     public int Key;
     public KeyModifiers Modifiers;

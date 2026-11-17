@@ -468,6 +468,20 @@ public sealed class Compositor
     public int ViewportPixelWidth { get; private set; }
     public int ViewportPixelHeight { get; private set; }
     public float Scale { get; private set; } = 1;
+
+    /// <summary>
+    /// Physical px of transparent margin round the window on each side, where a window with its own frame draws its
+    /// shadow (0: the surface is the window). The surface is the viewport; the scene starts this far into it.
+    /// </summary>
+    public int Inset { get; private set; }
+
+    /// <summary>What the surface is cleared to: the background, or nothing round a window that draws its own shadow.</summary>
+    public ColorF ClearColor => Inset > 0 ? default : Background;
+
+    // The window within the surface, in logical px: what the app draws is cut to it when there is a margin.
+    private RectF WindowClip => Inset > 0
+        ? new RectF(0, 0, (ViewportPixelWidth - 2 * Inset) / Scale, (ViewportPixelHeight - 2 * Inset) / Scale)
+        : RectF.Infinite;
     public ColorF Background { get; private set; } = new(0.08f, 0.08f, 0.1f);
 
     public bool IsAnimating => _activeTracks > 0;
@@ -503,6 +517,7 @@ public sealed class Compositor
                 ViewportPixelWidth = (int)cmd.Value.X;
                 ViewportPixelHeight = (int)cmd.Value.Y;
                 Scale = cmd.Value.Z;
+                Inset = (int)cmd.Value.W;
                 break;
             case CommandKind.SetOrder:
                 if (_indexById.TryGetValue(cmd.VisualId, out int oi) && _visuals[oi].Order != (int)cmd.Value.X)
@@ -1504,7 +1519,10 @@ public sealed class Compositor
             CapacityGrowths++;
         }
         _worldCount = 1;
-        _worlds[0] = new World { M = Matrix3x2.Identity, Inverse = Matrix3x2.Identity, ScreenClip = RectF.Infinite, Settled = true };
+        // Round a window drawing its own shadow, nothing of the app's reaches the margin: a glow or a popup past the
+        // window's edge is cut there, as the system's frame would cut it.
+        RectF root = WindowClip;
+        _worlds[0] = new World { M = Matrix3x2.Identity, Inverse = Matrix3x2.Identity, ScreenClip = root, Settled = true };
         bool scrollMoved = false;
         for (int i = 0; i < _count; i++)
         {
@@ -1528,7 +1546,7 @@ public sealed class Compositor
                 v.Resample = false;
             }
             double ox = 0, oy = 0;
-            RectF clip = RectF.Infinite;
+            RectF clip = root;
             Vector4 clipRadii = default;
             float alpha = 1, hitAlpha = 1;
             int world = 0;
@@ -1537,7 +1555,7 @@ public sealed class Compositor
                 ref Frame parent = ref _frame[v.ClipIndex];
                 ox = parent.ChildOffsetX;
                 oy = parent.ChildOffsetY;
-                clip = v.Unclipped ? RectF.Infinite : parent.ChildClip;
+                clip = v.Unclipped ? root : parent.ChildClip;
                 if (!v.Unclipped) clipRadii = parent.ChildClipRadii;
                 alpha = parent.ChildAlpha;
                 hitAlpha = parent.HitAlpha;
@@ -1754,6 +1772,7 @@ public sealed class Compositor
         for (int w = 1; w < _worldCount; w++) scene.AddTransform(TransformPrimitive.From(_worlds[w].M, _worlds[w].ScreenClip));
         int glyphs = 0, culled = 0, images = 0;
         float scale = Scale;
+        if (Inset > 0) EmitWindowFrame(scene, scale);
         _loopsDrawn = false;
         LastLiquidGroups = 0;
         for (int i = 0; i < _count; i++)
@@ -2315,6 +2334,42 @@ public sealed class Compositor
     private static Extra _noExtra; // never written: Gradient stays None
 
     /// <summary>The visual's drop shadow, behind its fill: the casting shape is its rect offset and grown by the spread.</summary>
+    // A window with its own frame: its shadow in the margin round it, then its background, under everything else.
+    // Two layers as the desktop draws round its own windows, a wide soft one and a tight one at the edge.
+    // A window's own frame, as GTK 3 draws a client-side one under KDE's Breeze theme (gtk-3.0/gtk.css, decoration):
+    // box-shadow: 0 0 16px rgba(0,0,0,0.5), 0 2px 8px rgba(0,0,0,0.3), cast by a box with 5 px corners. GTK blurs with
+    // the CSS radius as the standard deviation (gtkcairoblur.c: three box blurs of 1.88 r), not half of it as browsers
+    // do, so these are sigmas. Measured against a GTK window in KWin, both over the same backdrop.
+    private const float FrameCorner = 5;
+
+    private void EmitWindowFrame(global::GpuCs.Scene.Scene scene, float scale)
+    {
+        float inset = Inset / scale, w = ViewportPixelWidth / scale - 2 * inset, h = ViewportPixelHeight / scale - 2 * inset;
+        if (w <= 0 || h <= 0) return;
+        var surface = new Vector4(-inset, -inset, w + 2 * inset, h + 2 * inset);
+        WindowShadow(scene, surface, w, h, 0.5f, sigma: 16, offsetY: 0);
+        WindowShadow(scene, surface, w, h, 0.3f, sigma: 8, offsetY: 2);
+        ref QuadPrimitive q = ref scene.AddQuad();
+        q.Bounds = new Vector4(0, 0, w, h);
+        q.Background = Background.ToVector4() with { W = 1 };
+        q.Opacity = 1;
+        q.Clip = surface;
+        q.Kind = QuadPrimitive.KindRect;
+    }
+
+    private static void WindowShadow(global::GpuCs.Scene.Scene scene, Vector4 surface, float w, float h, float alpha, float sigma, float offsetY)
+    {
+        ref QuadPrimitive q = ref scene.AddQuad();
+        q.Bounds = new Vector4(0, offsetY, w, h);
+        q.CornerRadii = new Vector4(FrameCorner);
+        q.Background = new Vector4(0, 0, 0, alpha);
+        q.BorderColor = new Vector4(0, offsetY, 0, 0);
+        q.BorderWidth = sigma;
+        q.Opacity = 1;
+        q.Clip = surface;
+        q.Kind = QuadPrimitive.KindShadow;
+    }
+
     private static void EmitShadow(global::GpuCs.Scene.Scene scene, ref Extra extra, ref Channels t, ref Frame f, float w, float h, float opacity, double time)
     {
         ref ExtraChannels e = ref extra.Tracks;

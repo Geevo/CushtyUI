@@ -9,6 +9,7 @@ using GpuCs;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Imaging;
+using GpuCs.Platform;
 using GpuCs.Text.FreeType;
 
 UiFontFiles fonts = new()
@@ -38,6 +39,7 @@ return DesktopHost.Run(new GalleryApp(Environment.GetEnvironmentVariable("GALLER
     Height = GalleryApp.Height,
     MinWidth = 1000,
     MinHeight = 640,
+    Frame = WindowFrame.Custom,
     Fonts = fonts,
     AddFonts = GalleryFonts.Add,
 });

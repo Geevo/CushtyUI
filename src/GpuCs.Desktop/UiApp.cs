@@ -29,6 +29,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     private TMsg _slideMessage;
     private bool _hoverPending;        // the pointer moved over (or off) an element with OnPointerMove: tell it at the paced flush
     private bool _leftDown;            // the left button is held (a press on a Draggable may become a drag)
+    private bool _titlePress;          // the left button went down on the title bar: moving it moves the window
+    private float _titleX, _titleY;
     private bool _dragPending;         // a drag moved, or content scrolled under it: track its target at the next paced flush
     private double _autoScrollAt = double.PositiveInfinity, _lastAutoScroll;
     private char[] _dropChars = [];    // a dropped path or text arriving in pieces
@@ -261,8 +263,43 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     /// <summary>Delivers a message as if an element had been clicked.</summary>
     protected void Dispatch(UiContext ui, TMsg message)
     {
-        Update(ui, message);
         _invalid = true;
+        switch (Tree.TakeWindowAction()) // a caption button's click does what the system's would, not Update
+        {
+            case WindowPart.Minimize: ui.Minimize(); return;
+            case WindowPart.Maximize: ui.ToggleMaximize(); return;
+            case WindowPart.Close:
+                if (OnCloseRequested(ui)) ui.CloseWindow();
+                return;
+        }
+        Update(ui, message);
+    }
+
+    /// <summary>The distance the pointer moves, held on the title bar, before the window moves with it (logical px).</summary>
+    private const float TitleDragDistance = 4;
+
+    // A press on the title bar (an element with WindowDrag(), on nothing that takes the press itself): true if it was
+    // the window's, which a double click maximizes, a right click opens the menu of, and a drag moves.
+    private bool TitleBarPress(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent ev, int hit)
+    {
+        if (ui.Frame != WindowFrame.Custom || tree.WindowPartAt(hit) != WindowPart.TitleBar) return false;
+        if (ev.Button == PointerButton.Right)
+        {
+            if (tree.TryContextMenu(hit, out _)) return false; // the app's own menu wins
+            ui.ShowWindowMenu(ev.X, ev.Y);
+            return true;
+        }
+        if (ev.Button != PointerButton.Left) return false;
+        tree.PointerMove(hit, ui.Now);
+        if (ev.Clicks >= 2 && ev.Clicks % 2 == 0)
+        {
+            _titlePress = false;
+            ui.ToggleMaximize();
+            return true;
+        }
+        _titlePress = true;
+        (_titleX, _titleY) = (ev.X, ev.Y);
+        return true;
     }
 
     public sealed override void OnStart(UiContext ui)
@@ -307,6 +344,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             case PlatformEventKind.SystemThemeChanged:
                 if (_theme.FollowsSystem) _invalid = true;
                 break;
+            case PlatformEventKind.WindowStateChanged: // maximized, restored, activated: a title bar shows it
+                _invalid = true;
+                break;
             case PlatformEventKind.PresentationChanged:
                 if (DevTools.IsEnabled && _inspector != null) tree.RefreshHighlight(); // the outlined element scrolled or moved
                 // A virtualised list scrolled past a page boundary: describe its new window of rows.
@@ -331,6 +371,15 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 break;
             case PlatformEventKind.PointerMove:
                 if (tree.DragExternal) EndDrag(ui); // pointer events again: the external drag left without a drop
+                if (_titlePress)
+                {
+                    if (MathF.Abs(ev.X - _titleX) < TitleDragDistance && MathF.Abs(ev.Y - _titleY) < TitleDragDistance) break;
+                    // The system moves the window from here, and keeps the release: the press ends now.
+                    _titlePress = false;
+                    _leftDown = false;
+                    ui.BeginWindowMove();
+                    break;
+                }
                 if (_leftDown && tree.DragMove(ev.X, ev.Y)) // a press on a Draggable that moved far enough, or a drag going on
                 {
                     HideTooltip(ui);
@@ -383,6 +432,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                     if (!insideMenu) break; // a press in a submenu's parent closes the submenu and goes on
                 }
                 if (tree.ModalBlocks(hit)) break; // on a dialog's scrim
+                if (TitleBarPress(tree, ui, in ev, hit)) break;
                 if (ev.Button == PointerButton.Right)
                 {
                     tree.EditorContextPress(hit, ev.X, ev.Y, ui.Snapshot, ui.Now); // the caret to the word pressed
@@ -426,6 +476,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             }
             case PlatformEventKind.PointerUp when ev.Button == PointerButton.Left:
                 _leftDown = false;
+                if (_titlePress)
+                {
+                    _titlePress = false;
+                    break;
+                }
                 if (tree.DragActive && !tree.DragExternal)
                 {
                     tree.DragMove(ev.X, ev.Y);
@@ -530,6 +585,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 break;
             // Fields' own keys (a number's steps, a calendar's days), then a focused text field's (caret, selection,
             // editing, clipboard, undo).
+            case PlatformEventKind.KeyDown when ev.Key == Keys.Space && ev.Modifiers == KeyModifiers.Alt && !ev.Repeat && ui.Frame == WindowFrame.Custom:
+                ui.ShowWindowMenu(0, Ui<TMsg>.TitleBarHeight); // the system's frame opens it at its title bar
+                break;
             case PlatformEventKind.KeyDown when tree.FieldKey(ev.Key, ev.Modifiers, ui.Now, out bool fieldSend, out TMsg fieldMessage):
                 if (fieldSend) Dispatch(ui, fieldMessage);
                 break;
@@ -1168,6 +1226,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             _ui.Theme = theme;
             _ui.ReducedTransparency = ui.ReducedTransparency; // the tree fades the colours (MotionMode.Off: one frame)
         }
+        _ui.CustomFrame = ui.Frame == WindowFrame.Custom;
+        _ui.WindowMaximized = ui.IsMaximized;
+        _ui.WindowActive = ui.IsActive;
         // A pass can leave a virtualised list needing other rows (first layout, a resize): describe again.
         // Twice is enough: the second pass is laid out at the sizes the first one settled.
         // One more drops a tooltip whose element this render removed.

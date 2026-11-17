@@ -19,6 +19,44 @@ public class CompositorTests
     }
 
     [Test]
+    public async Task AWindowWithAMarginDrawsItsShadowAndBackgroundThereAndClearsTransparent()
+    {
+        // A custom frame on Wayland: the surface is 32 px larger on each side than the window, the margin transparent
+        // but for the window's shadow, and the window's background drawn by the compositor, not by the clear.
+        var c = new Compositor();
+        var scene = new SceneT();
+        c.Apply(CompositorCommand.Viewport(864, 664, 1, 0, inset: 32));
+        c.Apply(CompositorCommand.Create(1, 0));
+        c.Apply(CompositorCommand.Set(1, VisualProperty.Bounds, new Vector4(0, 0, 100, 100), 0));
+        c.Apply(CompositorCommand.Set(1, VisualProperty.Fill, new Vector4(1, 0, 0, 1), 0));
+        c.Tick(0);
+        c.BuildScene(scene, 0);
+        await Assert.That(c.ClearColor.A).IsEqualTo(0f);
+        GpuCs.Scene.QuadPrimitive[] q = scene.Quads.ToArray();
+        await Assert.That(q.Length).IsEqualTo(4);
+        await Assert.That(q[0].Kind).IsEqualTo(GpuCs.Scene.QuadPrimitive.KindShadow);
+        await Assert.That(q[1].Kind).IsEqualTo(GpuCs.Scene.QuadPrimitive.KindShadow);
+        await Assert.That(q[0].Clip).IsEqualTo(new Vector4(-32, -32, 864, 664)); // the shadow may reach the whole margin
+        // GTK 3's client-side frame under Breeze: 0 0 16px black at 0.5 and 0 2px 8px at 0.3, GTK's blur radius a sigma,
+        // cast by a box with 5 px corners. Matched within 2 levels of a GTK window in KWin over the whole margin.
+        await Assert.That((q[0].BorderWidth, q[0].Background.W, q[0].Bounds.Y)).IsEqualTo((16f, 0.5f, 0f));
+        await Assert.That((q[1].BorderWidth, q[1].Background.W, q[1].Bounds.Y)).IsEqualTo((8f, 0.3f, 2f));
+        await Assert.That(q[0].CornerRadii).IsEqualTo(new Vector4(5));
+        await Assert.That(q[2].Bounds).IsEqualTo(new Vector4(0, 0, 800, 600)); // the window's background, at the window
+        await Assert.That(q[2].Background.W).IsEqualTo(1f);
+        await Assert.That(q[3].Bounds).IsEqualTo(new Vector4(0, 0, 100, 100)); // content keeps window coordinates
+        // and is cut at the window's edge: a glow past it would draw over the margin (the Gallery's did, in a band round it).
+        await Assert.That(q[3].Clip).IsEqualTo(new Vector4(0, 0, 800, 600));
+
+        // Without a margin (maximized, X11, Windows) none of it: the clear is the background.
+        c.Apply(CompositorCommand.Viewport(800, 600, 1, 0));
+        c.Tick(0);
+        c.BuildScene(scene, 0);
+        await Assert.That(c.ClearColor.A).IsEqualTo(1f);
+        await Assert.That(scene.QuadCount).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task RevealingARectTallerThanTheViewShowsItsStartAndStaysPut()
     {
         // A caret's rect (with its margin) taller than a 20 px scroller: the offset went to the rect's end, then

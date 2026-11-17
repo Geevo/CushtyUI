@@ -44,6 +44,47 @@ public sealed record HeadlessOptions
     /// <summary>The smallest the app lets its window be (its <see cref="DesktopOptions.MinWidth"/>): <c>sweep</c> checks there.</summary>
     public int MinWidth { get; init; }
     public int MinHeight { get; init; }
+
+    /// <summary>Who draws the main window's frame (<see cref="DesktopOptions.Frame"/>); a custom one's controls are <see cref="HeadlessHost.WindowControls"/>.</summary>
+    public WindowFrame Frame { get; init; }
+}
+
+/// <summary>
+/// A headless window's own controls: maximizing and restoring change its state (and tell the app, as the desktop
+/// does); minimizing, moves and window menus are counted and recorded.
+/// </summary>
+public sealed class HeadlessWindowControls : IWindowControls
+{
+    internal Action? StateChanged;
+
+    public bool IsMaximized { get; private set; }
+    public int Minimized { get; private set; }
+
+    /// <summary>Times the app handed the pointer to the system to move the window.</summary>
+    public int Moves { get; private set; }
+
+    /// <summary>Where the app opened the window menu, in logical px, each time.</summary>
+    public List<System.Numerics.Vector2> Menus { get; } = [];
+
+    public void Minimize() => Minimized++;
+
+    public void ToggleMaximize()
+    {
+        IsMaximized = !IsMaximized;
+        StateChanged?.Invoke();
+    }
+
+    public bool BeginMove()
+    {
+        Moves++;
+        return true;
+    }
+
+    public bool ShowWindowMenu(float x, float y)
+    {
+        Menus.Add(new System.Numerics.Vector2(x, y));
+        return true;
+    }
 }
 
 /// <summary>Text input for a headless host: records what the app asked for and keeps an in-memory clipboard.</summary>
@@ -169,7 +210,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Clock = root?.Clock ?? new ManualAnimationClock(options.StartTime);
         Snapshot = new PresentationSnapshot();
         FileDialogs = root?.FileDialogs ?? new HeadlessFileDialogs();
-        handle ??= new AppWindow(app, new WindowOptions { Title = options.Title, Width = options.Width, Height = options.Height }, null, this) { IsOpen = true };
+        handle ??= new AppWindow(app, new WindowOptions { Title = options.Title, Width = options.Width, Height = options.Height, Frame = options.Frame }, null, this) { IsOpen = true };
         Ui = new UiContext(_queue, Snapshot, Clock)
         {
             TextInput = TextInput,
@@ -177,9 +218,12 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             Window = handle,
             FileDialogs = FileDialogs,
             UrlOpener = url => { _root._openedUrls.Add(url); return true; },
+            WindowControls = WindowControls,
+            Frame = handle.Options.Frame,
             DeliverFileDialog = static (ui, result) => ((HeadlessHost)ui.Windows!)._dialogResults.Enqueue((ui, result)),
         };
         if (root != null) Ui.SharedQuit = root.Ui.SharedQuit;
+        WindowControls.StateChanged = () => Ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged });
         handle.Ui = Ui;
         _root._windows.Add(this);
         _root._semantics.Add(handle);
@@ -223,6 +267,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>The links the app opened with <c>UiContext.OpenUrl</c>, oldest first, from every window.</summary>
     public IReadOnlyList<string> OpenedUrls => _root._openedUrls;
+
+    /// <summary>This window's controls: what its title bar and caption buttons asked the system for.</summary>
+    public HeadlessWindowControls WindowControls { get; } = new();
     private readonly List<string> _openedUrls = [];
 
     /// <summary>
@@ -538,7 +585,11 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         while (_queue.TryDequeue(limit, out CompositorCommand cmd))
         {
             Compositor.Apply(cmd);
-            if (cmd.Kind == CommandKind.SetViewport) _renderer?.Resize((int)cmd.Value.X, (int)cmd.Value.Y);
+            if (cmd.Kind == CommandKind.SetViewport && _renderer != null)
+            {
+                _renderer.Resize((int)cmd.Value.X, (int)cmd.Value.Y);
+                _renderer.Origin = cmd.Value.W;
+            }
         }
         double now = Now;
         Compositor.CheckTimers(now);
@@ -566,7 +617,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
                     ResizeAfterAcquire = null;
                     _renderer.Resize(size.Width, size.Height);
                 }
-                _renderer.EndFrame(_scene, Compositor.Background, Compositor.Scale, _glyphs, Compositor.Images);
+                _renderer.EndFrame(_scene, Compositor.ClearColor, Compositor.Scale, _glyphs, Compositor.Images);
             }
             if (_renderer.DeviceError is { } err) throw new InvalidOperationException("GPU error: " + err);
         }

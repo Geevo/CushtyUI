@@ -210,6 +210,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public Vector2 Point;
         public bool Follow;             // a drag preview: at Point, clamped without flipping, never hit
         public bool Draggable;
+        public WindowPart WindowPart;   // WindowDrag() or a caption button
         public DragAxis DragAxis;
         public bool DropGap;
         public bool HasInput;           // _inputs[n] holds handlers or screen-reader values
@@ -696,6 +697,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _changes[n] = desc.Change;
             node.Shortcut = desc.Shortcut;
             node.Draggable = desc.Draggable;
+            node.WindowPart = desc.WindowPart;
             node.Payload = desc.Payload;
             node.DragAxis = desc.DragAxis;
             node.DropGap = desc.DropGap;
@@ -2994,7 +2996,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (IsFieldClick(pressed)) return FieldClick(pressed, out message);
             if (_selects[pressed] != null) return SelectClick(pressed, out message);
             PrepareHeaderClick(pressed);
-            message = _clicks[pressed];
+            message = Click(pressed);
             return true;
         }
         return false;
@@ -4966,11 +4968,52 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_focused >= 0 && _nodes[_focused].Alive && _nodes[_focused].HasClick && !_nodes[_focused].Disabled)
         {
             PrepareHeaderClick(_focused);
-            message = _clicks[_focused];
+            message = Click(_focused);
             return true;
         }
         message = default;
         return false;
+    }
+
+    // Window parts ---------------------------------------------------------------------------------
+
+    private WindowPart _windowAction;
+
+    // A click's message, noting a caption button's part for the host (TakeWindowAction).
+    private TMsg Click(int n)
+    {
+        WindowPart part = _nodes[n].WindowPart;
+        _windowAction = part > WindowPart.TitleBar ? part : WindowPart.None;
+        return _clicks[n];
+    }
+
+    /// <summary>
+    /// The caption button (minimize, maximize, close) the click just delivered was, once: the host does it in place of
+    /// the click's message. None for any other click.
+    /// </summary>
+    public WindowPart TakeWindowAction()
+    {
+        WindowPart part = _windowAction;
+        _windowAction = WindowPart.None;
+        return part;
+    }
+
+    /// <summary>
+    /// <see cref="WindowPart.TitleBar"/> when a press at <paramref name="hitVisualId"/> belongs to the window's title bar:
+    /// the nearest element at or above it marked <c>WindowDrag()</c>, with nothing between that takes the press itself
+    /// (a click, focus, a drag, a context menu, text). None otherwise.
+    /// </summary>
+    public WindowPart WindowPartAt(int hitVisualId)
+    {
+        for (int n = NodeOf(hitVisualId); n >= 0; n = _nodes[n].Parent)
+        {
+            ref Node node = ref _nodes[n];
+            if (node.WindowPart != WindowPart.None) return node.WindowPart == WindowPart.TitleBar ? WindowPart.TitleBar : WindowPart.None;
+            if (node.HasClick || node.Draggable || node.HasInput || node.HasContextMenu || node.Selectable || node.Part != ControlPart.None
+                || _editors[n] != null || IsFocusable(n))
+                return WindowPart.None;
+        }
+        return WindowPart.None;
     }
 
     // ShowOnHover --------------------------------------------------------------------------------

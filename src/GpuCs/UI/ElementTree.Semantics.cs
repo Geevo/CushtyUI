@@ -59,7 +59,7 @@ public sealed partial class ElementTree<TMsg>
                 return true;
             }
             PrepareHeaderClick(n);
-            message = _clicks[n];
+            message = Click(n);
             deliver = true;
             return true;
         }

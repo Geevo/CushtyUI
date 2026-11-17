@@ -8,6 +8,11 @@ public sealed record WindowOptions
     public int Width { get; init; } = 480;
     public int Height { get; init; } = 360;
     public bool Resizable { get; init; } = true;
+    /// <summary>
+    /// Who draws the frame: the system (title bar, borders, caption buttons), or the app (<see cref="WindowFrame.Custom"/>),
+    /// with <c>ui.TitleBar()</c> and <c>ui.WindowButtons()</c>. A custom frame still resizes from its edges.
+    /// </summary>
+    public GpuCs.Platform.WindowFrame Frame { get; init; }
     /// <summary>The smallest size the user can resize it to, in logical pixels; 0 for no limit.</summary>
     public int MinWidth { get; init; }
     public int MinHeight { get; init; }

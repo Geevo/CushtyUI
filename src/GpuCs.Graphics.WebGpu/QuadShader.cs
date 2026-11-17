@@ -10,6 +10,8 @@ struct Globals {
     viewport: vec2f, // physical pixels
     scale: f32,      // physical px per logical px
     _pad: f32,
+    origin: vec2f,   // physical px from the surface's corner to the scene's (a window's own shadow margin)
+    _pad2: vec2f,
 };
 
 struct Quad {
@@ -106,7 +108,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
         pixel = (l.x * t.linear.xy + l.y * t.linear.zw + t.translation.xy) * s;
         out.local = local;
     }
-    let ndc = pixel / globals.viewport * 2.0 - 1.0;
+    let ndc = (pixel + globals.origin) / globals.viewport * 2.0 - 1.0;
     out.position = vec4f(ndc.x, -ndc.y, 0.0, 1.0);
     out.pixel = pixel;
     out.instance = ii;
@@ -215,7 +217,7 @@ fn luminance(linear: vec3f) -> f32 {
 
 fn sample_backdrop(window_px: vec2f, layer: i32) -> vec4f {
     let inv = 1.0 / (4.0 * vec2f(textureDimensions(backdrop)));
-    return textureSampleLevel(backdrop, backdrop_sampler, window_px * inv, layer, 0.0);
+    return textureSampleLevel(backdrop, backdrop_sampler, (window_px + globals.origin) * inv, layer, 0.0);
 }
 
 // Glass: the backdrop under a shape, bent near the edge (read further out along the distance function's gradient),
@@ -565,7 +567,7 @@ fn shade(in: VsOut) -> vec4f {
         // Glyph: one atlas texel per physical pixel. Index from the fragment's own pixel (the exact
         // centre, x.5) minus the rounded origin, all in integers: an interpolated varying can land just
         // below a texel boundary and floor() would then read the neighbouring atlas column.
-        let local = clamp(vec2i(in.position.xy) - vec2i(round(q.bounds.xy * s)), vec2i(0), vec2i(q.radii.zw) - vec2i(1));
+        let local = clamp(vec2i(in.position.xy) - vec2i(round(globals.origin)) - vec2i(round(q.bounds.xy * s)), vec2i(0), vec2i(q.radii.zw) - vec2i(1));
         if (q.params.z > 1.5) {
             // Colour glyph: its own colours, faded by the text alpha and opacity.
             let c = textureLoad(color_atlas, vec2i(q.radii.xy) + local, 0) * (q.background.a * q.params.y);

@@ -34,6 +34,7 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
     private struct Globals
     {
         public float ViewportW, ViewportH, Scale, Pad;
+        public float OriginX, OriginY, Pad2, Pad3;
     }
 
     private Instance? _instance;
@@ -68,6 +69,36 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
     private TextureFormat _format;
     private PresentMode _presentMode;
     private CompositeAlphaMode _alphaMode;
+    private bool _canBlend;
+    private float _origin;
+
+    /// <summary>
+    /// Whether the surface can be composited over what's behind the window (premultiplied alpha), so a window can
+    /// draw its own shadow in a transparent margin round it.
+    /// </summary>
+    public bool CanBeTransparent => _canBlend;
+
+    /// <summary>
+    /// The surface is composited with its alpha (premultiplied), so what isn't drawn shows what's behind the window.
+    /// Only where <see cref="CanBeTransparent"/>; takes effect at the next frame.
+    /// </summary>
+    public bool Transparent
+    {
+        get => _alphaMode == CompositeAlphaMode.Premultiplied;
+        set
+        {
+            CompositeAlphaMode mode = value && _canBlend ? CompositeAlphaMode.Premultiplied : CompositeAlphaMode.Auto;
+            if (mode == _alphaMode) return;
+            _alphaMode = mode;
+            _needsReconfigure = true;
+        }
+    }
+
+    /// <summary>
+    /// Physical px between the surface's top left and the scene's origin: the margin a window with its own frame
+    /// draws its shadow in. The scene's negative coordinates land in it.
+    /// </summary>
+    public float Origin { get => _origin; set => _origin = value; }
     private ulong _quadCapacity;
     private BufferHandle _transformH;
     private ulong _transformCapacity;
@@ -218,9 +249,11 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
             _presentMode = PickPresentMode(new ReadOnlySpan<PresentMode>(caps.PresentModes, (int)caps.PresentModeCount), _pacing);
             // Glass copies what is under it out of the frame; without CopySrc it draws its tint only.
             _surfaceCopySrc = (caps.Usages & TextureUsage.CopySrc) != 0;
+            for (int i = 0; i < (int)caps.AlphaModeCount; i++)
+                if (caps.AlphaModes[i] == CompositeAlphaMode.Premultiplied) _canBlend = true;
             WebGPU_FFI.SurfaceCapabilitiesFreeMembers(caps);
         }
-        _alphaMode = CompositeAlphaMode.Auto; // WebGPUSharp 0.5.8 does not expose supported alpha modes
+        _alphaMode = CompositeAlphaMode.Auto;
 
         _queueH = WebGPU_FFI.DeviceGetQueue(_deviceH);
         if (wantTiming && WebGPU_FFI.DeviceHasFeature(_deviceH, FeatureName.TimestampQuery)) CreateTiming();
@@ -980,7 +1013,7 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
             slot = TakeTimingSlot();
         }
 
-        var globals = new Globals { ViewportW = _width, ViewportH = _height, Scale = scale };
+        var globals = new Globals { ViewportW = _width, ViewportH = _height, Scale = scale, OriginX = _origin, OriginY = _origin };
         WebGPU_FFI.QueueWriteBuffer(_queueH, _globalsH, 0, &globals, (nuint)sizeof(Globals));
         if (quads.Length > 0)
         {

@@ -35,7 +35,7 @@ public static class DesktopHost
         GpuCs.Imaging.ImageSource.InstallDefaultDecoder(SdlImage.TryCreate());
 
         using var windows = new DesktopWindows(options, clock, fonts, shaper);
-        var mainHandle = new AppWindow(app, new WindowOptions { Title = options.Title, Width = options.Width, Height = options.Height, MinWidth = options.MinWidth, MinHeight = options.MinHeight }, null, windows) { IsOpen = true };
+        var mainHandle = new AppWindow(app, new WindowOptions { Title = options.Title, Width = options.Width, Height = options.Height, MinWidth = options.MinWidth, MinHeight = options.MinHeight, Frame = options.Frame }, null, windows) { IsOpen = true };
         DesktopWindow main = windows.Create(mainHandle, show: false);
         UiContext ui = main.Ui;
         Sdl3Window window = main.Window;
@@ -113,7 +113,16 @@ public static class DesktopHost
                         w.Handle.IsActive = ev.Kind == PlatformEventKind.Activated;
                         w.Handle.Origin = w.Window.Position;
                     }
-                    Handle(w.App, w.Ui, in ev);
+                    bool stateChanged = ev.Kind is PlatformEventKind.Activated or PlatformEventKind.Deactivated;
+                    if (ev.Kind is PlatformEventKind.Resized or PlatformEventKind.Shown or PlatformEventKind.WindowStateChanged
+                        or PlatformEventKind.Activated or PlatformEventKind.Deactivated)
+                    {
+                        bool maximized = w.Window.IsMaximized;
+                        if (maximized != w.WasMaximized) stateChanged = true;
+                        w.WasMaximized = maximized;
+                    }
+                    if (ev.Kind != PlatformEventKind.WindowStateChanged) Handle(w.App, w.Ui, in ev);
+                    if (stateChanged) Handle(w.App, w.Ui, new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged, WindowId = ev.WindowId });
                 }
                 if (ui.QuitRequested) break;
                 got = Sdl3Window.PollAny(out ev);
@@ -186,7 +195,7 @@ public static class DesktopHost
             case PlatformEventKind.Resized:
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                ApplySize(ui, ev.Width, ev.Height, ev.Scale);
+                ApplySize(ui, ev.Width, ev.Height, ev.Scale, ev.Inset);
                 ui.Send(CompositorCommand.WindowHidden(false, ui.Now)); // shown, restored or resized: visible
                 app.OnResize(ui);
                 if (GpuCs.Diagnostics.ResizeTrace.Enabled)
@@ -203,7 +212,7 @@ public static class DesktopHost
                 ui.Send(CompositorCommand.WindowHidden(false, ui.Now));
                 // Re-sending the unchanged viewport marks the compositor dirty, so the render thread
                 // presents once; the renderer skips reconfiguring for an unchanged size.
-                ui.Send(CompositorCommand.Viewport(ev.Width, ev.Height, ev.Scale, ui.Now));
+                ui.Send(CompositorCommand.Viewport(ev.Width + 2 * ev.Inset, ev.Height + 2 * ev.Inset, ev.Scale, ui.Now, ev.Inset));
                 if (GpuCs.Diagnostics.ResizeTrace.Enabled) GpuCs.Diagnostics.ResizeTrace.Log("main", "exposed: forcing a present");
                 return;
             case PlatformEventKind.PresentationChanged:
@@ -212,6 +221,9 @@ public static class DesktopHost
             case PlatformEventKind.SystemThemeChanged:
                 ui.SystemTheme = ev.SystemTheme;
                 app.OnEvent(ui, in ev);
+                return;
+            case PlatformEventKind.WindowStateChanged:
+                app.OnEvent(ui, in ev); // not user input: no latency stamp
                 return;
             default:
                 if (ui.Blocked && BlockedByModal(ev.Kind))
@@ -232,12 +244,13 @@ public static class DesktopHost
         or PlatformEventKind.TextInput or PlatformEventKind.TextEditing or PlatformEventKind.DropBegin or PlatformEventKind.DropPosition
         or PlatformEventKind.DropFile or PlatformEventKind.DropText or PlatformEventKind.DropComplete;
 
-    internal static void ApplySize(UiContext ui, int pixelWidth, int pixelHeight, float scale)
+    /// <summary>The window is <paramref name="pixelWidth"/> by <paramref name="pixelHeight"/>, its surface that and <paramref name="inset"/> round it.</summary>
+    internal static void ApplySize(UiContext ui, int pixelWidth, int pixelHeight, float scale, int inset = 0)
     {
         ui.Scale = scale;
         ui.Width = pixelWidth / scale;
         ui.Height = pixelHeight / scale;
-        ui.Send(CompositorCommand.Viewport(pixelWidth, pixelHeight, scale, ui.Now));
+        ui.Send(CompositorCommand.Viewport(pixelWidth + 2 * inset, pixelHeight + 2 * inset, scale, ui.Now, inset));
     }
 
     private const double LoopWarmUpSeconds = 5;

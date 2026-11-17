@@ -105,6 +105,35 @@ public sealed class UiContext : ICompositorSink
     /// <summary>Set by <see cref="WakeFromAnyThread"/>; the headless host pumps again while it is set.</summary>
     internal volatile bool CrossThreadWake;
 
+    // The window's frame ----------------------------------------------------------------------------
+
+    /// <summary>What the window's own controls do (minimize, maximize, move, the window menu); null where the host has none.</summary>
+    internal IWindowControls? WindowControls { get; set; }
+
+    /// <summary>Who draws this window's frame: the system, or the app (<see cref="WindowFrame.Custom"/>).</summary>
+    public WindowFrame Frame { get; internal set; }
+
+    /// <summary>The window is maximized.</summary>
+    public bool IsMaximized => WindowControls?.IsMaximized ?? false;
+
+    /// <summary>The window is the active one (true where the host can't tell).</summary>
+    public bool IsActive => Window?.IsActive ?? true;
+
+    /// <summary>Minimizes the window, as its caption button does.</summary>
+    public void Minimize() => WindowControls?.Minimize();
+
+    /// <summary>Maximizes the window, or restores it when maximized.</summary>
+    public void ToggleMaximize() => WindowControls?.ToggleMaximize();
+
+    /// <summary>
+    /// Hands the pointer, held down on the app's title bar, to the system to move the window. The system keeps it
+    /// until the button is released, and the release doesn't reach the app. False where the platform can't.
+    /// </summary>
+    public bool BeginWindowMove() => WindowControls?.BeginMove() ?? false;
+
+    /// <summary>Opens the system's window menu (move, size, minimize, close) at (x, y) in logical px.</summary>
+    public bool ShowWindowMenu(float x, float y) => WindowControls?.ShowWindowMenu(x, y) ?? false;
+
     /// <summary>A modal child is open: this window takes no input.</summary>
     public bool Blocked => Window is { ModalChildren: > 0 };
 

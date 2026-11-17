@@ -94,6 +94,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public Vector2 Point;
     public bool Follow;             // a DragPreview: at Point, kept in the window without flipping, never hit
     public bool Draggable;          // Draggable(): a drag source carrying Payload
+    public WindowPart WindowPart;   // WindowDrag() or a caption button: the host moves, maximizes or closes the window
     public DragAxis DragAxis;       // Draggable(payload, axis): the drag moves only along this axis
     public bool DropGap;            // DropGap(): the place a dragged item would land, left out of Drag.Slot
     public long Payload;
@@ -2234,6 +2235,14 @@ public readonly struct Element<TMsg> where TMsg : struct
 
     /// <inheritdoc cref="Shortcut(int, KeyModifiers)"/>
     public Element<TMsg> Shortcut(KeyChord chord) { D.Shortcut = chord; return this; }
+
+    /// <summary>
+    /// In a window with a custom frame (<c>WindowFrame.Custom</c>), the element moves the window as the system's title
+    /// bar does: dragging it moves the window, a double click maximizes or restores it, a right click opens the
+    /// window menu. What inside it takes a click, focus or a drag of its own keeps it. <see cref="Ui{TMsg}.TitleBar"/>
+    /// is a row with it; use it for a bar of another shape, a sidebar's top or a tab strip's empty end.
+    /// </summary>
+    public Element<TMsg> WindowDrag() { D.WindowPart = WindowPart.TitleBar; return this; }
 
     /// <summary>
     /// Makes the element a drag source: pressing on it and moving the pointer 4 px starts a drag that carries
