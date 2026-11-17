@@ -69,7 +69,9 @@ public static class HeadlessScript
           alloc <command...>            run a command and say what the app allocated in the frames it ran
                                         (alloc advance 2, alloc scroll "Inbox" 600); run it once before
           names                         fail if a control has no name a screen reader could say (lists them)
-          stats                         frames, clock time, renderer
+          gpu [frames]                  redraw the window unchanged (120 times by default) and say what the GPU took
+                                        a frame, p50, p95, p99 and max in us, and the layers and passes it drew
+          stats                         frames, clock time, renderer, layers and passes of the last frame
           help                          this text
           quit
         Lines starting with # are comments.
@@ -281,8 +283,29 @@ public static class HeadlessScript
                 break;
             }
             case "stats":
-                output.WriteLine($"frames {host.FramesRendered}, clock {host.Now:0.###} s, renderer {host.RendererDescription}");
+                output.WriteLine($"frames {host.FramesRendered}, clock {host.Now:0.###} s, renderer {host.RendererDescription}, "
+                    + $"layers {host.LastLayers}, passes {host.LastRenderPasses}");
                 break;
+            case "gpu":
+            {
+                int frames = t.Count > 1 ? int.Parse(t[1], CultureInfo.InvariantCulture) : 120;
+                var times = new SampleWindow();
+                host.GpuTimes = times;
+                try
+                {
+                    for (int i = 0; i < frames; i++)
+                    {
+                        host.Compositor.Invalidate();
+                        host.Pump();
+                    }
+                    host.Pump();
+                }
+                finally { host.GpuTimes = null; }
+                output.WriteLine(times.Count == 0
+                    ? $"no GPU times (the adapter has no timestamp queries, or GPUCS_GPU_TIMING=0); layers {host.LastLayers}, passes {host.LastRenderPasses}"
+                    : $"gpu {times.Compute()} us over {frames} redrawn frame(s), layers {host.LastLayers}, passes {host.LastRenderPasses}");
+                break;
+            }
             case "settle":
                 double took = host.Settle(t.Count > 1 ? Num(t[1]) : 10);
                 output.WriteLine($"settled after {took:0.###} s");

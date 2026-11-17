@@ -311,6 +311,10 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// <summary>Glass backdrops the last rendered frame drew over, and how many of them it captured and blurred (not reused).</summary>
     public int LastBackdropSegments => _renderer?.LastBackdropSegments ?? 0;
     public int LastBackdropBlurs => _renderer?.LastBackdropBlurs ?? 0;
+    /// <summary>Layers the last frame drew: groups faded as one (see <see cref="GpuCs.Scene.Scene.EndLayer"/>).</summary>
+    public int LastLayers => _renderer?.LastLayers ?? 0;
+    /// <summary>Render passes the last frame took: 1 without glass or layers.</summary>
+    public int LastRenderPasses => _renderer?.LastPasses ?? 0;
 
     /// <summary>Frames submitted that the GPU hasn't finished; the renderer waits while there are two.</summary>
     public int FramesUnfinishedOnGpu => _renderer?.FramesUnfinished ?? 0;

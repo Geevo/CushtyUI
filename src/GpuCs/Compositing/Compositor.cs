@@ -1838,12 +1838,18 @@ public sealed class Compositor
         if (Inset > 0) EmitWindowFrame(scene, scale, time);
         _loopsDrawn = false;
         LastLiquidGroups = 0;
+        LastLayers = 0;
+        _groupDepth = 0;
         for (int i = 0; i < _count; i++)
         {
             ref Frame f = ref _frame[i];
-            if (!f.Visible) { culled++; continue; }
             ref Visual v = ref _visuals[i];
-            float opacity = f.Opacity;
+            while (_groupDepth > 0 && _groups[_groupDepth - 1].End <= i) EndGroup(scene);
+            // An element with an opacity of its own is drawn with what is under it as one group, faded once (CSS's
+            // opacity): its fill doesn't show through its text, nor one child through another.
+            if (v.BaseOpacity < 1 && f.Opacity > 0) BeginGroup(scene, i);
+            if (!f.Visible) { culled++; continue; }
+            float opacity = f.Opacity / GroupAlpha;
             if (opacity <= 0) continue;
             if (v.Xf != 0 && _xforms[v.Xf - 1].Loop != LoopKind.None) _loopsDrawn = true;
             scene.CurrentTransform = f.World;
@@ -1933,6 +1939,7 @@ public sealed class Compositor
             if (decorated) EmitDecorations(scene, ref f, opacity, underlines: true, time);
             if (v.Id == _caretVisual) EmitCaret(scene, ref f, opacity, scale, time);
         }
+        while (_groupDepth > 0) EndGroup(scene);
         // Scrollbars go over all content. (Drawn last rather than after each container's subtree: a
         // popup over a scroll container would sit under its bar; good enough until there are layers.)
         for (int i = 0; i < _count; i++)
@@ -1962,6 +1969,41 @@ public sealed class Compositor
         LastGlyphCount = glyphs;
         LastImageCount = images;
         LastCulledCount = culled;
+    }
+
+    private struct Group
+    {
+        public int End;       // the first visual after the group's own and its descendants'
+        public int Token;     // from Scene.BeginLayer
+        public float Alpha;   // its whole opacity, its ancestors' included
+    }
+
+    private Group[] _groups = new Group[8];
+    private int _groupDepth;
+
+    /// <summary>Layers the last scene drew (groups whose parts overlap, faded as one).</summary>
+    public int LastLayers { get; private set; }
+
+    // The opacity what is drawn now is relative to: that of the innermost group open.
+    private float GroupAlpha => _groupDepth > 0 ? _groups[_groupDepth - 1].Alpha : 1;
+
+    private void BeginGroup(global::GpuCs.Scene.Scene scene, int g)
+    {
+        // Its descendants follow it in paint order: each is placed under it or under one of them, which come before it.
+        int end = g + 1;
+        while (end < _count && _visuals[end].ClipIndex >= g) end++;
+        if (_groupDepth == _groups.Length)
+        {
+            Array.Resize(ref _groups, _groups.Length * 2);
+            CapacityGrowths++;
+        }
+        _groups[_groupDepth++] = new Group { End = end, Token = scene.BeginLayer(), Alpha = _frame[g].Opacity };
+    }
+
+    private void EndGroup(global::GpuCs.Scene.Scene scene)
+    {
+        ref Group group = ref _groups[--_groupDepth];
+        if (scene.EndLayer(group.Token, group.Alpha / GroupAlpha)) LastLayers++;
     }
 
     /// <summary>Liquid groups the last scene drew (one quad each).</summary>
@@ -2011,7 +2053,7 @@ public sealed class Compositor
         ref QuadPrimitive q = ref scene.AddQuad();
         q.Bounds = new Vector4(x0 - grow, y0 - grow, x1 - x0 + 2 * grow, y1 - y0 + 2 * grow);
         q.CornerRadii = new Vector4(k, 0, 0, 0);
-        q.Opacity = gf.Opacity;
+        q.Opacity = gf.Opacity / GroupAlpha;
         q.Clip = ToVector(clip);
         q.Kind = QuadPrimitive.KindLiquid;
         q.Glass = group.Glass ? scene.AddGlass(group.GlassLook) : -1;

@@ -212,9 +212,9 @@ public class WindowFrameTests
             host.SetWindowActive(false);
             host.Advance(0.6);
             float dimmed = Level(PixelAt(host.Capture(), close.Center.X, close.Center.Y));
-            // Half way to the bar. GTK fades the bar as one layer; gpu-cs fades each element, so the circle under the
-            // icon still shows through it at half its 10%: 0.025 of the way from the bar to the text, 5.5 levels here.
-            await Assert.That(dimmed).IsEqualTo((glyph + under) / 2).Within(7f);
+            // Half way to the bar, as GTK fades the header bar: as one layer, so the circle under the icon doesn't show
+            // through it (faded element by element, it did, 5.5 levels lighter).
+            await Assert.That(dimmed).IsEqualTo((glyph + under) / 2).Within(1f);
             await Assert.That(dimmed).IsLessThan(glyph - 50);
         }
         using (HeadlessHost host = Open(new FramedApp(), fonts))

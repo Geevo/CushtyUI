@@ -88,6 +88,13 @@ public struct QuadPrimitive
     /// </summary>
     public const float KindPlot = 8;
 
+    /// <summary>
+    /// A layer: what the quads of <see cref="Scene.Layers"/>' range drew into a texture of their own, drawn at
+    /// <see cref="Opacity"/> over <see cref="Bounds"/> (window coordinates, no transform), as CSS composites an element
+    /// with opacity: once, as a group, so its parts don't show through each other.
+    /// </summary>
+    public const float KindLayer = 9;
+
     /// <summary>Drawn as glass: a glass quad, or a liquid group of glass.</summary>
     public readonly bool IsGlass => Kind == KindGlass || (Kind == KindLiquid && Glass >= 0);
 }

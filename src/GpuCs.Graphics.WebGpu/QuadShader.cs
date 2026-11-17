@@ -20,7 +20,7 @@ struct Quad {
     background: vec4f,   // straight rgba
     border_color: vec4f, // straight rgba
     clip: vec4f,         // logical x, y, w, h
-    params: vec4f,       // border width (rects with sides: top), opacity, kind (0 rect, 1 glyph, 2 colour glyph, 3 image, 4 shadow, 5 gradient, 6 glass, 7 liquid), glyph scale (0 = 1:1); rects: border line (0 uniform solid, 1 sided solid, 2 dashed, 3 dotted)
+    params: vec4f,       // border width (rects with sides: top), opacity, kind (0 rect, 1 glyph, 2 colour glyph, 3 image, 4 shadow, 5 gradient, 6 glass, 7 liquid, 8 plot, 9 layer), glyph scale (0 = 1:1); rects: border line (0 uniform solid, 1 sided solid, 2 dashed, 3 dotted)
     extra: vec4f,        // transform index (0 = none), glass index (liquid: -1 when not glass), liquid first shape, count; rects with a border line: right, bottom, left border widths
     clip_radii: vec4f,   // the clip's corners rounded (tl, tr, br, bl; logical px), 0 = square
 };
@@ -61,6 +61,8 @@ struct Liquid {
     params: vec4f,  // corner radius, opacity, unused, unused
 };
 @group(0) @binding(9) var<storage, read> liquids: array<Liquid>;
+// What the layers drawn into this target drew (premultiplied, the target's size): a layer quad draws it.
+@group(0) @binding(10) var layer: texture_2d<f32>;
 
 struct VsOut {
     @builtin(position) position: vec4f,
@@ -475,6 +477,10 @@ fn shade(in: VsOut) -> vec4f {
         }
     }
 
+    if (q.params.z > 8.5) {
+        // A layer: its texture, texel for pixel, faded once.
+        return textureLoad(layer, vec2i(in.position.xy), 0) * q.params.y;
+    }
     if (q.params.z > 7.5) {
         return shade_plot(q, at, aa, s);
     }

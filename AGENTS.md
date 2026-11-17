@@ -22,6 +22,7 @@ The loop for a page you wrote:
 4. `tree "name" depth=2` and `find "name"` say where an element is, how big, and the line that made it.
 5. `alloc <command>` after one warm-up run: what a frame allocates. Steady frames allocate nothing.
 6. `film sheet.png 0.3 "name"` after `click ... nosettle`: every frame of an animation in one picture.
+7. `gpu 600`: what the GPU takes a frame on this page, and how many layers and passes it drew.
 
 `help` in the script lists every command. From C#, `HeadlessHost` does the same (`host.Check()`,
 `host.Click("Save", Role.Button)`, `host.Capture()`).

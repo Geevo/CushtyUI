@@ -261,6 +261,7 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
         CreatePipeline();
         var globals = new BufferDescriptorFFI { Usage = BufferUsage.Uniform | BufferUsage.CopyDst, Size = (ulong)sizeof(Globals) };
         _globalsH = WebGPU_FFI.DeviceCreateBuffer(_deviceH, &globals);
+        CreateLayerBasics();
         CreateBackdropBasics();
         CreateAtlas(1);
         CreateColorAtlas(1);
@@ -276,6 +277,7 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
         ReleaseQuadResources();
         _quadCapacity = 0;
         ReleaseBackdrop();
+        ReleaseLayers();
         if ((nuint)_transformH != 0) { WebGPU_FFI.BufferDestroy(_transformH); _transformH.Release(); _transformH = default; }
         _transformCapacity = 0;
         ReleaseAtlas();
@@ -769,9 +771,17 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
 
     private void RebuildBindGroup()
     {
-        if ((nuint)_quadH == 0 || (nuint)_transformH == 0 || (nuint)_glassH == 0 || (nuint)_liquidH == 0 || (nuint)_backdropViewH == 0) return;
+        if ((nuint)_quadH == 0 || (nuint)_transformH == 0 || (nuint)_glassH == 0 || (nuint)_liquidH == 0 || (nuint)_backdropViewH == 0
+            || (nuint)_noLayerViewH == 0) return;
         if ((nuint)_bindGroupH != 0) { _bindGroupH.Release(); _bindGroupH = default; }
-        BindGroupEntryFFI* entries = stackalloc BindGroupEntryFFI[10];
+        ReleaseLayerBindGroups();
+        _bindGroupH = CreateQuadBindGroup(LayerSource(0));
+        for (int d = 1; d <= _layerDepths; d++) _layerBindH[d] = CreateQuadBindGroup(LayerSource(d));
+    }
+
+    private BindGroupHandle CreateQuadBindGroup(TextureViewHandle layer)
+    {
+        BindGroupEntryFFI* entries = stackalloc BindGroupEntryFFI[11];
         entries[0] = new BindGroupEntryFFI { Binding = 0, Buffer = _globalsH, Size = (ulong)sizeof(Globals) };
         entries[1] = new BindGroupEntryFFI { Binding = 1, Buffer = _quadH, Size = _quadCapacity * QuadPrimitive.SizeInBytes };
         entries[2] = new BindGroupEntryFFI { Binding = 2, TextureView = _atlasViewH };
@@ -782,13 +792,15 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
         entries[7] = new BindGroupEntryFFI { Binding = 7, Sampler = _samplerH };
         entries[8] = new BindGroupEntryFFI { Binding = 8, Buffer = _glassH, Size = _glassCapacity * GlassPrimitive.SizeInBytes };
         entries[9] = new BindGroupEntryFFI { Binding = 9, Buffer = _liquidH, Size = _liquidCapacity * LiquidShape.SizeInBytes };
-        var desc = new BindGroupDescriptorFFI { Layout = _bindGroupLayoutH, EntryCount = 10, Entries = entries };
-        _bindGroupH = WebGPU_FFI.DeviceCreateBindGroup(_deviceH, &desc);
+        entries[10] = new BindGroupEntryFFI { Binding = 10, TextureView = layer };
+        var desc = new BindGroupDescriptorFFI { Layout = _bindGroupLayoutH, EntryCount = 11, Entries = entries };
+        return WebGPU_FFI.DeviceCreateBindGroup(_deviceH, &desc);
     }
 
     private void ReleaseQuadResources()
     {
         if ((nuint)_bindGroupH != 0) { _bindGroupH.Release(); _bindGroupH = default; }
+        ReleaseLayerBindGroups();
         if ((nuint)_quadH != 0) { WebGPU_FFI.BufferDestroy(_quadH); _quadH.Release(); _quadH = default; }
     }
 
@@ -1068,15 +1080,26 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
         TextureViewHandle view = _frameTexture.CreateView((TextureViewDescriptorFFI*)null);
         CommandEncoderHandle encoder = WebGPU_FFI.DeviceCreateCommandEncoder(_deviceH, null);
 
-        // One pass without glass; with it, a pass before each segment's first glass quad, and its backdrop between.
-        int drawn = 0;
-        for (int k = 0; k <= segments; k++)
+        // One pass without glass or layers. With glass, a pass before each segment's first glass quad, and its
+        // backdrop between; with layers, a pass into each layer's texture and one going on after it (Layers.cs).
+        ReadOnlySpan<LayerSpan> layers = scene.Layers;
+        int passes = PlanPasses(quads, layers, segments);
+        LastLayers = layers.Length;
+        LastPasses = passes;
+        for (int k = 0; k < passes; k++)
         {
-            int end = k < segments ? _segments[k].Start : quads.Length;
+            ref Pass p = ref _passes[k];
+            bool last = k == passes - 1;
+            // A pass going on with nothing to draw and nothing to clear does nothing.
+            if (!p.Clear && p.End <= p.Start && !last && k > 0)
+            {
+                if (p.Backdrop >= 0 && !_segments[p.Backdrop].Reused) EncodeBackdrop(encoder, p.Backdrop, RegionsOf(_segments[p.Backdrop], scale));
+                continue;
+            }
             var color = new RenderPassColorAttachmentFFI
             {
-                View = view,
-                LoadOp = k == 0 ? LoadOp.Clear : LoadOp.Load,
+                View = p.Target == 0 ? view : _layerTexViewH[p.Target],
+                LoadOp = p.Target == 0 && p.Clear ? LoadOp.Clear : LoadOp.Load,
                 StoreOp = StoreOp.Store,
                 DepthSlice = uint.MaxValue,
                 // Clear colour is premultiplied like everything else.
@@ -1087,21 +1110,31 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
             {
                 QuerySet = _querySetH,
                 BeginningOfPassWriteIndex = k == 0 ? (uint)(2 * slot) : uint.MaxValue,
-                EndOfPassWriteIndex = k == segments ? (uint)(2 * slot + 1) : uint.MaxValue,
+                EndOfPassWriteIndex = last ? (uint)(2 * slot + 1) : uint.MaxValue,
             };
-            if (slot >= 0 && (k == 0 || k == segments)) passDesc.TimestampWrites = &timestamps;
+            if (slot >= 0 && (k == 0 || last)) passDesc.TimestampWrites = &timestamps;
             RenderPassEncoderHandle pass = WebGPU_FFI.CommandEncoderBeginRenderPass(encoder, &passDesc);
-            if (end > drawn)
+            if (p.Target > 0)
+            {
+                // Only the layer's own area: cleared to nothing, then drawn into.
+                LayerScissor(quads[p.Area], scale, out uint sx, out uint sy, out uint sw, out uint sh);
+                WebGPU_FFI.RenderPassEncoderSetScissorRect(pass, sx, sy, sw, sh);
+                if (p.Clear && sw > 0 && sh > 0)
+                {
+                    WebGPU_FFI.RenderPassEncoderSetPipeline(pass, _clearPipelineH);
+                    WebGPU_FFI.RenderPassEncoderDraw(pass, 3, 1, 0, 0);
+                }
+            }
+            if (p.End > p.Start)
             {
                 WebGPU_FFI.RenderPassEncoderSetPipeline(pass, _pipelineH);
-                WebGPU_FFI.RenderPassEncoderSetBindGroup(pass, 0, _bindGroupH, 0, null);
+                WebGPU_FFI.RenderPassEncoderSetBindGroup(pass, 0, BindGroupAt(p.Target), 0, null);
                 // One instanced draw for every quad in the pass.
-                WebGPU_FFI.RenderPassEncoderDraw(pass, 4, (uint)(end - drawn), 0, (uint)drawn);
+                WebGPU_FFI.RenderPassEncoderDraw(pass, 4, (uint)(p.End - p.Start), 0, (uint)p.Start);
             }
             WebGPU_FFI.RenderPassEncoderEnd(pass);
             WebGPU_FFI.RenderPassEncoderRelease(pass);
-            drawn = end;
-            if (k < segments && !_segments[k].Reused) EncodeBackdrop(encoder, k, RegionsOf(_segments[k], scale));
+            if (p.Backdrop >= 0 && !_segments[p.Backdrop].Reused) EncodeBackdrop(encoder, p.Backdrop, RegionsOf(_segments[p.Backdrop], scale));
         }
         if (slot >= 0)
         {
