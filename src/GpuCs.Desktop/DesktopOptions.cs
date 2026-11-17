@@ -13,7 +13,7 @@ public sealed record DesktopOptions
     public int MinHeight { get; init; }
     /// <summary>Who draws the main window's frame: the system, or the app (<see cref="WindowOptions.Frame"/>).</summary>
     public GpuCs.Platform.WindowFrame Frame { get; init; }
-    public PresentPacing Pacing { get; init; } = PresentPacing.Fifo;
+    public PresentPacing Pacing { get; init; } = Enum.TryParse(Environment.GetEnvironmentVariable("GPUCS_PACING"), ignoreCase: true, out PresentPacing p) ? p : PresentPacing.Fifo;
     /// <summary>Print a one-line frame report every second while frames are being produced.</summary>
     public bool LiveStats { get; init; } = true;
     /// <summary>

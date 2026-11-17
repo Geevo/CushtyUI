@@ -84,7 +84,8 @@ public static class DesktopHost
         List<DesktopWindow> open = windows.Open;
         // One batch: every pending event of every window handled, then published once. The loop below runs it, and so does
         // a size loop of Windows' own (see ModalPump), which holds the thread while a window's edge is dragged.
-        void Batch(bool got, PlatformEvent ev)
+        // poll false handles just the one event, leaving the queue, whose events may describe a size the window no longer has.
+        void Batch(bool got, PlatformEvent ev, bool poll = true)
         {
             // Handle the whole batch of pending events (of every window) before publishing once.
             while (got)
@@ -121,7 +122,7 @@ public static class DesktopHost
                     if (stateChanged) Handle(w.App, w.Ui, new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged, WindowId = ev.WindowId });
                 }
                 if (ui.QuitRequested) break;
-                got = Sdl3Window.PollAny(out ev);
+                got = poll && Sdl3Window.PollAny(out ev);
             }
             windows.DeliverDialogs();
             live?.Step(ui);
@@ -144,8 +145,39 @@ public static class DesktopHost
             a11y?.AfterCommit();
             if (GpuCs.Diagnostics.ResizeTrace.Enabled && got) GpuCs.Diagnostics.ResizeTrace.Log("main", "committed");
         }
+        // Windows resizes a window as soon as its size loop has been told, and until a frame of the new size arrives it shows
+        // the last one stretched to it, which looks like the whole window slightly resizing and lagging behind the edge
+        // (about 8 ms of every step, the same in every present mode). So the loop is told here first, with the size the
+        // window is about to have, and the frame at that size is presented before the window gets it.
+        void WaitForPresent(DesktopWindow target, int pixelWidth, int pixelHeight)
+        {
+            if (pixelWidth <= 0 || pixelHeight <= 0) return;
+            long start = Stopwatch.GetTimestamp(), until = start + Stopwatch.Frequency / 25; // 40 ms: never hold the window longer than that
+            var spin = new SpinWait();
+            while (target.Render.PresentedPixelSize != (pixelWidth, pixelHeight) && Stopwatch.GetTimestamp() < until) spin.SpinOnce(sleep1Threshold: -1);
+            if (GpuCs.Diagnostics.ResizeTrace.Enabled)
+                GpuCs.Diagnostics.ResizeTrace.Log("main", $"waited {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1} ms for {pixelWidth}x{pixelHeight}, presented {target.Render.PresentedPixelSize}");
+        }
         if (OperatingSystem.IsWindows())
-            Sdl3Window.ModalPump = () => { if (!ui.QuitRequested && Sdl3Window.PollAny(out PlatformEvent pending)) Batch(true, pending); };
+        {
+            Sdl3Window.ModalPump = id =>
+            {
+                if (ui.QuitRequested || !Sdl3Window.PollAny(out PlatformEvent pending)) return;
+                Batch(true, pending);
+                DesktopWindow target = windows.Find(id) ?? main;
+                (int pw2, int ph2) = target.Window.PixelSize;
+                int inset = target.Window.Inset;
+                WaitForPresent(target, pw2 + 2 * inset, ph2 + 2 * inset);
+            };
+            Sdl3Window.ModalSizing = (id, pw2, ph2) =>
+            {
+                if (ui.QuitRequested || pw2 <= 0 || ph2 <= 0) return;
+                DesktopWindow target = windows.Find(id) ?? main;
+                if (target.Window.Inset != 0) return; // a margin of ours (Wayland) has its own sizes; Windows has none
+                Batch(true, new PlatformEvent { Kind = PlatformEventKind.Resized, WindowId = id, Width = pw2, Height = ph2, Scale = target.Window.Scale }, poll: false);
+                WaitForPresent(target, pw2, ph2);
+            };
+        }
 
         while (!ui.QuitRequested)
         {
@@ -169,6 +201,7 @@ public static class DesktopHost
         }
 
         Sdl3Window.ModalPump = null;
+        Sdl3Window.ModalSizing = null;
         long mainLoop = mainBase < 0 ? -1 : GC.GetAllocatedBytesForCurrentThread() - mainBase;
         long processAll = mainBase < 0 ? -1 : GC.GetTotalAllocatedBytes(precise: true) - processBase;
         windows.CloseAll(except: main);

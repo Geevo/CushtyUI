@@ -42,6 +42,9 @@ internal sealed class RenderLoop
     public WaylandPresentationFeedback? Feedback { get; private set; }
 
     private volatile bool _resetStats;
+    private long _presentedSize;
+    /// <summary>The size in pixels of the last frame presented (0 x 0 before the first). Read from any thread.</summary>
+    public (int Width, int Height) PresentedPixelSize { get { long v = Volatile.Read(ref _presentedSize); return ((int)(v >> 32), (int)v); } }
     /// <summary>Asks the render thread to start <see cref="Stats"/> and <see cref="Feedback"/> over before its next frame (a live script's measure).</summary>
     public void RequestStatsReset() => _resetStats = true;
     private bool _continuing; // the previous frame left something animating: this one continues a run
@@ -286,6 +289,7 @@ internal sealed class RenderLoop
             long aBuild = GC.GetAllocatedBytesForCurrentThread();
             Feedback?.BeforePresent(pendingInput, _continuing);
             renderer.EndFrame(_scene, _compositor.ClearColor, _compositor.Scale, _glyphs, _compositor.Images);
+            Volatile.Write(ref _presentedSize, ((long)_compositor.ViewportPixelWidth << 32) | (uint)_compositor.ViewportPixelHeight);
             Feedback?.AfterPresent(Stopwatch.GetTimestamp());
             _continuing = _compositor.IsAnimating || _compositor.IsLooping;
             long aEnd = GC.GetAllocatedBytesForCurrentThread();

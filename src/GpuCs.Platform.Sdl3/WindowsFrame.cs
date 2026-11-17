@@ -30,7 +30,7 @@ internal static unsafe partial class WindowsFrame
         WsMinimizeBox = 0x00020000, WsMaximizeBox = 0x00010000;
     private const uint WmNcDestroy = 0x0082, WmNcCalcSize = 0x0083, WmNcHitTest = 0x0084, WmNcMouseMove = 0x00A0,
         WmNcLButtonDown = 0x00A1, WmNcRButtonDown = 0x00A4, WmNcRButtonUp = 0x00A5, WmContextMenu = 0x007B,
-        WmSize = 0x0005, WmEnterSizeMove = 0x0231, WmExitSizeMove = 0x0232, WmMouseMove = 0x0200, WmLButtonUp = 0x0202, WmCaptureChanged = 0x0215, WmNcMouseLeave = 0x02A2;
+        WmSize = 0x0005, WmSizing = 0x0214, WmEnterSizeMove = 0x0231, WmExitSizeMove = 0x0232, WmMouseMove = 0x0200, WmLButtonUp = 0x0202, WmCaptureChanged = 0x0215, WmNcMouseLeave = 0x02A2;
     private const nint HtClient = 1, HtCaption = 2, HtMaxButton = 9;
     private const int SwMaximize = 3, SwMinimize = 6, SwRestore = 9;
     private const uint SwpNoSize = 1, SwpNoMove = 2, SwpNoZOrder = 4, SwpNoActivate = 0x10, SwpFrameChanged = 0x20;
@@ -197,13 +197,26 @@ internal static unsafe partial class WindowsFrame
                 state.Sizing = false;
                 break;
 
+            case WmSizing when state.Sizing && !state.Pumping && !IsZoomed(window):
+            {
+                // lParam is the rectangle the window is about to be given. Windows resizes it as soon as this returns and,
+                // until a frame of the new size arrives, shows the last one stretched to it, which looks like the whole
+                // window slightly resizing: about 8 ms of every step, whatever the present mode. So the app lays out and
+                // presents at the new size now, ahead of the window.
+                var proposed = (Rect*)lParam;
+                state.Pumping = true;
+                try { Sdl3Window.PumpSizing(window, proposed->Right - proposed->Left, proposed->Bottom - proposed->Top); }
+                finally { state.Pumping = false; }
+                break;
+            }
+
             case WmSize when state.Sizing && !state.Pumping:
             {
                 // Windows runs its own loop while an edge is dragged, so the app's would not run until the button is let go
                 // and the window would be resized only then. SDL has queued the new size by now: run the app on it.
                 nint result = CallWindowProcW(state.Previous, window, message, wParam, lParam);
                 state.Pumping = true;
-                try { Sdl3Window.ModalPump?.Invoke(); }
+                try { Sdl3Window.PumpModal(window); }
                 finally { state.Pumping = false; }
                 return result;
             }

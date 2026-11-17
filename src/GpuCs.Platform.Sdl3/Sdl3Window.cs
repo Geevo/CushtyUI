@@ -251,7 +251,25 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     /// event is queued, and the host handles what is pending and publishes, so the window redraws as it is resized.
     /// Set by the host; nothing calls it elsewhere.
     /// </summary>
-    public static Action? ModalPump { get; set; }
+    public static Action<uint>? ModalPump { get; set; }
+
+    /// <summary>
+    /// Called from Windows' size loop with the size in pixels the window is about to be given, before it is resized (the
+    /// host lays out and presents at it, so the window is never shown stretched). Set by the host.
+    /// </summary>
+    public static Action<uint, int, int>? ModalSizing { get; set; }
+
+    internal static void PumpSizing(nint hwnd, int width, int height)
+    {
+        Sdl3Window? w = ByHandle(hwnd);
+        if (w != null) ModalSizing?.Invoke(w.Id, width, height);
+    }
+
+    internal static void PumpModal(nint hwnd)
+    {
+        Sdl3Window? w = ByHandle(hwnd);
+        if (w != null) ModalPump?.Invoke(w.Id);
+    }
 
     // Windows: the handle of a window with a frame of our own, which Windows' own commands then drive (WindowsFrame).
     private readonly nint _hwnd;
