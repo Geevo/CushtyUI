@@ -30,12 +30,23 @@ public class WindowsUiaTests
         $tabs = $win.FindAll($TS::Descendants, (Prop $AE::ControlTypeProperty $CT::TabItem)); $names = @(); foreach ($t in $tabs) { $names += $t.Current.Name }
         Check ($names.Count -ge 20) "the sidebar has its pages as tabs ($($names.Count))"
         $elements = 0; $unnamed = 0
+        # A page slides in over some hundred ms, longer on a busy machine, and elements of the one leaving are gone as it is
+        # walked: wait until the count of elements is the same twice, and walk again if one vanished under the walk.
+        function Settled() { $last = -1; for ($k = 0; $k -lt 40; $k++) { try { $c = $win.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition).Count } catch { $c = -2 }; if ($c -eq $last -and $c -gt 0) { return }; $last = $c; Start-Sleep -Milliseconds 250 } }
         foreach ($n in $names) {
           $tab = $win.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (Prop $AE::NameProperty $n), (Prop $AE::ControlTypeProperty $CT::TabItem)))
           try { $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() } catch { Check $false "page $n selects"; continue }
-          Start-Sleep -Milliseconds 400
-          $all = $win.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition); $elements += $all.Count
-          foreach ($e in $all) { $t = $e.Current.ControlType; if ($t -notin $CT::Pane, $CT::Group, $CT::Text, $CT::Custom -and [string]::IsNullOrWhiteSpace($e.Current.Name)) { $unnamed++; if ($unnamed -le 5) { "unnamed $($t.ProgrammaticName) on page $n at $([int]$e.Current.BoundingRectangle.X),$([int]$e.Current.BoundingRectangle.Y)" } } }
+          $un = $null
+          for ($attempt = 0; $attempt -lt 4 -and $null -eq $un; $attempt++) {
+            Settled
+            try {
+              $all = $win.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition); $found = @()
+              foreach ($e in $all) { $t = $e.Current.ControlType; if ($t -notin $CT::Pane, $CT::Group, $CT::Text, $CT::Custom -and [string]::IsNullOrWhiteSpace($e.Current.Name)) { $found += "$($t.ProgrammaticName) on page $n at $([int]$e.Current.BoundingRectangle.X),$([int]$e.Current.BoundingRectangle.Y)" } }
+              $un = $found; $elements += $all.Count
+            } catch { Start-Sleep -Milliseconds 300 }   # an element went away under the walk: the page was still changing
+          }
+          if ($null -eq $un) { Check $false "page $n could be walked"; continue }
+          $unnamed += $un.Count; $un | Select -First 3 | % { "unnamed $_" }
         }
         "pages $($names.Count), elements $elements, unnamed $unnamed"
         Check ($unnamed -eq 0) "every control on every page is named"
