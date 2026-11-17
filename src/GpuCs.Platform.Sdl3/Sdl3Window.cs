@@ -245,6 +245,14 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     // A press this far along an edge from a corner resizes from the corner.
     private const float ResizeCorner = 16;
 
+    /// <summary>
+    /// Windows holds the thread in a loop of its own while a window's edge is dragged to resize it, and nothing of the
+    /// app's runs until the button is let go. This is called from inside that loop after each size change, once the
+    /// event is queued, and the host handles what is pending and publishes, so the window redraws as it is resized.
+    /// Set by the host; nothing calls it elsewhere.
+    /// </summary>
+    public static Action? ModalPump { get; set; }
+
     // Windows: the handle of a window with a frame of our own, which Windows' own commands then drive (WindowsFrame).
     private readonly nint _hwnd;
 

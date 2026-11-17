@@ -82,23 +82,10 @@ public static class DesktopHost
         double loopBaselineAt = ui.Now + LoopWarmUpSeconds;
         long mainBase = -1, processBase = 0;
         List<DesktopWindow> open = windows.Open;
-        while (!ui.QuitRequested)
+        // One batch: every pending event of every window handled, then published once. The loop below runs it, and so does
+        // a size loop of Windows' own (see ModalPump), which holds the thread while a window's edge is dragged.
+        void Batch(bool got, PlatformEvent ev)
         {
-            if (mainBase < 0 && ui.Now >= loopBaselineAt)
-            {
-                mainBase = GC.GetAllocatedBytesForCurrentThread();
-                processBase = GC.GetTotalAllocatedBytes(precise: true);
-            }
-            int timeout = windows.TimeoutMs();
-            if (live != null && live.TimeoutMs(ui.Now) is int liveMs and >= 0) timeout = timeout < 0 ? liveMs : Math.Min(timeout, liveMs);
-            if (displayPending)
-            {
-                double shown = render.FirstPresentTime;
-                if (!double.IsNaN(shown) && ui.Now - shown >= DisplaySettleSeconds) PrintDisplay(window, ref displayPending, ref displayShown);
-                else timeout = timeout < 0 ? DisplayPollMs : Math.Min(timeout, DisplayPollMs);
-            }
-            bool got = Sdl3Window.WaitAny(out PlatformEvent ev, timeout);
-            if (GpuCs.Diagnostics.ResizeTrace.Enabled && got && ev.Kind == PlatformEventKind.Resized) GpuCs.Diagnostics.ResizeTrace.Log("main", "woke with a resize");
             // Handle the whole batch of pending events (of every window) before publishing once.
             while (got)
             {
@@ -156,9 +143,32 @@ public static class DesktopHost
             windows.ApplyPending();
             a11y?.AfterCommit();
             if (GpuCs.Diagnostics.ResizeTrace.Enabled && got) GpuCs.Diagnostics.ResizeTrace.Log("main", "committed");
+        }
+        if (OperatingSystem.IsWindows())
+            Sdl3Window.ModalPump = () => { if (!ui.QuitRequested && Sdl3Window.PollAny(out PlatformEvent pending)) Batch(true, pending); };
+
+        while (!ui.QuitRequested)
+        {
+            if (mainBase < 0 && ui.Now >= loopBaselineAt)
+            {
+                mainBase = GC.GetAllocatedBytesForCurrentThread();
+                processBase = GC.GetTotalAllocatedBytes(precise: true);
+            }
+            int timeout = windows.TimeoutMs();
+            if (live != null && live.TimeoutMs(ui.Now) is int liveMs and >= 0) timeout = timeout < 0 ? liveMs : Math.Min(timeout, liveMs);
+            if (displayPending)
+            {
+                double shown = render.FirstPresentTime;
+                if (!double.IsNaN(shown) && ui.Now - shown >= DisplaySettleSeconds) PrintDisplay(window, ref displayPending, ref displayShown);
+                else timeout = timeout < 0 ? DisplayPollMs : Math.Min(timeout, DisplayPollMs);
+            }
+            bool got = Sdl3Window.WaitAny(out PlatformEvent ev, timeout);
+            if (GpuCs.Diagnostics.ResizeTrace.Enabled && got && ev.Kind == PlatformEventKind.Resized) GpuCs.Diagnostics.ResizeTrace.Log("main", "woke with a resize");
+            Batch(got, ev);
             if (windows.RenderError != null) break;
         }
 
+        Sdl3Window.ModalPump = null;
         long mainLoop = mainBase < 0 ? -1 : GC.GetAllocatedBytesForCurrentThread() - mainBase;
         long processAll = mainBase < 0 ? -1 : GC.GetTotalAllocatedBytes(precise: true) - processBase;
         windows.CloseAll(except: main);

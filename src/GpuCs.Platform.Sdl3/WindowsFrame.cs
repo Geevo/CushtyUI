@@ -30,7 +30,7 @@ internal static unsafe partial class WindowsFrame
         WsMinimizeBox = 0x00020000, WsMaximizeBox = 0x00010000;
     private const uint WmNcDestroy = 0x0082, WmNcCalcSize = 0x0083, WmNcHitTest = 0x0084, WmNcMouseMove = 0x00A0,
         WmNcLButtonDown = 0x00A1, WmNcRButtonDown = 0x00A4, WmNcRButtonUp = 0x00A5, WmContextMenu = 0x007B,
-        WmMouseMove = 0x0200, WmLButtonUp = 0x0202, WmCaptureChanged = 0x0215, WmNcMouseLeave = 0x02A2;
+        WmSize = 0x0005, WmEnterSizeMove = 0x0231, WmExitSizeMove = 0x0232, WmMouseMove = 0x0200, WmLButtonUp = 0x0202, WmCaptureChanged = 0x0215, WmNcMouseLeave = 0x02A2;
     private const nint HtClient = 1, HtCaption = 2, HtMaxButton = 9;
     private const int SwMaximize = 3, SwMinimize = 6, SwRestore = 9;
     private const uint SwpNoSize = 1, SwpNoMove = 2, SwpNoZOrder = 4, SwpNoActivate = 0x10, SwpFrameChanged = 0x20;
@@ -52,6 +52,8 @@ internal static unsafe partial class WindowsFrame
         public Rect MaximizeButton; // client px, empty for none
         public bool Over;           // the pointer is on the button as a non-client area
         public bool Down;           // the button is held, the window plain client area until it is let go
+        public bool Sizing;         // Windows is in its loop for a drag of the window's edge or title bar
+        public bool Pumping;        // the app is being run from inside it
     }
 
     private static readonly ConcurrentDictionary<nint, State> s_windows = new();
@@ -186,6 +188,25 @@ internal static unsafe partial class WindowsFrame
 
             case WmNcRButtonDown or WmNcRButtonUp or WmContextMenu when state.Over:
                 return 0; // a right click on a caption button shows no window menu
+
+            case WmEnterSizeMove:
+                state.Sizing = true;
+                break;
+
+            case WmExitSizeMove:
+                state.Sizing = false;
+                break;
+
+            case WmSize when state.Sizing && !state.Pumping:
+            {
+                // Windows runs its own loop while an edge is dragged, so the app's would not run until the button is let go
+                // and the window would be resized only then. SDL has queued the new size by now: run the app on it.
+                nint result = CallWindowProcW(state.Previous, window, message, wParam, lParam);
+                state.Pumping = true;
+                try { Sdl3Window.ModalPump?.Invoke(); }
+                finally { state.Pumping = false; }
+                return result;
+            }
 
             case WmNcDestroy:
                 s_windows.TryRemove(window, out _);
