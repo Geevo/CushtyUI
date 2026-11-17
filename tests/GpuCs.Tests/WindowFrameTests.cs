@@ -177,6 +177,27 @@ public class WindowFrameTests
     }
 
     [Test]
+    public async Task WindowsDimsTheTitleBarsContentsWhileTheWindowIsInactive()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(new FramedApp(), fonts, style: FrameStyle.Windows);
+        RectF max = host.Find("Maximize", Role.Button).Bounds;
+        // The maximise glyph's top edge, a row of the 10 px box at its middle, in the text colour (light on the dark theme).
+        float x = max.X + 23, y = max.Y + 10;
+        float active = Level(PixelAt(host.Capture(), x, y));
+        host.SetWindowActive(false);
+        host.Settle();
+        float inactive = Level(PixelAt(host.Capture(), x, y));
+        float bar = Level(PixelAt(host.Capture(), max.X + 4, max.Y + 4));
+        await Assert.That(active).IsGreaterThan(200f);
+        // 57.6% of the way from the bar's colour to the glyph's, as measured on a system window.
+        await Assert.That(inactive).IsEqualTo(bar + (active - bar) * 0.576f).Within(6f);
+        host.SetWindowActive(true);
+        host.Settle();
+        await Assert.That(Level(PixelAt(host.Capture(), x, y))).IsEqualTo(active).Within(1f);
+    }
+
+    [Test]
     public async Task TheFrameStyleIsWindowsOnWindowsOrWhenAskedFor()
     {
         await Assert.That(FrameStyle.Detect("windows", null).Name).IsEqualTo("windows");

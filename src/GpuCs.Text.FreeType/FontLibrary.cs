@@ -162,7 +162,20 @@ public sealed unsafe class FontLibrary : IDisposable
     /// Emoji in the supplementary planes (faces, gestures, flags' regional indicators...). They are looked
     /// up in an emoji font, which also joins ZWJ sequences, skin tones and flags into single glyphs.
     /// </summary>
-    internal static bool IsEmoji(uint codepoint) => codepoint is >= 0x1F000 and <= 0x1FAFF;
+    internal static bool IsEmoji(uint codepoint) => codepoint is >= 0x1F000 and <= 0x1FAFF || IsBmpEmojiPresentation(codepoint);
+
+    // The characters below U+10000 that Unicode gives emoji presentation by default (Emoji_Presentation=Yes in emoji-data.txt:
+    // ⚡ ✅ ❌ ⭐ ✨ and so on): system apps show them in colour, so they take the emoji font. The rest of the BMP's emoji
+    // (✔ ❤ ☺ ...) default to text and keep their text fonts.
+    private static bool IsBmpEmojiPresentation(uint cp) => cp switch
+    {
+        0x231A or 0x231B or >= 0x23E9 and <= 0x23EC or 0x23F0 or 0x23F3 or 0x25FD or 0x25FE or 0x2614 or 0x2615 => true,
+        >= 0x2648 and <= 0x2653 or 0x267F or 0x2693 or 0x26A1 or 0x26AA or 0x26AB or 0x26BD or 0x26BE or 0x26C4 or 0x26C5 => true,
+        0x26CE or 0x26D4 or 0x26EA or 0x26F2 or 0x26F3 or 0x26F5 or 0x26FA or 0x26FD or 0x2705 or 0x270A or 0x270B or 0x2728 => true,
+        0x274C or 0x274E or >= 0x2753 and <= 0x2755 or 0x2757 or >= 0x2795 and <= 0x2797 or 0x27B0 or 0x27BF => true,
+        0x2B1B or 0x2B1C or 0x2B50 or 0x2B55 => true,
+        _ => false,
+    };
 
     // Emoji are asked for in colour (color=true) when the match can be drawn in colour: COLR paint when
     // cairo is present, or colour bitmaps (CBDT, sbix), which need only FreeType. Otherwise without colour
@@ -619,7 +632,8 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
                 else if (k + 1 < count && _cps[k + 1] is 0xFE0F or 0x20E3 && EmojiPresentationFont(cp) is int ef and >= 0) f = ef;
                 // Spaces and punctuation inside a fallback run stay in it, except in an emoji font, whose
                 // spaces and symbols are emoji-sized.
-                else if (runFont >= 0 && runFont != primary && neutral && !_library[runFont].Emoji && Covers(runFont, cp)) f = runFont;
+                // Emoji are neutral too, but a text font that happens to cover them (Segoe UI Symbol does) draws them as outlines.
+                else if (runFont >= 0 && runFont != primary && neutral && !_library[runFont].Emoji && !FontLibrary.IsEmoji(cp) && Covers(runFont, cp)) f = runFont;
                 else if (cp < 0x20 || Covers(primary, cp)) f = primary;
                 else f = FallbackFor(cp) is int fb and >= 0 ? fb : primary;
                 if (runFont < 0) runFont = f;

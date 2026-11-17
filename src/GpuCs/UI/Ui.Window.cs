@@ -82,6 +82,9 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> bar = Row().FillWidth().Height(TitleBarHeight).AlignItems(Align.Center).WindowDrag();
         // libadwaita shows a header bar's contents at half opacity while the window isn't active; Breeze leaves them.
         if (CustomFrame && FrameStyle.Name == "adwaita") bar.Opacity(WindowActive ? 1 : 0.5f).PaintSpring(s_adwBackdrop);
+        // Windows 11 draws an inactive window's title and caption glyphs lighter, at once: black on the light bar goes to
+        // #676767 (measured on a system window, 103 of 255), 57.6% of the way.
+        else if (CustomFrame && FrameStyle.Name == "windows" && !WindowActive) bar.Opacity(0.576f);
         return bar;
     }
 
