@@ -12,8 +12,31 @@ namespace GpuCs.Desktop;
 /// <summary>Runs a <see cref="DesktopApp"/> in an SDL3 window rendered with Dawn.</summary>
 public static class DesktopHost
 {
-    /// <summary>Must be called from the process main thread. Returns when the app quits (or its main window closes).</summary>
+    /// <summary>
+    /// Must be called from the process main thread. Returns when the app quits (or its main window closes).
+    /// <para>On Windows the loop runs in a single-threaded apartment, which OLE drag and drop needs to take files and text
+    /// dragged in from other apps, and .NET's main thread is a multi-threaded one unless <c>Main</c> says otherwise (an app
+    /// written with top-level statements can't): if the caller isn't in one, this runs the loop on a thread that is, and
+    /// waits for it.</para>
+    /// </summary>
     public static int Run(DesktopApp app, DesktopOptions? options = null)
+    {
+        if (!OperatingSystem.IsWindows() || Thread.CurrentThread.GetApartmentState() == ApartmentState.STA) return RunLoop(app, options);
+        int exit = 1;
+        Exception? failed = null;
+        var thread = new Thread(() =>
+        {
+            try { exit = RunLoop(app, options); }
+            catch (Exception e) { failed = e; }
+        }, 16 * 1024 * 1024) { Name = "gpu-cs main" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failed != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failed).Throw();
+        return exit;
+    }
+
+    private static int RunLoop(DesktopApp app, DesktopOptions? options)
     {
         options ??= new DesktopOptions();
         if (DevTools.IsEnabled)

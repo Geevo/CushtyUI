@@ -94,11 +94,18 @@ public sealed partial class UiaBridge : IDisposable
         Refresh(force: false);
     }
 
+    // Presented bounds move without the version changing (scrolling, motion), so a client reading where an element is, or
+    // whether it is on screen, would otherwise read where it was: after a commit the snapshot is also rebuilt when it is
+    // older than this.
+    private static readonly long MaxAge = System.Diagnostics.Stopwatch.Frequency / 10; // 100 ms
+    private long _built;
+
     private bool Refresh(bool force)
     {
-        long version = _tree.SemanticVersion;
-        if (!force && version == _version) return true;
+        long version = _tree.SemanticVersion, now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (!force && version == _version && now - _built < MaxAge) return true;
         _version = version;
+        _built = now;
         IReadOnlyList<SemanticNode> nodes = _tree.GetSemantics();
         Volatile.Write(ref _snapshot, new Snapshot(nodes));
         int focused = _tree.FocusedVisualId;
