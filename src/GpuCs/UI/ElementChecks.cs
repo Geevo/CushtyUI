@@ -100,6 +100,14 @@ public static class ElementChecks
             return false;
         }
 
+        private static bool InDecoration(IElementInspector tree, in ElementInfo e)
+        {
+            if (e.Role == Role.Decoration) return true;
+            for (int p = e.Parent; p >= 0 && tree.TryInspect(p, out ElementInfo up); p = up.Parent)
+                if (up.Role == Role.Decoration) return true;
+            return false;
+        }
+
         private static float Distance(System.Numerics.Vector2 a, System.Numerics.Vector2 b) => (a - b).Length();
 
         private static float DistanceToRect(System.Numerics.Vector2 p, RectF r)
@@ -181,6 +189,24 @@ public static class ElementChecks
                         problems.Add(Problem(tree, e, "contrast", $"is {ratio:0.0}:1 against what's behind it, under {need}:1 ({e.Paint.TextColor} on {under with { A = 1 }}{(background2 != background ? ", where its gradient is lightest or darkest" : "")}).",
                             "use the theme's Text or MutedText colour, or a darker or lighter one."));
                 }
+            }
+
+            // An icon is drawn in its text colour: one that doesn't stand out 3:1 from what's behind it (WCAG's
+            // non-text contrast) is hard to see, and one with no colour at all isn't drawn.
+            // Left out: a hover-only icon, which sits on a hover fill, and a control's own parts (a checkbox's mark is
+            // clear until checked), which the app didn't describe.
+            if ((e.Flags & ElementFlags.Icon) != 0 && !disabled && (e.Flags & ElementFlags.ShowOnHover) == 0 && e.SourceFile != null)
+            {
+                ColorF ink = e.Paint.TextColor with { A = e.Paint.TextColor.A * opacity };
+                ColorF fg = ColorF.Over(background, ink), fg2 = ColorF.Over(background2, ink);
+                double ratio = Math.Min(fg.Contrast(background), fg2.Contrast(background2));
+                if (e.Paint.TextColor.A < 0.01f)
+                    problems.Add(Problem(tree, e, "contrast", "has no colour, so it draws nothing.",
+                        "give it one: .TextColor(t.Text) or t.MutedText (an icon inside a Button takes the button's)."));
+                // A decoration (itself or the tile it sits on) says nothing a person needs, which WCAG exempts.
+                else if (ratio < 2.95 && !InDecoration(tree, in e))
+                    problems.Add(Problem(tree, e, "contrast", $"is {ratio:0.0}:1 against what's behind it, under 3:1 for an icon ({e.Paint.TextColor} on {(fg2.Contrast(background2) < fg.Contrast(background) ? background2 : background) with { A = 1 }}).",
+                        "use the theme's Text or MutedText colour, or a darker or lighter one."));
             }
 
             // A target is where it can be hit: what a scroller or a clipping box hides of it can't be.

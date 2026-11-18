@@ -44,7 +44,7 @@ public sealed partial class Ui<TMsg>
 
     /// <summary>
     /// A chip: a label in a rounded pill, with a remove button when <paramref name="remove"/> is given (it delivers
-    /// that message). Read as a list item, its button as "Remove".
+    /// that message). Read as a list item, its button as "Remove" and the label ("Remove dessert").
     /// </summary>
     public Element<TMsg> Chip(string label, TMsg remove, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
@@ -73,7 +73,9 @@ public sealed partial class Ui<TMsg>
             if (hasRemove)
             {
                 Element<TMsg> button = Box().Key(2).Size(20, 20).Center().Radius(10).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
-                    .OnClick(remove).Role(UI.Role.Button).Label("Remove");
+                    .OnClick(remove).Role(UI.Role.Button); // each its own: click "Remove dessert"
+                if (state is ChipState chips) button.Label(chips.RemoveName(label));
+                else button.Label(Format($"Remove {label}"));
                 ref ElementDesc<TMsg> b = ref Items[button.Index];
                 b.Part = ControlPart.ChipRemove;
                 b.Control = state;
@@ -89,7 +91,9 @@ public sealed partial class Ui<TMsg>
     /// (<see cref="ComboEvent.ChipAdded"/>); Backspace in an empty text selects the last chip and again removes it
     /// (<see cref="ComboEvent.ChipRemoved"/>), as does a chip's remove button; Left and Right move between the chips
     /// and back to the text, which keeps the focus. Every change delivers <paramref name="changed"/>; typing sets
-    /// <see cref="ComboEvent.Edited"/>. Each chip reads as a list item with a Remove button, before the text. Give it a width;
+    /// <see cref="ComboEvent.Edited"/>. A chip already there (ignoring case) isn't added again: the text stays and the event is
+    /// <see cref="ComboEvent.ChipRefused"/>, with <see cref="ChipState.Refused"/> to say so (<see cref="ChipState.AllowDuplicates"/>
+    /// allows them). Each chip reads as a list item with a "Remove ..." button naming it, before the text. Give it a width;
     /// <c>Label</c> names it. The chips and the text wrap onto more lines as the box fills.
     /// </summary>
     public Element<TMsg> ChipField(ChipState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")

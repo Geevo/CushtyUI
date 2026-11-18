@@ -143,6 +143,40 @@ public class LayoutChecksTests
         }
     }
 
+    // Two Share()d columns side by side when wide and stacked when narrow, in a page that scrolls: stacked, the column
+    // is only as tall as the two need, so each takes its own height, where sharing it equally left the short one empty
+    // below its text and cut the tall one short (a fourth agent trial's 110 px gap, which check and sweep passed). In a
+    // column taller than its content they still share it equally.
+    [Test]
+    public async Task ShareInAColumnSizedToItsContentGivesEachItsOwnHeight()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        foreach (bool fixedHeight in (bool[])[false, true])
+        {
+            var app = new SceneApp(ui =>
+            {
+                using (ui.Column().Key(1).Scroll().Grow().Padding(10).Begin())
+                using ((fixedHeight ? ui.Column().Key(1).Height(400) : ui.Column().Key(1)).Gap(10).Begin())
+                {
+                    using (ui.Column().Key(1).Share().Role(Role.Group).Label("Short").Begin())
+                        ui.Text("One line").Key(1);
+                    using (ui.Column().Key(2).Share().Role(Role.Group).Label("Tall").Begin())
+                        for (int i = 0; i < 8; i++) ui.Text(i == 7 ? "Last line" : "Another line").Key(i);
+                }
+            });
+            using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 600, Fonts = fonts, Render = false });
+            host.Settle();
+            RectF shortBox = host.Find("Short").Bounds, tall = host.Find("Tall").Bounds;
+            RectF line = host.Find("One line").Bounds, last = host.Find("Last line").Bounds;
+            if (fixedHeight) await Assert.That(shortBox.Height).IsEqualTo(tall.Height).Within(0.5f);
+            else
+            {
+                await Assert.That(shortBox.Height).IsEqualTo(line.Height).Within(0.5f);
+                await Assert.That(tall.Bottom).IsGreaterThanOrEqualTo(last.Bottom - 0.5f);
+            }
+        }
+    }
+
     // A label made with ui.Format reads as the string would, and describing it again allocates nothing, where $"..."
     // alone makes a string each render.
     [Test]

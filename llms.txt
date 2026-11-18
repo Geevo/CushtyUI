@@ -69,7 +69,9 @@ public sealed class NotesApp : UiApp<Msg>
 }
 ```
 
-`dotnet run -- --headless -c "size 900 600; check; sweep; shot a.png"` checks it; AGENTS.md has the loop. `theme light` or
+`dotnet run -- --headless -c "size 900 600; check; sweep; shot a.png"` checks it; AGENTS.md has the loop and a session
+kept open (`tail -f cmds.txt | dotnet run --no-build -- --headless > out.log`, 0.1 s a command, not 5 to 8 s a run).
+A card titled by bold text first in it (or `.Role(Role.Heading)`) is named by it: `shot c.png "Ingredients" group`. `theme light` or
 `theme dark` picks one; a script types only into what has focus (`click "Email" textfield; type "a@b.c"`, or
 `typeinto "Email" "a@b.c"`); `tree :41` shows what line 41 of your page made; `expect "Order 3" option selected`,
 `expect "Refund order" gone`; `advance 0.5` moves the clock (a toast timing out). With a dialog open, a name
@@ -78,9 +80,10 @@ means the dialog's element (`click "Refund" button`).
 ## What there is
 
 - Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Padding(all | h, v | left, top, right, bottom) Size Width
-  Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems`; breakpoints `ui.Below(w)`,
-  `ui.ByWidth(w, narrow, wide)`.
-- Look: `Fill Border Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
+  Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`;
+  breakpoints `ui.Below(w)`, `ui.ByWidth(w, narrow, wide)`. Side by side when wide, stacked when narrow:
+  `ui.Box().Direction(narrow ? Axis.Column : Axis.Row)`, its columns `.Share()`d (stacked, each keeps its height).
+- Look: `Fill Border(1, t.Border) Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
   Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another.
 - Controls: `Button(msg, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Button(msg, Icons.Back, "Orders")`
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text add
@@ -97,7 +100,13 @@ means the dialog's element (`click "Refund" button`).
   `ui.Shortcut(Keys.F, KeyModifiers.Ctrl, msg)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes. Something
   of your own that takes the focus: `.Focusable()`. From the app: `Focus("key")`, `ScrollIntoView("key")` (an
   error that appears under a field), `ScrollToRow("listKey", row)` (a row of a Virtualize list that isn't realised
-  yet), `BoundsOf`. A miss (no element with that key) is printed by the headless script as `note:`.
+  yet), `BoundsOf`; a key is an int or a string, `.Key("ing-7-name")` then `Focus("ing-7-name")`. A miss (no
+  element with that key) is printed by the headless script as `note:`.
+- More state: `new TextEditor { Multiline = true }` for a text area (give it a Height or MinHeight);
+  `ui.NumberField(new NumberState(value: 4, min: 1, max: 24), msg)`, read `.Value`, set with `.Set(6)`;
+  `ui.ChipField(chips, suggestions, msg)` with `chips = new ChipState()`, `chips.Chips` the list, `chips.Event` in
+  Update (`ComboEvent.ChipAdded`, `ChipRemoved`, `ChipRefused` for one already there, `chips.Refused` naming it);
+  each chip's button reads "Remove <chip>". `ui.Icon(Icons.Menu)` draws in `t.Text` unless `.TextColor(...)`.
 - A list to pick from (an inbox, a master-detail list): `using (ui.ListBox().Label("Orders").Begin())` and per row
   `using (ui.ListItem(i == selected, new Pick(i)).Key(id).Begin()) { ...row content... }`. One Tab stop; Up, Down,
   Home and End move and select; the selected row fills with `Theme.Selection` and its text stays readable. Long:

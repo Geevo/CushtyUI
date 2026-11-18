@@ -26,6 +26,8 @@ public enum ElementFlags
     Hovered = 1 << 15,
     /// <summary>Text that ends in "…" where it doesn't fit, so it may be wider than its box.</summary>
     Ellipsis = 1 << 16,
+    /// <summary>An icon (<c>ui.Icon</c>): a path drawn in the text colour.</summary>
+    Icon = 1 << 17,
 }
 
 /// <summary>
@@ -342,6 +344,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         for (int p = node.Parent; p >= 0; p = _nodes[p].Parent) depth++;
         ElementFlags flags = ElementFlags.None;
         if (node.HasText) flags |= ElementFlags.Text;
+        if (node.SentPathId != 0) flags |= ElementFlags.Icon;
         if (node.HasClick) flags |= ElementFlags.Clickable;
         // A table's header moves sideways with a body that scrolls both ways, so what runs past it scrolls into view too.
         if (node.Layout.Scroll != ScrollMode.None || node.Part == ControlPart.TableHeader && node.SentScrollFollow != 0) flags |= ElementFlags.Scrolls;

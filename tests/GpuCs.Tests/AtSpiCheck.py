@@ -650,7 +650,7 @@ if mode == "combo":
     c = find(app, "Country", "combo box")
     check("expanded" not in states(c).split(), "picking one closes the list")
     check(Atspi.Text.get_text(c.get_text_iface(), 0, -1) == "Georgia", "and it becomes the text")
-    # A chip field: a suggestion taken becomes a chip, read as a list item with a Remove button.
+    # A chip field: a suggestion taken becomes a chip, read as a list item with a button naming it, "Remove Bob Baker".
     to = find(app, "To", "combo box")
     te = find(to, "To", "entry")
     te.get_component_iface().grab_focus()
@@ -662,8 +662,8 @@ if mode == "combo":
     to = find(app, "To", "combo box")
     chip = find(to, "Bob Baker", "list item")
     check(chip is not None, "the chip is a list item in the field")
-    rm = find(chip, "Remove", "button")
-    check(rm is not None, "with a Remove button")
+    rm = find(chip, "Remove Bob Baker", "button")
+    check(rm is not None, "with a button naming it")
     rm.get_action_iface().do_action(0)
     pump()
     check(find(find(app, "To", "combo box"), "Bob Baker", "list item") is None, "Remove takes the chip away")

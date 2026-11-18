@@ -130,7 +130,9 @@ public static class HeadlessScript
             MinWidth = options.MinWidth, MinHeight = options.MinHeight, Frame = options.Frame,
         });
         Console.WriteLine($"[gpu-cs] headless {options.Width}x{options.Height} at {scale:0.##}x, {host.ThemeDescription} | {host.RendererDescription}{(interactive ? " | type help" : "")}");
-        try { return Execute(host, input, Console.Out, interactive); }
+        // Piped in (tail -f cmds.txt | app --headless, a session kept open), each command is echoed as a script's is,
+        // so the log reads as one, and a failed line doesn't end it, as at a terminal.
+        try { return Execute(host, input, Console.Out, interactive, echo: interactive && Console.IsInputRedirected); }
         finally { if (!interactive) input.Dispose(); }
     }
 
@@ -149,7 +151,7 @@ public static class HeadlessScript
     }
 
     /// <summary>Runs commands from <paramref name="input"/> against <paramref name="host"/>; 1 if a script line failed.</summary>
-    public static int Execute(HeadlessHost host, TextReader input, TextWriter output, bool interactive)
+    public static int Execute(HeadlessHost host, TextReader input, TextWriter output, bool interactive, bool echo = false)
     {
         host.Settle();
         int lineNo = 0, result = 0;
@@ -158,7 +160,7 @@ public static class HeadlessScript
             lineNo++;
             string trimmed = line.Trim();
             if (trimmed.Length == 0 || trimmed[0] == '#') continue;
-            if (!interactive) output.WriteLine("> " + trimmed);
+            if (!interactive || echo) output.WriteLine("> " + trimmed);
             try
             {
                 List<string> t = Tokenize(trimmed);

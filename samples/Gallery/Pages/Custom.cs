@@ -262,7 +262,7 @@ public sealed partial class GalleryApp
         using (row.Begin())
             for (int i = 1; i <= RatingState.Stars; i++)
                 ui.Icon(Look.StarFill).Key(i).Size(RatingState.StarSize, RatingState.StarSize)
-                    .TextColor(i <= lit ? t.Warning : t.Track).Scale(rating.Hovered == i ? 1.15f : 1).Animate(t.Spring)
+                    .TextColor(i <= lit ? t.Warning : t.MutedText) // an empty star still reads 3:1, as check asks of an icon.Scale(rating.Hovered == i ? 1.15f : 1).Animate(t.Spring)
                     .OnClick(new Msg(Act.CuRate, i)).TabIndex(-1)
                     .Role(Role.RadioButton).Checked(i == rating.Value).Label(StarWords[i]).Cursor(off ? PointerCursor.NotAllowed : PointerCursor.Pointer);
     }

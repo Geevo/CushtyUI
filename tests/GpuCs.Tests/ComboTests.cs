@@ -271,7 +271,7 @@ public class ComboTests
         host.Settle();
         await Assert.That(string.Join("|", app.To.Chips)).IsEqualTo("Bea Brooks");
         // A chip's remove button removes it; the focus stays in the text, and Tab doesn't stop on the buttons.
-        host.Click("Remove", Role.Button);
+        host.Click("Remove Bea Brooks", Role.Button); // named by its chip, so each row's button is its own
         host.Settle();
         await Assert.That(app.To.Chips.Count).IsEqualTo(0);
         await Assert.That(host.Focused!.Role).IsEqualTo(Role.TextField);
@@ -280,6 +280,16 @@ public class ComboTests
         host.Settle();
         await Assert.That(string.Join("|", app.To.Chips)).IsEqualTo("dee");
         await Assert.That(host.Focused!.Name).IsEqualTo("Country");
+
+        // The same chip again, in any case, is refused: the app hears ChipRefused and the text stays to correct.
+        host.Focus("To", Role.TextField);
+        host.Type("DEE");
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(string.Join("|", app.To.Chips)).IsEqualTo("dee");
+        await Assert.That(app.Events[^1]).IsEqualTo((ComboApp.ToChanged, ComboEvent.ChipRefused));
+        await Assert.That(app.To.Refused).IsEqualTo("dee");
+        await Assert.That(app.To.Editor.Value).IsEqualTo("DEE");
     }
 
     [Test]

@@ -1766,13 +1766,32 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return;
         }
 
+        // A column no taller than what its children need (one sized to them, as a page stacked when narrow) has no
+        // room to share, so Share() there gives each child its own height rather than equal ones, which left the short
+        // one empty below its content and the tall one cut short. A row still shares its width, wrapping its text.
+        bool byContent = false;
+        if (!row)
+        {
+            float need = 0;
+            int count = 0;
+            for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+            {
+                ref Node child = ref _nodes[c];
+                if (child.Layout.Absolute || child.IsSpan || child.Overlay || child.TabIndicator) continue;
+                need += child.Measured.Y;
+                count++;
+            }
+            if (count > 1) need += l.Gap * (count - 1);
+            byContent = innerMain <= need + 0.5f;
+        }
+
         float baseTotal = 0, growTotal = 0, shrinkTotal = 0;
         int flow = 0;
         for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
         {
             ref Node child = ref _nodes[c];
             if (child.Layout.Absolute || child.IsSpan) continue;
-            float b = Basis(c, row);
+            float b = Basis(c, row, byContent);
             baseTotal += b;
             float g = GrowWeight(ref child.Layout, row);
             growTotal += g;
@@ -1787,7 +1806,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         // A growing child that reaches its max size keeps it, and the others share what it couldn't take, as in CSS.
         bool capping = growTotal > 0 && free > 0;
-        if (capping) free = CapGrowth(n, row, free, ref growTotal);
+        if (capping) free = CapGrowth(n, row, free, ref growTotal, byContent);
 
         float lead = 0, between = l.Gap;
         if (growTotal <= 0 && free > 0)
@@ -1818,7 +1837,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 continue;
             }
 
-            float size = Basis(c, row);
+            float size = Basis(c, row, byContent);
             bool capped = capping && child.GrowCapped;
             float grow = capped ? 0 : GrowWeight(ref cl, row);
             if (capped) size = child.CappedAt;
@@ -1856,11 +1875,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     // Where a child's size along the main axis starts before growing: its measured size, or a fixed size it grows
     // from (CSS's flex-basis), which its min doesn't raise until the space is shared (Width(0).Grow() shares by weight).
-    private float Basis(int c, bool row)
+    private float Basis(int c, bool row, bool byContent = false)
     {
         ref Node child = ref _nodes[c];
         Length main = row ? child.Layout.Width : child.Layout.Height;
-        if (child.Layout.GrowFromZero && child.Layout.Grow > 0) return 0;
+        if (child.Layout.GrowFromZero && child.Layout.Grow > 0 && !byContent) return 0;
         if (main.Kind == SizeKind.Fixed && child.Layout.Grow > 0) return main.Value;
         return row ? child.Measured.X : child.Measured.Y;
     }
@@ -1868,7 +1887,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // Marks the growing children whose share would take them past their max size, which then take only that, and
     // returns the space left for the rest, with growTotal less the capped ones' weight. Each capped child gives more to
     // the rest, so it repeats until no share passes a max (at most once per child).
-    private float CapGrowth(int n, bool row, float free, ref float growTotal)
+    private float CapGrowth(int n, bool row, float free, ref float growTotal, bool byContent)
     {
         for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling) _nodes[c].GrowCapped = false;
         bool capped = true;
@@ -1883,7 +1902,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 float max = row ? child.Layout.MaxWidth : child.Layout.MaxHeight;
                 float min = row ? child.Layout.MinWidth : child.Layout.MinHeight;
                 if (g <= 0) continue;
-                float basis = Basis(c, row), share = basis + free * g / growTotal;
+                float basis = Basis(c, row, byContent), share = basis + free * g / growTotal;
                 if (max > 0 && share > max + 0.01f) child.CappedAt = max;
                 else if (min > 0 && share < min - 0.01f) child.CappedAt = min;
                 else continue;

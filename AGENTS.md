@@ -16,6 +16,17 @@ Every app built on `DesktopHost` runs headless from a script, NativeAOT and publ
 dotnet run --project samples/Gallery -- --headless -c "size 1000 640; check; shot /tmp/page.png"
 ```
 
+`dotnet build -v:q -nologo` prints the errors and little else. Each `dotnet run` costs 5 to 8 s before the first
+command; to try many commands on one build, keep a session open, the app reading commands appended to a file
+(each echoed in the log with `ok` or `error:` after it, about 0.1 s a command, `quit` ends it):
+
+```bash
+: > cmds.txt; tail -f cmds.txt | timeout 1800 dotnet run --project samples/Gallery --no-build -- --headless > out.log &
+```
+
+then `echo 'click "Inbox" tab' >> cmds.txt` and read `out.log`. The page's code is what was built: rebuild and
+start it again after an edit.
+
 The loop for a page you wrote:
 
 1. `check`: unnamed controls, text past its box, content cut off, targets under 24 px, contrast under
@@ -67,7 +78,7 @@ When a page is hard to write, the fix usually belongs in gpu-cs, not in the page
 that should have caught it, a default that's wrong. Add it with a test that fails without the change, and
 say in the commit what was measured.
 
-- Build: `dotnet build GpuCs.slnx -c Release` (warnings are errors).
+- Build: `dotnet build GpuCs.slnx -c Release -v:q -nologo` (warnings are errors).
 - One test class: `dotnet run --project tests/GpuCs.Tests -c Release -- --treenode-filter "/*/*/LayoutChecksTests/*"`.
 - The full suite renders on the GPU and runs many windows at once: give it a memory cap and a timeout.
   It runs under JIT and, for anything claimed allocation-free, under NativeAOT

@@ -16,6 +16,8 @@ public enum ComboEvent : byte
     ChipAdded,
     /// <summary>A chip field lost a chip: <see cref="ChipState.Removed"/> is its text.</summary>
     ChipRemoved,
+    /// <summary>A chip field was asked for a chip it has: <see cref="ChipState.Refused"/> is its text, left in the field.</summary>
+    ChipRefused,
 }
 
 /// <summary>
@@ -146,6 +148,22 @@ public sealed class ChipState : ComboState
     /// <summary>The chips, in order. The app may change it between renders.</summary>
     public List<string> Chips { get; } = new();
 
+    /// <summary>The chip last refused as already there (for <see cref="ComboEvent.ChipRefused"/>).</summary>
+    public string Refused { get; internal set; } = "";
+
+    /// <summary>Whether the same chip (ignoring case) may be added twice. Off: it's refused.</summary>
+    public bool AllowDuplicates { get; set; }
+
+    // Each chip's remove button's name, "Remove <chip>", made once a label: a chip added and removed again (the
+    // same tag typed twice) would otherwise make it again when its button is new. Cleared when it outgrows the chips.
+    private readonly Dictionary<string, string> _removeNames = new(StringComparer.Ordinal);
+    internal string RemoveName(string label)
+    {
+        if (_removeNames.TryGetValue(label, out string? name)) return name;
+        if (_removeNames.Count > 4 * Chips.Count + 32) _removeNames.Clear();
+        return _removeNames[label] = "Remove " + label;
+    }
+
     /// <summary>The chip last removed (for <see cref="ComboEvent.ChipRemoved"/>).</summary>
     public string Removed { get; internal set; } = "";
 
@@ -177,6 +195,14 @@ public sealed class ChipState : ComboState
 
     private bool Add(string chip)
     {
+        if (!AllowDuplicates)
+            foreach (string had in Chips)
+                if (string.Equals(had, chip, StringComparison.OrdinalIgnoreCase))
+                {
+                    Refused = had;
+                    Event = ComboEvent.ChipRefused;
+                    return true; // the app hears of it; the text stays to correct
+                }
         Chips.Add(chip);
         Editor.SetText("");
         SelectedChip = -1;

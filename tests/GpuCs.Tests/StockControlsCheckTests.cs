@@ -103,3 +103,41 @@ public class StockControlsCheckTests
         await Assert.That(problems).IsEqualTo("");
     }
 }
+
+/// <summary>
+/// The fourth trial's drag handle, <c>ui.Icon(Icons.Menu)</c> with no colour, drew nothing while find and check
+/// passed it: an icon takes the theme's Text, and check finds one that can't be seen.
+/// </summary>
+public class IconColourTests
+{
+    [Test]
+    public async Task AnIconWithNoColourSetDrawsInTheTextColourAndAFaintOneIsFound()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        ColorF? set = null;
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Padding(20).Gap(8).Fill(ui.Theme.Background);
+            ui.Icon(GpuCs.UI.Icons.Menu).Key(1).Size(24, 24).Label("Drag to reorder");
+            Element<Msg> faint = ui.Icon(GpuCs.UI.Icons.Close).Key(2).Size(24, 24).Label("Close");
+            if (set is { } c) faint.TextColor(c);
+        }) { Theme = Theme.Light };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 200, Height = 120, Fonts = fonts });
+        host.Settle();
+        RectF handle = host.Find("Drag to reorder").Bounds;
+        var img = host.Capture();
+        int dark = 0;
+        for (int y = (int)handle.Y; y < (int)handle.Bottom; y++)
+            for (int x = (int)handle.X; x < (int)handle.Right; x++)
+                if (img.Pixel(x, y)[0] < 100) dark++;
+        await Assert.That(dark).IsGreaterThan(20); // drawn, in the light theme's dark text
+        await Assert.That(host.Check().Count).IsEqualTo(0);
+
+        set = ColorF.Transparent;
+        app.Rerender(); host.Settle();
+        await Assert.That(host.Check().Exists(p => p.Code == "contrast" && p.Message.Contains("draws nothing"))).IsTrue();
+        set = new ColorF(0.9f, 0.9f, 0.9f, 1);
+        app.Rerender(); host.Settle();
+        await Assert.That(host.Check().Exists(p => p.Code == "contrast" && p.Message.Contains("for an icon"))).IsTrue();
+    }
+}

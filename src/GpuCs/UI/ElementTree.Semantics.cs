@@ -123,6 +123,28 @@ public sealed partial class ElementTree<TMsg>
         return Role.Group;
     }
 
+    // The title that names a container with no Label: its first child, when that is a heading (Role.Heading), or
+    // for a card (a column with a fill or border) bold text on one line, as ui.Text("Ingredients").Bold() over a
+    // card's fields, starting with a letter (not a stat tile's value). -1 for none. So shot "Ingredients" group finds the card, and a screen reader hears its name.
+    private int CardTitle(int n)
+    {
+        ref Node node = ref _nodes[n];
+        if (node.Role != Role.None || _labels[n] != null || _a11y[n].LabelledBy != 0 || node.IsSpan || node.Overlay) return -1;
+        int c = node.FirstChild;
+        while (c >= 0 && (_nodes[c].Layout.Absolute || _nodes[c].Overlay || _nodes[c].Role == Role.Decoration)) c = _nodes[c].NextSibling;
+        if (c < 0 || _nodes[c].NextSibling < 0) return -1; // a title over nothing names nothing
+        ref Node first = ref _nodes[c];
+        if (first.Role == Role.Heading) return c;
+        if (node.Layout.Direction != Axis.Column || (node.Paint.Fill.A <= 0 && node.Paint.BorderWidth <= 0)) return -1;
+        if (first.Role != Role.None || !first.HasText || first.HasClick || first.IsParagraph || _editors[c] != null) return -1;
+        if (_texts[c] is not { } text || text.LineCount != 1) return -1;
+        FontId font = text.Style.Font;
+        if (font != FontId.Bold && font != FontId.BoldItalic) return -1;
+        // A stat tile's value ("23", "82.50 ms") over its caption is not a title.
+        ReadOnlySpan<char> words = text.Text.TrimStart();
+        return words.Length > 0 && char.IsLetter(words[0]) ? c : -1;
+    }
+
     private bool HasClickableDescendant(int n)
     {
         for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
@@ -136,7 +158,8 @@ public sealed partial class ElementTree<TMsg>
         Role role = EffectiveRole(n, inMenu);
         if (role == Role.Decoration) return;
         // A number or password field's box is not a group: its text field carries the box's name.
-        bool emit = role != Role.Group || (_labels[n] != null && _nodes[n].Part is not (ControlPart.NumberField or ControlPart.PasswordBox));
+        bool emit = role != Role.Group || (_labels[n] != null && _nodes[n].Part is not (ControlPart.NumberField or ControlPart.PasswordBox))
+            || CardTitle(n) >= 0;
         int self = parent;
         if (emit)
         {
@@ -325,7 +348,13 @@ public sealed partial class ElementTree<TMsg>
             label = DateOnly.FromDayNumber(node.OptionIndex).ToString("dddd, d MMMM yyyy", cal.Culture);
         else if (role == Role.Menu && parent >= 0) label = list[parent].Name; // a menu is named by what opened it
         else if (node.Part == ControlPart.Divider && parent >= 0) label = list[parent].Name; // a divider, by its split
-        else if (_editors[n] != null || node.Part == ControlPart.RichText || !IsLeaf(role)) label = ""; // containers are named only by Label()
+        else if (role == Role.Group && CardTitle(n) is >= 0 and var title)
+        {
+            name.Clear();
+            AppendText(title, name);
+            label = name.ToString(); // a card is named by its title
+        }
+        else if (_editors[n] != null || node.Part == ControlPart.RichText || !IsLeaf(role)) label = ""; // containers are named by Label() or a title
         else if (node.IsSpan) label = SpanText(n).Trim().ToString();
         else
         {

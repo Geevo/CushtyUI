@@ -469,7 +469,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// A vector icon drawn in the text colour (<c>TextColor</c>, animated like text), its view box fitted into the
+    /// A vector icon drawn in the text colour (<c>TextColor</c>, the theme's Text unless set, animated like text), its view box fitted into the
     /// element's box (aspect kept, centred). Its natural size is the view box size in logical px; with only a width
     /// or a height set, the other follows the aspect ratio. Rasterized once per size on the render thread, so it is
     /// sharp at any scale. Give it a <c>Label</c>, or <c>Role(Role.Decoration)</c> if it says nothing.
@@ -480,6 +480,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         ArgumentNullException.ThrowIfNull(path);
         Element<TMsg> e = Box();
         Items[e.Index].IconPath = path;
+        Items[e.Index].Paint.TextColor = Theme.Text; // drawn in the text colour, which a box has none of
         return e;
     }
 
@@ -1808,7 +1809,9 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// Takes a share of its row's (or column's) room by <paramref name="weight"/> alone, whatever its content: three
     /// cards with <c>Share()</c> are a third each, and <c>Share(2)</c> beside <c>Share()</c> two thirds. <see cref="Grow"/>
     /// and <see cref="FillWidth"/> start from the content's size and share only what is left, so a card with more text
-    /// gets more. This is CSS's <c>flex: 1</c>, and what <c>Width(1).Grow()</c> was written for.
+    /// gets more. This is CSS's <c>flex: 1</c>, and what <c>Width(1).Grow()</c> was written for. In a column no taller
+    /// than its children need, as columns stacked when narrow by <c>Direction(Axis.Column)</c>, each keeps its own
+    /// height, there being no room to share.
     /// </summary>
     public Element<TMsg> Share(float weight = 1) { D.Layout.Grow = weight; D.Layout.GrowFromZero = true; return this; }
     /// <summary>
