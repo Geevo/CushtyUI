@@ -427,6 +427,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _revealNew.Clear();
         TrackMenus();
         ApplyPendingDay();
+        ApplyPendingEdge();
+        ApplyOrphanFocus();
         CollectNoHit();
         if (_focused >= 0 && _editors[_focused] != null) SyncEditor(_focused);
         _richGeneration++;
@@ -1244,7 +1246,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.HasSharers = false;
         if (_pressed == n) _pressed = -1;
         if (_focused == n)
+        {
             _focused = IsListRow(n) && node.Parent >= 0 && _nodes[node.Parent].Alive ? node.Parent : -1; // the list holds it while the row is away
+            // A row of a virtual list scrolled out of its window isn't gone: focusing another would scroll back.
+            if (_focused < 0 && !(node.Parent >= 0 && _nodes[node.Parent].Virtual)) OrphanFocus(n);
+        }
         for (int i = 0; i < _menuDepth; i++)
         {
             if (_menuReturn[i] == n) _menuReturn[i] = -1;
@@ -3054,6 +3060,28 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     public bool PointerLeave(double now) => PointerMove(-1, now);
 
+    /// <summary>
+    /// Whether the last input was the pointer's, not a key's: a <c>Focus</c> the app asks for after a click focuses
+    /// with no ring, as a click's own focus does, until a key is used. The host clears it on each key.
+    /// </summary>
+    public bool PointerLed { get; set; }
+
+    // A pressed button, tab, option or the like takes the focus as it's pressed; a list's rows (their list holds it),
+    // a text field (its own press places the caret), a menu and a toolbar inside an editor's reach keep their own ways.
+    private bool FocusesOnPress(int n) =>
+        IsFocusable(n) && _editors[n] == null && !IsListRow(n) && !IsListContainer(n) && _nodes[n].Part == ControlPart.None && _nodes[n].MenuPart == MenuPart.None
+        && RovingGroupOf(n) is var g && (g < 0 || _nodes[g].Roving is not (Roving.List or Roving.Grid));
+
+    private void QuietFocus(int n)
+    {
+        SetFocus(n);
+        if (_focused != n) return;
+        _quietFocus = true;
+        _pressFocus = true;
+        SyncPaint(RingOwner(n), interaction: true);
+        if (RevealGroupAt(n) is >= 0 and int group) SyncReveals(group);
+    }
+
     public bool PointerDown(int hitVisualId, double now)
     {
         _now = now;
@@ -3062,7 +3090,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _pressKeptFocus = false;
         if (KeepsFocusAbove(NodeOf(hitVisualId))) _pressKeptFocus = _focused >= 0; // a toolbar: the editor keeps it
         else if (HandlerAbove(NodeOf(hitVisualId), InputKind.Focus) >= 0) FocusForPress(NodeOf(hitVisualId)); // a custom control takes the focus, quietly
+        else if (target >= 0 && FocusesOnPress(target)) QuietFocus(target); // as a browser does: Tab goes on from here, Escape from a dialog it opened comes back
         else if (_focused >= 0) SetFocus(-1); // pointer interaction hides the keyboard focus ring
+        PointerLed = true;
         _pressed = target;
         if (target >= 0) SyncInteraction(target);
         return target >= 0;
@@ -3576,6 +3606,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             case Keys.Down:
             {
                 bool up = ev.Key == Keys.Up;
+                // A one-line field with its own OnKey sees Up and Down (a search field moving through its results);
+                // one without takes the caret to the start or end.
+                if (!ed.Multiline && !shift && _nodes[n].HasInput && _inputs[n].Key != null) return EditResult.None;
                 if (!ed.Multiline || _texts[n] is not { } layout) { ed.Move(up ? CaretMove.Start : CaretMove.End, shift); break; }
                 int caret = DisplayCaret(n), line = layout.LineOf(caret);
                 float width = MathF.Max(0, _nodes[n].Rect.Width - _nodes[n].Layout.Padding.Horizontal);
@@ -4062,7 +4095,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 _pressKeptFocus = false;
                 if (MenuEdge(top, last: false) && _focused >= 0) { _quietFocus = true; SyncPaint(_focused, interaction: true); }
             }
-            else if (_focused >= 0 || switched) MenuEdge(top, last: false);
+            else if (_focused >= 0 && !_pressFocus || switched) MenuEdge(top, last: false); // a press's quiet focus isn't a keyboard open
         }
     }
 
@@ -4885,8 +4918,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     /// <summary>
-    /// Arrow keys on an item of a radio group (Up, Down, Left, Right) or tab list (Left, Right, Home, End): moves
-    /// focus to the next enabled item, wrapping, and returns its click message (selection follows focus).
+    /// Arrow keys on an item of a radio group (Up, Down, Left, Right), tab list (Left, Right, Home, End) or list box
+    /// (Up, Down, Home, End, stopping at its ends): moves focus to the next enabled item, wrapping, and returns its
+    /// click message (selection follows focus).
     /// Ctrl+Tab and Ctrl+Shift+Tab select the next or previous tab of the tab list nearest the focus, wherever
     /// the focus is (true with <paramref name="moved"/> false when there is nothing to move to).
     /// </summary>
@@ -4915,10 +4949,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         switch (key)
         {
             case Keys.Tab when ctrlTab: forward = (modifiers & KeyModifiers.Shift) == 0; break;
+            case Keys.Right or Keys.Left when kind == Roving.Options: return false;
             case Keys.Right: forward = true; break;
             case Keys.Left: forward = false; break;
-            case Keys.Down when kind == Roving.Radio: forward = true; break;
-            case Keys.Up when kind == Roving.Radio: forward = false; break;
+            case Keys.Down when kind is Roving.Radio or Roving.Options: forward = true; break;
+            case Keys.Up when kind is Roving.Radio or Roving.Options: forward = false; break;
             case Keys.Home when kind != Roving.Radio: forward = false; edge = true; break;
             case Keys.End when kind != Roving.Radio: forward = true; edge = true; break;
             default: return false;
@@ -4926,12 +4961,92 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _now = now;
         LastCommands = 0;
         RovingNeighbours(g, from, out int prev, out int next, out int first, out int last);
+        // A list box stops at its ends rather than wrapping round, as a list does.
+        if (kind == Roving.Options && !edge && from == (forward ? last : first)) return true;
+        // Home or End in a long virtual list box: its end row isn't realised, so scroll it in and move once it is.
+        if (kind == Roving.Options && edge && _nodes[g].Virtual)
+        {
+            int row = forward ? _nodes[g].VCount - 1 : 0;
+            if (row >= 0 && (row < _nodes[g].VFirst || row >= _nodes[g].VEnd))
+            {
+                RevealRowOf(g, row, now);
+                _edgeGroup = g;
+                _edgeForward = forward;
+                _edgeUntil = now + 1;
+                return true;
+            }
+        }
         int target = edge ? (forward ? last : first) : (forward ? next : prev);
         if (target < 0 || target == from && _nodes[target].Checked) return true;
         if (!ctrlTab || RovingGroupOf(_focused < 0 ? 0 : _focused) == g) SetFocus(target);
         moved = true;
         message = _clicks[target];
         return true;
+    }
+
+    // The focused element went with its subtree (a layout dropping it at a narrow width, a step of a form): the
+    // identity paths of what held it, nearest first, so after the update focus goes to the nearest that's still
+    // there rather than nowhere, where Tab would start again from the top of the window.
+    private readonly long[] _orphanPaths = new long[16];
+    private int _orphanCount;
+
+    private void OrphanFocus(int n)
+    {
+        _orphanCount = 0;
+        for (int a = _nodes[n].Parent; a >= 0 && _orphanCount < _orphanPaths.Length; a = _nodes[a].Parent)
+            if (_nodes[a].Alive) _orphanPaths[_orphanCount++] = _nodes[a].Path;
+    }
+
+    private void ApplyOrphanFocus()
+    {
+        int count = _orphanCount;
+        if (count == 0) return;
+        _orphanCount = 0;
+        if (_focused >= 0) return; // something placed it already: a dialog shutting gives it back to its opener
+        for (int i = 0; i < count; i++)
+        {
+            long path = _orphanPaths[i];
+            for (int a = 0; a < _highWater; a++)
+            {
+                if (!_nodes[a].Alive || _nodes[a].Path != path) continue;
+                int end = NextOutside(a);
+                for (int c = _nodes[a].FirstChild; c >= 0 && c != end; c = NextPreOrder(c))
+                {
+                    if (!IsFocusable(c) || OverlayAbove(c) != OverlayAbove(a)) continue; // not into a popup that's open
+                    int g = RovingGroupOf(c);
+                    SetFocus(g >= 0 && IsInside(g, a) && RovingEntry(g) is var entry and >= 0 ? entry : c);
+                    return;
+                }
+                break;
+            }
+        }
+    }
+
+    private int OverlayAbove(int n)
+    {
+        for (int a = n; a >= 0; a = _nodes[a].Parent)
+            if (_nodes[a].Overlay) return a;
+        return -1;
+    }
+
+    private int _edgeGroup = -1;     // a virtual list box scrolling to an end row for Home or End
+    private bool _edgeForward;
+    private double _edgeUntil;
+
+    // After a render: if the end row Home or End scrolled to is realised now, focus and select it.
+    private void ApplyPendingEdge()
+    {
+        int g = _edgeGroup;
+        if (g < 0) return;
+        if (!_nodes[g].Alive || !_nodes[g].Virtual || _now > _edgeUntil) { _edgeGroup = -1; return; }
+        int row = _edgeForward ? _nodes[g].VCount - 1 : 0;
+        if (row < _nodes[g].VFirst || row >= _nodes[g].VEnd) return;
+        _edgeGroup = -1;
+        RovingNeighbours(g, -1, out _, out _, out int first, out int last);
+        int target = _edgeForward ? last : first;
+        if (target < 0) return;
+        SetFocus(target);
+        if (!_nodes[target].Checked) QueueMessage(_clicks[target]);
     }
 
     private int SelectedItem(int g)
@@ -4994,6 +5109,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (old == n) return;
         _focused = n;
         _quietFocus = false;
+        _pressFocus = false;
         // Focus going into or out of a row shows or hides the row's ShowOnHover elements.
         int leftGroup = old >= 0 && _nodes[old].Alive ? RevealGroupAt(old) : -1, enteredGroup = RevealGroupAt(n);
         if (leftGroup != enteredGroup)
@@ -5157,11 +5273,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
     }
 
-    // A ShowOnHover element shows while its group is under the pointer or holds the focus.
+    // A ShowOnHover element shows while its group is under the pointer or holds the focus, unless a press gave the
+    // focus: a clicked action keeps it, quietly, and hides with its row once the pointer leaves.
     private bool Revealed(int n)
     {
         int group = FindUp(_nodes[n].Parent, pressable: false);
-        return group >= 0 && (group == _revealGroup || _focused >= 0 && IsInside(_focused, group));
+        return group >= 0 && (group == _revealGroup || _focused >= 0 && !_pressFocus && IsInside(_focused, group));
     }
 
     // Nearest ancestor-or-self that reacts to hover (pressable: false) or to a press (true). No

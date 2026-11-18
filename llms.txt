@@ -71,7 +71,9 @@ public sealed class NotesApp : UiApp<Msg>
 
 `dotnet run -- --headless -c "size 900 600; check; sweep; shot a.png"` checks it; AGENTS.md has the loop. `theme light` or
 `theme dark` picks one; a script types only into what has focus (`click "Email" textfield; type "a@b.c"`, or
-`typeinto "Email" "a@b.c"`); `tree :41` shows what line 41 of your page made.
+`typeinto "Email" "a@b.c"`); `tree :41` shows what line 41 of your page made; `expect "Order 3" option selected`,
+`expect "Refund order" gone`; `advance 0.5` moves the clock (a toast timing out). With a dialog open, a name
+means the dialog's element (`click "Refund" button`).
 
 ## What there is
 
@@ -80,7 +82,9 @@ public sealed class NotesApp : UiApp<Msg>
   `ui.ByWidth(w, narrow, wide)`.
 - Look: `Fill Border Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
   Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another.
-- Controls: `Button(msg, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Checkbox Switch Radio RadioGroup
+- Controls: `Button(msg, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Button(msg, Icons.Back, "Orders")`
+  (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text add
+  `.Label("Close")`), `Checkbox Switch Radio RadioGroup
   Segmented Slider Select ComboBox TextField PasswordField NumberField DateField ColorField Chip ChipField Tabs Tab
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress Spinner Accordion
   Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field Badge(text,
@@ -88,8 +92,16 @@ public sealed class NotesApp : UiApp<Msg>
 - State and input: a control holds its state in an object you keep in a field. `ui.TextField(editor, "hint")` with
   `editor = new TextEditor()`, `.OnChange(msg)` after each edit, `editor.Value` to read or set; `ui.Select(new
   SelectState(), SelectOption[] { "Admin", "Viewer" }, msg)`, `.Selected`; `.OnKey(keyState, msg)` with `keyState =
-  new KeyState()`, in Update `if (keyState.Is(Keys.Enter)) ... else keyState.Handled = false;`. From the app:
-  `Focus("key")`, `ScrollIntoView("key")` (an error that appears under a field), `BoundsOf`.
+  new KeyState()`, in Update `if (keyState.Is(Keys.Enter)) ... else keyState.Handled = false;` (on a one-line
+  field it gets Up, Down, Enter and Escape: a search box moving through its results). Window-wide keys:
+  `ui.Shortcut(Keys.F, KeyModifiers.Ctrl, msg)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes. Something
+  of your own that takes the focus: `.Focusable()`. From the app: `Focus("key")`, `ScrollIntoView("key")` (an
+  error that appears under a field), `ScrollToRow("listKey", row)` (a row of a Virtualize list that isn't realised
+  yet), `BoundsOf`. A miss (no element with that key) is printed by the headless script as `note:`.
+- A list to pick from (an inbox, a master-detail list): `using (ui.ListBox().Label("Orders").Begin())` and per row
+  `using (ui.ListItem(i == selected, new Pick(i)).Key(id).Begin()) { ...row content... }`. One Tab stop; Up, Down,
+  Home and End move and select; the selected row fills with `Theme.Selection` and its text stays readable. Long:
+  `ui.ListBox().Virtualize(count, 48).Scrollbars()` and rows `scope.First` to `scope.End - 1`.
 - A form field: `using (ui.Field("Email address", error, "hint").Key("email").Begin()) ui.TextField(...)`: the label
   names the control; a non-null error turns its border red, marks it invalid and shows under it, scrolled into view.
 - A table on a page: `new TableState(new TableColumn("Member", 160, Share: 1), new TableColumn("Role", 100)) {

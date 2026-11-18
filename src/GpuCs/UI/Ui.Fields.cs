@@ -191,8 +191,8 @@ public sealed partial class Ui<TMsg>
                     DateOnly day = DateOnly.FromDayNumber(start + c);
                     bool selected = day == value, inMonth = day.Month == shown.Month && day.Year == shown.Year;
                     Element<TMsg> cell = Box().Key(100 + c).Height(30).MinWidth(32).Center().Radius(Theme.Radius)
-                        .Fill(selected ? Theme.Accent : ColorF.Transparent).HoverFill(selected ? Theme.Accent : Theme.Hover)
-                        .PressedFill(selected ? Theme.Accent : Theme.Pressed).OnClick(changed).Role(UI.Role.TableCell, selected);
+                        .Fill(selected ? Theme.AccentFill : ColorF.Transparent).HoverFill(selected ? Theme.AccentFill : Theme.Hover)
+                        .PressedFill(selected ? Theme.AccentFill : Theme.Pressed).OnClick(changed).Role(UI.Role.TableCell, selected);
                     if (day == today && !selected) cell.Border(1, Theme.Accent);
                     if (!state.InRange(day)) cell.Disabled();
                     ref ElementDesc<TMsg> cd = ref Items[cell.Index];

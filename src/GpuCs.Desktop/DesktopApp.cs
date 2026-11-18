@@ -55,6 +55,19 @@ public abstract class DesktopApp
     /// <summary>For an app keeping a theme of its own, whether it's dark; null when it follows the OS or can't say.</summary>
     internal virtual bool? OwnThemeIsDark => null;
 
+    /// <summary>
+    /// What a request from the app missed: a ScrollIntoView, Focus or ScrollToRow whose key matched nothing, written
+    /// to the debug output and printed by the headless script after the command that caused it, rather than
+    /// silently doing nothing.
+    /// </summary>
+    internal readonly List<string> RequestMisses = [];
+
+    private protected void RequestMissed(string note)
+    {
+        if (RequestMisses.Count < 16 && !RequestMisses.Contains(note)) RequestMisses.Add(note);
+        System.Diagnostics.Debug.WriteLine("gpu-cs: " + note);
+    }
+
     /// <summary>What assistive technologies can do to the app's elements, or null if nothing.</summary>
     public virtual GpuCs.UI.ISemanticActions? SemanticActions => null;
 }

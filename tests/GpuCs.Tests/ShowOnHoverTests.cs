@@ -71,8 +71,7 @@ public class ShowOnHoverTests
         await Assert.That(Red(host, first)).IsFalse();
 
         // Tabbing into the second row's action shows it.
-        host.Key(Keys.Tab);
-        host.Key(Keys.Tab);
+        host.Key(Keys.Tab); // on from First, which the click focused
         host.Advance(0.5);
         await Assert.That(Red(host, second) || host.Capture().Pixel((int)second.Center.X, (int)second.Center.Y)[2] > 128).IsTrue();
         await Assert.That(Red(host, first)).IsFalse();

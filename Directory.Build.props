@@ -9,6 +9,8 @@
     <!-- Every library must stay trimming/AOT clean; analyzers turn violations into build errors. -->
     <IsAotCompatible>true</IsAotCompatible>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- A preview SDK's NETSDK1057 line, once per project, is 1 KB of every build that says nothing about the app. -->
+    <SuppressNETCoreSdkPreviewMessage Condition="'$(SuppressNETCoreSdkPreviewMessage)' == ''">true</SuppressNETCoreSdkPreviewMessage>
   </PropertyGroup>
   <!-- Release builds keep no build machine paths: source lines (CallerFilePath, for the inspector) and debug
        info say /_/samples/... instead of the folder the repository was in. Debug keeps real paths for debuggers. -->

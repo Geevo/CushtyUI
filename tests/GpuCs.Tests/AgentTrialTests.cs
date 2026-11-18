@@ -353,6 +353,15 @@ public class AgentTrialTests
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, MinWidth = 300, MinHeight = 200, Fonts = fonts, Render = false });
         host.Settle();
         await Assert.That(host.ThemeDescription).IsEqualTo("dark (the app's own)");
+        // An app following the system, with the system's preference unknown as headless starts, draws dark and says so.
+        bool drawnDark = false;
+        var follows = new SceneApp(ui => { drawnDark = ui.Theme.IsDark; ui.Text("Hi").Key(1); }) { Theme = Theme.System };
+        using (var fh = new HeadlessHost(follows, new HeadlessOptions { Width = 200, Height = 100, Fonts = fonts, Render = false }))
+        {
+            fh.Settle();
+            await Assert.That(fh.ThemeDescription).IsEqualTo("dark (follows the system)");
+            await Assert.That(drawnDark).IsTrue();
+        }
 
         string Run(string script)
         {

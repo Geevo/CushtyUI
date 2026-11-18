@@ -336,6 +336,29 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     {
         if (_depth != 1)
             throw new InvalidOperationException($"Unbalanced Begin()/Dispose(): {_depth - 1} element(s) left open.");
+        ReadableText(_stack[0], Theme.Background);
+    }
+
+    /// <summary>
+    /// Text made readable on the fills under it, once the frame is described, so a fill the app sets after a control
+    /// built its children (<c>ui.RichTextEditor(...).Fill(...)</c>) counts: muted text and a badge's tone on a selected
+    /// row, a label on a tinted track. A colour that reads already is kept, so a page that passes check draws as it
+    /// did; one under 4.5:1 (3:1 from 24 px) is moved lighter or darker until it reads. Left alone: disabled text,
+    /// which is faint on purpose, text with a translucent colour, and text over glass, a gradient or an image, whose
+    /// backdrop isn't one colour.
+    /// </summary>
+    private void ReadableText(int n, ColorF behind)
+    {
+        ref ElementDesc<TMsg> a = ref Items[n];
+        if (a.Disabled || a.Paint.IsGlass || a.Paint.Gradient != GradientKind.None || a.Image != null) return;
+        if (a.Paint.Fill.A > 0) behind = ColorF.Over(behind, a.Paint.Fill);
+        if (a.FirstChild < 0)
+        {
+            if (a.HasText && a.Editor == null && a.Paint.TextColor.A >= 0.99f && n != 0)
+                a.Paint.TextColor = a.Paint.TextColor.ReadableOn(behind, a.Text.Size >= 24 ? 3f : 4.5f);
+            return;
+        }
+        for (int c = a.FirstChild; c >= 0; c = Items[c].NextSibling) ReadableText(c, behind);
     }
 
     /// <summary>The root element (fills the window). Style it like any other element.</summary>
@@ -613,6 +636,45 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return button;
     }
 
+    /// <summary>
+    /// A button with an icon before its label (a back chevron and "Orders", a plus and "New"), looking as
+    /// <see cref="Button(TMsg, ReadOnlySpan{char}, ButtonKind, string, int, string)"/> does. With no label it is an
+    /// icon button: give it a <c>Label</c>, which names it for a screen reader and a script. <see cref="Icons"/> has
+    /// the stock ones.
+    /// </summary>
+    public Element<TMsg> Button(TMsg click, GpuCs.Imaging.VectorPath icon, ReadOnlySpan<char> label = default, ButtonKind kind = ButtonKind.Standard, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        ArgumentNullException.ThrowIfNull(icon);
+        bool bare = label.IsEmpty;
+        Element<TMsg> button = Row().Gap(6).AlignItems(Align.Center).Padding(bare ? 7 : 10, 7).Radius(Theme.Radius)
+            .OnClick(click).Role(UI.Role.Button);
+        ColorF text = Theme.Text;
+        if (kind == ButtonKind.Link)
+        {
+            button.Padding(bare ? 4 : 6, 4).HoverFill(Theme.Hover).PressedFill(Theme.Pressed);
+            text = Theme.AccentText;
+        }
+        else
+        {
+            ColorF fill = kind switch
+            {
+                ButtonKind.Primary => Theme.AccentFill,
+                ButtonKind.Destructive => Theme.ErrorFill,
+                _ => Theme.RaisedSurface,
+            };
+            button.Fill(fill).HoverFill(Over(fill, Theme.Hover)).PressedFill(Over(fill, Theme.Pressed));
+            if (kind == ButtonKind.Standard) button.Border(1, Theme.Border);
+            else text = Theme.OnAccent;
+        }
+        using (button.Begin())
+        {
+            Icon(icon).Size(16, 16).TextColor(text).Role(UI.Role.Decoration);
+            if (!bare) Text(label).TextColor(text);
+        }
+        return button;
+    }
+
     private static ColorF Over(ColorF a, ColorF b) => ColorF.Over(a, b);
 
     /// <summary>
@@ -679,6 +741,38 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             if (!label.IsEmpty) Text(label);
         }
         return row;
+    }
+
+    /// <summary>
+    /// A column of <see cref="ListItem"/>s the user picks one of, as an inbox, a file list or a master-detail
+    /// list does. It is one Tab stop: Tab lands on the selected item (or the first); Up and Down move and select,
+    /// stopping at the ends, Home and End jump to them, and the item moved to scrolls into view. Name it with
+    /// <c>Label</c>; chain <c>.Virtualize(count, rowHeight)</c> and <c>.Scrollbars()</c> for a long one, and
+    /// <c>ScrollToRow(key, row)</c> from <c>Update</c> brings a row the app picked into view.
+    /// Use <c>using (ui.ListBox().Label("Orders").Begin()) { ui.ListItem(...); ... }</c>.
+    /// </summary>
+    public Element<TMsg> ListBox([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        Element<TMsg> list = Column().Gap(2);
+        ref ElementDesc<TMsg> d = ref Items[list.Index];
+        d.Role = UI.Role.ListBox;
+        d.Roving = Roving.Options;
+        return list;
+    }
+
+    /// <summary>
+    /// One item of a <see cref="ListBox"/>: a row filled with <see cref="Theme.Selection"/> when
+    /// <paramref name="selected"/>, its text kept readable on it. Clicking it, or moving to it with the arrow keys,
+    /// delivers <paramref name="select"/>. Put its content inside: <c>using (ui.ListItem(i == sel, new Pick(i)).Key(id).Begin())</c>;
+    /// it is named by its text, or by <c>Label</c>.
+    /// </summary>
+    public Element<TMsg> ListItem(bool selected, TMsg select, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        return Row().Gap(8).AlignItems(Align.Center).Padding(8, 6).Radius(Theme.Radius)
+            .Fill(selected ? Theme.Selection : ColorF.Transparent).HoverFill(selected ? Theme.Selection : Theme.Hover)
+            .OnClick(select).Role(UI.Role.Option, selected);
     }
 
     /// <summary>
@@ -2244,7 +2338,8 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// focus, with <paramref name="key"/> filled in. Keys that type go to a focused text field first. Set
     /// <see cref="KeyState.Handled"/> to false in <c>Update</c> to pass a key on to the elements around this one,
     /// then shortcuts and <c>OnKeyDown</c>. Add <c>Focusable</c> for a control that takes the focus itself. On a
-    /// single-line text field it also gets Escape, which otherwise leaves the field.
+    /// single-line text field it also gets Escape, which otherwise leaves the field, and Up, Down and Enter, which
+    /// a search field uses to move through its results and pick one.
     /// </summary>
     public Element<TMsg> OnKey(KeyState key, TMsg message)
     {

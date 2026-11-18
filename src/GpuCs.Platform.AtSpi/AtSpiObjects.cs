@@ -367,7 +367,7 @@ public sealed unsafe partial class AtSpiBridge
     // AT-SPI state numbers.
     private const int Active = 1, Busy = 3, Checkable = 41, Checked = 4, Collapsed = 5, Editable = 7, Enabled = 8, Expandable = 9,
         Expanded = 10, Focusable = 11, Focused = 12, Horizontal = 14, Pressed = 20, Selectable = 22, Selected = 23, Sensitive = 24,
-        Showing = 25, SingleLine = 26, Visible = 30, Indeterminate = 32, MultiLine = 17, IsDefault = 39, SelectableText = 38, HasPopup = 42, ReadOnly = 43, InvalidEntry = 36;
+        Showing = 25, SingleLine = 26, Visible = 30, Indeterminate = 32, MultiLine = 17, IsDefault = 39, SelectableText = 38, HasPopup = 42, ReadOnly = 43, InvalidEntry = 36, Modal = 16;
 
     private ulong StatesOf(View v, int i)
     {
@@ -423,6 +423,7 @@ public sealed unsafe partial class AtSpiBridge
         if (n.Is(SemanticState.Mixed)) s |= Bit(Checkable) | Bit(Indeterminate);
         if (n.Is(SemanticState.Expandable)) s |= Bit(Expandable) | Bit(n.Is(SemanticState.Expanded) ? Expanded : Collapsed);
         if (n.Is(SemanticState.Selected)) s |= Bit(Selectable) | Bit(Selected);
+        if (n.Is(SemanticState.Modal)) s |= Bit(Modal);
         return s;
     }
 

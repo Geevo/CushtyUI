@@ -343,9 +343,19 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// The theme the page is drawn in, as a run's first line says it: <c>dark (follows the system)</c>, or
     /// <c>dark (the app's own)</c> for an app whose <c>Theme</c> isn't <c>Theme.System</c>.
     /// </summary>
+    // An unknown preference draws as dark (Theme.Resolve), so it says dark: what the banner says is what shot shows.
     public string ThemeDescription => _app.FollowsSystemTheme
-        ? (Ui.SystemTheme == SystemTheme.Dark ? "dark" : "light") + " (follows the system)"
+        ? (Ui.SystemTheme == SystemTheme.Light ? "light" : "dark") + " (follows the system)"
         : _app.OwnThemeIsDark is { } dark ? (dark ? "dark" : "light") + " (the app's own)" : "the app's own";
+
+    /// <summary>What the app's requests missed since the last call (see <see cref="DesktopApp.RequestMisses"/>), cleared.</summary>
+    public IReadOnlyList<string> TakeNotes()
+    {
+        if (_app.RequestMisses.Count == 0) return [];
+        string[] notes = [.. _app.RequestMisses];
+        _app.RequestMisses.Clear();
+        return notes;
+    }
 
     /// <summary>Whether the active app's colours follow <see cref="SetSystemTheme"/> (see <see cref="DesktopApp.FollowsSystemTheme"/>).</summary>
     public bool FollowsSystemTheme => _app.FollowsSystemTheme;
@@ -860,6 +870,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>The semantic tree as indented text, one element per line.</summary>
     public string Dump() => UI.Semantics.Dump(Tree.GetSemantics());
+
+    /// <summary>The semantic tree with each run of three or more hidden siblings folded to one line (the script's <c>dump</c>).</summary>
+    public string DumpFolded() => UI.Semantics.DumpFolded(Tree.GetSemantics());
 
     /// <summary>The one element with this name (and role); throws with the dump if none or several match.</summary>
     public SemanticNode Find(string name, Role role = Role.None) => UI.Semantics.Find(Tree.GetSemantics(), name, role);

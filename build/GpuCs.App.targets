@@ -10,6 +10,8 @@
   <!-- NativeAOT executables: use the patched ILCompiler and NativeAOT runtime pack instead of the SDK-bundled 10.0.13.
        VersionOverride, so a repository with central package management needn't list it. -->
   <PropertyGroup>
+    <!-- A preview SDK's NETSDK1057 line, once per project, is 1 KB of every build that says nothing about the app. -->
+    <SuppressNETCoreSdkPreviewMessage Condition="'$(SuppressNETCoreSdkPreviewMessage)' == ''">true</SuppressNETCoreSdkPreviewMessage>
     <GpuCsILCompilerVersion Condition="'$(GpuCsILCompilerVersion)' == ''">10.0.15</GpuCsILCompilerVersion>
   </PropertyGroup>
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(ManagePackageVersionsCentrally)' == 'true'">
@@ -39,6 +41,7 @@
     <Using Include="GpuCs.Text" />
     <Using Include="GpuCs.Text.FreeType" />
     <Using Include="GpuCs.Desktop" />
+    <Using Include="GpuCs.Imaging" />
   </ItemGroup>
 
   <!-- The tools for building an app (the headless script and its checks, the inspector) are in every build. A

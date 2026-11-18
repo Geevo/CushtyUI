@@ -20,7 +20,8 @@ public static class HeadlessScript
 {
     public static readonly string Help = """
         Commands (names are matched exactly; quote them; a role narrows the match):
-          dump                          print the semantic tree (role "name" value state key #id [x,y wxh])
+          dump [all]                    print the semantic tree (role "name" value state key #id [x,y wxh]);
+                                        three or more hidden siblings fold to one line unless all
           find "name" [role]            print one element and the app's line that described it
           tree ["name" [role]] [depth=N] [parts] print the element tree (or that of each element so named) with bounds,
                                         flags and each element's key, method and file:line in the app
@@ -44,8 +45,9 @@ public static class HeadlessScript
           key <combo>                   e.g. tab, shift+tab, enter, escape, space, down, ctrl+a, backspace, x, f5, shift+f10, menu
           type "text"                   type text into the focused element
           typeinto "name" "text"        focus a text field, select all, type over it
-          scroll "name" <dy>            wheel over an element (positive dy scrolls down)
-          expect "name" [role] <check>  fail unless: checked, unchecked, focused, visible, hidden, value=TEXT
+          scroll "name" [role] <dy>     wheel over an element (positive dy scrolls down)
+          expect "name" [role] <check>  fail unless: checked, unchecked, focused, visible, hidden, selected, unselected,
+                                        disabled, enabled, invalid, valid, present, gone (no such element), value=TEXT
           settle [max-seconds]          step frames until nothing moves (done after every input command)
           advance <seconds>             move the clock forward frame by frame (for tooltips, timers)
           windows                       list the open windows (the active one gets the commands)
@@ -162,6 +164,7 @@ public static class HeadlessScript
                 List<string> t = Tokenize(trimmed);
                 if (t[0] is "quit" or "exit") break;
                 Execute(host, t, output);
+                foreach (string note in host.TakeNotes()) output.WriteLine("note: " + note);
                 output.WriteLine("ok");
             }
             catch (ProblemsFound e)
@@ -218,7 +221,7 @@ public static class HeadlessScript
             case "urls":
                 foreach (string url in root.OpenedUrls) output.WriteLine(url);
                 break;
-            case "dump": output.Write(host.Dump()); break;
+            case "dump": output.Write(t.Count > 1 && t[1] == "all" ? host.Dump() : host.DumpFolded()); break;
             case "find":
             {
                 SemanticNode n = host.Find(t[Arg(t, 1)], RoleAt(t, 2));
@@ -233,7 +236,7 @@ public static class HeadlessScript
                 bool parts = false;
                 var rest = new List<string>();
                 foreach (string a in t.GetRange(1, t.Count - 1))
-                    if (a.StartsWith("depth=", StringComparison.Ordinal)) depth = int.Parse(a.AsSpan(6), CultureInfo.InvariantCulture);
+                    if (a.StartsWith("depth=", StringComparison.Ordinal)) depth = Int(a.AsSpan(6));
                     else if (a == "parts") parts = true;
                     else rest.Add(a);
                 if (rest.Count == 0)
@@ -316,7 +319,7 @@ public static class HeadlessScript
                 break;
             case "gpu":
             {
-                int frames = t.Count > 1 ? int.Parse(t[1], CultureInfo.InvariantCulture) : 120;
+                int frames = t.Count > 1 ? Int(t[1]) : 120;
                 var times = new SampleWindow();
                 host.GpuTimes = times;
                 try
@@ -427,8 +430,10 @@ public static class HeadlessScript
             case "typeinto": host.TypeInto(t[Arg(t, 1)], t[Arg(t, 2)]); host.Settle(); break;
             case "scroll":
             {
-                SemanticNode n = host.Find(t[Arg(t, 1)]);
-                host.Wheel(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2, 0, Num(t[Arg(t, 2)]));
+                // scroll "name" [role] <amount>, the role as click and find take it.
+                Role role = RoleAt(t, 2);
+                SemanticNode n = host.Find(t[Arg(t, 1)], role);
+                host.Wheel(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2, 0, Num(t[Arg(t, role == Role.None ? 2 : 3)]));
                 host.Settle();
                 break;
             }
@@ -455,17 +460,31 @@ public static class HeadlessScript
     {
         Role role = RoleAt(t, 2);
         int checkAt = role == Role.None ? 2 : 3;
-        SemanticNode n = host.Find(t[Arg(t, 1)], role);
         string check = t[Arg(t, checkAt)];
+        // gone: no element of that name (and role) at all, as after a dialog shuts or a row is removed.
+        if (check is "gone")
+        {
+            List<SemanticNode> all = Semantics.FindAll(host.Semantics(), t[1], role);
+            if (all.Count > 0) throw new InvalidOperationException($"expected gone, found: {all[0].ToString().TrimEnd()}");
+            return;
+        }
+        SemanticNode n = host.Find(t[Arg(t, 1)], role);
         bool pass = check switch
         {
+            "present" => true,
+            "selected" => n.Is(SemanticState.Selected),
+            "unselected" => !n.Is(SemanticState.Selected),
+            "disabled" => n.Is(SemanticState.Disabled),
+            "enabled" => !n.Is(SemanticState.Disabled),
+            "invalid" => n.Is(SemanticState.Invalid),
+            "valid" => !n.Is(SemanticState.Invalid),
             "checked" or "on" => n.Is(SemanticState.Checked),
             "unchecked" or "off" => !n.Is(SemanticState.Checked),
             "focused" => n.Is(SemanticState.Focused),
             "visible" => n.Is(SemanticState.Visible),
             "hidden" => !n.Is(SemanticState.Visible),
             _ when check.StartsWith("value=", StringComparison.Ordinal) => n.Value == check[6..],
-            _ => throw new ArgumentException($"unknown check \"{check}\""),
+            _ => throw new ArgumentException($"unknown check \"{check}\": checked unchecked on off focused visible hidden selected unselected disabled enabled invalid valid present gone value=<text>"),
         };
         if (!pass) throw new InvalidOperationException($"expected {check}, found: {n.ToString().TrimEnd()}");
     }
@@ -636,7 +655,7 @@ public static class HeadlessScript
         int tolerance = 2;
         foreach (string a in t.GetRange(1, t.Count - 1))
             if (a.StartsWith("out=", StringComparison.Ordinal)) outPath = Path.GetFullPath(a[4..]);
-            else if (a.StartsWith("tolerance=", StringComparison.Ordinal)) tolerance = int.Parse(a.AsSpan(10), CultureInfo.InvariantCulture);
+            else if (a.StartsWith("tolerance=", StringComparison.Ordinal)) tolerance = Int(a.AsSpan(10));
             else files.Add(a);
         if (files.Count is 0 or > 2) throw new ArgumentException("diff <a.png> [b.png] [out=diff.png] [tolerance=N] (one image: against the window now)");
         RgbaImage a0 = Png.Load(Path.GetFullPath(files[0]));
@@ -733,7 +752,11 @@ public static class HeadlessScript
 
     private static bool IsNumber(string s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
 
-    internal static float Num(string s) => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
+    internal static float Num(string s) => float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v
+        : throw new ArgumentException($"expected a number, not \"{s}\" (help lists each command's arguments)");
+
+    private static int Int(ReadOnlySpan<char> s) => int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v
+        : throw new ArgumentException($"expected a whole number, not \"{s}\" (help lists each command's arguments)");
 
     /// <summary>"ctrl+shift+tab" → (Tab, Ctrl|Shift). Single characters are their own key code.</summary>
     internal static (int Key, KeyModifiers Mods) ParseKey(string combo)

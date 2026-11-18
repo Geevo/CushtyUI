@@ -94,7 +94,7 @@ public enum Role : byte
 internal enum SelectPart : byte { None, Button, List, Option }
 
 /// <summary>A container whose items are one Tab stop, moved between with the arrow keys.</summary>
-internal enum Roving : byte { None, Radio, Tabs, Segments, List, Grid }
+internal enum Roving : byte { None, Radio, Tabs, Segments, List, Grid, Options }
 
 /// <summary>Which part of a splitter, tree or table an element is.</summary>
 internal enum ControlPart : byte
@@ -157,6 +157,8 @@ public enum SemanticState : uint
     Default = 131072,
     /// <summary>A checkbox that is partly checked (<c>Checked(null)</c>).</summary>
     Mixed = 262144,
+    /// <summary>The open dialog that holds the keyboard and pointer: what's outside it can't be reached until it shuts.</summary>
+    Modal = 524288,
 }
 
 /// <summary>One element of the semantic tree: what it is, what it is called, its state and where it is on screen.</summary>
@@ -341,6 +343,65 @@ public static class Semantics
         return sb.ToString();
     }
 
+    /// <summary>
+    /// <see cref="Dump(IReadOnlyList{SemanticNode})"/> with each run of three or more hidden siblings (rows
+    /// scrolled off screen, a closed page's parts) as its first, in full, and one line naming the rest:
+    /// <c>… 24 more hidden: "Row 3", "Row 4", … "Row 26"</c>. A scrolled list's off-screen rows were most of a page's dump.
+    /// </summary>
+    public static string DumpFolded(IReadOnlyList<SemanticNode> nodes)
+    {
+        var sb = new StringBuilder();
+        int i = 0;
+        while (i < nodes.Count)
+        {
+            SemanticNode n = nodes[i];
+            int end = SubtreeEnd(nodes, i);
+            if (!n.Is(SemanticState.Visible))
+            {
+                // The run of hidden siblings starting here, each with its subtree.
+                int runEnd = end, count = 1;
+                while (runEnd < nodes.Count && nodes[runEnd].Depth == n.Depth && !nodes[runEnd].Is(SemanticState.Visible))
+                {
+                    runEnd = SubtreeEnd(nodes, runEnd);
+                    count++;
+                }
+                if (count >= 3)
+                {
+                    for (int k = i; k < end; k++) AppendLine(sb, nodes[k], indent: true);
+                    sb.Append(' ', n.Depth * 2).Append("… ").Append((count - 1).ToString(CultureInfo.InvariantCulture)).Append(" more hidden");
+                    var labels = new List<string>();
+                    for (int k = end; k < runEnd; k = SubtreeEnd(nodes, k))
+                        if (LabelOf(nodes, k) is { Length: > 0 } label) labels.Add(label);
+                    for (int k = 0; k < labels.Count && k < 2; k++) sb.Append(k == 0 ? ": " : ", ").Append(Quote(labels[k]));
+                    if (labels.Count == 3) sb.Append(", ").Append(Quote(labels[2]));
+                    else if (labels.Count > 3) sb.Append(", … ").Append(Quote(labels[^1]));
+                    sb.Append(" (dump all lists them)\n");
+                    i = runEnd;
+                    continue;
+                }
+            }
+            AppendLine(sb, n, indent: true);
+            i++;
+        }
+        return sb.ToString();
+    }
+
+    private static int SubtreeEnd(IReadOnlyList<SemanticNode> nodes, int i)
+    {
+        int end = i + 1;
+        while (end < nodes.Count && nodes[end].Depth > nodes[i].Depth) end++;
+        return end;
+    }
+
+    /// <summary>A node's own name, else the first name in its subtree (a row's text), cut at 40 characters.</summary>
+    private static string LabelOf(IReadOnlyList<SemanticNode> nodes, int i)
+    {
+        int end = SubtreeEnd(nodes, i);
+        for (int k = i; k < end; k++)
+            if (nodes[k].Name is { Length: > 0 } name) return name.Length <= 40 ? name : string.Concat(name.AsSpan(0, 39), "…");
+        return "";
+    }
+
     /// <summary>Roles a user operates, which a screen reader can't present without a name, and images (which need alt text or <c>Role(Decoration)</c>).</summary>
     public static bool NeedsName(Role role) =>
         role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider or Role.TextField or Role.MenuItem or Role.Image or Role.Link
@@ -498,9 +559,29 @@ public static class Semantics
     /// The one element with this name (and role). Throws with the nearest names if there is none (<see cref="Nearest"/>),
     /// or with the matches if more than one is visible.
     /// </summary>
+    private static int? ModalOf(IReadOnlyList<SemanticNode> nodes)
+    {
+        for (int i = nodes.Count - 1; i >= 0; i--)
+            if (nodes[i].Is(SemanticState.Modal)) return i;
+        return null;
+    }
+
+    private static bool IsInside(IReadOnlyList<SemanticNode> nodes, SemanticNode n, int ancestor)
+    {
+        for (int p = n.Parent; p >= 0; p = nodes[p].Parent)
+            if (p == ancestor) return true;
+        return ReferenceEquals(nodes[ancestor], n);
+    }
+
     public static SemanticNode Find(IReadOnlyList<SemanticNode> nodes, string name, Role role = Role.None)
     {
         List<SemanticNode> all = FindAll(nodes, name, role);
+        // With a dialog open, what's in it is what can be reached: "Refund" is its button, not the page's behind it.
+        if (all.Count > 1 && ModalOf(nodes) is int modal)
+        {
+            List<SemanticNode> inside = all.FindAll(n => IsInside(nodes, n, modal));
+            if (inside.Count > 0) all = inside;
+        }
         if (all.Count == 1) return all[0];
         if (all.Count > 1)
         {

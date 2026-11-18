@@ -289,7 +289,8 @@ public sealed partial class ElementTree<TMsg>
         int n = NodeOfKey(elementKey);
         if (n < 0 || !IsFocusable(n)) return false;
         _now = now;
-        SetFocus(n);
+        if (PointerLed) QuietFocus(n);
+        else SetFocus(n);
         return true;
     }
 
@@ -325,6 +326,12 @@ public sealed partial class ElementTree<TMsg>
     {
         int n = NodeOfKey(ElementKeys.Of(listKey));
         if (n < 0 || !_nodes[n].Virtual || row < 0 || row >= _nodes[n].VCount) return false;
+        RevealRowOf(n, row, now);
+        return true;
+    }
+
+    private void RevealRowOf(int n, int row, double now)
+    {
         // The first and last rows take the list's padding with them: revealing the newest message of a chat goes to
         // the very end, where the list keeps to the end as messages come, not a padding's width short of it.
         RectF rect = RowRect(n, row);
@@ -332,7 +339,6 @@ public sealed partial class ElementTree<TMsg>
         if (row == 0) rect = new RectF(rect.X, 0, rect.Width, rect.Bottom);
         if (row == node.VCount - 1) rect = new RectF(rect.X, rect.Y, rect.Width, rect.Height + node.Layout.Padding.Bottom);
         Send(CompositorCommand.Reveal(n + 1, rect, now));
-        return true;
     }
 
     // Keys ---------------------------------------------------------------------------------------------
@@ -404,6 +410,11 @@ public sealed partial class ElementTree<TMsg>
         if (!_quietFocus || _focused < 0) return;
         _quietFocus = false;
         SyncPaint(RingOwner(_focused), interaction: true);
+        if (_pressFocus)
+        {
+            _pressFocus = false;
+            if (RevealGroupAt(_focused) is >= 0 and int group) SyncReveals(group);
+        }
     }
 
     // Arrows one step, Page keys ten, Home and End to the ends. Axis 0: Right and Up forward; 1: Left and Right only;

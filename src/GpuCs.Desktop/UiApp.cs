@@ -340,6 +340,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         if (DevTools.IsEnabled && _inspector != null && InspectorPick(ui, in ev)) return;
         if (ev.Kind is PlatformEventKind.PointerDown or PlatformEventKind.PointerUp or PlatformEventKind.KeyDown or PlatformEventKind.Wheel)
             _eventModifiers = ev.Modifiers;
+        if (ev.Kind == PlatformEventKind.KeyDown) tree.PointerLed = false; // a Focus asked for after a key shows its ring
         if (ev.Kind is PlatformEventKind.PointerMove or PlatformEventKind.PointerDown or PlatformEventKind.PointerUp or PlatformEventKind.Wheel)
         {
             _pointerX = ev.X;
@@ -1037,8 +1038,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         for (int i = _retries.Count - 1; i >= 0; i--)
         {
             var (kind, key, row) = _retries[i];
-            if ((kind == 0 ? Tree.FocusKeyed(key, ui.Now) : Tree.FocusKeyed(row, ui.Now)) || ui.Now > _retryUntil)
-                _retries.RemoveAt(i);
+            bool found = kind == 0 ? Tree.FocusKeyed(key, ui.Now) : Tree.FocusKeyed(row, ui.Now);
+            if (!found && ui.Now > _retryUntil) NoteMissed(kind, key, row);
+            if (found || ui.Now > _retryUntil) _retries.RemoveAt(i);
         }
         if (_requests.Count > 0) _retries.Clear();
         bool revealed = false;
@@ -1054,9 +1056,23 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 _ => Tree.RevealRow(key, row, ui.Now),
             };
             if (!done && revealed && kind is 0 or 4) { _retries.Add((kind, key, row)); _retryUntil = ui.Now + 1; }
+            else if (!done) NoteMissed(kind, key, row);
         }
         _requests.Clear();
         if (_retries.Count > 0) Invalidate();
+    }
+
+    private void NoteMissed(byte kind, string key, int row)
+    {
+        const string virtualHint = "; a row of a Virtualize list that isn't realised has no element yet: ScrollToRow(listKey, row) brings it in";
+        switch (kind)
+        {
+            case 0: RequestMissed($"Focus(\"{key}\"): no focusable element has that key{virtualHint}"); break;
+            case 4: RequestMissed($"Focus({row}): no focusable element has that key{virtualHint}"); break;
+            case 1: RequestMissed($"ScrollIntoView(\"{key}\"): no element has that key{virtualHint}"); break;
+            case 3: RequestMissed($"SelectAllText(\"{key}\"): no text field has that key"); break;
+            default: RequestMissed($"ScrollToRow(\"{key}\", {row}): no Virtualize list has that key, or it has no row {row}"); break;
+        }
     }
 
     /// <summary>

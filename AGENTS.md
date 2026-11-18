@@ -28,7 +28,7 @@ The loop for a page you wrote:
 4. `tree "name" depth=2` and `find "name"` say where an element is, how big, and the line that made it.
    `tree` gives a file only where it changes (`· :240` is the file above), counts a control's own parts
    (`+3 parts`; `tree parts` lists them), folds a loop's rows past three (`… 8 more from :303: 'names'`) and
-   says what's in a row it cut off at `depth=` (`> "Buy milk" "Remove"`). A name that matches nothing lists the nearest names; `dump` lists all.
+   says what's in a row it cut off at `depth=` (`> "Buy milk" "Remove"`). A name that matches nothing lists the nearest names; `dump` lists all, three or more hidden siblings (rows scrolled off) as one line, and `dump all` everything.
    `tree :88` (or `tree Team.cs:88`) is the tree of what that line of your page made, named or not.
 5. `alloc <command>` after one warm-up run: what a frame allocates. Steady frames allocate nothing.
 6. `film sheet.png 0.3 "name"` after `click ... nosettle`: every frame of an animation in one picture.

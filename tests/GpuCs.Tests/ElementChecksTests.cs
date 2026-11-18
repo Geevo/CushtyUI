@@ -56,7 +56,8 @@ public class ElementChecksTests
             }
 
             // An avatar: hidden from a screen reader, but its initials are still there to read.
-            using (ui.Box().Key(8).Fill(dark).Padding(4).Role(Role.Decoration).Begin())
+            // On a gradient, so the frame leaves its colour as the app gave it (on a flat fill it's made readable).
+            using (ui.Box().Key(8).LinearGradient(dark, dark).Padding(4).Role(Role.Decoration).Begin())
             {
                 Here("contrast"); ui.Text("Faint").Key(1).TextColor(broken ? new ColorF(0.3f, 0.3f, 0.3f, 1) : new ColorF(0.9f, 0.9f, 0.9f, 1));
                 // Disabled text may be faint.

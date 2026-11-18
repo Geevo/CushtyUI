@@ -9,6 +9,7 @@ namespace GpuCs.UI;
 public sealed partial class ElementTree<TMsg>
 {
     private bool _quietFocus; // focus a press put on a row: no ring until a key moves it
+    private bool _pressFocus; // focus a press put on a control (QuietFocus): it doesn't hold its row's ShowOnHover elements open
 
     private bool IsListContainer(int n) => _nodes[n].Part is ControlPart.Tree or ControlPart.TableBody && _controls[n] != null;
 

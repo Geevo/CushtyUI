@@ -564,7 +564,8 @@ public class ControlsTests
         host.Send(app, PlatformEventKind.PointerUp, opener.X + 10, opener.Y + 10);
         host.Frame();
         await Assert.That(app.Open).IsTrue();
-        await Assert.That(app.T.FocusedVisualId).IsEqualTo(-1); // no focus ring for a pointer user
+        int openerId = Child(app.T, 2);
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(openerId); // the press focused the opener, quietly: no ring
 
         host.Send(app, PlatformEventKind.KeyDown, 0, 0, Keys.Down);
         host.Frame();
@@ -576,7 +577,7 @@ public class ControlsTests
         host.Send(app, PlatformEventKind.KeyDown, 0, 0, Keys.Escape);
         host.Frame();
         await Assert.That(app.Open).IsFalse();
-        await Assert.That(app.T.FocusedVisualId).IsEqualTo(-1); // nothing had focus before it opened
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(openerId); // back on the opener the press focused
     }
 
     [Test]

@@ -182,6 +182,7 @@ public sealed partial class ElementTree<TMsg>
             level = row.Depth + 1;
             if (row.HasChildren) state |= SemanticState.Expandable | (row.Expanded ? SemanticState.Expanded : 0);
         }
+        if (node.Modal && n == TopModal()) state |= SemanticState.Modal;
         if (_hovered == n) state |= SemanticState.Hovered;
         if (_pressed == n) state |= SemanticState.Pressed;
         if (node.ShowsPlaceholder) state |= SemanticState.Placeholder;
