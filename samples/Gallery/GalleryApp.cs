@@ -201,8 +201,8 @@ public sealed partial class GalleryApp : UiApp<Msg>
             .RadialGradient(partner.WithAlpha(a * 0.45f), partner.WithAlpha(0), toEdges: true).Role(Role.Decoration);
     }
 
-    // Below 1200 px, at the window's smallest, the page takes room from the margins and the sidebar.
-    // Under this the Gallery narrows its padding and sidebar and stacks what sits side by side (ui.Below, ui.ByWidth).
+    // Below 1200 px, at the window's smallest, the page takes room from the margins.
+    // Under this the Gallery narrows its padding and stacks what sits side by side (ui.Below, ui.ByWidth).
     private const float Wide = 1200;
 
     // The window's own title bar: the Gallery draws its frame (WindowFrame.Custom), so the bar runs across the glow.
@@ -220,7 +220,9 @@ public sealed partial class GalleryApp : UiApp<Msg>
     private void Sidebar(Ui<Msg> ui)
     {
         Theme t = ui.Theme;
-        using (ui.Column().Key(1).Width(ui.ByWidth(Wide, 248, 284)).FillHeight().Padding(14).Begin())
+        // One width at every window size: 248 under 1200 px and 284 over it jumped 36 px in a frame as a resize
+        // crossed the breakpoint, which the user saw as the sidebar stretching.
+        using (ui.Column().Key(1).Width(248).FillHeight().Padding(14).Begin())
         using (ui.Column().Key(1).Grow().Radius(Look.PanelRadius).Glass().Padding(new Edges(14, 18, 14, 14)).Gap(14).Begin())
         {
             // The mark and the name.
