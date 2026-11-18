@@ -425,8 +425,76 @@ public static class Semantics
     }
 
     /// <summary>
-    /// The one element with this name (and role). Throws with the whole dump if there is none, so a failing script
-    /// shows what was on screen, or with the matches if more than one is visible.
+    /// What a name that matched nothing was likely meant to be, for an error a person or an agent reads: the same name
+    /// with another role, then names differing in case, containing it or contained in it, then a typo or two away,
+    /// visible ones first, at most <paramref name="max"/>. The whole tree would be thousands of tokens; this is a few
+    /// lines, and <c>dump</c> in a script still lists everything.
+    /// </summary>
+    public static string Nearest(IReadOnlyList<SemanticNode> nodes, string name, Role role = Role.None, int max = 5)
+    {
+        var scored = new List<(int Score, int Order, SemanticNode Node)>();
+        string lower = name.ToLowerInvariant();
+        int typos = Math.Max(2, name.Length / 3);
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            SemanticNode n = nodes[i];
+            if (n.Name.Length == 0) continue;
+            int score;
+            string other = n.Name.ToLowerInvariant();
+            if (n.Name == name) score = 0;                    // only the role was wrong
+            else if (other == lower) score = 1;
+            else if (lower.Length > 1 && other.Length <= 3 * lower.Length + 8 && lower.Length <= 3 * other.Length + 8 // not a paragraph that says it
+                     && (other.Contains(lower, StringComparison.Ordinal) || lower.Contains(other, StringComparison.Ordinal)))
+                score = 2 + Math.Min(Math.Abs(other.Length - lower.Length), 20);
+            else if (Distance(lower, other, typos) is int d and >= 0) score = 30 + d;
+            else continue;
+            if (role != Role.None && n.Role != role && score > 0) score += 1;
+            if (!n.Is(SemanticState.Visible)) score += 10; // scrolled away still beats a worse match: click scrolls to it
+            scored.Add((score, i, n));
+        }
+        if (scored.Count == 0) return " Nothing on the page is named like it; `dump` lists every element.";
+        scored.Sort((a, b) => a.Score != b.Score ? a.Score.CompareTo(b.Score) : a.Order.CompareTo(b.Order));
+        var sb = new StringBuilder(" Did you mean:");
+        var seen = new HashSet<string>();
+        int shown = 0;
+        foreach ((_, _, SemanticNode n) in scored)
+        {
+            var line = new StringBuilder();
+            AppendLine(line, n, indent: false);
+            string text = line.ToString().TrimEnd();
+            if (!seen.Add(text)) continue;
+            sb.Append("\n  ").Append(text);
+            if (++shown == max) break;
+        }
+        if (scored.Count > shown) sb.Append("\n  (").Append(scored.Count - shown).Append(" more alike; `dump` lists every element)");
+        return sb.ToString();
+    }
+
+    // Edit distance between a and b, or -1 if over limit (bounded, so a long page costs little).
+    private static int Distance(string a, string b, int limit)
+    {
+        if (Math.Abs(a.Length - b.Length) > limit || b.Length > 128) return -1;
+        Span<int> prev = stackalloc int[b.Length + 1], cur = stackalloc int[b.Length + 1];
+        for (int j = 0; j <= b.Length; j++) prev[j] = j;
+        for (int i = 1; i <= a.Length; i++)
+        {
+            cur[0] = i;
+            int best = i;
+            for (int j = 1; j <= b.Length; j++)
+            {
+                int c = Math.Min(Math.Min(prev[j] + 1, cur[j - 1] + 1), prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+                cur[j] = c;
+                best = Math.Min(best, c);
+            }
+            if (best > limit) return -1;
+            Span<int> t = prev; prev = cur; cur = t;
+        }
+        return prev[b.Length] <= limit ? prev[b.Length] : -1;
+    }
+
+    /// <summary>
+    /// The one element with this name (and role). Throws with the nearest names if there is none (<see cref="Nearest"/>),
+    /// or with the matches if more than one is visible.
     /// </summary>
     public static SemanticNode Find(IReadOnlyList<SemanticNode> nodes, string name, Role role = Role.None)
     {
@@ -441,7 +509,7 @@ public static class Semantics
             if (visible == 1) return only!;
         }
         string what = role == Role.None ? Quote(name) : $"{RoleName(role)} {Quote(name)}";
-        if (all.Count == 0) throw new InvalidOperationException($"No element {what}.\nSemantic tree:\n" + Dump(nodes));
+        if (all.Count == 0) throw new InvalidOperationException($"No element {what}." + Nearest(nodes, name, role));
         // Several: the matches are what tells them apart, not the whole page.
         var sb = new StringBuilder($"{all.Count} elements match {what}; give one a distinct label or key, or name a role:");
         foreach (SemanticNode n in all) sb.Append("\n  ").Append(n.ToString().Trim());

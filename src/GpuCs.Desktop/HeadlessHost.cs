@@ -845,7 +845,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// The element tree as indented text with each element's bounds, flags and the app's file, line and method,
     /// from <paramref name="id"/> (the root by default) down <paramref name="depth"/> levels.
     /// </summary>
-    public string ElementDump(int id = 0, int depth = int.MaxValue) => ElementInspection.Dump(Elements, id, depth);
+    public string ElementDump(int id = 0, int depth = int.MaxValue, bool parts = false) => ElementInspection.Dump(Elements, id, depth, parts);
 
     /// <summary>The semantic tree as indented text, one element per line.</summary>
     public string Dump() => UI.Semantics.Dump(Tree.GetSemantics());
@@ -878,7 +878,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             n = Find(name, role);
         }
         if (!n.Is(SemanticState.Visible))
-            throw new InvalidOperationException($"Can't click {n.Role} \"{name}\": it isn't visible.\nSemantic tree:\n{Dump()}");
+            throw new InvalidOperationException($"Can't click {n.ToString().Trim()}: it isn't visible, and scrolling didn't bring it into view.");
         Click(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
         return n;
     }
@@ -903,7 +903,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             if (Tree.FocusedVisualId == target.VisualId) return target;
             Key(Keys.Tab);
         }
-        throw new InvalidOperationException($"Tab never reached {target.Role} \"{name}\".\nSemantic tree:\n{Dump()}");
+        throw new InvalidOperationException($"Tab never reached {target.ToString().Trim()}: it's focusable but outside the Tab order (inert, hidden or in a closed popup?).");
     }
 
     /// <summary>Focuses the text field with this name, selects all its text and types <paramref name="text"/> over it.</summary>

@@ -150,31 +150,80 @@ public static class ElementInspection
     /// The tree from <paramref name="id"/> down <paramref name="depth"/> levels as indented text, one element a line:
     /// what it is, its bounds, its flags, its key and where the app described it,
     /// <c>Button "Send" [812,640 64x32] clickable  #3 · Composer · samples/Gallery/Pages/Chat.cs:612</c>.
-    /// A control's inner parts have no line of their own; the control above them has it.
+    /// Written to be read in few tokens: a source file or method the same as the line above it gives is left out
+    /// (<c>:614</c>), motion is shown only where it changes from the parent's (<c>snap</c>, <c>animated</c>), and a
+    /// control's inner parts, which the app didn't describe and have no role or name, are counted on the control's line (<c>+3 parts</c>)
+    /// unless <paramref name="parts"/> asks for them.
     /// </summary>
-    public static string Dump(IElementInspector tree, int id = 0, int depth = int.MaxValue)
+    public static string Dump(IElementInspector tree, int id = 0, int depth = int.MaxValue, bool parts = false)
     {
         var sb = new System.Text.StringBuilder();
-        if (tree.TryInspect(id, out ElementInfo top)) Append(tree, sb, top, top.Depth, depth);
+        if (!tree.TryInspect(id, out ElementInfo top)) return "";
+        bool parentAnimated = !tree.TryInspect(top.Parent, out ElementInfo parent) || (parent.Flags & ElementFlags.Animated) != 0;
+        Append(tree, sb, top, top.Depth, depth, parts, new Above(null, null, parentAnimated));
         return sb.ToString();
     }
 
-    private static void Append(IElementInspector tree, System.Text.StringBuilder sb, in ElementInfo e, int topDepth, int depth)
+    // What the nearest line above said, so a line repeats none of it.
+    private readonly record struct Above(string? File, string? Member, bool Animated);
+
+    private static void Append(IElementInspector tree, System.Text.StringBuilder sb, in ElementInfo e, int topDepth, int depth, bool parts, Above above)
     {
         sb.Append(' ', (e.Depth - topDepth) * 2).Append(Describe(in e));
         RectF b = e.Bounds;
         sb.Append(System.FormattableString.Invariant($" [{b.X:0.#},{b.Y:0.#} {b.Width:0.#}x{b.Height:0.#}]"));
-        ElementFlags flags = e.Flags & ~(ElementFlags.Text | ElementFlags.Ellipsis);
-        if (flags != ElementFlags.None) sb.Append(' ').Append(flags.ToString().ToLowerInvariant().Replace(", ", ","));
+        bool animated = (e.Flags & ElementFlags.Animated) != 0;
+        ElementFlags flags = e.Flags & ~(ElementFlags.Text | ElementFlags.Ellipsis | ElementFlags.Animated);
+        string motion = animated == above.Animated ? "" : animated ? "animated" : "snap";
+        if (flags != ElementFlags.None || motion.Length > 0)
+        {
+            sb.Append(' ');
+            if (flags != ElementFlags.None) sb.Append(flags.ToString().ToLowerInvariant().Replace(", ", ","));
+            if (motion.Length > 0) sb.Append(flags != ElementFlags.None ? "," : "").Append(motion);
+        }
+        bool expand = e.Depth - topDepth < depth;
+        int hidden = 0;
+        if (expand && !parts)
+            for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
+                if (!Described(tree, c)) hidden += Count(tree, c);
         string key = e.KeyText;
         bool any = false;
         if (key.Length > 0) { sb.Append("  ").Append(key); any = true; }
-        if (e.SourceMember is { Length: > 0 } m) { sb.Append(any ? " · " : "  ").Append(m); any = true; }
-        if (e.SourceFile != null) sb.Append(any ? " · " : "  ").Append(ShortPath(e.SourceFile)).Append(':').Append(e.SourceLine);
+        string? member = e.SourceMember is { Length: > 0 } m ? m : null;
+        if (member != null && (member != above.Member || e.SourceFile != null && e.SourceFile != above.File))
+        {
+            sb.Append(any ? " · " : "  ").Append(member);
+            any = true;
+        }
+        if (e.SourceFile != null)
+        {
+            sb.Append(any ? " · " : "  ");
+            if (e.SourceFile != above.File) sb.Append(ShortPath(e.SourceFile));
+            sb.Append(':').Append(e.SourceLine);
+        }
+        if (hidden > 0) sb.Append(hidden == 1 ? "  +1 part" : $"  +{hidden} parts");
         sb.Append('\n');
-        if (e.Depth - topDepth >= depth) return;
+        if (!expand) return;
+        var next = new Above(e.SourceFile ?? above.File, e.SourceFile != null ? member : member ?? above.Member, animated);
         for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
-            if (tree.TryInspect(c, out ElementInfo child)) Append(tree, sb, child, topDepth, depth);
+            if ((parts || Described(tree, c)) && tree.TryInspect(c, out ElementInfo child)) Append(tree, sb, child, topDepth, depth, parts, next);
+    }
+
+    // Whether the app described this element or anything in it, or it is something a person operates or reads by name
+    // (a title bar's Close button): what's left are a control's own parts, its icon, its track, its indicator.
+    private static bool Described(IElementInspector tree, int id)
+    {
+        if (tree.TryInspect(id, out ElementInfo e) && (e.SourceFile != null || e.Role != Role.None || e.Label is { Length: > 0 })) return true;
+        for (int c = tree.InspectFirstChild(id); c >= 0; c = tree.InspectNextSibling(c))
+            if (Described(tree, c)) return true;
+        return false;
+    }
+
+    private static int Count(IElementInspector tree, int id)
+    {
+        int n = 1;
+        for (int c = tree.InspectFirstChild(id); c >= 0; c = tree.InspectNextSibling(c)) n += Count(tree, c);
+        return n;
     }
 
     /// <summary>
@@ -256,6 +305,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         if (n == 0) return "Root";
         // A control made as one element (a button is a text with a click): what it is to the user.
         if (node.Role is not (Role.None or Role.Text or Role.Group or Role.Decoration or Role.Image)) return node.Role.ToString();
+        if (node.HasInput && _inputs[n].Step != null) return "Slider"; // a row of track and knob that steps with the keys
         if (node.IsSpan) return "Span";
         if (node.IsParagraph) return "Paragraph";
         if (_editors[n] != null) return "TextField";

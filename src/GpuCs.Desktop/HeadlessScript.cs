@@ -22,7 +22,7 @@ public static class HeadlessScript
         Commands (names are matched exactly; quote them; a role narrows the match):
           dump                          print the semantic tree (role "name" value state key #id [x,y wxh])
           find "name" [role]            print one element and the app's line that described it
-          tree ["name" [role]] [depth=N] print the element tree (or that of each element so named) with bounds,
+          tree ["name" [role]] [depth=N] [parts] print the element tree (or that of each element so named) with bounds,
                                         flags and each element's key, method and file:line in the app
           check [code...] [-code...]    list what a person would trip on, each with file:line and a fix, and
                                         fail the script at its end (the rest still runs); name codes to check
@@ -229,13 +229,15 @@ public static class HeadlessScript
             case "tree":
             {
                 int depth = int.MaxValue, id = 0;
+                bool parts = false;
                 var rest = new List<string>();
                 foreach (string a in t.GetRange(1, t.Count - 1))
                     if (a.StartsWith("depth=", StringComparison.Ordinal)) depth = int.Parse(a.AsSpan(6), CultureInfo.InvariantCulture);
+                    else if (a == "parts") parts = true;
                     else rest.Add(a);
                 if (rest.Count == 0)
                 {
-                    output.Write(host.ElementDump(id, depth));
+                    output.Write(host.ElementDump(id, depth, parts));
                     break;
                 }
                 // Every element so named, one tree after another: a name the page uses twice shows both.
@@ -245,7 +247,7 @@ public static class HeadlessScript
                 for (int i = 0; i < all.Count; i++)
                 {
                     if (all.Count > 1) output.WriteLine($"-- {i + 1} of {all.Count}: {all[i].ToString().Trim()}");
-                    output.Write(host.ElementDump(all[i].VisualId - 1, depth));
+                    output.Write(host.ElementDump(all[i].VisualId - 1, depth, parts));
                 }
                 break;
             }
