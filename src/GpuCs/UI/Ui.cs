@@ -585,7 +585,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     /// <summary>
     /// A button: its label on the theme's raised surface (<see cref="ButtonKind.Standard"/>), in the accent colour
-    /// (<see cref="ButtonKind.Primary"/>) or in the error colour (<see cref="ButtonKind.Destructive"/>). Clicking it,
+    /// (<see cref="ButtonKind.Primary"/>), in the error colour (<see cref="ButtonKind.Destructive"/>) or as a link
+    /// (<see cref="ButtonKind.Link"/>, accent text readable on the page with no fill until hovered, still a button). Clicking it,
     /// or Space/Enter while focused, delivers <paramref name="click"/>. Padding, size and the rest can be set after.
     /// </summary>
     public Element<TMsg> Button(TMsg click, ReadOnlySpan<char> label, ButtonKind kind = ButtonKind.Standard, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
@@ -593,9 +594,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> button = Text(label).Padding(14, 7).Radius(Theme.Radius).TextAlign(GpuCs.Text.TextAlign.Center)
             .OnClick(click).Role(UI.Role.Button);
+        if (kind == ButtonKind.Link)
+            return button.Padding(6, 4).TextColor(Theme.AccentText).HoverFill(Theme.Hover).PressedFill(Theme.Pressed);
         ColorF fill = kind switch
         {
-            ButtonKind.Primary => Theme.Accent,
+            ButtonKind.Primary => Theme.AccentFill,
             ButtonKind.Destructive => Theme.ErrorFill,
             _ => Theme.RaisedSurface,
         };
@@ -1716,6 +1719,8 @@ public readonly struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Padding(float all) { D.Layout.Padding = Edges.All(all); return this; }
     public Element<TMsg> Padding(float horizontal, float vertical) { D.Layout.Padding = Edges.Symmetric(horizontal, vertical); return this; }
     public Element<TMsg> Padding(Edges padding) { D.Layout.Padding = padding; return this; }
+    /// <summary>Padding on each side, left first as <see cref="Edges"/> takes them (not CSS's top first).</summary>
+    public Element<TMsg> Padding(float left, float top, float right, float bottom) { D.Layout.Padding = new Edges(left, top, right, bottom); return this; }
     public Element<TMsg> Gap(float gap) { D.Layout.Gap = gap; D.Layout.RowGap = gap; return this; }
 
     /// <summary>
@@ -2104,7 +2109,8 @@ public readonly struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Bold(bool on = true) { if (on) D.Text.Font = D.Text.Font.WithBold(); return this; }
     /// <summary>The italic face of the element's font (bold italic if it is bold).</summary>
     public Element<TMsg> Italic() { D.Text.Font = D.Text.Font.WithItalic(); return this; }
-    /// <summary>Underlines the text, in its colour, at the font's underline position and thickness.</summary>
+    /// <summary>Underlines a <c>ui.Span</c>'s text, in its colour, at the font's underline position and thickness. Only spans draw it
+    /// so far: on a <c>ui.Text</c> it does nothing yet, so put the words in a <c>ui.Paragraph</c> with a <c>ui.Span</c>.</summary>
     public Element<TMsg> Underline(bool on = true) { D.Decoration = on ? D.Decoration | TextDecoration.Underline : D.Decoration & ~TextDecoration.Underline; return this; }
     /// <summary>Strikes the text through, in its colour, at the font's strikeout position and thickness.</summary>
     public Element<TMsg> Strikethrough(bool on = true) { D.Decoration = on ? D.Decoration | TextDecoration.Strikethrough : D.Decoration & ~TextDecoration.Strikethrough; return this; }

@@ -7,6 +7,85 @@
 Every app runs headless from a script (`--headless -c "check; shot a.png"`), so an agent can find elements,
 drive them, check a page for problems with file and line, and look at screenshots without a display.
 
+## A new app
+
+A folder with three files. `GpuCs.App.targets` brings the analyzers, the native libraries, NativeAOT and the
+usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Desktop`), so no file needs a `using` line.
+
+```xml
+<!-- Notes.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../gpu-cs/src/GpuCs.Desktop/GpuCs.Desktop.csproj" /></ItemGroup>
+  <Import Project="../gpu-cs/build/GpuCs.App.targets" />
+</Project>
+```
+
+```csharp
+// Program.cs. Fonts: the system's (Noto, DejaVu) unless given, as the Gallery gives Inter:
+// Fonts = new UiFontFiles { Regular = "Fonts/Inter-Regular.ttf", Bold = "Fonts/Inter-SemiBold.ttf" }
+return DesktopHost.Run(new NotesApp(), new DesktopOptions { Title = "Notes", Width = 900, Height = 600, MinWidth = 360, MinHeight = 400 });
+
+// NotesApp.cs
+public enum Act { Add, Remove }
+public readonly record struct Msg(Act Act, int Id = 0);
+
+public sealed class NotesApp : UiApp<Msg>
+{
+    private readonly List<(int Id, string Text)> _notes = [(1, "Buy milk")];
+    private int _next = 2;
+
+    public NotesApp() => Theme = Theme.System; // follow the OS's light or dark (the default is Dark); sweep checks both
+
+    protected override void Render(Ui<Msg> ui)
+    {
+        Theme t = ui.Theme;
+        using (ui.Column().Key(1).Padding(24).Gap(12).Fill(t.Background).Grow().Begin())
+        {
+            ui.Text("Notes").Key(1).FontSize(24).Bold();
+            ui.Text($"{_notes.Count} to do").Key(2).TextColor(t.MutedText);
+            foreach ((int id, string text) in _notes)
+                using (ui.Row().Key(100 + id).Gap(8).Padding(12, 8).Radius(8).Fill(t.Surface).Begin())
+                {
+                    ui.Text(text).Key(1).Grow();
+                    ui.Button(new Msg(Act.Remove, id), "Remove", ButtonKind.Link).Key(2);
+                }
+            ui.Button(new Msg(Act.Add), "Add note", ButtonKind.Primary).Key(3).AlignSelf(Align.Start); // not column-wide
+        }
+    }
+
+    protected override void Update(UiContext ui, Msg msg)
+    {
+        if (msg.Act == Act.Add) _notes.Add((_next, $"Note {_next++}"));
+        else _notes.RemoveAll(n => n.Id == msg.Id);
+    }
+}
+```
+
+`dotnet run -- --headless -c "size 900 600; check; sweep; shot a.png"` checks it; AGENTS.md has the loop.
+
+## What there is
+
+- Layout: `Row Column Box Grid Spacer Scroll Split`; `Gap Padding(all | h, v | left, top, right, bottom) Size Width
+  Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems`; breakpoints `ui.Below(w)`,
+  `ui.ByWidth(w, narrow, wide)`.
+- Look: `Fill Border Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
+  Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another.
+- Controls: `Button(msg, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Checkbox Switch Radio RadioGroup
+  Segmented Slider Select ComboBox TextField PasswordField NumberField DateField ColorField Chip ChipField Tabs Tab
+  TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress Spinner Accordion
+  Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span`.
+- Theme colours (`ui.Theme`): `Background Surface RaisedSurface Border Text MutedText Accent AccentFill AccentText
+  OnAccent Error ErrorFill Success Warning Field FieldBorder Hover Pressed Selection FocusRing Scrim`;
+  `t.Readable(text, fill, under)` for a colour of your own that has to read.
+
 ## Docs
 
 - [README](README.md): the element API, controls, text, layout, the headless script, analyzers, accessibility, building

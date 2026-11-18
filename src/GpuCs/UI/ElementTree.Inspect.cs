@@ -125,6 +125,10 @@ public static class ElementInspection
     {
         string root = Ui<NoMessage>.SourceRoot;
         if (root.Length > 0 && file.StartsWith(root, StringComparison.Ordinal)) return file[root.Length..];
+        // An app outside gpu-cs's tree: relative to where it was run from, its project folder.
+        string here = Environment.CurrentDirectory;
+        if (here.Length > 1 && file.Length > here.Length + 1 && file.StartsWith(here, StringComparison.Ordinal)
+            && file[here.Length] is '/' or '\\') return file[(here.Length + 1)..];
         return file.StartsWith("/_/", StringComparison.Ordinal) ? file[3..] : file;
     }
 
@@ -187,6 +191,7 @@ public static class ElementInspection
             for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
                 if (!Described(tree, c)) hidden += Count(tree, c);
         string key = e.KeyText;
+        if (key == "\"…\"") key = ""; // a string key keeps only its hash: "…" says nothing an agent can use
         bool any = false;
         if (key.Length > 0) { sb.Append("  ").Append(key); any = true; }
         string? member = e.SourceMember is { Length: > 0 } m ? m : null;
@@ -202,18 +207,82 @@ public static class ElementInspection
             sb.Append(':').Append(e.SourceLine);
         }
         if (hidden > 0) sb.Append(hidden == 1 ? "  +1 part" : $"  +{hidden} parts");
+        if (!expand && tree.InspectFirstChild(e.Id) >= 0 && e.Text is not { Length: > 0 }) Says(tree, sb, e.Id);
         sb.Append('\n');
         if (!expand) return;
         var next = new Above(e.SourceFile ?? above.File, e.SourceFile != null ? member : member ?? above.Member, animated);
+        var children = new List<ElementInfo>();
         for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
-            if ((parts || Described(tree, c)) && tree.TryInspect(c, out ElementInfo child)) Append(tree, sb, child, topDepth, depth, parts, next);
+            if ((parts || Described(tree, c)) && tree.TryInspect(c, out ElementInfo child)) children.Add(child);
+        // A loop's rows come from one line: the first few and the last say what they are, the rest are counted.
+        for (int i = 0; i < children.Count;)
+        {
+            int run = 1;
+            while (i + run < children.Count && children[i].SourceFile != null && children[i + run].SourceFile == children[i].SourceFile
+                   && children[i + run].SourceLine == children[i].SourceLine) run++;
+            if (run <= FoldAfter + 2)
+            {
+                for (int k = 0; k < run; k++) Append(tree, sb, children[i + k], topDepth, depth, parts, next);
+            }
+            else
+            {
+                for (int k = 0; k < FoldAfter; k++) Append(tree, sb, children[i + k], topDepth, depth, parts, next);
+                sb.Append(' ', (children[i].Depth - topDepth) * 2)
+                  .Append("… ").Append(run - FoldAfter - 1).Append(" more from :").Append(children[i].SourceLine);
+                int room = 80, left = 0;
+                for (int k = FoldAfter; k < run - 1; k++)
+                {
+                    ElementInfo f = children[i + k];
+                    string? name = f.Label is { Length: > 0 } l ? l : f.Text is { Length: > 0 } t ? t : null;
+                    if (name is null || name.Length + 3 > room) { left++; continue; }
+                    sb.Append(room == 80 ? ": '" : ", '").Append(name).Append('\'');
+                    room -= name.Length + 4;
+                }
+                if (left > 0 && room < 80) sb.Append(", +").Append(left);
+                sb.Append('\n');
+                Append(tree, sb, children[i + run - 1], topDepth, depth, parts, next);
+            }
+            i += run;
+        }
+    }
+
+    // How many of a loop's rows a tree prints before counting the rest (and then the last).
+    private const int FoldAfter = 3;
+
+    // What a container cut off by the depth says inside it, so a row reads as its content: > "Pro plan" "$12/mo" +2.
+    private static void Says(IElementInspector tree, System.Text.StringBuilder sb, int id)
+    {
+        int shown = 0, more = 0, room = 60;
+        sb.Append("  >");
+        Walk(tree.InspectFirstChild(id));
+        if (shown == 0) { sb.Length -= 3; return; }
+        if (more > 0) sb.Append(" +").Append(more);
+
+        void Walk(int c)
+        {
+            for (; c >= 0; c = tree.InspectNextSibling(c))
+            {
+                if (!tree.TryInspect(c, out ElementInfo e)) continue;
+                string? say = e.Text is { Length: > 0 } t ? t.Trim() : e.Role != Role.None ? e.Label : null;
+                if (say is { Length: > 0 })
+                {
+                    int nl = say.IndexOfAny(['\n', '\r']);
+                    if (nl >= 0) say = say[..nl];
+                    if (say.Length > 24) say = say[..24] + "…";
+                    if (room >= say.Length || shown == 0) { sb.Append(" \"").Append(say).Append('"'); shown++; room -= say.Length + 3; }
+                    else more++;
+                    continue;
+                }
+                Walk(tree.InspectFirstChild(c));
+            }
+        }
     }
 
     // Whether the app described this element or anything in it, or it is something a person operates or reads by name
-    // (a title bar's Close button): what's left are a control's own parts, its icon, its track, its indicator.
+    // by name (a title bar's Close button): what's left are a control's own parts, its icon, its track, its indicator.
     private static bool Described(IElementInspector tree, int id)
     {
-        if (tree.TryInspect(id, out ElementInfo e) && (e.SourceFile != null || e.Role != Role.None || e.Label is { Length: > 0 })) return true;
+        if (tree.TryInspect(id, out ElementInfo e) && (e.SourceFile != null || e.Label is { Length: > 0 })) return true;
         for (int c = tree.InspectFirstChild(id); c >= 0; c = tree.InspectNextSibling(c))
             if (Described(tree, c)) return true;
         return false;
@@ -316,6 +385,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         if (node.Overlay) return "Popup";
         if (node.Layout.Grid) return "Grid";
         if (node.Virtual) return "List";
+        if (node.FirstChild < 0) return "Box"; // a swatch, a divider, a dot: nothing laid out in it
         return node.Layout.Direction == Axis.Row ? "Row" : "Column";
     }
 

@@ -78,6 +78,10 @@ public class UiAnalyzerTests
         ui.Text($"{_count.ToString()} items").Key(10); // GPUCS001
         ui.Text(System.Globalization.CultureInfo.InvariantCulture, $"{_count:N0} items").Key(11);
         ui.Text($"{_word.Length} letters").Key(12);
+        ui.Text("Total: " + _count).Key(13); // GPUCS001
+        ui.Box().Key(14).Label("Hello " + _word + "!"); // GPUCS001
+        ui.Text("Ada" + " Lovelace").Key(15);
+        ui.Text(_busy ? "Saving" : "Saved " + _word).Key(16); // GPUCS001
         """);
 
     [Test]

@@ -148,8 +148,11 @@ public readonly record struct BoxShadow(float OffsetX, float OffsetY, float Blur
 /// at the edges (an ellipse touching each side), so a round element fades out with no rim.</summary>
 public enum GradientKind : byte { None, Linear, Radial, RadialToEdges }
 
-/// <summary>How a <c>ui.Button</c> looks: on the raised surface, in the accent colour, or in the error colour.</summary>
-public enum ButtonKind : byte { Standard, Primary, Destructive }
+/// <summary>
+/// How a <c>ui.Button</c> looks: on the raised surface, in the accent colour, in the error colour, or as a link (accent
+/// text, no fill until hovered: "Manage billing", "Forgot password?").
+/// </summary>
+public enum ButtonKind : byte { Standard, Primary, Destructive, Link }
 
 /// <summary>
 /// The look of glass (<c>.Glass()</c>): what is behind the element shows through, blurred, saturated and tinted, bent

@@ -30,6 +30,15 @@
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0" />
   </ItemGroup>
 
+  <!-- The namespaces a page uses, for every executable, so a new app's Program.cs needs no using lines to find
+       DesktopHost, Ui, TextAlign or UiFontFiles. GpuCsUsings=false leaves them out. -->
+  <ItemGroup Condition="'$(GpuCsUsings)' != 'false' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
+    <Using Include="GpuCs.UI" />
+    <Using Include="GpuCs.Text" />
+    <Using Include="GpuCs.Text.FreeType" />
+    <Using Include="GpuCs.Desktop" />
+  </ItemGroup>
+
   <!-- The tools for building an app (the headless script and its checks, the inspector) are in every build. A
        published one keeps them off until asked: the headless flag asks, and the inspector's shortcut needs
        GPUCS_DEVTOOLS=1. GpuCsDevTools=true makes a published build behave as dotnet run does; false leaves them out

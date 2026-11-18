@@ -64,8 +64,8 @@ public class AgentOutputTests
         foreach (string line in lines)
             if (line.Contains("tests/GpuCs.Tests/AgentOutputTests.cs:", StringComparison.Ordinal)) named++;
         await Assert.That(named).IsEqualTo(1);
-        await Assert.That(tree).Contains("Text \"Row 3\"");
-        await Assert.That(lines.First(l => l.Contains("Row 3", StringComparison.Ordinal))).Contains("· :");
+        await Assert.That(tree).Contains("Text \"Row 1\"");
+        await Assert.That(lines.First(l => l.Contains("Row 1", StringComparison.Ordinal))).Contains("· :");
 
         // Motion is said where it changes: nothing while it's the default, snap on the row that turns it off.
         await Assert.That(tree).DoesNotContain("animated");
@@ -77,5 +77,44 @@ public class AgentOutputTests
         await Assert.That(slider).Contains(" parts");
         int all = host.ElementDump(parts: true).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
         await Assert.That(all).IsGreaterThan(lines.Length);
+    }
+
+    [Test]
+    public async Task ALoopsRowsFoldAndACutOffRowSaysWhatsInIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(fonts, new SliderState(0, 100, 50));
+        string[] lines = host.ElementDump().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+        // Six rows from one line: three, a count naming the rest, and the last.
+        await Assert.That(lines.Count(l => l.TrimStart().StartsWith("Text \"Row ", StringComparison.Ordinal))).IsEqualTo(4);
+        await Assert.That(lines).Contains(l => l.Contains("… 2 more from :", StringComparison.Ordinal) && l.Contains("'Row 3', 'Row 4'", StringComparison.Ordinal));
+        await Assert.That(lines).Contains(l => l.Contains("Text \"Row 5\"", StringComparison.Ordinal));
+
+        // A row cut off by the depth reads as what it holds, not a bare Column.
+        string shallow = host.ElementDump(depth: 1);
+        await Assert.That(shallow).Contains("> \"Send\" \"Discard\" \"Row 0\"");
+    }
+
+    // tree "Plan" on a card labelled Plan whose title says Plan: one tree, the card's, not the card's and then its title's.
+    [Test]
+    public async Task ATreeOfANameSharedByACardAndItsTitleShowsTheCard()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Padding(20).Label("Plan").Begin())
+            {
+                ui.Text("Plan").Key(1);
+                ui.Text("Pro, $12 a month").Key(2);
+            }
+        }) { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        var output = new StringWriter();
+        HeadlessScript.Execute(host, new StringReader("tree \"Plan\"\n"), output, interactive: false);
+        string text = output.ToString();
+        await Assert.That(text).DoesNotContain("-- 1 of");
+        await Assert.That(text).Contains("Pro, $12 a month");
     }
 }

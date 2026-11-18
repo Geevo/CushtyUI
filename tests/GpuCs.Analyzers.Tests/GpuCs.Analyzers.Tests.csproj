@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The analyzers run in the compiler, so their tests run on the JIT only (Roslyn doesn't run under NativeAOT). -->
   <PropertyGroup>
+    <!-- Not a gpu-cs app: it references the analyzers, not GpuCs.Desktop. -->
+    <GpuCsUsings>false</GpuCsUsings>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <IsAotCompatible>false</IsAotCompatible>

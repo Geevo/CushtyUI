@@ -60,6 +60,13 @@ public sealed record Theme
     /// </summary>
     public ColorF ErrorFill => Error.ReadableOn(OnAccent);
 
+    /// <summary>
+    /// The fill of a primary button, under <see cref="OnAccent"/> text: <see cref="Accent"/> made just dark or light
+    /// enough for the text to read at 4.5:1, the same colour where it already does. Dark's bright blue is 2.9:1 under
+    /// its near-white text, which <c>check</c> failed on every primary button of an app using the default theme.
+    /// </summary>
+    public ColorF AccentFill => Accent.ReadableOn(OnAccent);
+
     /// <summary>Background and border of text fields, unchecked boxes and select buttons.</summary>
     public ColorF Field { get; init; }
     public ColorF FieldBorder { get; init; }

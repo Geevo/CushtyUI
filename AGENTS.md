@@ -3,6 +3,11 @@
 Notes for a coding agent (and anyone new). The README is the reference; this is what to do and in what order.
 Each command here exists in the tree; if one doesn't work, that's a bug to report or fix.
 
+## A new app
+
+llms.txt has a whole app in three files (csproj, Program.cs, a page) and a one-screen list of the layout calls,
+controls and theme colours. Start from it rather than from the README or a sample.
+
 ## You can't see the window, so ask the app
 
 Every app built on `DesktopHost` runs headless from a script, NativeAOT and published builds included:
@@ -20,8 +25,9 @@ The loop for a page you wrote:
 3. `shot page.png`, or `shot part.png "Order" group` for one element scrolled into view, then look at the
    picture. `check` passes pages that look wrong: a tile alone on a line, two labels touching.
 4. `tree "name" depth=2` and `find "name"` say where an element is, how big, and the line that made it.
-   `tree` gives a file only where it changes (`· :240` is the file above) and counts a control's own parts
-   (`+3 parts`; `tree parts` lists them). A name that matches nothing lists the nearest names; `dump` lists all.
+   `tree` gives a file only where it changes (`· :240` is the file above), counts a control's own parts
+   (`+3 parts`; `tree parts` lists them), folds a loop's rows past three (`… 8 more from :303: 'names'`) and
+   says what's in a row it cut off at `depth=` (`> "Buy milk" "Remove"`). A name that matches nothing lists the nearest names; `dump` lists all.
 5. `alloc <command>` after one warm-up run: what a frame allocates. Steady frames allocate nothing.
 6. `film sheet.png 0.3 "name"` after `click ... nosettle`: every frame of an animation in one picture.
 7. `gpu 600`: what the GPU takes a frame on this page, and how many layers and passes it drew.

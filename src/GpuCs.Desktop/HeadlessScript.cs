@@ -244,6 +244,8 @@ public static class HeadlessScript
                 Role role = rest.Count > 1 && Semantics.TryParseRole(rest[1], out Role r) ? r : Role.None;
                 List<SemanticNode> all = Semantics.FindAll(host.Semantics(), rest[0], role);
                 if (all.Count <= 1) all = [host.Find(rest[0], role)]; // none: fails with what there is
+                // A card and its title both named alike: the card's tree holds the title, so show the card alone.
+                all.RemoveAll(n => all.Exists(o => o.VisualId != n.VisualId && Inside(host, n.VisualId - 1, o.VisualId - 1)));
                 for (int i = 0; i < all.Count; i++)
                 {
                     if (all.Count > 1) output.WriteLine($"-- {i + 1} of {all.Count}: {all[i].ToString().Trim()}");
@@ -440,7 +442,18 @@ public static class HeadlessScript
     }
 
     // check's lines: the same line described many times (a list's rows) is one problem to fix.
-    private static List<string> Report(HeadlessHost host, HashSet<string> only, HashSet<string> skip, string prefix = "")
+    // Whether element id is inside outer (or is it).
+    private static bool Inside(HeadlessHost host, int id, int outer)
+    {
+        for (int p = id; p >= 0 && host.Elements.TryInspect(p, out ElementInfo e); p = e.Parent)
+            if (p == outer) return true;
+        return false;
+    }
+
+    private static List<string> Report(HeadlessHost host, HashSet<string> only, HashSet<string> skip) =>
+        Problems(host, only, skip).ConvertAll(p => p.Line + (p.Alike > 1 ? $" ({p.Alike} alike)" : ""));
+
+    private static List<(string Line, int Alike)> Problems(HeadlessHost host, HashSet<string> only, HashSet<string> skip)
     {
         var counts = new Dictionary<string, int>();
         var order = new List<string>();
@@ -451,7 +464,7 @@ public static class HeadlessScript
             if (counts.TryGetValue(line, out int c)) counts[line] = c + 1;
             else { counts[line] = 1; order.Add(line); }
         }
-        return order.ConvertAll(line => prefix + line + (counts[line] > 1 ? $" ({counts[line]} alike)" : ""));
+        return order.ConvertAll(line => (line, counts[line]));
     }
 
     // check at each size and theme, a shot of each when asked, then back to where it was.
@@ -494,7 +507,10 @@ public static class HeadlessScript
             output.WriteLine("the app keeps a theme of its own (not Theme.System or Theme.Follow), so only it is checked, once a size");
         }
         if (shots != null) Directory.CreateDirectory(shots);
-        var all = new List<string>();
+        // A problem found at several sizes and themes is one problem: printed once with where it was found, as
+        // check prints a list's rows once (a narrow column in 8 rows at 2 themes was 16 lines, 4.6 KB).
+        var found = new Dictionary<string, (List<string> Where, int Alike)>();
+        var order = new List<string>();
         try
         {
             foreach ((float w, float h) in sizes)
@@ -504,8 +520,13 @@ public static class HeadlessScript
                     root.SetSystemTheme(theme);
                     root.Settle();
                     string label = $"{w:0}x{h:0} {(!follows ? "own theme" : theme == SystemTheme.Dark ? "dark" : "light")}";
-                    List<string> lines = Report(host, only, skip, $"[{label}] ");
-                    all.AddRange(lines);
+                    List<(string Line, int Alike)> lines = Problems(host, only, skip);
+                    foreach ((string line, int alike) in lines)
+                    {
+                        if (!found.TryGetValue(line, out var f)) { f = ([], 0); order.Add(line); }
+                        f.Where.Add(label);
+                        found[line] = (f.Where, Math.Max(f.Alike, alike));
+                    }
                     string shot = "";
                     if (shots != null)
                     {
@@ -522,7 +543,24 @@ public static class HeadlessScript
             root.SetSystemTheme(nowTheme);
             root.Settle();
         }
-        if (all.Count > 0) throw new ProblemsFound($"{all.Count} problem(s):\n" + string.Join('\n', all));
+        if (order.Count > 0)
+            throw new ProblemsFound($"{order.Count} problem(s):\n" + string.Join('\n', order.ConvertAll(line =>
+                $"[{Places(found[line].Where)}] {line}{(found[line].Alike > 1 ? $" ({found[line].Alike} alike)" : "")}")));
+    }
+
+    // "380x560 light+dark, 899x820 dark": where a problem was found, each size once.
+    private static string Places(List<string> labels)
+    {
+        var sizes = new List<string>();
+        var themes = new Dictionary<string, List<string>>();
+        foreach (string label in labels)
+        {
+            int space = label.IndexOf(' ');
+            string size = label[..space], theme = label[(space + 1)..];
+            if (!themes.TryGetValue(size, out List<string>? list)) { themes[size] = list = []; sizes.Add(size); }
+            list.Add(theme);
+        }
+        return string.Join(", ", sizes.ConvertAll(size => $"{size} {string.Join('+', themes[size])}"));
     }
 
     // Two images, or one and the window now: where they differ, in logical px, and a picture of it.

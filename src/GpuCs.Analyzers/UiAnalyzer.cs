@@ -60,6 +60,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             var types = new Types(ui, element, color);
             start.RegisterOperationAction(c => InterpolatedString(c, types), OperationKind.InterpolatedString);
             start.RegisterOperationAction(c => Invocation(c, types), OperationKind.Invocation);
+            start.RegisterOperationAction(c => Concatenation(c, types), OperationKind.Binary);
             if (color != null) start.RegisterOperationAction(c => Colour(c, types), OperationKind.ObjectCreation, OperationKind.Invocation);
             start.RegisterSyntaxNodeAction(c => Using(c, types), SyntaxKind.UsingStatement);
         });
@@ -95,6 +96,29 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             : span ? $"ui.Format($\"...\") formats into the render's own text with nothing allocated: {name}(..., ui.Format($\"...\"))"
             : $"{name} keeps a string, so make it once: a field set when the value changes, or a static array for a fixed set ({name}(Names[i]))";
         c.ReportDiagnostic(Diagnostic.Create(StringEachRender, op.Syntax.GetLocation(), $"$\"...\" passed to {name}", how));
+    }
+
+    // GPUCS001 too: "Total: " + n passed to the UI is a new string each render, as $"..." into a string is; the
+    // $"..." the call takes as its whole argument is formatted into the render's own text instead.
+    private static void Concatenation(OperationAnalysisContext c, Types types)
+    {
+        var op = (IBinaryOperation)c.Operation;
+        if (op.OperatorKind != BinaryOperatorKind.Add || op.Type?.SpecialType != SpecialType.System_String || op.ConstantValue.HasValue) return;
+        IOperation? at = op.Parent;
+        bool branch = false;
+        while (at is IConversionOperation or IConditionalOperation or ICoalesceOperation or IParenthesizedOperation)
+        {
+            if (at is IConditionalOperation or ICoalesceOperation) branch = true;
+            at = at.Parent;
+        }
+        if (at is not IArgumentOperation { Parent: IInvocationOperation call } arg || !types.IsUiCall(call.TargetMethod)) return;
+        string name = call.TargetMethod.Name;
+        bool span = arg.Parameter?.Type is INamedTypeSymbol { Name: "ReadOnlySpan" };
+        string how = name is "Text" or "Span" && !branch
+            ? $"write it as one $\"...\" with the values in holes, ui.{name}($\"Total: {{n}}\"), and it is formatted into the render's own text"
+            : span ? $"write it as ui.Format($\"...\") with the values in holes: {name}(..., ui.Format($\"Total: {{n}}\"))"
+            : $"{name} keeps a string, so make it once: a field set when the value changes";
+        c.ReportDiagnostic(Diagnostic.Create(StringEachRender, op.Syntax.GetLocation(), $"{op.Syntax} passed to {name}", how));
     }
 
     // GPUCS001 too: {x.ToString(...)} in a hole of a $"..." the UI formats itself makes the string the handler is

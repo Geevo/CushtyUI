@@ -40,6 +40,7 @@ public static class ElementChecks
           cell-fill    a grid cell's child with a fixed Width() narrower than its neighbours, not filling its cell
           no-padding   text touching the edge of the card or panel it sits on
           spills       content running past the card or panel it sits on, which doesn't clip it
+          columns      a table's header whose cells don't line up with the rows under it
         """;
 
     /// <summary>The smallest a control may be on either side, as WCAG 2.2's target size (minimum) asks.</summary>
@@ -225,7 +226,75 @@ public static class ElementChecks
             if ((e.Flags & ElementFlags.Virtual) == 0) Unkeyed();
             if (e.Layout.Wrap && e.Layout.Direction == Axis.Row) LoneItem(e);
             if (e.Layout.Grid) CellFill();
+            if (e.Layout.Direction == Axis.Column && !e.Layout.Wrap && _kids.Count >= 3) Columns();
             Card(e, behind, background);
+        }
+
+        // A table's header: the row just above two or more rows from one line (a loop), as wide as them, with as many
+        // cells (three or more, mostly text) and at least one lining up already. A column of it whose cell shares no
+        // edge and no middle with the rows' is a header sized apart from them, which only a picture showed before.
+        private void Columns()
+        {
+            for (int i = 0; i + 2 < _kids.Count; i++)
+            {
+                ElementInfo first = _kids[i + 1];
+                if (!TableRow(first, out int cells) || first.SourceFile == null) continue;
+                // A divider between the header and the rows is allowed.
+                if (Cells(first.Id) == 0 && i + 3 < _kids.Count) continue;
+                ElementInfo second = _kids[i + 2];
+                if (second.SourceLine != first.SourceLine || second.SourceFile != first.SourceFile) continue;
+                ElementInfo head = _kids[i];
+                if (Cells(head.Id) == 0 && head.Bounds.Height <= 2 && i > 0) head = _kids[i - 1];
+                if (!TableRow(head, out int headCells) || headCells != cells || head.SourceLine == first.SourceLine && head.SourceFile == first.SourceFile
+                    || MathF.Abs(head.Bounds.X - first.Bounds.X) > 1 || MathF.Abs(head.Bounds.Width - first.Bounds.Width) > 1)
+                    continue;
+                List<RectF> top = CellBounds(head.Id), row = CellBounds(first.Id);
+                int texts = 0, aligned = 0, off = -1;
+                for (int c = 0; c < cells; c++)
+                {
+                    if (tree.TryInspect(CellId(head.Id, c), out ElementInfo k) && (k.Flags & ElementFlags.Text) != 0) texts++;
+                    RectF x = top[c], y = row[c];
+                    if (MathF.Abs(x.X - y.X) <= 1.5f || MathF.Abs(x.Right - y.Right) <= 1.5f || MathF.Abs(x.X + x.Width / 2 - (y.X + y.Width / 2)) <= 1.5f) aligned++;
+                    else if (off < 0) off = c;
+                }
+                if (off < 0 || aligned == 0 || texts * 2 < cells) return;
+                ElementInfo at = tree.TryInspect(CellId(head.Id, off), out ElementInfo cell) ? cell : head;
+                problems.Add(Problem(tree, at, "columns",
+                    System.FormattableString.Invariant($"is column {off + 1} of a table's header, at x {top[off].X:0} to {top[off].Right:0}, where the rows of {ElementInspection.ShortPath(first.SourceFile)}:{first.SourceLine} under it have it at {row[off].X:0} to {row[off].Right:0}: they don't line up."),
+                    "size each column alike in the header and the rows (the same Width(), or Share() with the same weights), or lay the table out as a Grid()."));
+                return;
+            }
+        }
+
+        private bool TableRow(in ElementInfo k, out int cells)
+        {
+            cells = 0;
+            if (k.Layout.Direction != Axis.Row || k.Layout.Wrap || k.Layout.Absolute) return false;
+            cells = Cells(k.Id);
+            return cells >= 3;
+        }
+
+        private int Cells(int row)
+        {
+            int n = 0;
+            for (int c = tree.InspectFirstChild(row); c >= 0; c = tree.InspectNextSibling(c))
+                if (tree.TryInspect(c, out ElementInfo k) && !k.Layout.Absolute && k.Paint.Opacity > 0.01f) n++;
+            return n;
+        }
+
+        private List<RectF> CellBounds(int row)
+        {
+            var list = new List<RectF>();
+            for (int c = tree.InspectFirstChild(row); c >= 0; c = tree.InspectNextSibling(c))
+                if (tree.TryInspect(c, out ElementInfo k) && !k.Layout.Absolute && k.Paint.Opacity > 0.01f) list.Add(k.Bounds);
+            return list;
+        }
+
+        private int CellId(int row, int index)
+        {
+            for (int c = tree.InspectFirstChild(row); c >= 0; c = tree.InspectNextSibling(c))
+                if (tree.TryInspect(c, out ElementInfo k) && !k.Layout.Absolute && k.Paint.Opacity > 0.01f && index-- == 0) return c;
+            return row;
         }
 
         private void Unkeyed()

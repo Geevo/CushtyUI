@@ -206,7 +206,7 @@ public class InspectorTests
         // A row says what the element is and what it shows; after it, muted, its key, the app's method and its line.
         int badge = Find(e, i => i.Label == "Badge");
         await Assert.That(e.TryInspect(badge, out ElementInfo b)).IsTrue();
-        await Assert.That(Inspector.RowLabel(in b)).IsEqualTo("Column 'Badge'");
+        await Assert.That(Inspector.RowLabel(in b)).IsEqualTo("Box 'Badge'");
         await Assert.That(Inspector.RowDetail(in b)).IsEqualTo($"#3 · Badge · InspectorTests.cs:{app.BadgeLine}");
         int count = Find(e, i => i.Text == "Saved 0 times");
         await Assert.That(e.TryInspect(count, out ElementInfo c)).IsTrue();
