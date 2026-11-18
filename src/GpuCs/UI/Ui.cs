@@ -62,6 +62,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Checked;            // a checkbox or switch that is on, a radio or tab that is selected
     public Roving Roving;           // a radio group or tab list: one Tab stop, arrows move within it
     public bool TabIndicator;       // a tab list's underline, placed by layout under the selected tab
+    public bool Droplet;            // a tab list whose indicator is a droplet over the whole tab, not an underline
     public bool RingsFocus;         // draws the focus ring of a text field directly inside it
     public Transition Transition;   // how it replaces the element with the same morph key
     public MenuPart MenuPart;       // a menu bar, title, menu, item or submenu item
@@ -540,6 +541,46 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     public const float SliderKnob = 16;
 
     // A knob lifts off a light track with a small shadow; the dark theme has none.
+    // Whether what is being described sits on glass: a control there shows its selection as a droplet.
+    private bool OnGlass()
+    {
+        for (int i = _depth - 1; i >= 0; i--)
+            if (Items[_stack[i]].Paint.IsGlass) return true;
+        return false;
+    }
+
+    // A selection indicator of glass: a lens over the control that slides, stretching, to the selected part and
+    // lands with a wobble. Placed by layout like the underline; with reduced transparency it is a raised pill.
+    private Element<TMsg> DropletIndicator(float radius)
+    {
+        Element<TMsg> drop = Box().Absolute(0, 0).Radius(radius).Animate(new SpringSpec(Theme.Spring.Duration, Math.Max(Theme.Spring.Bounce, 0.28)))
+            .Role(UI.Role.Decoration);
+        if (ReducedTransparency) return drop.Fill(Theme.IsDark ? Theme.Track : Theme.RaisedSurface);
+        GlassStyle look = Theme.Glass.Clear();
+        // Lit a little over what it is on, so it reads as a lens on dark glass as on light.
+        var tint = new ColorF(1, 1, 1, Theme.IsDark ? 0.10f : 0.45f);
+        return drop.Glass(look with { Tint = tint });
+    }
+
+    /// <summary>How much a held knob swells as it turns into a droplet, across and up.</summary>
+    public static readonly Vector2 DropletSwell = new(1.9f, 1.45f);
+
+    // A knob is glass under its solid fill: held, the fill clears and it swells into a droplet the track shows through,
+    // bent at its rim, and let go it settles back with a wobble. Opaque, it draws as a plain fill and costs no backdrop.
+    private Element<TMsg> Droplet(Element<TMsg> knob, bool held)
+    {
+        if (ReducedTransparency) return knob;
+        GlassStyle look = Theme.Glass.Clear();
+        BoxShadow shadow = Items[knob.Index].Paint.Shadow; // the knob's own, not glass's
+        knob.Glass(look);
+        Items[knob.Index].Paint.Shadow = shadow;
+        knob.Fill(held ? look.Tint : Theme.Knob).PaintSpring(DropletSpring);
+        return held ? knob.Scale(DropletSwell.X, DropletSwell.Y) : knob;
+    }
+
+    /// <summary>The spring a knob turns into a droplet and back on: quick, with a wobble.</summary>
+    public static readonly SpringSpec DropletSpring = new(0.42, 0.32);
+
     private Element<TMsg> Knob(Element<TMsg> knob) => Theme.KnobShadow.A > 0 ? knob.Shadow(0, 1, 2.5f, Theme.KnobShadow) : knob;
 
     /// <summary>
@@ -640,13 +681,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// or drag of the trackpad) and keeps the selected tab in view. Put the selected tab's content in a
     /// <see cref="TabPanel"/> below it. Use <c>using (ui.Tabs().Label("Sections").Begin()) { ui.Tab(...); ... }</c>.
     /// </summary>
-    public Element<TMsg> Tabs([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    public Element<TMsg> Tabs(TabLook look = TabLook.Underline, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> list = Row().Gap(2).Scroll(ScrollMode.Horizontal);
         ref ElementDesc<TMsg> d = ref Items[list.Index];
         d.Role = UI.Role.TabList;
         d.Roving = Roving.Tabs;
+        d.Droplet = look == TabLook.Droplet;
         return list;
     }
 
@@ -659,12 +701,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Source(callerFile, callerLine, callerMember);
         // The list's underline is its first child, added with its first tab (Tabs() can't add children: it isn't open yet).
         ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
+        bool droplet = parent.Droplet;
         if (parent.Roving == Roving.Tabs && parent.ChildCount == 0)
         {
-            Element<TMsg> line = Box().Absolute(0, 0).Size(0, 2).Radius(1).Fill(Theme.Accent).Animate(Theme.Spring).Role(UI.Role.Decoration);
+            Element<TMsg> line = droplet ? DropletIndicator(999)
+                : Box().Absolute(0, 0).Size(0, 2).Radius(1).Fill(Theme.Accent).Animate(Theme.Spring).Role(UI.Role.Decoration);
             Items[line.Index].TabIndicator = true;
         }
-        Element<TMsg> tab = Box().Padding(12, 8).Radius(Theme.Radius).HoverFill(Theme.Hover).OnClick(select)
+        Element<TMsg> tab = Box().Padding(droplet ? 16 : 12, 8).Radius(droplet ? 999 : Theme.Radius).HoverFill(Theme.Hover).OnClick(select)
             .Role(UI.Role.Tab, selected);
         using (tab.Begin())
             Text(label).TextColor(selected ? Theme.Text : Theme.MutedText).Animate(Theme.Spring);
@@ -681,7 +725,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     public Element<TMsg> Segmented([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> track = Row().Gap(2).Padding(2).Radius(Theme.Radius + 2).Fill(Over(Theme.Background, Theme.Pressed));
+        // On glass the track is a shade over what shows through, so the droplet has something to bend.
+        Element<TMsg> track = Row().Gap(2).Padding(2).Radius(Theme.Radius + 2)
+            .Fill(OnGlass() && !ReducedTransparency ? Theme.Pressed : Over(Theme.Background, Theme.Pressed));
         ref ElementDesc<TMsg> d = ref Items[track.Index];
         d.Role = UI.Role.RadioGroup;
         d.Roving = Roving.Segments;
@@ -697,7 +743,10 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Source(callerFile, callerLine, callerMember);
         // The pill is the track's first child, added with its first segment, like the tab underline.
         ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
-        if (parent.Roving == Roving.Segments && parent.ChildCount == 0)
+        bool glass = OnGlass() && !ReducedTransparency;
+        if (parent.Roving == Roving.Segments && parent.ChildCount == 0 && glass)
+            Items[DropletIndicator(Theme.Radius).Index].TabIndicator = true;
+        else if (parent.Roving == Roving.Segments && parent.ChildCount == 0)
         {
             Element<TMsg> pill = Box().Absolute(0, 0).Radius(Theme.Radius).Fill(Theme.IsDark ? Theme.Track : Theme.RaisedSurface)
                 .Animate(Theme.Spring).Role(UI.Role.Decoration);
@@ -706,8 +755,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
         Element<TMsg> segment = Box().Padding(12, 5).Radius(Theme.Radius).HoverFill(Theme.Hover).OnClick(select)
             .AlignItems(Align.Center).Role(UI.Role.RadioButton, selected);
+        // On glass the droplet shows which is selected, and muted text over the shaded track fell under 4.5:1.
         using (segment.Begin())
-            Text(label).TextColor(selected ? Theme.Text : Theme.MutedText).Animate(Theme.Spring);
+            Text(label).TextColor(selected || glass ? Theme.Text : Theme.MutedText).Animate(Theme.Spring);
         return segment;
     }
 
@@ -1159,7 +1209,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         using (row.Begin())
         {
             Box().Grow(f).Height(4).Radius(2).Fill(Theme.Accent);
-            Knob(Box().Size(SliderKnob, SliderKnob).Radius(SliderKnob / 2).Fill(Theme.Knob));
+            Droplet(Knob(Box().Size(SliderKnob, SliderKnob).Radius(SliderKnob / 2).Fill(Theme.Knob)), state.Held);
             Box().Grow(1 - f).Height(4).Radius(2).Fill(Theme.Track);
         }
         return row;

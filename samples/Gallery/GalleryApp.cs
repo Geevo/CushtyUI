@@ -56,7 +56,7 @@ public enum Act : ushort
     SkSelect, SkRange, SkResize, SkHover, SkDrop, SkKey, SkSide, SkType, SkShares, SkLimit, SkReview, SkReviewClose, SkPlace, SkCancelOrder,
     ChOpen, ChEdges, ChLatest, ChKey, ChSend, ChDraft, ChHeart, ChCheck, ChReply, ChReplyCancel, ChQuote,
     StSection, StReveal, StNotify, StDigest, StField, StDiscard, StSave,
-    GlTab, GlLook, GlSolid, GlPlayer, GlCluster, GlPlay, GlNotify, GlDismiss,
+    GlTab, GlTabLook, GlLook, GlSolid, GlPlayer, GlCluster, GlPlay, GlNotify, GlDismiss,
     SpPreset, SpSlide, SpStage,
     MlTo, MlCc, MlBcc, MlCopies, MlSend, MlDiscard, MlSentClose, MlBody, MlMenu, MlMenuClose, MlFamily, MlSize, MlColour,
     MlMark, MlBlock, MlClear, MlLink, MlLinkOk, MlLinkRemove, MlLinkCancel, MlContext, MlContextClose, MlCut, MlCopy, MlPaste,

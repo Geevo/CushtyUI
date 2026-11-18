@@ -33,6 +33,7 @@ public static class HeadlessScript
           menu "name" [role]            right-click an element (opens its context menu)
           drag "from" "to" [hold] [nosettle]  drag one element onto another (the middle of each); with hold the
                                         button stays down over it, to look at or film the drag, until release
+          drag <x0> <y0> <x1> <y1> [hold] [nosettle]  the same between two points (logical px)
           release                       let go of the button where the pointer is
           dropfile "name" <path>...     drop files from another app onto an element
           droptext "name" "text"        drop text from another app onto an element
@@ -357,7 +358,12 @@ public static class HeadlessScript
                 if (!settle) t.RemoveAt(t.Count - 1);
                 bool hold = t[^1] == "hold";
                 if (hold) t.RemoveAt(t.Count - 1);
-                host.Drag(t[Arg(t, 1)], t[Arg(t, 2)], release: !hold, settle: settle);
+                if (t.Count >= 5 && IsNumber(t[1]) && IsNumber(t[2]) && IsNumber(t[3]) && IsNumber(t[4]))
+                {
+                    host.DragTo(Num(t[1]), Num(t[2]), Num(t[3]), Num(t[4]), release: !hold);
+                    if (settle) host.Settle();
+                }
+                else host.Drag(t[Arg(t, 1)], t[Arg(t, 2)], release: !hold, settle: settle);
                 break;
             }
             case "release": host.PointerUp(host.Pointer.X, host.Pointer.Y); host.Settle(); break;

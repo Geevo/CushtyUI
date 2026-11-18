@@ -1592,12 +1592,24 @@ public sealed class Compositor
         }
     }
 
+    /// <summary>How much a stretching indicator thins: its height goes as its stretch to the minus this.</summary>
+    public const float TrailThinning = 0.3f;
+
     // Drawn over the bounds and the trailing bounds: the leading edge from one, the trailing edge from the other.
     private static Vector4 WithTrail(Vector4 b, ref ExtraChannels t, double time)
     {
         float x0 = MathF.Min(b.X, (float)t[TrX0].Value(time)), y0 = MathF.Min(b.Y, (float)t[TrX0 + 1].Value(time));
         float x1 = MathF.Max(b.X + b.Z, (float)t[TrX0 + 2].Value(time)), y1 = MathF.Max(b.Y + b.W, (float)t[TrX0 + 3].Value(time));
-        return new Vector4(x0, y0, x1 - x0, y1 - y0);
+        // Like a drop it keeps its volume: stretched along its way it thins across it, about its middle.
+        float w = x1 - x0, h = y1 - y0;
+        float stretch = w / MathF.Max(1, b.Z);
+        if (stretch > 1)
+        {
+            float thin = h * (1 - MathF.Pow(stretch, -TrailThinning));
+            y0 += thin / 2;
+            h -= thin;
+        }
+        return new Vector4(x0, y0, w, h);
     }
 
     private double SnapScroll(double offset) => Math.Floor(offset * Scale + 0.5) / Scale;
@@ -1927,7 +1939,8 @@ public sealed class Compositor
             if (v.Extra != 0 && !boxless) EmitShadow(scene, ref extra, ref t, ref f, w, h, opacity, time);
 
             // Invisible containers (no fill, no border) exist for layout and hit testing only.
-            bool glass = !boxless && extra.Glass && w > 0 && h > 0;
+            // Glass under an opaque tint shows nothing through: drawn as a plain fill, it costs no backdrop.
+            bool glass = !boxless && extra.Glass && w > 0 && h > 0 && t[A].Value(time) < 0.999;
             if (glass)
             {
                 ref QuadPrimitive q = ref scene.AddQuad();

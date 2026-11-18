@@ -13,6 +13,7 @@ public sealed partial class GalleryApp
 {
     private static readonly string[] GlTabs = ["Listen now", "Browse", "Radio", "Library"];
     private static readonly string[] GlLooks = ["Liquid", "Frosted", "Clear"];
+    private static readonly string[] GlTabLooks = ["Underline", "Droplet"];
     private static readonly string[] GlNotes = ["Added to your queue", "Lyrics follow along", "Synced 12 songs", "Back online", "Added to Loved songs"];
     private static readonly string[] GlCluster = ["Love", "Lyrics", "Queue"];
     private static readonly int[] GlClusterNote = [4, 1, 0];
@@ -23,7 +24,7 @@ public sealed partial class GalleryApp
     private static readonly float[] GlTurn = [60, 45];
 
     private int _glTab, _glLook, _glNextNote;
-    private bool _glSolid, _glPlayer, _glCluster, _glPlaying;
+    private bool _glSolid, _glDroplet, _glPlayer, _glCluster, _glPlaying;
     private readonly SliderState _glBlur = new(0, 30, Theme.Dark.Glass.Blur, step: 1);
     private readonly SliderState _glBend = new(0, 60, Theme.Dark.Glass.Depth, step: 1);
     private readonly SliderState _glVolume = new(0, 100, 60, step: 1);
@@ -57,7 +58,7 @@ public sealed partial class GalleryApp
                 using (ui.Row().Key(1).FillWidth().Height(56).Padding(20, 0).Gap(16).AlignItems(Align.Center).Radius(28).Glass(look).Begin())
                 {
                     ui.Text("Halcyon").Key(1).Bold().FontSize(Look.Heading + 2);
-                    using (ui.Tabs().Key(2).Grow().Label("Sections").Begin())
+                    using (ui.Tabs(_glDroplet ? TabLook.Droplet : TabLook.Underline).Key(2).Grow().Label("Sections").Begin())
                         for (int i = 0; i < GlTabs.Length; i++)
                             ui.Tab(i == _glTab, new Msg(Act.GlTab, i), GlTabs[i]).Key(i + 1);
                 }
@@ -69,9 +70,13 @@ public sealed partial class GalleryApp
                     {
                         ui.Text("Glass").Key(1).Bold().FontSize(Look.Lead + 1);
                         ui.Switch(_glSolid, new Msg(Act.GlSolid), "Reduce transparency").Key(2);
-                        using (ui.RadioGroup().Key(3).Label("Look").Direction(Axis.Row).Gap(12).Begin())
+                        // On glass a segmented control's selection is a droplet.
+                        using (ui.Segmented().Key(3).FillWidth().Label("Look").Begin())
                             for (int i = 0; i < GlLooks.Length; i++)
-                                ui.Radio(i == _glLook, new Msg(Act.GlLook, i), GlLooks[i]).Key(i + 1);
+                                ui.Segment(i == _glLook, new Msg(Act.GlLook, i), GlLooks[i]).Key(i + 1).Share();
+                        using (ui.Segmented().Key(7).FillWidth().Label("Tabs").Begin())
+                            for (int i = 0; i < GlTabLooks.Length; i++)
+                                ui.Segment(_glDroplet == (i == 1), new Msg(Act.GlTabLook, i), GlTabLooks[i]).Key(i + 1).Share();
                         GlSlider(ui, 4, "Blur", _glBlur);
                         GlSlider(ui, 5, "Bend", _glBend);
                         ui.Button(new Msg(Act.GlNotify), "Notify", ButtonKind.Primary).Key(6).Radius(16).AlignSelf(Align.Start);
@@ -189,6 +194,7 @@ public sealed partial class GalleryApp
         switch (msg.Action)
         {
             case Act.GlTab: _glTab = msg.Id; break;
+            case Act.GlTabLook: _glDroplet = msg.Id == 1; break;
             case Act.GlLook:
                 _glLook = msg.Id;
                 GlassStyle preset = GlLook(Theme.Glass, _glLook);

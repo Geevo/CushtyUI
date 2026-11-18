@@ -77,9 +77,15 @@ public class GalleryTests
             using HeadlessHost host = Open(App(page, dark), fonts);
             host.Settle();
             ImageDiff diff = Headless.CheckGolden(host, $"page-{page.ToString().ToLowerInvariant()}-{(dark ? "dark" : "light")}@1x", Tolerance);
-            await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+            bool fringe = page == Page.Glass && diff.SameSize && diff.PixelsOverTolerance <= GlassFringePixels && diff.MaxDelta <= GlassFringeDelta;
+            await Assert.That(diff.ToString()).IsEqualTo(diff.Within || fringe ? diff.ToString() : "match");
         }
     }
+
+    // The Glass page's droplets split colour at their rim, sampling the backdrop a fraction of a pixel apart for each
+    // channel, and where a rim crosses the sharp edge of the orange glow lavapipe's filtering comes out up to 9 levels
+    // from NVIDIA's at 14 pixels of the dark page, the same on every run; the rest of the page is within 3.
+    private const int GlassFringePixels = 24, GlassFringeDelta = 12;
 
     [Test, NotInParallel("atspi")]
     public async Task EveryControlOnEveryPageIsNamedOverAtSpi()

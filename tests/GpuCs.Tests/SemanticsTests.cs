@@ -215,6 +215,25 @@ public class SemanticsTests
     }
 
     [Test]
+    public async Task AScriptDragsBetweenPointsAndHoldsWhereItEnds()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SettingsApp();
+        using var host = Host(app, fonts);
+        RectF b = host.Find("Volume", Role.Slider).Bounds;
+        float y = b.Y + b.Height / 2;
+        var output = new StringWriter { NewLine = "\n" };
+        int code = HeadlessScript.Execute(host, new StringReader(FormattableString.Invariant(
+            $"drag {b.X + b.Width / 2} {y} {b.X} {y} hold\n")), output, interactive: false);
+        await Assert.That(code).IsEqualTo(0);
+        await Assert.That(app.Volume.Value).IsEqualTo(0f);
+        await Assert.That(app.Volume.Held).IsTrue(); // still held: a knob can be looked at mid-drag
+        code = HeadlessScript.Execute(host, new StringReader("release\n"), output, interactive: false);
+        await Assert.That(code).IsEqualTo(0);
+        await Assert.That(app.Volume.Held).IsFalse();
+    }
+
+    [Test]
     public async Task ScriptLinesSplitOnQuotesAndKeysParse()
     {
         await Assert.That(string.Join("|", HeadlessScript.Tokenize("""typeinto  "a \"b\" c" x\y value="1 2" "" """))).IsEqualTo("""typeinto|a "b" c|x\y|value=1 2|""");

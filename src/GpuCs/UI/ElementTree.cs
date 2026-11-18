@@ -186,6 +186,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public SelectPart SelectPart;
         public int OptionIndex;
         public bool TabIndicator;       // a tab list's underline: placed under the selected tab by layout
+        public bool Droplet;            // a tab list whose indicator covers the selected tab, as a segmented control's
         public bool RingsFocus;         // draws the focus ring of the text field directly inside it
         public Transition Transition;   // how it replaces the element with the same morph key
         public bool GrowCapped;         // arrange scratch: its share would pass its max (or fall short of its min), so it takes CappedAt and the rest share what is left
@@ -711,6 +712,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Checked = desc.Checked;
             node.Roving = desc.Roving;
             node.TabIndicator = desc.TabIndicator;
+            if (node.Droplet != desc.Droplet) MarkDirty(n);
+            node.Droplet = desc.Droplet;
             node.RingsFocus = desc.RingsFocus;
             node.Transition = desc.Transition;
             node.MenuPart = desc.MenuPart;
@@ -1887,7 +1890,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         ref Node line = ref _nodes[indicator];
         float h = line.Measured.Y;
         RectF r;
-        if (_nodes[n].Roving == Roving.Segments)
+        if (_nodes[n].Roving == Roving.Segments || _nodes[n].Droplet)
             r = selected >= 0 ? _nodes[selected].Rect
                 : new RectF(line.HasRect ? line.Rect.X : inner.X, inner.Y, 0, inner.Height);
         else

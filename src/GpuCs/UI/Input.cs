@@ -59,7 +59,21 @@ public class PointerDrag
     /// </summary>
     protected virtual bool OnDrag() => true;
 
-    internal bool Fire() => OnDrag();
+    /// <summary>
+    /// From <see cref="OnDrag"/>: describe the window again without sending a message, for a look that follows the
+    /// hold itself (a slider's knob turning to a droplet while held) rather than the app's state.
+    /// </summary>
+    protected void Redraw() => _redraw = true;
+
+    private bool _redraw;
+
+    internal bool Fire(out bool redraw)
+    {
+        _redraw = false;
+        bool deliver = OnDrag();
+        redraw = _redraw;
+        return deliver;
+    }
 }
 
 /// <summary>

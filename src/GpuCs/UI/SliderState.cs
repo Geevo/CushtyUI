@@ -25,6 +25,9 @@ public sealed class SliderState
     /// </summary>
     public PointerDrag Drag { get; }
 
+    /// <summary>Whether the pointer holds the slider: from the press until it lets go.</summary>
+    public bool Held { get; private set; }
+
     /// <summary>The slider's keys, for <c>OnStep</c>: <see cref="KeyStep"/> per arrow, ten per Page key, Home and End to the ends.</summary>
     public StepState Steps { get; }
 
@@ -35,6 +38,9 @@ public sealed class SliderState
     {
         protected override bool OnDrag()
         {
+            // Taking hold and letting go re-render, with no message: the knob is a droplet while held.
+            if (slider.Held != Held) Redraw();
+            slider.Held = Held;
             if (Phase == DragPhase.Up) return false;
             float travel = Size.X - KnobSize;
             float f = travel > 0 ? Math.Clamp((Point.X - KnobSize / 2) / travel, 0, 1) : 0;

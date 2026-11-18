@@ -9,6 +9,9 @@ public enum Axis : byte { Column, Row }
 public enum Align : byte { Stretch, Start, Center, End }
 
 /// <summary>Main-axis distribution of free space when no child grows.</summary>
+/// <summary>How <c>Tabs</c> shows the selected tab: an underline that slides under it, or a glass droplet over it.</summary>
+public enum TabLook : byte { Underline, Droplet }
+
 public enum Justify : byte { Start, Center, End, SpaceBetween, SpaceAround }
 
 /// <summary>Scroll axes of a scroll container (see <c>Element.Scroll</c>).</summary>

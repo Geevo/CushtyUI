@@ -103,7 +103,8 @@ public sealed partial class ElementTree<TMsg>
         drag.Clicks = Math.Max(1, clicks);
         drag.Modifiers = modifiers;
         drag.Cancelled = false;
-        deliver = drag.Fire();
+        deliver = drag.Fire(out bool redraw);
+        if (redraw) _renderRequested = true;
         message = _inputs[n].DragMessage;
         return true;
     }
@@ -120,7 +121,8 @@ public sealed partial class ElementTree<TMsg>
         drag.Phase = DragPhase.Move;
         drag.WindowPoint = new Vector2(x, y);
         drag.Point = LocalPoint(n, rect, x, y);
-        deliver = drag.Fire();
+        deliver = drag.Fire(out bool redraw);
+        if (redraw) _renderRequested = true;
         message = _inputs[n].DragMessage;
         return true;
     }
@@ -150,7 +152,8 @@ public sealed partial class ElementTree<TMsg>
             drag.WindowPoint = new Vector2(x, y);
             drag.Point = LocalPoint(n, rect, x, y);
         }
-        deliver = drag.Fire();
+        deliver = drag.Fire(out bool redraw);
+        if (redraw) _renderRequested = true;
         message = _inputs[n].DragMessage;
         return true;
     }
