@@ -110,6 +110,8 @@ internal enum ControlPart : byte
     Expander, ExpanderHeader, ExpanderBody, Accordion, Banner, BannerClose, Toasts, Toast, ToastAction, ToastClose, Combo, ComboList, ComboOption, ChipField, Chip, ChipRemove,
     // a rich-text editor and the paragraph of one of its blocks (OptionIndex holds the block).
     RichText, RichBlock,
+    // A labelled field: its label, the app's control, and an error or hint under it.
+    Field,
 }
 
 /// <summary>Which part of a menu bar or menu an element is.</summary>
@@ -135,7 +137,7 @@ public enum SemanticState : uint
     Disabled = 128,
     /// <summary>An image still loading.</summary>
     Busy = 256,
-    /// <summary>An image that failed to load (nothing is drawn).</summary>
+    /// <summary>An image that failed to load (nothing is drawn), or a field whose value is wrong (<c>Error</c>, <c>Field</c>).</summary>
     Invalid = 512,
     /// <summary>Has a context menu (<c>OnContextMenu</c>): right click, the Menu key or Shift+F10 opens it.</summary>
     ContextMenu = 1024,
@@ -379,7 +381,7 @@ public static class Semantics
         if (n.Is(SemanticState.Placeholder)) sb.Append(" placeholder");
         if (n.Is(SemanticState.Disabled)) sb.Append(" disabled");
         if (n.Is(SemanticState.Busy)) sb.Append(" loading");
-        if (n.Is(SemanticState.Invalid)) sb.Append(" failed");
+        if (n.Is(SemanticState.Invalid)) sb.Append(n.Role == Role.Image ? " failed" : " invalid");
         if (!n.Shortcut.IsNone) sb.Append(" shortcut=").Append(n.Shortcut.ToString());
         if (n.Is(SemanticState.ContextMenu)) sb.Append(" menu");
         if (n.Is(SemanticState.Draggable)) sb.Append(" draggable");
@@ -507,6 +509,15 @@ public static class Semantics
             foreach (SemanticNode n in all)
                 if (n.Is(SemanticState.Visible)) { only = n; visible++; }
             if (visible == 1) return only!;
+            // A field's label and the field it names: "Email address" means the field, as a click on a label focuses it.
+            if (role == Role.None)
+            {
+                only = null;
+                int controls = 0;
+                foreach (SemanticNode n in all)
+                    if (n.Role != Role.Text && (visible == 0 || n.Is(SemanticState.Visible))) { only = n; controls++; }
+                if (controls == 1) return only!;
+            }
         }
         string what = role == Role.None ? Quote(name) : $"{RoleName(role)} {Quote(name)}";
         if (all.Count == 0) throw new InvalidOperationException($"No element {what}." + Nearest(nodes, name, role));

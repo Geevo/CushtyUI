@@ -69,11 +69,13 @@ public sealed class NotesApp : UiApp<Msg>
 }
 ```
 
-`dotnet run -- --headless -c "size 900 600; check; sweep; shot a.png"` checks it; AGENTS.md has the loop.
+`dotnet run -- --headless -c "size 900 600; check; sweep; shot a.png"` checks it; AGENTS.md has the loop. `theme light` or
+`theme dark` picks one; a script types only into what has focus (`click "Email" textfield; type "a@b.c"`, or
+`typeinto "Email" "a@b.c"`); `tree :41` shows what line 41 of your page made.
 
 ## What there is
 
-- Layout: `Row Column Box Grid Spacer Scroll Split`; `Gap Padding(all | h, v | left, top, right, bottom) Size Width
+- Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Padding(all | h, v | left, top, right, bottom) Size Width
   Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems`; breakpoints `ui.Below(w)`,
   `ui.ByWidth(w, narrow, wide)`.
 - Look: `Fill Border Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
@@ -81,7 +83,19 @@ public sealed class NotesApp : UiApp<Msg>
 - Controls: `Button(msg, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Checkbox Switch Radio RadioGroup
   Segmented Slider Select ComboBox TextField PasswordField NumberField DateField ColorField Chip ChipField Tabs Tab
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress Spinner Accordion
-  Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span`.
+  Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field Badge(text,
+  NoticeKind.Success|Warning|Error|Info|Neutral)`.
+- State and input: a control holds its state in an object you keep in a field. `ui.TextField(editor, "hint")` with
+  `editor = new TextEditor()`, `.OnChange(msg)` after each edit, `editor.Value` to read or set; `ui.Select(new
+  SelectState(), SelectOption[] { "Admin", "Viewer" }, msg)`, `.Selected`; `.OnKey(keyState, msg)` with `keyState =
+  new KeyState()`, in Update `if (keyState.Is(Keys.Enter)) ... else keyState.Handled = false;`. From the app:
+  `Focus("key")`, `ScrollIntoView("key")` (an error that appears under a field), `BoundsOf`.
+- A form field: `using (ui.Field("Email address", error, "hint").Key("email").Begin()) ui.TextField(...)`: the label
+  names the control; a non-null error turns its border red, marks it invalid and shows under it, scrolled into view.
+- A table on a page: `new TableState(new TableColumn("Member", 160, Share: 1), new TableColumn("Role", 100)) {
+  RowHeight = 48, FitRows = true, Selectable = false }`, then `using (var rows = ui.Table(table, n, msg).Begin())`
+  and per row `using (ui.TableRow(table, r).Begin())` with one element per column (a Column for name over email).
+  Without FitRows it fills its parent and scrolls, for a long list in a pane.
 - Theme colours (`ui.Theme`): `Background Surface RaisedSurface Border Text MutedText Accent AccentFill AccentText
   OnAccent Error ErrorFill Success Warning Field FieldBorder Hover Pressed Selection FocusRing Scrim`;
   `t.Readable(text, fill, under)` for a colour of your own that has to read.

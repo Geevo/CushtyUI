@@ -54,7 +54,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     public override ISemanticActions? SemanticActions => this;
 
     /// <summary>Counters for benches and tests: render passes, their time and allocations, hover refreshes.</summary>
-    public UiAppStats Stats { get; } = new();
+    public UiAppStats RenderStats { get; } = new();
 
     /// <summary>How long the pointer must rest on an element before its tooltip shows (seconds).</summary>
     public double TooltipDelay { get; set; } = 0.5;
@@ -106,6 +106,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
     /// <inheritdoc/>
     public override bool FollowsSystemTheme => _theme.FollowsSystem;
+
+    internal override bool? OwnThemeIsDark => _theme.FollowsSystem ? null : _theme.IsDark;
 
     /// <summary>
     /// Reduced motion: animated changes snap to their end instead of springing. Like <see cref="Theme"/>, set it
@@ -359,7 +361,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 if (tree.VirtualWindowsStale)
                 {
                     _invalid = true;
-                    Stats.WindowShifts++;
+                    RenderStats.WindowShifts++;
                 }
                 // Content scrolled under a drag (autoscroll): its target is tracked again at the next flush.
                 if (tree.DragActive)
@@ -371,8 +373,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 if (!_pointerInside) break;
                 int hovered = tree.HoveredVisualId;
                 tree.PointerMove(ui.HitTest(_pointerX, _pointerY), ui.Now);
-                Stats.HoverRefreshes++;
-                if (tree.HoveredVisualId != hovered) Stats.HoverChangesFromScroll++;
+                RenderStats.HoverRefreshes++;
+                if (tree.HoveredVisualId != hovered) RenderStats.HoverChangesFromScroll++;
                 break;
             case PlatformEventKind.PointerMove:
                 if (tree.DragExternal) EndDrag(ui); // pointer events again: the external drag left without a drop
@@ -663,7 +665,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         int owner = Tree.TooltipOwnerVisualId;
         if (owner == _tooltipOwner) return;
         _tooltipOwner = owner;
-        bool warm = Stats.TooltipShownFor > 0 || ui.Now - _tooltipHiddenAt < 0.5;
+        bool warm = RenderStats.TooltipShownFor > 0 || ui.Now - _tooltipHiddenAt < 0.5;
         HideTooltip(ui);
         _tooltipDue = owner > 0 ? ui.Now + (warm ? 0.05 : TooltipDelay) : double.PositiveInfinity;
     }
@@ -692,8 +694,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     private void HideTooltip(UiContext ui)
     {
         _tooltipDue = double.PositiveInfinity;
-        if (Stats.TooltipShownFor < 0) return;
-        Stats.TooltipShownFor = -1;
+        if (RenderStats.TooltipShownFor < 0) return;
+        RenderStats.TooltipShownFor = -1;
         _tooltipText = null;
         _tooltipHiddenAt = ui.Now;
         _invalid = true;
@@ -872,7 +874,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         }
         if (_invalid || tree.VirtualWindowsStale)
         {
-            if (!_invalid) Stats.WindowShifts++;
+            if (!_invalid) RenderStats.WindowShifts++;
             Rebuild(ui, animate: true); // flushes a thumb drag too
             SyncTextInput(ui);
         }
@@ -891,7 +893,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             _tooltipDue = double.PositiveInfinity;
             if (Tree.TooltipOwnerVisualId == _tooltipOwner && Tree.TooltipText is { } text)
             {
-                Stats.TooltipShownFor = _tooltipOwner;
+                RenderStats.TooltipShownFor = _tooltipOwner;
                 _tooltipText = text;
                 _invalid = true;
             }
@@ -1146,7 +1148,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
     IElementInspector IInspected.Elements => Tree;
     ReadOnlySpan<float> IInspected.Breakpoints => _ui.Breakpoints;
-    long IInspected.AppRenderAllocatedBytes => Stats.AppRenderAllocatedBytes;
+    long IInspected.AppRenderAllocatedBytes => RenderStats.AppRenderAllocatedBytes;
 
     /// <summary>Opens the inspector on this window in a window of its own (or raises the one open).</summary>
     public Inspector OpenInspector()
@@ -1225,7 +1227,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     {
         long start = Stopwatch.GetTimestamp();
         long allocBefore = GC.GetAllocatedBytesForCurrentThread();
-        Stats.RenderCount++;
+        RenderStats.RenderCount++;
         _invalid = false;
         Theme theme = _theme.Resolve(ui.SystemTheme);
         if (!ReferenceEquals(theme, _ui.Theme) || _ui.ReducedTransparency != ui.ReducedTransparency)
@@ -1246,17 +1248,17 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             _ui.Reset(ui.Width, ui.Height);
             long renderBefore = GC.GetAllocatedBytesForCurrentThread();
             Render(_ui);
-            Stats.AppRenderAllocatedBytes += GC.GetAllocatedBytesForCurrentThread() - renderBefore;
-            if (Stats.TooltipShownFor > 0) _ui.TooltipBubble(_tooltipText!, Stats.TooltipShownFor);
+            RenderStats.AppRenderAllocatedBytes += GC.GetAllocatedBytesForCurrentThread() - renderBefore;
+            if (RenderStats.TooltipShownFor > 0) _ui.TooltipBubble(_tooltipText!, RenderStats.TooltipShownFor);
             Tree.Update(_ui, ui.Now, animate);
-            if (Stats.TooltipShownFor > 0 && Tree.TooltipOwnerVisualId != Stats.TooltipShownFor)
+            if (RenderStats.TooltipShownFor > 0 && Tree.TooltipOwnerVisualId != RenderStats.TooltipShownFor)
             {
-                Stats.TooltipShownFor = -1;
+                RenderStats.TooltipShownFor = -1;
                 _tooltipText = null;
                 continue;
             }
             if (!Tree.VirtualWindowsStale) break;
-            Stats.WindowShifts++;
+            RenderStats.WindowShifts++;
             if (++windowPasses == 2) break;
         }
         if (_ui.CustomFrame && OperatingSystem.IsWindows())
@@ -1294,8 +1296,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             Rebuild(ui, animate);
             return;
         }
-        Stats.LastUpdateMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        Stats.LastUpdateAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
-        Stats.RenderAllocatedBytes += Stats.LastUpdateAllocatedBytes;
+        RenderStats.LastUpdateMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        RenderStats.LastUpdateAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
+        RenderStats.RenderAllocatedBytes += RenderStats.LastUpdateAllocatedBytes;
     }
 }

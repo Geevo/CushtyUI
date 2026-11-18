@@ -367,7 +367,7 @@ public sealed unsafe partial class AtSpiBridge
     // AT-SPI state numbers.
     private const int Active = 1, Busy = 3, Checkable = 41, Checked = 4, Collapsed = 5, Editable = 7, Enabled = 8, Expandable = 9,
         Expanded = 10, Focusable = 11, Focused = 12, Horizontal = 14, Pressed = 20, Selectable = 22, Selected = 23, Sensitive = 24,
-        Showing = 25, SingleLine = 26, Visible = 30, Indeterminate = 32, MultiLine = 17, IsDefault = 39, SelectableText = 38, HasPopup = 42, ReadOnly = 43;
+        Showing = 25, SingleLine = 26, Visible = 30, Indeterminate = 32, MultiLine = 17, IsDefault = 39, SelectableText = 38, HasPopup = 42, ReadOnly = 43, InvalidEntry = 36;
 
     private ulong StatesOf(View v, int i)
     {
@@ -375,6 +375,7 @@ public sealed unsafe partial class AtSpiBridge
         SemanticNode n = v.Nodes[i];
         ulong s = n.Is(SemanticState.Disabled) ? 0 : Bit(Enabled) | Bit(Sensitive);
         if (n.Is(SemanticState.Busy)) s |= Bit(Busy);
+        if (n.Is(SemanticState.Invalid) && n.Role != Role.Image) s |= Bit(InvalidEntry);
         if (n.Is(SemanticState.Visible)) s |= Bit(Visible) | Bit(Showing);
         if (n.Is(SemanticState.Focusable)) s |= Bit(Focusable);
         if (n.Is(SemanticState.Focused)) s |= Bit(Focused);
@@ -1352,6 +1353,7 @@ public sealed unsafe partial class AtSpiBridge
                 State(now, k, "sensitive", !n.Is(SemanticState.Disabled));
             }
             if (o.Is(SemanticState.Busy) != n.Is(SemanticState.Busy)) State(now, k, "busy", n.Is(SemanticState.Busy));
+            if (o.Is(SemanticState.Invalid) != n.Is(SemanticState.Invalid)) State(now, k, "invalid-entry", n.Is(SemanticState.Invalid));
             if (n.Role is Role.Slider or Role.ProgressBar or Role.Separator or Role.SpinButton && o.Value != n.Value)
                 Emit(path, EventObject, "PropertyChange", "accessible-value", 0, 0, 'd',
                     double.TryParse(n.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : 0.0);

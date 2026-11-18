@@ -272,22 +272,22 @@ public class ControlsTests
         await Assert.That(app.Received[(int)Msg.None]).IsEqualTo(0);
 
         // Eight moves in one batch: one message and one render, for the last position.
-        int renders = app.Stats.RenderCount;
+        int renders = app.RenderStats.RenderCount;
         for (int k = 1; k <= 8; k++)
             app.OnEvent(host.Ui, new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = 18 + k * 10, Y = y });
-        await Assert.That(app.Stats.RenderCount).IsEqualTo(renders);
+        await Assert.That(app.RenderStats.RenderCount).IsEqualTo(renders);
         app.OnEventsHandled(host.Ui);
-        await Assert.That(app.Stats.RenderCount).IsEqualTo(renders + 1);
+        await Assert.That(app.RenderStats.RenderCount).IsEqualTo(renders + 1);
         await Assert.That(app.Received[(int)Msg.None]).IsEqualTo(1);
         await Assert.That(app.Volume.Value).IsEqualTo(40f);
 
         // More moves before the next present: held back, and a wake-up is requested.
         host.Send(app, PlatformEventKind.PointerMove, 118, y);
-        await Assert.That(app.Stats.RenderCount).IsEqualTo(renders + 1);
+        await Assert.That(app.RenderStats.RenderCount).IsEqualTo(renders + 1);
         await Assert.That(host.Snapshot.TakeWakeRequest()).IsTrue();
         host.Frame();
         app.OnEventsHandled(host.Ui); // the wake-up
-        await Assert.That(app.Stats.RenderCount).IsEqualTo(renders + 2);
+        await Assert.That(app.RenderStats.RenderCount).IsEqualTo(renders + 2);
         await Assert.That(app.Received[(int)Msg.None]).IsEqualTo(2);
 
         // A move then the release in the same frame: the release delivers the final value at once.
@@ -360,11 +360,11 @@ public class ControlsTests
         double now = host.Clock.Now;
         host.Send(app, PlatformEventKind.PointerMove, b.X + 5, b.Y + 5);
         await Assert.That(app.NextTimer(host.Ui)).IsEqualTo(now + app.TooltipDelay).Within(1e-9);
-        await Assert.That(app.Stats.TooltipShownFor).IsEqualTo(-1);
+        await Assert.That(app.RenderStats.TooltipShownFor).IsEqualTo(-1);
 
         host.Clock.Advance(app.TooltipDelay);
         app.OnTimer(host.Ui);
-        await Assert.That(app.Stats.TooltipShownFor).IsEqualTo(button);
+        await Assert.That(app.RenderStats.TooltipShownFor).IsEqualTo(button);
         await Assert.That(app.NextTimer(host.Ui)).IsEqualTo(double.PositiveInfinity);
         int bubble = app.T.ChildAt(ElementTree<Msg>.RootVisualId, 3);
         RectF r = app.T.LayoutRect(bubble);
@@ -375,7 +375,7 @@ public class ControlsTests
 
         // Off the element: hidden at once. Back on it soon after: shown again almost immediately.
         host.Send(app, PlatformEventKind.PointerMove, 390, 290);
-        await Assert.That(app.Stats.TooltipShownFor).IsEqualTo(-1);
+        await Assert.That(app.RenderStats.TooltipShownFor).IsEqualTo(-1);
         await Assert.That(app.T.ChildAt(ElementTree<Msg>.RootVisualId, 3)).IsEqualTo(-1);
         host.Frame();
         now = host.Clock.Now;
@@ -385,10 +385,10 @@ public class ControlsTests
         // A press hides it and it stays hidden while the pointer stays on the element.
         host.Clock.Advance(0.1);
         app.OnTimer(host.Ui);
-        await Assert.That(app.Stats.TooltipShownFor).IsEqualTo(button);
+        await Assert.That(app.RenderStats.TooltipShownFor).IsEqualTo(button);
         host.Frame();
         host.Send(app, PlatformEventKind.PointerDown, b.X + 6, b.Y + 6);
-        await Assert.That(app.Stats.TooltipShownFor).IsEqualTo(-1);
+        await Assert.That(app.RenderStats.TooltipShownFor).IsEqualTo(-1);
         await Assert.That(app.NextTimer(host.Ui)).IsEqualTo(double.PositiveInfinity);
     }
 
@@ -408,7 +408,7 @@ public class ControlsTests
         host.Send(app, PlatformEventKind.PointerMove, b.X + 7, b.Y + 6);
         host.Clock.Advance(1);
         app.OnTimer(host.Ui);
-        await Assert.That(app.Stats.TooltipShownFor).IsEqualTo(-1);
+        await Assert.That(app.RenderStats.TooltipShownFor).IsEqualTo(-1);
         await Assert.That(app.NextTimer(host.Ui)).IsEqualTo(double.PositiveInfinity);
 
         // Once the menu closes, it comes back.
@@ -418,7 +418,7 @@ public class ControlsTests
         host.Send(app, PlatformEventKind.PointerMove, b.X + 8, b.Y + 6);
         host.Clock.Advance(app.TooltipDelay);
         app.OnTimer(host.Ui);
-        await Assert.That(app.Stats.TooltipShownFor).IsEqualTo(button);
+        await Assert.That(app.RenderStats.TooltipShownFor).IsEqualTo(button);
     }
 
     private sealed class MenuApp : UiApp<Msg>

@@ -52,6 +52,9 @@ public abstract class DesktopApp
     /// </summary>
     public virtual bool FollowsSystemTheme => true;
 
+    /// <summary>For an app keeping a theme of its own, whether it's dark; null when it follows the OS or can't say.</summary>
+    internal virtual bool? OwnThemeIsDark => null;
+
     /// <summary>What assistive technologies can do to the app's elements, or null if nothing.</summary>
     public virtual GpuCs.UI.ISemanticActions? SemanticActions => null;
 }

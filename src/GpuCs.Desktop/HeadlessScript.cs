@@ -24,6 +24,7 @@ public static class HeadlessScript
           find "name" [role]            print one element and the app's line that described it
           tree ["name" [role]] [depth=N] [parts] print the element tree (or that of each element so named) with bounds,
                                         flags and each element's key, method and file:line in the app
+          tree :88 | tree Page.cs:88    the tree of what that line of the app made, unnamed boxes too (first three)
           check [code...] [-code...]    list what a person would trip on, each with file:line and a fix, and
                                         fail the script at its end (the rest still runs); name codes to check
                                         only those, -code to leave one out. Codes:
@@ -126,7 +127,7 @@ public static class HeadlessScript
             Title = options.Title, Width = options.Width, Height = options.Height, Scale = scale, Fonts = fonts, Render = gpu,
             MinWidth = options.MinWidth, MinHeight = options.MinHeight, Frame = options.Frame,
         });
-        Console.WriteLine($"[gpu-cs] headless {options.Width}x{options.Height} at {scale:0.##}x | {host.RendererDescription}{(interactive ? " | type help" : "")}");
+        Console.WriteLine($"[gpu-cs] headless {options.Width}x{options.Height} at {scale:0.##}x, {host.ThemeDescription} | {host.RendererDescription}{(interactive ? " | type help" : "")}");
         try { return Execute(host, input, Console.Out, interactive); }
         finally { if (!interactive) input.Dispose(); }
     }
@@ -240,6 +241,18 @@ public static class HeadlessScript
                     output.Write(host.ElementDump(id, depth, parts));
                     break;
                 }
+                // What a line of the app made: :88 or Billing.cs:88, the outermost elements from it.
+                if (ByLine(host, rest[0]) is { } made)
+                {
+                    if (made.Count == 0) throw new InvalidOperationException($"Nothing on the page was made at {rest[0]}; `tree` shows each element's line.");
+                    for (int i = 0; i < made.Count && i < 3; i++)
+                    {
+                        if (made.Count > 1) output.WriteLine($"-- {i + 1} of {made.Count}");
+                        output.Write(host.ElementDump(made[i], depth, parts));
+                    }
+                    if (made.Count > 3) output.WriteLine($"-- {made.Count - 3} more from {rest[0]}");
+                    break;
+                }
                 // Every element so named, one tree after another: a name the page uses twice shows both.
                 Role role = rest.Count > 1 && Semantics.TryParseRole(rest[1], out Role r) ? r : Role.None;
                 List<SemanticNode> all = Semantics.FindAll(host.Semantics(), rest[0], role);
@@ -279,10 +292,11 @@ public static class HeadlessScript
                 output.WriteLine($"allocated {bytes:N0} B in {allocating} of {pumps} frame(s)"
                     + (pumps > 0 ? $", {bytes / (double)pumps:N0} B a frame" : "")
                     + (bytes > 0 ? $"; {inRender:N0} B of it in the app's Render, {bytes - inRender:N0} B in Update, the tree and the frame" : "")
-                    + (bytes > 0 ? " (run it once before to leave out first-time work: caches, glyphs, layouts)" : "")
-                    + (bytes > 0 && System.Runtime.JitInfo.GetCompiledMethodCount() > 0
+                    + (bytes > 0 && !root.AllocCaveatSaid ? " (run it once before to leave out first-time work: caches, glyphs, layouts)" : "")
+                    + (bytes > 0 && !root.AllocCaveatSaid && System.Runtime.JitInfo.GetCompiledMethodCount() > 0
                         ? "\n  under JIT, code run a few times a second can stay unoptimised, where $\"{n}\" into a span boxes n"
                           + " (24 B a hole): measure the published NativeAOT build before calling it a leak" : ""));
+                if (bytes > 0) root.AllocCaveatSaid = true; // said once a run: an agent reads it every time it's printed
                 break;
             }
             case "names":
@@ -325,7 +339,18 @@ public static class HeadlessScript
                 output.WriteLine($"settled after {took:0.###} s");
                 break;
             case "advance": host.Advance(Num(t[Arg(t, 1)])); break;
-            case "size": host.Resize(Num(t[Arg(t, 1)]), Num(t[Arg(t, 2)])); host.Settle(); break;
+            case "size":
+            {
+                float w = Num(t[Arg(t, 1)]), h = Num(t[Arg(t, 2)]);
+                host.Resize(w, h);
+                host.Settle();
+                // Below the app's smallest window: laid out all the same, but no one will see it, so a problem
+                // found there isn't one. Said, not refused, as a test may want it.
+                var (_, _, minW, minH) = root.StartSize;
+                if (w < minW || h < minH)
+                    output.WriteLine($"note: {w:0}x{h:0} is smaller than the window can be ({minW}x{minH}, the app's MinWidth and MinHeight); check there finds what no one sees");
+                break;
+            }
             case "theme":
                 if (!host.FollowsSystemTheme)
                     throw new ArgumentException("the app keeps a theme of its own, so the system's light or dark changes nothing; "
@@ -396,7 +421,9 @@ public static class HeadlessScript
                 host.Settle();
                 break;
             }
-            case "type": host.Type(t[Arg(t, 1)]); host.Settle(); break;
+            case "type":
+                if (host.Focused is null) throw new InvalidOperationException(NothingFocused(host));
+                host.Type(t[Arg(t, 1)]); host.Settle(); break;
             case "typeinto": host.TypeInto(t[Arg(t, 1)], t[Arg(t, 2)]); host.Settle(); break;
             case "scroll":
             {
@@ -410,6 +437,8 @@ public static class HeadlessScript
             {
                 float pad = TakePad(t);
                 string path = Path.GetFullPath(t[Arg(t, 1)]);
+                if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException($"shot writes a PNG: give a path ending .png, not {t[Arg(t, 1)]}");
                 // With an element: scrolled into view and cut to it, so a part below the fold can be looked at.
                 if (t.Count > 2) host.ScrollIntoView(host.Find(t[2], RoleAt(t, 3)), pad);
                 RgbaImage image = host.Capture();
@@ -442,6 +471,41 @@ public static class HeadlessScript
     }
 
     // check's lines: the same line described many times (a list's rows) is one problem to fix.
+    // type with nothing focused would send the text nowhere and say ok: the next step then fails far from the cause.
+    private static string NothingFocused(HeadlessHost host)
+    {
+        var sb = new StringBuilder("Nothing has focus, so the text would go nowhere. Click or focus a field first, or use typeinto \"name\" \"text\"");
+        int n = 0;
+        foreach (SemanticNode f in host.Semantics())
+            if (f.Role == Role.TextField && n++ < 5) sb.Append(n == 1 ? ":\n" : "\n").Append("  ").Append(f.ToString().Trim());
+        if (n == 0) sb.Append(" (the page has no text field)");
+        return sb.ToString();
+    }
+
+    // The outermost elements a line of the app made, for ":88" or "Billing.cs:88"; null when spec isn't a line.
+    private static List<int>? ByLine(HeadlessHost host, string spec)
+    {
+        int colon = spec.LastIndexOf(':');
+        if (colon < 0 || !int.TryParse(spec.AsSpan(colon + 1), NumberStyles.None, CultureInfo.InvariantCulture, out int line)) return null;
+        string file = spec[..colon];
+        if (file.Length > 0 && !file.EndsWith(".cs", StringComparison.Ordinal)) return null;
+        var found = new List<int>();
+        Walk(0);
+        return found;
+
+        void Walk(int id)
+        {
+            if (!host.Elements.TryInspect(id, out ElementInfo e)) return;
+            if (e.SourceLine == line && e.SourceFile is { } f
+                && (file.Length == 0 || f.EndsWith(file, StringComparison.Ordinal) && (f.Length == file.Length || f[^(file.Length + 1)] is '/' or '\\')))
+            {
+                found.Add(id);
+                return;
+            }
+            for (int c = host.Elements.InspectFirstChild(id); c >= 0; c = host.Elements.InspectNextSibling(c)) Walk(c);
+        }
+    }
+
     // Whether element id is inside outer (or is it).
     private static bool Inside(HeadlessHost host, int id, int outer)
     {
@@ -453,18 +517,19 @@ public static class HeadlessScript
     private static List<string> Report(HeadlessHost host, HashSet<string> only, HashSet<string> skip) =>
         Problems(host, only, skip).ConvertAll(p => p.Line + (p.Alike > 1 ? $" ({p.Alike} alike)" : ""));
 
-    private static List<(string Line, int Alike)> Problems(HeadlessHost host, HashSet<string> only, HashSet<string> skip)
+    private static List<(string Key, string Line, int Alike)> Problems(HeadlessHost host, HashSet<string> only, HashSet<string> skip)
     {
-        var counts = new Dictionary<string, int>();
+        // One line per cause: a loop's rows that differ only in their text ("Maya", "Theo") are one problem at one line.
+        var counts = new Dictionary<string, (string Line, int Count)>();
         var order = new List<string>();
         foreach (ElementProblem p in host.Check())
         {
             if (only.Count > 0 && !only.Contains(p.Code) || skip.Contains(p.Code)) continue;
-            string line = p.ToString();
-            if (counts.TryGetValue(line, out int c)) counts[line] = c + 1;
-            else { counts[line] = 1; order.Add(line); }
+            string key = p.SourceFile != null ? $"{p.Where}: {p.Code}" : p.ToString();
+            if (counts.TryGetValue(key, out var c)) counts[key] = (c.Line, c.Count + 1);
+            else { counts[key] = (p.ToString(), 1); order.Add(key); }
         }
-        return order.ConvertAll(line => (line, counts[line]));
+        return order.ConvertAll(key => (key, counts[key].Line, counts[key].Count));
     }
 
     // check at each size and theme, a shot of each when asked, then back to where it was.
@@ -509,7 +574,7 @@ public static class HeadlessScript
         if (shots != null) Directory.CreateDirectory(shots);
         // A problem found at several sizes and themes is one problem: printed once with where it was found, as
         // check prints a list's rows once (a narrow column in 8 rows at 2 themes was 16 lines, 4.6 KB).
-        var found = new Dictionary<string, (List<string> Where, int Alike)>();
+        var found = new Dictionary<string, (List<string> Where, int Alike, string Line)>();
         var order = new List<string>();
         try
         {
@@ -520,12 +585,12 @@ public static class HeadlessScript
                     root.SetSystemTheme(theme);
                     root.Settle();
                     string label = $"{w:0}x{h:0} {(!follows ? "own theme" : theme == SystemTheme.Dark ? "dark" : "light")}";
-                    List<(string Line, int Alike)> lines = Problems(host, only, skip);
-                    foreach ((string line, int alike) in lines)
+                    List<(string Key, string Line, int Alike)> lines = Problems(host, only, skip);
+                    foreach ((string key, string line, int alike) in lines)
                     {
-                        if (!found.TryGetValue(line, out var f)) { f = ([], 0); order.Add(line); }
+                        if (!found.TryGetValue(key, out var f)) { f = ([], 0, line); order.Add(key); }
                         f.Where.Add(label);
-                        found[line] = (f.Where, Math.Max(f.Alike, alike));
+                        found[key] = (f.Where, Math.Max(f.Alike, alike), f.Line);
                     }
                     string shot = "";
                     if (shots != null)
@@ -544,8 +609,8 @@ public static class HeadlessScript
             root.Settle();
         }
         if (order.Count > 0)
-            throw new ProblemsFound($"{order.Count} problem(s):\n" + string.Join('\n', order.ConvertAll(line =>
-                $"[{Places(found[line].Where)}] {line}{(found[line].Alike > 1 ? $" ({found[line].Alike} alike)" : "")}")));
+            throw new ProblemsFound($"{order.Count} problem(s):\n" + string.Join('\n', order.ConvertAll(key =>
+                $"[{Places(found[key].Where)}] {found[key].Line}{(found[key].Alike > 1 ? $" ({found[key].Alike} alike)" : "")}")));
     }
 
     // "380x560 light+dark, 899x820 dark": where a problem was found, each size once.

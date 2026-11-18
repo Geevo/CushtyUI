@@ -324,3 +324,76 @@ public sealed partial class Ui<TMsg>
         }
     }
 }
+
+// A labelled field: the label over the app's control, and an error or a hint under it.
+public sealed partial class Ui<TMsg>
+{
+    /// <summary>
+    /// A field with its <paramref name="label"/> over it: open it with <c>Begin()</c> and describe the control in it
+    /// (a <c>TextField</c>, <c>Select</c>, <c>NumberField</c>...). The label names the control. With an
+    /// <paramref name="error"/> the control is marked wrong (<see cref="Element{TMsg}.Error"/>: a red border, invalid
+    /// to a screen reader, the message as its description) and the message shows under it, scrolled into view when it
+    /// appears so an error under a field submitted at the bottom of a window isn't missed; without one, a
+    /// <paramref name="hint"/> shows there in muted text and describes the control. Give the field the width.
+    /// </summary>
+    /// <example><code>
+    /// using (ui.Field("Email address", _emailError, "We send the invite here.").Key("email").Begin())
+    ///     ui.TextField(_email, "name@example.com").OnChange(new Msg(Act.EmailEdited));
+    /// </code></example>
+    public Element<TMsg> Field(string label, string? error = null, string? hint = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        ArgumentNullException.ThrowIfNull(label);
+        Element<TMsg> field = Column().Gap(6).AlignItems(Align.Stretch);
+        ref ElementDesc<TMsg> d = ref Items[field.Index];
+        d.Part = ControlPart.Field;
+        d.FieldLabel = label;
+        d.FieldError = error;
+        d.FieldHint = hint;
+        return field; // the label goes in when it closes, over the app's control
+    }
+
+    // Closing a field: its control takes the label and the error, and the message or hint goes under it.
+    private void CloseField(int field)
+    {
+        ref ElementDesc<TMsg> f = ref Items[field];
+        string label = f.FieldLabel!;
+        string? error = f.FieldError, hint = f.FieldHint;
+        int control = f.FirstChild;
+        if (control >= 0)
+        {
+            ref ElementDesc<TMsg> c = ref Items[control];
+            if (c.Label == null && c.LabelLength == 0 || c.LabelIsFallback)
+            {
+                c.Label = label;
+                c.LabelIsFallback = false;
+            }
+            if (error != null)
+            {
+                c.Invalid = true;
+                c.Paint.BorderColor = Theme.Error;
+                c.Paint.BorderWidth = MathF.Max(1, c.Paint.BorderWidth);
+                c.Description ??= error;
+            }
+            else if (hint != null) c.Description ??= hint;
+        }
+        // The label, made last and moved first (paths are by key, so order doesn't change identity).
+        int index = Text(label).Key("gpu-cs.field.label").FontSize(Theme.FontSize - 1).Bold().Index;
+        ref ElementDesc<TMsg> fd = ref Items[field];
+        if (fd.FirstChild != index)
+        {
+            int prev = fd.FirstChild;
+            while (Items[prev].NextSibling != index) prev = Items[prev].NextSibling;
+            Items[prev].NextSibling = -1;
+            fd.LastChild = prev;
+            Items[index].NextSibling = fd.FirstChild;
+            fd.FirstChild = index;
+        }
+        if (error != null)
+        {
+            Element<TMsg> e = Text(error).Key("gpu-cs.field.error").FontSize(Theme.FontSize - 1).TextColor(Theme.Readable(Theme.Error)).Wrap();
+            Items[e.Index].RevealOnAppear = true;
+        }
+        else if (hint != null) Text(hint).Key("gpu-cs.field.hint").FontSize(Theme.FontSize - 1).TextColor(Theme.MutedText).Wrap();
+    }
+}

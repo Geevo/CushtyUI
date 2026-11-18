@@ -36,6 +36,14 @@ public class UiAnalyzerTests
 
     private static async Task<List<(string Id, int Line)>> Analyze(string body)
     {
+        ImmutableArray<Diagnostic> found = await Diagnostics(body);
+        int first = Header.Split('\n').Length + 1; // the body's first line, 1-based
+        foreach (Diagnostic d in found) Console.WriteLine($"{d.Id} at body line {d.Location.GetLineSpan().StartLinePosition.Line + 2 - first}: {d.GetMessage()}");
+        return [.. found.Select(d => (d.Id, d.Location.GetLineSpan().StartLinePosition.Line + 2 - first)).OrderBy(x => x.Item2).ThenBy(x => x.Id)];
+    }
+
+    private static async Task<ImmutableArray<Diagnostic>> Diagnostics(string body)
+    {
         string source = Header + "\n" + body + "\n" + Footer;
         string[] tpa = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
         var refs = tpa.Where(p => Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal) || Path.GetFileName(p) is "netstandard.dll" or "mscorlib.dll")
@@ -46,10 +54,7 @@ public class UiAnalyzerTests
                 specificDiagnosticOptions: new Dictionary<string, ReportDiagnostic> { ["GPUCS002"] = ReportDiagnostic.Warn }));
         ImmutableArray<Diagnostic> errors = [.. compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)];
         if (errors.Length > 0) throw new InvalidOperationException("The page doesn't compile:\n" + string.Join("\n", errors));
-        ImmutableArray<Diagnostic> found = await compilation.WithAnalyzers([new UiAnalyzer()]).GetAnalyzerDiagnosticsAsync();
-        int first = Header.Split('\n').Length + 1; // the body's first line, 1-based
-        foreach (Diagnostic d in found) Console.WriteLine($"{d.Id} at body line {d.Location.GetLineSpan().StartLinePosition.Line + 2 - first}: {d.GetMessage()}");
-        return [.. found.Select(d => (d.Id, d.Location.GetLineSpan().StartLinePosition.Line + 2 - first)).OrderBy(x => x.Item2).ThenBy(x => x.Id)];
+        return await compilation.WithAnalyzers([new UiAnalyzer()]).GetAnalyzerDiagnosticsAsync();
     }
 
     // The lines of the body marked "// GPUCS00n", 1-based.
@@ -82,7 +87,17 @@ public class UiAnalyzerTests
         ui.Box().Key(14).Label("Hello " + _word + "!"); // GPUCS001
         ui.Text("Ada" + " Lovelace").Key(15);
         ui.Text(_busy ? "Saving" : "Saved " + _word).Key(16); // GPUCS001
+        ui.Box().Key(17).Label(ui.Format($"Remove {_word}"));
         """);
+
+    // A name per row, "Remove Ada", is formatted into the render's text: the rule says how, not to keep a field per row.
+    [Test]
+    public async Task ALabelBuiltEachRenderSaysUiFormat()
+    {
+        ImmutableArray<Diagnostic> found = await Diagnostics("""ui.Box().Key(1).Label($"Remove {_word}");""");
+        await Assert.That(found.Length).IsEqualTo(1);
+        await Assert.That(found[0].GetMessage()).Contains("ui.Format($");
+    }
 
     [Test]
     public Task ALiteralColourIsFound() => Check("""

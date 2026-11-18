@@ -153,7 +153,7 @@ public sealed partial class GalleryApp
     {
         using (Tile(ui, 2, Look.Wave))
         {
-            ui.Text($"{Stats.RenderCount + 1}").Key(1).FontSize(28).Bold().Padding(new Edges(0, 8, 0, 0));
+            ui.Text($"{RenderStats.RenderCount + 1}").Key(1).FontSize(28).Bold().Padding(new Edges(0, 8, 0, 0));
             ui.Text("renders so far, this one too").Key(2).FontSize(Look.Small).Wrap().TextColor(ui.Theme.MutedText);
         }
     }
@@ -162,7 +162,7 @@ public sealed partial class GalleryApp
     {
         using (Tile(ui, 3, Look.Bolt))
         {
-            ui.Text($"{Stats.LastUpdateMs:0.00} ms").Key(1).FontSize(28).Bold().Padding(new Edges(0, 8, 0, 0));
+            ui.Text($"{RenderStats.LastUpdateMs:0.00} ms").Key(1).FontSize(28).Bold().Padding(new Edges(0, 8, 0, 0));
             ui.Text("to build and lay out the last one").Key(2).FontSize(Look.Small).Wrap().TextColor(ui.Theme.MutedText);
         }
     }
@@ -171,7 +171,7 @@ public sealed partial class GalleryApp
     {
         using (Tile(ui, 4, Look.Chip))
         {
-            ui.Text($"{Stats.LastUpdateAllocatedBytes:N0} B").Key(1).FontSize(28).Bold().Padding(new Edges(0, 8, 0, 0));
+            ui.Text($"{RenderStats.LastUpdateAllocatedBytes:N0} B").Key(1).FontSize(28).Bold().Padding(new Edges(0, 8, 0, 0));
             ui.Text("allocated by the last one").Key(2).FontSize(Look.Small).Wrap().TextColor(ui.Theme.MutedText);
         }
     }

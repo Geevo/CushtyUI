@@ -8,7 +8,9 @@ namespace GpuCs.UI;
 /// <param name="MinWidth">The narrowest the user can make it.</param>
 /// <param name="Sortable">Clicking the title asks to sort by it.</param>
 /// <param name="Align">How its cells' text is aligned (numbers read best at the end).</param>
-public readonly record struct TableColumn(string Header, float Width = 120, float MinWidth = 40, bool Sortable = true, TextAlign Align = TextAlign.Start);
+/// <param name="Share">Takes this share of the room the columns leave in a table wider than they add up to, as
+/// <c>Grow</c>: a Name column with <c>Share: 1</c> fills a card's width and the rest keep theirs.</param>
+public readonly record struct TableColumn(string Header, float Width = 120, float MinWidth = 40, bool Sortable = true, TextAlign Align = TextAlign.Start, float Share = 0);
 
 /// <summary>What the user asked a <see cref="Ui{TMsg}.Table"/> for: read it in the table's message.</summary>
 public enum TableAction : byte
@@ -42,6 +44,24 @@ public sealed class TableState
     }
 
     public TableColumn[] Columns { get; }
+
+    /// <summary>
+    /// Each row's height in logical px, <see cref="Ui{TMsg}.ListRowHeight"/> by default: 48 or so for a cell of two
+    /// lines, a name over an email.
+    /// </summary>
+    public float RowHeight { get; set; } = Ui<int>.ListRowHeight;
+
+    /// <summary>
+    /// The table is as tall as its header and rows, for a table on a page that scrolls (in a card, a settings page). Off
+    /// by default: the table fills its parent and its rows scroll in it, for a long list in a pane.
+    /// </summary>
+    public bool FitRows { get; set; }
+
+    /// <summary>
+    /// Rows select from a click and the arrow keys (on by default). Off for a table that only shows things, whose rows
+    /// hold their own buttons: no highlight follows the pointer and a click on a row does nothing.
+    /// </summary>
+    public bool Selectable { get; set; } = true;
 
     /// <summary>Each column's width in logical px, as the user left it.</summary>
     public float[] Widths { get; }

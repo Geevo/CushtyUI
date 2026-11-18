@@ -33,6 +33,8 @@
   <!-- The namespaces a page uses, for every executable, so a new app's Program.cs needs no using lines to find
        DesktopHost, Ui, TextAlign or UiFontFiles. GpuCsUsings=false leaves them out. -->
   <ItemGroup Condition="'$(GpuCsUsings)' != 'false' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
+    <Using Include="GpuCs" />
+    <Using Include="GpuCs.Platform" />
     <Using Include="GpuCs.UI" />
     <Using Include="GpuCs.Text" />
     <Using Include="GpuCs.Text.FreeType" />

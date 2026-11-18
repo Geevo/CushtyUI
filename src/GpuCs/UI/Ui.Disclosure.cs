@@ -85,6 +85,8 @@ public enum NoticeKind : byte
     Warning,
     /// <summary>Something that went wrong: read at once, as an alert. An error toast doesn't time out.</summary>
     Error,
+    /// <summary>Neither good nor bad, in the muted text colour: a badge for Away, Draft or Archived.</summary>
+    Neutral,
 }
 
 // Banners: a coloured strip with an icon, the text, the app's actions and an optional close button.
@@ -109,6 +111,7 @@ public sealed partial class Ui<TMsg>
         NoticeKind.Success => Theme.Success,
         NoticeKind.Warning => Theme.Warning,
         NoticeKind.Error => Theme.Error,
+        NoticeKind.Neutral => Theme.MutedText,
         _ => Theme.Accent,
     };
 
@@ -155,6 +158,26 @@ public sealed partial class Ui<TMsg>
             if (hasClose) CloseButton(close).Key("gpu-cs.notice.close");
         }
         return banner;
+    }
+
+    /// <summary>
+    /// A small pill of <paramref name="text"/> tinted with <paramref name="kind"/>'s colour, its text readable on the
+    /// page or a card: a status in a table cell or beside a name (Active, Pending, Failed, Away). It keeps its own
+    /// width wherever it is put, a table cell or a stretching column included. Read as its text.
+    /// </summary>
+    public Element<TMsg> Badge(ReadOnlySpan<char> text, NoticeKind kind = NoticeKind.Info, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        ColorF color = NoticeColor(kind), fill = color with { A = Theme.IsDark ? 0.2f : 0.13f };
+        // The outer row takes what its parent gives (a table's column, a column's width); the pill inside keeps its own.
+        Element<TMsg> badge = Row().AlignItems(Align.Center);
+        using (badge.Begin())
+        using (Row().Key(1).Gap(6).AlignItems(Align.Center).Padding(8, 2).MinHeight(20).Radius(10).Fill(fill).Begin())
+        {
+            Box().Key(1).Size(6, 6).Radius(3).Fill(color.ReadableOn(Theme.Surface, 3).ReadableOn(Theme.Background, 3)).Role(UI.Role.Decoration);
+            Text(text).Key(2).FontSize(Theme.FontSize - 2).Bold().TextColor(Theme.Readable(color, fill));
+        }
+        return badge;
     }
 
     private Element<TMsg> CloseButton(TMsg close)

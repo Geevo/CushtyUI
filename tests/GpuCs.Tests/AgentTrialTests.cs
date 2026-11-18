@@ -88,4 +88,291 @@ public class AgentTrialTests
         await Assert.That(problems.Count).IsEqualTo(expected);
         if (expected > 0) await Assert.That(problems[0]).Contains("Text \"Amount\"");
     }
+
+    // The second trial: type with nothing focused said ok and sent the text nowhere, so the invite went out empty and
+    // the next find said "No element" for the row it was meant to add, which read as the invite failing.
+    [Test]
+    public async Task TypeWithNothingFocusedFailsAndNamesTheFields()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var email = new TextEditor();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Padding(20).Gap(8).Begin())
+            {
+                ui.TextField(email, "name@example.com").Key(1).Width(240).Label("Email address");
+                ui.Button(Msg.None, "Send invite").Key(2);
+            }
+        }) { Theme = Theme.Light };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader("type \"pat@example.com\"\n"), output, interactive: false);
+        string text = output.ToString();
+        Console.WriteLine(text);
+        await Assert.That(code).IsEqualTo(1);
+        await Assert.That(text).Contains("Nothing has focus");
+        await Assert.That(text).Contains("textfield \"Email address\"");
+
+        output = new StringWriter();
+        code = HeadlessScript.Execute(host, new StringReader("click \"Email address\"\ntype \"pat@example.com\"\n"), output, interactive: false);
+        await Assert.That(code).IsEqualTo(0);
+        await Assert.That(email.Value).IsEqualTo("pat@example.com");
+    }
+
+    // Both agents of the second trial built their members table by hand: ui.Table's rows were 28 px, too short for a
+    // name over an email, it filled its parent and so collapsed to one row in a card, and its rows selected on click
+    // where each held its own buttons. A table on a page is as tall as its rows, of the height asked, its Name column
+    // takes what the others leave, and with Selectable off a click on a row selects nothing.
+    [Test]
+    public async Task ATableInACardFitsItsTwoLineRows()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        string[] names = ["Maya Okafor", "Theo Brandt", "Priya Raman", "Sam Ito"];
+        var table = new TableState(new TableColumn("Member", 160, Share: 1), new TableColumn("Role", 100), new TableColumn("Status", 90))
+            { RowHeight = 48, FitRows = true, Selectable = false };
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Grow().Scroll().Begin())
+            using (ui.Column().Key(1).Padding(16).Fill(ui.Theme.Surface).Radius(8).Label("Members").Begin())
+            {
+                using (var rows = ui.Table(table, names.Length, Msg.None).Begin())
+                    for (int r = rows.First; r < rows.End; r++)
+                        using (ui.TableRow(table, r).Begin())
+                        {
+                            using (ui.Column().Key(1).Begin())
+                            {
+                                ui.Text(names[r]).Key(1);
+                                ui.Text($"{names[r].Split(' ')[0].ToLowerInvariant()}@harborlane.studio").Key(2).TextColor(ui.Theme.MutedText);
+                            }
+                            ui.Text("Editor").Key(2);
+                            ui.Text("Active").Key(3);
+                        }
+                ui.Text("4 members").Key(2);
+            }
+        }) { Theme = Theme.Light };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 640, Height = 600, Fonts = fonts, Render = false });
+        host.Settle();
+        Console.WriteLine(host.ElementDump());
+
+        // Each cell reads as its name and email, two lines tall, clear of the row under it.
+        string Cell(int r) => $"{names[r]} {names[r].Split(' ')[0].ToLowerInvariant()}@harborlane.studio";
+        for (int r = 0; r < names.Length; r++)
+        {
+            SemanticNode cell = host.Find(Cell(r), Role.TableCell);
+            await Assert.That(cell.Is(SemanticState.Visible)).IsTrue();
+            await Assert.That(cell.Bounds.Height).IsGreaterThanOrEqualTo(36);
+            if (r > 0) await Assert.That(cell.Bounds.Y).IsGreaterThanOrEqualTo(host.Find(Cell(r - 1), Role.TableCell).Bounds.Bottom);
+        }
+        RectF table0 = host.Find(Cell(0), Role.TableCell).Bounds, after = host.Find("4 members").Bounds;
+        await Assert.That(after.Y).IsGreaterThan(host.Find(Cell(3), Role.TableCell).Bounds.Bottom); // the card holds all four rows
+        await Assert.That(after.Y - table0.Y).IsLessThan(4 * 48 + 40);
+
+        // The Member column takes the card's width; its title stays over its cells.
+        SemanticNode header = host.Find("Member", Role.ColumnHeader);
+        await Assert.That(header.Bounds.Width).IsGreaterThan(300);
+        await Assert.That(MathF.Abs(header.Bounds.X - table0.X)).IsLessThan(1.5f);
+        await Assert.That(MathF.Abs(header.Bounds.Width - table0.Width)).IsLessThan(1.5f);
+        await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
+
+        host.Click(Cell(1), Role.TableCell);
+        await Assert.That(table.IsSelected(1)).IsFalse();
+    }
+
+    // A test app's invite form: a bad email's error came under the field below the window's edge, so pressing Enter seemed to
+    // do nothing (check passed it), and it took ten lines and a ScrollIntoView found by grep to tie the message to the
+    // field. ui.Field names the control by its label, marks it invalid with the message as its description, and
+    // scrolls the message into view when it appears.
+    [Test]
+    public async Task AFieldsErrorNamesItAndScrollsIntoViewWhenItAppears()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var email = new TextEditor();
+        string? error = null;
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Grow().Scroll().Padding(16).Gap(12).Begin())
+            {
+                ui.Button(Msg.Toggle, "Send invite", ButtonKind.Primary).Key(1);
+                ui.Box().Key(2).Height(170);
+                using (ui.Field("Email address", error, "They get a link to join.").Key("email").Width(260).Begin())
+                    ui.TextField(email, "name@example.com").Key(1);
+                ui.Box().Key(3).Height(8);
+            }
+        }, _ => error = "Enter an email address like name@example.com.") { Theme = Theme.Light };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 360, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+
+        SemanticNode field = host.Find("Email address"); // the field, not its label
+        await Assert.That(field.Role).IsEqualTo(Role.TextField);
+        await Assert.That(field.Description).IsEqualTo("They get a link to join.");
+        await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
+
+        host.Click("Send invite");
+        host.Settle();
+        field = host.Find("Email address", Role.TextField);
+        await Assert.That(field.Is(SemanticState.Invalid)).IsTrue();
+        await Assert.That(field.ToString()).Contains(" invalid");
+        await Assert.That(field.Description).IsEqualTo("Enter an email address like name@example.com.");
+        SemanticNode message = host.Find("Enter an email address like name@example.com.", Role.Text);
+        await Assert.That(message.Is(SemanticState.Visible)).IsTrue();
+        await Assert.That(message.Bounds.Bottom).IsLessThanOrEqualTo(300);
+        await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
+    }
+
+    // Each member row's "Remove {name}" button: Label took only a string, so a name per row was a string per row per
+    // render. Label(span) takes ui.Format's text and keeps the string it made while the name stays the same.
+    [Test]
+    public async Task ALabelFormattedPerRowKeepsItsStringAcrossRenders()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        string[] names = ["Maya", "Theo", "Priya"];
+        int renders = 0;
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Padding(16).Gap(8).Begin())
+            {
+                ui.Button(Msg.Toggle, "Refresh").Key(1);
+                ui.Text($"{renders++} renders").Key(2);
+                for (int i = 0; i < names.Length; i++)
+                    ui.Button(Msg.None, "Remove", ButtonKind.Link).Key(10 + i).Label(ui.Format($"Remove {names[i]}"));
+            }
+        }) { Theme = Theme.Light };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 240, Fonts = fonts, Render = false });
+        host.Settle();
+        SemanticNode theo = host.Find("Remove Theo", Role.Button);
+        await Assert.That(host.Elements.TryInspect(theo.VisualId - 1, out ElementInfo before)).IsTrue();
+
+        host.Click("Refresh");
+        host.Settle();
+        await Assert.That(renders).IsGreaterThan(1);
+        await Assert.That(host.Elements.TryInspect(host.Find("Remove Theo", Role.Button).VisualId - 1, out ElementInfo after)).IsTrue();
+        await Assert.That(after.Label).IsEqualTo("Remove Theo");
+        await Assert.That(ReferenceEquals(before.Label, after.Label)).IsTrue();
+    }
+
+    // Both agents drew a status pill by hand, a Row, a fill at some alpha and a colour picked until check passed. A
+    // badge of each tone reads in both themes on the page and on a card, and keeps its width in a table cell.
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ABadgeOfEachToneReadsAndKeepsItsWidth(bool dark)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        NoticeKind[] kinds = [NoticeKind.Info, NoticeKind.Success, NoticeKind.Warning, NoticeKind.Error, NoticeKind.Neutral];
+        string[] says = ["Invited", "Active", "Pending", "Failed", "Away"];
+        var table = new TableState(new TableColumn("Member", 160), new TableColumn("Status", 140)) { FitRows = true, Selectable = false };
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Grow().Fill(ui.Theme.Background).Padding(16).Gap(12).Begin())
+            {
+                using (ui.Row().Key(1).Gap(8).Begin())
+                    for (int i = 0; i < kinds.Length; i++) ui.Badge(says[i], kinds[i]).Key(i);
+                using (ui.Column().Key(2).Padding(12).Fill(ui.Theme.Surface).Radius(8).Begin())
+                using (var rows = ui.Table(table, kinds.Length, Msg.None).Begin())
+                    for (int r = rows.First; r < rows.End; r++)
+                        using (ui.TableRow(table, r).Begin())
+                        {
+                            ui.Text("Maya Okafor").Key(1);
+                            ui.Badge(says[r], kinds[r]).Key(2);
+                        }
+            }
+        }) { Theme = dark ? Theme.Dark : Theme.Light };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 520, Height = 360, Fonts = fonts, Render = false });
+        host.Settle();
+        await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
+        // The pill round each "Pending": the Row its text is in, as wide on the page as in the 140 px cell.
+        List<float> pills = [];
+        for (int id = 0; host.Elements.TryInspect(id, out ElementInfo e) || id < 4096; id++)
+            if (e.Text == "Pending" && host.Elements.TryInspect(e.Parent, out ElementInfo pill)) pills.Add(pill.Bounds.Width);
+        await Assert.That(pills.Count).IsEqualTo(2);
+        await Assert.That(MathF.Abs(pills[0] - pills[1])).IsLessThan(1);
+        await Assert.That(pills[1]).IsLessThan(100);
+    }
+
+    // A loop's rows that fail alike but say different things, faint text "Row 0" to "Row 3", fold into one line: the
+    // trial's sweep printed one line for each row's text.
+    [Test]
+    public async Task RowsFailingAlikeWithDifferentTextFoldIntoOneLine()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Grow().Fill(ui.Theme.Background).Padding(20).Gap(8).Begin())
+                for (int i = 0; i < 4; i++)
+                    ui.Text($"Row {i}").Key(i + 1).TextColor(ui.Theme.MutedText.WithAlpha(0.3f));
+        }) { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        var output = new StringWriter();
+        HeadlessScript.Execute(host, new StringReader("check\n"), output, interactive: false);
+        string text = output.ToString();
+        Console.WriteLine(text);
+        await Assert.That(text).Contains("1 problem(s)");
+        await Assert.That(text).Contains("(4 alike)");
+    }
+
+    // Wrap() on a row did nothing: it set the row's text wrapping, and a row has no text. Chips in a narrow row now
+    // wrap onto a second line, as WrapItems() does.
+    [Test]
+    public async Task WrapOnARowWrapsItsItems()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Row().Key(1).Width(200).Gap(8).Wrap().Begin())
+                for (int i = 0; i < 4; i++) ui.Box().Key(i + 1).Size(80, 24);
+        }) { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        var tops = new HashSet<float>();
+        for (int id = 0; id < 64; id++)
+            if (host.Elements.TryInspect(id, out ElementInfo e) && e.Bounds.Width == 80) tops.Add(e.Bounds.Y);
+        await Assert.That(tops.Count).IsEqualTo(2);
+    }
+
+    private static int LineHere([System.Runtime.CompilerServices.CallerLineNumber] int line = 0) => line;
+
+    // The trials wanted the tree of an unnamed card they wrote. tree :line gives what that line made; the run's first
+    // line says the theme, which an agent otherwise guessed from a screenshot; shot refuses a path that isn't a PNG;
+    // alloc gives its caveats once a run.
+    [Test]
+    public async Task ScriptSmallFixes()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        int line = 0;
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Padding(20).Gap(8).Begin())
+                for (int i = 0; i < 2; i++)
+                {
+                    line = LineHere(); using (ui.Column().Key(i + 1).Padding(8).Begin())
+                        ui.Text($"Card {i}").Key(1);
+                }
+        }) { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, MinWidth = 300, MinHeight = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        await Assert.That(host.ThemeDescription).IsEqualTo("dark (the app's own)");
+
+        string Run(string script)
+        {
+            var output = new StringWriter();
+            HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
+            return output.ToString();
+        }
+        string tree = Run($"tree :{line}\n");
+        Console.WriteLine(tree);
+        await Assert.That(tree).Contains("-- 1 of 2");
+        await Assert.That(tree).Contains("Card 1");
+        await Assert.That(Run($"tree AgentTrialTests.cs:{line}\n")).Contains("Card 0");
+        await Assert.That(Run("tree :1\n")).Contains("Nothing on the page was made at :1");
+
+        // The trial checked the Gallery at 800x600, under its 1000x640 smallest, and fixed what no one would see.
+        await Assert.That(Run("size 200 200\n")).Contains("smaller than the window can be (300x200");
+        await Assert.That(Run("size 400 300\n")).DoesNotContain("smaller");
+        await Assert.That(Run("shot page\n")).Contains("give a path ending .png");
+
+        string alloc = Run("alloc click \"Card 0\"\nalloc click \"Card 0\"\n");
+        await Assert.That(alloc.Split("run it once before").Length).IsLessThanOrEqualTo(2);
+    }
 }

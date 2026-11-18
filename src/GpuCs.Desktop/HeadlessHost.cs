@@ -336,6 +336,17 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// Fakes the OS switching between light and dark: every window gets the event the desktop host would send.
     /// Handled by the next <see cref="Pump"/>.
     /// </summary>
+    // Whether a script's alloc has said its caveats yet: once a run is enough.
+    internal bool AllocCaveatSaid;
+
+    /// <summary>
+    /// The theme the page is drawn in, as a run's first line says it: <c>dark (follows the system)</c>, or
+    /// <c>dark (the app's own)</c> for an app whose <c>Theme</c> isn't <c>Theme.System</c>.
+    /// </summary>
+    public string ThemeDescription => _app.FollowsSystemTheme
+        ? (Ui.SystemTheme == SystemTheme.Dark ? "dark" : "light") + " (follows the system)"
+        : _app.OwnThemeIsDark is { } dark ? (dark ? "dark" : "light") + " (the app's own)" : "the app's own";
+
     /// <summary>Whether the active app's colours follow <see cref="SetSystemTheme"/> (see <see cref="DesktopApp.FollowsSystemTheme"/>).</summary>
     public bool FollowsSystemTheme => _app.FollowsSystemTheme;
 

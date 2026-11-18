@@ -21,13 +21,15 @@ The loop for a page you wrote:
 1. `check`: unnamed controls, text past its box, content cut off, targets under 24 px, contrast under
    4.5:1, rows with no key and more, one line a problem with `file:line` and a fix in the framework's calls.
 2. `sweep`: `check` at the window's smallest size, each side of each breakpoint (`ui.Below`, `ui.ByWidth`)
-   and its own size, light and dark. A layout breaks most often at a breakpoint itself.
+   and its own size, light and dark. A layout breaks most often at a breakpoint itself. A state the page reaches
+   by input (an error shown, a dialog open) is checked by getting there first: `click "Invite"; sweep`.
 3. `shot page.png`, or `shot part.png "Order" group` for one element scrolled into view, then look at the
    picture. `check` passes pages that look wrong: a tile alone on a line, two labels touching.
 4. `tree "name" depth=2` and `find "name"` say where an element is, how big, and the line that made it.
    `tree` gives a file only where it changes (`· :240` is the file above), counts a control's own parts
    (`+3 parts`; `tree parts` lists them), folds a loop's rows past three (`… 8 more from :303: 'names'`) and
    says what's in a row it cut off at `depth=` (`> "Buy milk" "Remove"`). A name that matches nothing lists the nearest names; `dump` lists all.
+   `tree :88` (or `tree Team.cs:88`) is the tree of what that line of your page made, named or not.
 5. `alloc <command>` after one warm-up run: what a frame allocates. Steady frames allocate nothing.
 6. `film sheet.png 0.3 "name"` after `click ... nosettle`: every frame of an animation in one picture.
 7. `gpu 600`: what the GPU takes a frame on this page, and how many layers and passes it drew.

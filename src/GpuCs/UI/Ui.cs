@@ -69,12 +69,16 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool MenuIcon;           // a menu item that shows an icon before its label
     public bool Expanded;           // a menu title or submenu item whose menu is open
     public bool IsDefault;          // Default(): the button Enter presses in its dialog
+    public bool Invalid;            // Error(): a field whose value is wrong
+    public bool RevealOnAppear;     // scrolled into view when it comes into a window already shown: a field's error
+    public string? FieldLabel, FieldError, FieldHint; // a Field(): what it puts round the app's control as it closes
     public bool Scrim;              // a dialog's scrim: an overlay over the whole window
     public bool Modal;              // a dialog: an overlay centred in the window, holding the keyboard and pointer
     public Vector4 Loop;            // looping motion run by the compositor: LoopKind, period (s), slide from, slide span
     public bool HasProgress;        // a progress bar or spinner: Progress is 0..1, or -1 when indeterminate
     public float Progress;
     public string? Label;           // accessible name (Label(), or a text field's placeholder)
+    public int LabelStart, LabelLength; // Label(span): the name in this render's chars, when Label is null
     public bool LabelIsFallback;    // Label is the placeholder: LabelledBy beats it
     public long LabelledBy;         // key of the element whose words name this one (0 = none)
     public long DescribedBy;        // key of the element whose words describe this one (0 = none)
@@ -1603,6 +1607,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         if (part == ControlPart.Split) AddDivider(_stack[_depth - 1]); // while it is still open
         else if (part == ControlPart.Banner) CloseLast(_stack[_depth - 1]); // the app's actions go before its close button
         else if (part == ControlPart.TableRow) SizeCells(_stack[_depth - 1]);
+        else if (part == ControlPart.Field) CloseField(_stack[_depth - 1]);
         else if (Items[_stack[_depth - 1]].MenuPart == MenuPart.Menu) AlignMenu(_stack[_depth - 1]);
         _depth--;
         if (part == ControlPart.ExpanderBody && _depth > 2) _depth -= 2; // the clip and the expander, opened by Expander()
@@ -1611,11 +1616,13 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             // The table around it, which takes the name the app gave the body (what Table() returned).
             ref ElementDesc<TMsg> body = ref Items[_stack[_depth]];
             ref ElementDesc<TMsg> table = ref Items[_stack[_depth - 1]];
-            if (body.Label != null && table.Label == null)
+            if ((body.Label != null || body.LabelLength > 0) && table.Label == null && table.LabelLength == 0)
             {
                 table.Label = body.Label;
+                (table.LabelStart, table.LabelLength) = (body.LabelStart, body.LabelLength);
                 table.LabelIsFallback = body.LabelIsFallback;
                 body.Label = null;
+                body.LabelLength = 0;
             }
             _depth--; // the table, opened by Table()
         }
@@ -2128,8 +2135,17 @@ public readonly struct Element<TMsg> where TMsg : struct
     public Element<TMsg> RingsFocus(bool on = true) { D.RingsFocus = on; return this; }
     public Element<TMsg> TextColor(ColorF color) { D.Paint.TextColor = color; return this; }
     public Element<TMsg> TextAlign(TextAlign align) { D.Text.Align = align; return this; }
-    /// <summary>Wraps at spaces to the element's fixed width or max width.</summary>
-    public Element<TMsg> Wrap(bool wrap = true) { D.Text.Wrap = wrap; return this; }
+    /// <summary>
+    /// Text wraps at spaces to the element's width or max width. On a row or column, which has no text of its own, its
+    /// items wrap onto more lines, as <see cref="WrapItems"/>: <c>ui.Row().Gap(8).Wrap()</c> is a row of chips that wraps.
+    /// </summary>
+    public Element<TMsg> Wrap(bool wrap = true)
+    {
+        ref ElementDesc<TMsg> d = ref D;
+        if (d.HasText || d.IsParagraph) d.Text.Wrap = wrap;
+        else d.Layout.Wrap = wrap;
+        return this;
+    }
     /// <summary>Truncates lines that don't fit the arranged width with "…".</summary>
     public Element<TMsg> Ellipsis(bool ellipsis = true) { D.Text.Ellipsis = ellipsis; return this; }
     /// <summary>Line height as a multiple of the font size (0 = the font's own).</summary>
@@ -2155,11 +2171,11 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// <summary>Message delivered to the app's Update when this element is clicked (pressed and released over it).</summary>
     public Element<TMsg> OnClick(TMsg message) { D.Click = message; D.HasClick = true; return this; }
 
-    /// <summary>For a <see cref="Ui{TMsg}.Popup"/>: message delivered when the user presses outside it or presses Escape.</summary>
     /// <summary>For a <c>TextField</c>: delivered after each edit the user makes to its text (typing, deleting, pasting,
     /// undo), not when the app sets the text. A search box reads the new text here to filter as it is typed.</summary>
     public Element<TMsg> OnChange(TMsg message) { D.Change = message; D.HasChange = true; return this; }
 
+    /// <summary>For a <see cref="Ui{TMsg}.Popup"/>: message delivered when the user presses outside it or presses Escape.</summary>
     public Element<TMsg> OnDismiss(TMsg message) { D.Dismiss = message; D.HasDismiss = true; return this; }
 
     /// <summary>
@@ -2168,6 +2184,22 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// used as a dialog.
     /// </summary>
     public Element<TMsg> Default(bool isDefault = true) { D.IsDefault = isDefault; return this; }
+
+    /// <summary>
+    /// Marks a field's value as wrong: its border turns <see cref="Theme.Error"/>, a screen reader hears it as invalid
+    /// with <paramref name="message"/> as its description, and <c>check</c> and <c>find</c> say invalid. Null clears it.
+    /// <see cref="Ui{TMsg}.Field"/> does this and shows the message under the field.
+    /// </summary>
+    public Element<TMsg> Error(string? message)
+    {
+        ref ElementDesc<TMsg> d = ref D;
+        d.Invalid = message != null;
+        if (message == null) return this;
+        d.Paint.BorderColor = _ui.Theme.Error;
+        d.Paint.BorderWidth = MathF.Max(1, d.Paint.BorderWidth);
+        if (message.Length > 0) d.Description = message;
+        return this;
+    }
 
     /// <summary>
     /// Message delivered for a right-button press on this element (or anything in it that has no menu of its own),
@@ -2409,7 +2441,24 @@ public readonly struct Element<TMsg> where TMsg : struct
     /// The element's accessible name, used instead of its text: for icon-only buttons, or a field described by
     /// a label elsewhere. Pass a string the app keeps (a literal or a field): it is stored, not copied.
     /// </summary>
-    public Element<TMsg> Label(string label) { D.Label = label; D.LabelIsFallback = false; return this; }
+    public Element<TMsg> Label(string label) { D.Label = label; D.LabelLength = 0; D.LabelIsFallback = false; return this; }
+
+    /// <summary>
+    /// The accessible name from a span, copied into this render: a name with a value in it, one per row,
+    /// <c>.Label(ui.Format($"Remove {name}"))</c>, allocates nothing while it stays the same.
+    /// </summary>
+    public Element<TMsg> Label(ReadOnlySpan<char> label)
+    {
+        int start = _ui.CharCount;
+        _ui.AppendChars(label);
+        ref ElementDesc<TMsg> d = ref D;
+        d.Label = null;
+        d.LabelStart = start;
+        d.LabelLength = label.Length;
+        d.LabelIsFallback = false;
+        if (label.IsEmpty) d.Label = "";
+        return this;
+    }
 
     /// <summary>
     /// Named by another element's text (ARIA <c>aria-labelledby</c>): a setting's title for its slider or

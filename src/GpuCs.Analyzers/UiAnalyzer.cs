@@ -90,12 +90,23 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
         if (at is not IArgumentOperation { Parent: IInvocationOperation call } arg || !types.IsUiCall(call.TargetMethod)) return;
         string name = call.TargetMethod.Name;
-        bool span = arg.Parameter?.Type is INamedTypeSymbol { Name: "ReadOnlySpan" };
+        bool span = TakesSpan(call.TargetMethod, arg.Parameter);
         string how = name is "Text" or "Span" && branch
             ? $"ui.{name}($\"...\") formats with nothing allocated only when the $\"...\" is its whole argument, so call ui.{name} in each branch: if (...) ui.{name}(\"...\"); else ui.{name}($\"...\");"
             : span ? $"ui.Format($\"...\") formats into the render's own text with nothing allocated: {name}(..., ui.Format($\"...\"))"
             : $"{name} keeps a string, so make it once: a field set when the value changes, or a static array for a fixed set ({name}(Names[i]))";
         c.ReportDiagnostic(Diagnostic.Create(StringEachRender, op.Syntax.GetLocation(), $"$\"...\" passed to {name}", how));
+    }
+
+    // The parameter is a span, or the method has an overload taking a span there (Label(string) and Label(span)).
+    private static bool TakesSpan(IMethodSymbol method, IParameterSymbol? parameter)
+    {
+        if (parameter is null) return false;
+        if (parameter.Type is INamedTypeSymbol { Name: "ReadOnlySpan" }) return true;
+        foreach (ISymbol m in method.ContainingType.GetMembers(method.Name))
+            if (m is IMethodSymbol o && o.Parameters.Length == method.Parameters.Length
+                && o.Parameters[parameter.Ordinal].Type is INamedTypeSymbol { Name: "ReadOnlySpan" }) return true;
+        return false;
     }
 
     // GPUCS001 too: "Total: " + n passed to the UI is a new string each render, as $"..." into a string is; the
@@ -113,7 +124,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
         if (at is not IArgumentOperation { Parent: IInvocationOperation call } arg || !types.IsUiCall(call.TargetMethod)) return;
         string name = call.TargetMethod.Name;
-        bool span = arg.Parameter?.Type is INamedTypeSymbol { Name: "ReadOnlySpan" };
+        bool span = TakesSpan(call.TargetMethod, arg.Parameter);
         string how = name is "Text" or "Span" && !branch
             ? $"write it as one $\"...\" with the values in holes, ui.{name}($\"Total: {{n}}\"), and it is formatted into the render's own text"
             : span ? $"write it as ui.Format($\"...\") with the values in holes: {name}(..., ui.Format($\"Total: {{n}}\"))"

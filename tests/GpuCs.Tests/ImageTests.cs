@@ -126,12 +126,12 @@ public class ImageTests
         var plain = new SceneApp(ui => ui.Text("No images here").Key(1));
         using var host = new HeadlessHost(plain, new HeadlessOptions { Width = 300, Height = 200, Render = false });
         host.Settle();
-        int renders = plain.Stats.RenderCount;
+        int renders = plain.RenderStats.RenderCount;
 
         using ImageSource photo = ImageSource.Load(TestImages.PathOf("photo.jpg"));
         await Assert.That(photo.Wait(TimeSpan.FromSeconds(10))).IsTrue();
         host.Advance(3);
-        await Assert.That(plain.Stats.RenderCount).IsEqualTo(renders);
+        await Assert.That(plain.RenderStats.RenderCount).IsEqualTo(renders);
 
         // A window showing it while it loads renders once more when it is ready.
         using ImageSource badge = ImageSource.Load(TestImages.PathOf("badge.png"));

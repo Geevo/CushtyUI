@@ -214,6 +214,7 @@ public sealed partial class ElementTree<TMsg>
             if (input.Expanded != 0) state = (state & ~SemanticState.Expanded) | SemanticState.Expandable | (input.Expanded == 2 ? SemanticState.Expanded : 0);
         }
         if (node.IsDefault) state |= SemanticState.Default;
+        if (node.Invalid) state |= SemanticState.Invalid;
         if (node.Draggable) state |= SemanticState.Draggable;
         if (node.HasText && _editors[n] == null && SelectableRoot(n) >= 0) state |= SemanticState.SelectableText;
         if (node.HasDrop || node.HasFileDrop) state |= SemanticState.DropTarget;

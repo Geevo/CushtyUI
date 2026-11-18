@@ -194,6 +194,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public MenuPart MenuPart;
         public bool Expanded;           // a menu title or submenu item whose menu is open
         public bool IsDefault;          // the button Enter presses in its dialog
+        public bool Invalid;            // a field whose value is wrong (Error, Field)
         public bool Scrim;              // a dialog's scrim: placed over the whole window
         public bool Modal;              // a dialog: centred in the window; holds the keyboard and the pointer
         public Vector4 SentLoop;        // the looping motion last sent (SetLoop)
@@ -374,6 +375,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// Reconciles <paramref name="ui"/> into the tree and lays it out. With <paramref name="animate"/>
     /// false (e.g. window resize) every change snaps regardless of <c>Animate()</c>.
     /// </summary>
+    private readonly List<int> _revealNew = [];
+
     public void Update(Ui<TMsg> ui, double now, bool animate = true)
     {
         ui.Finish();
@@ -419,6 +422,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             LayoutPasses++;
         }
         if (_orderDirty) AssignOrder();
+        foreach (int r in _revealNew)
+            if (_nodes[r].Alive) RevealInScroller(r);
+        _revealNew.Clear();
         TrackMenus();
         ApplyPendingDay();
         CollectNoHit();
@@ -703,7 +709,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             node.SelectPart = desc.SelectPart;
             if (!desc.TabIndicator) node.OptionIndex = desc.OptionIndex; // an underline keeps the tab it was under
-            _labels[n] = desc.Label;
+            if (desc.Label == null && desc.LabelLength > 0)
+            {
+                // A name formatted this render: a string only when it changed.
+                ReadOnlySpan<char> label = _chars.AsSpan(desc.LabelStart, desc.LabelLength);
+                if (!label.SequenceEqual(_labels[n])) _labels[n] = new string(label);
+            }
+            else _labels[n] = desc.Label;
             _sources[n] = new SourceRef(desc.SourceFile, desc.SourceLine, desc.SourceMember);
             _a11y[n] = new A11y { LabelledBy = desc.LabelledBy, DescribedBy = desc.DescribedBy, Description = desc.Description, LabelIsFallback = desc.LabelIsFallback };
             node.Role = desc.Role;
@@ -719,6 +731,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.MenuPart = desc.MenuPart;
             node.Expanded = desc.Expanded;
             node.IsDefault = desc.IsDefault;
+            node.Invalid = desc.Invalid;
+            // An error that comes under a field already shown is scrolled to: it may be below the window's edge.
+            if (node.IsNew && desc.RevealOnAppear && node.Parent >= 0 && _nodes[node.Parent].HasSentRect) _revealNew.Add(n);
             node.Scrim = desc.Scrim;
             node.Modal = desc.Modal;
             node.Disabled = disabled;

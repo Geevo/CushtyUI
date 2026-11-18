@@ -96,7 +96,7 @@ public sealed partial class ElementTree<TMsg>
             if (IsListRow(n)) break;
             if (_nodes[n].HasClick || _editors[n] != null || IsInputControl(n) || _nodes[n].Overlay) return false; // a control in a row
         }
-        if (n < 0) return false;
+        if (n < 0 || _controls[n] is TableState { Selectable: false }) return false;
         _now = now;
         LastCommands = 0;
         PressRow(n, chevron >= 0, modifiers, clicks, out message);
@@ -158,7 +158,7 @@ public sealed partial class ElementTree<TMsg>
         message = default;
         if (_focused < 0) return false;
         int list = IsListContainer(_focused) ? _focused : IsListRow(_focused) ? _nodes[_focused].Parent : -1;
-        if (list < 0 || !IsListContainer(list) || (modifiers & KeyModifiers.Alt) != 0) return false;
+        if (list < 0 || !IsListContainer(list) || (modifiers & KeyModifiers.Alt) != 0 || _controls[list] is TableState { Selectable: false }) return false;
         _now = now;
         LastCommands = 0;
         message = _clicks[list];
