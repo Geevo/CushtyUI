@@ -356,7 +356,7 @@ public sealed partial class GalleryApp
         int gap = dragged == null ? -1 : ui.DropSlot(drop, _edDocs.IndexOf(dragged));
 
         using (ui.Row().Key(2).FillWidth().Padding(new Edges(8, 2, 8, 6)).Gap(4).AlignItems(Align.Center)
-            .OnDrop(drop).Animate(t.Spring).Role(Role.TabList).Label("Documents").Begin())
+            .OnDrop(drop).Role(Role.TabList).Label("Documents").Begin())
         {
             int shown = 0;
             for (int i = 0; i <= _edDocs.Count; i++)

@@ -1,3 +1,4 @@
+using System.Numerics;
 using GpuCs.Compositing;
 using GpuCs.Diagnostics;
 using GpuCs.Graphics.WebGpu;
@@ -357,7 +358,15 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     }
 
     /// <summary>Queues an event; it is handled by the next <see cref="Pump"/>. A zero timestamp means "now".</summary>
-    public void Post(PlatformEvent ev) => Ui.PostEvent(ev);
+    public void Post(PlatformEvent ev)
+    {
+        if (ev.Kind is PlatformEventKind.PointerMove or PlatformEventKind.PointerDown or PlatformEventKind.PointerUp)
+            Pointer = new Vector2(ev.X, ev.Y);
+        Ui.PostEvent(ev);
+    }
+
+    /// <summary>Where the last pointer event put the pointer (logical px).</summary>
+    public Vector2 Pointer { get; private set; }
 
     /// <summary>
     /// Handles queued events, runs a due app timer, publishes the app's commands and produces a frame at the
@@ -729,12 +738,16 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         if (release) PointerUp(x1, y1);
     }
 
-    /// <summary>Drags the element named <paramref name="from"/> onto the middle of <paramref name="to"/>, and settles.</summary>
-    public void Drag(string from, string to)
+    /// <summary>
+    /// Drags the element named <paramref name="from"/> onto the middle of <paramref name="to"/>, and settles. With
+    /// <paramref name="release"/> false the button stays down over <paramref name="to"/> (let go with <see cref="PointerUp(float, float)"/>
+    /// at <see cref="Pointer"/>); with <paramref name="settle"/> false what the drag started is still moving.
+    /// </summary>
+    public void Drag(string from, string to, bool release = true, bool settle = true)
     {
         SemanticNode a = Find(from), b = Find(to);
-        DragTo(a.Bounds.X + a.Bounds.Width / 2, a.Bounds.Y + a.Bounds.Height / 2, b.Bounds.X + b.Bounds.Width / 2, b.Bounds.Y + b.Bounds.Height / 2);
-        Settle();
+        DragTo(a.Bounds.X + a.Bounds.Width / 2, a.Bounds.Y + a.Bounds.Height / 2, b.Bounds.X + b.Bounds.Width / 2, b.Bounds.Y + b.Bounds.Height / 2, release: release);
+        if (settle) Settle();
     }
 
     /// <summary>Files dragged in from another app and dropped at (x, y): the drop events SDL sends, then pumps.</summary>

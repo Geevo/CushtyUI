@@ -39,6 +39,7 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> list = Column().FillWidth().Grow().Padding(4).Virtualize(count, ListRowHeight).Scrollbars();
         // Rows matched by position would slide another row's label into each place, so only rows with ids move.
         if (count > 0 && rows[0].Id >= 0) list.Animate(Theme.Spring);
+        else list.Snap();
         ref ElementDesc<TMsg> d = ref Items[list.Index];
         d.Part = ControlPart.Tree;
         d.Control = state;

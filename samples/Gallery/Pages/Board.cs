@@ -217,9 +217,9 @@ public sealed partial class GalleryApp
             }
             if (refuses)
                 ui.Text("Doing is full. Finish something first.").Key(2).FontSize(Look.Caption).TextColor(t.Error).Padding(6, 0);
-            // The list is the drop target; Animate so the cards slide apart while the pointer drags.
+            // The list is the drop target.
             using (ui.Column().Key(3).FillWidth().Grow().MinHeight(BoardCardHeight * 2).Padding(BoardPad).Gap(BoardCardGap)
-                .OnDrop(drop).Animate(t.Spring).Begin())
+                .OnDrop(drop).Begin())
             {
                 for (int v = 0, i = 0; v <= n; v++)
                 {

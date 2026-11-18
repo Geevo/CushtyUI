@@ -540,7 +540,7 @@ public sealed partial class GalleryApp
                 ui.Text("Watchlist").Key(1).FontSize(Look.Lead).Bold().Grow();
                 ui.Text("8 stocks").Key(2).FontSize(Look.Caption).TextColor(t.MutedText);
             }
-            using (ui.Column().Key(2).FillWidth().Gap(2).OnDrop(drop).Animate(t.Spring).Role(Role.List).Label("Watchlist").Begin())
+            using (ui.Column().Key(2).FillWidth().Gap(2).OnDrop(drop).Role(Role.List).Label("Watchlist").Begin())
                 for (int v = 0, i = 0; v < 8; v++)
                 {
                     if (v == gap)

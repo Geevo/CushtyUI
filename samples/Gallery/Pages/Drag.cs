@@ -83,8 +83,7 @@ public sealed partial class GalleryApp
             int gap = dragged < 0 ? -1 : ui.DropSlot(new Msg(Act.DdListDrop), Array.IndexOf(_order, dragged));
             using (ui.Column().Key(1).Width(380).Height(264).Scroll().Scrollbars().Radius(Look.ControlRadius).Fill(StageFill(t))
                 .Border(1, t.Border).Role(Role.List).Label("Today").Begin())
-            // Animate: what moves while the pointer drags snaps unless it asks for a spring, and the rows should slide.
-            using (ui.Column().Key(1).FillWidth().Padding(ListPad).OnDrop(new Msg(Act.DdListDrop)).Animate(t.Spring).Begin())
+            using (ui.Column().Key(1).FillWidth().Padding(ListPad).OnDrop(new Msg(Act.DdListDrop)).Begin())
             {
                 // The rows in the order they show: the dragged one left out, the gap in its place.
                 for (int v = 0, i = 0; v < _order.Length; v++)
@@ -153,7 +152,7 @@ public sealed partial class GalleryApp
                 for (int i = 0; i < SortFiles.Length; i++)
                     if (_fileBucket[i] < 0) FileChip(ui, i, t);
             }
-            using (ui.Row().Key(2).Gap(12).WrapItems(balance: true).Animate(t.Spring).Begin())
+            using (ui.Row().Key(2).Gap(12).WrapItems(balance: true).Begin())
                 for (int b = 0; b < BucketNames.Length; b++)
                 {
                     bool closed = b == 3;
@@ -267,7 +266,6 @@ public sealed partial class GalleryApp
                             .Translate(x, 0).Opacity(_gone[i] ? 0 : Math.Max(0.2f, 1 - Math.Abs(x) / 420))
                             .OnDrag(_swipe[i], new Msg(Act.DdSwipe, i)).OnKey(_swipeKey, new Msg(Act.DdSwipeKey, i)).Focusable()
                             .Cursor(_swipeHeld[i] ? PointerCursor.Grabbing : PointerCursor.Grab).Role(Role.Group).Label(SwipeLabels[i]);
-                        if (_swipeHeld[i]) card.Snap();
                         using (card.Begin())
                         {
                             ui.Box().Key(1).Size(36, 36).Radius(18).Fill(LaneColors[i]).Role(Role.Decoration);

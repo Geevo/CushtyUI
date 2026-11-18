@@ -31,7 +31,9 @@ public static class HeadlessScript
           click "name" [role] [double] [nosettle]  click the middle of an element (scrolled into view), twice with double
           click <x> <y> [double]        click at a point (logical px)
           menu "name" [role]            right-click an element (opens its context menu)
-          drag "from" "to"              drag one element onto another (the middle of each)
+          drag "from" "to" [hold] [nosettle]  drag one element onto another (the middle of each); with hold the
+                                        button stays down over it, to look at or film the drag, until release
+          release                       let go of the button where the pointer is
           dropfile "name" <path>...     drop files from another app onto an element
           droptext "name" "text"        drop text from another app onto an element
           hover "name" [role]           move the pointer over an element
@@ -349,7 +351,16 @@ public static class HeadlessScript
             }
             case "film": Film(host, t, output); break;
             case "menu": host.ContextClick(t[Arg(t, 1)], RoleAt(t, 2)); break;
-            case "drag": host.Drag(t[Arg(t, 1)], t[Arg(t, 2)]); break;
+            case "drag":
+            {
+                bool settle = t[^1] != "nosettle";
+                if (!settle) t.RemoveAt(t.Count - 1);
+                bool hold = t[^1] == "hold";
+                if (hold) t.RemoveAt(t.Count - 1);
+                host.Drag(t[Arg(t, 1)], t[Arg(t, 2)], release: !hold, settle: settle);
+                break;
+            }
+            case "release": host.PointerUp(host.Pointer.X, host.Pointer.Y); host.Settle(); break;
             case "dropfile" or "droptext":
             {
                 SemanticNode n = host.Find(t[Arg(t, 1)]);

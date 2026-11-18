@@ -62,9 +62,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     /// <summary>
     /// <see cref="MotionMode.Full"/> (the default): every change to an element's bounds or paint springs, on the
-    /// theme's spring or an <c>Animate</c> one, and a theme change fades. <see cref="MotionMode.Off"/>: only
-    /// elements with <c>Animate</c> move. Either way an element's first frame, a window resize, rows of a
-    /// virtualised list, what moves while the pointer drags and what typing reflows are placed at once, and reduced motion snaps all.
+    /// theme's spring or an <c>Animate</c> one, what comes into a parent on screen fades in, what goes fades out
+    /// where it was, and a theme change fades; an element inherits this from its parent, <c>Snap</c> turning it
+    /// off for a subtree and <c>Animate</c> back on. <see cref="MotionMode.Off"/>: only elements with
+    /// <c>Animate</c> move. Either way an element's first frame, a window resize, a virtualised list's rows as
+    /// it scrolls, what follows the pointer (a drag preview, all a held <c>OnDrag</c>, slider or column edge
+    /// changes) and what typing reflows are placed at once, and reduced motion snaps all. A drag and drop is
+    /// not a hold: what it moves aside springs.
     /// </summary>
     public MotionMode Motion { get; set; } = MotionMode.Full;
 
@@ -88,6 +92,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public uint EnterGeneration;    // == _generation: it comes into a list whose rows move, from EnterShift off its place
         public float EnterShift;
         public bool EnterFades;         //   and fades in (it was inserted, not carried in from past the window)
+        public bool Appears;            // new under a parent already shown, with motion: fades in where layout puts it
         public bool MeasureDirty;
         public bool ArrangeDirty;
         public bool HasClick;
@@ -586,6 +591,21 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling) LeaveRow(c, dy, spring);
     }
 
+    // What goes from a parent still on screen fades out where it was, as what appears fades in (Appears), when it
+    // and its parent move: not a popup (its own fade), a virtual list's row (LeaveRow) or what typing or a hold took.
+    private bool Disappears(int n, int parent)
+    {
+        ref Node node = ref _nodes[n];
+        return node.Animated && _animateLayout && node.HasSentRect && node.HasSentPaint && !node.Overlay
+            && _nodes[parent].Animated && _nodes[parent].HasSentRect && !_nodes[parent].Virtual;
+    }
+
+    private void FadeOutSubtree(int n, in SpringSpec fade)
+    {
+        Send(CompositorCommand.Retire(n + 1, _now, fade, fadeOut: true));
+        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling) FadeOutSubtree(c, fade);
+    }
+
     // Each visual fades out under a ghost id (a retire takes along only what the visual clips, so each is sent).
     private void RetireSubtree(int n)
     {
@@ -634,8 +654,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         ref ElementDesc<TMsg> desc = ref items[d];
         bool inert = desc.Inert || parentInert;
         bool disabled = desc.Disabled || parentDisabled || inert; // inert takes no input, as disabled does, but isn't dimmed
-        bool own = desc.Animated || (parentOwn && !desc.Snap);
-        bool animated = own || (parentAnimated && !desc.Snap);
+        // A drag preview follows the pointer, so it and what's in it are placed at once, as Snap does.
+        bool snap = desc.Snap || desc.Follow;
+        bool own = desc.Animated || (parentOwn && !snap);
+        bool animated = own || (parentAnimated && !snap);
         SpringSpec spring = desc.Animated ? desc.Spring : parentSpring;
         bool rowMotion = false;
         int countChange = 0;
@@ -649,6 +671,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Animated = animated;
             node.OwnSpring = own;
             node.Spring = spring;
+            // What comes into a parent already on screen fades in, as what moves springs, unless something else
+            // brings it: a popup, a morph or transition, a virtual list's rows (EnterRow).
+            if (node.IsNew)
+                node.Appears = animated && _animateLayout && node.Parent >= 0 && _nodes[node.Parent].HasSentRect
+                    && !_nodes[node.Parent].Virtual && !desc.Overlay && desc.Paint.Morph == 0 && desc.Transition.Kind == TransitionKind.Morph;
             node.HasClick = desc.HasClick;
             _clicks[n] = desc.Click;
             if (desc.Input > 0)
@@ -744,7 +771,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // A popup keeps its clip ancestor for the scroll offset it moves with, but isn't clipped by it.
             // Opacity other than 1 makes the node a group for good (an animation ending at 1 doesn't re-place
             // the subtree); a group that doesn't clip passes opacity through without clipping.
-            if (desc.Paint.Opacity != 1 || desc.Disabled || desc.Paint.ShowOnHover) node.AlphaGroup = true;
+            if (desc.Paint.Opacity != 1 || desc.Disabled || desc.Paint.ShowOnHover || node.Appears) node.AlphaGroup = true;
             // A loop moves its subtree too, and so does a transition.
             if (!desc.Paint.Transform.IsIdentity || desc.Loop.X != 0 || desc.Transition.Kind != TransitionKind.Morph) node.TransformGroup = true;
             // A drag preview doesn't clip what it holds: a card scaled up as it lifts keeps its edges.
@@ -764,7 +791,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 countChange = desc.VirtualCount - node.VCount;
                 ListRows? rows = desc.Control as ListRows;
                 // Rows of their own heights don't slide by a stride; a new message can bring its own transition.
-                rowMotion = node.Virtual && own && _animateLayout && node.HasSentRect && countChange != 0 && rows == null;
+                // By default (no Animate of its own) only when the window stayed where it was: a filter that drops a list
+                // scrolled deep to a few rows jumps to the new end at once.
+                rowMotion = node.Virtual && (own || animated && desc.VirtualFirst == node.VFirst) && _animateLayout && node.HasSentRect
+                    && countChange != 0 && rows == null;
                 if (!node.Virtual) _virtualByPath[node.Path] = n;
                 if (!node.Virtual || node.VCount != desc.VirtualCount || node.VRowHeight != desc.RowHeight || node.VFirst != desc.VirtualFirst
                     || !ReferenceEquals(node.VRows, rows) || rows != null && rows.Version != node.VRowsVersion)
@@ -888,8 +918,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 _nodes[cn].RowIndex = row;
             }
 
-            // A virtualised list's rows are matched by slot, so a scroll would slide each one to another row's place.
-            Reconcile(items, dc, cn, desc.Virtual ? own : animated, own, spring, childClip, disabled, inert);
+            // A virtualised list's rows may be matched by slot, so a scroll would slide each one to another row's
+            // place: they move by default only when rows came or went (rowMotion), which a scroll never does.
+            Reconcile(items, dc, cn, desc.Virtual ? own || rowMotion : animated, own, spring, childClip, disabled, inert);
         }
         if (prev < 0) _nodes[n].FirstChild = -1;
         if (cursor != oldEnd) orderChanged = true;
@@ -913,7 +944,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             if (_nodes[old].HasSentRect && _nodes[old].HasSentPaint && _animateLayout && (_nodes[old].Paint.Morph != 0 || _nodes[old].ReplacedBy != 0))
                 AddMorphSource(old);
-            else RemoveSubtree(old);
+            else
+            {
+                if (Disappears(old, n)) FadeOutSubtree(old, new SpringSpec(_nodes[old].Spring.Duration * RowLeaveFade, 0));
+                RemoveSubtree(old);
+            }
         }
         _scratchTop = oldStart;
 
@@ -2760,7 +2795,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.SentRect = r;
             return;
         }
-        bool animate = node.Animated && _animateLayout && node.HasSentRect;
+        bool animate = node.Animated && !node.Follow && _animateLayout && node.HasSentRect;
         if (node.TabIndicator)
         {
             // The underline stretches: its leading edge goes on a quick spring, the trailing one catches up.
@@ -2779,6 +2814,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Send(animate
             ? CompositorCommand.Animate(n + 1, VisualProperty.Bounds, v, node.Spring, _now)
             : CompositorCommand.Set(n + 1, VisualProperty.Bounds, v, _now));
+        if (!node.HasSentRect && node.Appears && node.HasSentPaint)
+        {
+            Send(CompositorCommand.Set(n + 1, VisualProperty.Opacity, default, _now));
+            Send(CompositorCommand.Animate(n + 1, VisualProperty.Opacity, new Vector4(node.SentOpacity, 0, 0, 0), node.Spring, _now));
+        }
+        node.Appears = false;
         node.SentRect = r;
         node.HasSentRect = true;
     }

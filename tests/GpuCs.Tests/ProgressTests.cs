@@ -137,10 +137,11 @@ public class ProgressTests
             host.Advance(1);
             await Assert.That(FramesOver(host, 1)).IsGreaterThanOrEqualTo(59);
 
-            // Removed: none.
+            // Removed: it fades out, a few frames, and then none.
             s.Spinner = false;
             app.Rerender();
             host.Pump();
+            await Assert.That(FramesOver(host, 0.5)).IsLessThanOrEqualTo(8);
             await Assert.That(FramesOver(host, 1)).IsEqualTo(0);
         }
     }
@@ -173,6 +174,7 @@ public class ProgressTests
             s.Bar = false;
             app.Rerender();
             host.Pump();
+            await Assert.That(FramesOver(host, 0.5)).IsLessThanOrEqualTo(8);
             await Assert.That(FramesOver(host, 1)).IsEqualTo(0);
         }
     }

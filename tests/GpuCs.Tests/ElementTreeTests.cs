@@ -181,7 +181,9 @@ public class ElementTreeTests
         await Assert.That(sink.Creates).IsEqualTo(1);
         await Assert.That(sink.Removes).IsEqualTo(1);
         await Assert.That(tree.NodeCount).IsEqualTo(5); // root + 4
-        await Assert.That(sink.Compositor.VisualCount).IsEqualTo(5);
+        // The removed one fades out under a ghost id: root + 4 + it.
+        await Assert.That(sink.Compositor.RetiringVisualCount).IsEqualTo(1);
+        await Assert.That(sink.Compositor.VisualCount).IsEqualTo(6);
     }
 
     [Test]
