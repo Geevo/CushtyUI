@@ -201,15 +201,20 @@ internal static unsafe class WindowMove
     private static void OnToplevelConfigure(nint data, nint toplevel, int width, int height, nint states)
     {
         // xdg_toplevel states: maximized 1, fullscreen 2, tiled left/right/top/bottom 5 to 8. Any of them: no margin.
-        bool floating = true;
+        // Resizing 3: the edge is being dragged.
+        bool floating = true, resizing = false;
         if (states != 0)
         {
             nuint size = *(nuint*)states;
             uint* state = *(uint**)(states + 2 * sizeof(nuint));
             for (nuint i = 0; i < size / 4; i++)
+            {
                 if (state[i] is 1 or 2 or >= 5 and <= 8) floating = false;
+                if (state[i] == 3) resizing = true;
+            }
         }
-        if (s_framed.TryGetValue(toplevel, out Sdl3Window? window)) window.OnConfigure(ref width, ref height, floating);
+        s_framed.TryGetValue(toplevel, out Sdl3Window? window);
+        window?.OnConfigure(ref width, ref height, floating, resizing);
         s_sdlConfigure(data, toplevel, width, height, states);
     }
 

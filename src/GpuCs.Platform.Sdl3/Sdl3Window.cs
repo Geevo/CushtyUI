@@ -17,6 +17,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     private nint _metalView;
     private int _lastPixelW, _lastPixelH;
     private float _lastScale;
+    private nint _waylandViewport; // SDL's wp_viewport for the window, 0 off Wayland
+    private volatile float _density = 1; // pixels per window unit, written on the main thread for the render thread
     private int _lastInset;
     private readonly double _nsToStopwatch = Stopwatch.Frequency / 1e9;
 
@@ -99,6 +101,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             nint hwnd = GetPointer(Sdl.SDL_GetWindowProperties(_window), "SDL.window.win32.hwnd");
             if (hwnd != 0) WindowsFrame.Attach(hwnd);
         }
+        if (VideoDriver == "wayland") _waylandViewport = GetPointer(Sdl.SDL_GetWindowProperties(_window), "SDL.window.wayland.viewport");
+        _density = Sdl.SDL_GetWindowPixelDensity(_window);
         if (s_wakeType == 0) s_wakeType = Sdl.SDL_RegisterEvents(2); // presentation changed, plain wake
         _wakeType = s_wakeType;
         if (Environment.GetEnvironmentVariable("GPUCS_BENCH_WHEEL") is { Length: > 0 } wheel) StartBench(wheel, key: false);
@@ -185,9 +189,18 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
 
     public void SetMinimumSize(int width, int height)
     {
-        int m = _ownShadow ? (int)ShadowMargin : 0; // the surface's size, and the margin is the surface's
+        (_minW, _minH) = (width, height);
+        // Until Show has the toplevel's configures (WindowMove.HookToplevel), SDL takes them as the surface's size,
+        // and its minimum, the margin included, keeps the first from shrinking the window into its margin.
+        int m = _ownShadow && _toplevel == 0 ? (int)_margin : 0;
         Sdl.SDL_SetWindowMinimumSize(_window, width + 2 * m, height + 2 * m);
     }
+
+    // With a frame of our own on Wayland SDL's window is the surface, a shadow margin round the window, but SDL gives
+    // xdg_toplevel its minimum as it is and the compositor reads it as the window geometry's: given the surface's,
+    // 1156 for a Gallery made to go down to 1000, KWin grew the window to 1156 whenever SDL's frame callback sent it
+    // again (SetMinMaxDimensions, before each ack), the edge dragged to the minimum. Once shown, the window's own.
+    private int _minW, _minH;
 
     // A frame of our own on Wayland: the surface is the window and a margin on each side, in which the app draws the
     // window's shadow (Compositor.Inset) and the edges can be taken from a little outside the window, as with the
@@ -202,8 +215,16 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     private static float ResizeOutside => s_style.ResizeOutside;
     private readonly bool _ownShadow;
     private float _margin;
-    private int _frameW, _frameH, _frameMargin = -1;
+    private int _frameW, _frameH, _frameMargin = -1; // the geometry last sent, under _frameLock
     private nint _toplevel;
+    // Whether the render thread has presented, under _frameLock; and the margin of each surface size configured
+    // lately, newest last, for it to find the margin a frame was drawn with.
+    private readonly Lock _frameLock = new();
+    private bool _dragging; // the compositor's last configure said its edge is being dragged, under _frameLock
+    private bool _presenting;
+    private readonly (int W, int H, int Margin)[] _configured = new (int, int, int)[8];
+    private int _configuredCount;
+    private int _presentedW, _presentedH; // logical size of the last frame presented, under _frameLock
 
     /// <summary>
     /// Physical px of transparent margin round the window on each side, where the app draws its shadow (0 when the
@@ -216,9 +237,10 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     private float Offset => _margin == 0 ? 0 : Inset / Scale;
 
     /// <summary>A configure from the compositor, before SDL takes it: its size is the window's, SDL's is the surface's.</summary>
-    internal void OnConfigure(ref int width, ref int height, bool floating)
+    internal void OnConfigure(ref int width, ref int height, bool floating, bool resizing)
     {
         _margin = floating ? ShadowMargin : 0;
+        lock (_frameLock) _dragging = resizing;
         if (width <= 0 || height <= 0) return; // SDL keeps its size, the surface's
         int m = (int)_margin;
         width += 2 * m;
@@ -234,14 +256,70 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         UpdateFrame(w, h);
     }
 
+    // While the edge is dragged the geometry goes with the frame drawn for it. Sent here as each configure came, the
+    // next commit, a frame drawn for the old size, carried the new one, and KWin moved the window sideways for a
+    // frame, 78, 52 and 12 px in one fast drag of the right edge. So during a drag the render thread sends it
+    // (BeforePresent) and this keeps each size's margin for it. Otherwise it goes here, as the configure comes:
+    // an older frame's size committed then is taken by KWin as the size the window wants, which at startup left the
+    // Gallery at its own default size rather than the one the compositor gave it.
     private void UpdateFrame(int w, int h)
     {
         int m = (int)_margin;
-        if (!_ownShadow || (w == _frameW && h == _frameH && m == _frameMargin)) return;
+        if (!_ownShadow) return;
+        lock (_frameLock)
+        {
+            if (_configuredCount == 0 || _configured[(_configuredCount - 1) % _configured.Length] != (w, h, m))
+                _configured[_configuredCount++ % _configured.Length] = (w, h, m);
+            if (!_presenting || !_dragging) SendFrame(w, h, m);
+        }
+    }
+
+    // Under _frameLock, on either thread (requests on a Wayland proxy are thread safe).
+    private void SendFrame(int w, int h, int m)
+    {
+        if (w == _frameW && h == _frameH && m == _frameMargin) return;
         (_frameW, _frameH, _frameMargin) = (w, h, m);
         uint props = Sdl.SDL_GetWindowProperties(_window);
         WindowMove.SetFrame(GetPointer(props, "SDL.window.wayland.xdg_surface"), GetPointer(props, "SDL.window.wayland.surface"),
             m, m, Math.Max(1, w - 2 * m), Math.Max(1, h - 2 * m), (int)ResizeOutside);
+    }
+
+    /// <summary>
+    /// Called by the render thread just before it presents a frame of this many pixels (the surface's). On Wayland
+    /// the commit that carries the frame carries what was drawn: the window's geometry in it, with the margin of the
+    /// configure it was drawn for, and the viewport at its size rather than the size SDL last acked
+    /// (<see cref="WaylandViewport"/>). A frame is shown where and as it was drawn, from the top-left.
+    /// </summary>
+    public void BeforePresent(int pixelWidth, int pixelHeight)
+    {
+        if (_waylandViewport == 0) return;
+        (int w, int h) = WaylandViewport.Logical(pixelWidth, pixelHeight, _density);
+        lock (_frameLock)
+        {
+            (_presentedW, _presentedH) = (w, h);
+            WaylandViewport.Set(_waylandViewport, w, h);
+            if (!_ownShadow || _toplevel == 0 || !_dragging) return;
+            _presenting = true;
+            int m = _frameMargin < 0 ? (int)_margin : _frameMargin;
+            for (int i = _configuredCount - 1; i >= 0 && i >= _configuredCount - _configured.Length; i--)
+            {
+                (int cw, int ch, int cm) = _configured[i % _configured.Length];
+                if (cw == w && ch == h) { m = cm; break; }
+            }
+            SendFrame(w, h, m);
+        }
+    }
+
+    // SDL has just set the viewport to the window's new size. A frame the render thread presented before that may
+    // not be committed yet (Mesa commits from a thread of its own once the GPU is done, 50 ms later on lavapipe):
+    // set it back to that frame's size, which the next frame's own BeforePresent replaces.
+    private void ReassertViewport()
+    {
+        if (_waylandViewport == 0) return;
+        lock (_frameLock)
+        {
+            if (_presentedW > 0) WaylandViewport.Set(_waylandViewport, _presentedW, _presentedH);
+        }
     }
 
     private readonly bool _resizable;
@@ -475,6 +553,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             _toplevel = toplevel;
             if ((Sdl.SDL_GetWindowFlags(_window) & (Sdl.WindowMaximized | Sdl.WindowFullscreen)) != 0) _margin = 0;
             UpdateFrame();
+            if (_minW > 0) SetMinimumSize(_minW, _minH);
             return;
         }
         // Not SDL's own xdg_toplevel, or a libwayland we don't know: no margin, no shadow.
@@ -482,6 +561,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         int w, h, m = (int)_margin;
         Sdl.SDL_GetWindowSize(_window, &w, &h);
         _margin = 0;
+        if (_minW > 0) SetMinimumSize(_minW, _minH);
         Sdl.SDL_SetWindowSize(_window, w - 2 * m, h - 2 * m);
     }
 
@@ -819,6 +899,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
                     break;
                 }
                 (_lastPixelW, _lastPixelH, _lastScale, _lastInset) = (w, h, scale, inset);
+                _density = Sdl.SDL_GetWindowPixelDensity(_window);
+                ReassertViewport();
                 ev.Kind = PlatformEventKind.Resized;
                 ev.Width = w;
                 ev.Height = h;
@@ -983,6 +1065,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         s_windows.Remove(Id);
         if (_toplevel != 0) { WindowMove.Unhook(_toplevel); _toplevel = 0; }
         if (s_pending == this) s_pending = null;
+        lock (_frameLock) _waylandViewport = 0;
         Sdl.SDL_DestroyWindow(_window);
         _window = 0;
         if (--s_initCount == 0)

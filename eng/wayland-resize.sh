@@ -2,12 +2,16 @@
 # A fast resize on Wayland, measured: a nested KWin of its own (own D-Bus session, own XDG folders, nothing of the
 # desktop's touched), an app in it at 100,100 sized 1000x640 with the protocol traced, its right edge dragged out
 # and back three times in 4 ms steps, the commits counted whose buffer the compositor stretched, and how long each
-# size took from the compositor's configure to a frame of it (eng/wayland-resize-lag.py).
+# size took from the compositor's configure to a frame of it (eng/wayland-resize-lag.py), the commits whose buffer
+# doesn't fit the window geometry they carry (eng/wayland-geometry.py), and where KWin put the window's top-left,
+# read from KWin itself by a script (eng/kwin-geometry.js), which a right-edge drag should leave where it is.
 #
 #   eng/wayland-resize.sh [app command...]        (default: the Release Gallery)
 #   VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json WAIT=10 eng/wayland-resize.sh   (lavapipe)
+#   ACTION=maximize eng/wayland-resize.sh         (the title bar double-clicked: maximize, restore, twice)
+#   ACTION=min eng/wayland-resize.sh              (the right edge dragged in past the minimum width and back)
 #
-# Prints both; the app's log is kept in $OUT (default a temp folder). Needs kwin_wayland,
+# Prints all of it; the app's log is kept in $OUT (default a temp folder). Needs kwin_wayland,
 # dbus-run-session and python3. An app with a frame of its own draws a 78 px shadow margin, so the right edge of a
 # 1000 px window at x=100 is grabbed at 1103.
 set -u
@@ -46,17 +50,41 @@ wmclassmatch=1
 Order=1
 RULES
 sock=gpucs-resize-$$
-kwin_wayland --virtual --width 1600 --height 1000 --socket "$sock" --no-lockscreen --no-global-shortcuts > "$OUT/kwin.log" 2>&1 &
+QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js=true" kwin_wayland --virtual --width 1600 --height 1000 --socket "$sock" --no-lockscreen --no-global-shortcuts > "$OUT/kwin.log" 2>&1 &
 kw=$!
 for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/$sock" ] && break; sleep 0.05; done
 export WAYLAND_DISPLAY=$sock
 ( SDL_VIDEODRIVER=wayland SDL_APP_ID=gpucs-resize WAYLAND_DEBUG=client exec "$@" > "$OUT/app.out" 2> "$OUT/app.log" ) &
 app=$!
 sleep "${WAIT:-6}"
+# Where KWin puts the window, from a script of its own (eng/kwin-geometry.js), to $OUT/kwin.log.
+id=$(dbus-send --session --print-reply --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript \
+    string:"$here/kwin-geometry.js" string:gpucs-geometry 2>"$OUT/script.err" | awk '/int32/ {print $2}')
+[ -n "$id" ] && dbus-send --session --print-reply --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.start > /dev/null 2>>"$OUT/script.err"
+sleep 0.3
+if [ "${ACTION:-drag}" = maximize ]; then
+    # The title bar double-clicked to maximize and again to restore, twice.
+    dbl=("down" "up" "sleep 0.08" "down" "up")
+    python3 "$here/kwin-fake-input.py" "move 600 400" click "sleep 0.5" "move 600 112" "${dbl[@]}" "sleep 1" \
+        "move 600 12" "${dbl[@]}" "sleep 1" "move 600 112" "${dbl[@]}" "sleep 1" "move 600 12" "${dbl[@]}" "sleep 1"
+elif [ "${ACTION:-drag}" = min ]; then
+    # The right edge dragged out and then in past the window's minimum width, back and forth near it.
+    python3 "$here/kwin-fake-input.py" "move 600 400" click "sleep 0.5" "move 1103 400" "sleep 0.2" down \
+        "drag 1103 400 1303 400 10 4" "drag 1303 400 803 400 25 4" "drag 803 400 1153 400 15 4" \
+        "drag 1153 400 853 400 15 4" "drag 853 400 1123 400 15 4" "drag 1123 400 903 400 10 4" "drag 903 400 853 400 5 30" "sleep 0.6" up
+else
 python3 "$here/kwin-fake-input.py" "move 600 400" click "sleep 0.5" "move 1103 400" "sleep 0.2" down \
     "drag 1103 400 1503 400 20 4" "drag 1503 400 1103 400 20 4" "drag 1103 400 1503 400 20 4" "drag 1503 400 1203 400 10 4" \
     "sleep 0.6" up
+fi
 sleep 1
 kill $app 2>/dev/null; sleep 0.3; kill $kw 2>/dev/null; wait
 python3 "$here/wayland-stretch.py" "$OUT/app.log"
 python3 "$here/wayland-resize-lag.py" "$OUT/app.log"
+python3 "$here/wayland-geometry.py" "$OUT/app.log"
+# Where KWin put the window's top-left on each change, from eng/kwin-geometry.js: a right-edge drag should leave it.
+grep -o 'gpucs-geometry [0-9]* [a-z]* frame [-0-9]*,[-0-9]*' "$OUT/kwin.log" | awk '{print $5}' | sort | uniq -c |
+    awk '{n++; s = s " " $2 " (" $1 ")"} END {print "KWin placed the window at " n + 0 " positions:" s}'
+# The window's last size, which a drag past the minimum width (ACTION=min) should leave at the minimum.
+grep -o 'gpucs-geometry [0-9]* [a-z]* frame [-0-9]*,[-0-9]* [0-9]*x[0-9]*' "$OUT/kwin.log" | tail -1 |
+    awk '{print "KWin left the window at " $6}'
