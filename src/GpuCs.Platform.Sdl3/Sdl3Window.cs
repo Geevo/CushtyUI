@@ -17,6 +17,10 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     private nint _metalView;
     private int _lastPixelW, _lastPixelH;
     private float _lastScale;
+    private nint _waylandViewport; // SDL's wp_viewport for the window, 0 off Wayland
+    private volatile float _density = 1; // pixels per window unit, written on the main thread for the render thread
+    private readonly Lock _viewportLock = new();
+    private int _presentedW, _presentedH; // logical size of the last frame the render thread presented, under _viewportLock
     private int _lastInset;
     private readonly double _nsToStopwatch = Stopwatch.Frequency / 1e9;
 
@@ -99,6 +103,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             nint hwnd = GetPointer(Sdl.SDL_GetWindowProperties(_window), "SDL.window.win32.hwnd");
             if (hwnd != 0) WindowsFrame.Attach(hwnd);
         }
+        if (VideoDriver == "wayland") _waylandViewport = GetPointer(Sdl.SDL_GetWindowProperties(_window), "SDL.window.wayland.viewport");
+        _density = Sdl.SDL_GetWindowPixelDensity(_window);
         if (s_wakeType == 0) s_wakeType = Sdl.SDL_RegisterEvents(2); // presentation changed, plain wake
         _wakeType = s_wakeType;
         if (Environment.GetEnvironmentVariable("GPUCS_BENCH_WHEEL") is { Length: > 0 } wheel) StartBench(wheel, key: false);
@@ -445,6 +451,33 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         e.Timestamp = Sdl.SDL_GetTicksNS();
         e.WindowId = Id;
         Sdl.SDL_PushEvent(&e);
+    }
+
+    /// <summary>
+    /// Called by the render thread just before it presents a frame of this many pixels. On Wayland it shows the
+    /// frame at the size it was drawn rather than the size SDL last acked (<see cref="WaylandViewport"/>).
+    /// </summary>
+    public void BeforePresent(int pixelWidth, int pixelHeight)
+    {
+        if (_waylandViewport == 0) return;
+        (int w, int h) = WaylandViewport.Logical(pixelWidth, pixelHeight, _density);
+        lock (_viewportLock)
+        {
+            (_presentedW, _presentedH) = (w, h);
+            WaylandViewport.Set(_waylandViewport, w, h);
+        }
+    }
+
+    // SDL has just set the viewport to the window's new size. A frame the render thread presented before that may
+    // not be committed yet (Mesa commits from a thread of its own once the GPU is done, 50 ms later on lavapipe):
+    // set it back to that frame's size, which the next frame's own BeforePresent replaces.
+    private void ReassertViewport()
+    {
+        if (_waylandViewport == 0) return;
+        lock (_viewportLock)
+        {
+            if (_presentedW > 0) WaylandViewport.Set(_waylandViewport, _presentedW, _presentedH);
+        }
     }
 
     /// <summary>The window's top-left in screen coordinates (0, 0 where the platform doesn't say, as on Wayland).</summary>
@@ -819,6 +852,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
                     break;
                 }
                 (_lastPixelW, _lastPixelH, _lastScale, _lastInset) = (w, h, scale, inset);
+                _density = Sdl.SDL_GetWindowPixelDensity(_window);
+                ReassertViewport();
                 ev.Kind = PlatformEventKind.Resized;
                 ev.Width = w;
                 ev.Height = h;
@@ -983,6 +1018,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         s_windows.Remove(Id);
         if (_toplevel != 0) { WindowMove.Unhook(_toplevel); _toplevel = 0; }
         if (s_pending == this) s_pending = null;
+        _waylandViewport = 0;
         Sdl.SDL_DestroyWindow(_window);
         _window = 0;
         if (--s_initCount == 0)

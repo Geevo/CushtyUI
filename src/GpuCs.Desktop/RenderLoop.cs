@@ -59,6 +59,10 @@ internal sealed class RenderLoop
     /// flight until the main thread calls <see cref="AcknowledgePresentationChanged"/>.
     /// </summary>
     public Action? PresentationChanged { get; set; }
+
+    /// <summary>Called on the render thread just before each frame is presented, with its size in pixels (the
+    /// window's, inset included). On Wayland the window shows the frame at that size (<c>Sdl3Window.BeforePresent</c>).</summary>
+    public Action<int, int>? BeforePresent { get; set; }
     private int _presentationChangedPending;
     private int _lastScrollVersion;
 
@@ -294,6 +298,7 @@ internal sealed class RenderLoop
             _compositor.BuildScene(_scene, now);
             long aBuild = GC.GetAllocatedBytesForCurrentThread();
             _pacer?.BeforePresent(pendingInput, _continuing);
+            BeforePresent?.Invoke(renderer.PixelWidth, renderer.PixelHeight); // the surface's, which a late resize doesn't move
             renderer.EndFrame(_scene, _compositor.ClearColor, _compositor.Scale, _glyphs, _compositor.Images);
             Volatile.Write(ref _presentedSize, ((long)_compositor.ViewportPixelWidth << 32) | (uint)_compositor.ViewportPixelHeight);
             _pacer?.AfterPresent(Stopwatch.GetTimestamp());
