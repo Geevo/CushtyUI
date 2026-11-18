@@ -138,7 +138,6 @@ internal sealed class DesktopWindows : IWindowSystem, IDisposable
         DesktopOptions renderOptions = handle.IsMain ? _options : _options with { Title = o.Title, LiveStats = false };
         var render = new RenderLoop(queue, snapshot, _clock, surface, renderOptions, rasterizer);
         render.PresentationChanged = window.Wake; // one delegate, created once
-        render.BeforePresent = window.BeforePresent;
         (int pw, int ph) = window.PixelSize;
         render.Start(pw + 2 * window.Inset, ph + 2 * window.Inset);
 

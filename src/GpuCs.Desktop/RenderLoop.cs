@@ -59,13 +59,6 @@ internal sealed class RenderLoop
     /// flight until the main thread calls <see cref="AcknowledgePresentationChanged"/>.
     /// </summary>
     public Action? PresentationChanged { get; set; }
-
-    /// <summary>Called on the render thread just before each frame is presented, with its size in pixels (the
-    /// window's, inset included). On Wayland the window shows the frame at that size (<c>Sdl3Window.BeforePresent</c>).</summary>
-    public Action<int, int>? BeforePresent { get; set; }
-
-    private bool _resizing; // a new size was drained since the last frame started
-    internal static bool PaceResizes = Environment.GetEnvironmentVariable("GPUCS_PACE_RESIZES") == "1"; // to measure against
     private int _presentationChangedPending;
     private int _lastScrollVersion;
 
@@ -266,12 +259,7 @@ internal sealed class RenderLoop
             // 3a. With the compositor's presentation times, a frame starts just before the refresh that will show
             //     it, with nothing queued ahead, instead of as soon as the swapchain has an image: under FIFO
             //     that ran two frames ahead of the display while anything animated or a drag streamed in.
-            // 3b. A new size starts at once: the compositor is waiting on a frame of it, and planning it for the
-            //     refresh after the frame in flight held the window's edge a refresh or more behind the pointer.
-            //     Wayland only: Windows paces a resize itself (WaitForPresent, ModalSizing).
-            if (_resizing && !PaceResizes && _pacer is WaylandPresentationFeedback wayland) { wayland.StartNow(); _beforeFrameStart(); }
-            else _pacer?.Pace(_stopping, _beforeFrameStart);
-            _resizing = false;
+            _pacer?.Pace(_stopping, _beforeFrameStart);
 
             bool wasAnimating = _compositor.IsAnimating;
             long tAcquire = Stopwatch.GetTimestamp();
@@ -306,7 +294,6 @@ internal sealed class RenderLoop
             _compositor.BuildScene(_scene, now);
             long aBuild = GC.GetAllocatedBytesForCurrentThread();
             _pacer?.BeforePresent(pendingInput, _continuing);
-            BeforePresent?.Invoke(renderer.PixelWidth, renderer.PixelHeight); // the surface's, which a late resize doesn't move
             renderer.EndFrame(_scene, _compositor.ClearColor, _compositor.Scale, _glyphs, _compositor.Images);
             Volatile.Write(ref _presentedSize, ((long)_compositor.ViewportPixelWidth << 32) | (uint)_compositor.ViewportPixelHeight);
             _pacer?.AfterPresent(Stopwatch.GetTimestamp());
@@ -405,7 +392,6 @@ internal sealed class RenderLoop
             _commandsSinceReport++;
             if (cmd.Kind == CommandKind.SetViewport)
             {
-                if (renderer.PixelWidth != (int)cmd.Value.X || renderer.PixelHeight != (int)cmd.Value.Y) _resizing = true;
                 renderer.Resize((int)cmd.Value.X, (int)cmd.Value.Y);
                 renderer.Origin = cmd.Value.W;
                 renderer.Transparent = cmd.Value.W > 0;

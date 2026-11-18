@@ -377,14 +377,6 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
         _frameStart = Stopwatch.GetTimestamp();
     }
 
-    /// <summary>Starts a frame now, unplanned (a new size, which the compositor is waiting on).</summary>
-    public void StartNow()
-    {
-        _plannedTarget = 0;
-        Poll();
-        _frameStart = Stopwatch.GetTimestamp();
-    }
-
     /// <summary>Frames in flight, and the refresh the latest of them is expected at (0 with none).</summary>
     private int InFlight(long now, out long latest)
     {
