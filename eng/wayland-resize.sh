@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # A fast resize on Wayland, measured: a nested KWin of its own (own D-Bus session, own XDG folders, nothing of the
 # desktop's touched), an app in it at 100,100 sized 1000x640 with the protocol traced, its right edge dragged out
-# and back three times in 4 ms steps, and the commits counted whose buffer the compositor stretched.
+# and back three times in 4 ms steps, the commits counted whose buffer the compositor stretched, and how long each
+# size took from the compositor's configure to a frame of it (eng/wayland-resize-lag.py).
 #
 #   eng/wayland-resize.sh [app command...]        (default: the Release Gallery)
 #   VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json WAIT=10 eng/wayland-resize.sh   (lavapipe)
 #
-# Prints eng/wayland-stretch.py's count; the app's log is kept in $OUT (default a temp folder). Needs kwin_wayland,
+# Prints both; the app's log is kept in $OUT (default a temp folder). Needs kwin_wayland,
 # dbus-run-session and python3. An app with a frame of its own draws a 78 px shadow margin, so the right edge of a
 # 1000 px window at x=100 is grabbed at 1103.
 set -u
@@ -58,3 +59,4 @@ python3 "$here/kwin-fake-input.py" "move 600 400" click "sleep 0.5" "move 1103 4
 sleep 1
 kill $app 2>/dev/null; sleep 0.3; kill $kw 2>/dev/null; wait
 python3 "$here/wayland-stretch.py" "$OUT/app.log"
+python3 "$here/wayland-resize-lag.py" "$OUT/app.log"
