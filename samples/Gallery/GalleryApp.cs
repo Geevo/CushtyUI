@@ -36,7 +36,8 @@ public enum Act : ushort
     ToastSave, ToastArchive, ToastFail, ToastBurst, ToastChanged,
     UploadRun, UploadReset, SyncRun, PickFile, FilePicked,
     PaletteOpen, ExportOpen, Exported, WindowClosed,
-    RichChanged, RichNote, RichMark, RichBlock, RichIndent, RichOutdent, RichClear, RichUndo, RichRedo, RichView, RichPaste, RichReset,
+    RichChanged, RichNote, RichMark, RichBlock, RichIndent, RichOutdent, RichClear, RichUndo, RichRedo, RichView,
+    RichPaste, RichReset,
     RichLinkKey, RichLinkOpen, RichLinkSave, RichLinkRemove, RichLinkCancel,
     DrawLift, DrawAngle, DrawCorner, DrawLine, DrawIcon, DrawFit, DrawPick, DrawPicked, DrawOwnClear,
     DrawTurn, DrawGrow, DrawNudge, DrawFade, DrawTransformReset, DrawPress,
@@ -44,31 +45,41 @@ public enum Act : ushort
     MoGlass, MoReduce, MoMode, MoMove,
     DdListDrop, DdRowKey, DdListReset, DdBucket, DdTray, DdSortReset, DdBoard, DdBin, DdBoardClear,
     DdSwipe, DdSwipeKey, DdSwipeReset, DdFiles, DdFilesClear,
-    CuKnob, CuRate, CuStarKey, CuStarHover, CuPad, CuPadKey, CuPadX, CuPadY, CuSky, CuAlarm, CuLoad, CuLoaded, CuLoadFailed, CuLoadClear,
+    CuKnob, CuRate, CuStarKey, CuStarHover, CuPad, CuPadKey, CuPadX, CuPadY, CuSky, CuAlarm, CuLoad, CuLoaded,
+    CuLoadFailed, CuLoadClear,
     BdSearch, BdTag, BdDrop, BdKey, BdOpen, BdClose, BdStep, BdMoveTo, BdDelete, BdAdd,
     IbFolder, IbUnreadOnly, IbSearch, IbOpen, IbStar, IbUnread, IbArchive, IbKey,
-    FbTree, FbTable, FbSplit, FbBack, FbForward, FbUp, FbCrumb, FbFilter, FbNewFolder, FbDelete, FbDeleteYes, FbDeleteNo,
+    FbTree, FbTable, FbSplit, FbBack, FbForward, FbUp, FbCrumb, FbFilter, FbNewFolder, FbDelete, FbDeleteYes,
+    FbDeleteNo,
     FbMenu, FbMenuClose, FbOpen, FbSelectAll, FbKey,
-    EdMenu, EdMenuClose, EdSub, EdSubClose, EdChanged, EdSplit, EdNew, EdOpen, EdOpened, EdDrop, EdSave, EdSaveAs, EdExport, EdSaved,
-    EdClose, EdCloseSave, EdCloseDiscard, EdCloseCancel, EdTab, EdTabStep, EdTabDrop, EdTabMove, EdStyle, EdSelectAll, EdCut, EdCopy, EdPaste,
-    EdFind, EdFindText, EdFindCase, EdFindNext, EdFindPrev, EdFindKey, EdFindClose, EdOutlineGo, EdOutlineToggle, EdStatusToggle,
+    EdMenu, EdMenuClose, EdSub, EdSubClose, EdChanged, EdSplit, EdNew, EdOpen, EdOpened, EdDrop, EdSave, EdSaveAs,
+    EdExport, EdSaved,
+    EdClose, EdCloseSave, EdCloseDiscard, EdCloseCancel, EdTab, EdTabStep, EdTabDrop, EdTabMove, EdStyle, EdSelectAll,
+    EdCut, EdCopy, EdPaste,
+    EdFind, EdFindText, EdFindCase, EdFindNext, EdFindPrev, EdFindKey, EdFindClose, EdOutlineGo, EdOutlineToggle,
+    EdStatusToggle,
     EdZoom, EdZoomTo, EdContext, EdContextClose, EdSuggest, EdLearn, EdIgnore, EdKeys, EdAbout, EdDialogClose,
-    SkSelect, SkRange, SkResize, SkHover, SkDrop, SkKey, SkSide, SkType, SkShares, SkLimit, SkReview, SkReviewClose, SkPlace, SkCancelOrder,
+    SkSelect, SkRange, SkResize, SkHover, SkDrop, SkKey, SkSide, SkType, SkShares, SkLimit, SkReview, SkReviewClose,
+    SkPlace, SkCancelOrder,
     ChOpen, ChEdges, ChLatest, ChKey, ChSend, ChDraft, ChHeart, ChCheck, ChReply, ChReplyCancel, ChQuote,
     StSection, StReveal, StNotify, StDigest, StField, StDiscard, StSave,
     GlTab, GlTabLook, GlLook, GlSolid, GlPlayer, GlCluster, GlPlay, GlNotify, GlDismiss,
     SpPreset, SpSlide, SpStage,
-    MlTo, MlCc, MlBcc, MlCopies, MlSend, MlDiscard, MlSentClose, MlBody, MlMenu, MlMenuClose, MlFamily, MlSize, MlColour,
-    MlMark, MlBlock, MlClear, MlLink, MlLinkOk, MlLinkRemove, MlLinkCancel, MlContext, MlContextClose, MlCut, MlCopy, MlPaste,
+    MlTo, MlCc, MlBcc, MlCopies, MlSend, MlDiscard, MlSentClose, MlBody, MlMenu, MlMenuClose, MlFamily, MlSize,
+    MlColour,
+    MlMark, MlBlock, MlClear, MlLink, MlLinkOk, MlLinkRemove, MlLinkCancel, MlContext, MlContextClose, MlCut, MlCopy,
+    MlPaste,
     MlSuggestion, MlLearn, MlIgnore, MlSpelling, MlLanguage,
-    RmFilter, RmSearch, RmTable, RmAlertOpen, RmAck, RmAckAll, RmRestart, RmRestartYes, RmRestartNo, RmWake, RmMenu, RmMenuClose, RmScript, RmUpdates,
+    RmFilter, RmSearch, RmTable, RmAlertOpen, RmAck, RmAckAll, RmRestart, RmRestartYes, RmRestartNo, RmWake, RmMenu,
+    RmMenuClose, RmScript, RmUpdates,
 }
 
 public readonly record struct Msg(Act Action, int Id = 0);
 
 public sealed partial class GalleryApp : UiApp<Msg>
 {
-    public const int Width = 1320, Height = 860;
+    public const int Width = 1320;
+    public const int Height = 860;
 
     private readonly record struct Entry(Page Page, string Name, string Group, VectorPath Icon);
 
@@ -103,8 +114,11 @@ public sealed partial class GalleryApp : UiApp<Msg>
     private static readonly string[] Modes = ["Light", "Dark", "System"];
     private static readonly string[] Motions = ["Fade", "Slide", "Push", "Zoom"];
 
-    private Page _page, _from;
-    private int _mode, _accent, _motion = 1;
+    private Page _page;
+    private Page _from;
+    private int _mode;
+    private int _accent;
+    private int _motion = 1;
     private readonly TextEditor _search = new();
     private readonly KeyState _searchKey = new();
     private double _now;
@@ -131,43 +145,95 @@ public sealed partial class GalleryApp : UiApp<Msg>
         ui.Root.Fill(t.Background);
         ui.Shortcut('k', KeyModifiers.Ctrl, new Msg(Act.FocusSearch));
         Glow(ui);
-        if (ui.CustomFrame) TitleBar(ui);
+        if (ui.CustomFrame)
+            TitleBar(ui);
         using (ui.Row().Key(10).Grow().FillWidth().Begin())
         {
             Sidebar(ui);
-            // Each page has its own scroller, so a new page starts at the top, and its transition brings it in over the
-            // last; the frame clips them, so neither moves over the sidebar.
+            // Each page has its own scroller, so a new page starts at the top, and its transition brings it in over
+            // the last; the frame clips them, so neither moves over the sidebar.
+            Edges pagePadding = ui.ByWidth(Wide, new Edges(20, 28, 28, 40), new Edges(40, 36, 48, 56));
             using (ui.Column().Key(11).Grow().FillHeight().Clip().Begin())
-            using (ui.Column().Key((int)_page + 1000).Morph(1).Transition(PageTransition()).Grow().FillWidth().Scroll().Scrollbars()
-                .Padding(ui.ByWidth(Wide, new Edges(20, 28, 28, 40), new Edges(40, 36, 48, 56))).AlignItems(Align.Center).Begin())
+            using (ui.Column().Key((int)_page + 1000)
+                .Morph(1).Transition(PageTransition())
+                .Grow().FillWidth().Scroll().Scrollbars().Padding(pagePadding).AlignItems(Align.Center)
+                .Begin())
             using (ui.Column().Key(1).FillWidth().MaxWidth(1060).Gap(28).Begin())
             {
                 switch (_page)
                 {
-                    case Page.Home: HomePage(ui); break;
-                    case Page.Text: TextPage(ui); break;
-                    case Page.Buttons: ButtonsPage(ui); break;
-                    case Page.Fields: FieldsPage(ui); break;
-                    case Page.Rich: RichPage(ui); break;
-                    case Page.Lists: ListsPage(ui); break;
-                    case Page.Layout: LayoutPage(ui); break;
-                    case Page.Menus: MenusPage(ui); break;
-                    case Page.Dialogs: DialogsPage(ui); break;
-                    case Page.Drawing: DrawingPage(ui); break;
-                    case Page.Motion: MotionPage(ui); break;
-                    case Page.Drag: DragPage(ui); break;
-                    case Page.Custom: CustomPage(ui); break;
-                    case Page.Board: BoardPage(ui); break;
-                    case Page.Inbox: InboxPage(ui); break;
-                    case Page.Files: FilesPage(ui); break;
-                    case Page.Editor: EditorPage(ui); break;
-                    case Page.Stocks: StocksPage(ui); break;
-                    case Page.Rmm: RmmPage(ui); break;
-                    case Page.Chat: ChatPage(ui); break;
-                    case Page.Mail: MailPage(ui); break;
-                    case Page.Settings: SettingsPage(ui); break;
-                    case Page.Glass: GlassPage(ui); break;
-                    case Page.Springs: SpringsPage(ui); break;
+                    case Page.Home:
+                        HomePage(ui);
+                        break;
+                    case Page.Text:
+                        TextPage(ui);
+                        break;
+                    case Page.Buttons:
+                        ButtonsPage(ui);
+                        break;
+                    case Page.Fields:
+                        FieldsPage(ui);
+                        break;
+                    case Page.Rich:
+                        RichPage(ui);
+                        break;
+                    case Page.Lists:
+                        ListsPage(ui);
+                        break;
+                    case Page.Layout:
+                        LayoutPage(ui);
+                        break;
+                    case Page.Menus:
+                        MenusPage(ui);
+                        break;
+                    case Page.Dialogs:
+                        DialogsPage(ui);
+                        break;
+                    case Page.Drawing:
+                        DrawingPage(ui);
+                        break;
+                    case Page.Motion:
+                        MotionPage(ui);
+                        break;
+                    case Page.Drag:
+                        DragPage(ui);
+                        break;
+                    case Page.Custom:
+                        CustomPage(ui);
+                        break;
+                    case Page.Board:
+                        BoardPage(ui);
+                        break;
+                    case Page.Inbox:
+                        InboxPage(ui);
+                        break;
+                    case Page.Files:
+                        FilesPage(ui);
+                        break;
+                    case Page.Editor:
+                        EditorPage(ui);
+                        break;
+                    case Page.Stocks:
+                        StocksPage(ui);
+                        break;
+                    case Page.Rmm:
+                        RmmPage(ui);
+                        break;
+                    case Page.Chat:
+                        ChatPage(ui);
+                        break;
+                    case Page.Mail:
+                        MailPage(ui);
+                        break;
+                    case Page.Settings:
+                        SettingsPage(ui);
+                        break;
+                    case Page.Glass:
+                        GlassPage(ui);
+                        break;
+                    case Page.Springs:
+                        SpringsPage(ui);
+                        break;
                 }
             }
         }
@@ -191,14 +257,18 @@ public sealed partial class GalleryApp : UiApp<Msg>
     private void Glow(Ui<Msg> ui)
     {
         Theme t = ui.Theme;
-        float a = t.IsDark ? 0.30f : 0.22f;
-        ColorF accent = t.Accent, partner = Look.Partner(_accent);
-        ui.Box().Key(1).Absolute(-260, -320).Size(900, 900).Radius(450)
-            .RadialGradient(accent.WithAlpha(a), accent.WithAlpha(0), toEdges: true).Role(Role.Decoration);
-        ui.Box().Key(2).Absolute(-200, 420).Size(720, 720).Radius(360)
-            .RadialGradient(partner.WithAlpha(a * 0.8f), partner.WithAlpha(0), toEdges: true).Role(Role.Decoration);
-        ui.Box().Key(3).Absolute(Width - 520, -360).Size(900, 900).Radius(450)
-            .RadialGradient(partner.WithAlpha(a * 0.45f), partner.WithAlpha(0), toEdges: true).Role(Role.Decoration);
+        float alpha = t.IsDark ? 0.30f : 0.22f;
+        ColorF accent = t.Accent;
+        ColorF partner = Look.Partner(_accent);
+        ui.Box().Key(1).Role(Role.Decoration)
+            .Absolute(-260, -320).Size(900, 900)
+            .Radius(450).RadialGradient(accent.WithAlpha(alpha), accent.WithAlpha(0), toEdges: true);
+        ui.Box().Key(2).Role(Role.Decoration)
+            .Absolute(-200, 420).Size(720, 720)
+            .Radius(360).RadialGradient(partner.WithAlpha(alpha * 0.8f), partner.WithAlpha(0), toEdges: true);
+        ui.Box().Key(3).Role(Role.Decoration)
+            .Absolute(Width - 520, -360).Size(900, 900)
+            .Radius(450).RadialGradient(partner.WithAlpha(alpha * 0.45f), partner.WithAlpha(0), toEdges: true);
     }
 
     // Below 1200 px, at the window's smallest, the page takes room from the margins.
@@ -223,13 +293,19 @@ public sealed partial class GalleryApp : UiApp<Msg>
         // One width at every window size: 248 under 1200 px and 284 over it jumped 36 px in a frame as a resize
         // crossed the breakpoint, which the user saw as the sidebar stretching.
         using (ui.Column().Key(1).Width(248).FillHeight().Padding(14).Begin())
-        using (ui.Column().Key(1).Grow().Radius(Look.PanelRadius).Glass().Padding(new Edges(14, 18, 14, 14)).Gap(14).Begin())
+        using (ui.Column().Key(1)
+            .Grow().Padding(new Edges(14, 18, 14, 14)).Gap(14)
+            .Radius(Look.PanelRadius).Glass()
+            .Begin())
         {
             // The mark and the name.
             using (ui.Row().Key(1).Gap(12).AlignItems(Align.Center).Padding(6, 2).Begin())
             {
-                using (ui.Box().Key(1).Size(36, 36).Radius(11).LinearGradient(t.Accent, Look.Partner(_accent), 135).Center()
-                    .Shadow(0, 6, 16, t.Accent.WithAlpha(0.35f)).Role(Role.Decoration).Begin())
+                using (ui.Box().Key(1).Role(Role.Decoration)
+                    .Size(36, 36).Center()
+                    .Radius(11).LinearGradient(t.Accent, Look.Partner(_accent), 135)
+                    .Shadow(0, 6, 16, t.Accent.WithAlpha(0.35f))
+                    .Begin())
                     ui.Icon(Look.Sparkle).Key(1).Size(20, 20).TextColor(t.OnAccent);
                 using (ui.Column().Key(2).Gap(1).Begin())
                 {
@@ -239,15 +315,24 @@ public sealed partial class GalleryApp : UiApp<Msg>
             }
 
             // Search.
-            using (ui.Row().Key(2).Gap(8).AlignItems(Align.Center).Padding(10, 0).Height(36).Radius(Look.ControlRadius)
-                .Fill(t.IsDark ? new ColorF(1, 1, 1, 0.05f) : new ColorF(0, 0, 0, 0.04f)).Border(1, t.Border).RingsFocus().Begin())
+            // A faint wash over the glass: white in the dark theme, black in the light.
+            ColorF searchFill = t.IsDark ? new ColorF(1, 1, 1, 0.05f) : new ColorF(0, 0, 0, 0.04f);
+            using (ui.Row().Key(2)
+                .Gap(8).AlignItems(Align.Center).Padding(10, 0).Height(36)
+                .Radius(Look.ControlRadius).Fill(searchFill).Border(1, t.Border).RingsFocus()
+                .Begin())
             {
-                ui.Icon(Look.Search).Key(1).Size(16, 16).TextColor(t.MutedText).Role(Role.Decoration);
-                ui.TextField(_search, "Search pages").Key("search").Grow().Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
-                    .Padding(0, 6).Label("Search pages").OnChange(new Msg(Act.Search)).OnKey(_searchKey, new Msg(Act.SearchKey));
+                ui.Icon(Look.Search).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(t.MutedText);
+                ui.TextField(_search, "Search pages").Key("search").Label("Search pages")
+                    .Grow().Padding(0, 6)
+                    .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
+                    .OnChange(new Msg(Act.Search)).OnKey(_searchKey, new Msg(Act.SearchKey));
                 if (_search.Text.Length == 0)
-                    ui.Text("Ctrl K").Key(3).FontSize(Look.Caption - 1).TextColor(t.MutedText).Padding(6, 2).Radius(6)
-                        .Border(1, t.Border).Role(Role.Decoration);
+                {
+                    ui.Text("Ctrl K").Key(3).Role(Role.Decoration)
+                        .Padding(6, 2)
+                        .FontSize(Look.Caption - 1).TextColor(t.MutedText).Radius(6).Border(1, t.Border);
+                }
             }
 
             // The pages, by group.
@@ -258,15 +343,17 @@ public sealed partial class GalleryApp : UiApp<Msg>
                 int shown = 0;
                 for (int i = 0; i < Pages.Length; i++)
                 {
-                    Entry e = Pages[i];
-                    if (query.Length > 0 && !e.Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (e.Group != group)
+                    Entry entry = Pages[i];
+                    if (query.Length > 0 && !entry.Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (entry.Group != group)
                     {
-                        group = e.Group;
-                        ui.Text(group).Key(500 + i).FontSize(Look.Caption).Bold().TextColor(t.MutedText)
-                            .Padding(new Edges(10, 14, 10, 6)).Role(Role.Decoration);
+                        group = entry.Group;
+                        ui.Text(group).Key(500 + i).Role(Role.Decoration)
+                            .Padding(new Edges(10, 14, 10, 6))
+                            .FontSize(Look.Caption).Bold().TextColor(t.MutedText);
                     }
-                    NavItem(ui, i, e);
+                    NavItem(ui, i, entry);
                     shown++;
                 }
                 if (shown == 0)
@@ -274,40 +361,57 @@ public sealed partial class GalleryApp : UiApp<Msg>
             }
 
             // Look: light, dark or system, and the accent.
-            using (ui.Column().Key(4).Gap(12).Padding(new Edges(4, 12, 4, 4)).Border(new Edges(0, 1, 0, 0), t.Border).Begin())
+            using (ui.Column().Key(4)
+                .Gap(12).Padding(new Edges(4, 12, 4, 4))
+                .Border(new Edges(0, 1, 0, 0), t.Border)
+                .Begin())
             {
                 using (ui.Segmented().Key(1).Label("Appearance").Begin())
-                    for (int m = 0; m < Modes.Length; m++)
-                        ui.Segment(_mode == m, new Msg(Act.Mode, m), Modes[m]).Key(m + 1).Grow();
-                using (ui.Segmented().Key(3).Label("Page transition").Begin())
-                    for (int m = 0; m < Motions.Length; m++)
-                        ui.Segment(_motion == m, new Msg(Act.Motion, m), Motions[m]).Key(m + 1).Grow();
-                using (ui.Row().Key(2).Gap(8).AlignItems(Align.Center).Role(Role.RadioGroup).Label("Accent").Begin())
                 {
-                    for (int a = 0; a < Look.Accents.Length; a++)
+                    for (int i = 0; i < Modes.Length; i++)
+                        ui.Segment(_mode == i, new Msg(Act.Mode, i), Modes[i]).Key(i + 1).Grow();
+                }
+                using (ui.Segmented().Key(3).Label("Page transition").Begin())
+                {
+                    for (int i = 0; i < Motions.Length; i++)
+                        ui.Segment(_motion == i, new Msg(Act.Motion, i), Motions[i]).Key(i + 1).Grow();
+                }
+                using (ui.Row().Key(2).Role(Role.RadioGroup).Label("Accent").Gap(8).AlignItems(Align.Center).Begin())
+                {
+                    for (int accent = 0; accent < Look.Accents.Length; accent++)
                     {
-                        bool on = a == _accent;
-                        using (ui.Box().Key(a + 1).Size(26, 26).Radius(13).Center().Border(2, on ? t.Text : ColorF.Transparent)
-                            .OnClick(new Msg(Act.Accent, a)).Role(Role.RadioButton, on).Label(Look.AccentNames[a])
-                            .Tooltip(Look.AccentNames[a]).Begin())
-                            ui.Box().Key(1).Size(18, 18).Radius(9).Fill(Look.Accents[a]).Role(Role.Decoration);
+                        bool on = accent == _accent;
+                        ColorF ring = on ? t.Text : ColorF.Transparent;
+                        string name = Look.AccentNames[accent];
+                        using (ui.Box().Key(accent + 1).Role(Role.RadioButton, on).Label(name).Tooltip(name)
+                            .Size(26, 26).Center()
+                            .Radius(13).Border(2, ring)
+                            .OnClick(new Msg(Act.Accent, accent))
+                            .Begin())
+                            ui.Box().Key(1).Role(Role.Decoration).Size(18, 18).Radius(9).Fill(Look.Accents[accent]);
                     }
                 }
             }
         }
     }
 
-    private void NavItem(Ui<Msg> ui, int key, in Entry e)
+    private void NavItem(Ui<Msg> ui, int key, in Entry entry)
     {
         Theme t = ui.Theme;
-        bool selected = e.Page == _page;
-        ColorF fill = selected ? t.Accent.WithAlpha(t.IsDark ? 0.20f : 0.12f) : ColorF.Transparent;
-        using (ui.Row().Key(key + 1).Gap(11).Padding(10, 8).Radius(Look.ControlRadius).AlignItems(Align.Center)
-            .Fill(fill).HoverFill(selected ? fill : t.Hover).PressedFill(t.Pressed)
-            .OnClick(new Msg(Act.Go, (int)e.Page)).Role(Role.Tab, selected).Label(e.Name).Begin())
+        bool selected = entry.Page == _page;
+        float selectedAlpha = t.IsDark ? 0.20f : 0.12f;
+        ColorF fill = selected ? t.Accent.WithAlpha(selectedAlpha) : ColorF.Transparent;
+        ColorF hoverFill = selected ? fill : t.Hover;
+        ColorF iconColor = selected ? t.AccentText : t.MutedText;
+        using (ui.Row().Key(key + 1).Role(Role.Tab, selected).Label(entry.Name)
+            .Gap(11).Padding(10, 8).AlignItems(Align.Center)
+            .Radius(Look.ControlRadius).Fill(fill).HoverFill(hoverFill).PressedFill(t.Pressed)
+            .OnClick(new Msg(Act.Go, (int)entry.Page))
+            .Begin())
         {
-            ui.Icon(e.Icon).Key(1).Size(18, 18).TextColor(selected ? t.AccentText : t.MutedText).Role(Role.Decoration);
-            ui.Text(e.Name).Key(2).FontSize(Look.Small + 0.5f).TextColor(t.Text).Bold(selected).Role(Role.Decoration);
+            ui.Icon(entry.Icon).Key(1).Role(Role.Decoration).Size(18, 18).TextColor(iconColor);
+            ui.Text(entry.Name).Key(2).Role(Role.Decoration)
+                .FontSize(Look.Small + 0.5f).TextColor(t.Text).Bold(selected);
         }
     }
 
@@ -318,24 +422,32 @@ public sealed partial class GalleryApp : UiApp<Msg>
         {
             ReadOnlySpan<char> query = _search.Text.Trim();
             for (int i = 0; i < Pages.Length; i++)
+            {
                 if (Pages[i].Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
                 {
                     Go(Pages[i].Page);
                     _search.SetText("");
                     return;
                 }
+            }
         }
         else if (_searchKey.Is(Keys.Escape))
         {
-            if (_search.Text.Length > 0) _search.SetText("");
-            else Tree.Focus(-1, _now);
+            if (_search.Text.Length > 0)
+                _search.SetText("");
+            else
+                Tree.Focus(-1, _now);
         }
-        else _searchKey.Handled = false;
+        else
+        {
+            _searchKey.Handled = false;
+        }
     }
 
     private void Go(Page page)
     {
-        if (page == _page) return;
+        if (page == _page)
+            return;
         _from = _page;
         _page = page;
     }
@@ -356,8 +468,11 @@ public sealed partial class GalleryApp : UiApp<Msg>
     private static ChildScope<Msg> Card(Ui<Msg> ui, int key, string title, string text)
     {
         Theme t = ui.Theme;
-        ChildScope<Msg> card = ui.Column().Key(key).Gap(18).Padding(24).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border)
-            .Shadow(0, 1, 2, new ColorF(0, 0, 0, t.IsDark ? 0.25f : 0.04f)).Begin();
+        ColorF shadow = new(0, 0, 0, t.IsDark ? 0.25f : 0.04f);
+        ChildScope<Msg> card = ui.Column().Key(key)
+            .Gap(18).Padding(24)
+            .Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border).Shadow(0, 1, 2, shadow)
+            .Begin();
         using (ui.Column().Key(100).Gap(4).Begin())
         {
             ui.Text(title).Key(1).FontSize(Look.Lead).Bold();
@@ -370,14 +485,57 @@ public sealed partial class GalleryApp : UiApp<Msg>
     {
         switch (msg.Action)
         {
-            case Act.Go: Go((Page)msg.Id); break;
-            case Act.Motion: _motion = msg.Id; break;
-            case Act.Mode: _mode = msg.Id; Theme = Look.Make(_mode, _accent); ThemeWindows(); break;
-            case Act.Accent: _accent = msg.Id; Theme = Look.Make(_mode, _accent); ThemeWindows(); break;
-            case Act.Search: break; // the sidebar filters as it renders
-            case Act.FocusSearch: Tree.FocusKeyed("search", ctx.Now); break;
-            case Act.SearchKey: _now = ctx.Now; SearchKey(); break;
-            default: UpdateButtons(msg); UpdateHome(msg); UpdateText(msg); UpdateFields(msg); UpdateRich(msg); UpdateLists(msg); UpdateLayout(msg); UpdateMenus(msg); UpdateDialogs(ctx, msg); UpdateDrawing(ctx, msg); UpdateMotion(ctx, msg); UpdateDrag(msg); UpdateCustom(msg); UpdateBoard(msg); UpdateInbox(msg); UpdateFiles(msg); UpdateEditor(ctx, msg); UpdateStocks(ctx, msg); UpdateRmm(ctx, msg); UpdateChat(ctx, msg); UpdateMail(ctx, msg); UpdateSettings(msg); UpdateGlass(msg); UpdateSprings(msg); break;
+            case Act.Go:
+                Go((Page)msg.Id);
+                break;
+            case Act.Motion:
+                _motion = msg.Id;
+                break;
+            case Act.Mode:
+                _mode = msg.Id;
+                Theme = Look.Make(_mode, _accent);
+                ThemeWindows();
+                break;
+            case Act.Accent:
+                _accent = msg.Id;
+                Theme = Look.Make(_mode, _accent);
+                ThemeWindows();
+                break;
+            case Act.Search:
+                break; // the sidebar filters as it renders
+            case Act.FocusSearch:
+                Tree.FocusKeyed("search", ctx.Now);
+                break;
+            case Act.SearchKey:
+                _now = ctx.Now;
+                SearchKey();
+                break;
+            default:
+                UpdateButtons(msg);
+                UpdateHome(msg);
+                UpdateText(msg);
+                UpdateFields(msg);
+                UpdateRich(msg);
+                UpdateLists(msg);
+                UpdateLayout(msg);
+                UpdateMenus(msg);
+                UpdateDialogs(ctx, msg);
+                UpdateDrawing(ctx, msg);
+                UpdateMotion(ctx, msg);
+                UpdateDrag(msg);
+                UpdateCustom(msg);
+                UpdateBoard(msg);
+                UpdateInbox(msg);
+                UpdateFiles(msg);
+                UpdateEditor(ctx, msg);
+                UpdateStocks(ctx, msg);
+                UpdateRmm(ctx, msg);
+                UpdateChat(ctx, msg);
+                UpdateMail(ctx, msg);
+                UpdateSettings(msg);
+                UpdateGlass(msg);
+                UpdateSprings(msg);
+                break;
         }
     }
 }

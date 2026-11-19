@@ -42,20 +42,26 @@ public sealed partial class GalleryApp
     private void TextPage(Ui<Msg> ui)
     {
         Theme t = ui.Theme;
-        Header(ui, "COMPONENTS", "Text",
-            "Labels and paragraphs, shaped with HarfBuzz and drawn from a glyph atlas on the GPU. Select any of it, follow its links, and drag to see it reflow.");
+        Header(
+            ui,
+            "COMPONENTS",
+            "Text",
+            "Labels and paragraphs, shaped with HarfBuzz and drawn from a glyph atlas on the GPU. " +
+            "Select any of it, follow its links, and drag to see it reflow.");
 
         using (Card(ui, 2, "Type scale", "The gallery's seven sizes, from the hero's display type down to captions."))
         using (ui.Column().Key(1).Gap(14).Begin())
+        {
             for (int i = 0; i < TypeScale.Length; i++)
             {
-                TypeStep s = TypeScale[i];
+                TypeStep step = TypeScale[i];
                 using (ui.Row().Key(i + 1).Gap(16).AlignItems(Align.Center).Begin())
                 {
-                    ui.Text(s.Name).Key(1).FontSize(s.Size).Bold(s.Bold).Grow().Ellipsis().LineHeight(1.15f);
-                    ui.Text($"{s.Size:0} px").Key(2).FontSize(Look.Caption).TextColor(t.MutedText);
+                    ui.Text(step.Name).Key(1).Grow().Ellipsis().FontSize(step.Size).Bold(step.Bold).LineHeight(1.15f);
+                    ui.Text($"{step.Size:0} px").Key(2).FontSize(Look.Caption).TextColor(t.MutedText);
                 }
             }
+        }
 
         using (ui.Grid().Key(3).Columns(2).Gap(16).Begin())
         {
@@ -77,7 +83,11 @@ public sealed partial class GalleryApp
                 }
             }
 
-            using (Card(ui, 2, "Rich paragraphs", "Runs of different styles in one paragraph, wrapped as one. Links are spans that click."))
+            using (Card(
+                ui,
+                2,
+                "Rich paragraphs",
+                "Runs of different styles in one paragraph, wrapped as one. Links are spans that click."))
             {
                 using (ui.Paragraph().Key(1).Wrap().LineHeight(1.55f).Begin())
                 {
@@ -95,8 +105,14 @@ public sealed partial class GalleryApp
                     ui.Span("a link that you can press").Underline().TextColor(t.AccentText).OnClick(new Msg(Act.Link));
                     ui.Span(", all on shared baselines.");
                 }
-                (_linkClicks == 0 ? ui.Text("The link hasn't been pressed.") : _linkClicks == 1 ? ui.Text("The link was pressed once.") : ui.Text($"The link was pressed {_linkClicks} times."))
-                    .Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+                Element<Msg> clicks;
+                if (_linkClicks == 0)
+                    clicks = ui.Text("The link hasn't been pressed.");
+                else if (_linkClicks == 1)
+                    clicks = ui.Text("The link was pressed once.");
+                else
+                    clicks = ui.Text($"The link was pressed {_linkClicks} times.");
+                clicks.Key(2).FontSize(Look.Small).TextColor(t.MutedText);
             }
         }
 
@@ -107,8 +123,11 @@ public sealed partial class GalleryApp
                 ui.Slider(_textWidth, new Msg(Act.TextWidth)).Key(1).Width(320).Label("Width");
                 ui.Text($"{_textWidth.Value:0} px wide").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
             }
-            using (ui.Column().Key(2).Width((float)_textWidth.Value).Padding(16).Radius(Look.ControlRadius)
-                .Fill(t.Accent.WithAlpha(t.IsDark ? 0.08f : 0.05f)).Border(1, t.Accent.WithAlpha(0.35f)).Begin())
+            ColorF boxFill = t.Accent.WithAlpha(t.IsDark ? 0.08f : 0.05f);
+            using (ui.Column().Key(2)
+                .Width((float)_textWidth.Value).Padding(16)
+                .Radius(Look.ControlRadius).Fill(boxFill).Border(1, t.Accent.WithAlpha(0.35f))
+                .Begin())
                 ui.Text(Flowing).Key(1).Wrap().LineHeight(1.5f);
         }
 
@@ -117,30 +136,51 @@ public sealed partial class GalleryApp
             using (Card(ui, 1, "Alignment and truncation", "Start, centre and end, and a line too long for its box."))
             using (ui.Column().Key(1).Gap(8).Begin())
             {
-                ui.Text("Aligned to the start").Key(1).FillWidth().TextAlign(TextAlign.Start).Padding(10, 6).Radius(8).Fill(t.Hover);
-                ui.Text("Centred").Key(2).FillWidth().TextAlign(TextAlign.Center).Padding(10, 6).Radius(8).Fill(t.Hover);
-                ui.Text("Aligned to the end").Key(3).FillWidth().TextAlign(TextAlign.End).Padding(10, 6).Radius(8).Fill(t.Hover);
+                ui.Text("Aligned to the start").Key(1)
+                    .FillWidth().Padding(10, 6)
+                    .TextAlign(TextAlign.Start).Radius(8).Fill(t.Hover);
+                ui.Text("Centred").Key(2)
+                    .FillWidth().Padding(10, 6)
+                    .TextAlign(TextAlign.Center).Radius(8).Fill(t.Hover);
+                ui.Text("Aligned to the end").Key(3)
+                    .FillWidth().Padding(10, 6)
+                    .TextAlign(TextAlign.End).Radius(8).Fill(t.Hover);
                 ui.Text("A line far too long for the box it is in ends with an ellipsis, not off the edge").Key(4)
-                    .FillWidth().Ellipsis().Padding(10, 6).Radius(8).Fill(t.Hover);
+                    .FillWidth().Ellipsis().Padding(10, 6)
+                    .Radius(8).Fill(t.Hover);
             }
 
             using (Card(ui, 2, "Selection", "Drag across, double-click a word, triple-click a paragraph, then Ctrl+C."))
             using (ui.Column().Key(1).Gap(10).Selectable().Begin())
             {
                 ui.Text("One selection can run across labels and paragraphs.").Key(1).Wrap().Bold();
-                ui.Text("Start dragging in this line and carry on into the next one: both are selected, and copying takes the text of each, in order.")
-                    .Key(2).Wrap().LineHeight(1.5f).TextColor(t.MutedText);
+                ui.Text("Start dragging in this line and carry on into the next one: both are selected, " +
+                        "and copying takes the text of each, in order.").Key(2)
+                    .Wrap()
+                    .LineHeight(1.5f).TextColor(t.MutedText);
             }
         }
 
-        using (Card(ui, 6, "Every script", "Fonts the system has fill in what the app's own font lacks: right to left, complex scripts, CJK and colour emoji."))
+        using (Card(
+            ui,
+            6,
+            "Every script",
+            "Fonts the system has fill in what the app's own font lacks: right to left, complex scripts, CJK " +
+            "and colour emoji."))
         using (ui.Grid().Key(1).Columns(2).Gap(12).Begin())
+        {
             for (int i = 0; i < Scripts.Length; i++)
-                ui.Text(Scripts[i]).Key(i + 1).FontSize(Look.Lead).Padding(12, 10).Radius(Look.ControlRadius).Fill(t.Hover).Ellipsis();
+            {
+                ui.Text(Scripts[i]).Key(i + 1)
+                    .Padding(12, 10).Ellipsis()
+                    .FontSize(Look.Lead).Radius(Look.ControlRadius).Fill(t.Hover);
+            }
+        }
     }
 
     private void UpdateText(Msg msg)
     {
-        if (msg.Action == Act.Link) _linkClicks++;
+        if (msg.Action == Act.Link)
+            _linkClicks++;
     }
 }

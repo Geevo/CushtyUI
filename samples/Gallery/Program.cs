@@ -29,10 +29,16 @@ if (args.Length > 0 && args[0] is "--check" or "--shot")
     if (args[0] == "--check")
         return GalleryShot.Check(fonts);
     if (args.Length > 1)
-        return GalleryShot.Run(args[1], Array.IndexOf(args, "2x") > 1 ? 2 : 1, fonts);
+    {
+        float scale = Array.IndexOf(args, "2x") > 1 ? 2 : 1;
+        return GalleryShot.Run(args[1], scale, fonts);
+    }
 }
 
-return DesktopHost.Run(new GalleryApp(Environment.GetEnvironmentVariable("GALLERY_PAGE") is { } gp ? Enum.Parse<Page>(gp) : Page.Home), new DesktopOptions
+Page startPage = Environment.GetEnvironmentVariable("GALLERY_PAGE") is { } pageName
+    ? Enum.Parse<Page>(pageName)
+    : Page.Home;
+return DesktopHost.Run(new GalleryApp(startPage), new DesktopOptions
 {
     Title = "gpu-cs · Gallery",
     Width = GalleryApp.Width,
@@ -52,15 +58,25 @@ public static class GalleryShot
         using FontLibrary fonts = FontLibrary.CreateDefault(files) ?? throw new InvalidOperationException("No fonts.");
         GalleryFonts.Add(fonts);
         foreach (Page page in Enum.GetValues<Page>())
+        {
             for (int mode = 0; mode < 2; mode++)
             {
                 var app = new GalleryApp(page, mode);
-                using var host = new HeadlessHost(app, new HeadlessOptions { Width = GalleryApp.Width, Height = GalleryApp.Height, Scale = scale, Fonts = fonts });
+                var options = new HeadlessOptions
+                {
+                    Width = GalleryApp.Width,
+                    Height = GalleryApp.Height,
+                    Scale = scale,
+                    Fonts = fonts,
+                };
+                using var host = new HeadlessHost(app, options);
                 host.Settle();
-                string path = Path.Combine(dir, $"{page.ToString().ToLowerInvariant()}-{(mode == 0 ? "light" : "dark")}.png");
+                string modeName = mode == 0 ? "light" : "dark";
+                string path = Path.Combine(dir, $"{page.ToString().ToLowerInvariant()}-{modeName}.png");
                 Png.Save(host.Capture(), path);
                 Console.WriteLine($"wrote {path}");
             }
+        }
         return 0;
     }
 
@@ -70,7 +86,8 @@ public static class GalleryShot
         using FontLibrary fonts = FontLibrary.CreateDefault(files) ?? throw new InvalidOperationException("No fonts.");
         GalleryFonts.Add(fonts);
         var app = new GalleryApp();
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = GalleryApp.Width, Height = GalleryApp.Height, Fonts = fonts });
+        var options = new HeadlessOptions { Width = GalleryApp.Width, Height = GalleryApp.Height, Fonts = fonts };
+        using var host = new HeadlessHost(app, options);
         host.Settle();
         host.Key('k', GpuCs.Platform.KeyModifiers.Ctrl);
         host.Settle();

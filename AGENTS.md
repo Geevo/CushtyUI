@@ -72,6 +72,20 @@ loop, an icon button with no name.
   knows the breakpoint.
 - Name every control a screen reader would meet: its own text, `.Label("...")` or `.LabelledBy(key)`.
 
+## Writing code people can read
+
+The repository follows the .NET conventions in `.editorconfig`. The build enforces them where that file makes them
+warnings (the Gallery so far, the rest as it is rewritten), and `CodeStyleTests` keeps lines to 120 columns.
+
+- One statement a line. A body that spans lines has braces.
+- Name what an expression means rather than compressing it. Use a `switch` expression or an if/else, not chained
+  or nested ternaries. Give a number that means something a name or a comment.
+- Spell names out (`flags`, `query`), except loop indices, coordinates and the theme `t`.
+- A fluent chain that fits on a line stays on one. A longer one breaks with each line one kind of call: the element
+  and its key, role and name; then layout; then look; then `.Begin()`. Work out conditional values in a local
+  before the chain.
+- `dotnet format whitespace <project>` fixes the layout, and the build names the rest.
+
 ## Changing the framework
 
 When a page is hard to write, the fix usually belongs in gpu-cs, not in the page: a missing call, a check

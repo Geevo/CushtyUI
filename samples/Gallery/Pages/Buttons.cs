@@ -12,10 +12,17 @@ public sealed partial class GalleryApp
     private static readonly string[] Toppings = ["Basil", "Mozzarella", "Olives", "Chilli", "Mushrooms"];
     private static readonly string[] Topics = ["Design", "Motion", "Text", "Glass", "Speed"];
 
-    private int _lastButton = -1, _buttonClicks;
+    // Act.Check's id for the topic chips: 10 and up, under it the checkboxes.
+    private const int TopicCheck = 10;
+    // The button whose press shows red: Delete.
+    private const int DeleteButton = 2;
+
+    private int _lastButton = -1;
+    private int _buttonClicks;
     private bool _liked;
     private readonly bool[] _checks = [true, false, true];
-    private int _delivery = 1, _range = 1;
+    private int _delivery = 1;
+    private int _range = 1;
     private readonly bool[] _switches = [true, false];
     private readonly bool[] _toppings = [true, true, true, true, true];
     private readonly bool[] _topics = [true, false, true, false, false];
@@ -23,10 +30,19 @@ public sealed partial class GalleryApp
     private void ButtonsPage(Ui<Msg> ui)
     {
         Theme t = ui.Theme;
-        Header(ui, "COMPONENTS", "Buttons and choices",
-            "Buttons for actions, and the controls for picking one thing, many things or on and off. Hover them, press them, and move through them with Tab and the arrow keys.");
+        Header(
+            ui,
+            "COMPONENTS",
+            "Buttons and choices",
+            "Buttons for actions, and the controls for picking one thing, many things or on and off. " +
+            "Hover them, press them, and move through them with Tab and the arrow keys.");
 
-        using (Card(ui, 2, "Buttons", "Primary for the main action, standard for the rest, destructive for what can't be undone. Disabled ones can't be pressed or focused."))
+        using (Card(
+            ui,
+            2,
+            "Buttons",
+            "Primary for the main action, standard for the rest, destructive for what can't be undone. " +
+            "Disabled ones can't be pressed or focused."))
         {
             using (ui.Row().Key(1).Gap(12).WrapItems().AlignItems(Align.Center).Begin())
             {
@@ -34,20 +50,29 @@ public sealed partial class GalleryApp
                 ui.Button(new Msg(Act.Click, 1), ButtonNames[1]).Key(2);
                 ui.Button(new Msg(Act.Click, 2), ButtonNames[2], ButtonKind.Destructive).Key(3);
                 ui.Button(new Msg(Act.None), "Disabled", ButtonKind.Primary).Key(4).Disabled();
-                ui.Box().Key(5).Size(1, 28).Fill(t.Border).Role(Role.Decoration);
+                ui.Box().Key(5).Role(Role.Decoration).Size(1, 28).Fill(t.Border);
                 // Made from a row, an icon and text: a button needs nothing more than a click and a role.
-                using (ui.Row().Key(6).Gap(8).Padding(14, 7).Radius(t.Radius).AlignItems(Align.Center)
-                    .Fill(t.Accent.WithAlpha(t.IsDark ? 0.18f : 0.10f)).HoverFill(t.Accent.WithAlpha(t.IsDark ? 0.26f : 0.16f))
-                    .PressedFill(t.Accent.WithAlpha(t.IsDark ? 0.34f : 0.22f))
-                    .OnClick(new Msg(Act.Click, 3)).Role(Role.Button).Label(ButtonNames[3]).Begin())
+                ColorF tint = t.Accent.WithAlpha(t.IsDark ? 0.18f : 0.10f);
+                ColorF hoverTint = t.Accent.WithAlpha(t.IsDark ? 0.26f : 0.16f);
+                ColorF pressedTint = t.Accent.WithAlpha(t.IsDark ? 0.34f : 0.22f);
+                ColorF tintText = t.Readable(t.Accent, tint);
+                using (ui.Row().Key(6).Role(Role.Button).Label(ButtonNames[3])
+                    .Gap(8).Padding(14, 7).AlignItems(Align.Center)
+                    .Radius(t.Radius).Fill(tint).HoverFill(hoverTint).PressedFill(pressedTint)
+                    .OnClick(new Msg(Act.Click, 3))
+                    .Begin())
                 {
-                    ui.Icon(Look.Plus).Key(1).Size(16, 16).TextColor(t.Readable(t.Accent, t.Accent.WithAlpha(t.IsDark ? 0.18f : 0.10f))).Role(Role.Decoration);
-                    ui.Text(ButtonNames[3]).Key(2).TextColor(t.Readable(t.Accent, t.Accent.WithAlpha(t.IsDark ? 0.18f : 0.10f))).Bold().Role(Role.Decoration);
+                    ui.Icon(Look.Plus).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(tintText);
+                    ui.Text(ButtonNames[3]).Key(2).Role(Role.Decoration).TextColor(tintText).Bold();
                 }
-                using (ui.Box().Key(7).Size(36, 36).Radius(18).Center().Border(1, t.Border)
-                    .Fill(_liked ? t.Error.WithAlpha(0.14f) : ColorF.Transparent).HoverFill(t.Hover)
-                    .OnClick(new Msg(Act.Like)).Role(Role.Switch, _liked).Label("Like").Tooltip(_liked ? "Liked" : "Like").Begin())
-                    ui.Icon(Look.Heart).Key(1).Size(18, 18).TextColor(_liked ? t.Error : t.MutedText).Role(Role.Decoration);
+                ColorF likeFill = _liked ? t.Error.WithAlpha(0.14f) : ColorF.Transparent;
+                ColorF heart = _liked ? t.Error : t.MutedText;
+                using (ui.Box().Key(7).Role(Role.Switch, _liked).Label("Like").Tooltip(_liked ? "Liked" : "Like")
+                    .Size(36, 36).Center()
+                    .Radius(18).Border(1, t.Border).Fill(likeFill).HoverFill(t.Hover)
+                    .OnClick(new Msg(Act.Like))
+                    .Begin())
+                    ui.Icon(Look.Heart).Key(1).Role(Role.Decoration).Size(18, 18).TextColor(heart);
             }
             Result(ui, 2, _lastButton < 0 ? "Nothing pressed yet." : null);
         }
@@ -78,47 +103,73 @@ public sealed partial class GalleryApp
                 ui.Switch(_switches[0], new Msg(Act.Switch, 0), "Wi-Fi").Key(1);
                 ui.Switch(_switches[1], new Msg(Act.Switch, 1), "Bluetooth").Key(2);
                 ui.Switch(true, new Msg(Act.None), "Location, disabled").Key(3).Disabled();
-                ui.Text(_switches[0] && _switches[1] ? "Both radios on." : _switches[0] ? "Wi-Fi only." : _switches[1] ? "Bluetooth only." : "Both radios off.")
-                    .Key(4).FontSize(Look.Small).TextColor(t.MutedText);
+                string radios = (_switches[0], _switches[1]) switch
+                {
+                    (true, true) => "Both radios on.",
+                    (true, false) => "Wi-Fi only.",
+                    (false, true) => "Bluetooth only.",
+                    _ => "Both radios off.",
+                };
+                ui.Text(radios).Key(4).FontSize(Look.Small).TextColor(t.MutedText);
             }
         }
 
         using (ui.Grid().Key(4).Columns(2).Gap(16).Begin())
         {
-            using (Card(ui, 1, "Segmented controls", "One of a few views, side by side. The highlight springs to the choice."))
+            using (Card(
+                ui,
+                1,
+                "Segmented controls",
+                "One of a few views, side by side. The highlight springs to the choice."))
             {
                 using (ui.Segmented().Key(1).Label("Range").AlignSelf(Align.Start).Begin())
+                {
                     for (int i = 0; i < Ranges.Length; i++)
                         ui.Segment(_range == i, new Msg(Act.Segment, i), Ranges[i]).Key(i + 1);
+                }
                 Bars(ui, 2);
             }
 
-            using (Card(ui, 2, "Chips", "Small choices in a row. Remove ones you don't want, or toggle topics on and off."))
+            using (Card(
+                ui,
+                2,
+                "Chips",
+                "Small choices in a row. Remove ones you don't want, or toggle topics on and off."))
             {
                 using (ui.Row().Key(1).Gap(8).WrapItems().Begin())
                 {
                     int left = 0;
                     for (int i = 0; i < Toppings.Length; i++)
                     {
-                        if (!_toppings[i]) continue;
+                        if (!_toppings[i])
+                            continue;
                         ui.Chip(Toppings[i], new Msg(Act.RemoveChip, i)).Key(i + 1);
                         left++;
                     }
-                    if (left < Toppings.Length) ui.Button(new Msg(Act.ResetChips), "Put them back").Key(20);
+                    if (left < Toppings.Length)
+                        ui.Button(new Msg(Act.ResetChips), "Put them back").Key(20);
                 }
                 using (ui.Row().Key(2).Gap(8).WrapItems().Begin())
+                {
                     for (int i = 0; i < Topics.Length; i++)
                     {
                         bool on = _topics[i];
-                        using (ui.Row().Key(i + 1).Gap(6).Padding(12, 6).Radius(99).AlignItems(Align.Center)
-                            .Fill(on ? t.Accent : ColorF.Transparent).Border(1, on ? t.Accent : t.FieldBorder)
-                            .HoverFill(on ? t.Accent.Mix(t.Text, 0.1f) : t.Hover).Animate(t.Spring)
-                            .OnClick(new Msg(Act.Check, 10 + i)).Role(Role.Checkbox, on).Label(Topics[i]).Begin())
+                        ColorF fill = on ? t.Accent : ColorF.Transparent;
+                        ColorF border = on ? t.Accent : t.FieldBorder;
+                        ColorF hoverFill = on ? t.Accent.Mix(t.Text, 0.1f) : t.Hover;
+                        ColorF text = on ? t.OnAccent : t.Text;
+                        using (ui.Row().Key(i + 1).Role(Role.Checkbox, on).Label(Topics[i])
+                            .Gap(6).Padding(12, 6).AlignItems(Align.Center)
+                            .Radius(99).Fill(fill).Border(1, border).HoverFill(hoverFill).Animate(t.Spring)
+                            .OnClick(new Msg(Act.Check, TopicCheck + i))
+                            .Begin())
                         {
-                            if (on) ui.Icon(Look.Check).Key(1).Size(14, 14).TextColor(t.OnAccent).Role(Role.Decoration);
-                            ui.Text(Topics[i]).Key(2).FontSize(Look.Small).TextColor(on ? t.OnAccent : t.Text).Role(Role.Decoration);
+                            if (on)
+                                ui.Icon(Look.Check).Key(1).Role(Role.Decoration).Size(14, 14).TextColor(t.OnAccent);
+                            ui.Text(Topics[i]).Key(2).Role(Role.Decoration).FontSize(Look.Small).TextColor(text);
                         }
                     }
+                }
             }
         }
     }
@@ -129,9 +180,22 @@ public sealed partial class GalleryApp
         Theme t = ui.Theme;
         using (ui.Row().Key(key).Gap(8).AlignItems(Align.Center).Begin())
         {
-            ui.Box().Key(1).Size(8, 8).Radius(4).Fill(_lastButton < 0 ? t.Track : _lastButton == 2 ? t.Error : t.Success).Role(Role.Decoration);
-            if (empty != null) ui.Text(empty).Key(2).FontSize(Look.Small).TextColor(t.MutedText);
-            else ui.Text($"{ButtonNames[_lastButton]} pressed. {_buttonClicks} presses so far.").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+            ColorF dot = _lastButton switch
+            {
+                < 0 => t.Track,
+                DeleteButton => t.Error,
+                _ => t.Success,
+            };
+            ui.Box().Key(1).Role(Role.Decoration).Size(8, 8).Radius(4).Fill(dot);
+            if (empty != null)
+            {
+                ui.Text(empty).Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+            }
+            else
+            {
+                ui.Text($"{ButtonNames[_lastButton]} pressed. {_buttonClicks} presses so far.").Key(2)
+                    .FontSize(Look.Small).TextColor(t.MutedText);
+            }
         }
     }
 
@@ -147,28 +211,53 @@ public sealed partial class GalleryApp
     private void Bars(Ui<Msg> ui, int key)
     {
         Theme t = ui.Theme;
-        float[] s = Series[_range];
-        using (ui.Row().Key(key).Height(96).Gap(10).AlignItems(Align.End).Role(Role.Decoration).Begin())
-            for (int i = 0; i < s.Length; i++)
-                ui.Box().Key(i + 1).Grow().Height(12 + 84 * s[i]).Radius(6)
-                    .LinearGradient(t.Accent, Look.Partner(_accent), 180).Opacity(0.55f + 0.45f * s[i]).Animate(t.Spring);
+        float[] series = Series[_range];
+        using (ui.Row().Key(key).Role(Role.Decoration).Height(96).Gap(10).AlignItems(Align.End).Begin())
+        {
+            for (int i = 0; i < series.Length; i++)
+            {
+                // A bar 12 px at 0 to the row's 96 at 1, and fainter the shorter it is.
+                float value = series[i];
+                ui.Box().Key(i + 1)
+                    .Grow().Height(12 + (84 * value))
+                    .Radius(6).LinearGradient(t.Accent, Look.Partner(_accent), 180)
+                    .Opacity(0.55f + (0.45f * value)).Animate(t.Spring);
+            }
+        }
     }
 
     private void UpdateButtons(Msg msg)
     {
         switch (msg.Action)
         {
-            case Act.Click: _lastButton = msg.Id; _buttonClicks++; break;
-            case Act.Like: _liked = !_liked; break;
-            case Act.Check:
-                if (msg.Id >= 10) _topics[msg.Id - 10] = !_topics[msg.Id - 10];
-                else _checks[msg.Id] = !_checks[msg.Id];
+            case Act.Click:
+                _lastButton = msg.Id;
+                _buttonClicks++;
                 break;
-            case Act.Radio: _delivery = msg.Id; break;
-            case Act.Switch: _switches[msg.Id] = !_switches[msg.Id]; break;
-            case Act.Segment: _range = msg.Id; break;
-            case Act.RemoveChip: _toppings[msg.Id] = false; break;
-            case Act.ResetChips: Array.Fill(_toppings, true); break;
+            case Act.Like:
+                _liked = !_liked;
+                break;
+            case Act.Check:
+                if (msg.Id >= TopicCheck)
+                    _topics[msg.Id - TopicCheck] = !_topics[msg.Id - TopicCheck];
+                else
+                    _checks[msg.Id] = !_checks[msg.Id];
+                break;
+            case Act.Radio:
+                _delivery = msg.Id;
+                break;
+            case Act.Switch:
+                _switches[msg.Id] = !_switches[msg.Id];
+                break;
+            case Act.Segment:
+                _range = msg.Id;
+                break;
+            case Act.RemoveChip:
+                _toppings[msg.Id] = false;
+                break;
+            case Act.ResetChips:
+                Array.Fill(_toppings, true);
+                break;
         }
     }
 }

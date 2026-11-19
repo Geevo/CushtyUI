@@ -12,85 +12,204 @@ using GpuCs.UI;
 
 public sealed partial class GalleryApp
 {
-    private const int RmHistory = 60, RmAlertMax = 24, RmLogMax = 64;
+    private const int RmDeviceCount = 24;
+    private const int RmHistory = 60;      // seconds of processor and memory kept for the charts
+    private const int RmAlertMax = 24;
+    private const int RmLogMax = 64;
     private const float FactsInARow = 1300; // a device's four facts share one row from this window width
 
+    // Kinds of device, an index into RmKinds; 0 is a desktop.
+    private const int RmLaptop = 1;
+    private const int RmServer = 2;
+
+    // The table's filters, an index into RmFilters.
+    private const int RmShowOnline = 1;
+    private const int RmShowOffline = 2;
+    private const int RmShowAlerts = 3;
+
+    // Scripts with something to report, an index into RmScripts.
+    private const int RmScriptCleanUp = 0;
+    private const int RmScriptPrintSpooler = 2;
+    private const int RmScriptBackup = 3;
+    // A script's log entry keeps which script it was in the hundred thousands and what it did below them.
+    private const int RmScriptStride = 100_000;
+
     private enum RmState : byte { Online, Offline, Restarting, Waking }
+
     private enum RmAlert : byte { Cpu, Disk, Offline, Backup, Antivirus }
-    private enum RmLog : byte { Scan, BackupDone, RestartAsked, Back, WakeAsked, Woke, Script, UpdatesStarted, UpdatesDone }
+
+    private enum RmLog : byte
+    {
+        Scan,
+        BackupDone,
+        RestartAsked,
+        Back,
+        WakeAsked,
+        Woke,
+        Script,
+        UpdatesStarted,
+        UpdatesDone,
+    }
 
     private sealed class RmDevice
     {
-        public string Name = "", Who = "", Ip = "";
-        public int Client, Os, Kind; // kind: 0 desktop, 1 laptop, 2 server
-        public float RamGb, DiskGb, Disk2Gb, CpuBase, Cpu, MemBase, Mem, DiskUsed, Disk2Used;
-        public int Patches, PatchesStart, Script = -1, Hot;
+        public string Name = "";
+        public string Who = "";
+        public string Ip = "";
+        public int Client;
+        public int Os;
+        public int Kind;             // a desktop (0), RmLaptop or RmServer
+        public float RamGb;
+        public float DiskGb;
+        public float Disk2Gb;
+        public float CpuBase;
+        public float Cpu;
+        public float MemBase;
+        public float Mem;
+        public float DiskUsed;
+        public float Disk2Used;
+        public int Patches;
+        public int PatchesStart;
+        public int Script = -1;
+        public int Hot;              // seconds the processor has been over 90%
         public RmState State;
-        public double Since, JobEnd; // up since, or offline since; when the job in hand next moves
-        public bool Updating, NeedsReboot, Spiky;
-        public readonly PlotSeries CpuHist = new(RmHistory), MemHist = new(RmHistory);
+        public double Since;         // up since, or offline since
+        public double JobEnd;        // when the job in hand next moves
+        public bool Updating;
+        public bool NeedsReboot;
+        public bool Spiky;
+        public readonly PlotSeries CpuHist = new(RmHistory);
+        public readonly PlotSeries MemHist = new(RmHistory);
     }
 
     private static readonly string[] RmClients =
-        ["Alder & Finch Law", "Bluewater Dental", "Copperline Logistics", "Fernhill School", "Harbour Street Bakery", "Northgate Vets"];
+    [
+        "Alder & Finch Law", "Bluewater Dental", "Copperline Logistics", "Fernhill School", "Harbour Street Bakery",
+        "Northgate Vets",
+    ];
     private static readonly string[] RmOsNames =
-        ["Windows 11 Pro", "Windows 10 Pro", "Windows Server 2022", "Windows Server 2019", "Ubuntu 24.04 LTS", "macOS 15"];
+    [
+        "Windows 11 Pro", "Windows 10 Pro", "Windows Server 2022", "Windows Server 2019", "Ubuntu 24.04 LTS",
+        "macOS 15",
+    ];
     private static readonly string[] RmKinds = ["Desktop", "Laptop", "Server"];
     private static readonly string[] RmFilters = ["All", "Online", "Offline", "With alerts"];
-    private static readonly string[] RmScripts = ["Clean up disk", "Flush DNS cache", "Restart print spooler", "Run backup now"];
+    private static readonly string[] RmScripts =
+    [
+        "Clean up disk", "Flush DNS cache", "Restart print spooler", "Run backup now",
+    ];
     private static readonly double[] RmScriptSeconds = [4, 2, 3, 6];
-    private static readonly string[] RmAlertNames = ["Processor alert", "Disk alert", "Offline alert", "Backup alert", "Antivirus alert"];
+    private static readonly string[] RmAlertNames =
+    [
+        "Processor alert", "Disk alert", "Offline alert", "Backup alert", "Antivirus alert",
+    ];
 
-    private RmDevice[]? _rmDev;
-    private readonly int[] _rmRows = new int[24];
-    private int _rmCount, _rmSel, _rmFilter, _rmSearchVersion;
+    private RmDevice[]? _rmDevices;
+    private readonly int[] _rmRows = new int[RmDeviceCount];
+    private int _rmCount;
+    private int _rmSelected;
+    private int _rmFilter;
+    private int _rmSearchVersion;
     private readonly TextEditor _rmSearch = new(32) { KeepsUndo = false };
-    private readonly TableState _rmTable = new(new TableColumn("Device", 176, 120), new TableColumn("Client", 164, 90),
-        new TableColumn("OS", 146, 80), new TableColumn("Processor", 120, 90), new TableColumn("Memory", 84, 70, Align: TextAlign.End),
-        new TableColumn("Disk", 68, 60, Align: TextAlign.End), new TableColumn("Updates", 80, 60, Align: TextAlign.End),
-        new TableColumn("Last seen", 96, 80)) { SortColumn = 0, ScrollSideways = true };
-    private bool _rmConfirm, _rmMenu;
+    private readonly TableState _rmTable = new(
+        new TableColumn("Device", 176, 120),
+        new TableColumn("Client", 164, 90),
+        new TableColumn("OS", 146, 80),
+        new TableColumn("Processor", 120, 90),
+        new TableColumn("Memory", 84, 70, Align: TextAlign.End),
+        new TableColumn("Disk", 68, 60, Align: TextAlign.End),
+        new TableColumn("Updates", 80, 60, Align: TextAlign.End),
+        new TableColumn("Last seen", 96, 80))
+    {
+        SortColumn = 0,
+        ScrollSideways = true,
+    };
+    private bool _rmConfirm;
+    private bool _rmMenu;
     private uint _rmRng = 0x2545F491;
-    private double _rmStart = -1, _rmClock, _rmNext;
+    private double _rmStart = -1;
+    private double _rmClock;
+    private double _rmNext;
 
     // Alerts, newest first: what, on which device, how bad, since when, cleared or not.
-    private readonly int[] _alId = new int[RmAlertMax], _alDev = new int[RmAlertMax];
-    private readonly RmAlert[] _alKind = new RmAlert[RmAlertMax];
-    private readonly bool[] _alCritical = new bool[RmAlertMax], _alCleared = new bool[RmAlertMax];
-    private readonly double[] _alAt = new double[RmAlertMax];
-    private readonly float[] _alArg = new float[RmAlertMax];
-    private readonly int[] _alRepeats = new int[RmAlertMax];
-    private int _alCount, _alNextId = 1;
+    private readonly int[] _rmAlertId = new int[RmAlertMax];
+    private readonly int[] _rmAlertDevice = new int[RmAlertMax];
+    private readonly RmAlert[] _rmAlertKind = new RmAlert[RmAlertMax];
+    private readonly bool[] _rmAlertCritical = new bool[RmAlertMax];
+    private readonly bool[] _rmAlertCleared = new bool[RmAlertMax];
+    private readonly double[] _rmAlertAt = new double[RmAlertMax];
+    private readonly float[] _rmAlertArg = new float[RmAlertMax];
+    private readonly int[] _rmAlertRepeats = new int[RmAlertMax];
+    private int _rmAlertCount;
+    private int _rmAlertNextId = 1;
 
     // What happened to each device, a ring of the latest across all of them.
-    private readonly int[] _lgDev = new int[RmLogMax], _lgId = new int[RmLogMax];
-    private readonly RmLog[] _lgKind = new RmLog[RmLogMax];
-    private readonly float[] _lgArg = new float[RmLogMax];
-    private readonly double[] _lgAt = new double[RmLogMax];
-    private int _lgNext;
+    private readonly int[] _rmLogDevice = new int[RmLogMax];
+    private readonly int[] _rmLogId = new int[RmLogMax];
+    private readonly RmLog[] _rmLogKind = new RmLog[RmLogMax];
+    private readonly float[] _rmLogArg = new float[RmLogMax];
+    private readonly double[] _rmLogAt = new double[RmLogMax];
+    private int _rmLogNext;
 
+    // A number from 0 up to 1: xorshift32, the same sequence every run, so the page draws the same each time.
     private float RmRand()
     {
-        uint x = _rmRng;
-        x ^= x << 13;
-        x ^= x >> 17;
-        x ^= x << 5;
-        _rmRng = x;
-        return x / 4294967296f;
+        uint state = _rmRng;
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        _rmRng = state;
+        return state / 4294967296f; // 2^32
     }
 
+    // A normally distributed number, mean 0 and standard deviation 1, by the Box-Muller transform.
     private float RmGauss() => MathF.Sqrt(-2 * MathF.Log(RmRand() + 1e-7f)) * MathF.Cos(2 * MathF.PI * RmRand());
 
-    private static RmDevice RmMake(string name, int client, int os, int kind, string who, int host, float ram, float disk, float disk2,
-        float cpu, float mem, float used, float used2, int patches) => new()
+    // The first four operating systems in RmOsNames.
+    private static bool RmIsWindows(RmDevice device) => device.Os < 4;
+
+    private static RmDevice RmMake(
+        string name,
+        int client,
+        int os,
+        int kind,
+        string who,
+        int host,
+        float ram,
+        float disk,
+        float disk2,
+        float cpu,
+        float mem,
+        float used,
+        float used2,
+        int patches)
     {
-        Name = name, Client = client, Os = os, Kind = kind, Who = who, Ip = $"10.{10 + client}.0.{host}", RamGb = ram, DiskGb = disk,
-        Disk2Gb = disk2, CpuBase = cpu, Cpu = cpu, MemBase = mem, Mem = mem, DiskUsed = used, Disk2Used = used2, Patches = patches,
-    };
+        return new RmDevice
+        {
+            Name = name,
+            Client = client,
+            Os = os,
+            Kind = kind,
+            Who = who,
+            Ip = $"10.{10 + client}.0.{host}",
+            RamGb = ram,
+            DiskGb = disk,
+            Disk2Gb = disk2,
+            CpuBase = cpu,
+            Cpu = cpu,
+            MemBase = mem,
+            Mem = mem,
+            DiskUsed = used,
+            Disk2Used = used2,
+            Patches = patches,
+        };
+    }
 
     private void RmInit()
     {
-        _rmDev =
+        // Name, client, operating system, kind, who uses it, the IP address's last part, memory and disks in GB,
+        // the usual processor and memory load in percent, how full the disks are, and updates waiting.
+        _rmDevices =
         [
             RmMake("AF-DC-01", 0, 2, 2, "Domain controller", 10, 32, 480, 0, 9, 41, 0.38f, 0, 0),
             RmMake("AF-PARTNER-01", 0, 0, 0, "Eleanor Finch", 21, 16, 512, 0, 12, 58, 0.61f, 0, 0),
@@ -117,346 +236,444 @@ public sealed partial class GalleryApp
             RmMake("NV-CONSULT-1", 5, 0, 0, "Consult room 1", 31, 16, 256, 0, 10, 56, 0.48f, 0, 0),
             RmMake("NV-RECEPTION-02", 5, 0, 1, "Reception", 40, 8, 256, 0, 8, 60, 0.57f, 0, 5),
         ];
-        _rmDev[5].Spiky = true;
-        RmDevice lab = _rmDev[16], reception = _rmDev[23];
-        lab.State = reception.State = RmState.Offline;
-        lab.Since = -2 * 3600 - 640;
-        reception.Since = -3 * 86400 - 5000;
+        const int ImagingServer = 5;
+        const int FileServer = 9;
+        const int Till = 19;
+        const int Lab = 16;
+        const int Reception = 23;
+        const int Partner = 2;
+        _rmDevices[ImagingServer].Spiky = true;
+        RmDevice lab = _rmDevices[Lab];
+        RmDevice reception = _rmDevices[Reception];
+        lab.State = RmState.Offline;
+        reception.State = RmState.Offline;
+        lab.Since = -2 * 3600 - 640;         // off since a couple of hours ago
+        reception.Since = -3 * 86400 - 5000; // and since three days ago
 
         // A minute of history for each, as if the console had been open all along. The ones offline have none.
-        for (int i = 0; i < _rmDev.Length; i++)
+        for (int i = 0; i < _rmDevices.Length; i++)
         {
-            RmDevice d = _rmDev[i];
-            d.CpuHist.SetRange(0, 100);
-            d.MemHist.SetRange(0, 100);
-            if (d.State == RmState.Online) d.Since = -(1 + RmRand() * 20) * 86400;
+            RmDevice device = _rmDevices[i];
+            device.CpuHist.SetRange(0, 100);
+            device.MemHist.SetRange(0, 100);
+            bool online = device.State == RmState.Online;
+            if (online)
+                device.Since = -(1 + RmRand() * 20) * 86400; // up for one to 21 days
             for (int k = 0; k < RmHistory; k++)
             {
-                RmSample(d, k);
-                d.CpuHist.Add(d.State == RmState.Online ? d.Cpu : float.NaN);
-                d.MemHist.Add(d.State == RmState.Online ? d.Mem : float.NaN);
+                RmSample(device, k);
+                device.CpuHist.Add(online ? device.Cpu : float.NaN);
+                device.MemHist.Add(online ? device.Mem : float.NaN);
             }
         }
 
-        RmRaise(9, RmAlert.Disk, true, 94, -26 * 60);
-        RmRaise(23, RmAlert.Offline, false, 0, reception.Since + 900);
-        RmRaise(19, RmAlert.Backup, true, 0, -7 * 3600 - 1200);
-        RmRaise(16, RmAlert.Offline, false, 0, lab.Since + 900);
-        RmRaise(2, RmAlert.Antivirus, false, 6, -50 * 60);
-        for (int i = 0; i < _rmDev.Length; i++)
-            if (i != 19 && _rmDev[i].State == RmState.Online) RmNote(i, RmLog.BackupDone, 4 + _rmDev[i].DiskGb * _rmDev[i].DiskUsed / 40, -(7 * 3600 - i * 61));
-        for (int i = 0; i < _rmDev.Length; i++)
-            if (_rmDev[i].State == RmState.Online) RmNote(i, RmLog.Scan, _rmDev[i].Patches, -(3 * 3600 + i * 97));
-        _rmSel = 5;
+        RmRaise(FileServer, RmAlert.Disk, true, 94, -26 * 60);
+        RmRaise(Reception, RmAlert.Offline, false, 0, reception.Since + 900);
+        RmRaise(Till, RmAlert.Backup, true, 0, -7 * 3600 - 1200);
+        RmRaise(Lab, RmAlert.Offline, false, 0, lab.Since + 900);
+        RmRaise(Partner, RmAlert.Antivirus, false, 6, -50 * 60);
+        // Last night's backups, seven hours ago and a minute apart, each 4 GB and a fortieth of the disk's contents;
+        // all but the till's, which failed.
+        for (int i = 0; i < _rmDevices.Length; i++)
+        {
+            RmDevice device = _rmDevices[i];
+            if (i != Till && device.State == RmState.Online)
+                RmNote(i, RmLog.BackupDone, 4 + device.DiskGb * device.DiskUsed / 40, -(7 * 3600 - i * 61));
+        }
+        // This morning's patch scans, three hours ago.
+        for (int i = 0; i < _rmDevices.Length; i++)
+        {
+            if (_rmDevices[i].State == RmState.Online)
+                RmNote(i, RmLog.Scan, _rmDevices[i].Patches, -(3 * 3600 + i * 97));
+        }
+        _rmSelected = ImagingServer;
         RmRebuild();
     }
 
     // One second of a device: its processor wanders about its usual load with the odd burst, its memory drifts.
-    // The imaging server renders a scan every minute and a half and pins its processor while it does.
-    private void RmSample(RmDevice d, int second)
+    // The imaging server renders a scan every minute and a half and pins its processor for 14 s while it does.
+    private void RmSample(RmDevice device, int second)
     {
-        float target = d.CpuBase;
-        if (d.Spiky && second % 90 is >= 62 and < 76) target = 97;
-        else if (RmRand() < 0.03f) target += 30;
-        d.Cpu = Math.Clamp(d.Cpu + (target - d.Cpu) * (d.Spiky ? 0.45f : 0.3f) + RmGauss() * (d.Spiky ? 1.5f : 2.5f), 1, 100);
-        d.Mem = Math.Clamp(d.Mem + (d.MemBase - d.Mem) * 0.05f + RmGauss() * 0.5f, 5, 99);
+        float target = device.CpuBase;
+        if (device.Spiky && second % 90 is >= 62 and < 76)
+            target = 97;
+        else if (RmRand() < 0.03f)
+            target += 30;
+        float pull = device.Spiky ? 0.45f : 0.3f; // how much of the way to the target it goes each second
+        float noise = device.Spiky ? 1.5f : 2.5f;
+        device.Cpu = Math.Clamp(device.Cpu + (target - device.Cpu) * pull + RmGauss() * noise, 1, 100);
+        device.Mem = Math.Clamp(device.Mem + (device.MemBase - device.Mem) * 0.05f + RmGauss() * 0.5f, 5, 99);
     }
 
-    private double RmmNextTick() => _page != Page.Rmm || _rmDev == null ? double.PositiveInfinity : _rmNext;
+    private double RmmNextTick() => _page != Page.Rmm || _rmDevices == null ? double.PositiveInfinity : _rmNext;
 
     private void RmmTick(double now)
     {
-        if (_page != Page.Rmm || _rmDev == null || now < _rmNext) return;
-        if (_rmStart < 0) _rmStart = now;
+        if (_page != Page.Rmm || _rmDevices == null || now < _rmNext)
+            return;
+        if (_rmStart < 0)
+            _rmStart = now;
         _rmClock = now - _rmStart;
         _rmNext = now + 1;
         int second = (int)_rmClock;
         bool changed = false;
-        for (int i = 0; i < _rmDev.Length; i++)
+        for (int i = 0; i < _rmDevices.Length; i++)
         {
-            RmDevice d = _rmDev[i];
-            if (d.State == RmState.Online)
+            RmDevice device = _rmDevices[i];
+            if (device.State == RmState.Online)
             {
-                RmSample(d, second);
+                RmSample(device, second);
                 RmWatch(i);
             }
-            d.CpuHist.Add(d.State == RmState.Online ? d.Cpu : float.NaN);
-            d.MemHist.Add(d.State == RmState.Online ? d.Mem : float.NaN);
-            if (_rmClock >= d.JobEnd && d.JobEnd > 0) changed |= RmJob(i);
+            device.CpuHist.Add(device.State == RmState.Online ? device.Cpu : float.NaN);
+            device.MemHist.Add(device.State == RmState.Online ? device.Mem : float.NaN);
+            if (_rmClock >= device.JobEnd && device.JobEnd > 0)
+                changed |= RmJob(i);
         }
-        if (changed) RmRebuild();
+        if (changed)
+            RmRebuild();
     }
 
     // Raises the processor alert after five seconds pinned, and clears it once the load is back down.
-    private void RmWatch(int i)
+    private void RmWatch(int index)
     {
-        RmDevice d = _rmDev![i];
-        if (d.Cpu > 90)
+        RmDevice device = _rmDevices![index];
+        if (device.Cpu > 90)
         {
-            if (++d.Hot == 5 && RmOpen(i, RmAlert.Cpu) < 0) RmRaise(i, RmAlert.Cpu, true, d.Cpu, _rmClock);
+            if (++device.Hot == 5 && RmOpen(index, RmAlert.Cpu) < 0)
+                RmRaise(index, RmAlert.Cpu, true, device.Cpu, _rmClock);
         }
-        else if (d.Cpu < 70)
+        else if (device.Cpu < 70)
         {
-            d.Hot = 0;
-            RmClear(i, RmAlert.Cpu);
+            device.Hot = 0;
+            RmClear(index, RmAlert.Cpu);
         }
     }
 
     // The job in hand moves on: a restart or wake finishes, an update installs, a script ends. True when the
     // device came back online, so the table's filters and sort see it.
-    private bool RmJob(int i)
+    private bool RmJob(int index)
     {
-        RmDevice d = _rmDev![i];
-        d.JobEnd = 0;
-        switch (d.State)
+        RmDevice device = _rmDevices![index];
+        device.JobEnd = 0;
+        if (device.State is RmState.Restarting or RmState.Waking)
         {
-            case RmState.Restarting or RmState.Waking:
-                bool woke = d.State == RmState.Waking;
-                d.State = RmState.Online;
-                d.Since = _rmClock;
-                d.NeedsReboot = false;
-                d.Cpu = 70; // starting up
-                d.Mem = d.MemBase * 0.7f;
-                RmNote(i, woke ? RmLog.Woke : RmLog.Back, 0, _rmClock);
-                RmClear(i, RmAlert.Offline);
-                _toasts.Show(woke ? $"{d.Name} is awake." : $"{d.Name} restarted and is back online.", NoticeKind.Success, timeout: 4);
-                return true;
-        }
-        if (d.Updating)
-        {
-            d.Patches--;
-            if (d.Patches > 0)
-            {
-                d.JobEnd = _rmClock + 0.5 + RmRand() * 1.2; // one or two seconds each
-                return false;
-            }
-            d.Updating = false;
-            d.NeedsReboot = d.Os < 4;
-            RmNote(i, RmLog.UpdatesDone, d.PatchesStart, _rmClock);
-            RmClear(i, RmAlert.Antivirus);
-            _toasts.Show(d.NeedsReboot ? $"{d.Name}: {d.PatchesStart} updates installed. Restart to finish." : $"{d.Name}: {d.PatchesStart} updates installed.",
-                NoticeKind.Success, timeout: 5);
+            bool woke = device.State == RmState.Waking;
+            device.State = RmState.Online;
+            device.Since = _rmClock;
+            device.NeedsReboot = false;
+            device.Cpu = 70; // starting up
+            device.Mem = device.MemBase * 0.7f;
+            RmNote(index, woke ? RmLog.Woke : RmLog.Back, 0, _rmClock);
+            RmClear(index, RmAlert.Offline);
+            if (woke)
+                _toasts.Show($"{device.Name} is awake.", NoticeKind.Success, timeout: 4);
+            else
+                _toasts.Show($"{device.Name} restarted and is back online.", NoticeKind.Success, timeout: 4);
             return true;
         }
-        if (d.Script >= 0)
+        if (device.Updating)
         {
-            int s = d.Script;
-            d.Script = -1;
-            float arg = 0;
-            switch (s)
+            device.Patches--;
+            if (device.Patches > 0)
             {
-                case 0:
+                device.JobEnd = _rmClock + 0.5 + RmRand() * 1.2; // one or two seconds each
+                return false;
+            }
+            device.Updating = false;
+            device.NeedsReboot = RmIsWindows(device);
+            RmNote(index, RmLog.UpdatesDone, device.PatchesStart, _rmClock);
+            RmClear(index, RmAlert.Antivirus);
+            if (device.NeedsReboot)
+            {
+                _toasts.Show($"{device.Name}: {device.PatchesStart} updates installed. Restart to finish.",
+                    NoticeKind.Success, timeout: 5);
+            }
+            else
+            {
+                _toasts.Show($"{device.Name}: {device.PatchesStart} updates installed.",
+                    NoticeKind.Success, timeout: 5);
+            }
+            return true;
+        }
+        if (device.Script >= 0)
+        {
+            int script = device.Script;
+            device.Script = -1;
+            float result = 0;
+            switch (script)
+            {
+                case RmScriptCleanUp:
                     // Temp files, old updates and logs: a few percent of the system disk back.
-                    float freed = MathF.Min(d.DiskUsed - 0.2f, 0.05f + RmRand() * 0.03f);
-                    arg = freed * d.DiskGb;
-                    d.DiskUsed -= freed;
-                    if (d.DiskUsed < 0.9f) RmClear(i, RmAlert.Disk);
+                    float freed = MathF.Min(device.DiskUsed - 0.2f, 0.05f + RmRand() * 0.03f);
+                    result = freed * device.DiskGb;
+                    device.DiskUsed -= freed;
+                    if (device.DiskUsed < 0.9f)
+                        RmClear(index, RmAlert.Disk);
                     break;
-                case 3:
-                    arg = 6 + d.DiskGb * d.DiskUsed / 40;
-                    RmClear(i, RmAlert.Backup);
+                case RmScriptBackup:
+                    result = 6 + device.DiskGb * device.DiskUsed / 40; // GB backed up
+                    RmClear(index, RmAlert.Backup);
                     break;
             }
-            RmNote(i, RmLog.Script, s * 100_000 + arg, _rmClock);
-            _toasts.Show($"{RmScripts[s]} finished on {d.Name}.", NoticeKind.Success, timeout: 3);
+            RmNote(index, RmLog.Script, script * RmScriptStride + result, _rmClock);
+            _toasts.Show($"{RmScripts[script]} finished on {device.Name}.", NoticeKind.Success, timeout: 3);
             return true;
         }
         return false;
     }
 
-    private void RmRaise(int dev, RmAlert kind, bool critical, float arg, double at)
+    private void RmRaise(int device, RmAlert kind, bool critical, float arg, double at)
     {
         // The same thing again on the same device opens its cleared alert again, at the top, not another one.
-        for (int a = 0; a < _alCount; a++)
+        for (int i = 0; i < _rmAlertCount; i++)
         {
-            if (_alDev[a] != dev || _alKind[a] != kind) continue;
-            _alCleared[a] = false;
-            _alAt[a] = at;
-            _alArg[a] = arg;
-            _alRepeats[a]++;
+            if (_rmAlertDevice[i] != device || _rmAlertKind[i] != kind)
+                continue;
+            _rmAlertCleared[i] = false;
+            _rmAlertAt[i] = at;
+            _rmAlertArg[i] = arg;
+            _rmAlertRepeats[i]++;
             RmSortAlerts();
-            if (_rmFilter == 3) RmRebuild();
+            if (_rmFilter == RmShowAlerts)
+                RmRebuild();
             return;
         }
-        int n = Math.Min(_alCount, RmAlertMax - 1);
+        int kept = Math.Min(_rmAlertCount, RmAlertMax - 1);
         // Newest first: the older ones move down one, and the oldest goes when the feed is full.
-        for (int a = n; a > 0; a--)
+        for (int i = kept; i > 0; i--)
         {
-            _alId[a] = _alId[a - 1];
-            _alDev[a] = _alDev[a - 1];
-            _alKind[a] = _alKind[a - 1];
-            _alCritical[a] = _alCritical[a - 1];
-            _alCleared[a] = _alCleared[a - 1];
-            _alAt[a] = _alAt[a - 1];
-            _alArg[a] = _alArg[a - 1];
-            _alRepeats[a] = _alRepeats[a - 1];
+            _rmAlertId[i] = _rmAlertId[i - 1];
+            _rmAlertDevice[i] = _rmAlertDevice[i - 1];
+            _rmAlertKind[i] = _rmAlertKind[i - 1];
+            _rmAlertCritical[i] = _rmAlertCritical[i - 1];
+            _rmAlertCleared[i] = _rmAlertCleared[i - 1];
+            _rmAlertAt[i] = _rmAlertAt[i - 1];
+            _rmAlertArg[i] = _rmAlertArg[i - 1];
+            _rmAlertRepeats[i] = _rmAlertRepeats[i - 1];
         }
-        _alId[0] = _alNextId++;
-        _alDev[0] = dev;
-        _alKind[0] = kind;
-        _alCritical[0] = critical;
-        _alCleared[0] = false;
-        _alAt[0] = at;
-        _alArg[0] = arg;
-        _alRepeats[0] = 0;
-        _alCount = n + 1;
+        _rmAlertId[0] = _rmAlertNextId++;
+        _rmAlertDevice[0] = device;
+        _rmAlertKind[0] = kind;
+        _rmAlertCritical[0] = critical;
+        _rmAlertCleared[0] = false;
+        _rmAlertAt[0] = at;
+        _rmAlertArg[0] = arg;
+        _rmAlertRepeats[0] = 0;
+        _rmAlertCount = kept + 1;
         RmSortAlerts(); // the seeded ones arrive out of order
-        if (_rmFilter == 3) RmRebuild();
+        if (_rmFilter == RmShowAlerts)
+            RmRebuild();
     }
 
+    // Newest first, by insertion sort: the feed is short and nearly in order.
     private void RmSortAlerts()
     {
-        for (int a = 1; a < _alCount; a++)
-            for (int b = a; b > 0 && _alAt[b] > _alAt[b - 1]; b--) RmSwapAlerts(b, b - 1);
+        for (int i = 1; i < _rmAlertCount; i++)
+        {
+            for (int j = i; j > 0 && _rmAlertAt[j] > _rmAlertAt[j - 1]; j--)
+                RmSwapAlerts(j, j - 1);
+        }
     }
 
-    private void RmSwapAlerts(int a, int b)
+    private void RmSwapAlerts(int i, int j)
     {
-        (_alId[a], _alId[b]) = (_alId[b], _alId[a]);
-        (_alDev[a], _alDev[b]) = (_alDev[b], _alDev[a]);
-        (_alKind[a], _alKind[b]) = (_alKind[b], _alKind[a]);
-        (_alCritical[a], _alCritical[b]) = (_alCritical[b], _alCritical[a]);
-        (_alCleared[a], _alCleared[b]) = (_alCleared[b], _alCleared[a]);
-        (_alAt[a], _alAt[b]) = (_alAt[b], _alAt[a]);
-        (_alArg[a], _alArg[b]) = (_alArg[b], _alArg[a]);
-        (_alRepeats[a], _alRepeats[b]) = (_alRepeats[b], _alRepeats[a]);
+        (_rmAlertId[i], _rmAlertId[j]) = (_rmAlertId[j], _rmAlertId[i]);
+        (_rmAlertDevice[i], _rmAlertDevice[j]) = (_rmAlertDevice[j], _rmAlertDevice[i]);
+        (_rmAlertKind[i], _rmAlertKind[j]) = (_rmAlertKind[j], _rmAlertKind[i]);
+        (_rmAlertCritical[i], _rmAlertCritical[j]) = (_rmAlertCritical[j], _rmAlertCritical[i]);
+        (_rmAlertCleared[i], _rmAlertCleared[j]) = (_rmAlertCleared[j], _rmAlertCleared[i]);
+        (_rmAlertAt[i], _rmAlertAt[j]) = (_rmAlertAt[j], _rmAlertAt[i]);
+        (_rmAlertArg[i], _rmAlertArg[j]) = (_rmAlertArg[j], _rmAlertArg[i]);
+        (_rmAlertRepeats[i], _rmAlertRepeats[j]) = (_rmAlertRepeats[j], _rmAlertRepeats[i]);
     }
 
     // The alert of this kind on this device that hasn't cleared, or -1.
-    private int RmOpen(int dev, RmAlert kind)
+    private int RmOpen(int device, RmAlert kind)
     {
-        for (int a = 0; a < _alCount; a++)
-            if (_alDev[a] == dev && _alKind[a] == kind && !_alCleared[a]) return a;
+        for (int i = 0; i < _rmAlertCount; i++)
+        {
+            if (_rmAlertDevice[i] == device && _rmAlertKind[i] == kind && !_rmAlertCleared[i])
+                return i;
+        }
         return -1;
     }
 
-    private void RmClear(int dev, RmAlert kind)
+    private void RmClear(int device, RmAlert kind)
     {
-        int a = RmOpen(dev, kind);
-        if (a < 0) return;
-        _alCleared[a] = true;
-        if (_rmFilter == 3) RmRebuild();
+        int alert = RmOpen(device, kind);
+        if (alert < 0)
+            return;
+        _rmAlertCleared[alert] = true;
+        if (_rmFilter == RmShowAlerts)
+            RmRebuild();
     }
 
     private void RmAck(int id)
     {
-        for (int a = 0; a < _alCount; a++)
+        for (int i = 0; i < _rmAlertCount; i++)
         {
-            if (_alId[a] != id) continue;
-            for (int b = a; b < _alCount - 1; b++) RmSwapAlerts(b, b + 1);
-            _alCount--;
+            if (_rmAlertId[i] != id)
+                continue;
+            // Moved to the end, the rest keeping their order, and dropped.
+            for (int j = i; j < _rmAlertCount - 1; j++)
+                RmSwapAlerts(j, j + 1);
+            _rmAlertCount--;
             break;
         }
-        if (_rmFilter == 3) RmRebuild();
+        if (_rmFilter == RmShowAlerts)
+            RmRebuild();
     }
 
-    private bool RmHasAlert(int dev)
+    private bool RmHasAlert(int device)
     {
-        for (int a = 0; a < _alCount; a++)
-            if (_alDev[a] == dev && !_alCleared[a]) return true;
+        for (int i = 0; i < _rmAlertCount; i++)
+        {
+            if (_rmAlertDevice[i] == device && !_rmAlertCleared[i])
+                return true;
+        }
         return false;
     }
 
     private int RmAlertsOpen(bool critical)
     {
-        int n = 0;
-        for (int a = 0; a < _alCount; a++)
-            if (!_alCleared[a] && _alCritical[a] == critical) n++;
-        return n;
+        int count = 0;
+        for (int i = 0; i < _rmAlertCount; i++)
+        {
+            if (!_rmAlertCleared[i] && _rmAlertCritical[i] == critical)
+                count++;
+        }
+        return count;
     }
 
-    private void RmNote(int dev, RmLog kind, float arg, double at)
+    private void RmNote(int device, RmLog kind, float arg, double at)
     {
-        int k = _lgNext % RmLogMax;
-        _lgDev[k] = dev;
-        _lgKind[k] = kind;
-        _lgArg[k] = arg;
-        _lgAt[k] = at;
-        _lgId[k] = ++_lgNext;
+        int slot = _rmLogNext % RmLogMax;
+        _rmLogDevice[slot] = device;
+        _rmLogKind[slot] = kind;
+        _rmLogArg[slot] = arg;
+        _rmLogAt[slot] = at;
+        _rmLogId[slot] = ++_rmLogNext;
     }
 
     // The table's rows: the devices that pass the filter and the search, in the column's order.
     private void RmRebuild()
     {
-        RmDevice[] dev = _rmDev!;
-        ReadOnlySpan<char> q = _rmSearch.Text.Trim();
-        int n = 0;
-        for (int i = 0; i < dev.Length; i++)
+        RmDevice[] devices = _rmDevices!;
+        ReadOnlySpan<char> query = _rmSearch.Text.Trim();
+        int count = 0;
+        for (int i = 0; i < devices.Length; i++)
         {
-            RmDevice d = dev[i];
+            RmDevice device = devices[i];
             bool pass = _rmFilter switch
             {
-                1 => d.State == RmState.Online,
-                2 => d.State != RmState.Online,
-                3 => RmHasAlert(i),
+                RmShowOnline => device.State == RmState.Online,
+                RmShowOffline => device.State != RmState.Online,
+                RmShowAlerts => RmHasAlert(i),
                 _ => true,
             };
-            if (pass && q.Length > 0)
-                pass = d.Name.AsSpan().Contains(q, StringComparison.OrdinalIgnoreCase) || d.Who.AsSpan().Contains(q, StringComparison.OrdinalIgnoreCase)
-                    || RmClients[d.Client].AsSpan().Contains(q, StringComparison.OrdinalIgnoreCase);
-            if (pass) _rmRows[n++] = i;
+            if (pass && query.Length > 0)
+                pass = RmMatches(device, query);
+            if (pass)
+                _rmRows[count++] = i;
         }
-        _rmCount = n;
-        for (int a = 1; a < n; a++)
-            for (int b = a; b > 0 && RmCompare(_rmRows[b], _rmRows[b - 1]) < 0; b--) (_rmRows[b], _rmRows[b - 1]) = (_rmRows[b - 1], _rmRows[b]);
-        _rmTable.Reset(n);
-        int r = Array.IndexOf(_rmRows, _rmSel, 0, n);
-        if (r >= 0)
+        _rmCount = count;
+        // Insertion sort: there are 24 at most, and no delegate to allocate.
+        for (int i = 1; i < count; i++)
         {
-            _rmTable.Select(r);
-            _rmTable.FocusRow = _rmTable.Anchor = r;
+            for (int j = i; j > 0 && RmCompare(_rmRows[j], _rmRows[j - 1]) < 0; j--)
+                (_rmRows[j], _rmRows[j - 1]) = (_rmRows[j - 1], _rmRows[j]);
+        }
+        _rmTable.Reset(count);
+        int row = Array.IndexOf(_rmRows, _rmSelected, 0, count);
+        if (row >= 0)
+        {
+            _rmTable.Select(row);
+            _rmTable.FocusRow = _rmTable.Anchor = row;
         }
     }
 
-    private int RmCompare(int a, int b)
+    // The search finds a device by its name, who uses it, or its client.
+    private static bool RmMatches(RmDevice device, ReadOnlySpan<char> query)
     {
-        RmDevice x = _rmDev![a], y = _rmDev[b];
-        int c = _rmTable.SortColumn switch
+        return device.Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase)
+            || device.Who.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase)
+            || RmClients[device.Client].AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private int RmCompare(int left, int right)
+    {
+        RmDevice first = _rmDevices![left];
+        RmDevice second = _rmDevices[right];
+        int order = _rmTable.SortColumn switch
         {
-            1 => string.CompareOrdinal(RmClients[x.Client], RmClients[y.Client]),
-            2 => string.CompareOrdinal(RmOsNames[x.Os], RmOsNames[y.Os]),
-            3 => RmCpuKey(x).CompareTo(RmCpuKey(y)),
-            4 => RmMemKey(x).CompareTo(RmMemKey(y)),
-            5 => x.DiskUsed.CompareTo(y.DiskUsed),
-            6 => x.Patches.CompareTo(y.Patches),
-            7 => RmSeenKey(x).CompareTo(RmSeenKey(y)),
+            1 => string.CompareOrdinal(RmClients[first.Client], RmClients[second.Client]),
+            2 => string.CompareOrdinal(RmOsNames[first.Os], RmOsNames[second.Os]),
+            3 => RmCpuKey(first).CompareTo(RmCpuKey(second)),
+            4 => RmMemKey(first).CompareTo(RmMemKey(second)),
+            5 => first.DiskUsed.CompareTo(second.DiskUsed),
+            6 => first.Patches.CompareTo(second.Patches),
+            7 => RmSeenKey(first).CompareTo(RmSeenKey(second)),
             _ => 0,
         };
-        if (c == 0) c = string.CompareOrdinal(x.Name, y.Name);
-        return _rmTable.SortDescending ? -c : c;
+        if (order == 0)
+            order = string.CompareOrdinal(first.Name, second.Name);
+        return _rmTable.SortDescending ? -order : order;
     }
 
-    private static float RmCpuKey(RmDevice d) => d.State == RmState.Online ? d.Cpu : -1;
-    private static float RmMemKey(RmDevice d) => d.State == RmState.Online ? d.Mem : -1;
-    private double RmSeenKey(RmDevice d) => d.State == RmState.Offline ? _rmClock - d.Since : 0;
+    // Sort keys: a device that isn't reporting sorts below any load, and one offline longest sorts last.
+    private static float RmCpuKey(RmDevice device) => device.State == RmState.Online ? device.Cpu : -1;
+    private static float RmMemKey(RmDevice device) => device.State == RmState.Online ? device.Mem : -1;
+    private double RmSeenKey(RmDevice device) => device.State == RmState.Offline ? _rmClock - device.Since : 0;
 
-    private static ReadOnlySpan<char> RmAgo(Span<char> b, double seconds)
+    private static ReadOnlySpan<char> RmAgo(Span<char> buffer, double seconds)
     {
-        if (seconds < 60) return "just now";
-        int n;
-        if (seconds < 3600) b.TryWrite($"{(int)(seconds / 60)} min ago", out n);
-        else if (seconds < 86400) b.TryWrite($"{(int)(seconds / 3600)} h ago", out n);
-        else b.TryWrite($"{(int)(seconds / 86400)} d ago", out n);
-        return b[..n];
+        if (seconds < 60)
+            return "just now";
+        int length;
+        if (seconds < 3600)
+            buffer.TryWrite($"{(int)(seconds / 60)} min ago", out length);
+        else if (seconds < 86400)
+            buffer.TryWrite($"{(int)(seconds / 3600)} h ago", out length);
+        else
+            buffer.TryWrite($"{(int)(seconds / 86400)} d ago", out length);
+        return buffer[..length];
     }
 
-    private static ColorF RmLoad(Theme t, float pct) => pct >= 90 ? t.Error : pct >= 75 ? t.Warning : t.Accent;
-
-    private ColorF RmDot(Theme t, int i)
+    private static ColorF RmLoad(Theme t, float percent)
     {
-        RmDevice d = _rmDev![i];
-        if (d.State != RmState.Online) return d.State == RmState.Offline ? t.MutedText.WithAlpha(0.6f) : t.Accent;
-        for (int a = 0; a < _alCount; a++)
-            if (_alDev[a] == i && !_alCleared[a] && _alCritical[a]) return t.Error;
-        return RmHasAlert(i) ? t.Warning : t.Success;
+        return percent switch
+        {
+            >= 90 => t.Error,
+            >= 75 => t.Warning,
+            _ => t.Accent,
+        };
+    }
+
+    // A device's dot in the table: grey offline, accent while starting, otherwise the worst of its alerts.
+    private ColorF RmDot(Theme t, int index)
+    {
+        RmDevice device = _rmDevices![index];
+        if (device.State != RmState.Online)
+            return device.State == RmState.Offline ? t.MutedText.WithAlpha(0.6f) : t.Accent;
+        for (int i = 0; i < _rmAlertCount; i++)
+        {
+            if (_rmAlertDevice[i] == index && !_rmAlertCleared[i] && _rmAlertCritical[i])
+                return t.Error;
+        }
+        return RmHasAlert(index) ? t.Warning : t.Success;
     }
 
     private void RmmPage(Ui<Msg> ui)
     {
-        if (_rmDev == null) RmInit();
+        if (_rmDevices == null)
+            RmInit();
         Theme t = ui.Theme;
         Header(ui, "SHOWCASE", "RMM",
-            "The console a managed service provider watches all day: 24 devices at six made-up clients, each reporting every second. Sort and filter the table, pick a device for its live charts, then restart it, wake it, run a script or install its updates. Alerts come from what the devices do and clear when the cause goes away.");
+            "The console a managed service provider watches all day: 24 devices at six made-up clients, each " +
+            "reporting every second. Sort and filter the table, pick a device for its live charts, then restart " +
+            "it, wake it, run a script or install its updates. Alerts come from what the devices do and clear " +
+            "when the cause goes away.");
         RmSummary(ui, 2, t);
         RmDevices(ui, 3, t);
         using (ui.Row().Key(4).FillWidth().Gap(20).AlignItems(Align.Stretch).Begin())
@@ -467,47 +684,82 @@ public sealed partial class GalleryApp
         if (_rmConfirm)
         {
             Span<char> title = stackalloc char[48];
-            ui.Confirm(Format(title, $"Restart {_rmDev![_rmSel].Name}?"),
-                "Whoever is using it gets a minute's warning, then it restarts. It's back in about ten seconds.", "Restart",
-                new Msg(Act.RmRestartYes), new Msg(Act.RmRestartNo)).Key(5);
+            ui.Confirm(
+                Format(title, $"Restart {_rmDevices![_rmSelected].Name}?"),
+                "Whoever is using it gets a minute's warning, then it restarts. It's back in about ten seconds.",
+                "Restart",
+                new Msg(Act.RmRestartYes),
+                new Msg(Act.RmRestartNo)).Key(5);
         }
     }
 
     private void RmSummary(Ui<Msg> ui, int key, Theme t)
     {
-        RmDevice[] dev = _rmDev!;
-        int online = 0, patched = 0, waiting = 0, behind = 0, backups = 0;
-        for (int i = 0; i < dev.Length; i++)
+        RmDevice[] devices = _rmDevices!;
+        int online = 0;
+        int patched = 0;
+        int waiting = 0;
+        int behind = 0;
+        int backups = 0;
+        for (int i = 0; i < devices.Length; i++)
         {
-            RmDevice d = dev[i];
-            if (d.State == RmState.Online) online++;
-            if (d.Patches == 0) patched++;
-            else { waiting += d.Patches; behind++; }
-            if (RmOpen(i, RmAlert.Backup) < 0) backups++;
+            RmDevice device = devices[i];
+            if (device.State == RmState.Online)
+                online++;
+            if (device.Patches == 0)
+            {
+                patched++;
+            }
+            else
+            {
+                waiting += device.Patches;
+                behind++;
+            }
+            if (RmOpen(i, RmAlert.Backup) < 0)
+                backups++;
         }
-        int critical = RmAlertsOpen(true), warnings = RmAlertsOpen(false);
+        int critical = RmAlertsOpen(true);
+        int warnings = RmAlertsOpen(false);
+        ColorF alertsColour;
+        if (critical > 0)
+            alertsColour = t.Error;
+        else if (warnings > 0)
+            alertsColour = t.Warning;
+        else
+            alertsColour = t.Success;
         using (ui.Grid().Key(key).FillWidth().Columns(ui.ByWidth(Wide, 2, 4)).Gap(20).Begin())
         {
             using (SummaryTile(ui, 1, t, "Devices"))
             {
                 ui.Text($"{online} online").Key(2).FontSize(28).Bold();
-                ui.Text($"of {dev.Length} · {dev.Length - online} not responding").Key(3).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
+                ui.Text($"of {devices.Length} · {devices.Length - online} not responding").Key(3)
+                    .Wrap().FontSize(Look.Small).TextColor(t.MutedText);
             }
             using (SummaryTile(ui, 2, t, "Alerts"))
             {
-                ui.Text($"{critical + warnings} open").Key(2).FontSize(28).Bold().TextColor(critical > 0 ? t.Error : warnings > 0 ? t.Warning : t.Success)
+                ui.Text($"{critical + warnings} open").Key(2)
+                    .FontSize(28).Bold().TextColor(alertsColour)
                     .Animate(t.Spring);
-                ui.Text($"{critical} critical · {warnings} {(warnings == 1 ? "warning" : "warnings")}").Key(3).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
+                ui.Text($"{critical} critical · {warnings} {(warnings == 1 ? "warning" : "warnings")}").Key(3)
+                    .Wrap().FontSize(Look.Small).TextColor(t.MutedText);
             }
             using (SummaryTile(ui, 3, t, "Patching"))
             {
-                ui.Text($"{patched * 100 / dev.Length}%").Key(2).FontSize(28).Bold();
-                if (waiting == 0) ui.Text("Every device is up to date").Key(3).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
-                else ui.Text($"up to date · {waiting} updates waiting on {behind} {(behind == 1 ? "device" : "devices")}").Key(3).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
+                ui.Text($"{patched * 100 / devices.Length}%").Key(2).FontSize(28).Bold();
+                if (waiting == 0)
+                {
+                    ui.Text("Every device is up to date").Key(3).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
+                }
+                else
+                {
+                    string devicesWord = behind == 1 ? "device" : "devices";
+                    ui.Text($"up to date · {waiting} updates waiting on {behind} {devicesWord}").Key(3)
+                        .Wrap().FontSize(Look.Small).TextColor(t.MutedText);
+                }
             }
             using (SummaryTile(ui, 4, t, "Backups"))
             {
-                ui.Text($"{backups} of {dev.Length}").Key(2).FontSize(28).Bold();
+                ui.Text($"{backups} of {devices.Length}").Key(2).FontSize(28).Bold();
                 ui.Text("Last night at 01:00").Key(3).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
             }
         }
@@ -515,71 +767,107 @@ public sealed partial class GalleryApp
 
     private void RmDevices(Ui<Msg> ui, int key, Theme t)
     {
-        using (ui.Column().Key(key).FillWidth().Height(480).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border).Clip().Begin())
+        using (ui.Column().Key(key)
+            .FillWidth().Height(480)
+            .Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border).Clip()
+            .Begin())
         {
             using (ui.Row().Key(1).FillWidth().Padding(14, 10).Gap(12).AlignItems(Align.Center).Begin())
             {
                 ui.Text("Devices").Key(1).FontSize(Look.Lead).Bold();
                 ui.Text($"{_rmCount} shown").Key(2).FontSize(Look.Caption).TextColor(t.MutedText).Grow();
                 using (ui.Segmented().Key(3).Label("Show").Begin())
-                    for (int f = 0; f < RmFilters.Length; f++)
-                        ui.Segment(_rmFilter == f, new Msg(Act.RmFilter, f), RmFilters[f]).Key(f + 1);
-                using (ui.Row().Key(4).Width(230).Height(36).Gap(8).AlignItems(Align.Center).Padding(10, 0).Radius(Look.ControlRadius)
-                    .Fill(t.Field).Border(1, t.FieldBorder).RingsFocus().Begin())
+                {
+                    for (int i = 0; i < RmFilters.Length; i++)
+                        ui.Segment(_rmFilter == i, new Msg(Act.RmFilter, i), RmFilters[i]).Key(i + 1);
+                }
+                using (ui.Row().Key(4)
+                    .Width(230).Height(36).Gap(8).AlignItems(Align.Center).Padding(10, 0)
+                    .Radius(Look.ControlRadius).Fill(t.Field).Border(1, t.FieldBorder).RingsFocus()
+                    .Begin())
                 {
                     ui.Icon(Look.Search).Key(1).Size(16, 16).TextColor(t.MutedText).Role(Role.Decoration);
-                    ui.TextField(_rmSearch, "Device, client or user").Key("rm-search").Grow().Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
-                        .Padding(0, 6).Label("Search devices").OnChange(new Msg(Act.RmSearch));
+                    ui.TextField(_rmSearch, "Device, client or user").Key("rm-search").Label("Search devices")
+                        .Grow().Padding(0, 6)
+                        .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
+                        .OnChange(new Msg(Act.RmSearch));
                 }
             }
             ui.Box().Key(2).FillWidth().Height(1).Fill(t.Border).Role(Role.Decoration);
             using (ui.Column().Key(3).FillWidth().Grow().Fill(t.Background).Begin())
             {
-                using (ChildScope<Msg> rows = ui.Table(_rmTable, _rmCount, new Msg(Act.RmTable)).Key("rm-table").Label("Devices").Begin())
-                    for (int r = rows.First; r < rows.End; r++) RmRow(ui, t, r);
+                using (ChildScope<Msg> rows = ui.Table(_rmTable, _rmCount, new Msg(Act.RmTable))
+                    .Key("rm-table").Label("Devices")
+                    .Begin())
+                {
+                    for (int row = rows.First; row < rows.End; row++)
+                        RmRow(ui, t, row);
+                }
                 if (_rmCount == 0)
-                    ui.Text("No device matches.").Key(2).Absolute(0, 70).FillWidth().TextAlign(TextAlign.Center).TextColor(t.MutedText);
+                {
+                    ui.Text("No device matches.").Key(2)
+                        .Absolute(0, 70).FillWidth()
+                        .TextAlign(TextAlign.Center).TextColor(t.MutedText);
+                }
             }
         }
     }
 
-    private void RmRow(Ui<Msg> ui, Theme t, int r)
+    private void RmRow(Ui<Msg> ui, Theme t, int row)
     {
-        int i = _rmRows[r];
-        RmDevice d = _rmDev![i];
-        bool on = d.State == RmState.Online;
+        int index = _rmRows[row];
+        RmDevice device = _rmDevices![index];
+        bool online = device.State == RmState.Online;
         // Muted text on a selected row reads on the selection, not the page.
-        ColorF muted = t.Readable(t.MutedText, _rmTable.IsSelected(r) ? t.Selection : default);
-        using (ui.TableRow(_rmTable, r).Begin())
+        ColorF muted = t.Readable(t.MutedText, _rmTable.IsSelected(row) ? t.Selection : default);
+        using (ui.TableRow(_rmTable, row).Begin())
         {
             using (ui.Row().Key(1).Gap(10).AlignItems(Align.Center).Begin())
             {
-                ui.Box().Key(1).Size(8, 8).Radius(4).Fill(RmDot(t, i)).Role(Role.Decoration);
-                ui.Text(d.Name).Key(2).Bold().Ellipsis().Grow();
+                ui.Box().Key(1).Size(8, 8).Radius(4).Fill(RmDot(t, index)).Role(Role.Decoration);
+                ui.Text(device.Name).Key(2).Bold().Ellipsis().Grow();
             }
-            ui.Text(RmClients[d.Client]).Key(2).TextColor(muted);
-            ui.Text(RmOsNames[d.Os]).Key(3).TextColor(muted);
-            if (on)
+            ui.Text(RmClients[device.Client]).Key(2).TextColor(muted);
+            ui.Text(RmOsNames[device.Os]).Key(3).TextColor(muted);
+            if (online)
+            {
+                // The processor's load as a bar 52 px long, never less than a sliver.
                 using (ui.Row().Key(4).Gap(8).AlignItems(Align.Center).Begin())
                 {
+                    float barWidth = MathF.Max(3, 52 * device.Cpu / 100);
                     using (ui.Box().Key(1).Size(52, 6).Radius(3).Fill(t.Track).Clip().Role(Role.Decoration).Begin())
-                        ui.Box().Key(1).Size(MathF.Max(3, 52 * d.Cpu / 100), 6).Radius(3).Fill(RmLoad(t, d.Cpu));
-                    ui.Text($"{d.Cpu:0}%").Key(2);
+                        ui.Box().Key(1).Size(barWidth, 6).Radius(3).Fill(RmLoad(t, device.Cpu));
+                    ui.Text($"{device.Cpu:0}%").Key(2);
                 }
-            else ui.Text("—").Key(4).TextColor(muted);
-            if (on) ui.Text($"{d.Mem:0}%").Key(5);
-            else ui.Text("—").Key(5).TextColor(muted);
-            ui.Text($"{d.DiskUsed * 100:0}%").Key(6).TextColor(d.DiskUsed >= 0.9f ? t.Error : t.Text);
-            if (d.Patches == 0) ui.Text("None").Key(7).TextColor(muted);
-            else ui.Text($"{d.Patches}").Key(7).TextColor(t.Warning).Bold();
-            switch (d.State)
+            }
+            else
             {
-                case RmState.Online: ui.Text("Now").Key(8).TextColor(muted); break;
-                case RmState.Restarting: ui.Text("Restarting…").Key(8).TextColor(t.AccentText); break;
-                case RmState.Waking: ui.Text("Waking…").Key(8).TextColor(t.AccentText); break;
+                ui.Text("—").Key(4).TextColor(muted);
+            }
+            if (online)
+                ui.Text($"{device.Mem:0}%").Key(5);
+            else
+                ui.Text("—").Key(5).TextColor(muted);
+            ColorF diskColour = device.DiskUsed >= 0.9f ? t.Error : t.Text;
+            ui.Text($"{device.DiskUsed * 100:0}%").Key(6).TextColor(diskColour);
+            if (device.Patches == 0)
+                ui.Text("None").Key(7).TextColor(muted);
+            else
+                ui.Text($"{device.Patches}").Key(7).TextColor(t.Warning).Bold();
+            switch (device.State)
+            {
+                case RmState.Online:
+                    ui.Text("Now").Key(8).TextColor(muted);
+                    break;
+                case RmState.Restarting:
+                    ui.Text("Restarting…").Key(8).TextColor(t.AccentText);
+                    break;
+                case RmState.Waking:
+                    ui.Text("Waking…").Key(8).TextColor(t.AccentText);
+                    break;
                 default:
-                    Span<char> b = stackalloc char[24];
-                    ui.Text(RmAgo(b, _rmClock - d.Since)).Key(8).TextColor(muted);
+                    Span<char> buffer = stackalloc char[24];
+                    ui.Text(RmAgo(buffer, _rmClock - device.Since)).Key(8).TextColor(muted);
                     break;
             }
         }
@@ -588,133 +876,251 @@ public sealed partial class GalleryApp
     // The device picked in the table: who it is, what it's doing, its charts, disks and what happened to it.
     private void RmDetail(Ui<Msg> ui, int key, Theme t)
     {
-        RmDevice d = _rmDev![_rmSel];
-        bool on = d.State == RmState.Online, busy = d.Updating || d.Script >= 0;
-        using (ui.Column().Key(key).Share().Gap(18).Padding(20).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border)
-            .Role(Role.Group).Label("Device").Begin())
+        RmDevice device = _rmDevices![_rmSelected];
+        bool online = device.State == RmState.Online;
+        using (ui.Column().Key(key).Role(Role.Group).Label("Device")
+            .Share().Gap(18).Padding(20)
+            .Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border)
+            .Begin())
         {
-            using (ui.Row().Key(1).FillWidth().Gap(14).AlignItems(Align.Center).Begin())
-            {
-                using (ui.Box().Key(1).Size(44, 44).Radius(12).Fill(t.Accent.WithAlpha(0.14f)).Center().Role(Role.Decoration).Begin())
-                    ui.Icon(d.Kind == 2 ? Look.Server : d.Kind == 1 ? Look.Laptop : Look.Monitor).Key(1).Size(22, 22).TextColor(t.AccentText);
-                using (ui.Column().Key(2).Gap(3).Grow().Begin())
-                {
-                    ui.Text(d.Name).Key(1).FontSize(Look.Lead + 2).Bold();
-                    ui.Text($"{RmClients[d.Client]} · {d.Who}").Key(2).FontSize(Look.Small).Wrap().TextColor(t.MutedText);
-                }
-                RmPill(ui, 3, t, d);
-            }
-            using (ui.Row().Key(2).FillWidth().Gap(8).AlignItems(Align.Center).WrapItems().Begin())
-            {
-                if (d.State == RmState.Offline)
-                {
-                    bool wakes = d.Kind != 1;
-                    ui.Button(new Msg(Act.RmWake), "Wake").Key(1).Disabled(!wakes)
-                        .Tooltip(wakes ? "Send a wake-on-LAN packet from another device on its network" : "Laptops don't wake over the network");
-                }
-                else ui.Button(new Msg(Act.RmRestart), "Restart").Key(2).Disabled(!on || busy);
-                using (ui.Row().Key(3).Gap(6).Padding(12, 0).Height(36).Radius(Look.ControlRadius).AlignItems(Align.Center).Border(1, t.FieldBorder)
-                    .HoverFill(t.Hover).PressedFill(t.Pressed).OnClick(new Msg(_rmMenu ? Act.RmMenuClose : Act.RmMenu)).Disabled(!on || busy)
-                    .Role(Role.Button).Label("Run script").Expanded(_rmMenu).Begin())
-                {
-                    ui.Text("Run script").Key(1).Role(Role.Decoration);
-                    ui.Icon(Look.Chevron).Key(2).Size(14, 14).Rotate(90).TextColor(t.MutedText).Role(Role.Decoration);
-                    if (_rmMenu)
-                        using (ui.Menu().Key(3).OnDismiss(new Msg(Act.RmMenuClose)).Label("Scripts").Begin())
-                            for (int s = 0; s < RmScripts.Length; s++)
-                                ui.MenuItem(new Msg(Act.RmScript, s), RmScripts[s]).Key(s + 1).Disabled(s == 2 && d.Os >= 4);
-                }
-                if (d.Patches > 0 && !d.Updating)
-                {
-                    Span<char> label = stackalloc char[32];
-                    ui.Button(new Msg(Act.RmUpdates), d.Patches == 1 ? "Install 1 update" : Format(label, $"Install {d.Patches} updates"), ButtonKind.Primary)
-                        .Key(4).Disabled(!on || busy);
-                }
-                if (d.NeedsReboot)
-                    using (ui.Row().Key(5).Gap(6).Padding(10, 6).Radius(8).Fill(t.Warning.WithAlpha(0.14f)).AlignItems(Align.Center).Begin())
-                    {
-                        ui.Icon(Look.Revert).Key(1).Size(14, 14).TextColor(t.Warning).Role(Role.Decoration);
-                        ui.Text("Restart to finish installing").Key(2).FontSize(Look.Small).TextColor(t.Warning);
-                    }
-            }
-            RmJobLine(ui, 3, t, d);
-            // The operating system is the longest fact ("Windows Server 2022"): its column is the widest.
-            // Two to a row until the window has room for four, wider than the rest of the page needs.
-            Element<Msg> facts = ui.Below(FactsInARow) ? ui.Grid().Columns(Track.Fr(1), Track.Fr(1)) : ui.Grid().Columns(Track.Fr(1.6f), Track.Fr(1.1f), Track.Fr(1), Track.Fr(1.1f));
-            using (facts.Key(4).FillWidth().Gap(16).Begin())
-            {
-                using (RmFact(ui, 1, t, "Operating system")) ui.Text(RmOsNames[d.Os]).Key(2).Wrap();
-                using (RmFact(ui, 2, t, "IP address")) ui.Text(d.Ip).Key(2);
-                using (RmFact(ui, 3, t, on ? "Up for" : "Offline for"))
-                {
-                    double s = on ? _rmClock - d.Since : d.State == RmState.Offline ? _rmClock - d.Since : 0;
-                    if (d.State is RmState.Restarting or RmState.Waking) ui.Text("Starting up").Key(2);
-                    else if (s < 3600) ui.Text($"{(int)(s / 60)} min").Key(2);
-                    else if (s < 86400) ui.Text($"{(int)(s / 3600)} h {(int)(s % 3600 / 60)} min").Key(2);
-                    else ui.Text($"{(int)(s / 86400)} d {(int)(s % 86400 / 3600)} h").Key(2);
-                }
-                using (RmFact(ui, 4, t, "Hardware")) ui.Text($"{RmKinds[d.Kind]}, {d.RamGb:0} GB").Key(2);
-            }
+            RmDetailTitle(ui, 1, t, device);
+            RmActions(ui, 2, t, device);
+            RmJobLine(ui, 3, t, device);
+            RmFacts(ui, 4, t, device);
             using (ui.Row().Key(5).FillWidth().Gap(16).Begin())
             {
-                RmChart(ui, 1, t, d, d.CpuHist, "Processor", "Processor, the last minute", on ? d.Cpu : float.NaN);
-                RmChart(ui, 2, t, d, d.MemHist, "Memory", "Memory, the last minute", on ? d.Mem : float.NaN);
+                float cpuNow = online ? device.Cpu : float.NaN;
+                float memNow = online ? device.Mem : float.NaN;
+                RmChart(ui, 1, t, device.CpuHist, "Processor", "Processor, the last minute", cpuNow);
+                RmChart(ui, 2, t, device.MemHist, "Memory", "Memory, the last minute", memNow);
             }
             using (ui.Row().Key(6).FillWidth().Gap(24).AlignItems(Align.Start).Begin())
             {
                 using (ui.Column().Key(1).Share().Gap(12).Begin())
                 {
                     ui.Text("Disks").Key(1).FontSize(Look.Caption).Bold().TextColor(t.MutedText);
-                    RmVolume(ui, 2, t, "C:", d.DiskUsed, d.DiskGb);
-                    if (d.Disk2Gb > 0) RmVolume(ui, 3, t, "D:", d.Disk2Used, d.Disk2Gb);
+                    RmVolume(ui, 2, t, "C:", device.DiskUsed, device.DiskGb);
+                    if (device.Disk2Gb > 0)
+                        RmVolume(ui, 3, t, "D:", device.Disk2Used, device.Disk2Gb);
                 }
-                using (ui.Column().Key(2).Share().Gap(10).Begin())
+                RmActivity(ui, 2, t);
+            }
+        }
+    }
+
+    private static void RmDetailTitle(Ui<Msg> ui, int key, Theme t, RmDevice device)
+    {
+        using (ui.Row().Key(key).FillWidth().Gap(14).AlignItems(Align.Center).Begin())
+        {
+            GpuCs.Imaging.VectorPath icon = device.Kind switch
+            {
+                RmServer => Look.Server,
+                RmLaptop => Look.Laptop,
+                _ => Look.Monitor,
+            };
+            using (ui.Box().Key(1).Role(Role.Decoration)
+                .Size(44, 44).Center()
+                .Radius(12).Fill(t.Accent.WithAlpha(0.14f))
+                .Begin())
+                ui.Icon(icon).Key(1).Size(22, 22).TextColor(t.AccentText);
+            using (ui.Column().Key(2).Gap(3).Grow().Begin())
+            {
+                ui.Text(device.Name).Key(1).FontSize(Look.Lead + 2).Bold();
+                ui.Text($"{RmClients[device.Client]} · {device.Who}").Key(2)
+                    .Wrap().FontSize(Look.Small).TextColor(t.MutedText);
+            }
+            RmPill(ui, 3, t, device);
+        }
+    }
+
+    // What can be done to the device: wake or restart it, run a script, install its updates.
+    private void RmActions(Ui<Msg> ui, int key, Theme t, RmDevice device)
+    {
+        bool online = device.State == RmState.Online;
+        bool busy = device.Updating || device.Script >= 0;
+        using (ui.Row().Key(key).FillWidth().Gap(8).AlignItems(Align.Center).WrapItems().Begin())
+        {
+            if (device.State == RmState.Offline)
+            {
+                bool wakes = device.Kind != RmLaptop;
+                string tip = wakes
+                    ? "Send a wake-on-LAN packet from another device on its network"
+                    : "Laptops don't wake over the network";
+                ui.Button(new Msg(Act.RmWake), "Wake").Key(1).Disabled(!wakes).Tooltip(tip);
+            }
+            else
+            {
+                ui.Button(new Msg(Act.RmRestart), "Restart").Key(2).Disabled(!online || busy);
+            }
+            Act menuClick = _rmMenu ? Act.RmMenuClose : Act.RmMenu;
+            using (ui.Row().Key(3).Role(Role.Button).Label("Run script").Expanded(_rmMenu).Disabled(!online || busy)
+                .Gap(6).Padding(12, 0).Height(36).AlignItems(Align.Center)
+                .Radius(Look.ControlRadius).Border(1, t.FieldBorder).HoverFill(t.Hover).PressedFill(t.Pressed)
+                .OnClick(new Msg(menuClick))
+                .Begin())
+            {
+                ui.Text("Run script").Key(1).Role(Role.Decoration);
+                ui.Icon(Look.Chevron).Key(2).Size(14, 14).Rotate(90).TextColor(t.MutedText).Role(Role.Decoration);
+                if (_rmMenu)
                 {
-                    ui.Text("Activity").Key(1).FontSize(Look.Caption).Bold().TextColor(t.MutedText);
-                    using (ui.Column().Key(2).FillWidth().Gap(8).Animate(t.Spring).Role(Role.List).Label("Activity").Begin())
+                    using (ui.Menu().Key(3).OnDismiss(new Msg(Act.RmMenuClose)).Label("Scripts").Begin())
                     {
-                        int shown = 0;
-                        for (int n = 1; n <= RmLogMax && shown < 4; n++)
+                        for (int i = 0; i < RmScripts.Length; i++)
                         {
-                            int k = ((_lgNext - n) % RmLogMax + RmLogMax) % RmLogMax;
-                            if (_lgId[k] == 0 || _lgNext - n < 0) break;
-                            if (_lgDev[k] != _rmSel) continue;
-                            RmLogLine(ui, t, k);
-                            shown++;
+                            // The print spooler is Windows' own.
+                            bool unavailable = i == RmScriptPrintSpooler && !RmIsWindows(device);
+                            ui.MenuItem(new Msg(Act.RmScript, i), RmScripts[i]).Key(i + 1).Disabled(unavailable);
                         }
                     }
                 }
             }
+            if (device.Patches > 0 && !device.Updating)
+            {
+                Span<char> buffer = stackalloc char[32];
+                ReadOnlySpan<char> install = device.Patches == 1
+                    ? "Install 1 update"
+                    : Format(buffer, $"Install {device.Patches} updates");
+                ui.Button(new Msg(Act.RmUpdates), install, ButtonKind.Primary).Key(4).Disabled(!online || busy);
+            }
+            if (device.NeedsReboot)
+            {
+                using (ui.Row().Key(5)
+                    .Gap(6).Padding(10, 6).AlignItems(Align.Center)
+                    .Radius(8).Fill(t.Warning.WithAlpha(0.14f))
+                    .Begin())
+                {
+                    ui.Icon(Look.Revert).Key(1).Size(14, 14).TextColor(t.Warning).Role(Role.Decoration);
+                    ui.Text("Restart to finish installing").Key(2).FontSize(Look.Small).TextColor(t.Warning);
+                }
+            }
         }
     }
 
-    private static void RmPill(Ui<Msg> ui, int key, Theme t, RmDevice d)
+    // Its operating system, address, how long it's been up or down, and what it is.
+    private void RmFacts(Ui<Msg> ui, int key, Theme t, RmDevice device)
     {
-        ColorF c = d.State switch { RmState.Online => t.Success, RmState.Offline => t.MutedText, _ => t.Accent };
-        using (ui.Row().Key(key).Gap(7).Padding(11, 5).Radius(14).Fill(c.WithAlpha(0.14f)).AlignItems(Align.Center).Animate(t.Spring).Begin())
+        bool online = device.State == RmState.Online;
+        // The operating system is the longest fact ("Windows Server 2022"): its column is the widest.
+        // Two to a row until the window has room for four, wider than the rest of the page needs.
+        Element<Msg> facts;
+        if (ui.Below(FactsInARow))
+            facts = ui.Grid().Columns(Track.Fr(1), Track.Fr(1));
+        else
+            facts = ui.Grid().Columns(Track.Fr(1.6f), Track.Fr(1.1f), Track.Fr(1), Track.Fr(1.1f));
+        using (facts.Key(key).FillWidth().Gap(16).Begin())
         {
-            ui.Box().Key(1).Size(8, 8).Radius(4).Fill(c).Role(Role.Decoration);
-            ui.Text(d.State switch { RmState.Online => "Online", RmState.Offline => "Offline", RmState.Restarting => "Restarting", _ => "Waking" })
-                .Key(2).FontSize(Look.Small).Bold().TextColor(t.Readable(c, c.WithAlpha(0.14f)));
+            using (RmFact(ui, 1, t, "Operating system"))
+                ui.Text(RmOsNames[device.Os]).Key(2).Wrap();
+            using (RmFact(ui, 2, t, "IP address"))
+                ui.Text(device.Ip).Key(2);
+            using (RmFact(ui, 3, t, online ? "Up for" : "Offline for"))
+            {
+                double seconds = device.State is RmState.Online or RmState.Offline ? _rmClock - device.Since : 0;
+                if (device.State is RmState.Restarting or RmState.Waking)
+                    ui.Text("Starting up").Key(2);
+                else if (seconds < 3600)
+                    ui.Text($"{(int)(seconds / 60)} min").Key(2);
+                else if (seconds < 86400)
+                    ui.Text($"{(int)(seconds / 3600)} h {(int)(seconds % 3600 / 60)} min").Key(2);
+                else
+                    ui.Text($"{(int)(seconds / 86400)} d {(int)(seconds % 86400 / 3600)} h").Key(2);
+            }
+            using (RmFact(ui, 4, t, "Hardware"))
+                ui.Text($"{RmKinds[device.Kind]}, {device.RamGb:0} GB").Key(2);
+        }
+    }
+
+    // The selected device's latest four log entries, newest first.
+    private void RmActivity(Ui<Msg> ui, int key, Theme t)
+    {
+        using (ui.Column().Key(key).Share().Gap(10).Begin())
+        {
+            ui.Text("Activity").Key(1).FontSize(Look.Caption).Bold().TextColor(t.MutedText);
+            using (ui.Column().Key(2).Role(Role.List).Label("Activity")
+                .FillWidth().Gap(8)
+                .Animate(t.Spring)
+                .Begin())
+            {
+                int shown = 0;
+                // Back through the ring from the newest; a slot never written, or one before the first, ends it.
+                for (int back = 1; back <= RmLogMax && shown < 4; back++)
+                {
+                    int slot = ((_rmLogNext - back) % RmLogMax + RmLogMax) % RmLogMax;
+                    if (_rmLogId[slot] == 0 || _rmLogNext - back < 0)
+                        break;
+                    if (_rmLogDevice[slot] != _rmSelected)
+                        continue;
+                    RmLogLine(ui, t, slot);
+                    shown++;
+                }
+            }
+        }
+    }
+
+    private static void RmPill(Ui<Msg> ui, int key, Theme t, RmDevice device)
+    {
+        ColorF colour = device.State switch
+        {
+            RmState.Online => t.Success,
+            RmState.Offline => t.MutedText,
+            _ => t.Accent,
+        };
+        string state = device.State switch
+        {
+            RmState.Online => "Online",
+            RmState.Offline => "Offline",
+            RmState.Restarting => "Restarting",
+            _ => "Waking",
+        };
+        ColorF fill = colour.WithAlpha(0.14f);
+        using (ui.Row().Key(key)
+            .Gap(7).Padding(11, 5).AlignItems(Align.Center)
+            .Radius(14).Fill(fill)
+            .Animate(t.Spring)
+            .Begin())
+        {
+            ui.Box().Key(1).Size(8, 8).Radius(4).Fill(colour).Role(Role.Decoration);
+            ui.Text(state).Key(2).FontSize(Look.Small).Bold().TextColor(t.Readable(colour, fill));
         }
     }
 
     // What the device is doing now, if anything: a restart, an update, a script.
-    private void RmJobLine(Ui<Msg> ui, int key, Theme t, RmDevice d)
+    private void RmJobLine(Ui<Msg> ui, int key, Theme t, RmDevice device)
     {
-        bool waiting = d.State is RmState.Restarting or RmState.Waking;
-        if (!waiting && !d.Updating && d.Script < 0) return;
-        using (ui.Column().Key(key).FillWidth().Gap(8).Padding(14, 12).Radius(10).Fill(t.Accent.WithAlpha(0.08f)).Border(1, t.Accent.WithAlpha(0.25f)).Begin())
+        bool waiting = device.State is RmState.Restarting or RmState.Waking;
+        if (!waiting && !device.Updating && device.Script < 0)
+            return;
+        using (ui.Column().Key(key)
+            .FillWidth().Gap(8).Padding(14, 12)
+            .Radius(10).Fill(t.Accent.WithAlpha(0.08f)).Border(1, t.Accent.WithAlpha(0.25f))
+            .Begin())
         {
             using (ui.Row().Key(1).Gap(10).AlignItems(Align.Center).Begin())
             {
                 ui.Spinner().Key(1).Size(16, 16).Label("Working");
-                if (d.State == RmState.Restarting) ui.Text("Restarting. It reports in again once Windows is up.").Key(2).FontSize(Look.Small);
-                else if (d.State == RmState.Waking) ui.Text("Wake packet sent. Waiting for it to start.").Key(2).FontSize(Look.Small);
-                else if (d.Updating) ui.Text($"Installing update {d.PatchesStart - d.Patches + 1} of {d.PatchesStart}").Key(2).FontSize(Look.Small);
-                else ui.Text($"Running {RmScripts[d.Script]}…").Key(2).FontSize(Look.Small);
+                if (device.State == RmState.Restarting)
+                {
+                    ui.Text("Restarting. It reports in again once Windows is up.").Key(2).FontSize(Look.Small);
+                }
+                else if (device.State == RmState.Waking)
+                {
+                    ui.Text("Wake packet sent. Waiting for it to start.").Key(2).FontSize(Look.Small);
+                }
+                else if (device.Updating)
+                {
+                    ui.Text($"Installing update {device.PatchesStart - device.Patches + 1} of {device.PatchesStart}")
+                        .Key(2).FontSize(Look.Small);
+                }
+                else
+                {
+                    ui.Text($"Running {RmScripts[device.Script]}…").Key(2).FontSize(Look.Small);
+                }
             }
-            if (d.Updating) ui.Progress((d.PatchesStart - d.Patches) / (float)d.PatchesStart).Key(2).FillWidth().Label("Updates installed");
+            if (device.Updating)
+            {
+                float done = (device.PatchesStart - device.Patches) / (float)device.PatchesStart;
+                ui.Progress(done).Key(2).FillWidth().Label("Updates installed");
+            }
         }
     }
 
@@ -725,7 +1131,7 @@ public sealed partial class GalleryApp
         return fact;
     }
 
-    private static void RmChart(Ui<Msg> ui, int key, Theme t, RmDevice d, PlotSeries series, string name, string label, float now)
+    private static void RmChart(Ui<Msg> ui, int key, Theme t, PlotSeries series, string name, string label, float now)
     {
         ColorF tone = float.IsNaN(now) ? t.MutedText : RmLoad(t, now);
         using (ui.Column().Key(key).Share().Gap(8).Padding(14, 12).Radius(10).Border(1, t.Border).Begin())
@@ -733,14 +1139,25 @@ public sealed partial class GalleryApp
             using (ui.Row().Key(1).FillWidth().AlignItems(Align.Center).Begin())
             {
                 ui.Text(name).Key(1).FontSize(Look.Caption).Bold().TextColor(t.MutedText).Grow();
-                if (float.IsNaN(now)) ui.Text("No data").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
-                else ui.Text($"{now:0}%").Key(2).Bold().TextColor(t.Readable(tone)).Animate(t.Spring);
+                if (float.IsNaN(now))
+                    ui.Text("No data").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+                else
+                    ui.Text($"{now:0}%").Key(2).Bold().TextColor(t.Readable(tone)).Animate(t.Spring);
             }
             using (ui.Box().Key(2).FillWidth().Height(96).Clip().Snap().Begin())
             {
-                for (int k = 1; k <= 3; k++)
-                    ui.Box().Key(10 + k).Absolute(0, 24 * k).FillWidth().Height(1).Fill(t.Border.WithAlpha(0.6f)).Role(Role.Decoration);
-                ui.Plot(series, 1.75f, t.IsDark ? 0.3f : 0.2f).Key(1).Absolute(0, 0).FillWidth().Height(96).TextColor(tone).Animate(t.Spring).Label(label);
+                // Grid lines at 75, 50 and 25%.
+                for (int i = 1; i <= 3; i++)
+                {
+                    ui.Box().Key(10 + i).Role(Role.Decoration)
+                        .Absolute(0, 24 * i).FillWidth().Height(1)
+                        .Fill(t.Border.WithAlpha(0.6f));
+                }
+                float areaAlpha = t.IsDark ? 0.3f : 0.2f;
+                ui.Plot(series, 1.75f, areaAlpha).Key(1).Label(label)
+                    .Absolute(0, 0).FillWidth().Height(96)
+                    .TextColor(tone)
+                    .Animate(t.Spring);
             }
             using (ui.Row().Key(3).FillWidth().Begin())
             {
@@ -752,57 +1169,96 @@ public sealed partial class GalleryApp
 
     private static void RmVolume(Ui<Msg> ui, int key, Theme t, string name, float used, float size)
     {
-        ColorF c = used >= 0.9f ? t.Error : used >= 0.8f ? t.Warning : t.Accent;
+        ColorF colour = used switch
+        {
+            >= 0.9f => t.Error,
+            >= 0.8f => t.Warning,
+            _ => t.Accent,
+        };
         using (ui.Column().Key(key).FillWidth().Gap(6).Role(Role.Group).Label(name).Begin())
         {
             using (ui.Row().Key(1).FillWidth().Begin())
             {
                 ui.Text(name).Key(1).Bold().Grow();
                 if (size >= 1000)
-                    ui.Text($"{used * size / 1000:0.0} of {size / 1000:0.0} TB").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
-                else ui.Text($"{used * size:0} of {size:0} GB").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+                {
+                    ui.Text($"{used * size / 1000:0.0} of {size / 1000:0.0} TB").Key(2)
+                        .FontSize(Look.Small).TextColor(t.MutedText);
+                }
+                else
+                {
+                    ui.Text($"{used * size:0} of {size:0} GB").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+                }
             }
             using (ui.Row().Key(2).FillWidth().Height(8).Radius(4).Fill(t.Track).Clip().Role(Role.Decoration).Begin())
             {
-                ui.Box().Key(1).Share(used).FillHeight().Radius(4).Fill(c);
+                ui.Box().Key(1).Share(used).FillHeight().Radius(4).Fill(colour);
                 ui.Box().Key(2).Share(1 - used);
             }
         }
     }
 
-    private void RmLogLine(Ui<Msg> ui, Theme t, int k)
+    private void RmLogLine(Ui<Msg> ui, Theme t, int slot)
     {
-        float arg = _lgArg[k];
-        Span<char> b = stackalloc char[24];
-        using (ui.Row().Key(1000 + _lgId[k]).FillWidth().Gap(10).AlignItems(Align.Start).Begin())
+        float arg = _rmLogArg[slot];
+        RmLog kind = _rmLogKind[slot];
+        Span<char> buffer = stackalloc char[24];
+        using (ui.Row().Key(1000 + _rmLogId[slot]).FillWidth().Gap(10).AlignItems(Align.Start).Begin())
         {
+            bool good = kind is RmLog.Back or RmLog.Woke or RmLog.UpdatesDone;
+            ColorF dot = good ? t.Success : t.Border;
             using (ui.Box().Key(1).Size(6, 18).Center().Role(Role.Decoration).Begin())
-                ui.Box().Key(1).Size(6, 6).Radius(3).Fill(_lgKind[k] is RmLog.Back or RmLog.Woke or RmLog.UpdatesDone ? t.Success : t.Border);
+                ui.Box().Key(1).Size(6, 6).Radius(3).Fill(dot);
             using (ui.Column().Key(2).Grow().Gap(2).Begin())
             {
-                switch (_lgKind[k])
+                switch (kind)
                 {
-                    case RmLog.Scan when arg == 0: ui.Text("Patch scan: up to date").Key(1).FontSize(Look.Small).Wrap(); break;
-                    case RmLog.Scan: ui.Text($"Patch scan: {arg:0} updates available").Key(1).FontSize(Look.Small).Wrap(); break;
-                    case RmLog.BackupDone: ui.Text($"Backup finished, {arg:0.0} GB").Key(1).FontSize(Look.Small).Wrap(); break;
-                    case RmLog.RestartAsked: ui.Text("Restart sent by you").Key(1).FontSize(Look.Small).Wrap(); break;
-                    case RmLog.Back: ui.Text("Back online after a restart").Key(1).FontSize(Look.Small).Wrap(); break;
-                    case RmLog.WakeAsked: ui.Text("Wake sent by you").Key(1).FontSize(Look.Small).Wrap(); break;
-                    case RmLog.Woke: ui.Text("Woke up and reported in").Key(1).FontSize(Look.Small).Wrap(); break;
-                    case RmLog.UpdatesStarted: ui.Text($"Installing {arg:0} updates, sent by you").Key(1).FontSize(Look.Small).Wrap(); break;
-                    case RmLog.UpdatesDone: ui.Text($"Installed {arg:0} updates").Key(1).FontSize(Look.Small).Wrap(); break;
+                    case RmLog.Scan when arg == 0:
+                        ui.Text("Patch scan: up to date").Key(1).FontSize(Look.Small).Wrap();
+                        break;
+                    case RmLog.Scan:
+                        ui.Text($"Patch scan: {arg:0} updates available").Key(1).FontSize(Look.Small).Wrap();
+                        break;
+                    case RmLog.BackupDone:
+                        ui.Text($"Backup finished, {arg:0.0} GB").Key(1).FontSize(Look.Small).Wrap();
+                        break;
+                    case RmLog.RestartAsked:
+                        ui.Text("Restart sent by you").Key(1).FontSize(Look.Small).Wrap();
+                        break;
+                    case RmLog.Back:
+                        ui.Text("Back online after a restart").Key(1).FontSize(Look.Small).Wrap();
+                        break;
+                    case RmLog.WakeAsked:
+                        ui.Text("Wake sent by you").Key(1).FontSize(Look.Small).Wrap();
+                        break;
+                    case RmLog.Woke:
+                        ui.Text("Woke up and reported in").Key(1).FontSize(Look.Small).Wrap();
+                        break;
+                    case RmLog.UpdatesStarted:
+                        ui.Text($"Installing {arg:0} updates, sent by you").Key(1).FontSize(Look.Small).Wrap();
+                        break;
+                    case RmLog.UpdatesDone:
+                        ui.Text($"Installed {arg:0} updates").Key(1).FontSize(Look.Small).Wrap();
+                        break;
                     case RmLog.Script:
-                        int s = (int)(arg / 100_000);
-                        float v = arg - s * 100_000;
-                        switch (s)
+                        int script = (int)(arg / RmScriptStride);
+                        float result = arg - script * RmScriptStride;
+                        switch (script)
                         {
-                            case 0: ui.Text($"Clean up disk: {v:0.0} GB freed").Key(1).FontSize(Look.Small).Wrap(); break;
-                            case 3: ui.Text($"Run backup now: {v:0.0} GB backed up").Key(1).FontSize(Look.Small).Wrap(); break;
-                            default: ui.Text($"{RmScripts[s]}: done").Key(1).FontSize(Look.Small).Wrap(); break;
+                            case RmScriptCleanUp:
+                                ui.Text($"Clean up disk: {result:0.0} GB freed").Key(1).FontSize(Look.Small).Wrap();
+                                break;
+                            case RmScriptBackup:
+                                ui.Text($"Run backup now: {result:0.0} GB backed up").Key(1)
+                                    .FontSize(Look.Small).Wrap();
+                                break;
+                            default:
+                                ui.Text($"{RmScripts[script]}: done").Key(1).FontSize(Look.Small).Wrap();
+                                break;
                         }
                         break;
                 }
-                ui.Text(RmAgo(b, _rmClock - _lgAt[k])).Key(2).FontSize(Look.Caption).TextColor(t.MutedText);
+                ui.Text(RmAgo(buffer, _rmClock - _rmLogAt[slot])).Key(2).FontSize(Look.Caption).TextColor(t.MutedText);
             }
         }
     }
@@ -810,70 +1266,123 @@ public sealed partial class GalleryApp
     // The alerts feed: newest first. Click one to show its device; the tick acknowledges it.
     private void RmAlerts(Ui<Msg> ui, int key, Theme t)
     {
-        using (ui.Column().Key(key).Width(340).Gap(12).Padding(new Edges(16, 18, 16, 16)).Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border)
-            .Role(Role.Group).Label("Alerts").Begin())
+        using (ui.Column().Key(key).Role(Role.Group).Label("Alerts")
+            .Width(340).Gap(12).Padding(new Edges(16, 18, 16, 16))
+            .Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border)
+            .Begin())
         {
             using (ui.Row().Key(1).FillWidth().Gap(8).AlignItems(Align.Center).Begin())
             {
-                // The badge counts what still needs looking at, as the summary does; cleared ones wait to be acknowledged.
+                // The badge counts what still needs looking at, as the summary does; cleared ones wait to be
+                // acknowledged.
                 int open = 0;
-                for (int a = 0; a < _alCount; a++) if (!_alCleared[a]) open++;
+                for (int i = 0; i < _rmAlertCount; i++)
+                {
+                    if (!_rmAlertCleared[i])
+                        open++;
+                }
+                ColorF errorTint = t.Error.WithAlpha(0.16f);
+                ColorF badgeFill = open == 0 ? t.Track : errorTint;
+                ColorF badgeInk = open == 0 ? t.MutedText : t.Readable(t.Error, errorTint);
                 ui.Text("Alerts").Key(1).FontSize(Look.Lead).Bold();
-                ui.Text($"{open}").Key(2).FontSize(Look.Caption).Bold().Padding(7, 2).Radius(9)
-                    .Fill(open == 0 ? t.Track : t.Error.WithAlpha(0.16f)).TextColor(open == 0 ? t.MutedText : t.Readable(t.Error, t.Error.WithAlpha(0.16f)))
+                ui.Text($"{open}").Key(2)
+                    .Padding(7, 2)
+                    .Radius(9).Fill(badgeFill).TextColor(badgeInk).FontSize(Look.Caption).Bold()
                     .Tooltip("Open alerts");
                 ui.Spacer().Key(3);
-                ui.Button(new Msg(Act.RmAckAll), "Acknowledge all").Key(4).Disabled(_alCount == 0);
+                ui.Button(new Msg(Act.RmAckAll), "Acknowledge all").Key(4).Disabled(_rmAlertCount == 0);
             }
-            using (ui.Column().Key(2).FillWidth().Grow().MinHeight(200).Gap(8).Scroll().Animate(t.Spring).Role(Role.List).Label("Alerts").Begin())
+            using (ui.Column().Key(2).Role(Role.List).Label("Alerts")
+                .FillWidth().Grow().MinHeight(200).Gap(8)
+                .Scroll().Animate(t.Spring)
+                .Begin())
             {
-                for (int a = 0; a < _alCount; a++) RmAlertRow(ui, t, a);
-                if (_alCount == 0)
+                for (int i = 0; i < _rmAlertCount; i++)
+                    RmAlertRow(ui, t, i);
+                if (_rmAlertCount == 0)
+                {
                     using (ui.Column().Key(1).FillWidth().Padding(0, 40).Gap(8).AlignItems(Align.Center).Begin())
                     {
                         ui.Icon(Look.Check).Key(1).Size(28, 28).TextColor(t.Success).Role(Role.Decoration);
                         ui.Text("All clear").Key(2).Bold();
                         ui.Text("New alerts show up here.").Key(3).FontSize(Look.Small).TextColor(t.MutedText);
                     }
+                }
             }
         }
     }
 
-    private void RmAlertRow(Ui<Msg> ui, Theme t, int a)
+    private void RmAlertRow(Ui<Msg> ui, Theme t, int alert)
     {
-        RmDevice d = _rmDev![_alDev[a]];
-        bool cleared = _alCleared[a];
-        ColorF c = cleared ? t.Success : _alCritical[a] ? t.Error : t.Warning;
-        float arg = _alArg[a];
-        Span<char> b = stackalloc char[24];
-        using (ui.Row().Key(10_000 + _alId[a]).FillWidth().Gap(10).Padding(10, 10).Radius(10).AlignItems(Align.Start)
-            .Fill(_alDev[a] == _rmSel ? t.Selection : ColorF.Transparent).HoverFill(_alDev[a] == _rmSel ? t.Selection : t.Hover)
-            .Border(1, t.Border).OnClick(new Msg(Act.RmAlertOpen, _alDev[a])).Transition(Transition.Slide(TransitionEdge.Right)).Role(Role.ListItem).Label(RmAlertNames[(int)_alKind[a]]).Begin())
+        int index = _rmAlertDevice[alert];
+        RmDevice device = _rmDevices![index];
+        bool cleared = _rmAlertCleared[alert];
+        ColorF colour;
+        if (cleared)
+            colour = t.Success;
+        else if (_rmAlertCritical[alert])
+            colour = t.Error;
+        else
+            colour = t.Warning;
+        bool selected = index == _rmSelected;
+        ColorF fill = selected ? t.Selection : ColorF.Transparent;
+        ColorF hover = selected ? t.Selection : t.Hover;
+        float arg = _rmAlertArg[alert];
+        Span<char> buffer = stackalloc char[24];
+        string name = RmAlertNames[(int)_rmAlertKind[alert]];
+        using (ui.Row().Key(10_000 + _rmAlertId[alert]).Role(Role.ListItem).Label(name)
+            .FillWidth().Gap(10).Padding(10, 10).AlignItems(Align.Start)
+            .Radius(10).Fill(fill).HoverFill(hover).Border(1, t.Border)
+            .OnClick(new Msg(Act.RmAlertOpen, index)).Transition(Transition.Slide(TransitionEdge.Right))
+            .Begin())
         {
-            ui.Box().Key(1).Size(4, 36).Radius(2).Fill(c).Role(Role.Decoration);
+            ui.Box().Key(1).Size(4, 36).Radius(2).Fill(colour).Role(Role.Decoration);
             using (ui.Column().Key(2).Grow().Gap(3).Begin())
             {
-                switch (_alKind[a])
+                switch (_rmAlertKind[alert])
                 {
-                    case RmAlert.Cpu: ui.Text("Processor above 90%").Key(1).Bold().Wrap(); break;
-                    case RmAlert.Disk: ui.Text($"Disk C: {arg:0}% full").Key(1).Bold().Wrap(); break;
-                    case RmAlert.Offline: ui.Text("Not responding").Key(1).Bold().Wrap(); break;
-                    case RmAlert.Backup: ui.Text("Backup failed: destination unreachable").Key(1).Bold().Wrap(); break;
-                    default: ui.Text($"Antivirus definitions {arg:0} days old").Key(1).Bold().Wrap(); break;
+                    case RmAlert.Cpu:
+                        ui.Text("Processor above 90%").Key(1).Bold().Wrap();
+                        break;
+                    case RmAlert.Disk:
+                        ui.Text($"Disk C: {arg:0}% full").Key(1).Bold().Wrap();
+                        break;
+                    case RmAlert.Offline:
+                        ui.Text("Not responding").Key(1).Bold().Wrap();
+                        break;
+                    case RmAlert.Backup:
+                        ui.Text("Backup failed: destination unreachable").Key(1).Bold().Wrap();
+                        break;
+                    default:
+                        ui.Text($"Antivirus definitions {arg:0} days old").Key(1).Bold().Wrap();
+                        break;
                 }
-                ui.Text($"{d.Name} · {RmAgo(b, _rmClock - _alAt[a])}").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
-                if (cleared) ui.Text("Cleared").Key(3).FontSize(Look.Caption).Bold().TextColor(t.Success);
-                else if (_alRepeats[a] > 0)
-                    (_alRepeats[a] == 1 ? ui.Text("Back again") : ui.Text($"Back again, {_alRepeats[a] + 1} times now")).Key(3).FontSize(Look.Caption).Bold().TextColor(c);
+                ui.Text($"{device.Name} · {RmAgo(buffer, _rmClock - _rmAlertAt[alert])}").Key(2)
+                    .FontSize(Look.Small).TextColor(t.MutedText);
+                if (cleared)
+                {
+                    ui.Text("Cleared").Key(3).FontSize(Look.Caption).Bold().TextColor(t.Success);
+                }
+                else if (_rmAlertRepeats[alert] > 0)
+                {
+                    // Each its own ui.Text: an interpolation inside a ?: is made into a string first, every render.
+                    Element<Msg> again;
+                    if (_rmAlertRepeats[alert] == 1)
+                        again = ui.Text("Back again");
+                    else
+                        again = ui.Text($"Back again, {_rmAlertRepeats[alert] + 1} times now");
+                    again.Key(3).FontSize(Look.Caption).Bold().TextColor(colour);
+                }
             }
-            IconButton(ui, 3, Look.Check, "Acknowledge", t.MutedText, new Msg(Act.RmAck, _alId[a]));
+            IconButton(ui, 3, Look.Check, "Acknowledge", t.MutedText, new Msg(Act.RmAck, _rmAlertId[alert]));
         }
     }
 
     private void UpdateRmm(UiContext ctx, Msg msg)
     {
-        if (_rmDev == null) return;
-        RmDevice d = _rmDev[_rmSel];
+        if (_rmDevices == null)
+            return;
+        RmDevice device = _rmDevices[_rmSelected];
         switch (msg.Action)
         {
             case Act.RmFilter:
@@ -881,78 +1390,98 @@ public sealed partial class GalleryApp
                 RmRebuild();
                 break;
             case Act.RmSearch:
-                if (_rmSearchVersion == _rmSearch.TextVersion) break;
+                if (_rmSearchVersion == _rmSearch.TextVersion)
+                    break;
                 _rmSearchVersion = _rmSearch.TextVersion;
                 RmRebuild();
                 break;
             case Act.RmTable:
                 switch (_rmTable.Action)
                 {
-                    case TableAction.Sort: RmRebuild(); break;
+                    case TableAction.Sort:
+                        RmRebuild();
+                        break;
                     case TableAction.Select or TableAction.Activate:
-                        int r = _rmTable.FocusRow;
-                        if ((uint)r >= (uint)_rmCount) break;
+                        int row = _rmTable.FocusRow;
+                        if (row < 0 || row >= _rmCount)
+                            break;
                         // One device at a time: the panel below shows it.
                         _rmTable.ClearSelection();
-                        _rmTable.Select(r);
-                        if (_rmSel != _rmRows[r])
+                        _rmTable.Select(row);
+                        if (_rmSelected != _rmRows[row])
                         {
-                            _rmSel = _rmRows[r];
+                            _rmSelected = _rmRows[row];
                             _rmMenu = false;
                         }
                         break;
                 }
                 break;
             case Act.RmAlertOpen:
-                _rmSel = msg.Id;
+                _rmSelected = msg.Id;
                 _rmMenu = false;
-                if (Array.IndexOf(_rmRows, _rmSel, 0, _rmCount) < 0)
+                // A device the filter or search hides: show everything again, so it's in the table.
+                if (Array.IndexOf(_rmRows, _rmSelected, 0, _rmCount) < 0)
                 {
                     _rmFilter = 0;
                     _rmSearch.SetText("");
                     _rmSearchVersion = _rmSearch.TextVersion;
                 }
                 RmRebuild();
-                ScrollToRow("rm-table", Array.IndexOf(_rmRows, _rmSel, 0, _rmCount));
+                ScrollToRow("rm-table", Array.IndexOf(_rmRows, _rmSelected, 0, _rmCount));
                 break;
-            case Act.RmAck: RmAck(msg.Id); break;
+            case Act.RmAck:
+                RmAck(msg.Id);
+                break;
             case Act.RmAckAll:
-                _alCount = 0;
-                if (_rmFilter == 3) RmRebuild();
+                _rmAlertCount = 0;
+                if (_rmFilter == RmShowAlerts)
+                    RmRebuild();
                 break;
-            case Act.RmRestart: _rmConfirm = true; break;
-            case Act.RmRestartNo: _rmConfirm = false; break;
+            case Act.RmRestart:
+                _rmConfirm = true;
+                break;
+            case Act.RmRestartNo:
+                _rmConfirm = false;
+                break;
             case Act.RmRestartYes:
                 _rmConfirm = false;
-                if (d.State != RmState.Online) break;
-                d.State = RmState.Restarting;
-                d.JobEnd = _rmClock + 9;
-                d.Hot = 0;
-                RmClear(_rmSel, RmAlert.Cpu);
-                RmNote(_rmSel, RmLog.RestartAsked, 0, _rmClock);
+                if (device.State != RmState.Online)
+                    break;
+                device.State = RmState.Restarting;
+                device.JobEnd = _rmClock + 9;
+                device.Hot = 0;
+                RmClear(_rmSelected, RmAlert.Cpu);
+                RmNote(_rmSelected, RmLog.RestartAsked, 0, _rmClock);
                 RmRebuild();
                 break;
             case Act.RmWake:
-                if (d.State != RmState.Offline || d.Kind == 1) break;
-                d.State = RmState.Waking;
-                d.JobEnd = _rmClock + 7;
-                RmNote(_rmSel, RmLog.WakeAsked, 0, _rmClock);
+                if (device.State != RmState.Offline || device.Kind == RmLaptop)
+                    break;
+                device.State = RmState.Waking;
+                device.JobEnd = _rmClock + 7;
+                RmNote(_rmSelected, RmLog.WakeAsked, 0, _rmClock);
                 RmRebuild();
                 break;
-            case Act.RmMenu: _rmMenu = true; break;
-            case Act.RmMenuClose: _rmMenu = false; break;
+            case Act.RmMenu:
+                _rmMenu = true;
+                break;
+            case Act.RmMenuClose:
+                _rmMenu = false;
+                break;
             case Act.RmScript:
                 _rmMenu = false;
-                if (d.State != RmState.Online || d.Updating || d.Script >= 0) break;
-                d.Script = msg.Id;
-                d.JobEnd = _rmClock + RmScriptSeconds[msg.Id];
+                if (device.State != RmState.Online || device.Updating || device.Script >= 0)
+                    break;
+                device.Script = msg.Id;
+                device.JobEnd = _rmClock + RmScriptSeconds[msg.Id];
                 break;
             case Act.RmUpdates:
-                if (d.State != RmState.Online || d.Patches == 0 || d.Updating || d.Script >= 0) break;
-                d.Updating = true;
-                d.PatchesStart = d.Patches;
-                d.JobEnd = _rmClock + 1.6;
-                RmNote(_rmSel, RmLog.UpdatesStarted, d.Patches, _rmClock);
+                if (device.State != RmState.Online || device.Patches == 0 || device.Updating || device.Script >= 0)
+                    break;
+                device.Updating = true;
+                device.PatchesStart = device.Patches;
+                device.JobEnd = _rmClock + 1.6;
+                RmNote(_rmSelected, RmLog.UpdatesStarted, device.Patches, _rmClock);
                 break;
         }
     }
