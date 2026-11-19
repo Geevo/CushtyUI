@@ -78,7 +78,7 @@ public sealed partial class GalleryApp
 
     private void MotionSprings(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(
             ui,
             2,
@@ -91,7 +91,7 @@ public sealed partial class GalleryApp
                 for (int i = 0; i < LaneSprings.Length; i++)
                     Lane(ui, i);
             }
-            ui.Button(new Msg(Act.MoAllPills), "Send them all").Key(2).AlignSelf(Align.Start);
+            ui.Button(new Msg(Act.MotionAllPills), "Send them all").Key(2).AlignSelf(Align.Start);
             using (ui.Row().Key(3).Gap(32).WrapItems().AlignItems(Align.Center).Padding(new Edges(12, 0, 0, 0)).Begin())
             {
                 var spec = new SpringSpec(_springDuration.Value, _springBounce.Value);
@@ -100,14 +100,14 @@ public sealed partial class GalleryApp
                     ui.Text("Your own spring").Key(1).Bold();
                     // The ball, 48 px, 8 px in from either end of the 420 px track.
                     float ballX = _ballRight ? 420 - 56 : 8;
-                    using (ui.Box().Key(2).Size(420, 64).Radius(32).Fill(t.Hover).Begin())
+                    using (ui.Box().Key(2).Size(420, 64).Radius(32).Fill(theme.Hover).Begin())
                     {
                         ui.Box().Key(1).Role(Role.Decoration)
                             .Absolute(ballX, 8).Size(48, 48)
-                            .Radius(24).LinearGradient(t.Accent, Look.Partner(_accent), 135)
+                            .Radius(24).LinearGradient(theme.Accent, Look.Partner(_accent), 135)
                             .Animate(spec);
                     }
-                    ui.Button(new Msg(Act.MoSend), "Send it", ButtonKind.Primary).Key(3).AlignSelf(Align.Start);
+                    ui.Button(new Msg(Act.MotionSend), "Send it", ButtonKind.Primary).Key(3).AlignSelf(Align.Start);
                 }
                 using (ui.Column().Key(2).Gap(10).Begin())
                 {
@@ -115,7 +115,7 @@ public sealed partial class GalleryApp
                     SpringSlider(ui, 2, "Bounce", _springBounce);
                     ui.Text($"new SpringSpec({_springDuration.Value:0.00}, {_springBounce.Value:0.00}): " +
                             $"stiffness {spec.Stiffness:0}, damping {spec.Damping:0.0}.").Key(3)
-                        .FontSize(Look.Small).TextColor(t.MutedText);
+                        .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
         }
@@ -123,7 +123,7 @@ public sealed partial class GalleryApp
 
     private void MotionMorphs(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(
             ui,
             3,
@@ -138,7 +138,7 @@ public sealed partial class GalleryApp
                     SaveButton(ui);
                 ui.Text("A button becomes its own spinner while it works, then a check. It goes back by itself.").Key(2)
                     .Wrap()
-                    .FontSize(Look.Small).TextColor(t.MutedText);
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
             using (ui.Column().Key(2).Gap(14).Begin())
             using (ui.Box().Key(1).Size(380, 170).Begin())
@@ -147,32 +147,32 @@ public sealed partial class GalleryApp
                 {
                     ui.Text("A round button opens into a panel and closes back into it.").Key(3)
                         .Absolute(0, 72).Width(260).Wrap()
-                        .FontSize(Look.Small).TextColor(t.MutedText);
+                        .FontSize(Look.Small).TextColor(theme.MutedText);
                     using (ui.Box().Key(1).Role(Role.Button).Label("Open the note").Tooltip("Open the note")
                         .Absolute(0, 0).Size(56, 56).Center()
-                        .Radius(28).Fill(t.Accent).Shadow(0, 6, 16, t.Accent.WithAlpha(0.35f))
-                        .Morph(7002).OnClick(new Msg(Act.MoPanel))
+                        .Radius(28).Fill(theme.Accent).Shadow(0, 6, 16, theme.Accent.WithAlpha(0.35f))
+                        .Morph(7002).OnClick(new Msg(Act.MotionPanel))
                         .Begin())
-                        ui.Icon(Look.Plus).Key(1).Size(24, 24).TextColor(t.OnAccent);
+                        ui.Icon(Look.Plus).Key(1).Size(24, 24).TextColor(theme.OnAccent);
                 }
                 else
                 {
-                    ColorF shadow = new(0, 0, 0, t.IsDark ? 0.45f : 0.14f);
+                    ColorF shadow = new(0, 0, 0, theme.IsDark ? 0.45f : 0.14f);
                     using (ui.Column().Key(2)
                         .Absolute(0, 0).Size(380, 170).Padding(20).Gap(10)
-                        .Radius(24).Fill(t.RaisedSurface).Border(1, t.Border).Shadow(0, 12, 32, shadow).Clip()
+                        .Radius(24).Fill(theme.RaisedSurface).Border(1, theme.Border).Shadow(0, 12, 32, shadow).Clip()
                         .Morph(7002)
                         .Begin())
                     {
                         using (ui.Row().Key(1).AlignItems(Align.Center).Begin())
                         {
                             ui.Text("A quick note").Key(1).Grow().FontSize(Look.Lead).Bold();
-                            ui.Button(new Msg(Act.MoPanel), "Close").Key(2);
+                            ui.Button(new Msg(Act.MotionPanel), "Close").Key(2);
                         }
                         ui.Text("The round button opened into this panel. Close it and the panel shrinks back into " +
                                 "the button, its text fading as it goes.").Key(2)
                             .Wrap()
-                            .FontSize(Look.Small).TextColor(t.MutedText).LineHeight(1.4f);
+                            .FontSize(Look.Small).TextColor(theme.MutedText).LineHeight(1.4f);
                     }
                 }
             }
@@ -182,18 +182,18 @@ public sealed partial class GalleryApp
     // The button, the spinner and the check share a Morph key, so each grows out of the last.
     private void SaveButton(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         if (_save == Saving)
         {
-            using (ui.Box().Key(2).Size(44, 44).Center().Radius(22).Fill(t.Accent).Morph(7001).Begin())
-                ui.Spinner().Key(1).Label("Saving").TextColor(t.OnAccent);
+            using (ui.Box().Key(2).Size(44, 44).Center().Radius(22).Fill(theme.Accent).Morph(7001).Begin())
+                ui.Spinner().Key(1).Label("Saving").TextColor(theme.OnAccent);
         }
         else if (_save == Saved)
         {
             using (ui.Row().Key(3).Role(Role.Button).Label("Saved")
                 .Height(44).Padding(18, 0).Gap(8).AlignItems(Align.Center)
-                .Radius(22).Fill(t.Success)
-                .Morph(7001).OnClick(new Msg(Act.MoSaveReset))
+                .Radius(22).Fill(theme.Success)
+                .Morph(7001).OnClick(new Msg(Act.MotionSaveReset))
                 .Begin())
             {
                 ui.Icon(Look.Check).Key(1).Size(18, 18).TextColor(new ColorF(1, 1, 1));
@@ -202,13 +202,13 @@ public sealed partial class GalleryApp
         }
         else
         {
-            ui.Button(new Msg(Act.MoSave), "Save changes", ButtonKind.Primary).Key(1).Morph(7001);
+            ui.Button(new Msg(Act.MotionSave), "Save changes", ButtonKind.Primary).Key(1).Morph(7001);
         }
     }
 
     private void MotionTransitions(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(
             ui,
             4,
@@ -221,12 +221,12 @@ public sealed partial class GalleryApp
                 using (ui.Segmented().Key(1).Label("Transition").Begin())
                 {
                     for (int i = 0; i < TransitionNames.Length; i++)
-                        ui.Segment(_transition == i, new Msg(Act.MoKind, i), TransitionNames[i]).Key(i + 1);
+                        ui.Segment(_transition == i, new Msg(Act.MotionKind, i), TransitionNames[i]).Key(i + 1);
                 }
-                ui.Button(new Msg(Act.MoPrev), "Previous").Key(2);
-                ui.Button(new Msg(Act.MoNext), "Next", ButtonKind.Primary).Key(3);
+                ui.Button(new Msg(Act.MotionPrev), "Previous").Key(2);
+                ui.Button(new Msg(Act.MotionNext), "Next", ButtonKind.Primary).Key(3);
             }
-            using (ui.Box().Key(2).Size(644, 210).Radius(18).Fill(t.Hover).Clip().Begin())
+            using (ui.Box().Key(2).Size(644, 210).Radius(18).Fill(theme.Hover).Clip().Begin())
             {
                 RectF rect = SlideRects[_slide];
                 bool circle = _slide == CircleSlide;
@@ -254,7 +254,7 @@ public sealed partial class GalleryApp
 
     private void MotionLiquid(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(
             ui,
             5,
@@ -265,13 +265,14 @@ public sealed partial class GalleryApp
         {
             using (ui.Column().Key(1).Gap(14).Begin())
             {
-                using (ui.Box().Key(1).Size(440, 180).Radius(18).Fill(t.Hover).Clip().Begin())
+                using (ui.Box().Key(1).Size(440, 180).Radius(18).Fill(theme.Hover).Clip().Begin())
                 using (ui.Box().Key(1).Absolute(0, 0).Size(440, 180).Liquid(_blend.Value).Begin())
                 {
                     // A big drop and a small one, the small one's centre "Apart" px past the big one's edge.
                     float smallX = 160 + _apart.Value - 35;
-                    ui.Box().Key(1).Role(Role.Decoration).Absolute(40, 30).Size(120, 120).Radius(60).Fill(t.Accent);
-                    ui.Box().Key(2).Role(Role.Decoration).Absolute(smallX, 55).Size(70, 70).Radius(35).Fill(t.Accent);
+                    ui.Box().Key(1).Role(Role.Decoration).Absolute(40, 30).Size(120, 120).Radius(60).Fill(theme.Accent);
+                    ui.Box().Key(2).Role(Role.Decoration).Absolute(smallX, 55).Size(70, 70).Radius(35)
+                        .Fill(theme.Accent);
                 }
                 SpringSlider(ui, 2, "Apart", _apart);
                 SpringSlider(ui, 3, "Blend", _blend);
@@ -283,12 +284,12 @@ public sealed partial class GalleryApp
                 if (_clusterPicked < 0)
                 {
                     ui.Text("Press + and the actions run out of it.").Key(2)
-                        .FontSize(Look.Small).TextColor(t.MutedText);
+                        .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
                 else
                 {
                     ui.Text($"You picked {ClusterNames[_clusterPicked]}.").Key(2)
-                        .FontSize(Look.Small).TextColor(t.MutedText);
+                        .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
         }
@@ -297,7 +298,7 @@ public sealed partial class GalleryApp
     // Three actions that run out of a + in one liquid drop, and back into it.
     private void ActionCluster(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         // The +'s centre in the 260 by 220 box, and how far out the actions go.
         const float CentreX = 196;
         const float CentreY = 156;
@@ -312,11 +313,11 @@ public sealed partial class GalleryApp
             // Closed, the actions sit under the + as part of its drop, out of reach of clicks and Tab.
             var action = ui.Box().Key(i + 1)
                 .Absolute(x, y).Size(48, 48).Center()
-                .Radius(24).Fill(t.Accent)
+                .Radius(24).Fill(theme.Accent)
                 .Animate(new SpringSpec(0.5 + (0.08 * i), 0.2));
             if (_cluster)
             {
-                action.OnClick(new Msg(Act.MoClusterPick, i))
+                action.OnClick(new Msg(Act.MotionClusterPick, i))
                     .Role(Role.Button).Label(ClusterNames[i]).Tooltip(ClusterNames[i]);
             }
             else
@@ -329,21 +330,22 @@ public sealed partial class GalleryApp
             {
                 ui.Icon(ClusterIcons[i]).Key(1)
                     .Size(20, 20)
-                    .TextColor(t.OnAccent).Opacity(iconOpacity).Scale(iconScale).Animate(t.Spring);
+                    .TextColor(theme.OnAccent).Opacity(iconOpacity).Scale(iconScale).Animate(theme.Spring);
             }
         }
         string name = _cluster ? "Close the actions" : "More actions";
         using (ui.Box().Key(4).Role(Role.Button).Label(name)
             .Absolute(CentreX - 32, CentreY - 32).Size(64, 64).Center()
-            .Radius(32).Fill(t.Accent)
-            .OnClick(new Msg(Act.MoCluster))
+            .Radius(32).Fill(theme.Accent)
+            .OnClick(new Msg(Act.MotionCluster))
             .Begin())
-            ui.Icon(Look.Plus).Key(1).Size(26, 26).TextColor(t.OnAccent).Rotate(_cluster ? 45 : 0).Animate(t.Spring);
+            ui.Icon(Look.Plus).Key(1).Size(26, 26).TextColor(theme.OnAccent).Rotate(_cluster ? 45 : 0)
+                .Animate(theme.Spring);
     }
 
     private void MotionGlass(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(
             ui,
             6,
@@ -351,7 +353,7 @@ public sealed partial class GalleryApp
             "Glass shows what is behind it, blurred and bent at its edge. It follows what moves under it; over " +
             "still content it costs nothing more. The Glass page has much more."))
         {
-            using (ui.Box().Key(1).Size(644, 200).Radius(18).Fill(t.Hover).Clip().Begin())
+            using (ui.Box().Key(1).Size(644, 200).Radius(18).Fill(theme.Hover).Clip().Begin())
             {
                 for (int i = 0; i < LaneColors.Length; i++)
                 {
@@ -370,16 +372,16 @@ public sealed partial class GalleryApp
                 {
                     ui.Text("Glass").Key(1).FontSize(Look.Lead).Bold();
                     ui.Text("Its tint, blur and lens come from the theme.").Key(2)
-                        .FontSize(Look.Small).TextColor(t.MutedText);
+                        .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
-            ui.Button(new Msg(Act.MoGlass), "Move the shapes").Key(2).AlignSelf(Align.Start);
+            ui.Button(new Msg(Act.MotionGlass), "Move the shapes").Key(2).AlignSelf(Align.Start);
         }
     }
 
     private void MotionLess(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(
             ui,
             7,
@@ -389,13 +391,13 @@ public sealed partial class GalleryApp
         {
             using (ui.Row().Key(1).Gap(28).WrapItems().AlignItems(Align.Center).Begin())
             {
-                ui.Switch(ReducedMotion, new Msg(Act.MoReduce), "Reduce motion").Key(1);
+                ui.Switch(ReducedMotion, new Msg(Act.MotionReduce), "Reduce motion").Key(1);
                 using (ui.Segmented().Key(2).Label("Motion").Begin())
                 {
-                    ui.Segment(Motion == MotionMode.Full, new Msg(Act.MoMode, 0), "Full").Key(1);
-                    ui.Segment(Motion == MotionMode.Off, new Msg(Act.MoMode, 1), "Off").Key(2);
+                    ui.Segment(Motion == MotionMode.Full, new Msg(Act.MotionMode, 0), "Full").Key(1);
+                    ui.Segment(Motion == MotionMode.Off, new Msg(Act.MotionMode, 1), "Off").Key(2);
                 }
-                ui.Button(new Msg(Act.MoMove), "Move them", ButtonKind.Primary).Key(3);
+                ui.Button(new Msg(Act.MotionMove), "Move them", ButtonKind.Primary).Key(3);
             }
             using (ui.Column().Key(2).Gap(10).Begin())
             {
@@ -404,7 +406,7 @@ public sealed partial class GalleryApp
                     using (ui.Row().Key(i + 1).Gap(16).AlignItems(Align.Center).Begin())
                     {
                         ui.Text(MoveNames[i]).Key(1).Width(130).FontSize(Look.Small);
-                        using (ui.Box().Key(2).Size(420, 40).Radius(20).Fill(t.Hover).Begin())
+                        using (ui.Box().Key(2).Size(420, 40).Radius(20).Fill(theme.Hover).Begin())
                         {
                             // A 100 px chip, 4 px in from either end of the 420 px track.
                             float chipX = _moved ? 420 - 104 : 4;
@@ -420,27 +422,27 @@ public sealed partial class GalleryApp
                     }
                 }
             }
-            ui.Text(MotionNote()).Key(3).Wrap().FontSize(Look.Small).TextColor(t.MutedText);
+            ui.Text(MotionNote()).Key(3).Wrap().FontSize(Look.Small).TextColor(theme.MutedText);
         }
     }
 
-    private void Lane(Ui<Msg> ui, int i)
+    private void Lane(Ui<Msg> ui, int lane)
     {
-        Theme t = ui.Theme;
-        using (ui.Column().Key(i + 1).Width(150).Gap(6).Begin())
+        Theme theme = ui.Theme;
+        using (ui.Column().Key(lane + 1).Width(150).Gap(6).Begin())
         {
             // The pill, 64 px, 10 px in from the top or the bottom of its 200 px lane.
-            float pillY = _laneUp[i] ? 10 : 200 - 74;
-            using (ui.Box().Key(1).Size(150, 200).Radius(20).Fill(t.Hover).Begin())
-            using (ui.Box().Key(1).Role(Role.Button).Label(LaneNames[i])
+            float pillY = _laneUp[lane] ? 10 : 200 - 74;
+            using (ui.Box().Key(1).Size(150, 200).Radius(20).Fill(theme.Hover).Begin())
+            using (ui.Box().Key(1).Role(Role.Button).Label(LaneNames[lane])
                 .Absolute(10, pillY).Size(130, 64)
-                .Radius(16).Fill(LaneColors[i]).HoverFill(LaneColors[i].WithAlpha(0.8f))
-                .Animate(LaneSprings[i]).OnClick(new Msg(Act.MoPill, i))
+                .Radius(16).Fill(LaneColors[lane]).HoverFill(LaneColors[lane].WithAlpha(0.8f))
+                .Animate(LaneSprings[lane]).OnClick(new Msg(Act.MotionPill, lane))
                 .Begin())
             {
             }
-            ui.Text(LaneNames[i]).Key(2).FontSize(Look.Small).Bold();
-            ui.Text(LaneNotes[i]).Key(3).FontSize(Look.Caption).TextColor(t.MutedText);
+            ui.Text(LaneNames[lane]).Key(2).FontSize(Look.Small).Bold();
+            ui.Text(LaneNotes[lane]).Key(3).FontSize(Look.Caption).TextColor(theme.MutedText);
         }
     }
 
@@ -449,7 +451,7 @@ public sealed partial class GalleryApp
         using (ui.Row().Key(key).Gap(12).AlignItems(Align.Center).Begin())
         {
             ui.Text(label).Key(1).FontSize(Look.Small).Width(64);
-            ui.Slider(state, new Msg(Act.MoSlide)).Key(2).Width(240).Label(label);
+            ui.Slider(state, new Msg(Act.MotionSlide)).Key(2).Width(240).Label(label);
         }
     }
 
@@ -493,56 +495,56 @@ public sealed partial class GalleryApp
     {
         switch (msg.Action)
         {
-            case Act.MoPill:
+            case Act.MotionPill:
                 _laneUp[msg.Id] = !_laneUp[msg.Id];
                 break;
-            case Act.MoAllPills:
+            case Act.MotionAllPills:
                 bool up = !_laneUp[0];
                 for (int i = 0; i < _laneUp.Length; i++)
                     _laneUp[i] = up;
                 break;
-            case Act.MoSend:
+            case Act.MotionSend:
                 _ballRight = !_ballRight;
                 break;
-            case Act.MoSave:
+            case Act.MotionSave:
                 _save = Saving;
                 _saveDue = ctx.Now + 1.4;
                 break;
-            case Act.MoSaveReset:
+            case Act.MotionSaveReset:
                 _save = 0;
                 _saveDue = double.PositiveInfinity;
                 break;
-            case Act.MoPanel:
+            case Act.MotionPanel:
                 _panel = !_panel;
                 break;
-            case Act.MoKind:
+            case Act.MotionKind:
                 _transition = msg.Id;
                 break;
-            case Act.MoNext:
+            case Act.MotionNext:
                 _forward = true;
                 _slide = (_slide + 1) % SlideTitles.Length;
                 break;
-            case Act.MoPrev:
+            case Act.MotionPrev:
                 _forward = false;
                 _slide = (_slide + SlideTitles.Length - 1) % SlideTitles.Length;
                 break;
-            case Act.MoCluster:
+            case Act.MotionCluster:
                 _cluster = !_cluster;
                 break;
-            case Act.MoClusterPick:
+            case Act.MotionClusterPick:
                 _clusterPicked = msg.Id;
                 _cluster = false;
                 break;
-            case Act.MoGlass:
+            case Act.MotionGlass:
                 _glassShift = !_glassShift;
                 break;
-            case Act.MoReduce:
+            case Act.MotionReduce:
                 ReducedMotion = !ReducedMotion;
                 break;
-            case Act.MoMode:
+            case Act.MotionMode:
                 Motion = msg.Id == 1 ? MotionMode.Off : MotionMode.Full;
                 break;
-            case Act.MoMove:
+            case Act.MotionMove:
                 _moved = !_moved;
                 break;
         }

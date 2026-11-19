@@ -64,7 +64,7 @@ public sealed partial class GalleryApp
     ];
 
     // The document the toolbar and the link dialog work on: the Rich page's, or the Editor's open one.
-    private RichTextState RichTarget => _page == Page.Editor ? EdState : _rich;
+    private RichTextState RichTarget => _page == Page.Editor ? EditorState : _rich;
 
     private readonly RichTextState _rich = WithShortcuts(RichTextState.FromHtml(RichSeed));
     private readonly RichTextState _richEmpty = new() { MarkdownShortcuts = true };
@@ -81,7 +81,7 @@ public sealed partial class GalleryApp
         return state;
     }
 
-    private RichTextStyle RichStyle(Theme t) => new() { Code = GalleryFonts.Code, Size = Look.Body };
+    private RichTextStyle RichStyle(Theme theme) => new() { Code = GalleryFonts.Code, Size = Look.Body };
 
     private void RichPage(Ui<Msg> ui)
     {
@@ -92,13 +92,13 @@ public sealed partial class GalleryApp
         RichEditorCard(ui);
         RichPasteCard(ui);
 
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (ui.Grid().Key(4).Columns(2).Gap(16).Begin())
         {
             using (Card(ui, 1, "Empty",
                 "Its placeholder shows until the first letter. Four lines tall until it is given a height."))
             {
-                ui.RichTextEditor(_richEmpty, new Msg(Act.RichNote), RichStyle(t), "Write a note…").Key(1)
+                ui.RichTextEditor(_richEmpty, new Msg(Act.RichNote), RichStyle(theme), "Write a note…").Key(1)
                     .Label("Note").FillWidth();
             }
 
@@ -110,8 +110,9 @@ public sealed partial class GalleryApp
                     using (ui.Row().Key(i + 1).Gap(10).AlignItems(Align.Center).Begin())
                     {
                         ui.Text(RichKeys[i].Keys).Key(1)
-                            .FontSize(Look.Caption).Bold().Padding(6, 2).Radius(6).Fill(t.Hover).Border(1, t.Border);
-                        ui.Text(RichKeys[i].Does).Key(2).FontSize(Look.Small).TextColor(t.MutedText).Ellipsis();
+                            .FontSize(Look.Caption).Bold().Padding(6, 2).Radius(6).Fill(theme.Hover)
+                            .Border(1, theme.Border);
+                        ui.Text(RichKeys[i].Does).Key(2).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                     }
                 }
             }
@@ -123,7 +124,7 @@ public sealed partial class GalleryApp
 
     private void RichEditorCard(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(ui, 2, "The editor",
             "The toolbar follows the caret: a mark is lit when the selection has it all, "
             + "and half lit when only part of it does."))
@@ -146,14 +147,14 @@ public sealed partial class GalleryApp
             {
                 Msg changed = new(Act.RichChanged);
                 Msg linkKey = new(Act.RichLinkKey);
-                ui.RichTextEditor(_rich, changed, linkKey, RichStyle(t), "Release notes").Key(2)
+                ui.RichTextEditor(_rich, changed, linkKey, RichStyle(theme), "Release notes").Key(2)
                     .Label("Release notes").FillWidth().Height(360);
             }
             else
             {
                 using (ui.Column().Key(3)
                     .FillWidth().Height(360).Padding(16, 12)
-                    .Radius(t.Radius).Fill(t.Field).Border(1, t.FieldBorder)
+                    .Radius(theme.Radius).Fill(theme.Field).Border(1, theme.FieldBorder)
                     .Scroll().Scrollbars().Selectable()
                     .Begin())
                 {
@@ -178,7 +179,7 @@ public sealed partial class GalleryApp
             };
             using (ui.Row().Key(4).Gap(16).AlignItems(Align.Center).Begin())
             {
-                ui.Text(status).Key(1).Grow().FontSize(Look.Small).TextColor(t.MutedText).Ellipsis();
+                ui.Text(status).Key(1).Grow().FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                 ui.Button(new Msg(Act.RichReset), "Start again").Key(2);
             }
         }
@@ -186,7 +187,7 @@ public sealed partial class GalleryApp
 
     private void RichPasteCard(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(ui, 3, "Paste from anywhere",
             "What a copy from each leaves on the clipboard, and what the editor makes of it. Styles, scripts and "
             + "comments go; what the document can hold stays. A README is Markdown, which an app reads with "
@@ -202,23 +203,23 @@ public sealed partial class GalleryApp
             {
                 using (ui.Column().Key(1).Gap(8).Begin())
                 {
-                    ui.Text("On the clipboard").Key(1).FontSize(Look.Caption).Bold().TextColor(t.MutedText);
+                    ui.Text("On the clipboard").Key(1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
                     using (ui.Column().Key(2)
                         .FillWidth().Height(200).Padding(12, 10)
-                        .Radius(t.Radius).Fill(t.Hover)
+                        .Radius(theme.Radius).Fill(theme.Hover)
                         .Scroll().Scrollbars().Selectable()
                         .Begin())
                     {
                         Element<Msg> raw = ui.Text(Snippets[_snippet].Html).Key(1)
-                            .Wrap().FontSize(Look.Caption).LineHeight(1.5f).TextColor(t.MutedText);
+                            .Wrap().FontSize(Look.Caption).LineHeight(1.5f).TextColor(theme.MutedText);
                         if (GalleryFonts.Code is { } mono)
                             raw.Font(mono);
                     }
                 }
                 using (ui.Column().Key(2).Gap(8).Begin())
                 {
-                    ui.Text("In the editor").Key(1).FontSize(Look.Caption).Bold().TextColor(t.MutedText);
-                    ui.RichTextEditor(_pasted, new Msg(Act.RichNote), RichStyle(t)).Key(2)
+                    ui.Text("In the editor").Key(1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
+                    ui.RichTextEditor(_pasted, new Msg(Act.RichNote), RichStyle(theme)).Key(2)
                         .Label("Pasted").FillWidth().Height(200);
                 }
             }
@@ -282,27 +283,27 @@ public sealed partial class GalleryApp
     private static Element<Msg> RichTool(
         Ui<Msg> ui, int key, VectorPath icon, string name, Msg click, bool on, bool mixed = false)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         ColorF fill;
         ColorF iconColor;
         if (on)
         {
-            fill = t.Accent.WithAlpha(t.IsDark ? 0.24f : 0.14f);
-            iconColor = t.AccentText;
+            fill = theme.Accent.WithAlpha(theme.IsDark ? 0.24f : 0.14f);
+            iconColor = theme.AccentText;
         }
         else if (mixed)
         {
-            fill = t.Accent.WithAlpha(0.07f);
-            iconColor = t.AccentText.WithAlpha(0.7f);
+            fill = theme.Accent.WithAlpha(0.07f);
+            iconColor = theme.AccentText.WithAlpha(0.7f);
         }
         else
         {
             fill = ColorF.Transparent;
-            iconColor = t.Text;
+            iconColor = theme.Text;
         }
         Element<Msg> button = ui.Box().Key(key).Role(Role.Button).Label(name).Checked(on).Tooltip(name)
             .Size(34, 34).Center()
-            .Radius(8).Fill(fill).HoverFill(on ? fill : t.Hover).PressedFill(t.Pressed)
+            .Radius(8).Fill(fill).HoverFill(on ? fill : theme.Hover).PressedFill(theme.Pressed)
             .OnClick(click);
         using (button.Begin())
             ui.Icon(icon).Key(1).Role(Role.Decoration).Size(18, 18).TextColor(iconColor);
@@ -317,7 +318,7 @@ public sealed partial class GalleryApp
 
     private void RichLinkDialog(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         bool editing = RichTarget.LinkAt(RichTarget.Caret) != null
             || RichTarget.LinkAt(RichTarget.SelectionStart) != null;
         string explanation;
@@ -330,7 +331,7 @@ public sealed partial class GalleryApp
         using (ui.Dialog().Key(901).LabelledBy("gpu-cs.dialog.title").OnDismiss(new Msg(Act.RichLinkCancel)).Begin())
         {
             ui.DialogTitle(editing ? "Edit the link" : "Add a link");
-            ui.Text(explanation).Key(2).Wrap().TextColor(t.MutedText);
+            ui.Text(explanation).Key(2).Wrap().TextColor(theme.MutedText);
             ui.TextField(_richAddress, "https://").Key("address").Label("Address").FillWidth()
                 .OnChange(new Msg(Act.RichChanged));
             bool empty = _richAddress.Text.Trim().Length == 0;

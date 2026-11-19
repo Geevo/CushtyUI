@@ -133,21 +133,21 @@ public sealed partial class GalleryApp
     {
         if (_cards == 0)
             InitBoard();
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         Header(ui, "SHOWCASE", "Board",
             "A project board on gpu-cs. Drag a card to another column or another place in its own, and the cards "
             + "part to make room. Doing takes three at a time. Search, filter by tag, open a card for its "
             + "checklist, or move the focused card with Alt and the arrows.");
-        BoardToolbar(ui, 2, t);
+        BoardToolbar(ui, 2, theme);
         int dragged = DraggedCard();
         using (ui.Row().Key(3).FillWidth().Gap(12).AlignItems(Align.Stretch).Begin())
         {
             for (int column = 0; column < 4; column++)
-                BoardColumn(ui, column, dragged, t);
+                BoardColumn(ui, column, dragged, theme);
         }
-        BoardPreview(ui, t);
+        BoardPreview(ui, theme);
         if (_openCard >= 0)
-            CardDialog(ui, t);
+            CardDialog(ui, theme);
     }
 
     // The card being dragged within the window, or -1 when no card is.
@@ -160,44 +160,44 @@ public sealed partial class GalleryApp
     }
 
     // The search, the tags, and how far along the board is.
-    private void BoardToolbar(Ui<Msg> ui, int key, Theme t)
+    private void BoardToolbar(Ui<Msg> ui, int key, Theme theme)
     {
         using (ui.Row().Key(key).FillWidth().Gap(14).AlignItems(Align.Center).WrapItems().Begin())
         {
             using (ui.Row().Key(1)
                 .Width(250).Shrink().MinWidth(160).Height(36).Gap(8).AlignItems(Align.Center).Padding(10, 0)
-                .Radius(Look.ControlRadius).Fill(t.Field).Border(1, t.FieldBorder).RingsFocus()
+                .Radius(Look.ControlRadius).Fill(theme.Field).Border(1, theme.FieldBorder).RingsFocus()
                 .Begin())
             {
-                ui.Icon(Look.Search).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(t.MutedText);
+                ui.Icon(Look.Search).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(theme.MutedText);
                 ui.TextField(_boardSearch, "Search cards").Key("board-search").Label("Search cards")
                     .Grow().Padding(0, 6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
-                    .OnChange(new Msg(Act.BdSearch));
+                    .OnChange(new Msg(Act.BoardSearch));
             }
             using (ui.Segmented().Key(2).Label("Tag").Begin())
             {
-                ui.Segment(_tagFilter < 0, new Msg(Act.BdTag, -1), "All").Key(1);
+                ui.Segment(_tagFilter < 0, new Msg(Act.BoardTag, -1), "All").Key(1);
                 for (int tag = 0; tag < TagNames.Length; tag++)
-                    ui.Segment(_tagFilter == tag, new Msg(Act.BdTag, tag), TagNames[tag]).Key(tag + 2);
+                    ui.Segment(_tagFilter == tag, new Msg(Act.BoardTag, tag), TagNames[tag]).Key(tag + 2);
             }
             ui.Spacer().Key(3);
             int done = _columnCount[DoneColumn];
             using (ui.Column().Key(4).Width(180).Gap(6).Begin())
             {
-                ui.Text($"{done} of {_cards} done").Key(1).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text($"{done} of {_cards} done").Key(1).FontSize(Look.Small).TextColor(theme.MutedText);
                 ui.Progress(_cards == 0 ? 0 : (float)done / _cards).Key(2).Label("Cards done").FillWidth();
             }
             // Who is on the board: 30 px faces, each 24 px along, so they overlap.
             using (ui.Box().Key(5).Role(Role.Decoration).Size(30 + (24 * (People.Length - 1)), 30).Begin())
             {
                 for (int person = 0; person < People.Length; person++)
-                    Face(ui, person + 1, person, 30, t).Absolute(24 * person, 0).Border(2, t.Surface);
+                    Face(ui, person + 1, person, 30, theme).Absolute(24 * person, 0).Border(2, theme.Surface);
             }
         }
     }
 
-    private static Element<Msg> Face(Ui<Msg> ui, int key, int who, float size, Theme t)
+    private static Element<Msg> Face(Ui<Msg> ui, int key, int who, float size, Theme theme)
     {
         Element<Msg> face = ui.Box().Key(key).Tooltip(People[who])
             .Size(size, size).Center()
@@ -247,10 +247,10 @@ public sealed partial class GalleryApp
         return -1;
     }
 
-    private void BoardColumn(Ui<Msg> ui, int column, int dragged, Theme t)
+    private void BoardColumn(Ui<Msg> ui, int column, int dragged, Theme theme)
     {
         bool refuses = dragged >= 0 && Refuses(column, dragged, _columnCount, _column);
-        var drop = new Msg(Act.BdDrop, column);
+        var drop = new Msg(Act.BoardDrop, column);
         bool over = dragged >= 0 && !refuses && ui.IsDragOver(drop);
         int shown = ShownIn(column, dragged);
         // The gap: where the card would land while it's over this column, or where it came from while it's over
@@ -272,29 +272,29 @@ public sealed partial class GalleryApp
 
         ColorF dot = column switch
         {
-            0 => t.MutedText,
-            1 => t.Accent,
-            2 => t.Warning,
-            _ => t.Success,
+            0 => theme.MutedText,
+            1 => theme.Accent,
+            2 => theme.Warning,
+            _ => theme.Success,
         };
-        ColorF fill = over ? t.Accent.WithAlpha(t.IsDark ? 0.10f : 0.06f) : StageFill(t);
+        ColorF fill = over ? theme.Accent.WithAlpha(theme.IsDark ? 0.10f : 0.06f) : StageFill(theme);
         ColorF border;
         if (refuses)
-            border = t.Error.WithAlpha(0.6f);
+            border = theme.Error.WithAlpha(0.6f);
         else if (over)
-            border = t.Accent.WithAlpha(0.5f);
+            border = theme.Accent.WithAlpha(0.5f);
         else
-            border = t.Border;
+            border = theme.Border;
         using (ui.Column().Key(column + 1).Role(Role.Group).Label(ColumnNames[column])
             .Share().Gap(10).Padding(new Edges(8, 12, 8, 8))
             .Radius(Look.CardRadius).Fill(fill).Border(1, border)
             .Begin())
         {
-            ColumnHeader(ui, column, refuses, dot, t);
+            ColumnHeader(ui, column, refuses, dot, theme);
             if (refuses)
             {
                 ui.Text("Doing is full. Finish something first.").Key(2)
-                    .Padding(6, 0).FontSize(Look.Caption).TextColor(t.Error);
+                    .Padding(6, 0).FontSize(Look.Caption).TextColor(theme.Error);
             }
             // The list is the drop target.
             using (ui.Column().Key(3)
@@ -309,19 +309,19 @@ public sealed partial class GalleryApp
                     if (slot == gap)
                         ui.DropGap().Key(99).Radius(12);
                     if (next < shown)
-                        BoardCard(ui, _shown[next++], column, t);
+                        BoardCard(ui, _shown[next++], column, theme);
                 }
                 if (shown == 0 && gap < 0)
                 {
                     string empty = _columnCount[column] == 0 ? "Nothing here yet." : "No card matches.";
-                    ui.Text(empty).Key(98).Padding(8, 10).FontSize(Look.Small).TextColor(t.MutedText);
+                    ui.Text(empty).Key(98).Padding(8, 10).FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
         }
     }
 
     // A column's name, its count of cards, and its button to add one.
-    private void ColumnHeader(Ui<Msg> ui, int column, bool refuses, ColorF dot, Theme t)
+    private void ColumnHeader(Ui<Msg> ui, int column, bool refuses, ColorF dot, Theme theme)
     {
         using (ui.Row().Key(1).Gap(8).AlignItems(Align.Center).Padding(6, 0).Height(30).Begin())
         {
@@ -330,19 +330,19 @@ public sealed partial class GalleryApp
             Element<Msg> count = column == DoingColumn
                 ? ui.Text($"{_columnCount[column]}/{DoingLimit}")
                 : ui.Text($"{_columnCount[column]}");
-            ColorF countFill = t.IsDark ? new ColorF(1, 1, 1, 0.06f) : new ColorF(0, 0, 0, 0.05f);
+            ColorF countFill = theme.IsDark ? new ColorF(1, 1, 1, 0.06f) : new ColorF(0, 0, 0, 0.05f);
             count.Key(3)
                 .Padding(7, 1)
-                .FontSize(Look.Caption).TextColor(refuses ? t.Error : t.MutedText).Radius(9).Fill(countFill);
+                .FontSize(Look.Caption).TextColor(refuses ? theme.Error : theme.MutedText).Radius(9).Fill(countFill);
             ui.Spacer().Key(4);
             bool doingFull = column == DoingColumn && _columnCount[column] >= DoingLimit;
             bool cannotAdd = doingFull || _cards >= MaxCards;
             using (ui.Box().Key(5).Role(Role.Button).Label(AddLabels[column]).Tooltip("Add a card")
                 .Size(28, 28).Center()
-                .Radius(8).HoverFill(t.Hover).PressedFill(t.Pressed)
-                .OnClick(new Msg(Act.BdAdd, column)).Disabled(cannotAdd)
+                .Radius(8).HoverFill(theme.Hover).PressedFill(theme.Pressed)
+                .OnClick(new Msg(Act.BoardAdd, column)).Disabled(cannotAdd)
                 .Begin())
-                ui.Icon(Look.Plus).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(t.MutedText);
+                ui.Icon(Look.Plus).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(theme.MutedText);
         }
     }
 
@@ -350,27 +350,27 @@ public sealed partial class GalleryApp
     {
         for (int column = 0; column < 4; column++)
         {
-            if (!Refuses(column, dragged, _columnCount, _column) && ui.IsDragOver(new Msg(Act.BdDrop, column)))
+            if (!Refuses(column, dragged, _columnCount, _column) && ui.IsDragOver(new Msg(Act.BoardDrop, column)))
                 return true;
         }
         return false;
     }
 
-    private void BoardCard(Ui<Msg> ui, int card, int column, Theme t)
+    private void BoardCard(Ui<Msg> ui, int card, int column, Theme theme)
     {
         int steps = _cardSteps[card].Length;
         int done = System.Numerics.BitOperations.PopCount((uint)_cardDone[card]);
-        ColorF border = _movedCard == card ? t.Accent.WithAlpha(0.6f) : t.Border;
-        var shadow = new ColorF(0, 0, 0, t.IsDark ? 0.3f : 0.06f);
+        ColorF border = _movedCard == card ? theme.Accent.WithAlpha(0.6f) : theme.Border;
+        var shadow = new ColorF(0, 0, 0, theme.IsDark ? 0.3f : 0.06f);
         using (ui.Column().Key(CardKeyBase + card)
             .Role(Role.Button).Label(_cardTitle[card]).Description(CardDescription(card, column, done, steps))
             .FillWidth().Height(BoardCardHeight).Padding(12).Gap(8)
-            .Radius(12).Fill(t.RaisedSurface).Border(1, border).Shadow(0, 1, 3, shadow)
+            .Radius(12).Fill(theme.RaisedSurface).Border(1, border).Shadow(0, 1, 3, shadow)
             .Morph(CardMorphBase + card)
             .Draggable(BoardPayload + card).Cursor(PointerCursor.Grab)
-            .OnClick(new Msg(Act.BdOpen, card)).OnKey(_cardKey, new Msg(Act.BdKey, card)).Focusable()
+            .OnClick(new Msg(Act.BoardOpen, card)).OnKey(_cardKey, new Msg(Act.BoardKey, card)).Focusable()
             .Begin())
-            CardFace(ui, card, t, steps, done);
+            CardFace(ui, card, theme, steps, done);
     }
 
     // What a screen reader hears after the title, made again only when the column or the checklist changes.
@@ -392,27 +392,27 @@ public sealed partial class GalleryApp
     private static string DueText(int day) => day > 30 ? $"Dec {day - 30}" : $"Nov {day}";
 
     // What a card shows: its tag, its title, who has it, when it is due and its checklist.
-    private void CardFace(Ui<Msg> ui, int card, Theme t, int steps, int done)
+    private void CardFace(Ui<Msg> ui, int card, Theme theme, int steps, int done)
     {
         ColorF tag = TagColors[_cardTag[card]];
-        ColorF tagFill = tag.WithAlpha(t.IsDark ? 0.22f : 0.12f);
+        ColorF tagFill = tag.WithAlpha(theme.IsDark ? 0.22f : 0.12f);
         ui.Text(TagNames[_cardTag[card]]).Key(1).Role(Role.Decoration)
             .Padding(7, 2).AlignSelf(Align.Start)
-            .FontSize(Look.Caption - 0.5f).Bold().TextColor(t.Readable(tag, tagFill, t.RaisedSurface))
+            .FontSize(Look.Caption - 0.5f).Bold().TextColor(theme.Readable(tag, tagFill, theme.RaisedSurface))
             .Radius(6).Fill(tagFill);
         ui.Text(_cardTitle[card]).Key(2).Role(Role.Decoration).FontSize(Look.Body).Bold().Ellipsis();
         using (ui.Row().Key(3).Role(Role.Decoration).Gap(10).AlignItems(Align.Center).Begin())
         {
-            Face(ui, 1, _cardWho[card], 22, t);
+            Face(ui, 1, _cardWho[card], 22, theme);
             ui.Spacer().Key(2);
             int due = _cardDue[card];
             bool late = due < Today && done < steps;
-            ColorF dueColour = late ? t.Error : t.MutedText;
+            ColorF dueColour = late ? theme.Error : theme.MutedText;
             ui.Icon(Look.Clock).Key(3).Size(14, 14).TextColor(dueColour);
             // Each $"..." on its own: under a ?: it would be a string made every frame.
             Element<Msg> dueText = due > 30 ? ui.Text($"Dec {due - 30}") : ui.Text($"Nov {due}");
             dueText.Key(4).FontSize(Look.Caption).TextColor(dueColour);
-            ColorF stepColour = steps > 0 && done == steps ? t.Success : t.MutedText;
+            ColorF stepColour = steps > 0 && done == steps ? theme.Success : theme.MutedText;
             ui.Icon(Look.Steps).Key(5).Size(14, 14).TextColor(stepColour);
             ui.Text($"{done}/{steps}").Key(6).FontSize(Look.Caption).TextColor(stepColour);
         }
@@ -420,7 +420,7 @@ public sealed partial class GalleryApp
 
     // The card under the pointer: lifted, a little larger, on a soft shadow. No tilt: it makes the edges and text
     // jagged.
-    private void BoardPreview(Ui<Msg> ui, Theme t)
+    private void BoardPreview(Ui<Msg> ui, Theme theme)
     {
         DragState drag = Drag;
         if (!drag.Active || drag.External || drag.Payload < BoardPayload || drag.Payload >= BoardPayload + MaxCards)
@@ -431,68 +431,68 @@ public sealed partial class GalleryApp
         using (ui.DragPreview().Key(903).Begin())
         using (ui.Column().Key(1)
             .Size(drag.SourceSize.X, drag.SourceSize.Y).Padding(12).Gap(8)
-            .Radius(12).Fill(t.RaisedSurface).Lifted()
+            .Radius(12).Fill(theme.RaisedSurface).Lifted()
             .Morph(CardMorphBase + card)
             .Begin())
-            CardFace(ui, card, t, steps, done);
+            CardFace(ui, card, theme, steps, done);
     }
 
     // A card opened: what it is, who has it, its checklist, and where it is.
-    private void CardDialog(Ui<Msg> ui, Theme t)
+    private void CardDialog(Ui<Msg> ui, Theme theme)
     {
         int card = _openCard;
         int column = ColumnOf(card);
         using (ui.Dialog().Key(904).LabelledBy("gpu-cs.dialog.title")
             .Width(460)
-            .OnDismiss(new Msg(Act.BdClose))
+            .OnDismiss(new Msg(Act.BoardClose))
             .Begin())
         {
             ColorF tag = TagColors[_cardTag[card]];
-            ColorF tagFill = tag.WithAlpha(t.IsDark ? 0.22f : 0.12f);
+            ColorF tagFill = tag.WithAlpha(theme.IsDark ? 0.22f : 0.12f);
             using (ui.Row().Key(1).Gap(8).AlignItems(Align.Center).Begin())
             {
                 ui.Text(TagNames[_cardTag[card]]).Key(1)
                     .Padding(7, 2)
-                    .FontSize(Look.Caption).Bold().TextColor(t.Readable(tag, tagFill, t.RaisedSurface))
+                    .FontSize(Look.Caption).Bold().TextColor(theme.Readable(tag, tagFill, theme.RaisedSurface))
                     .Radius(6).Fill(tagFill);
-                ui.Text($"in {ColumnNames[column]}").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text($"in {ColumnNames[column]}").Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
             ui.DialogTitle(_cardTitle[card]);
-            ui.Text(_cardAbout[card]).Key(3).Wrap().TextColor(t.MutedText).LineHeight(1.4f);
+            ui.Text(_cardAbout[card]).Key(3).Wrap().TextColor(theme.MutedText).LineHeight(1.4f);
             using (ui.Row().Key(4).Gap(10).AlignItems(Align.Center).Begin())
             {
-                Face(ui, 1, _cardWho[card], 26, t);
+                Face(ui, 1, _cardWho[card], 26, theme);
                 ui.Text(People[_cardWho[card]]).Key(2).FontSize(Look.Small);
                 ui.Spacer().Key(3);
-                ui.Icon(Look.Clock).Key(4).Role(Role.Decoration).Size(15, 15).TextColor(t.MutedText);
+                ui.Icon(Look.Clock).Key(4).Role(Role.Decoration).Size(15, 15).TextColor(theme.MutedText);
                 ui.Text($"Due {DueText(_cardDue[card])}").Key(5).FontSize(Look.Small);
             }
             string[] steps = _cardSteps[card];
             using (ui.Column().Key(5).Role(Role.Group).Label("Checklist").Gap(2).Begin())
             {
-                ui.Text("Checklist").Key(1).Padding(4, 4).FontSize(Look.Caption).Bold().TextColor(t.MutedText);
+                ui.Text("Checklist").Key(1).Padding(4, 4).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
                 for (int step = 0; step < steps.Length; step++)
                 {
                     bool stepDone = (_cardDone[card] & (1 << step)) != 0;
-                    ui.Checkbox(stepDone, new Msg(Act.BdStep, step), steps[step]).Key(step + 2);
+                    ui.Checkbox(stepDone, new Msg(Act.BoardStep, step), steps[step]).Key(step + 2);
                 }
                 if (steps.Length == 0)
-                    ui.Text("No steps.").Key(20).Padding(4, 2).FontSize(Look.Small).TextColor(t.MutedText);
+                    ui.Text("No steps.").Key(20).Padding(4, 2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
             using (ui.Segmented().Key(6).Label("Column").FillWidth().Begin())
             {
                 for (int other = 0; other < 4; other++)
                 {
                     bool refused = other != column && Refuses(other, card, _columnCount, _column);
-                    ui.Segment(column == other, new Msg(Act.BdMoveTo, other), ColumnNames[other]).Key(other + 1)
+                    ui.Segment(column == other, new Msg(Act.BoardMoveTo, other), ColumnNames[other]).Key(other + 1)
                         .Grow().Disabled(refused);
                 }
             }
             using (ui.Row().Key(7).Gap(8).Begin())
             {
-                ui.Button(new Msg(Act.BdDelete), "Delete", ButtonKind.Destructive).Key(1);
+                ui.Button(new Msg(Act.BoardDelete), "Delete", ButtonKind.Destructive).Key(1);
                 ui.Spacer().Key(2);
-                ui.Button(new Msg(Act.BdClose), "Done", ButtonKind.Primary).Key(3).Default().MinWidth(80);
+                ui.Button(new Msg(Act.BoardClose), "Done", ButtonKind.Primary).Key(3).Default().MinWidth(80);
             }
         }
     }
@@ -501,35 +501,35 @@ public sealed partial class GalleryApp
     {
         switch (msg.Action)
         {
-            case Act.BdSearch:
+            case Act.BoardSearch:
                 break; // the columns filter as they render
-            case Act.BdTag:
+            case Act.BoardTag:
                 _tagFilter = msg.Id;
                 break;
-            case Act.BdDrop:
+            case Act.BoardDrop:
                 DropCard(msg.Id);
                 break;
-            case Act.BdKey:
+            case Act.BoardKey:
                 CardKey(msg.Id);
                 break;
-            case Act.BdOpen:
+            case Act.BoardOpen:
                 _openCard = msg.Id;
                 break;
-            case Act.BdClose:
+            case Act.BoardClose:
                 _openCard = -1;
                 break;
-            case Act.BdStep when _openCard >= 0:
+            case Act.BoardStep when _openCard >= 0:
                 _cardDone[_openCard] ^= 1 << msg.Id;
                 break;
-            case Act.BdMoveTo when _openCard >= 0:
+            case Act.BoardMoveTo when _openCard >= 0:
                 if (msg.Id != ColumnOf(_openCard))
                     MoveCard(_openCard, msg.Id, _columnCount[msg.Id]);
                 break;
-            case Act.BdDelete when _openCard >= 0:
+            case Act.BoardDelete when _openCard >= 0:
                 Remove(_openCard);
                 _openCard = -1;
                 break;
-            case Act.BdAdd when _cards < MaxCards:
+            case Act.BoardAdd when _cards < MaxCards:
                 AddCard(msg.Id);
                 break;
         }

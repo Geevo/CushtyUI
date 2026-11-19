@@ -10,15 +10,15 @@ using GpuCs.UI;
 
 public sealed partial class GalleryApp
 {
-    // Above every sort key: a key subtracted from FbBig - 1 sorts the other way and stays positive.
-    private const long FbBig = 1L << 40;
-    private const int FbMinutesPerDay = 60 * 24;
+    // Above every sort key: a key subtracted from BrowserBig - 1 sorts the other way and stays positive.
+    private const long BrowserBig = 1L << 40;
+    private const int BrowserMinutesPerDay = 60 * 24;
 
-    private static readonly string[] FbExtensions = ["txt", "png", "cs", "json", "log", "md"];
-    private static readonly string[] FbKinds = ["Text", "PNG image", "C# source", "JSON", "Log", "Markdown"];
+    private static readonly string[] BrowserExtensions = ["txt", "png", "cs", "json", "log", "md"];
+    private static readonly string[] BrowserKinds = ["Text", "PNG image", "C# source", "JSON", "Log", "Markdown"];
     // The kinds in name order: C#, JSON, Log, Markdown, PNG, Text.
-    private static readonly int[] FbKindRank = [5, 4, 0, 1, 2, 3];
-    private static readonly DateTime FbNow = new(2026, 11, 16, 9, 41, 0);
+    private static readonly int[] BrowserKindRank = [5, 4, 0, 1, 2, 3];
+    private static readonly DateTime BrowserNow = new(2026, 11, 16, 9, 41, 0);
 
     /// <summary>A folder of the made-up disk: its subfolders, and files made from its seed.</summary>
     private sealed class DiskFolder(string name, DiskFolder? parent, int files, int seed)
@@ -37,7 +37,7 @@ public sealed partial class GalleryApp
         public int Depth => Parent == null ? 0 : Parent.Depth + 1;
         public int Files => FileCount - DeletedCount;
         // Changed some time in the last 300 days.
-        public int MinutesAgo => (int)(MailHash(Seed) % (FbMinutesPerDay * 300));
+        public int MinutesAgo => (int)(MailHash(Seed) % (BrowserMinutesPerDay * 300));
 
         public DiskFolder Add(string name, int files = 0)
         {
@@ -64,8 +64,8 @@ public sealed partial class GalleryApp
     }
 
     private readonly DiskFolder _disk = MakeDisk();
-    private readonly TreeState _fbTree = new(0);
-    private readonly TableState _fbTable = new(
+    private readonly TreeState _browserTree = new(0);
+    private readonly TableState _browserTable = new(
         new TableColumn("Name", 300, 120),
         new TableColumn("Size", 120, 60, Align: TextAlign.End),
         new TableColumn("Modified", 160, 100),
@@ -73,31 +73,31 @@ public sealed partial class GalleryApp
     {
         SortColumn = 0,
     };
-    private readonly SplitState _fbSplit = new(230, 160, 320);
-    private readonly TextEditor _fbFilter = new(32) { KeepsUndo = false };
-    private readonly KeyState _fbKey = new();
-    private TreeRow[] _fbTreeRows = new TreeRow[32];
-    private DiskFolder[] _fbTreeFolders = new DiskFolder[32];
-    private int _fbTreeCount;
+    private readonly SplitState _browserSplit = new(230, 160, 320);
+    private readonly TextEditor _browserFilter = new(32) { KeepsUndo = false };
+    private readonly KeyState _browserKey = new();
+    private TreeRow[] _browserTreeRows = new TreeRow[32];
+    private DiskFolder[] _browserTreeFolders = new DiskFolder[32];
+    private int _browserTreeCount;
 
     // The open folder's rows, filtered and sorted: an entry is a subfolder (below its child count) or a file.
-    private DiskFolder _fbShown = null!;
-    private int[] _fbRows = [];
-    private long[] _fbKeys = [];
-    private bool[] _fbMarks = [];
-    private int _fbCount;
-    private int _fbFilterVersion = -1;
-    private bool _fbReady;
+    private DiskFolder _browserShown = null!;
+    private int[] _browserRows = [];
+    private long[] _browserKeys = [];
+    private bool[] _browserMarks = [];
+    private int _browserCount;
+    private int _browserFilterVersion = -1;
+    private bool _browserReady;
 
     // Back and forward: the folders visited, and where in them we are.
-    private readonly DiskFolder[] _fbHistory = new DiskFolder[64];
-    private int _fbHistoryCount;
-    private int _fbHistoryAt;
+    private readonly DiskFolder[] _browserHistory = new DiskFolder[64];
+    private int _browserHistoryCount;
+    private int _browserHistoryAt;
 
-    private long _fbSelectedBytes;
-    private int _fbMenuRow = -1;  // the context menu's row
-    private int _fbConfirm;       // how many the delete dialog will delete
-    private int _fbNewFolders;
+    private long _browserSelectedBytes;
+    private int _browserMenuRow = -1;  // the context menu's row
+    private int _browserConfirm;       // how many the delete dialog will delete
+    private int _browserNewFolders;
 
     private static DiskFolder MakeDisk()
     {
@@ -121,47 +121,47 @@ public sealed partial class GalleryApp
 
     private void InitFiles()
     {
-        _fbReady = true;
-        FbFlatten();
-        FbGo(_disk, true);
+        _browserReady = true;
+        BrowserFlatten();
+        BrowserGo(_disk, true);
     }
 
     // A file's made-up facts, from its folder's seed and its number. The prime keeps folders' files apart.
-    private static uint FbHash(DiskFolder folder, int file) => MailHash((folder.Seed * 1_000_003) + file);
+    private static uint BrowserHash(DiskFolder folder, int file) => MailHash((folder.Seed * 1_000_003) + file);
 
-    private static int FbExt(DiskFolder folder, int file) => (int)(FbHash(folder, file) % 6);
+    private static int BrowserExt(DiskFolder folder, int file) => (int)(BrowserHash(folder, file) % 6);
 
     // From 100 B to 10 MB, as many of each order of magnitude: 10 to the power of 2 to 7.
-    private static long FbBytes(DiskFolder folder, int file)
+    private static long BrowserBytes(DiskFolder folder, int file)
     {
-        double power = 2 + ((FbHash(folder, file) >> 8) % 5000 / 1000.0);
+        double power = 2 + ((BrowserHash(folder, file) >> 8) % 5000 / 1000.0);
         return (long)Math.Pow(10, power);
     }
 
     // Changed some time in the last 400 days.
-    private static int FbMinutesAgo(DiskFolder folder, int file)
+    private static int BrowserMinutesAgo(DiskFolder folder, int file)
     {
-        return (int)((FbHash(folder, file) >> 4) % (FbMinutesPerDay * 400));
+        return (int)((BrowserHash(folder, file) >> 4) % (BrowserMinutesPerDay * 400));
     }
 
     // The open folders, flattened into the tree's rows.
-    private void FbFlatten()
+    private void BrowserFlatten()
     {
-        _fbTreeCount = 0;
+        _browserTreeCount = 0;
         Add(_disk);
 
         void Add(DiskFolder folder)
         {
-            if (_fbTreeCount == _fbTreeRows.Length)
+            if (_browserTreeCount == _browserTreeRows.Length)
             {
-                Array.Resize(ref _fbTreeRows, _fbTreeRows.Length * 2);
-                Array.Resize(ref _fbTreeFolders, _fbTreeFolders.Length * 2);
+                Array.Resize(ref _browserTreeRows, _browserTreeRows.Length * 2);
+                Array.Resize(ref _browserTreeFolders, _browserTreeFolders.Length * 2);
             }
             bool hasChildren = folder.Children.Count > 0;
-            _fbTreeRows[_fbTreeCount] =
+            _browserTreeRows[_browserTreeCount] =
                 new TreeRow(folder.Name, folder.Depth, hasChildren, folder.Open, Look.Folder, folder.Id);
-            _fbTreeFolders[_fbTreeCount] = folder;
-            _fbTreeCount++;
+            _browserTreeFolders[_browserTreeCount] = folder;
+            _browserTreeCount++;
             if (folder.Open)
             {
                 foreach (DiskFolder child in folder.Children)
@@ -172,58 +172,58 @@ public sealed partial class GalleryApp
 
     // Opens a folder: in the table, and selected in the tree with its parents open. A new visit cuts the forward
     // history, as in a browser.
-    private void FbGo(DiskFolder folder, bool record)
+    private void BrowserGo(DiskFolder folder, bool record)
     {
         for (DiskFolder? parent = folder.Parent; parent != null; parent = parent.Parent)
             parent.Open = true;
-        FbFlatten();
-        _fbTree.Selected = Array.IndexOf(_fbTreeFolders, folder, 0, _fbTreeCount);
-        bool visited = _fbHistoryCount > 0 && _fbHistory[_fbHistoryAt] == folder;
+        BrowserFlatten();
+        _browserTree.Selected = Array.IndexOf(_browserTreeFolders, folder, 0, _browserTreeCount);
+        bool visited = _browserHistoryCount > 0 && _browserHistory[_browserHistoryAt] == folder;
         if (record && !visited)
         {
-            if (_fbHistoryCount > 0)
-                _fbHistoryAt++;
-            if (_fbHistoryAt == _fbHistory.Length)
+            if (_browserHistoryCount > 0)
+                _browserHistoryAt++;
+            if (_browserHistoryAt == _browserHistory.Length)
             {
                 // Full: the oldest visit goes.
-                Array.Copy(_fbHistory, 1, _fbHistory, 0, _fbHistory.Length - 1);
-                _fbHistoryAt--;
+                Array.Copy(_browserHistory, 1, _browserHistory, 0, _browserHistory.Length - 1);
+                _browserHistoryAt--;
             }
-            _fbHistory[_fbHistoryAt] = folder;
-            _fbHistoryCount = _fbHistoryAt + 1;
+            _browserHistory[_browserHistoryAt] = folder;
+            _browserHistoryCount = _browserHistoryAt + 1;
         }
-        _fbShown = folder;
-        _fbFilter.SetText("");
-        _fbFilterVersion = _fbFilter.TextVersion;
+        _browserShown = folder;
+        _browserFilter.SetText("");
+        _browserFilterVersion = _browserFilter.TextVersion;
         int most = folder.Children.Count + folder.FileCount;
-        if (_fbRows.Length < most)
+        if (_browserRows.Length < most)
         {
-            _fbRows = new int[most];
-            _fbKeys = new long[most];
-            _fbMarks = new bool[most];
+            _browserRows = new int[most];
+            _browserKeys = new long[most];
+            _browserMarks = new bool[most];
         }
-        FbRebuild(keepSelection: false);
+        BrowserRebuild(keepSelection: false);
     }
 
     // Steps back or forward through the history, past folders that have been deleted.
-    private void FbStep(int by)
+    private void BrowserStep(int by)
     {
-        for (int at = _fbHistoryAt + by; at >= 0 && at < _fbHistoryCount; at += by)
+        for (int at = _browserHistoryAt + by; at >= 0 && at < _browserHistoryCount; at += by)
         {
-            if (!_fbHistory[at].Gone)
+            if (!_browserHistory[at].Gone)
             {
-                _fbHistoryAt = at;
-                FbGo(_fbHistory[at], false);
+                _browserHistoryAt = at;
+                BrowserGo(_browserHistory[at], false);
                 return;
             }
         }
     }
 
-    private bool FbCanStep(int by)
+    private bool BrowserCanStep(int by)
     {
-        for (int at = _fbHistoryAt + by; at >= 0 && at < _fbHistoryCount; at += by)
+        for (int at = _browserHistoryAt + by; at >= 0 && at < _browserHistoryCount; at += by)
         {
-            if (!_fbHistory[at].Gone)
+            if (!_browserHistory[at].Gone)
                 return true;
         }
         return false;
@@ -231,19 +231,19 @@ public sealed partial class GalleryApp
 
     // Fills the rows with the open folder's entries that match the filter, in the table's sort. With keepSelection,
     // the entries that were selected (and the one with the focus) still are, wherever they move.
-    private void FbRebuild(bool keepSelection)
+    private void BrowserRebuild(bool keepSelection)
     {
-        DiskFolder folder = _fbShown;
+        DiskFolder folder = _browserShown;
         int folders = folder.Children.Count;
         int focus = -1;
         if (keepSelection)
         {
-            for (int row = 0; row < _fbCount; row++)
-                _fbMarks[_fbRows[row]] = _fbTable.IsSelected(row);
-            if ((uint)_fbTable.FocusRow < (uint)_fbCount)
-                focus = _fbRows[_fbTable.FocusRow];
+            for (int row = 0; row < _browserCount; row++)
+                _browserMarks[_browserRows[row]] = _browserTable.IsSelected(row);
+            if ((uint)_browserTable.FocusRow < (uint)_browserCount)
+                focus = _browserRows[_browserTable.FocusRow];
         }
-        ReadOnlySpan<char> query = _fbFilter.Text.Trim();
+        ReadOnlySpan<char> query = _browserFilter.Text.Trim();
         Span<char> name = stackalloc char[64];
         int count = 0;
         for (int entry = 0; entry < folders + folder.FileCount; entry++)
@@ -253,85 +253,87 @@ public sealed partial class GalleryApp
                 continue;
             if (query.Length > 0)
             {
-                ReadOnlySpan<char> entryName = FbName(folder, entry, name);
+                ReadOnlySpan<char> entryName = BrowserName(folder, entry, name);
                 if (entryName.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0)
                     continue;
             }
-            _fbRows[count] = entry;
+            _browserRows[count] = entry;
             count++;
         }
-        _fbCount = count;
-        FbSort();
-        _fbTable.Reset(count);
+        _browserCount = count;
+        BrowserSort();
+        _browserTable.Reset(count);
         if (keepSelection)
         {
             for (int row = 0; row < count; row++)
             {
-                int entry = _fbRows[row];
-                if (_fbMarks[entry])
-                    _fbTable.Select(row);
+                int entry = _browserRows[row];
+                if (_browserMarks[entry])
+                    _browserTable.Select(row);
                 if (entry == focus)
-                    _fbTable.FocusRow = row;
+                    _browserTable.FocusRow = row;
             }
-            Array.Clear(_fbMarks);
+            Array.Clear(_browserMarks);
         }
-        FbSelectionChanged();
+        BrowserSelectionChanged();
     }
 
     // An entry's name, in a buffer: a folder's own, or a file's from its folder and number.
-    private static ReadOnlySpan<char> FbName(DiskFolder folder, int entry, Span<char> buffer)
+    private static ReadOnlySpan<char> BrowserName(DiskFolder folder, int entry, Span<char> buffer)
     {
         int folders = folder.Children.Count;
         if (entry < folders)
             return folder.Children[entry].Name;
         int file = entry - folders;
-        buffer.TryWrite($"{folder.Prefix}-{file + 1:D5}.{FbExtensions[FbExt(folder, file)]}", out int written);
+        string extension = BrowserExtensions[BrowserExt(folder, file)];
+        buffer.TryWrite($"{folder.Prefix}-{file + 1:D5}.{extension}", out int written);
         return buffer[..written];
     }
 
     // Sorts the rows by the table's column, the other way if it says so, folders always first. Each row gets a key
     // that sorts the way the column does, ties broken by the entry's own order.
-    private void FbSort()
+    private void BrowserSort()
     {
         const int ModifiedColumn = 2;
-        DiskFolder folder = _fbShown;
+        DiskFolder folder = _browserShown;
         int folders = folder.Children.Count;
-        int column = _fbTable.SortColumn;
-        bool down = _fbTable.SortDescending;
-        for (int row = 0; row < _fbCount; row++)
+        int column = _browserTable.SortColumn;
+        bool down = _browserTable.SortDescending;
+        for (int row = 0; row < _browserCount; row++)
         {
-            int entry = _fbRows[row];
+            int entry = _browserRows[row];
             long key;
             if (entry < folders)
             {
                 // Folders by name, or by when they changed, newest first.
                 DiskFolder child = folder.Children[entry];
                 key = column == ModifiedColumn
-                    ? FbBig - 1 - child.MinutesAgo
-                    : FbFolderRank(folder, entry);
+                    ? BrowserBig - 1 - child.MinutesAgo
+                    : BrowserFolderRank(folder, entry);
             }
             else
             {
                 int file = entry - folders;
                 key = column switch
                 {
-                    1 => FbBytes(folder, file),
-                    ModifiedColumn => FbBig - 1 - FbMinutesAgo(folder, file),  // newest first
-                    3 => ((long)FbKindRank[FbExt(folder, file)] << 20) | (uint)file,  // by kind, then by number
+                    1 => BrowserBytes(folder, file),
+                    ModifiedColumn => BrowserBig - 1 - BrowserMinutesAgo(folder, file),  // newest first
+                    // by kind, then by number
+                    3 => ((long)BrowserKindRank[BrowserExt(folder, file)] << 20) | (uint)file,
                     _ => file,
                 };
             }
             if (down)
-                key = FbBig - 1 - key;
+                key = BrowserBig - 1 - key;
             // Files after folders (bit 60), then the column's key, then the entry, in the low 18 bits.
             long filesAfterFolders = entry < folders ? 0 : 1L << 60;
-            _fbKeys[row] = filesAfterFolders | (key << 18) | (uint)entry;
+            _browserKeys[row] = filesAfterFolders | (key << 18) | (uint)entry;
         }
-        Array.Sort(_fbKeys, _fbRows, 0, _fbCount);
+        Array.Sort(_browserKeys, _browserRows, 0, _browserCount);
     }
 
     // A subfolder's place among its siblings by name.
-    private static int FbFolderRank(DiskFolder folder, int entry)
+    private static int BrowserFolderRank(DiskFolder folder, int entry)
     {
         int rank = 0;
         string name = folder.Children[entry].Name;
@@ -343,131 +345,134 @@ public sealed partial class GalleryApp
         return rank;
     }
 
-    private void FbSelectionChanged()
+    private void BrowserSelectionChanged()
     {
-        _fbSelectedBytes = 0;
-        if (_fbTable.SelectedCount == 0)
+        _browserSelectedBytes = 0;
+        if (_browserTable.SelectedCount == 0)
             return;
-        int folders = _fbShown.Children.Count;
-        for (int row = 0; row < _fbCount; row++)
+        int folders = _browserShown.Children.Count;
+        for (int row = 0; row < _browserCount; row++)
         {
-            if (_fbTable.IsSelected(row) && _fbRows[row] >= folders)
-                _fbSelectedBytes += FbBytes(_fbShown, _fbRows[row] - folders);
+            if (_browserTable.IsSelected(row) && _browserRows[row] >= folders)
+                _browserSelectedBytes += BrowserBytes(_browserShown, _browserRows[row] - folders);
         }
     }
 
     private void FilesPage(Ui<Msg> ui)
     {
-        if (!_fbReady)
+        if (!_browserReady)
             InitFiles();
-        if (_fbFilterVersion != _fbFilter.TextVersion)
+        if (_browserFilterVersion != _browserFilter.TextVersion)
         {
-            _fbFilterVersion = _fbFilter.TextVersion;
-            FbRebuild(keepSelection: true);
+            _browserFilterVersion = _browserFilter.TextVersion;
+            BrowserRebuild(keepSelection: true);
         }
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         Header(ui, "SHOWCASE", "Files",
             "A file browser over a made-up disk. Logs holds 100,000 files, and only the rows in view exist. Click a " +
             "column to sort, Ctrl and Shift to select more than one, Enter or a double click to open a folder. " +
             "Right-click for a menu; Delete deletes. Back, forward and up work as in a browser, and so does the path.");
-        float shadowAlpha = t.IsDark ? 0.25f : 0.04f;
+        float shadowAlpha = theme.IsDark ? 0.25f : 0.04f;
         using (ui.Column().Key(2)
             .FillWidth().Height(640)
-            .Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border).Clip()
+            .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border).Clip()
             .Shadow(0, 1, 2, new ColorF(0, 0, 0, shadowAlpha))
             .Begin())
         {
-            FbToolbar(ui, t);
-            ui.Box().Key(2).FillWidth().Height(1).Fill(t.Border).Role(Role.Decoration);
-            using (ui.Split(_fbSplit, new Msg(Act.FbSplit)).Key(3).Label("Folders and files")
+            BrowserToolbar(ui, theme);
+            ui.Box().Key(2).FillWidth().Height(1).Fill(theme.Border).Role(Role.Decoration);
+            using (ui.Split(_browserSplit, new Msg(Act.BrowserSplit)).Key(3).Label("Folders and files")
                 .FillWidth().Grow()
                 .Begin())
             {
                 using (ui.Column().Key(1).Padding(6).Begin())
-                    ui.TreeView(_fbTree, _fbTreeRows, _fbTreeCount, new Msg(Act.FbTree)).Key(1).Label("Folders");
-                using (ui.Column().Key(2).Fill(t.Background).Begin())
+                    ui.TreeView(_browserTree, _browserTreeRows, _browserTreeCount, new Msg(Act.BrowserTree)).Key(1)
+                        .Label("Folders");
+                using (ui.Column().Key(2).Fill(theme.Background).Begin())
                 {
-                    FbFolderTable(ui, t);
-                    FbMenu(ui);
+                    BrowserFolderTable(ui, theme);
+                    BrowserMenu(ui);
                 }
             }
-            ui.Box().Key(4).FillWidth().Height(1).Fill(t.Border).Role(Role.Decoration);
-            FbStatus(ui, t);
+            ui.Box().Key(4).FillWidth().Height(1).Fill(theme.Border).Role(Role.Decoration);
+            BrowserStatus(ui, theme);
         }
-        if (_fbConfirm > 0)
+        if (_browserConfirm > 0)
         {
             Span<char> buffer = stackalloc char[48];
-            ReadOnlySpan<char> title = _fbConfirm == 1
+            ReadOnlySpan<char> title = _browserConfirm == 1
                 ? "Delete this item?"
-                : Format(buffer, $"Delete {_fbConfirm:N0} items?");
+                : Format(buffer, $"Delete {_browserConfirm:N0} items?");
             ui.Confirm(
                 title,
                 "They go for good. It's a made-up disk, so nothing real is touched.",
                 "Delete",
-                new Msg(Act.FbDeleteYes),
-                new Msg(Act.FbDeleteNo),
+                new Msg(Act.BrowserDeleteYes),
+                new Msg(Act.BrowserDeleteNo),
                 ButtonKind.Destructive).Key(5);
         }
     }
 
     // The open folder's table, only the rows in view described, and a line where it has none.
-    private void FbFolderTable(Ui<Msg> ui, Theme t)
+    private void BrowserFolderTable(Ui<Msg> ui, Theme theme)
     {
-        using (ChildScope<Msg> rows = ui.Table(_fbTable, _fbCount, new Msg(Act.FbTable)).Key("fb-table")
-            .Label(_fbShown.Name)
-            .OnKey(_fbKey, new Msg(Act.FbKey))
+        using (ChildScope<Msg> rows = ui.Table(_browserTable, _browserCount, new Msg(Act.BrowserTable)).Key("fb-table")
+            .Label(_browserShown.Name)
+            .OnKey(_browserKey, new Msg(Act.BrowserKey))
             .Begin())
         {
             for (int row = rows.First; row < rows.End; row++)
-                FbRow(ui, t, row);
+                BrowserRow(ui, theme, row);
         }
-        if (_fbCount == 0)
+        if (_browserCount == 0)
         {
-            string empty = _fbFilter.Text.Length > 0 ? "Nothing here matches." : "This folder is empty.";
+            string empty = _browserFilter.Text.Length > 0 ? "Nothing here matches." : "This folder is empty.";
             ui.Text(empty).Key(2)
                 .Absolute(0, 60).FillWidth()
-                .TextAlign(TextAlign.Center).TextColor(t.MutedText);
+                .TextAlign(TextAlign.Center).TextColor(theme.MutedText);
         }
     }
 
-    private void FbToolbar(Ui<Msg> ui, Theme t)
+    private void BrowserToolbar(Ui<Msg> ui, Theme theme)
     {
         using (ui.Row().Key(1).Role(Role.ToolBar).Label("Navigation")
             .FillWidth().Padding(10, 8).Gap(4).AlignItems(Align.Center)
             .Begin())
         {
-            IconButton(ui, 1, Look.Back, "Back", t.Text, new Msg(Act.FbBack)).Disabled(!FbCanStep(-1));
-            IconButton(ui, 2, Look.Forward, "Forward", t.Text, new Msg(Act.FbForward)).Disabled(!FbCanStep(1));
-            IconButton(ui, 3, Look.Up, "Up a folder", t.Text, new Msg(Act.FbUp)).Disabled(_fbShown.Parent == null);
-            FbPath(ui, t);
+            IconButton(ui, 1, Look.Back, "Back", theme.Text, new Msg(Act.BrowserBack)).Disabled(!BrowserCanStep(-1));
+            IconButton(ui, 2, Look.Forward, "Forward", theme.Text, new Msg(Act.BrowserForward))
+                .Disabled(!BrowserCanStep(1));
+            IconButton(ui, 3, Look.Up, "Up a folder", theme.Text, new Msg(Act.BrowserUp))
+                .Disabled(_browserShown.Parent == null);
+            BrowserPath(ui, theme);
             using (ui.Row().Key(5)
                 .Width(220).Height(36).Gap(8).AlignItems(Align.Center).Padding(10, 0)
-                .Radius(Look.ControlRadius).Fill(t.Field).Border(1, t.FieldBorder).RingsFocus()
+                .Radius(Look.ControlRadius).Fill(theme.Field).Border(1, theme.FieldBorder).RingsFocus()
                 .Begin())
             {
-                ui.Icon(Look.Search).Key(1).Size(16, 16).TextColor(t.MutedText).Role(Role.Decoration);
-                ui.TextField(_fbFilter, "Filter this folder").Key("fb-filter").Label("Filter this folder")
+                ui.Icon(Look.Search).Key(1).Size(16, 16).TextColor(theme.MutedText).Role(Role.Decoration);
+                ui.TextField(_browserFilter, "Filter this folder").Key("fb-filter").Label("Filter this folder")
                     .Grow().Padding(0, 6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
-                    .OnChange(new Msg(Act.FbFilter));
+                    .OnChange(new Msg(Act.BrowserFilter));
             }
-            IconButton(ui, 6, Look.FolderPlus, "New folder", t.Text, new Msg(Act.FbNewFolder));
-            IconButton(ui, 7, Look.Trash, "Delete", t.Text, new Msg(Act.FbDelete))
-                .Disabled(_fbTable.SelectedCount == 0);
+            IconButton(ui, 6, Look.FolderPlus, "New folder", theme.Text, new Msg(Act.BrowserNewFolder));
+            IconButton(ui, 7, Look.Trash, "Delete", theme.Text, new Msg(Act.BrowserDelete))
+                .Disabled(_browserTable.SelectedCount == 0);
         }
     }
 
     // The path from the disk down: each folder a button that opens it.
-    private void FbPath(Ui<Msg> ui, Theme t)
+    private void BrowserPath(Ui<Msg> ui, Theme theme)
     {
         using (ui.Row().Key(4).Role(Role.Group).Label("Path")
             .Grow().Height(36).Gap(2).Padding(6, 0).AlignItems(Align.Center)
-            .Radius(Look.ControlRadius).Fill(t.Field).Border(1, t.FieldBorder).Clip()
+            .Radius(Look.ControlRadius).Fill(theme.Field).Border(1, theme.FieldBorder).Clip()
             .Begin())
         {
             Span<DiskFolder?> path = [null, null, null, null, null, null, null, null];
             int depth = 0;
-            for (DiskFolder? folder = _fbShown; folder != null && depth < path.Length; folder = folder.Parent)
+            for (DiskFolder? folder = _browserShown; folder != null && depth < path.Length; folder = folder.Parent)
             {
                 path[depth] = folder;
                 depth++;
@@ -477,56 +482,56 @@ public sealed partial class GalleryApp
             {
                 DiskFolder folder = path[level]!;
                 bool last = level == 0;
-                ColorF color = last ? t.Text : t.MutedText;
+                ColorF color = last ? theme.Text : theme.MutedText;
                 ui.Text(folder.Name).Key(10 + (level * 2)).Role(Role.Button).Label(folder.Name)
                     .Padding(6, 4)
-                    .Radius(6).FontSize(Look.Small).Bold(last).TextColor(color).HoverFill(t.Hover)
-                    .OnClick(new Msg(Act.FbCrumb, level));
+                    .Radius(6).FontSize(Look.Small).Bold(last).TextColor(color).HoverFill(theme.Hover)
+                    .OnClick(new Msg(Act.BrowserCrumb, level));
                 if (!last)
                 {
                     ui.Icon(Look.Chevron).Key(11 + (level * 2)).Role(Role.Decoration)
                         .Size(12, 12)
-                        .TextColor(t.MutedText);
+                        .TextColor(theme.MutedText);
                 }
             }
         }
     }
 
-    private void FbRow(Ui<Msg> ui, Theme t, int row)
+    private void BrowserRow(Ui<Msg> ui, Theme theme, int row)
     {
-        DiskFolder folder = _fbShown;
-        int entry = _fbRows[row];
+        DiskFolder folder = _browserShown;
+        int entry = _browserRows[row];
         int folders = folder.Children.Count;
-        using (ui.TableRow(_fbTable, row).OnContextMenu(new Msg(Act.FbMenu, row)).Begin())
+        using (ui.TableRow(_browserTable, row).OnContextMenu(new Msg(Act.BrowserMenu, row)).Begin())
         {
             if (entry < folders)
             {
                 DiskFolder child = folder.Children[entry];
                 using (ui.Row().Key(1).Gap(8).AlignItems(Align.Center).Begin())
                 {
-                    ui.Icon(Look.Folder).Key(1).Size(16, 16).TextColor(t.AccentText).Role(Role.Decoration);
+                    ui.Icon(Look.Folder).Key(1).Size(16, 16).TextColor(theme.AccentText).Role(Role.Decoration);
                     ui.Text(child.Name).Key(2).Ellipsis().Grow();
                 }
-                FbCount(ui, t, child.Children.Count + child.Files);
-                FbWhen(ui, t, child.MinutesAgo);
-                ui.Text("Folder").Key(4).TextColor(t.MutedText);
+                BrowserCount(ui, theme, child.Children.Count + child.Files);
+                BrowserWhen(ui, theme, child.MinutesAgo);
+                ui.Text("Folder").Key(4).TextColor(theme.MutedText);
                 return;
             }
             int file = entry - folders;
-            int extension = FbExt(folder, file);
+            int extension = BrowserExt(folder, file);
             using (ui.Row().Key(1).Gap(8).AlignItems(Align.Center).Begin())
             {
-                ui.Icon(Look.FileIcon).Key(1).Size(16, 16).TextColor(t.MutedText).Role(Role.Decoration);
-                ui.Text($"{folder.Prefix}-{file + 1:D5}.{FbExtensions[extension]}").Key(2).Ellipsis().Grow();
+                ui.Icon(Look.FileIcon).Key(1).Size(16, 16).TextColor(theme.MutedText).Role(Role.Decoration);
+                ui.Text($"{folder.Prefix}-{file + 1:D5}.{BrowserExtensions[extension]}").Key(2).Ellipsis().Grow();
             }
-            FbSize(ui, FbBytes(folder, file), 2);
-            FbWhen(ui, t, FbMinutesAgo(folder, file));
-            ui.Text(FbKinds[extension]).Key(4).TextColor(t.MutedText);
+            BrowserSize(ui, BrowserBytes(folder, file), 2);
+            BrowserWhen(ui, theme, BrowserMinutesAgo(folder, file));
+            ui.Text(BrowserKinds[extension]).Key(4).TextColor(theme.MutedText);
         }
     }
 
     // A size in the units that suit it; each form is its own ui.Text, so none makes a string.
-    private static Element<Msg> FbSize(Ui<Msg> ui, long bytes, int key)
+    private static Element<Msg> BrowserSize(Ui<Msg> ui, long bytes, int key)
     {
         if (bytes < 1024)
             return ui.Text($"{bytes} B").Key(key);
@@ -537,227 +542,227 @@ public sealed partial class GalleryApp
         return ui.Text($"{bytes / (1024.0 * 1024 * 1024):0.0} GB").Key(key);
     }
 
-    private static void FbCount(Ui<Msg> ui, Theme t, int items)
+    private static void BrowserCount(Ui<Msg> ui, Theme theme, int items)
     {
         if (items == 1)
-            ui.Text("1 item").Key(2).TextColor(t.MutedText);
+            ui.Text("1 item").Key(2).TextColor(theme.MutedText);
         else
-            ui.Text($"{items:N0} items").Key(2).TextColor(t.MutedText);
+            ui.Text($"{items:N0} items").Key(2).TextColor(theme.MutedText);
     }
 
-    private static void FbWhen(Ui<Msg> ui, Theme t, int minutesAgo)
+    private static void BrowserWhen(Ui<Msg> ui, Theme theme, int minutesAgo)
     {
-        DateTime when = FbNow.AddMinutes(-minutesAgo);
-        ui.Text($"{when:d MMM yyyy, HH:mm}").Key(3).TextColor(t.MutedText);
+        DateTime when = BrowserNow.AddMinutes(-minutesAgo);
+        ui.Text($"{when:d MMM yyyy, HH:mm}").Key(3).TextColor(theme.MutedText);
     }
 
-    private void FbStatus(Ui<Msg> ui, Theme t)
+    private void BrowserStatus(Ui<Msg> ui, Theme theme)
     {
         using (ui.Row().Key(5).FillWidth().Padding(14, 8).Gap(16).AlignItems(Align.Center).Begin())
         {
-            int folders = _fbShown.Children.Count;
-            int files = _fbShown.Files;
-            if (_fbTable.SelectedCount > 0)
+            int folders = _browserShown.Children.Count;
+            int files = _browserShown.Files;
+            if (_browserTable.SelectedCount > 0)
             {
-                ui.Text($"{_fbTable.SelectedCount:N0} of {_fbCount:N0} selected").Key(1)
-                    .FontSize(Look.Small).TextColor(t.MutedText);
-                if (_fbSelectedBytes > 0)
-                    FbSize(ui, _fbSelectedBytes, 2).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text($"{_browserTable.SelectedCount:N0} of {_browserCount:N0} selected").Key(1)
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
+                if (_browserSelectedBytes > 0)
+                    BrowserSize(ui, _browserSelectedBytes, 2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
-            else if (_fbCount < folders + files)
+            else if (_browserCount < folders + files)
             {
-                ui.Text($"{_fbCount:N0} of {folders + files:N0} match").Key(3)
-                    .FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text($"{_browserCount:N0} of {folders + files:N0} match").Key(3)
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
             else
             {
-                ui.Text($"{folders} folders, {files:N0} files").Key(4).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text($"{folders} folders, {files:N0} files").Key(4).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
 
     // The context menu, for the rows selected when it opened.
-    private void FbMenu(Ui<Msg> ui)
+    private void BrowserMenu(Ui<Msg> ui)
     {
-        if ((uint)_fbMenuRow >= (uint)_fbCount)
+        if ((uint)_browserMenuRow >= (uint)_browserCount)
             return;
-        int entry = _fbRows[_fbMenuRow];
-        bool folder = entry < _fbShown.Children.Count && _fbTable.SelectedCount == 1;
+        int entry = _browserRows[_browserMenuRow];
+        bool folder = entry < _browserShown.Children.Count && _browserTable.SelectedCount == 1;
         using (ui.Menu().Key(3).Label("Actions")
             .At(ui.ContextPoint.X, ui.ContextPoint.Y)
-            .OnDismiss(new Msg(Act.FbMenuClose))
+            .OnDismiss(new Msg(Act.BrowserMenuClose))
             .Begin())
         {
-            ui.MenuItem(new Msg(Act.FbOpen, _fbMenuRow), "Open", default, Look.Open).Key(1).Disabled(!folder);
-            ui.MenuItem(new Msg(Act.FbSelectAll), "Select all", new KeyChord(Keys.A, KeyModifiers.Ctrl)).Key(2);
+            ui.MenuItem(new Msg(Act.BrowserOpen, _browserMenuRow), "Open", default, Look.Open).Key(1).Disabled(!folder);
+            ui.MenuItem(new Msg(Act.BrowserSelectAll), "Select all", new KeyChord(Keys.A, KeyModifiers.Ctrl)).Key(2);
             ui.MenuSeparator().Key(3);
-            ui.MenuItem(new Msg(Act.FbDelete), "Delete", new KeyChord(Keys.Delete), Look.Trash).Key(4);
+            ui.MenuItem(new Msg(Act.BrowserDelete), "Delete", new KeyChord(Keys.Delete), Look.Trash).Key(4);
         }
     }
 
     // Whether a row of the table is there and holds a subfolder.
-    private bool FbIsFolderRow(int row)
+    private bool BrowserIsFolderRow(int row)
     {
-        return (uint)row < (uint)_fbCount && _fbRows[row] < _fbShown.Children.Count;
+        return (uint)row < (uint)_browserCount && _browserRows[row] < _browserShown.Children.Count;
     }
 
     private void UpdateFiles(Msg msg)
     {
         switch (msg.Action)
         {
-            case Act.FbTree:
-                FbTreeChanged();
+            case Act.BrowserTree:
+                BrowserTreeChanged();
                 break;
-            case Act.FbTable:
-                switch (_fbTable.Action)
+            case Act.BrowserTable:
+                switch (_browserTable.Action)
                 {
                     case TableAction.Sort:
-                        FbRebuild(keepSelection: true);
+                        BrowserRebuild(keepSelection: true);
                         break;
-                    case TableAction.Activate when FbIsFolderRow(_fbTable.Target):
-                        FbGo(_fbShown.Children[_fbRows[_fbTable.Target]], true);
+                    case TableAction.Activate when BrowserIsFolderRow(_browserTable.Target):
+                        BrowserGo(_browserShown.Children[_browserRows[_browserTable.Target]], true);
                         break;
                     default:
-                        FbSelectionChanged();
+                        BrowserSelectionChanged();
                         break;
                 }
                 break;
-            case Act.FbKey:
-                if (_fbKey.Is(Keys.Delete) && _fbTable.SelectedCount > 0)
-                    _fbConfirm = _fbTable.SelectedCount;
-                else if (_fbKey.Is(Keys.Backspace) && _fbShown.Parent != null)
-                    FbGo(_fbShown.Parent, true);
+            case Act.BrowserKey:
+                if (_browserKey.Is(Keys.Delete) && _browserTable.SelectedCount > 0)
+                    _browserConfirm = _browserTable.SelectedCount;
+                else if (_browserKey.Is(Keys.Backspace) && _browserShown.Parent != null)
+                    BrowserGo(_browserShown.Parent, true);
                 else
-                    _fbKey.Handled = false;
+                    _browserKey.Handled = false;
                 break;
-            case Act.FbBack:
-                FbStep(-1);
+            case Act.BrowserBack:
+                BrowserStep(-1);
                 break;
-            case Act.FbForward:
-                FbStep(1);
+            case Act.BrowserForward:
+                BrowserStep(1);
                 break;
-            case Act.FbUp:
-                if (_fbShown.Parent != null)
-                    FbGo(_fbShown.Parent, true);
+            case Act.BrowserUp:
+                if (_browserShown.Parent != null)
+                    BrowserGo(_browserShown.Parent, true);
                 break;
-            case Act.FbCrumb:
+            case Act.BrowserCrumb:
                 {
                     // The crumb's level is how many folders up from the open one.
-                    DiskFolder folder = _fbShown;
+                    DiskFolder folder = _browserShown;
                     for (int level = 0; level < msg.Id && folder.Parent != null; level++)
                         folder = folder.Parent;
-                    if (folder != _fbShown)
-                        FbGo(folder, true);
+                    if (folder != _browserShown)
+                        BrowserGo(folder, true);
                     break;
                 }
-            case Act.FbFilter:
+            case Act.BrowserFilter:
                 break; // the table filters as it renders
-            case Act.FbNewFolder:
-                FbMakeFolder();
+            case Act.BrowserNewFolder:
+                BrowserMakeFolder();
                 break;
-            case Act.FbMenu:
-                if (!_fbTable.IsSelected(msg.Id))
+            case Act.BrowserMenu:
+                if (!_browserTable.IsSelected(msg.Id))
                 {
-                    _fbTable.ClearSelection();
-                    _fbTable.Select(msg.Id);
-                    FbSelectionChanged();
+                    _browserTable.ClearSelection();
+                    _browserTable.Select(msg.Id);
+                    BrowserSelectionChanged();
                 }
-                _fbTable.FocusRow = msg.Id;
-                _fbMenuRow = msg.Id;
+                _browserTable.FocusRow = msg.Id;
+                _browserMenuRow = msg.Id;
                 break;
-            case Act.FbMenuClose:
-                _fbMenuRow = -1;
+            case Act.BrowserMenuClose:
+                _browserMenuRow = -1;
                 break;
-            case Act.FbOpen:
-                _fbMenuRow = -1;
-                if (FbIsFolderRow(msg.Id))
-                    FbGo(_fbShown.Children[_fbRows[msg.Id]], true);
+            case Act.BrowserOpen:
+                _browserMenuRow = -1;
+                if (BrowserIsFolderRow(msg.Id))
+                    BrowserGo(_browserShown.Children[_browserRows[msg.Id]], true);
                 break;
-            case Act.FbSelectAll:
-                _fbMenuRow = -1;
-                _fbTable.SelectAll();
-                FbSelectionChanged();
+            case Act.BrowserSelectAll:
+                _browserMenuRow = -1;
+                _browserTable.SelectAll();
+                BrowserSelectionChanged();
                 break;
-            case Act.FbDelete:
-                _fbMenuRow = -1;
-                if (_fbTable.SelectedCount > 0)
-                    _fbConfirm = _fbTable.SelectedCount;
+            case Act.BrowserDelete:
+                _browserMenuRow = -1;
+                if (_browserTable.SelectedCount > 0)
+                    _browserConfirm = _browserTable.SelectedCount;
                 break;
-            case Act.FbDeleteNo:
-                _fbConfirm = 0;
+            case Act.BrowserDeleteNo:
+                _browserConfirm = 0;
                 Focus("fb-table");
                 break;
-            case Act.FbDeleteYes:
-                _fbConfirm = 0;
-                FbDeleteSelected();
+            case Act.BrowserDeleteYes:
+                _browserConfirm = 0;
+                BrowserDeleteSelected();
                 Focus("fb-table");
                 break;
         }
     }
 
     // A folder in the tree selected, opened or closed.
-    private void FbTreeChanged()
+    private void BrowserTreeChanged()
     {
-        int row = _fbTree.Target;
-        if ((uint)row >= (uint)_fbTreeCount)
+        int row = _browserTree.Target;
+        if ((uint)row >= (uint)_browserTreeCount)
             return;
-        DiskFolder folder = _fbTreeFolders[row];
-        switch (_fbTree.Action)
+        DiskFolder folder = _browserTreeFolders[row];
+        switch (_browserTree.Action)
         {
             case TreeAction.Select:
-                FbGo(folder, true);
+                BrowserGo(folder, true);
                 break;
             case TreeAction.Expand or TreeAction.Collapse:
-                FbToggle(folder, _fbTree.Action == TreeAction.Expand);
+                BrowserToggle(folder, _browserTree.Action == TreeAction.Expand);
                 break;
             case TreeAction.Activate:
-                FbToggle(folder, !folder.Open);
+                BrowserToggle(folder, !folder.Open);
                 break;
         }
     }
 
     // Makes a folder in the open one, and selects it in the table, the filter cleared so it shows.
-    private void FbMakeFolder()
+    private void BrowserMakeFolder()
     {
-        _fbNewFolders++;
-        string name = _fbNewFolders == 1 ? "New folder" : $"New folder {_fbNewFolders}";
-        DiskFolder made = _fbShown.Add(name);
-        FbFlatten();
-        _fbTree.Selected = Array.IndexOf(_fbTreeFolders, _fbShown, 0, _fbTreeCount);
-        if (_fbRows.Length < _fbShown.Children.Count + _fbShown.FileCount)
-            FbGo(_fbShown, false);
-        _fbFilter.SetText("");
-        _fbFilterVersion = _fbFilter.TextVersion;
-        FbRebuild(keepSelection: false);
-        int row = Array.IndexOf(_fbRows, _fbShown.Children.IndexOf(made), 0, _fbCount);
-        _fbTable.Select(row);
-        _fbTable.Anchor = row;
-        _fbTable.FocusRow = row;
-        FbSelectionChanged();
+        _browserNewFolders++;
+        string name = _browserNewFolders == 1 ? "New folder" : $"New folder {_browserNewFolders}";
+        DiskFolder made = _browserShown.Add(name);
+        BrowserFlatten();
+        _browserTree.Selected = Array.IndexOf(_browserTreeFolders, _browserShown, 0, _browserTreeCount);
+        if (_browserRows.Length < _browserShown.Children.Count + _browserShown.FileCount)
+            BrowserGo(_browserShown, false);
+        _browserFilter.SetText("");
+        _browserFilterVersion = _browserFilter.TextVersion;
+        BrowserRebuild(keepSelection: false);
+        int row = Array.IndexOf(_browserRows, _browserShown.Children.IndexOf(made), 0, _browserCount);
+        _browserTable.Select(row);
+        _browserTable.Anchor = row;
+        _browserTable.FocusRow = row;
+        BrowserSelectionChanged();
         ScrollToRow("fb-table", row);
     }
 
     // Deletes the selected rows: files are marked gone, folders leave their parent. The row after the last one
     // deleted takes the focus.
-    private void FbDeleteSelected()
+    private void BrowserDeleteSelected()
     {
-        DiskFolder folder = _fbShown;
+        DiskFolder folder = _browserShown;
         int folders = folder.Children.Count;
         int after = -1;
         int last = -1;
-        for (int row = 0; row < _fbCount; row++)
+        for (int row = 0; row < _browserCount; row++)
         {
-            if (_fbTable.IsSelected(row))
+            if (_browserTable.IsSelected(row))
                 last = row;
         }
-        if (last + 1 < _fbCount)
-            after = _fbRows[last + 1];
-        for (int row = 0; row < _fbCount; row++)
+        if (last + 1 < _browserCount)
+            after = _browserRows[last + 1];
+        for (int row = 0; row < _browserCount; row++)
         {
-            if (!_fbTable.IsSelected(row) || _fbRows[row] < folders)
+            if (!_browserTable.IsSelected(row) || _browserRows[row] < folders)
                 continue;
             folder.Deleted ??= new bool[folder.FileCount];
-            folder.Deleted[_fbRows[row] - folders] = true;
+            folder.Deleted[_browserRows[row] - folders] = true;
             folder.DeletedCount++;
         }
         // Folders last, highest first, so the indices of the rest hold while they go; a file's entry moves down
@@ -765,8 +770,8 @@ public sealed partial class GalleryApp
         int removed = 0;
         for (int entry = folders - 1; entry >= 0; entry--)
         {
-            int row = Array.IndexOf(_fbRows, entry, 0, _fbCount);
-            if (!_fbTable.IsSelected(row))
+            int row = Array.IndexOf(_browserRows, entry, 0, _browserCount);
+            if (!_browserTable.IsSelected(row))
                 continue;
             folder.Children.RemoveAt(entry);
             removed++;
@@ -774,34 +779,34 @@ public sealed partial class GalleryApp
                 after--;
         }
         if (removed > 0)
-            FbFlatten();
-        _fbTree.Selected = Array.IndexOf(_fbTreeFolders, folder, 0, _fbTreeCount);
-        FbRebuild(keepSelection: false);
-        int next = after < 0 ? _fbCount - 1 : Array.IndexOf(_fbRows, after, 0, _fbCount);
+            BrowserFlatten();
+        _browserTree.Selected = Array.IndexOf(_browserTreeFolders, folder, 0, _browserTreeCount);
+        BrowserRebuild(keepSelection: false);
+        int next = after < 0 ? _browserCount - 1 : Array.IndexOf(_browserRows, after, 0, _browserCount);
         if (next >= 0)
         {
-            _fbTable.Select(next);
-            _fbTable.Anchor = next;
-            _fbTable.FocusRow = next;
+            _browserTable.Select(next);
+            _browserTable.Anchor = next;
+            _browserTable.FocusRow = next;
         }
-        FbSelectionChanged();
+        BrowserSelectionChanged();
     }
 
     // Opens or closes a folder in the tree. Closing the one that holds the open folder opens it instead.
-    private void FbToggle(DiskFolder folder, bool open)
+    private void BrowserToggle(DiskFolder folder, bool open)
     {
         folder.Open = open && folder.Children.Count > 0;
         bool inside = false;
-        for (DiskFolder? parent = _fbShown.Parent; parent != null; parent = parent.Parent)
+        for (DiskFolder? parent = _browserShown.Parent; parent != null; parent = parent.Parent)
             inside |= parent == folder;
         if (!folder.Open && inside)
         {
-            FbGo(folder, true);
+            BrowserGo(folder, true);
         }
         else
         {
-            FbFlatten();
-            _fbTree.Selected = Array.IndexOf(_fbTreeFolders, _fbShown, 0, _fbTreeCount);
+            BrowserFlatten();
+            _browserTree.Selected = Array.IndexOf(_browserTreeFolders, _browserShown, 0, _browserTreeCount);
         }
     }
 }

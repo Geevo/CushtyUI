@@ -41,7 +41,7 @@ public sealed partial class GalleryApp
 
     private void TextPage(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         Header(
             ui,
             "COMPONENTS",
@@ -58,7 +58,7 @@ public sealed partial class GalleryApp
                 using (ui.Row().Key(i + 1).Gap(16).AlignItems(Align.Center).Begin())
                 {
                     ui.Text(step.Name).Key(1).Grow().Ellipsis().FontSize(step.Size).Bold(step.Bold).LineHeight(1.15f);
-                    ui.Text($"{step.Size:0} px").Key(2).FontSize(Look.Caption).TextColor(t.MutedText);
+                    ui.Text($"{step.Size:0} px").Key(2).FontSize(Look.Caption).TextColor(theme.MutedText);
                 }
             }
         }
@@ -72,14 +72,14 @@ public sealed partial class GalleryApp
                 ui.Text("Semibold, for what matters").Key(2).Bold();
                 ui.Text("Italic, for a word of emphasis").Key(3).Italic();
                 ui.Text("Underlined, at the font's own line").Key(4).Underline();
-                ui.Text("Struck out, but still there").Key(5).Strikethrough().TextColor(t.MutedText);
+                ui.Text("Struck out, but still there").Key(5).Strikethrough().TextColor(theme.MutedText);
                 using (ui.Row().Key(6).Gap(14).WrapItems().Begin())
                 {
-                    ui.Text("Accent").Key(1).Bold().TextColor(t.AccentText);
-                    ui.Text("Success").Key(2).Bold().TextColor(t.Success);
-                    ui.Text("Warning").Key(3).Bold().TextColor(t.Warning);
-                    ui.Text("Error").Key(4).Bold().TextColor(t.Error);
-                    ui.Text("Muted").Key(5).Bold().TextColor(t.MutedText);
+                    ui.Text("Accent").Key(1).Bold().TextColor(theme.AccentText);
+                    ui.Text("Success").Key(2).Bold().TextColor(theme.Success);
+                    ui.Text("Warning").Key(3).Bold().TextColor(theme.Warning);
+                    ui.Text("Error").Key(4).Bold().TextColor(theme.Error);
+                    ui.Text("Muted").Key(5).Bold().TextColor(theme.MutedText);
                 }
             }
 
@@ -100,9 +100,10 @@ public sealed partial class GalleryApp
                     ui.Span(" and ");
                     ui.Span("smaller").FontSize(Look.Caption);
                     ui.Span(" text, ");
-                    ui.Span("colour").TextColor(t.AccentText).Bold();
+                    ui.Span("colour").TextColor(theme.AccentText).Bold();
                     ui.Span(" and ");
-                    ui.Span("a link that you can press").Underline().TextColor(t.AccentText).OnClick(new Msg(Act.Link));
+                    ui.Span("a link that you can press").Underline().TextColor(theme.AccentText)
+                        .OnClick(new Msg(Act.Link));
                     ui.Span(", all on shared baselines.");
                 }
                 Element<Msg> clicks;
@@ -112,7 +113,7 @@ public sealed partial class GalleryApp
                     clicks = ui.Text("The link was pressed once.");
                 else
                     clicks = ui.Text($"The link was pressed {_linkClicks} times.");
-                clicks.Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+                clicks.Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
 
@@ -121,12 +122,12 @@ public sealed partial class GalleryApp
             using (ui.Row().Key(1).Gap(16).AlignItems(Align.Center).Begin())
             {
                 ui.Slider(_textWidth, new Msg(Act.TextWidth)).Key(1).Width(320).Label("Width");
-                ui.Text($"{_textWidth.Value:0} px wide").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text($"{_textWidth.Value:0} px wide").Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
-            ColorF boxFill = t.Accent.WithAlpha(t.IsDark ? 0.08f : 0.05f);
+            ColorF boxFill = theme.Accent.WithAlpha(theme.IsDark ? 0.08f : 0.05f);
             using (ui.Column().Key(2)
                 .Width((float)_textWidth.Value).Padding(16)
-                .Radius(Look.ControlRadius).Fill(boxFill).Border(1, t.Accent.WithAlpha(0.35f))
+                .Radius(Look.ControlRadius).Fill(boxFill).Border(1, theme.Accent.WithAlpha(0.35f))
                 .Begin())
                 ui.Text(Flowing).Key(1).Wrap().LineHeight(1.5f);
         }
@@ -138,16 +139,16 @@ public sealed partial class GalleryApp
             {
                 ui.Text("Aligned to the start").Key(1)
                     .FillWidth().Padding(10, 6)
-                    .TextAlign(TextAlign.Start).Radius(8).Fill(t.Hover);
+                    .TextAlign(TextAlign.Start).Radius(8).Fill(theme.Hover);
                 ui.Text("Centred").Key(2)
                     .FillWidth().Padding(10, 6)
-                    .TextAlign(TextAlign.Center).Radius(8).Fill(t.Hover);
+                    .TextAlign(TextAlign.Center).Radius(8).Fill(theme.Hover);
                 ui.Text("Aligned to the end").Key(3)
                     .FillWidth().Padding(10, 6)
-                    .TextAlign(TextAlign.End).Radius(8).Fill(t.Hover);
+                    .TextAlign(TextAlign.End).Radius(8).Fill(theme.Hover);
                 ui.Text("A line far too long for the box it is in ends with an ellipsis, not off the edge").Key(4)
                     .FillWidth().Ellipsis().Padding(10, 6)
-                    .Radius(8).Fill(t.Hover);
+                    .Radius(8).Fill(theme.Hover);
             }
 
             using (Card(ui, 2, "Selection", "Drag across, double-click a word, triple-click a paragraph, then Ctrl+C."))
@@ -157,7 +158,7 @@ public sealed partial class GalleryApp
                 ui.Text("Start dragging in this line and carry on into the next one: both are selected, " +
                         "and copying takes the text of each, in order.").Key(2)
                     .Wrap()
-                    .LineHeight(1.5f).TextColor(t.MutedText);
+                    .LineHeight(1.5f).TextColor(theme.MutedText);
             }
         }
 
@@ -173,7 +174,7 @@ public sealed partial class GalleryApp
             {
                 ui.Text(Scripts[i]).Key(i + 1)
                     .Padding(12, 10).Ellipsis()
-                    .FontSize(Look.Lead).Radius(Look.ControlRadius).Fill(t.Hover);
+                    .FontSize(Look.Lead).Radius(Look.ControlRadius).Fill(theme.Hover);
             }
         }
     }

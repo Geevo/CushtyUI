@@ -80,7 +80,10 @@ warnings (the Gallery so far, the rest as it is rewritten), and `CodeStyleTests`
 - One statement a line. A body that spans lines has braces.
 - Name what an expression means rather than compressing it. Use a `switch` expression or an if/else, not chained
   or nested ternaries. Give a number that means something a name or a comment.
-- Spell names out (`flags`, `query`), except loop indices, coordinates and the theme `t`.
+- A name says what it holds: short is fine, a letter isn't (`stock`, `row`, `order`, `theme`). Only a `for` loop's
+  plain counter is `i` or `j`, and a coordinate `x` or `y`; an `int` that picks a mail, a tab or a lane is `mail`,
+  `tab`, `lane`. No two-letter prefixes for a page's names (`IbStar`, `_edZoom`): its word (`InboxStar`,
+  `_editorZoom`). `NamingTests` checks the rewritten folders.
 - A fluent chain that fits on a line stays on one. A longer one breaks with each line one kind of call: the element
   and its key, role and name; then layout; then look; then `.Begin()`. Work out conditional values in a local
   before the chain.

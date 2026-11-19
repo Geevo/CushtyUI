@@ -65,7 +65,7 @@ public sealed partial class GalleryApp
 
     private void FieldsPage(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         Header(
             ui,
             "COMPONENTS",
@@ -84,10 +84,10 @@ public sealed partial class GalleryApp
                 FieldLabel(ui, 3, "Email");
                 ui.TextField(_email, "you@example.com").Key(4).Label("Email").DescribedBy(5)
                     .FillWidth()
-                    .Border(1, bad ? t.Error : t.FieldBorder)
+                    .Border(1, bad ? theme.Error : theme.FieldBorder)
                     .OnChange(new Msg(Act.Field));
                 string verdict = bad ? "That doesn't look like an email address yet." : "Looks good.";
-                ui.Text(verdict).Key(5).FontSize(Look.Small).TextColor(bad ? t.Error : t.Success);
+                ui.Text(verdict).Key(5).FontSize(Look.Small).TextColor(bad ? theme.Error : theme.Success);
                 FieldLabel(ui, 6, "Disabled");
                 ui.TextField(_locked).Key(7).FillWidth().Label("Disabled").Disabled();
             }
@@ -97,7 +97,7 @@ public sealed partial class GalleryApp
                 ui.TextField(_notes, "Notes").Key(1).Label("Notes")
                     .FillWidth().Height(118)
                     .OnChange(new Msg(Act.Field));
-                ui.Text($"{_notes.Text.Length} characters").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text($"{_notes.Text.Length} characters").Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
 
@@ -113,19 +113,19 @@ public sealed partial class GalleryApp
                 int score = Strength(_password.Text);
                 ColorF lit = score switch
                 {
-                    <= 1 => t.Error,
-                    2 => t.Warning,
-                    _ => t.Success,
+                    <= 1 => theme.Error,
+                    2 => theme.Warning,
+                    _ => theme.Success,
                 };
                 using (ui.Row().Key(2).Gap(6).Begin())
                 {
                     for (int i = 0; i < 4; i++)
                     {
-                        ColorF fill = i < score ? lit : t.Track;
+                        ColorF fill = i < score ? lit : theme.Track;
                         ui.Box().Key(i + 1).Role(Role.Decoration).Grow().Height(6).Radius(3).Fill(fill);
                     }
                 }
-                ui.Text(StrengthText[score]).Key(3).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text(StrengthText[score]).Key(3).FontSize(Look.Small).TextColor(theme.MutedText);
             }
 
             using (Card(ui, 2, "Numbers", "Type, use Up and Down, or hold a stepper. Values stay in range."))
@@ -145,7 +145,7 @@ public sealed partial class GalleryApp
                 }
                 using (ui.Row().Key(2).Gap(8).AlignItems(Align.End).Begin())
                 {
-                    ui.Text("Total").Key(1).FontSize(Look.Small).TextColor(t.MutedText);
+                    ui.Text("Total").Key(1).FontSize(Look.Small).TextColor(theme.MutedText);
                     ui.Text($"£{_quantity.Value * _price.Value:N2}").Key(2).FontSize(Look.Heading + 4).Bold();
                 }
             }
@@ -158,17 +158,17 @@ public sealed partial class GalleryApp
                 ui.DateField(_date, new Msg(Act.Field)).Key(1).Width(200).Label("Arrival");
                 int nights = _date.Value.DayNumber - (_date.Today ?? _date.Value).DayNumber;
                 ui.Text(_date.Culture, $"{_date.Value:dddd d MMMM}, in {nights} days.").Key(2)
-                    .FontSize(Look.Small).TextColor(t.MutedText);
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
 
             using (Card(ui, 2, "Colour", "Drag in the square, or type a hex value."))
             using (ui.Row().Key(1).Gap(16).AlignItems(Align.Center).Begin())
             {
                 ui.ColorField(_colour, new Msg(Act.Field)).Key(1).Width(170).Label("Colour");
-                ColorF faded = _colour.Color.Mix(t.Background, 0.5f);
+                ColorF faded = _colour.Color.Mix(theme.Background, 0.5f);
                 ui.Box().Key(2).Role(Role.Decoration)
                     .Size(44, 44)
-                    .Radius(12).LinearGradient(_colour.Color, faded, 135).Border(1, t.Border);
+                    .Radius(12).LinearGradient(_colour.Color, faded, 135).Border(1, theme.Border);
             }
         }
 
@@ -184,7 +184,7 @@ public sealed partial class GalleryApp
             {
                 FieldLabel(ui, 1, "Plan");
                 ui.Select(_plan, Plans, new Msg(Act.Field)).Key(2).FillWidth().Label("Plan");
-                ui.Text(Plans[_plan.Selected].Secondary ?? "").Key(3).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text(Plans[_plan.Selected].Secondary ?? "").Key(3).FontSize(Look.Small).TextColor(theme.MutedText);
             }
             using (ui.Column().Key(2).Gap(6).Begin())
             {
@@ -193,7 +193,7 @@ public sealed partial class GalleryApp
                     .Label("City")
                     .FillWidth();
                 string city = _city.Value.Length == 0 ? "None picked yet." : _city.Value;
-                ui.Text(city).Key(3).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text(city).Key(3).FontSize(Look.Small).TextColor(theme.MutedText);
             }
             using (ui.Column().Key(3).Gap(6).Begin())
             {
@@ -201,7 +201,7 @@ public sealed partial class GalleryApp
                 ui.ChipField(_labels, _labelMatches, new Msg(Act.Labels), "Add a label").Key(2)
                     .Label("Labels")
                     .FillWidth();
-                ui.Text($"{_labels.Chips.Count} labels").Key(3).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text($"{_labels.Chips.Count} labels").Key(3).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
@@ -228,13 +228,13 @@ public sealed partial class GalleryApp
         bool lower = false;
         bool digit = false;
         bool other = false;
-        foreach (char c in password)
+        foreach (char character in password)
         {
-            if (char.IsUpper(c))
+            if (char.IsUpper(character))
                 upper = true;
-            else if (char.IsLower(c))
+            else if (char.IsLower(character))
                 lower = true;
-            else if (char.IsDigit(c))
+            else if (char.IsDigit(character))
                 digit = true;
             else
                 other = true;

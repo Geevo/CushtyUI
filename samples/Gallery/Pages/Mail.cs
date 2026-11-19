@@ -12,9 +12,9 @@ using GpuCs.UI;
 
 public sealed partial class GalleryApp
 {
-    public const string MlDomain = "example.org";
+    public const string ComposeDomain = "example.org";
 
-    private static readonly (string Name, string Address)[] MlContacts =
+    private static readonly (string Name, string Address)[] ComposeContacts =
     [
         ("Ann Archer", "ann@example.org"),
         ("Bob Baker", "bob@example.org"),
@@ -26,13 +26,13 @@ public sealed partial class GalleryApp
         ("Sam Supplier", "sam@supplies.com"),
     ];
 
-    private static readonly VectorPath MlChevron =
+    private static readonly VectorPath ComposeChevron =
         VectorPath.Parse("M7 10l5 5 5-5").WithStroke(2, LineCap.Round, LineJoin.Round);
-    private static readonly string[] MlFamilies = ["Sans", "Serif", "Mono"];
-    private static readonly string[] MlSizes = ["Small", "Normal", "Large", "Huge"];
-    private static readonly float[] MlSizeDelta = [-2, 0, 3, 7];
-    private static readonly string[] MlColours = ["Automatic", "Red", "Green", "Blue", "Purple"];
-    private static readonly ColorF[] MlColourValues =
+    private static readonly string[] ComposeFamilies = ["Sans", "Serif", "Mono"];
+    private static readonly string[] ComposeSizes = ["Small", "Normal", "Large", "Huge"];
+    private static readonly float[] ComposeSizeDelta = [-2, 0, 3, 7];
+    private static readonly string[] ComposeColours = ["Automatic", "Red", "Green", "Blue", "Purple"];
+    private static readonly ColorF[] ComposeColourValues =
     [
         default, // automatic: the theme's text colour
         new(0.84f, 0.23f, 0.23f),
@@ -41,117 +41,121 @@ public sealed partial class GalleryApp
         new(0.58f, 0.36f, 0.86f),
     ];
 
-    private readonly ChipState _mlTo = new();
-    private readonly ChipState _mlCc = new();
-    private readonly ChipState _mlBcc = new();
-    private readonly List<string> _mlToMatches = [];
-    private readonly List<string> _mlCcMatches = [];
-    private readonly List<string> _mlBccMatches = [];
-    private readonly TextEditor _mlSubject = new();
-    private readonly RichTextState _mlBody = new();
-    private readonly TextEditor _mlAddress = new();
-    private int _mlMenu; // the toolbar menu that is open: 0 none, 1 font, 2 size, 3 colour, 4 spelling
-    private int _mlFamily;
-    private int _mlSize = 1;
-    private int _mlColour;
-    private bool _mlLinkOpen;
-    private bool _mlContext;
-    private bool _mlContextSubject; // the context menu is the subject's, not the body's
-    private bool _mlCopies;
-    private bool _mlReady;
-    private bool _mlSpellOn = true;
-    private Misspelling? _mlMisspelling;
-    private string[] _mlLanguages = [];
-    private string? _mlSentHtml;
-    private string? _mlSentPlain;
-    private char[] _mlClip = new char[256];
-    private string _mlOutside = "";
-    private string _mlStatus = "Not sent.";
-    private MlDraft? _mlSent;
-    private int _mlSentToast;
+    private readonly ChipState _composeTo = new();
+    private readonly ChipState _composeCc = new();
+    private readonly ChipState _composeBcc = new();
+    private readonly List<string> _composeToMatches = [];
+    private readonly List<string> _composeCcMatches = [];
+    private readonly List<string> _composeBccMatches = [];
+    private readonly TextEditor _composeSubject = new();
+    private readonly RichTextState _composeBody = new();
+    private readonly TextEditor _composeAddress = new();
+    private int _composeMenu; // the toolbar menu that is open: 0 none, 1 font, 2 size, 3 colour, 4 spelling
+    private int _composeFamily;
+    private int _composeSize = 1;
+    private int _composeColour;
+    private bool _composeLinkOpen;
+    private bool _composeContext;
+    private bool _composeContextSubject; // the context menu is the subject's, not the body's
+    private bool _composeCopies;
+    private bool _composeReady;
+    private bool _composeSpellOn = true;
+    private Misspelling? _composeMisspelling;
+    private string[] _composeLanguages = [];
+    private string? _composeSentHtml;
+    private string? _composeSentPlain;
+    private char[] _composeClip = new char[256];
+    private string _composeOutside = "";
+    private string _composeStatus = "Not sent.";
+    private ComposeDraft? _composeSent;
+    private int _composeSentToast;
 
-    private sealed record MlDraft(string[] To, string[] Cc, string[] Bcc, string Subject, string Html);
+    private sealed record ComposeDraft(string[] To, string[] Cc, string[] Bcc, string Subject, string Html);
 
     // What the tests drive.
-    public ChipState MailTo => _mlTo;
-    public ChipState MailCc => _mlCc;
-    public TextEditor MailSubject => _mlSubject;
-    public RichTextState MailBody => _mlBody;
-    public bool MailLinkOpen => _mlLinkOpen;
-    public string? MailSentHtml => _mlSentHtml;
+    public ChipState MailTo => _composeTo;
+    public ChipState MailCc => _composeCc;
+    public TextEditor MailSubject => _composeSubject;
+    public RichTextState MailBody => _composeBody;
+    public bool MailLinkOpen => _composeLinkOpen;
+    public string? MailSentHtml => _composeSentHtml;
 
     private void InitMail()
     {
-        _mlReady = true;
+        _composeReady = true;
         GallerySpelling();
-        MlFilterAll();
+        ComposeFilterAll();
     }
 
     private void MailPage(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
-        if (!_mlReady)
+        Theme theme = ui.Theme;
+        if (!_composeReady)
             InitMail();
         Header(ui, "SHOWCASE", "Mail",
             "A composer. People go in as chips, with suggestions from the contacts; the toolbar formats the body " +
             "without taking the caret; right click a word for the spellchecker's suggestions. Send shows the HTML " +
             "and plain text that went, and Undo brings the draft back.");
 
-        var shadow = new ColorF(0, 0, 0, t.IsDark ? 0.25f : 0.04f);
+        var shadow = new ColorF(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
         using (ui.Column().Key(2)
             .FillWidth().Height(640).Padding(24).Gap(12)
-            .Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border).Clip().Shadow(0, 1, 2, shadow)
+            .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border).Clip().Shadow(0, 1, 2, shadow)
             .Begin())
         {
             ui.Text("New message").Key(1).FontSize(Look.Heading).Bold();
-            if (_mlOutside.Length > 0)
-                ui.Banner(NoticeKind.Warning, _mlOutside).Key(2).Transition(Transition.Fade());
+            if (_composeOutside.Length > 0)
+                ui.Banner(NoticeKind.Warning, _composeOutside).Key(2).Transition(Transition.Fade());
 
-            using (MlField(ui, 3, "To"))
-                ui.ChipField(_mlTo, _mlToMatches, new Msg(Act.MlTo), "Name or address").Key(2).Share().Label("To");
-            using (ui.Expander(_mlCopies, new Msg(Act.MlCopies), "Cc and Bcc").Key(4).Begin())
+            using (ComposeField(ui, 3, "To"))
+                ui.ChipField(_composeTo, _composeToMatches, new Msg(Act.ComposeTo), "Name or address").Key(2).Share()
+                    .Label("To");
+            using (ui.Expander(_composeCopies, new Msg(Act.ComposeCopies), "Cc and Bcc").Key(4).Begin())
             {
-                using (MlField(ui, 1, "Cc"))
-                    ui.ChipField(_mlCc, _mlCcMatches, new Msg(Act.MlCc)).Key(2).Share().Label("Cc");
-                using (MlField(ui, 2, "Bcc"))
-                    ui.ChipField(_mlBcc, _mlBccMatches, new Msg(Act.MlBcc)).Key(2).Share().Label("Bcc");
+                using (ComposeField(ui, 1, "Cc"))
+                    ui.ChipField(_composeCc, _composeCcMatches, new Msg(Act.ComposeCc)).Key(2).Share().Label("Cc");
+                using (ComposeField(ui, 2, "Bcc"))
+                    ui.ChipField(_composeBcc, _composeBccMatches, new Msg(Act.ComposeBcc)).Key(2).Share().Label("Bcc");
             }
-            using (MlField(ui, 5, "Subject"))
+            using (ComposeField(ui, 5, "Subject"))
             {
-                ui.TextField(_mlSubject).Key(2).Label("Subject")
+                ui.TextField(_composeSubject).Key(2).Label("Subject")
                     .Share()
-                    .Spellcheck(_mlSpellOn).OnContextMenu(new Msg(Act.MlContext, 1));
+                    .Spellcheck(_composeSpellOn).OnContextMenu(new Msg(Act.ComposeContext, 1));
             }
 
             using (ui.Column().Key(6).Grow().FillWidth().Gap(6).Begin())
             {
-                MlToolbar(ui);
-                ui.RichTextEditor(_mlBody, new Msg(Act.MlBody), new Msg(Act.MlLink), MlStyle(t), "Message")
+                ComposeToolbar(ui);
+                var changed = new Msg(Act.ComposeBody);
+                var link = new Msg(Act.ComposeLink);
+                ui.RichTextEditor(_composeBody, changed, link, ComposeStyle(theme), "Message")
                     .Key(2).Label("Message")
                     .Grow().FillWidth()
-                    .Spellcheck(_mlSpellOn).OnContextMenu(new Msg(Act.MlContext));
+                    .Spellcheck(_composeSpellOn).OnContextMenu(new Msg(Act.ComposeContext));
             }
 
             using (ui.Row().Key(7).FillWidth().Gap(12).AlignItems(Align.Center).Begin())
             {
-                ui.Text(_mlStatus).Key(1).Grow().FontSize(Look.Small).TextColor(t.MutedText);
-                MlSpellingDrop(ui);
-                ui.Button(new Msg(Act.MlDiscard), "Discard").Key(2);
-                ui.Button(new Msg(Act.MlSend), "Send", ButtonKind.Primary).Key(3).Disabled(_mlTo.Chips.Count == 0);
+                ui.Text(_composeStatus).Key(1).Grow().FontSize(Look.Small).TextColor(theme.MutedText);
+                ComposeSpellingDrop(ui);
+                ui.Button(new Msg(Act.ComposeDiscard), "Discard").Key(2);
+                ui.Button(new Msg(Act.ComposeSend), "Send", ButtonKind.Primary).Key(3)
+                    .Disabled(_composeTo.Chips.Count == 0);
             }
         }
-        if (_mlContext)
-            MlContextMenu(ui);
-        if (_mlLinkOpen)
-            MlLinkDialog(ui);
-        if (_mlSentHtml != null)
-            MlSentDialog(ui);
+        if (_composeContext)
+            ComposeContextMenu(ui);
+        if (_composeLinkOpen)
+            ComposeLinkDialog(ui);
+        if (_composeSentHtml != null)
+            ComposeSentDialog(ui);
     }
 
-    private RichTextStyle MlStyle(Theme t)
+    private RichTextStyle ComposeStyle(Theme theme)
     {
         RichTextStyle style = new() { Code = GalleryFonts.Code };
-        if (_mlFamily == 1 && GalleryFonts.Serif is { } serif)
+        if (_composeFamily == 1 && GalleryFonts.Serif is { } serif)
         {
             style = style with
             {
@@ -161,61 +165,61 @@ public sealed partial class GalleryApp
                 BoldItalic = GalleryFonts.SerifBoldItalic!.Value,
             };
         }
-        else if (_mlFamily == 2 && GalleryFonts.Code is { } mono)
+        else if (_composeFamily == 2 && GalleryFonts.Code is { } mono)
         {
             style = style with { Regular = mono, Bold = mono, Italic = mono, BoldItalic = mono };
         }
-        style.Size = Look.Body + MlSizeDelta[_mlSize];
-        style.Color = _mlColour == 0 ? default : MlColourValues[_mlColour];
+        style.Size = Look.Body + ComposeSizeDelta[_composeSize];
+        style.Color = _composeColour == 0 ? default : ComposeColourValues[_composeColour];
         return style;
     }
 
     // The formatting toolbar. Presses on it leave the focus in the body, so the caret and selection stay put.
-    private void MlToolbar(Ui<Msg> ui)
+    private void ComposeToolbar(Ui<Msg> ui)
     {
         using (ui.Row().Key(1).Gap(2).AlignItems(Align.Center).KeepsFocus().WrapItems().Begin())
         {
-            MlFontDrop(ui);
-            MlSizeDrop(ui);
-            MlColourDrop(ui);
-            MlGap(ui, 4);
-            MlMark(ui, 5, RichMark.Bold, "B", "Bold");
-            MlMark(ui, 6, RichMark.Italic, "I", "Italic");
-            MlMark(ui, 7, RichMark.Underline, "U", "Underline");
-            MlMark(ui, 8, RichMark.Strikethrough, "S", "Strikethrough");
-            MlMark(ui, 9, RichMark.Code, "<>", "Code");
-            MlGap(ui, 10);
-            RichBlockKind kind = _mlBody.BlockAt(_mlBody.Caret).Kind;
-            MlBlockTool(ui, 11, RichBlockKind.Bullet, kind, "• List", "Bulleted list");
-            MlBlockTool(ui, 12, RichBlockKind.Numbered, kind, "1. List", "Numbered list");
-            MlBlockTool(ui, 13, RichBlockKind.Quote, kind, "Quote", "Quote");
-            MlBlockTool(ui, 14, RichBlockKind.Code, kind, "{ }", "Code block");
-            MlGap(ui, 15);
-            bool onLink = _mlBody.LinkAt(_mlBody.Caret) != null;
-            MlTool(ui, 16, new Msg(Act.MlLink, 1), "Link", "Link", onLink);
-            MlTool(ui, 17, new Msg(Act.MlClear), "Clear", "Clear formatting", false);
+            ComposeFontDrop(ui);
+            ComposeSizeDrop(ui);
+            ComposeColourDrop(ui);
+            ComposeGap(ui, 4);
+            ComposeMark(ui, 5, RichMark.Bold, "B", "Bold");
+            ComposeMark(ui, 6, RichMark.Italic, "I", "Italic");
+            ComposeMark(ui, 7, RichMark.Underline, "U", "Underline");
+            ComposeMark(ui, 8, RichMark.Strikethrough, "S", "Strikethrough");
+            ComposeMark(ui, 9, RichMark.Code, "<>", "Code");
+            ComposeGap(ui, 10);
+            RichBlockKind kind = _composeBody.BlockAt(_composeBody.Caret).Kind;
+            ComposeBlockTool(ui, 11, RichBlockKind.Bullet, kind, "• List", "Bulleted list");
+            ComposeBlockTool(ui, 12, RichBlockKind.Numbered, kind, "1. List", "Numbered list");
+            ComposeBlockTool(ui, 13, RichBlockKind.Quote, kind, "Quote", "Quote");
+            ComposeBlockTool(ui, 14, RichBlockKind.Code, kind, "{ }", "Code block");
+            ComposeGap(ui, 15);
+            bool onLink = _composeBody.LinkAt(_composeBody.Caret) != null;
+            ComposeTool(ui, 16, new Msg(Act.ComposeLink, 1), "Link", "Link", onLink);
+            ComposeTool(ui, 17, new Msg(Act.ComposeClear), "Clear", "Clear formatting", false);
         }
     }
 
-    private void MlFontDrop(Ui<Msg> ui)
+    private void ComposeFontDrop(Ui<Msg> ui)
     {
-        using (MlDrop(ui, 1, 1, MlFamilies[_mlFamily], "Font").Begin())
+        using (ComposeDrop(ui, 1, 1, ComposeFamilies[_composeFamily], "Font").Begin())
         {
-            if (_mlMenu != 1)
+            if (_composeMenu != 1)
                 return;
-            using (ui.Menu().OnDismiss(new Msg(Act.MlMenuClose)).Begin())
+            using (ui.Menu().OnDismiss(new Msg(Act.ComposeMenuClose)).Begin())
             {
-                for (int i = 0; i < MlFamilies.Length; i++)
+                for (int i = 0; i < ComposeFamilies.Length; i++)
                 {
-                    if (MlFamilyAvailable(i))
-                        ui.MenuCheck(_mlFamily == i, new Msg(Act.MlFamily, i), MlFamilies[i]).Key(i);
+                    if (ComposeFamilyAvailable(i))
+                        ui.MenuCheck(_composeFamily == i, new Msg(Act.ComposeFamily, i), ComposeFamilies[i]).Key(i);
                 }
             }
         }
     }
 
     // Sans is always there; serif and mono only where the Gallery found the fonts.
-    private static bool MlFamilyAvailable(int family)
+    private static bool ComposeFamilyAvailable(int family)
     {
         return family switch
         {
@@ -225,66 +229,66 @@ public sealed partial class GalleryApp
         };
     }
 
-    private void MlSizeDrop(Ui<Msg> ui)
+    private void ComposeSizeDrop(Ui<Msg> ui)
     {
-        using (MlDrop(ui, 2, 2, MlSizes[_mlSize], "Size").Begin())
+        using (ComposeDrop(ui, 2, 2, ComposeSizes[_composeSize], "Size").Begin())
         {
-            if (_mlMenu != 2)
+            if (_composeMenu != 2)
                 return;
-            using (ui.Menu().OnDismiss(new Msg(Act.MlMenuClose)).Begin())
+            using (ui.Menu().OnDismiss(new Msg(Act.ComposeMenuClose)).Begin())
             {
-                for (int i = 0; i < MlSizes.Length; i++)
-                    ui.MenuCheck(_mlSize == i, new Msg(Act.MlSize, i), MlSizes[i]).Key(i);
+                for (int i = 0; i < ComposeSizes.Length; i++)
+                    ui.MenuCheck(_composeSize == i, new Msg(Act.ComposeSize, i), ComposeSizes[i]).Key(i);
             }
         }
     }
 
-    private void MlColourDrop(Ui<Msg> ui)
+    private void ComposeColourDrop(Ui<Msg> ui)
     {
-        using (MlDrop(ui, 3, 3, null, "Colour").Begin())
+        using (ComposeDrop(ui, 3, 3, null, "Colour").Begin())
         {
-            if (_mlMenu != 3)
+            if (_composeMenu != 3)
                 return;
-            using (ui.Menu().OnDismiss(new Msg(Act.MlMenuClose)).Begin())
+            using (ui.Menu().OnDismiss(new Msg(Act.ComposeMenuClose)).Begin())
             {
-                for (int i = 0; i < MlColours.Length; i++)
-                    ui.MenuCheck(_mlColour == i, new Msg(Act.MlColour, i), MlColours[i]).Key(i);
+                for (int i = 0; i < ComposeColours.Length; i++)
+                    ui.MenuCheck(_composeColour == i, new Msg(Act.ComposeColour, i), ComposeColours[i]).Key(i);
             }
         }
     }
 
     // Beside Send: whether to check spelling, and in which languages.
-    private void MlSpellingDrop(Ui<Msg> ui)
+    private void ComposeSpellingDrop(Ui<Msg> ui)
     {
-        using (MlDrop(ui, 4, 4, "Spelling", "Spelling").Begin())
+        using (ComposeDrop(ui, 4, 4, "Spelling", "Spelling").Begin())
         {
-            if (_mlMenu != 4)
+            if (_composeMenu != 4)
                 return;
-            using (ui.Menu().OnDismiss(new Msg(Act.MlMenuClose)).Begin())
+            using (ui.Menu().OnDismiss(new Msg(Act.ComposeMenuClose)).Begin())
             {
-                ui.MenuCheck(_mlSpellOn, new Msg(Act.MlSpelling), "Check spelling").Key(1);
+                ui.MenuCheck(_composeSpellOn, new Msg(Act.ComposeSpelling), "Check spelling").Key(1);
                 ui.MenuSeparator().Key(2);
-                if (_mlLanguages.Length == 0)
-                    _mlLanguages = SpellChecker.Available();
+                if (_composeLanguages.Length == 0)
+                    _composeLanguages = SpellChecker.Available();
                 SpellChecker checker = GallerySpelling();
                 const int MaxLanguages = 12;
-                for (int i = 0; i < _mlLanguages.Length && i < MaxLanguages; i++)
+                for (int i = 0; i < _composeLanguages.Length && i < MaxLanguages; i++)
                 {
-                    string language = _mlLanguages[i];
+                    string language = _composeLanguages[i];
                     bool on = Array.IndexOf(checker.Languages, language) >= 0;
-                    ui.MenuCheck(on, new Msg(Act.MlLanguage, i), language).Key(3 + i).Disabled(!_mlSpellOn);
+                    ui.MenuCheck(on, new Msg(Act.ComposeLanguage, i), language).Key(3 + i).Disabled(!_composeSpellOn);
                 }
             }
         }
     }
 
-    private Element<Msg> MlDrop(Ui<Msg> ui, int key, int menu, string? value, string name)
+    private Element<Msg> ComposeDrop(Ui<Msg> ui, int key, int menu, string? value, string name)
     {
-        Theme t = ui.Theme;
-        bool open = _mlMenu == menu;
-        Act click = open ? Act.MlMenuClose : Act.MlMenu;
-        ColorF fill = open ? t.Pressed : ColorF.Transparent;
-        ColorF hoverFill = open ? t.Pressed : t.Hover;
+        Theme theme = ui.Theme;
+        bool open = _composeMenu == menu;
+        Act click = open ? Act.ComposeMenuClose : Act.ComposeMenu;
+        ColorF fill = open ? theme.Pressed : ColorF.Transparent;
+        ColorF hoverFill = open ? theme.Pressed : theme.Hover;
         Element<Msg> drop = ui.Row().Key(key).Role(Role.Button).Label(name).Expanded(open).Tooltip(name)
             .Gap(6).Padding(8, 4).MinHeight(32).AlignItems(Align.Center)
             .Radius(Look.ControlRadius).Fill(fill).HoverFill(hoverFill)
@@ -298,36 +302,36 @@ public sealed partial class GalleryApp
             else
             {
                 // The colour menu shows the colour itself: the text's colour while it's automatic.
-                ColorF swatch = _mlColour == 0 ? t.Text : MlColourValues[_mlColour];
+                ColorF swatch = _composeColour == 0 ? theme.Text : ComposeColourValues[_composeColour];
                 ui.Box().Key(1).Role(Role.Decoration).Size(14, 14).Radius(7).Fill(swatch);
             }
-            ui.Icon(MlChevron).Key(2).Size(14, 14).TextColor(t.MutedText).Role(Role.Decoration);
+            ui.Icon(ComposeChevron).Key(2).Size(14, 14).TextColor(theme.MutedText).Role(Role.Decoration);
         }
         return drop;
     }
 
-    private void MlMark(Ui<Msg> ui, int key, RichMark mark, string glyph, string name)
+    private void ComposeMark(Ui<Msg> ui, int key, RichMark mark, string glyph, string name)
     {
-        RichMarkState state = _mlBody.MarkState(mark);
-        var click = new Msg(Act.MlMark, (int)mark);
-        Element<Msg> tool = MlTool(ui, key, click, glyph, name, state == RichMarkState.On, mark);
+        RichMarkState state = _composeBody.MarkState(mark);
+        var click = new Msg(Act.ComposeMark, (int)mark);
+        Element<Msg> tool = ComposeTool(ui, key, click, glyph, name, state == RichMarkState.On, mark);
         if (state == RichMarkState.Mixed)
             tool.Checked(null);
     }
 
-    private static void MlBlockTool(
+    private static void ComposeBlockTool(
         Ui<Msg> ui, int key, RichBlockKind block, RichBlockKind current, string glyph, string name)
     {
-        MlTool(ui, key, new Msg(Act.MlBlock, (int)block), glyph, name, block == current);
+        ComposeTool(ui, key, new Msg(Act.ComposeBlock, (int)block), glyph, name, block == current);
     }
 
     // A toolbar button showing its mark in its own label: B in bold, I in italic, U underlined, S struck through.
-    private static Element<Msg> MlTool(
+    private static Element<Msg> ComposeTool(
         Ui<Msg> ui, int key, Msg click, string glyph, string name, bool on, RichMark look = RichMark.None)
     {
-        Theme t = ui.Theme;
-        ColorF fill = on ? t.Pressed : ColorF.Transparent;
-        ColorF hoverFill = on ? t.Pressed : t.Hover;
+        Theme theme = ui.Theme;
+        ColorF fill = on ? theme.Pressed : ColorF.Transparent;
+        ColorF hoverFill = on ? theme.Pressed : theme.Hover;
         Element<Msg> tool = ui.Paragraph().Key(key).Role(Role.Button).Label(name).Checked(on).Tooltip(name)
             .MinWidth(32).MinHeight(32).Padding(8, 4)
             .Radius(Look.ControlRadius).TextAlign(TextAlign.Center).FontSize(Look.Small).Fill(fill).HoverFill(hoverFill)
@@ -347,95 +351,99 @@ public sealed partial class GalleryApp
         return tool;
     }
 
-    private static void MlGap(Ui<Msg> ui, int key)
+    private static void ComposeGap(Ui<Msg> ui, int key)
     {
         using (ui.Box().Key(key).Padding(6, 0).Role(Role.Decoration).Begin())
             ui.Box().Key(1).Width(1).Height(20).Fill(ui.Theme.Border);
     }
 
-    private static ChildScope<Msg> MlField(Ui<Msg> ui, int key, string label)
+    private static ChildScope<Msg> ComposeField(Ui<Msg> ui, int key, string label)
     {
         ChildScope<Msg> row = ui.Row().Key(key).FillWidth().Gap(12).AlignItems(Align.Center).Begin();
         ui.Text(label).Key(1).Width(64).TextColor(ui.Theme.MutedText).Role(Role.Decoration);
         return row;
     }
 
-    private void MlContextMenu(Ui<Msg> ui)
+    private void ComposeContextMenu(Ui<Msg> ui)
     {
-        using (ui.ContextMenu().Key(950).OnDismiss(new Msg(Act.MlContextClose)).Label("Edit").Begin())
+        using (ui.ContextMenu().Key(950).OnDismiss(new Msg(Act.ComposeContextClose)).Label("Edit").Begin())
         {
-            if (_mlMisspelling is { } misspelling)
+            if (_composeMisspelling is { } misspelling)
             {
                 // The word's suggestions first, as desktops put them, then learning or ignoring it.
                 string[] suggestions = misspelling.Suggestions;
                 for (int i = 0; i < suggestions.Length; i++)
-                    ui.MenuItem(new Msg(Act.MlSuggestion, i), suggestions[i]).Key(20 + i).Bold();
+                    ui.MenuItem(new Msg(Act.ComposeSuggestion, i), suggestions[i]).Key(20 + i).Bold();
                 if (suggestions.Length == 0)
-                    ui.MenuItem(new Msg(Act.MlContextClose), "No suggestions").Key(19).Disabled();
-                ui.MenuItem(new Msg(Act.MlLearn), ui.Format($"Add “{misspelling.Word}” to dictionary")).Key(30);
-                ui.MenuItem(new Msg(Act.MlIgnore), "Ignore").Key(31);
+                    ui.MenuItem(new Msg(Act.ComposeContextClose), "No suggestions").Key(19).Disabled();
+                ui.MenuItem(new Msg(Act.ComposeLearn), ui.Format($"Add “{misspelling.Word}” to dictionary")).Key(30);
+                ui.MenuItem(new Msg(Act.ComposeIgnore), "Ignore").Key(31);
                 ui.MenuSeparator().Key(32);
             }
-            bool selected = _mlContextSubject ? _mlSubject.HasSelection : _mlBody.HasSelection;
-            ui.MenuItem(new Msg(Act.MlCut), "Cut", new KeyChord('x', KeyModifiers.Ctrl)).Key(1).Disabled(!selected);
-            ui.MenuItem(new Msg(Act.MlCopy), "Copy", new KeyChord('c', KeyModifiers.Ctrl)).Key(2).Disabled(!selected);
-            ui.MenuItem(new Msg(Act.MlPaste), "Paste", new KeyChord('v', KeyModifiers.Ctrl)).Key(3);
-            if (_mlContextSubject)
+            bool selected = _composeContextSubject ? _composeSubject.HasSelection : _composeBody.HasSelection;
+            ui.MenuItem(new Msg(Act.ComposeCut), "Cut", new KeyChord('x', KeyModifiers.Ctrl)).Key(1)
+                .Disabled(!selected);
+            ui.MenuItem(new Msg(Act.ComposeCopy), "Copy", new KeyChord('c', KeyModifiers.Ctrl)).Key(2)
+                .Disabled(!selected);
+            ui.MenuItem(new Msg(Act.ComposePaste), "Paste", new KeyChord('v', KeyModifiers.Ctrl)).Key(3);
+            if (_composeContextSubject)
                 return;
             ui.MenuSeparator().Key(4);
-            bool bold = _mlBody.MarkState(RichMark.Bold) == RichMarkState.On;
-            bool italic = _mlBody.MarkState(RichMark.Italic) == RichMarkState.On;
-            string link = _mlBody.LinkAt(_mlBody.Caret) != null ? "Edit link…" : "Link…";
-            var toggleBold = new Msg(Act.MlMark, (int)RichMark.Bold);
-            var toggleItalic = new Msg(Act.MlMark, (int)RichMark.Italic);
+            bool bold = _composeBody.MarkState(RichMark.Bold) == RichMarkState.On;
+            bool italic = _composeBody.MarkState(RichMark.Italic) == RichMarkState.On;
+            string link = _composeBody.LinkAt(_composeBody.Caret) != null ? "Edit link…" : "Link…";
+            var toggleBold = new Msg(Act.ComposeMark, (int)RichMark.Bold);
+            var toggleItalic = new Msg(Act.ComposeMark, (int)RichMark.Italic);
             ui.MenuCheck(bold, toggleBold, "Bold", new KeyChord('b', KeyModifiers.Ctrl)).Key(5);
             ui.MenuCheck(italic, toggleItalic, "Italic", new KeyChord('i', KeyModifiers.Ctrl)).Key(6);
-            ui.MenuItem(new Msg(Act.MlLink, 1), link, new KeyChord('k', KeyModifiers.Ctrl)).Key(7);
-            ui.MenuItem(new Msg(Act.MlClear), "Clear formatting").Key(8);
+            ui.MenuItem(new Msg(Act.ComposeLink, 1), link, new KeyChord('k', KeyModifiers.Ctrl)).Key(7);
+            ui.MenuItem(new Msg(Act.ComposeClear), "Clear formatting").Key(8);
         }
     }
 
-    private void MlLinkDialog(Ui<Msg> ui)
+    private void ComposeLinkDialog(Ui<Msg> ui)
     {
-        bool editing = _mlBody.LinkAt(_mlBody.Caret) != null
-            || _mlBody.LinkAt(Math.Max(0, _mlBody.SelectionStart)) != null;
+        bool editing = _composeBody.LinkAt(_composeBody.Caret) != null
+            || _composeBody.LinkAt(Math.Max(0, _composeBody.SelectionStart)) != null;
         string title = editing ? "Edit link" : "Add a link";
-        string help = _mlBody.HasSelection
+        string help = _composeBody.HasSelection
             ? "The selected text links to this address."
             : "The address goes in at the caret, as a link.";
-        using (ui.Dialog().Key(951).OnDismiss(new Msg(Act.MlLinkCancel)).Label(title).Begin())
+        using (ui.Dialog().Key(951).OnDismiss(new Msg(Act.ComposeLinkCancel)).Label(title).Begin())
         {
             ui.DialogTitle(title);
             ui.Text(help).Key(2).Wrap().TextColor(ui.Theme.MutedText);
-            ui.TextField(_mlAddress, "https://").Key(3).FillWidth().Label("Address");
+            ui.TextField(_composeAddress, "https://").Key(3).FillWidth().Label("Address");
             using (ui.Row().Key(4).Gap(8).Justify(Justify.End).Begin())
             {
                 if (editing)
-                    ui.Button(new Msg(Act.MlLinkRemove), "Remove link", ButtonKind.Destructive).Key(1);
-                ui.Button(new Msg(Act.MlLinkCancel), "Cancel").Key(2);
-                ui.Button(new Msg(Act.MlLinkOk), "OK", ButtonKind.Primary).Key(3).Default().MinWidth(80);
+                    ui.Button(new Msg(Act.ComposeLinkRemove), "Remove link", ButtonKind.Destructive).Key(1);
+                ui.Button(new Msg(Act.ComposeLinkCancel), "Cancel").Key(2);
+                ui.Button(new Msg(Act.ComposeLinkOk), "OK", ButtonKind.Primary).Key(3).Default().MinWidth(80);
             }
         }
     }
 
-    private void MlSentDialog(Ui<Msg> ui)
+    private void ComposeSentDialog(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
-        using (ui.Dialog().Key(952).OnDismiss(new Msg(Act.MlSentClose)).Label("Message sent").MaxWidth(620).Begin())
+        Theme theme = ui.Theme;
+        using (ui.Dialog().Key(952).OnDismiss(new Msg(Act.ComposeSentClose)).Label("Message sent")
+            .MaxWidth(620)
+            .Begin())
         {
             ui.DialogTitle("Message sent");
             ui.Text("HTML").Key(2).Bold();
-            ui.Text(_mlSentHtml!).Key(3)
+            ui.Text(_composeSentHtml!).Key(3)
                 .Padding(8)
-                .Radius(4).Fill(t.Hover).FontSize(Look.Small).Font(GalleryFonts.Code ?? FontId.Regular)
+                .Radius(4).Fill(theme.Hover).FontSize(Look.Small).Font(GalleryFonts.Code ?? FontId.Regular)
                 .Wrap().Selectable();
             ui.Text("Plain text").Key(4).Bold();
-            ui.Text(_mlSentPlain!).Key(5)
+            ui.Text(_composeSentPlain!).Key(5)
                 .Padding(8)
-                .Radius(4).Fill(t.Hover).FontSize(Look.Small)
+                .Radius(4).Fill(theme.Hover).FontSize(Look.Small)
                 .Wrap().Selectable();
             using (ui.Row().Key(6).Gap(8).Justify(Justify.End).Begin())
-                ui.Button(new Msg(Act.MlSentClose), "Close", ButtonKind.Primary).Key(1).Default().MinWidth(80);
+                ui.Button(new Msg(Act.ComposeSentClose), "Close", ButtonKind.Primary).Key(1).Default().MinWidth(80);
         }
     }
 
@@ -443,227 +451,233 @@ public sealed partial class GalleryApp
     {
         switch (msg.Action)
         {
-            case Act.MlTo or Act.MlCc or Act.MlBcc or Act.MlBody:
+            case Act.ComposeTo or Act.ComposeCc or Act.ComposeBcc or Act.ComposeBody:
                 break; // filtered below; the toolbar reads the body as it renders
-            case Act.MlCopies:
-                _mlCopies = !_mlCopies;
+            case Act.ComposeCopies:
+                _composeCopies = !_composeCopies;
                 break;
-            case Act.MlSend:
+            case Act.ComposeSend:
                 {
-                    if (_mlTo.Chips.Count == 0)
+                    if (_composeTo.Chips.Count == 0)
                         break;
-                    _mlSent = new MlDraft(
-                        [.. _mlTo.Chips],
-                        [.. _mlCc.Chips],
-                        [.. _mlBcc.Chips],
-                        _mlSubject.Text.ToString(),
-                        _mlBody.ToHtml());
-                    _mlSentHtml = _mlSent.Html;
-                    _mlSentPlain = _mlBody.ToPlainText();
-                    int people = _mlTo.Chips.Count + _mlCc.Chips.Count + _mlBcc.Chips.Count;
-                    _mlStatus = people == 1 ? "Sent to 1 person." : $"Sent to {people} people.";
-                    MlClear();
-                    _mlSentToast = _toasts.Show("Message sent.", NoticeKind.Success, "Undo");
+                    _composeSent = new ComposeDraft(
+                        [.. _composeTo.Chips],
+                        [.. _composeCc.Chips],
+                        [.. _composeBcc.Chips],
+                        _composeSubject.Text.ToString(),
+                        _composeBody.ToHtml());
+                    _composeSentHtml = _composeSent.Html;
+                    _composeSentPlain = _composeBody.ToPlainText();
+                    int people = _composeTo.Chips.Count + _composeCc.Chips.Count + _composeBcc.Chips.Count;
+                    _composeStatus = people == 1 ? "Sent to 1 person." : $"Sent to {people} people.";
+                    ComposeClear();
+                    _composeSentToast = _toasts.Show("Message sent.", NoticeKind.Success, "Undo");
                     break;
                 }
-            case Act.MlDiscard:
-                MlClear();
-                _mlStatus = "Draft discarded.";
+            case Act.ComposeDiscard:
+                ComposeClear();
+                _composeStatus = "Draft discarded.";
                 break;
             case Act.ToastChanged:
-                bool undoPressed = _toasts.Event == ToastEvent.Action && _toasts.Target == _mlSentToast;
-                if (undoPressed && _mlSent is { } draft)
+                bool undoPressed = _toasts.Event == ToastEvent.Action && _toasts.Target == _composeSentToast;
+                if (undoPressed && _composeSent is { } draft)
                 {
-                    _mlTo.Chips.AddRange(draft.To);
-                    _mlCc.Chips.AddRange(draft.Cc);
-                    _mlBcc.Chips.AddRange(draft.Bcc);
-                    _mlSubject.SetText(draft.Subject);
-                    _mlBody.SetHtml(draft.Html);
-                    _mlCopies |= draft.Cc.Length + draft.Bcc.Length > 0;
-                    _mlStatus = "Not sent: back to the draft.";
-                    _mlSent = null;
+                    _composeTo.Chips.AddRange(draft.To);
+                    _composeCc.Chips.AddRange(draft.Cc);
+                    _composeBcc.Chips.AddRange(draft.Bcc);
+                    _composeSubject.SetText(draft.Subject);
+                    _composeBody.SetHtml(draft.Html);
+                    _composeCopies |= draft.Cc.Length + draft.Bcc.Length > 0;
+                    _composeStatus = "Not sent: back to the draft.";
+                    _composeSent = null;
                 }
                 break;
-            case Act.MlSentClose:
-                _mlSentHtml = null;
-                _mlSentPlain = null;
+            case Act.ComposeSentClose:
+                _composeSentHtml = null;
+                _composeSentPlain = null;
                 break;
-            case Act.MlMenu:
-                _mlMenu = msg.Id;
+            case Act.ComposeMenu:
+                _composeMenu = msg.Id;
                 break;
-            case Act.MlMenuClose:
-                _mlMenu = 0;
+            case Act.ComposeMenuClose:
+                _composeMenu = 0;
                 break;
-            case Act.MlFamily:
-                _mlFamily = msg.Id;
-                _mlMenu = 0;
+            case Act.ComposeFamily:
+                _composeFamily = msg.Id;
+                _composeMenu = 0;
                 break;
-            case Act.MlSize:
-                _mlSize = msg.Id;
-                _mlMenu = 0;
+            case Act.ComposeSize:
+                _composeSize = msg.Id;
+                _composeMenu = 0;
                 break;
-            case Act.MlColour:
-                _mlColour = msg.Id;
-                _mlMenu = 0;
+            case Act.ComposeColour:
+                _composeColour = msg.Id;
+                _composeMenu = 0;
                 break;
-            case Act.MlMark:
-                _mlBody.ToggleMark((RichMark)msg.Id);
-                _mlContext = false;
+            case Act.ComposeMark:
+                _composeBody.ToggleMark((RichMark)msg.Id);
+                _composeContext = false;
                 break;
-            case Act.MlBlock:
-                _mlBody.ToggleBlock((RichBlockKind)msg.Id);
+            case Act.ComposeBlock:
+                _composeBody.ToggleBlock((RichBlockKind)msg.Id);
                 break;
-            case Act.MlClear:
-                _mlBody.ClearFormatting();
-                _mlContext = false;
+            case Act.ComposeClear:
+                _composeBody.ClearFormatting();
+                _composeContext = false;
                 break;
-            case Act.MlLink:
+            case Act.ComposeLink:
                 // The toolbar, the context menu, Ctrl+K: edit the link here. Ctrl+click on a link: a real client
                 // opens it.
-                if (msg.Id == 0 && _mlBody.LinkAction == RichLinkAction.Open && _mlBody.LinkClicked is { } address)
+                bool opened = msg.Id == 0 && _composeBody.LinkAction == RichLinkAction.Open;
+                if (opened && _composeBody.LinkClicked is { } address)
                 {
                     _toasts.Show($"Would open {address}", NoticeKind.Info, timeout: 3);
                     break;
                 }
-                _mlContext = false;
-                _mlLinkOpen = true;
-                string current = _mlBody.LinkAt(_mlBody.Caret) ?? _mlBody.LinkAt(_mlBody.SelectionStart) ?? "https://";
-                _mlAddress.SetText(current);
-                _mlAddress.SelectAll();
+                _composeContext = false;
+                _composeLinkOpen = true;
+                string current = _composeBody.LinkAt(_composeBody.Caret)
+                    ?? _composeBody.LinkAt(_composeBody.SelectionStart)
+                    ?? "https://";
+                _composeAddress.SetText(current);
+                _composeAddress.SelectAll();
                 break;
-            case Act.MlLinkOk:
-                _mlBody.SetLink(_mlAddress.Text.Trim().ToString());
-                _mlLinkOpen = false;
+            case Act.ComposeLinkOk:
+                _composeBody.SetLink(_composeAddress.Text.Trim().ToString());
+                _composeLinkOpen = false;
                 break;
-            case Act.MlLinkRemove:
-                _mlBody.SetLink(null);
-                _mlLinkOpen = false;
+            case Act.ComposeLinkRemove:
+                _composeBody.SetLink(null);
+                _composeLinkOpen = false;
                 break;
-            case Act.MlLinkCancel:
-                _mlLinkOpen = false;
+            case Act.ComposeLinkCancel:
+                _composeLinkOpen = false;
                 break;
-            case Act.MlContext:
-                _mlContext = true;
-                _mlContextSubject = msg.Id == 1;
-                if (_mlContextSubject)
-                    _mlMisspelling = _mlSubject.SpellingAt(_mlSubject.Caret);
+            case Act.ComposeContext:
+                _composeContext = true;
+                _composeContextSubject = msg.Id == 1;
+                if (_composeContextSubject)
+                    _composeMisspelling = _composeSubject.SpellingAt(_composeSubject.Caret);
                 else
-                    _mlMisspelling = _mlBody.SpellingAt(_mlBody.Caret);
+                    _composeMisspelling = _composeBody.SpellingAt(_composeBody.Caret);
                 break;
-            case Act.MlContextClose:
-                _mlContext = false;
+            case Act.ComposeContextClose:
+                _composeContext = false;
                 break;
-            case Act.MlSuggestion when _mlMisspelling is { } misspelling && msg.Id < misspelling.Suggestions.Length:
+            case Act.ComposeSuggestion
+                when _composeMisspelling is { } misspelling && msg.Id < misspelling.Suggestions.Length:
                 string suggestion = misspelling.Suggestions[msg.Id];
-                if (_mlContextSubject)
-                    _mlSubject.ReplaceSpelling(misspelling, suggestion);
+                if (_composeContextSubject)
+                    _composeSubject.ReplaceSpelling(misspelling, suggestion);
                 else
-                    _mlBody.ReplaceSpelling(misspelling, suggestion);
-                _mlContext = false;
+                    _composeBody.ReplaceSpelling(misspelling, suggestion);
+                _composeContext = false;
                 break;
-            case Act.MlLearn when _mlMisspelling is { } misspelling:
+            case Act.ComposeLearn when _composeMisspelling is { } misspelling:
                 GallerySpelling().Learn(misspelling.Word);
-                _mlContext = false;
+                _composeContext = false;
                 break;
-            case Act.MlIgnore when _mlMisspelling is { } misspelling:
+            case Act.ComposeIgnore when _composeMisspelling is { } misspelling:
                 GallerySpelling().Ignore(misspelling.Word);
-                _mlContext = false;
+                _composeContext = false;
                 break;
-            case Act.MlSpelling:
-                _mlSpellOn = !_mlSpellOn;
-                _mlMenu = 0;
+            case Act.ComposeSpelling:
+                _composeSpellOn = !_composeSpellOn;
+                _composeMenu = 0;
                 break;
-            case Act.MlLanguage when msg.Id < _mlLanguages.Length:
+            case Act.ComposeLanguage when msg.Id < _composeLanguages.Length:
                 {
                     // Several languages may be on at once: a word is wrong only if every one says so.
                     SpellChecker checker = GallerySpelling();
                     var list = new List<string>(checker.Languages);
-                    if (!list.Remove(_mlLanguages[msg.Id]))
-                        list.Add(_mlLanguages[msg.Id]);
+                    if (!list.Remove(_composeLanguages[msg.Id]))
+                        list.Add(_composeLanguages[msg.Id]);
                     if (list.Count == 0)
                         break; // keep one
                     checker.Languages = [.. list];
-                    _mlMenu = 0;
+                    _composeMenu = 0;
                     break;
                 }
-            case Act.MlCut or Act.MlCopy when _mlContextSubject:
-                _mlContext = false;
-                if (!_mlSubject.HasSelection)
+            case Act.ComposeCut or Act.ComposeCopy when _composeContextSubject:
+                _composeContext = false;
+                if (!_composeSubject.HasSelection)
                     break;
-                ctx.TextInput?.SetClipboardText(_mlSubject.SelectedText);
-                if (msg.Action == Act.MlCut)
-                    _mlSubject.DeleteBackward();
+                ctx.TextInput?.SetClipboardText(_composeSubject.SelectedText);
+                if (msg.Action == Act.ComposeCut)
+                    _composeSubject.DeleteBackward();
                 break;
-            case Act.MlPaste when _mlContextSubject:
-                _mlContext = false;
+            case Act.ComposePaste when _composeContextSubject:
+                _composeContext = false;
                 if (ctx.TextInput is not { } plain)
                     break;
-                int length = plain.GetClipboardText(ref _mlClip);
-                _mlSubject.Insert(_mlClip.AsSpan(0, length));
+                int length = plain.GetClipboardText(ref _composeClip);
+                _composeSubject.Insert(_composeClip.AsSpan(0, length));
                 break;
-            case Act.MlCut or Act.MlCopy:
-                _mlContext = false;
-                if (!_mlBody.HasSelection)
+            case Act.ComposeCut or Act.ComposeCopy:
+                _composeContext = false;
+                if (!_composeBody.HasSelection)
                     break;
-                ctx.TextInput?.SetClipboard(_mlBody.SelectedText(), _mlBody.SelectedHtml());
-                if (msg.Action == Act.MlCut)
-                    _mlBody.DeleteBackward();
+                ctx.TextInput?.SetClipboard(_composeBody.SelectedText(), _composeBody.SelectedHtml());
+                if (msg.Action == Act.ComposeCut)
+                    _composeBody.DeleteBackward();
                 break;
-            case Act.MlPaste:
+            case Act.ComposePaste:
                 {
-                    _mlContext = false;
+                    _composeContext = false;
                     if (ctx.TextInput is not { } input)
                         break;
                     // HTML when the clipboard has it, keeping the formatting; else plain text.
-                    int htmlLength = input.GetClipboardHtml(ref _mlClip);
+                    int htmlLength = input.GetClipboardHtml(ref _composeClip);
                     if (htmlLength > 0)
                     {
-                        _mlBody.PasteHtml(new string(_mlClip, 0, htmlLength));
+                        _composeBody.PasteHtml(new string(_composeClip, 0, htmlLength));
                     }
                     else
                     {
-                        int textLength = input.GetClipboardText(ref _mlClip);
-                        _mlBody.Paste(_mlClip.AsSpan(0, textLength));
+                        int textLength = input.GetClipboardText(ref _composeClip);
+                        _composeBody.Paste(_composeClip.AsSpan(0, textLength));
                     }
                     break;
                 }
             default:
                 return;
         }
-        MlFilterAll();
+        ComposeFilterAll();
     }
 
-    private void MlClear()
+    private void ComposeClear()
     {
-        _mlTo.Chips.Clear();
-        _mlCc.Chips.Clear();
-        _mlBcc.Chips.Clear();
-        _mlTo.Editor.SetText("");
-        _mlCc.Editor.SetText("");
-        _mlBcc.Editor.SetText("");
-        _mlSubject.SetText("");
-        _mlBody.SetText("");
-        _mlLinkOpen = false;
-        _mlContext = false;
-        _mlMenu = 0;
+        _composeTo.Chips.Clear();
+        _composeCc.Chips.Clear();
+        _composeBcc.Chips.Clear();
+        _composeTo.Editor.SetText("");
+        _composeCc.Editor.SetText("");
+        _composeBcc.Editor.SetText("");
+        _composeSubject.SetText("");
+        _composeBody.SetText("");
+        _composeLinkOpen = false;
+        _composeContext = false;
+        _composeMenu = 0;
     }
 
-    private void MlFilterAll()
+    private void ComposeFilterAll()
     {
-        MlFilter(_mlTo, _mlToMatches);
-        MlFilter(_mlCc, _mlCcMatches);
-        MlFilter(_mlBcc, _mlBccMatches);
-        _mlOutside = MlOutside();
+        ComposeFilter(_composeTo, _composeToMatches);
+        ComposeFilter(_composeCc, _composeCcMatches);
+        ComposeFilter(_composeBcc, _composeBccMatches);
+        _composeOutside = ComposeOutside();
     }
 
     // The contacts whose name or address holds the typed text, leaving out anyone already on the message.
-    private void MlFilter(ChipState field, List<string> into)
+    private void ComposeFilter(ChipState field, List<string> into)
     {
         into.Clear();
         ReadOnlySpan<char> typed = field.Editor.Text.Trim();
-        foreach ((string name, string address) in MlContacts)
+        foreach ((string name, string address) in ComposeContacts)
         {
-            bool onMessage = _mlTo.Chips.Contains(name) || _mlCc.Chips.Contains(name) || _mlBcc.Chips.Contains(name);
+            bool onMessage = _composeTo.Chips.Contains(name)
+                || _composeCc.Chips.Contains(name)
+                || _composeBcc.Chips.Contains(name);
             if (onMessage)
                 continue;
             bool matches = typed.IsEmpty
@@ -675,15 +689,15 @@ public sealed partial class GalleryApp
     }
 
     // The banner's text while someone outside the domain is on the message, else "".
-    private string MlOutside()
+    private string ComposeOutside()
     {
         string first = "";
         int count = 0;
-        foreach (ChipState field in (ReadOnlySpan<ChipState>)[_mlTo, _mlCc, _mlBcc])
+        foreach (ChipState field in (ReadOnlySpan<ChipState>)[_composeTo, _composeCc, _composeBcc])
         {
             foreach (string chip in field.Chips)
             {
-                if (MlAddressOf(chip).EndsWith("@" + MlDomain, StringComparison.OrdinalIgnoreCase))
+                if (ComposeAddressOf(chip).EndsWith("@" + ComposeDomain, StringComparison.OrdinalIgnoreCase))
                     continue;
                 if (count == 0)
                     first = chip;
@@ -693,14 +707,14 @@ public sealed partial class GalleryApp
         return count switch
         {
             0 => "",
-            1 => $"{first} is outside {MlDomain}. Check before sending.",
-            _ => $"{first} and {count - 1} more are outside {MlDomain}. Check before sending.",
+            1 => $"{first} is outside {ComposeDomain}. Check before sending.",
+            _ => $"{first} and {count - 1} more are outside {ComposeDomain}. Check before sending.",
         };
     }
 
-    private static string MlAddressOf(string chip)
+    private static string ComposeAddressOf(string chip)
     {
-        foreach ((string name, string address) in MlContacts)
+        foreach ((string name, string address) in ComposeContacts)
         {
             if (name == chip)
                 return address;

@@ -41,37 +41,49 @@ public enum Act : ushort
     RichLinkKey, RichLinkOpen, RichLinkSave, RichLinkRemove, RichLinkCancel,
     DrawLift, DrawAngle, DrawCorner, DrawLine, DrawIcon, DrawFit, DrawPick, DrawPicked, DrawOwnClear,
     DrawTurn, DrawGrow, DrawNudge, DrawFade, DrawTransformReset, DrawPress,
-    MoPill, MoAllPills, MoSend, MoSlide, MoSave, MoSaveReset, MoPanel, MoKind, MoNext, MoPrev, MoCluster, MoClusterPick,
-    MoGlass, MoReduce, MoMode, MoMove,
-    DdListDrop, DdRowKey, DdListReset, DdBucket, DdTray, DdSortReset, DdBoard, DdBin, DdBoardClear,
-    DdSwipe, DdSwipeKey, DdSwipeReset, DdFiles, DdFilesClear,
-    CuKnob, CuRate, CuStarKey, CuStarHover, CuPad, CuPadKey, CuPadX, CuPadY, CuSky, CuAlarm, CuLoad, CuLoaded,
-    CuLoadFailed, CuLoadClear,
-    BdSearch, BdTag, BdDrop, BdKey, BdOpen, BdClose, BdStep, BdMoveTo, BdDelete, BdAdd,
-    IbFolder, IbUnreadOnly, IbSearch, IbOpen, IbStar, IbUnread, IbArchive, IbKey,
-    FbTree, FbTable, FbSplit, FbBack, FbForward, FbUp, FbCrumb, FbFilter, FbNewFolder, FbDelete, FbDeleteYes,
-    FbDeleteNo,
-    FbMenu, FbMenuClose, FbOpen, FbSelectAll, FbKey,
-    EdMenu, EdMenuClose, EdSub, EdSubClose, EdChanged, EdSplit, EdNew, EdOpen, EdOpened, EdDrop, EdSave, EdSaveAs,
-    EdExport, EdSaved,
-    EdClose, EdCloseSave, EdCloseDiscard, EdCloseCancel, EdTab, EdTabStep, EdTabDrop, EdTabMove, EdStyle, EdSelectAll,
-    EdCut, EdCopy, EdPaste,
-    EdFind, EdFindText, EdFindCase, EdFindNext, EdFindPrev, EdFindKey, EdFindClose, EdOutlineGo, EdOutlineToggle,
-    EdStatusToggle,
-    EdZoom, EdZoomTo, EdContext, EdContextClose, EdSuggest, EdLearn, EdIgnore, EdKeys, EdAbout, EdDialogClose,
-    SkSelect, SkRange, SkResize, SkHover, SkDrop, SkKey, SkSide, SkType, SkShares, SkLimit, SkReview, SkReviewClose,
-    SkPlace, SkCancelOrder,
-    ChOpen, ChEdges, ChLatest, ChKey, ChSend, ChDraft, ChHeart, ChCheck, ChReply, ChReplyCancel, ChQuote,
-    StSection, StReveal, StNotify, StDigest, StField, StDiscard, StSave,
-    GlTab, GlTabLook, GlLook, GlSolid, GlPlayer, GlCluster, GlPlay, GlNotify, GlDismiss,
-    SpPreset, SpSlide, SpStage,
-    MlTo, MlCc, MlBcc, MlCopies, MlSend, MlDiscard, MlSentClose, MlBody, MlMenu, MlMenuClose, MlFamily, MlSize,
-    MlColour,
-    MlMark, MlBlock, MlClear, MlLink, MlLinkOk, MlLinkRemove, MlLinkCancel, MlContext, MlContextClose, MlCut, MlCopy,
-    MlPaste,
-    MlSuggestion, MlLearn, MlIgnore, MlSpelling, MlLanguage,
-    RmFilter, RmSearch, RmTable, RmAlertOpen, RmAck, RmAckAll, RmRestart, RmRestartYes, RmRestartNo, RmWake, RmMenu,
-    RmMenuClose, RmScript, RmUpdates,
+    MotionPill, MotionAllPills, MotionSend, MotionSlide, MotionSave, MotionSaveReset, MotionPanel, MotionKind,
+    MotionNext, MotionPrev, MotionCluster, MotionClusterPick,
+    MotionGlass, MotionReduce, MotionMode, MotionMove,
+    DragListDrop, DragRowKey, DragListReset, DragBucket, DragTray, DragSortReset, DragBoard, DragBin, DragBoardClear,
+    DragSwipe, DragSwipeKey, DragSwipeReset, DragFiles, DragFilesClear,
+    CustomKnob, CustomRate, CustomStarKey, CustomStarHover, CustomPad, CustomPadKey, CustomPadX, CustomPadY, CustomSky,
+    CustomAlarm, CustomLoad, CustomLoaded,
+    CustomLoadFailed, CustomLoadClear,
+    BoardSearch, BoardTag, BoardDrop, BoardKey, BoardOpen, BoardClose, BoardStep, BoardMoveTo, BoardDelete, BoardAdd,
+    InboxFolder, InboxUnreadOnly, InboxSearch, InboxOpen, InboxStar, InboxUnread, InboxArchive, InboxKey,
+    BrowserTree, BrowserTable, BrowserSplit, BrowserBack, BrowserForward, BrowserUp, BrowserCrumb, BrowserFilter,
+    BrowserNewFolder, BrowserDelete, BrowserDeleteYes,
+    BrowserDeleteNo,
+    BrowserMenu, BrowserMenuClose, BrowserOpen, BrowserSelectAll, BrowserKey,
+    EditorMenu, EditorMenuClose, EditorSub, EditorSubClose, EditorChanged, EditorSplit, EditorNew, EditorOpen,
+    EditorOpened, EditorDrop, EditorSave, EditorSaveAs,
+    EditorExport, EditorSaved,
+    EditorClose, EditorCloseSave, EditorCloseDiscard, EditorCloseCancel, EditorTab, EditorTabStep, EditorTabDrop,
+    EditorTabMove, EditorStyle, EditorSelectAll,
+    EditorCut, EditorCopy, EditorPaste,
+    EditorFind, EditorFindText, EditorFindCase, EditorFindNext, EditorFindPrev, EditorFindKey, EditorFindClose,
+    EditorOutlineGo, EditorOutlineToggle,
+    EditorStatusToggle,
+    EditorZoom, EditorZoomTo, EditorContext, EditorContextClose, EditorSuggest, EditorLearn, EditorIgnore, EditorKeys,
+    EditorAbout, EditorDialogClose,
+    StockSelect, StockRange, StockResize, StockHover, StockDrop, StockKey, StockSide, StockType, StockShares,
+    StockLimit, StockReview, StockReviewClose,
+    StockPlace, StockCancelOrder,
+    ChatOpen, ChatEdges, ChatLatest, ChatKey, ChatSend, ChatDraft, ChatHeart, ChatCheck, ChatReply, ChatReplyCancel,
+    ChatQuote,
+    SettingsSection, SettingsReveal, SettingsNotify, SettingsDigest, SettingsField, SettingsDiscard, SettingsSave,
+    GlassTab, GlassTabLook, GlassLook, GlassSolid, GlassPlayer, GlassCluster, GlassPlay, GlassNotify, GlassDismiss,
+    LabPreset, LabSlide, LabStage,
+    ComposeTo, ComposeCc, ComposeBcc, ComposeCopies, ComposeSend, ComposeDiscard, ComposeSentClose, ComposeBody,
+    ComposeMenu, ComposeMenuClose, ComposeFamily, ComposeSize,
+    ComposeColour,
+    ComposeMark, ComposeBlock, ComposeClear, ComposeLink, ComposeLinkOk, ComposeLinkRemove, ComposeLinkCancel,
+    ComposeContext, ComposeContextClose, ComposeCut, ComposeCopy,
+    ComposePaste,
+    ComposeSuggestion, ComposeLearn, ComposeIgnore, ComposeSpelling, ComposeLanguage,
+    FleetFilter, FleetSearch, FleetTable, FleetAlertOpen, FleetAck, FleetAckAll, FleetRestart, FleetRestartYes,
+    FleetRestartNo, FleetWake, FleetMenu,
+    FleetMenuClose, FleetScript, FleetUpdates,
 }
 
 public readonly record struct Msg(Act Action, int Id = 0);
@@ -141,8 +153,8 @@ public sealed partial class GalleryApp : UiApp<Msg>
 
     protected override void Render(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
-        ui.Root.Fill(t.Background);
+        Theme theme = ui.Theme;
+        ui.Root.Fill(theme.Background);
         ui.Shortcut('k', KeyModifiers.Ctrl, new Msg(Act.FocusSearch));
         Glow(ui);
         if (ui.CustomFrame)
@@ -256,9 +268,9 @@ public sealed partial class GalleryApp : UiApp<Msg>
     // Two soft pools of the accent and its partner behind everything, which the glass sidebar bends.
     private void Glow(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
-        float alpha = t.IsDark ? 0.30f : 0.22f;
-        ColorF accent = t.Accent;
+        Theme theme = ui.Theme;
+        float alpha = theme.IsDark ? 0.30f : 0.22f;
+        ColorF accent = theme.Accent;
         ColorF partner = Look.Partner(_accent);
         ui.Box().Key(1).Role(Role.Decoration)
             .Absolute(-260, -320).Size(900, 900)
@@ -278,18 +290,18 @@ public sealed partial class GalleryApp : UiApp<Msg>
     // The window's own title bar: the Gallery draws its frame (WindowFrame.Custom), so the bar runs across the glow.
     private static void TitleBar(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (ui.TitleBar().Key(9).Padding(new Edges(16, 0, 0, 0)).Begin())
         {
             ui.WindowButtons(TitleBarSide.Start);
-            ui.Text("gpu-cs · Gallery").Key(1).Grow().FontSize(Look.Small).TextColor(t.Text);
+            ui.Text("gpu-cs · Gallery").Key(1).Grow().FontSize(Look.Small).TextColor(theme.Text);
             ui.WindowButtons();
         }
     }
 
     private void Sidebar(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         // One width at every window size: 248 under 1200 px and 284 over it jumped 36 px in a frame as a resize
         // crossed the breakpoint, which the user saw as the sidebar stretching.
         using (ui.Column().Key(1).Width(248).FillHeight().Padding(14).Begin())
@@ -303,26 +315,26 @@ public sealed partial class GalleryApp : UiApp<Msg>
             {
                 using (ui.Box().Key(1).Role(Role.Decoration)
                     .Size(36, 36).Center()
-                    .Radius(11).LinearGradient(t.Accent, Look.Partner(_accent), 135)
-                    .Shadow(0, 6, 16, t.Accent.WithAlpha(0.35f))
+                    .Radius(11).LinearGradient(theme.Accent, Look.Partner(_accent), 135)
+                    .Shadow(0, 6, 16, theme.Accent.WithAlpha(0.35f))
                     .Begin())
-                    ui.Icon(Look.Sparkle).Key(1).Size(20, 20).TextColor(t.OnAccent);
+                    ui.Icon(Look.Sparkle).Key(1).Size(20, 20).TextColor(theme.OnAccent);
                 using (ui.Column().Key(2).Gap(1).Begin())
                 {
                     ui.Text("gpu-cs").Key(1).FontSize(Look.Lead).Bold();
-                    ui.Text("Gallery").Key(2).FontSize(Look.Caption).TextColor(t.MutedText);
+                    ui.Text("Gallery").Key(2).FontSize(Look.Caption).TextColor(theme.MutedText);
                 }
             }
 
             // Search.
             // A faint wash over the glass: white in the dark theme, black in the light.
-            ColorF searchFill = t.IsDark ? new ColorF(1, 1, 1, 0.05f) : new ColorF(0, 0, 0, 0.04f);
+            ColorF searchFill = theme.IsDark ? new ColorF(1, 1, 1, 0.05f) : new ColorF(0, 0, 0, 0.04f);
             using (ui.Row().Key(2)
                 .Gap(8).AlignItems(Align.Center).Padding(10, 0).Height(36)
-                .Radius(Look.ControlRadius).Fill(searchFill).Border(1, t.Border).RingsFocus()
+                .Radius(Look.ControlRadius).Fill(searchFill).Border(1, theme.Border).RingsFocus()
                 .Begin())
             {
-                ui.Icon(Look.Search).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(t.MutedText);
+                ui.Icon(Look.Search).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(theme.MutedText);
                 ui.TextField(_search, "Search pages").Key("search").Label("Search pages")
                     .Grow().Padding(0, 6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
@@ -331,7 +343,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
                 {
                     ui.Text("Ctrl K").Key(3).Role(Role.Decoration)
                         .Padding(6, 2)
-                        .FontSize(Look.Caption - 1).TextColor(t.MutedText).Radius(6).Border(1, t.Border);
+                        .FontSize(Look.Caption - 1).TextColor(theme.MutedText).Radius(6).Border(1, theme.Border);
                 }
             }
 
@@ -351,19 +363,19 @@ public sealed partial class GalleryApp : UiApp<Msg>
                         group = entry.Group;
                         ui.Text(group).Key(500 + i).Role(Role.Decoration)
                             .Padding(new Edges(10, 14, 10, 6))
-                            .FontSize(Look.Caption).Bold().TextColor(t.MutedText);
+                            .FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
                     }
                     NavItem(ui, i, entry);
                     shown++;
                 }
                 if (shown == 0)
-                    ui.Text("No page matches.").Key(999).FontSize(Look.Small).TextColor(t.MutedText).Padding(10, 8);
+                    ui.Text("No page matches.").Key(999).FontSize(Look.Small).TextColor(theme.MutedText).Padding(10, 8);
             }
 
             // Look: light, dark or system, and the accent.
             using (ui.Column().Key(4)
                 .Gap(12).Padding(new Edges(4, 12, 4, 4))
-                .Border(new Edges(0, 1, 0, 0), t.Border)
+                .Border(new Edges(0, 1, 0, 0), theme.Border)
                 .Begin())
             {
                 using (ui.Segmented().Key(1).Label("Appearance").Begin())
@@ -381,7 +393,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
                     for (int accent = 0; accent < Look.Accents.Length; accent++)
                     {
                         bool on = accent == _accent;
-                        ColorF ring = on ? t.Text : ColorF.Transparent;
+                        ColorF ring = on ? theme.Text : ColorF.Transparent;
                         string name = Look.AccentNames[accent];
                         using (ui.Box().Key(accent + 1).Role(Role.RadioButton, on).Label(name).Tooltip(name)
                             .Size(26, 26).Center()
@@ -397,21 +409,21 @@ public sealed partial class GalleryApp : UiApp<Msg>
 
     private void NavItem(Ui<Msg> ui, int key, in Entry entry)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         bool selected = entry.Page == _page;
-        float selectedAlpha = t.IsDark ? 0.20f : 0.12f;
-        ColorF fill = selected ? t.Accent.WithAlpha(selectedAlpha) : ColorF.Transparent;
-        ColorF hoverFill = selected ? fill : t.Hover;
-        ColorF iconColor = selected ? t.AccentText : t.MutedText;
+        float selectedAlpha = theme.IsDark ? 0.20f : 0.12f;
+        ColorF fill = selected ? theme.Accent.WithAlpha(selectedAlpha) : ColorF.Transparent;
+        ColorF hoverFill = selected ? fill : theme.Hover;
+        ColorF iconColor = selected ? theme.AccentText : theme.MutedText;
         using (ui.Row().Key(key + 1).Role(Role.Tab, selected).Label(entry.Name)
             .Gap(11).Padding(10, 8).AlignItems(Align.Center)
-            .Radius(Look.ControlRadius).Fill(fill).HoverFill(hoverFill).PressedFill(t.Pressed)
+            .Radius(Look.ControlRadius).Fill(fill).HoverFill(hoverFill).PressedFill(theme.Pressed)
             .OnClick(new Msg(Act.Go, (int)entry.Page))
             .Begin())
         {
             ui.Icon(entry.Icon).Key(1).Role(Role.Decoration).Size(18, 18).TextColor(iconColor);
             ui.Text(entry.Name).Key(2).Role(Role.Decoration)
-                .FontSize(Look.Small + 0.5f).TextColor(t.Text).Bold(selected);
+                .FontSize(Look.Small + 0.5f).TextColor(theme.Text).Bold(selected);
         }
     }
 
@@ -455,28 +467,28 @@ public sealed partial class GalleryApp : UiApp<Msg>
     /// <summary>The top of a page: what kind of page, its name and what it shows.</summary>
     private static void Header(Ui<Msg> ui, string kind, string title, string text)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (ui.Column().Key(1).Gap(10).Begin())
         {
-            ui.Text(kind).Key(1).FontSize(Look.Caption).Bold().TextColor(t.AccentText);
+            ui.Text(kind).Key(1).FontSize(Look.Caption).Bold().TextColor(theme.AccentText);
             ui.Text(title).Key(2).FontSize(Look.Title).Bold().LineHeight(1.1f);
-            ui.Text(text).Key(3).FontSize(Look.Lead).TextColor(t.MutedText).Wrap().MaxWidth(680).LineHeight(1.45f);
+            ui.Text(text).Key(3).FontSize(Look.Lead).TextColor(theme.MutedText).Wrap().MaxWidth(680).LineHeight(1.45f);
         }
     }
 
     /// <summary>A card on a page: a title, a line on what it is for, then its stage.</summary>
     private static ChildScope<Msg> Card(Ui<Msg> ui, int key, string title, string text)
     {
-        Theme t = ui.Theme;
-        ColorF shadow = new(0, 0, 0, t.IsDark ? 0.25f : 0.04f);
+        Theme theme = ui.Theme;
+        ColorF shadow = new(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
         ChildScope<Msg> card = ui.Column().Key(key)
             .Gap(18).Padding(24)
-            .Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border).Shadow(0, 1, 2, shadow)
+            .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border).Shadow(0, 1, 2, shadow)
             .Begin();
         using (ui.Column().Key(100).Gap(4).Begin())
         {
             ui.Text(title).Key(1).FontSize(Look.Lead).Bold();
-            ui.Text(text).Key(2).FontSize(Look.Small).TextColor(t.MutedText).Wrap().LineHeight(1.4f);
+            ui.Text(text).Key(2).FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
         }
         return card;
     }

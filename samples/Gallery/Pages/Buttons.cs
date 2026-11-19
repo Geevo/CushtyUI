@@ -29,7 +29,7 @@ public sealed partial class GalleryApp
 
     private void ButtonsPage(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         Header(
             ui,
             "COMPONENTS",
@@ -50,26 +50,26 @@ public sealed partial class GalleryApp
                 ui.Button(new Msg(Act.Click, 1), ButtonNames[1]).Key(2);
                 ui.Button(new Msg(Act.Click, 2), ButtonNames[2], ButtonKind.Destructive).Key(3);
                 ui.Button(new Msg(Act.None), "Disabled", ButtonKind.Primary).Key(4).Disabled();
-                ui.Box().Key(5).Role(Role.Decoration).Size(1, 28).Fill(t.Border);
+                ui.Box().Key(5).Role(Role.Decoration).Size(1, 28).Fill(theme.Border);
                 // Made from a row, an icon and text: a button needs nothing more than a click and a role.
-                ColorF tint = t.Accent.WithAlpha(t.IsDark ? 0.18f : 0.10f);
-                ColorF hoverTint = t.Accent.WithAlpha(t.IsDark ? 0.26f : 0.16f);
-                ColorF pressedTint = t.Accent.WithAlpha(t.IsDark ? 0.34f : 0.22f);
-                ColorF tintText = t.Readable(t.Accent, tint);
+                ColorF tint = theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f);
+                ColorF hoverTint = theme.Accent.WithAlpha(theme.IsDark ? 0.26f : 0.16f);
+                ColorF pressedTint = theme.Accent.WithAlpha(theme.IsDark ? 0.34f : 0.22f);
+                ColorF tintText = theme.Readable(theme.Accent, tint);
                 using (ui.Row().Key(6).Role(Role.Button).Label(ButtonNames[3])
                     .Gap(8).Padding(14, 7).AlignItems(Align.Center)
-                    .Radius(t.Radius).Fill(tint).HoverFill(hoverTint).PressedFill(pressedTint)
+                    .Radius(theme.Radius).Fill(tint).HoverFill(hoverTint).PressedFill(pressedTint)
                     .OnClick(new Msg(Act.Click, 3))
                     .Begin())
                 {
                     ui.Icon(Look.Plus).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(tintText);
                     ui.Text(ButtonNames[3]).Key(2).Role(Role.Decoration).TextColor(tintText).Bold();
                 }
-                ColorF likeFill = _liked ? t.Error.WithAlpha(0.14f) : ColorF.Transparent;
-                ColorF heart = _liked ? t.Error : t.MutedText;
+                ColorF likeFill = _liked ? theme.Error.WithAlpha(0.14f) : ColorF.Transparent;
+                ColorF heart = _liked ? theme.Error : theme.MutedText;
                 using (ui.Box().Key(7).Role(Role.Switch, _liked).Label("Like").Tooltip(_liked ? "Liked" : "Like")
                     .Size(36, 36).Center()
-                    .Radius(18).Border(1, t.Border).Fill(likeFill).HoverFill(t.Hover)
+                    .Radius(18).Border(1, theme.Border).Fill(likeFill).HoverFill(theme.Hover)
                     .OnClick(new Msg(Act.Like))
                     .Begin())
                     ui.Icon(Look.Heart).Key(1).Role(Role.Decoration).Size(18, 18).TextColor(heart);
@@ -110,7 +110,7 @@ public sealed partial class GalleryApp
                     (false, true) => "Bluetooth only.",
                     _ => "Both radios off.",
                 };
-                ui.Text(radios).Key(4).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text(radios).Key(4).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
 
@@ -154,18 +154,18 @@ public sealed partial class GalleryApp
                     for (int i = 0; i < Topics.Length; i++)
                     {
                         bool on = _topics[i];
-                        ColorF fill = on ? t.Accent : ColorF.Transparent;
-                        ColorF border = on ? t.Accent : t.FieldBorder;
-                        ColorF hoverFill = on ? t.Accent.Mix(t.Text, 0.1f) : t.Hover;
-                        ColorF text = on ? t.OnAccent : t.Text;
+                        ColorF fill = on ? theme.Accent : ColorF.Transparent;
+                        ColorF border = on ? theme.Accent : theme.FieldBorder;
+                        ColorF hoverFill = on ? theme.Accent.Mix(theme.Text, 0.1f) : theme.Hover;
+                        ColorF text = on ? theme.OnAccent : theme.Text;
                         using (ui.Row().Key(i + 1).Role(Role.Checkbox, on).Label(Topics[i])
                             .Gap(6).Padding(12, 6).AlignItems(Align.Center)
-                            .Radius(99).Fill(fill).Border(1, border).HoverFill(hoverFill).Animate(t.Spring)
+                            .Radius(99).Fill(fill).Border(1, border).HoverFill(hoverFill).Animate(theme.Spring)
                             .OnClick(new Msg(Act.Check, TopicCheck + i))
                             .Begin())
                         {
                             if (on)
-                                ui.Icon(Look.Check).Key(1).Role(Role.Decoration).Size(14, 14).TextColor(t.OnAccent);
+                                ui.Icon(Look.Check).Key(1).Role(Role.Decoration).Size(14, 14).TextColor(theme.OnAccent);
                             ui.Text(Topics[i]).Key(2).Role(Role.Decoration).FontSize(Look.Small).TextColor(text);
                         }
                     }
@@ -177,24 +177,24 @@ public sealed partial class GalleryApp
     // What the last button did, so pressing one visibly does something.
     private void Result(Ui<Msg> ui, int key, string? empty)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (ui.Row().Key(key).Gap(8).AlignItems(Align.Center).Begin())
         {
             ColorF dot = _lastButton switch
             {
-                < 0 => t.Track,
-                DeleteButton => t.Error,
-                _ => t.Success,
+                < 0 => theme.Track,
+                DeleteButton => theme.Error,
+                _ => theme.Success,
             };
             ui.Box().Key(1).Role(Role.Decoration).Size(8, 8).Radius(4).Fill(dot);
             if (empty != null)
             {
-                ui.Text(empty).Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text(empty).Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
             else
             {
                 ui.Text($"{ButtonNames[_lastButton]} pressed. {_buttonClicks} presses so far.").Key(2)
-                    .FontSize(Look.Small).TextColor(t.MutedText);
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
@@ -210,7 +210,7 @@ public sealed partial class GalleryApp
 
     private void Bars(Ui<Msg> ui, int key)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         float[] series = Series[_range];
         using (ui.Row().Key(key).Role(Role.Decoration).Height(96).Gap(10).AlignItems(Align.End).Begin())
         {
@@ -220,8 +220,8 @@ public sealed partial class GalleryApp
                 float value = series[i];
                 ui.Box().Key(i + 1)
                     .Grow().Height(12 + (84 * value))
-                    .Radius(6).LinearGradient(t.Accent, Look.Partner(_accent), 180)
-                    .Opacity(0.55f + (0.45f * value)).Animate(t.Spring);
+                    .Radius(6).LinearGradient(theme.Accent, Look.Partner(_accent), 180)
+                    .Opacity(0.55f + (0.45f * value)).Animate(theme.Spring);
             }
         }
     }

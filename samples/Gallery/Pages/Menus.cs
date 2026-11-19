@@ -117,16 +117,16 @@ public sealed partial class GalleryApp
     // A note in a small window with its own menu bar. The menus change how the note looks.
     private void MenuBarCard(Ui<Msg> ui, int key)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(ui, key, "Menu bar",
             "Titles that open menus of items with icons, check marks, submenus and shortcuts. "
             + "The shortcuts work with the menus shut, too."))
         {
-            using (ui.Column().Key(1).FillWidth().Radius(Look.ControlRadius).Border(1, t.Border).Clip().Begin())
+            using (ui.Column().Key(1).FillWidth().Radius(Look.ControlRadius).Border(1, theme.Border).Clip().Begin())
             {
                 using (ui.Row().Key(1)
                     .FillWidth().Padding(6, 4)
-                    .Fill(StageFill(t)).Border(new Edges(0, 0, 0, 1), t.Border)
+                    .Fill(StageFill(theme)).Border(new Edges(0, 0, 0, 1), theme.Border)
                     .Begin())
                 using (ui.MenuBar().Key(1).Label("Note").Padding(0).Fill(ColorF.Transparent).Begin())
                 {
@@ -146,9 +146,9 @@ public sealed partial class GalleryApp
             using (ui.Row().Key(2).Gap(8).AlignItems(Align.Center).WrapItems().Begin())
             {
                 bool picked = _lastCommand.Length > 0;
-                ui.Box().Key(1).Role(Role.Decoration).Size(8, 8).Radius(4).Fill(picked ? t.Success : t.Track);
+                ui.Box().Key(1).Role(Role.Decoration).Size(8, 8).Radius(4).Fill(picked ? theme.Success : theme.Track);
                 ui.Text(picked ? _lastCommand : "Nothing picked yet.").Key(2)
-                    .FontSize(Look.Small).TextColor(t.MutedText);
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
@@ -236,13 +236,13 @@ public sealed partial class GalleryApp
 
     private void Note(Ui<Msg> ui, int key)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         // Sepia and Night are papers of their own, in fixed colours whatever the theme.
         (ColorF paper, ColorF ink, ColorF muted) = _note.Paper switch
         {
             1 => (ColorF.FromRgb(0xF4ECD8), ColorF.FromRgb(0x4A3B28), ColorF.FromRgb(0x8C7656)),
             2 => (ColorF.FromRgb(0x10131A), ColorF.FromRgb(0xD8DCE6), ColorF.FromRgb(0x7C8396)),
-            _ => (t.Surface, t.Text, t.MutedText),
+            _ => (theme.Surface, theme.Text, theme.MutedText),
         };
         TextAlign align = (TextAlign)_note.Align;
         float size = NoteSizePx[_note.Size];
@@ -284,9 +284,9 @@ public sealed partial class GalleryApp
     {
         int count = 0;
         bool inWord = false;
-        foreach (char c in text)
+        foreach (char character in text)
         {
-            bool isWordChar = !char.IsWhiteSpace(c);
+            bool isWordChar = !char.IsWhiteSpace(character);
             if (isWordChar && !inWord)
                 count++;
             inWord = isWordChar;
@@ -297,14 +297,14 @@ public sealed partial class GalleryApp
     // Files as tiles: right-click one (or focus it and press the Menu key or Shift+F10) for its menu.
     private void ContextCard(Ui<Msg> ui, int key)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(ui, key, "Context menus",
             "Right-click a folder, or focus one and press Shift+F10 or the Menu key. Star it, colour it, duplicate "
             + "it or delete it, from the menu or with its shortcut on the selected folder."))
         {
             using (ui.Row().Key(1).Role(Role.Group).Label("Folders")
                 .Gap(12).WrapItems(balance: true)
-                .Animate(t.Spring)
+                .Animate(theme.Spring)
                 .Begin())
             {
                 for (int i = 0; i < _fileCount; i++)
@@ -314,50 +314,50 @@ public sealed partial class GalleryApp
             {
                 ui.Button(new Msg(Act.FilesReset), "Put them back").Key(1);
                 ui.Text(_fileStatus.Length == 0 ? "Right-click a folder." : _fileStatus).Key(2)
-                    .FontSize(Look.Small).TextColor(t.MutedText);
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
 
-    private void FileTile(Ui<Msg> ui, int i)
+    private void FileTile(Ui<Msg> ui, int file)
     {
-        Theme t = ui.Theme;
-        bool selected = _fileSelected == i;
-        ColorF tint = _fileColour[i] == 0 ? t.MutedText : Look.Accents[_fileColour[i] - 1];
-        ColorF fill = selected ? t.Accent.WithAlpha(t.IsDark ? 0.18f : 0.10f) : StageFill(t);
-        ColorF border = selected ? t.Accent.WithAlpha(0.6f) : t.Border;
-        ColorF hoverFill = selected ? t.Accent.WithAlpha(t.IsDark ? 0.22f : 0.14f) : t.Hover;
+        Theme theme = ui.Theme;
+        bool selected = _fileSelected == file;
+        ColorF tint = _fileColour[file] == 0 ? theme.MutedText : Look.Accents[_fileColour[file] - 1];
+        ColorF fill = selected ? theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f) : StageFill(theme);
+        ColorF border = selected ? theme.Accent.WithAlpha(0.6f) : theme.Border;
+        ColorF hoverFill = selected ? theme.Accent.WithAlpha(theme.IsDark ? 0.22f : 0.14f) : theme.Hover;
         // Keyed by name, so a duplicate or a delete moves the others rather than renaming them.
-        using (ui.Column().Key(_files[i]).Role(Role.Button).Label(_files[i])
+        using (ui.Column().Key(_files[file]).Role(Role.Button).Label(_files[file])
             .Width(150).Padding(14).Gap(10)
             .Radius(12).Fill(fill).Border(1, border).HoverFill(hoverFill)
-            .OnClick(new Msg(Act.FileSelect, i)).OnContextMenu(new Msg(Act.FileMenu, i))
+            .OnClick(new Msg(Act.FileSelect, file)).OnContextMenu(new Msg(Act.FileMenu, file))
             .Begin())
         {
             using (ui.Row().Key(1).FillWidth().AlignItems(Align.Center).Begin())
             {
                 ui.Icon(Look.Folder).Key(1).Role(Role.Decoration).Size(28, 28).TextColor(tint);
                 ui.Spacer().Key(2);
-                if (_fileStar[i])
-                    ui.Icon(Look.Star).Key(3).Role(Role.Decoration).Size(16, 16).TextColor(t.AccentText);
+                if (_fileStar[file])
+                    ui.Icon(Look.Star).Key(3).Role(Role.Decoration).Size(16, 16).TextColor(theme.AccentText);
             }
-            ui.Text(_files[i]).Key(2).Role(Role.Decoration).FillWidth().FontSize(Look.Small).Bold().Ellipsis();
-            if (_fileMenu == i)
-                FileMenu(ui, i);
+            ui.Text(_files[file]).Key(2).Role(Role.Decoration).FillWidth().FontSize(Look.Small).Bold().Ellipsis();
+            if (_fileMenu == file)
+                FileMenu(ui, file);
         }
     }
 
     // A menu at the point the context menu was asked for, so the arrows, letters and the submenu work as in any
     // menu.
-    private void FileMenu(Ui<Msg> ui, int i)
+    private void FileMenu(Ui<Msg> ui, int file)
     {
         using (ui.Menu().At(ui.ContextPoint.X, ui.ContextPoint.Y).Key(3)
-            .Label(_files[i])
+            .Label(_files[file])
             .OnDismiss(new Msg(Act.FileMenuClose))
             .Begin())
         {
-            ui.MenuItem(new Msg(Act.FileOpen, i), "Open", OpenChord, Look.Open).Key(1);
-            ui.MenuCheck(_fileStar[i], new Msg(Act.FileStar, i), "Starred", StarChord, Look.Star).Key(2);
+            ui.MenuItem(new Msg(Act.FileOpen, file), "Open", OpenChord, Look.Open).Key(1);
+            ui.MenuCheck(_fileStar[file], new Msg(Act.FileStar, file), "Starred", StarChord, Look.Star).Key(2);
             bool colourOpen = _fileSub == 0;
             var colourToggle = new Msg(colourOpen ? Act.FileSubClose : Act.FileSubOpen, 0);
             using (ui.SubMenu(colourOpen, colourToggle, "Colour", Look.Palette).Key(3).Begin())
@@ -368,23 +368,24 @@ public sealed partial class GalleryApp
                     {
                         for (int colour = 0; colour < ColourNames.Length; colour++)
                         {
-                            ui.MenuCheck(_fileColour[i] == colour, new Msg(Act.FileColour, colour), ColourNames[colour])
+                            bool isColour = _fileColour[file] == colour;
+                            ui.MenuCheck(isColour, new Msg(Act.FileColour, colour), ColourNames[colour])
                                 .Key(colour + 1);
                         }
                     }
                 }
             }
-            ui.MenuItem(new Msg(Act.FileDuplicate, i), "Duplicate", DuplicateChord, Look.Copy).Key(4)
+            ui.MenuItem(new Msg(Act.FileDuplicate, file), "Duplicate", DuplicateChord, Look.Copy).Key(4)
                 .Disabled(_fileCount == _files.Length);
             ui.MenuSeparator().Key(5);
-            ui.MenuItem(new Msg(Act.FileDelete, i), "Delete", DeleteChord, Look.Trash).Key(6);
+            ui.MenuItem(new Msg(Act.FileDelete, file), "Delete", DeleteChord, Look.Trash).Key(6);
         }
     }
 
     // Popups: one per side of its button, and a reminder picker whose choice shows on the button.
     private void PopupCard(Ui<Msg> ui, int key)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(ui, key, "Popups",
             "A popup opens beside what opened it, over everything, and flips or shifts to stay in the window. "
             + "A press outside it or Escape closes it."))
@@ -414,7 +415,7 @@ public sealed partial class GalleryApp
                             {
                                 ui.Text(Sides[i]).Key(1).Bold();
                                 ui.Text("Opened on this side of its button.").Key(2)
-                                    .Wrap().MaxWidth(200).FontSize(Look.Small).TextColor(t.MutedText);
+                                    .Wrap().MaxWidth(200).FontSize(Look.Small).TextColor(theme.MutedText);
                             }
                         }
                     }
@@ -425,11 +426,12 @@ public sealed partial class GalleryApp
                 string reminder = _reminder < 0 ? "Remind me" : Reminders[_reminder];
                 using (ui.Row().Key(1).Role(Role.Button).Label(reminder).Expanded(_reminderOpen)
                     .Gap(8).Padding(12, 8).AlignItems(Align.Center)
-                    .Radius(Look.ControlRadius).Border(1, t.FieldBorder).HoverFill(t.Hover).PressedFill(t.Pressed)
+                    .Radius(Look.ControlRadius).Border(1, theme.FieldBorder).HoverFill(theme.Hover)
+                    .PressedFill(theme.Pressed)
                     .OnClick(new Msg(_reminderOpen ? Act.ReminderClose : Act.ReminderOpen))
                     .Begin())
                 {
-                    ui.Icon(Look.Bolt).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(t.AccentText);
+                    ui.Icon(Look.Bolt).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(theme.AccentText);
                     ui.Text(reminder).Key(2).Role(Role.Decoration);
                     if (_reminderOpen)
                     {
@@ -452,42 +454,42 @@ public sealed partial class GalleryApp
     // Tooltips on a row of icon buttons, one of them disabled: its tooltip still shows.
     private void TooltipCard(Ui<Msg> ui, int key)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(ui, key, "Tooltips",
             "Rest the pointer on a button to see what it does. "
             + "A disabled button still shows its tooltip, to say why."))
         {
             using (ui.Row().Key(1).Role(Role.ToolBar).Label("Actions")
                 .Gap(6).Padding(6).AlignSelf(Align.Start)
-                .Radius(Look.ControlRadius).Fill(StageFill(t)).Border(1, t.Border)
+                .Radius(Look.ControlRadius).Fill(StageFill(theme)).Border(1, theme.Border)
                 .Begin())
             {
-                ColorF likeColor = _likes > 0 ? t.Error : t.MutedText;
-                ColorF boostColor = _boosts > 0 ? t.Warning : t.MutedText;
-                ColorF watchColor = _watching ? t.Accent : t.MutedText;
+                ColorF likeColor = _likes > 0 ? theme.Error : theme.MutedText;
+                ColorF boostColor = _boosts > 0 ? theme.Warning : theme.MutedText;
+                ColorF watchColor = _watching ? theme.Accent : theme.MutedText;
                 string watch = _watching ? "Stop watching" : "Watch";
                 IconButton(ui, 1, Look.Heart, "Like", likeColor, new Msg(Act.ToolLike));
                 IconButton(ui, 2, Look.Bolt, "Boost", boostColor, new Msg(Act.ToolBoost));
                 IconButton(ui, 3, Look.Eye, watch, watchColor, new Msg(Act.ToolWatch));
-                IconButton(ui, 4, Look.Plus, "Add to a list", t.MutedText, new Msg(Act.ToolAdd));
-                IconButton(ui, 5, Look.Mail, "Share by mail: sign in first", t.MutedText, new Msg(Act.None))
+                IconButton(ui, 4, Look.Plus, "Add to a list", theme.MutedText, new Msg(Act.ToolAdd));
+                IconButton(ui, 5, Look.Mail, "Share by mail: sign in first", theme.MutedText, new Msg(Act.None))
                     .Disabled();
             }
             Span<char> buffer = stackalloc char[96];
             string watching = _watching ? "Watching." : "Not watching.";
             ReadOnlySpan<char> counts = Format(buffer,
                 $"{_likes} likes, {_boosts} boosts, {_adds} added to lists. {watching}");
-            ui.Text(counts).Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+            ui.Text(counts).Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
         }
     }
 
     private static Element<Msg> IconButton(
         Ui<Msg> ui, int key, GpuCs.Imaging.VectorPath icon, string tip, ColorF colour, Msg click)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         Element<Msg> button = ui.Box().Key(key).Role(Role.Button).Label(tip).Tooltip(tip)
             .Size(36, 36).Center()
-            .Radius(8).HoverFill(t.Hover).PressedFill(t.Pressed)
+            .Radius(8).HoverFill(theme.Hover).PressedFill(theme.Pressed)
             .OnClick(click);
         using (button.Begin())
             ui.Icon(icon).Key(1).Role(Role.Decoration).Size(18, 18).TextColor(colour);
@@ -650,31 +652,31 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void DuplicateFile(int i)
+    private void DuplicateFile(int file)
     {
         if (_fileCount == _files.Length)
             return;
-        string name = _files[i] + " copy";
+        string name = _files[file] + " copy";
         for (int number = 2; Array.IndexOf(_files, name, 0, _fileCount) >= 0; number++)
-            name = $"{_files[i]} copy {number}";
-        for (int j = _fileCount; j > i + 1; j--)
+            name = $"{_files[file]} copy {number}";
+        for (int j = _fileCount; j > file + 1; j--)
         {
             _files[j] = _files[j - 1];
             _fileColour[j] = _fileColour[j - 1];
             _fileStar[j] = _fileStar[j - 1];
         }
-        _files[i + 1] = name;
-        _fileColour[i + 1] = _fileColour[i];
-        _fileStar[i + 1] = false;
+        _files[file + 1] = name;
+        _fileColour[file + 1] = _fileColour[file];
+        _fileStar[file + 1] = false;
         _fileCount++;
-        _fileSelected = i + 1;
+        _fileSelected = file + 1;
         _fileStatus = $"Made {name}.";
     }
 
-    private void DeleteFile(int i)
+    private void DeleteFile(int file)
     {
-        _fileStatus = $"Deleted {_files[i]}.";
-        for (int j = i; j < _fileCount - 1; j++)
+        _fileStatus = $"Deleted {_files[file]}.";
+        for (int j = file; j < _fileCount - 1; j++)
         {
             _files[j] = _files[j + 1];
             _fileColour[j] = _fileColour[j + 1];

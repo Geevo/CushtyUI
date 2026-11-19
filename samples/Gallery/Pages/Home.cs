@@ -71,13 +71,13 @@ public sealed partial class GalleryApp
 
     private void Hero(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         ColorF white = new(1, 1, 1);
         Axis direction = ui.ByWidth(Wide, Axis.Column, Axis.Row);
         Align align = ui.ByWidth(Wide, Align.Start, Align.Center);
-        ColorF from = t.Accent.ReadableOn(white, 7f);
+        ColorF from = theme.Accent.ReadableOn(white, 7f);
         ColorF to = Look.Partner(_accent).ReadableOn(white, 7f);
-        ColorF shadow = t.Accent.WithAlpha(t.IsDark ? 0.30f : 0.28f);
+        ColorF shadow = theme.Accent.WithAlpha(theme.IsDark ? 0.30f : 0.28f);
         using (ui.Box().Key(2)
             .Direction(direction).Gap(40).AlignItems(align).Padding(new Edges(52, 52, 40, 52))
             .Radius(28).Clip().LinearGradient(from, to, 125).Shadow(0, 24, 60, shadow)
@@ -116,7 +116,7 @@ public sealed partial class GalleryApp
                     .FontSize(Look.Lead + 1).LineHeight(1.5f).TextColor(white.WithAlpha(0.88f));
                 using (ui.Row().Key(4).Gap(12).Padding(new Edges(0, 8, 0, 0)).Begin())
                 {
-                    ColorF darkAccent = t.Accent.Mix(new ColorF(0, 0, 0), 0.15f);
+                    ColorF darkAccent = theme.Accent.Mix(new ColorF(0, 0, 0), 0.15f);
                     PillButton(
                         ui, 1, "Explore components", Look.Arrow, new Msg(Act.Go, (int)Page.Text), white, darkAccent);
                     PillButton(
@@ -132,7 +132,7 @@ public sealed partial class GalleryApp
             }
 
             // Real controls on glass: they work, and the glass bends the light behind them.
-            GlassStyle heroGlass = t.Glass with
+            GlassStyle heroGlass = theme.Glass with
             {
                 Tint = new ColorF(1, 1, 1, 0.14f),
                 Rim = new ColorF(1, 1, 1, 0.6f),
@@ -207,14 +207,14 @@ public sealed partial class GalleryApp
 
     private static ChildScope<Msg> Tile(Ui<Msg> ui, int key, VectorPath icon)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         ChildScope<Msg> tile = ui.Column().Key(key)
             .Gap(6).Padding(20)
-            .Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border)
+            .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border)
             .Begin();
-        ColorF iconFill = t.Accent.WithAlpha(t.IsDark ? 0.18f : 0.10f);
+        ColorF iconFill = theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f);
         using (ui.Box().Key(100).Role(Role.Decoration).Size(32, 32).Center().Radius(9).Fill(iconFill).Begin())
-            ui.Icon(icon).Key(1).Size(17, 17).TextColor(t.AccentText);
+            ui.Icon(icon).Key(1).Size(17, 17).TextColor(theme.AccentText);
         return tile;
     }
 
@@ -258,14 +258,14 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void FeatureCard(Ui<Msg> ui, int i, in Feature feature)
+    private void FeatureCard(Ui<Msg> ui, int card, in Feature feature)
     {
-        Theme t = ui.Theme;
-        ColorF hoverFill = t.IsDark ? t.RaisedSurface : t.Surface.Mix(t.Accent, 0.03f);
-        using (ui.Column().Key(i + 1).Role(Role.Link).Label(feature.Title)
+        Theme theme = ui.Theme;
+        ColorF hoverFill = theme.IsDark ? theme.RaisedSurface : theme.Surface.Mix(theme.Accent, 0.03f);
+        using (ui.Column().Key(card + 1).Role(Role.Link).Label(feature.Title)
             .Gap(10).Padding(22)
-            .Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border)
-            .HoverFill(hoverFill).PressedFill(t.RaisedSurface)
+            .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border)
+            .HoverFill(hoverFill).PressedFill(theme.RaisedSurface)
             .OnClick(new Msg(Act.Go, (int)feature.Page))
             .Begin())
         {
@@ -273,14 +273,14 @@ public sealed partial class GalleryApp
             {
                 using (ui.Box().Key(1).Role(Role.Decoration)
                     .Size(40, 40).Center()
-                    .Radius(12).LinearGradient(t.Accent, Look.Partner(_accent), 135)
+                    .Radius(12).LinearGradient(theme.Accent, Look.Partner(_accent), 135)
                     .Begin())
-                    ui.Icon(feature.Icon).Key(1).Size(20, 20).TextColor(t.OnAccent);
+                    ui.Icon(feature.Icon).Key(1).Size(20, 20).TextColor(theme.OnAccent);
                 ui.Spacer().Key(2);
-                ui.Icon(Look.Arrow).Key(3).Role(Role.Decoration).Size(16, 16).TextColor(t.MutedText);
+                ui.Icon(Look.Arrow).Key(3).Role(Role.Decoration).Size(16, 16).TextColor(theme.MutedText);
             }
             ui.Text(feature.Title).Key(2).Padding(new Edges(0, 6, 0, 0)).FontSize(Look.Lead).Bold();
-            ui.Text(feature.Text).Key(3).Wrap().FontSize(Look.Small).TextColor(t.MutedText).LineHeight(1.45f);
+            ui.Text(feature.Text).Key(3).Wrap().FontSize(Look.Small).TextColor(theme.MutedText).LineHeight(1.45f);
         }
     }
 

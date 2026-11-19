@@ -46,13 +46,13 @@ public sealed class NotesApp : UiApp<Msg>
 
     protected override void Render(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
-        using (ui.Column().Key(1).Padding(24).Gap(12).Fill(t.Background).Grow().Begin())
+        Theme theme = ui.Theme;
+        using (ui.Column().Key(1).Padding(24).Gap(12).Fill(theme.Background).Grow().Begin())
         {
             ui.Text("Notes").Key(1).FontSize(24).Bold();
-            ui.Text($"{_notes.Count} to do").Key(2).TextColor(t.MutedText);
+            ui.Text($"{_notes.Count} to do").Key(2).TextColor(theme.MutedText);
             foreach ((int id, string text) in _notes)
-                using (ui.Row().Key(100 + id).Gap(8).Padding(12, 8).Radius(8).Fill(t.Surface).Begin())
+                using (ui.Row().Key(100 + id).Gap(8).Padding(12, 8).Radius(8).Fill(theme.Surface).Begin())
                 {
                     ui.Text(text).Key(1).Grow();
                     ui.Button(new Msg(Act.Remove, id), "Remove", ButtonKind.Link).Key(2);
@@ -83,7 +83,7 @@ means the dialog's element (`click "Refund" button`).
   Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`;
   breakpoints `ui.Below(w)`, `ui.ByWidth(w, narrow, wide)`. Side by side when wide, stacked when narrow:
   `ui.Box().Direction(narrow ? Axis.Column : Axis.Row)`, its columns `.Share()`d (stacked, each keeps its height).
-- Look: `Fill Border(1, t.Border) Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
+- Look: `Fill Border(1, theme.Border) Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
   Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another.
 - Controls: `Button(msg, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Button(msg, Icons.Back, "Orders")`
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text add
@@ -106,7 +106,7 @@ means the dialog's element (`click "Refund" button`).
   `ui.NumberField(new NumberState(value: 4, min: 1, max: 24), msg)`, read `.Value`, set with `.Set(6)`;
   `ui.ChipField(chips, suggestions, msg)` with `chips = new ChipState()`, `chips.Chips` the list, `chips.Event` in
   Update (`ComboEvent.ChipAdded`, `ChipRemoved`, `ChipRefused` for one already there, `chips.Refused` naming it);
-  each chip's button reads "Remove <chip>". `ui.Icon(Icons.Menu)` draws in `t.Text` unless `.TextColor(...)`.
+  each chip's button reads "Remove <chip>". `ui.Icon(Icons.Menu)` draws in `theme.Text` unless `.TextColor(...)`.
 - A list to pick from (an inbox, a master-detail list): `using (ui.ListBox().Label("Orders").Begin())` and per row
   `using (ui.ListItem(i == selected, new Pick(i)).Key(id).Begin()) { ...row content... }`. One Tab stop; Up, Down,
   Home and End move and select; the selected row fills with `Theme.Selection` and its text stays readable. Long:
@@ -119,7 +119,7 @@ means the dialog's element (`click "Refund" button`).
   Without FitRows it fills its parent and scrolls, for a long list in a pane.
 - Theme colours (`ui.Theme`): `Background Surface RaisedSurface Border Text MutedText Accent AccentFill AccentText
   OnAccent Error ErrorFill Success Warning Field FieldBorder Hover Pressed Selection FocusRing Scrim`;
-  `t.Readable(text, fill, under)` for a colour of your own that has to read.
+  `theme.Readable(text, fill, under)` for a colour of your own that has to read.
 
 ## Docs
 

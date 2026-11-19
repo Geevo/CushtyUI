@@ -82,32 +82,32 @@ public sealed partial class GalleryApp
     // A document with a rename, a delete and an About, each its own kind of dialog.
     private void DialogCard(Ui<Msg> ui, int key)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(ui, key, "Dialogs",
             "A dialog of your own, a confirm and a message box. Tab stays inside, Enter presses the default button, " +
             "Escape cancels, and the focus comes back to the button that opened it."))
         {
             using (ui.Row().Key(1)
                 .FillWidth().Gap(14).AlignItems(Align.Center).Padding(14)
-                .Radius(Look.ControlRadius).Fill(StageFill(t)).Border(1, t.Border)
+                .Radius(Look.ControlRadius).Fill(StageFill(theme)).Border(1, theme.Border)
                 .Begin())
             {
-                ColorF iconFill = t.Accent.WithAlpha(t.IsDark ? 0.18f : 0.10f);
+                ColorF iconFill = theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f);
                 using (ui.Box().Key(1).Role(Role.Decoration).Size(40, 40).Center().Radius(10).Fill(iconFill).Begin())
-                    ui.Icon(Look.Doc).Key(1).Size(20, 20).TextColor(t.AccentText);
+                    ui.Icon(Look.Doc).Key(1).Size(20, 20).TextColor(theme.AccentText);
                 using (ui.Column().Key(2).Grow().Gap(2).Begin())
                 {
                     string title = _docName;
-                    ColorF titleColor = t.Text;
+                    ColorF titleColor = theme.Text;
                     string state = _docEdited ? "Edited, not saved" : "Saved";
                     if (_docGone)
                     {
                         title = "No document";
-                        titleColor = t.MutedText;
+                        titleColor = theme.MutedText;
                         state = "Deleted. Bring it back to try again.";
                     }
                     ui.Text(title).Key(1).Bold().TextColor(titleColor);
-                    ui.Text(state).Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+                    ui.Text(state).Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
                 }
                 if (_docGone)
                 {
@@ -163,17 +163,17 @@ public sealed partial class GalleryApp
 
     private void RenameDocumentDialog(Ui<Msg> ui)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (ui.Dialog().Key(900).OnDismiss(new Msg(Act.DialogCancel)).LabelledBy("gpu-cs.dialog.title").Begin())
         {
             ui.DialogTitle("Rename the document");
-            ui.Text("A name shows in the list and on the tab.").Key(2).Wrap().TextColor(t.MutedText);
+            ui.Text("A name shows in the list and on the tab.").Key(2).Wrap().TextColor(theme.MutedText);
             ui.TextField(_rename, "A name").Key("rename").Label("Name")
                 .FillWidth()
                 .OnChange(new Msg(Act.RenameEdit));
             bool empty = _rename.Text.Trim().Length == 0;
             if (empty)
-                ui.Text("The name can't be empty.").Key(4).FontSize(Look.Small).TextColor(t.Error);
+                ui.Text("The name can't be empty.").Key(4).FontSize(Look.Small).TextColor(theme.Error);
             using (ui.Row().Key(5).Gap(8).Justify(Justify.End).Begin())
             {
                 ui.Button(new Msg(Act.DialogCancel), "Cancel").Key(1).MinWidth(80);
@@ -283,33 +283,33 @@ public sealed partial class GalleryApp
 
     private void ProgressCard(Ui<Msg> ui, int key)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(ui, key, "Progress",
             "A bar for work of known length that springs to each new value, and a bar and a spinner for waits of " +
             "unknown length. Those two draw frames only while they're on screen."))
         using (ui.Grid().Key(1).Columns(2).Gap(16).Begin())
         {
-            UploadPanel(ui, t);
-            SyncPanel(ui, t);
+            UploadPanel(ui, theme);
+            SyncPanel(ui, theme);
         }
     }
 
-    private void UploadPanel(Ui<Msg> ui, Theme t)
+    private void UploadPanel(Ui<Msg> ui, Theme theme)
     {
         Span<char> buffer = stackalloc char[48];
         using (ui.Column().Key(1)
             .Gap(12).Padding(16)
-            .Radius(Look.ControlRadius).Fill(StageFill(t)).Border(1, t.Border)
+            .Radius(Look.ControlRadius).Fill(StageFill(theme)).Border(1, theme.Border)
             .Begin())
         {
             using (ui.Row().Key(1).FillWidth().Gap(10).AlignItems(Align.Center).Begin())
             {
-                ui.Icon(Look.Doc).Key(1).Size(18, 18).TextColor(t.MutedText).Role(Role.Decoration);
+                ui.Icon(Look.Doc).Key(1).Size(18, 18).TextColor(theme.MutedText).Role(Role.Decoration);
                 ui.Text("holiday-photos.zip").Key(2).Grow().Bold();
                 ReadOnlySpan<char> sent = _upload >= 1
                     ? "Uploaded"
                     : Format(buffer, $"{_upload * UploadMb:0.0} of {UploadMb:0.0} MB");
-                ui.Text(sent).Key(3).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text(sent).Key(3).FontSize(Look.Small).TextColor(theme.MutedText);
             }
             ui.Progress(_upload).Key(2).FillWidth().Label("Upload");
             using (ui.Row().Key(3).Gap(8).Begin())
@@ -333,11 +333,11 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void SyncPanel(Ui<Msg> ui, Theme t)
+    private void SyncPanel(Ui<Msg> ui, Theme theme)
     {
         using (ui.Column().Key(2)
             .Gap(12).Padding(16)
-            .Radius(Look.ControlRadius).Fill(StageFill(t)).Border(1, t.Border)
+            .Radius(Look.ControlRadius).Fill(StageFill(theme)).Border(1, theme.Border)
             .Begin())
         {
             using (ui.Row().Key(1).FillWidth().Gap(10).AlignItems(Align.Center).Begin())
@@ -345,14 +345,14 @@ public sealed partial class GalleryApp
                 if (_syncing)
                     ui.Spinner().Key(1).Size(18, 18).Label("Syncing");
                 else
-                    ui.Icon(Look.Check).Key(1).Size(18, 18).TextColor(t.Success).Role(Role.Decoration);
+                    ui.Icon(Look.Check).Key(1).Size(18, 18).TextColor(theme.Success).Role(Role.Decoration);
                 ui.Text("Mail").Key(2).Grow().Bold();
-                ui.Text(_syncing ? "Syncing..." : _syncStatus).Key(3).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text(_syncing ? "Syncing..." : _syncStatus).Key(3).FontSize(Look.Small).TextColor(theme.MutedText);
             }
             if (_syncing)
                 ui.Progress().Key(2).FillWidth().Label("Sync");
             else
-                ui.Box().Key(3).FillWidth().Height(6).Radius(3).Fill(t.Track).Role(Role.Decoration);
+                ui.Box().Key(3).FillWidth().Height(6).Radius(3).Fill(theme.Track).Role(Role.Decoration);
             using (ui.Row().Key(4).Gap(8).Begin())
                 ui.Button(new Msg(Act.SyncRun), _syncing ? "Stop" : "Sync now").Key(1);
         }
@@ -360,7 +360,7 @@ public sealed partial class GalleryApp
 
     private void FileDialogCard(Ui<Msg> ui, int key)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (Card(ui, key, "File dialogs",
             "The desktop's own dialogs for opening files, saving one and picking a folder. The app carries on " +
             "while one is open; the answer comes as a message."))
@@ -373,10 +373,10 @@ public sealed partial class GalleryApp
             }
             using (ui.Column().Key(2)
                 .FillWidth().Gap(6).Padding(12).MinHeight(96)
-                .Radius(Look.ControlRadius).Fill(StageFill(t)).Border(1, t.Border)
+                .Radius(Look.ControlRadius).Fill(StageFill(theme)).Border(1, theme.Border)
                 .Begin())
             {
-                ColorF titleColor = _picked.Length == 0 ? t.MutedText : t.Text;
+                ColorF titleColor = _picked.Length == 0 ? theme.MutedText : theme.Text;
                 ui.Text(_pickTitle).Key(1).FontSize(Look.Small).Bold().TextColor(titleColor);
                 int shown = Math.Min(_picked.Length, 4);
                 VectorPath icon = _pickKind == FileDialogKind.Folder ? Look.Folder : Look.Doc;
@@ -384,7 +384,7 @@ public sealed partial class GalleryApp
                 {
                     using (ui.Row().Key(10 + i).Gap(8).AlignItems(Align.Center).Begin())
                     {
-                        ui.Icon(icon).Key(1).Size(15, 15).TextColor(t.MutedText).Role(Role.Decoration);
+                        ui.Icon(icon).Key(1).Size(15, 15).TextColor(theme.MutedText).Role(Role.Decoration);
                         ui.Text(_picked[i]).Key(2).FontSize(Look.Small).Grow().Ellipsis();
                     }
                 }
@@ -392,7 +392,7 @@ public sealed partial class GalleryApp
                 {
                     Span<char> buffer = stackalloc char[32];
                     ui.Text(Format(buffer, $"and {_picked.Length - shown} more"))
-                        .Key(20).FontSize(Look.Small).TextColor(t.MutedText);
+                        .Key(20).FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
         }
@@ -422,11 +422,11 @@ public sealed partial class GalleryApp
 
     private static void Status(Ui<Msg> ui, int key, ReadOnlySpan<char> text, bool lit)
     {
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         using (ui.Row().Key(key).Gap(8).AlignItems(Align.Center).Begin())
         {
-            ui.Box().Key(1).Size(8, 8).Radius(4).Fill(lit ? t.Success : t.Track).Role(Role.Decoration);
-            ui.Text(text).Key(2).FontSize(Look.Small).TextColor(t.MutedText).Wrap();
+            ui.Box().Key(1).Size(8, 8).Radius(4).Fill(lit ? theme.Success : theme.Track).Role(Role.Decoration);
+            ui.Text(text).Key(2).FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
         }
     }
 
@@ -721,20 +721,20 @@ internal sealed class PaletteApp(GalleryApp gallery) : UiApp<WinMsg>
 
     protected override void Render(Ui<WinMsg> ui)
     {
-        Theme t = ui.Theme;
-        ui.Root.Fill(t.Background).Padding(18).Gap(14);
+        Theme theme = ui.Theme;
+        ui.Root.Fill(theme.Background).Padding(18).Gap(14);
         ui.Text("Accent").Key(1).FontSize(Look.Lead).Bold();
-        ui.Text("Changes the gallery behind.").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+        ui.Text("Changes the gallery behind.").Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
         using (ui.RadioGroup().Key(3).Gap(4).Label("Accent").Begin())
         {
             for (int i = 0; i < Look.AccentNames.Length; i++)
             {
                 bool picked = i == _accent;
-                ColorF fill = picked ? t.Selection : ColorF.Transparent;
-                ColorF hoverFill = picked ? t.Selection : t.Hover;
+                ColorF fill = picked ? theme.Selection : ColorF.Transparent;
+                ColorF hoverFill = picked ? theme.Selection : theme.Hover;
                 using (ui.Row().Key(i + 1).Role(Role.RadioButton, picked).Label(Look.AccentNames[i])
                     .Gap(12).AlignItems(Align.Center).Padding(8, 6)
-                    .Radius(Look.ControlRadius).Fill(fill).HoverFill(hoverFill).PressedFill(t.Pressed)
+                    .Radius(Look.ControlRadius).Fill(fill).HoverFill(hoverFill).PressedFill(theme.Pressed)
                     .OnClick(new WinMsg(PickAccent, i)).RingsFocus()
                     .Begin())
                 {
@@ -768,10 +768,10 @@ internal sealed class ExportApp(GalleryApp gallery) : UiApp<WinMsg>
 
     protected override void Render(Ui<WinMsg> ui)
     {
-        Theme t = ui.Theme;
-        ui.Root.Fill(t.Background).Padding(20).Gap(14);
+        Theme theme = ui.Theme;
+        ui.Root.Fill(theme.Background).Padding(20).Gap(14);
         ui.Text("Export the note").Key(1).FontSize(Look.Lead).Bold();
-        ui.Text("The gallery waits until this window closes.").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+        ui.Text("The gallery waits until this window closes.").Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
         using (ui.RadioGroup().Key(3).Gap(6).Label("Format").Begin())
         {
             for (int i = 0; i < Formats.Length; i++)

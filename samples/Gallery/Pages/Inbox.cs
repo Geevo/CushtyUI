@@ -96,15 +96,15 @@ public sealed partial class GalleryApp
 
     // Each part of a message picks from its list with the hash, the first and last names from different bits of
     // it, the topic and the lines from the hash of the index moved on by a prime, so they vary apart from the name.
-    private static int MailFirstOf(int i) => (int)(MailHash(i) % (uint)MailFirst.Length);
-    private static int MailLastOf(int i) => (int)(MailHash(i) / 16 % (uint)MailLast.Length);
-    private static int MailTopicOf(int i) => (int)(MailHash(i + 7_919) % (uint)MailTopics.Length);
+    private static int MailFirstOf(int mail) => (int)(MailHash(mail) % (uint)MailFirst.Length);
+    private static int MailLastOf(int mail) => (int)(MailHash(mail) / 16 % (uint)MailLast.Length);
+    private static int MailTopicOf(int mail) => (int)(MailHash(mail + 7_919) % (uint)MailTopics.Length);
 
-    private static int MailLineOf(int i, int line) =>
-        (int)((MailHash(i + (104_729 * (line + 1))) >> 4) % (uint)MailLines.Length);
+    private static int MailLineOf(int mail, int line) =>
+        (int)((MailHash(mail + (104_729 * (line + 1))) >> 4) % (uint)MailLines.Length);
 
     // Newest first: one every seven minutes or so, back from this morning.
-    private static DateTime MailTime(int i) => MailNow.AddMinutes(-((i * 7) + (int)(MailHash(i) % 5)));
+    private static DateTime MailTime(int mail) => MailNow.AddMinutes(-((mail * 7) + (int)(MailHash(mail) % 5)));
 
     private void InitInbox()
     {
@@ -139,9 +139,9 @@ public sealed partial class GalleryApp
         _mailStale = true;
     }
 
-    private bool MailIn(int i, ReadOnlySpan<char> query)
+    private bool MailIn(int mail, ReadOnlySpan<char> query)
     {
-        byte flags = _mail[i];
+        byte flags = _mail[mail];
         bool archived = (flags & MailArchived) != 0;
         bool inFolder = _mailFolder switch
         {
@@ -155,9 +155,9 @@ public sealed partial class GalleryApp
             return false;
         if (query.IsEmpty)
             return true;
-        return MailFirst[MailFirstOf(i)].AsSpan().StartsWith(query, StringComparison.OrdinalIgnoreCase)
-            || MailLast[MailLastOf(i)].AsSpan().StartsWith(query, StringComparison.OrdinalIgnoreCase)
-            || MailTopics[MailTopicOf(i)].AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase);
+        return MailFirst[MailFirstOf(mail)].AsSpan().StartsWith(query, StringComparison.OrdinalIgnoreCase)
+            || MailLast[MailLastOf(mail)].AsSpan().StartsWith(query, StringComparison.OrdinalIgnoreCase)
+            || MailTopics[MailTopicOf(mail)].AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase);
     }
 
     // The messages the list shows, newest first. Made again when the folder, the filter or the search changes;
@@ -182,46 +182,46 @@ public sealed partial class GalleryApp
         if (!_mailReady)
             InitInbox();
         MailFilter();
-        Theme t = ui.Theme;
+        Theme theme = ui.Theme;
         Header(ui, "SHOWCASE", "Inbox",
             "A mail inbox with 100,000 messages. Only the rows in view exist, so it scrolls at the screen's rate and "
             + "search runs over every one as you type. Star, archive and mark messages from the list or the reader; "
             + "in the list, the arrow keys move, S stars, E archives and U marks unread.");
-        var shadow = new ColorF(0, 0, 0, t.IsDark ? 0.25f : 0.04f);
+        var shadow = new ColorF(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
         using (ui.Row().Key(2)
             .FillWidth().Height(660)
-            .Radius(Look.CardRadius).Fill(t.Surface).Border(1, t.Border).Clip().Shadow(0, 1, 2, shadow)
+            .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border).Clip().Shadow(0, 1, 2, shadow)
             .Begin())
         {
-            MailSidebar(ui, t);
-            ui.Box().Key(2).Role(Role.Decoration).Width(1).FillHeight().Fill(t.Border);
-            MailList(ui, t);
-            ui.Box().Key(4).Role(Role.Decoration).Width(1).FillHeight().Fill(t.Border);
-            MailReader(ui, t);
+            MailSidebar(ui, theme);
+            ui.Box().Key(2).Role(Role.Decoration).Width(1).FillHeight().Fill(theme.Border);
+            MailList(ui, theme);
+            ui.Box().Key(4).Role(Role.Decoration).Width(1).FillHeight().Fill(theme.Border);
+            MailReader(ui, theme);
         }
     }
 
-    private void MailSidebar(Ui<Msg> ui, Theme t)
+    private void MailSidebar(Ui<Msg> ui, Theme theme)
     {
         // Where the window is narrow, the folders are their icons, named in a tooltip, to leave the reader room.
         bool narrow = ui.Below(Wide);
         using (ui.Column().Key(1).Role(Role.Group).Label("Folders")
             .Width(narrow ? 62 : 180).FillHeight().Padding(new Edges(12, 16, 12, 12)).Gap(2)
-            .Fill(StageFill(t))
+            .Fill(StageFill(theme))
             .Begin())
         {
             if (!narrow)
-                ui.Text("Folders").Key(1).Padding(10, 6).FontSize(Look.Caption).Bold().TextColor(t.MutedText);
+                ui.Text("Folders").Key(1).Padding(10, 6).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
             for (int folder = 0; folder < MailFolders.Length; folder++)
             {
                 bool on = folder == _mailFolder;
-                ColorF fill = on ? t.Selection : ColorF.Transparent;
-                ColorF hoverFill = on ? t.Selection : t.Hover;
+                ColorF fill = on ? theme.Selection : ColorF.Transparent;
+                ColorF hoverFill = on ? theme.Selection : theme.Hover;
                 using (ui.Row().Key(folder + 2)
                     .Role(Role.Tab, on).Label(MailFolders[folder]).Tooltip(narrow ? MailFolders[folder] : null)
                     .FillWidth().Height(36).Padding(10, 0).Gap(10).AlignItems(Align.Center)
-                    .Radius(Look.ControlRadius - 2).Fill(fill).HoverFill(hoverFill).PressedFill(t.Pressed)
-                    .OnClick(new Msg(Act.IbFolder, folder))
+                    .Radius(Look.ControlRadius - 2).Fill(fill).HoverFill(hoverFill).PressedFill(theme.Pressed)
+                    .OnClick(new Msg(Act.InboxFolder, folder))
                     .Begin())
                 {
                     VectorPath icon = folder switch
@@ -231,7 +231,7 @@ public sealed partial class GalleryApp
                         _ => Look.Archive,
                     };
                     ui.Icon(icon).Key(1).Role(Role.Decoration)
-                        .Size(17, 17).TextColor(on ? t.AccentText : t.MutedText);
+                        .Size(17, 17).TextColor(on ? theme.AccentText : theme.MutedText);
                     if (narrow)
                         continue;
                     ui.Text(MailFolders[folder]).Key(2).Role(Role.Decoration)
@@ -245,8 +245,9 @@ public sealed partial class GalleryApp
                     if (count > 0)
                     {
                         // The inbox's count of unread is in the accent, the others muted.
-                        ColorF countColor = t.Readable(
-                            folder == 0 ? t.Accent : t.MutedText, on ? t.Selection : default, StageFill(t));
+                        ColorF countText = folder == 0 ? theme.Accent : theme.MutedText;
+                        ColorF countFill = on ? theme.Selection : default;
+                        ColorF countColor = theme.Readable(countText, countFill, StageFill(theme));
                         ui.Text($"{count:N0}").Key(3).Role(Role.Decoration)
                             .FontSize(Look.Caption).TextColor(countColor).Bold(folder == 0);
                     }
@@ -255,7 +256,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void MailList(Ui<Msg> ui, Theme t)
+    private void MailList(Ui<Msg> ui, Theme theme)
     {
         using (ui.Column().Key(3).Width(ui.ByWidth(Wide, 300, 410)).FillHeight().Begin())
         {
@@ -265,29 +266,29 @@ public sealed partial class GalleryApp
             {
                 using (ui.Row().Key(1)
                     .Grow().Height(36).Gap(8).AlignItems(Align.Center).Padding(10, 0)
-                    .Radius(Look.ControlRadius).Fill(t.Field).Border(1, t.FieldBorder).RingsFocus()
+                    .Radius(Look.ControlRadius).Fill(theme.Field).Border(1, theme.FieldBorder).RingsFocus()
                     .Begin())
                 {
-                    ui.Icon(Look.Search).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(t.MutedText);
+                    ui.Icon(Look.Search).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(theme.MutedText);
                     ui.TextField(_mailSearch, "Search mail").Key("mail-search").Label("Search mail")
                         .Grow().Padding(0, 6)
                         .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
-                        .OnChange(new Msg(Act.IbSearch));
+                        .OnChange(new Msg(Act.InboxSearch));
                 }
                 using (ui.Segmented().Key(2).Label("Show").Begin())
                 {
-                    ui.Segment(!_mailUnreadOnly, new Msg(Act.IbUnreadOnly, 0), "All").Key(1);
-                    ui.Segment(_mailUnreadOnly, new Msg(Act.IbUnreadOnly, 1), "Unread").Key(2);
+                    ui.Segment(!_mailUnreadOnly, new Msg(Act.InboxUnreadOnly, 0), "All").Key(1);
+                    ui.Segment(_mailUnreadOnly, new Msg(Act.InboxUnreadOnly, 1), "Unread").Key(2);
                 }
             }
-            ui.Text($"{_mailShown:N0} shown").Key(2).Padding(18, 0).FontSize(Look.Caption).TextColor(t.MutedText);
+            ui.Text($"{_mailShown:N0} shown").Key(2).Padding(18, 0).FontSize(Look.Caption).TextColor(theme.MutedText);
             Element<Msg> list = ui.Column().Key("mail-list").Role(Role.List).Label(MailFolders[_mailFolder])
                 .FillWidth().Grow().Padding(new Edges(8, 6, 8, 8)).Gap(2)
                 .Virtualize(_mailShown, MailRowHeight).Scrollbars();
             using (ChildScope<Msg> rows = list.Begin())
             {
                 for (int row = rows.First; row < rows.End; row++)
-                    MailRow(ui, row, t);
+                    MailRow(ui, row, theme);
             }
             if (_mailShown == 0)
             {
@@ -298,38 +299,38 @@ public sealed partial class GalleryApp
                     empty = "Nothing archived yet.";
                 else
                     empty = "Nothing here.";
-                ui.Text(empty).Key(4).Padding(18, 0).FontSize(Look.Small).TextColor(t.MutedText);
+                ui.Text(empty).Key(4).Padding(18, 0).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
 
-    private void MailRow(Ui<Msg> ui, int row, Theme t)
+    private void MailRow(Ui<Msg> ui, int row, Theme theme)
     {
-        int i = _mailRows[row];
-        byte flags = _mail[i];
+        int mail = _mailRows[row];
+        byte flags = _mail[mail];
         bool unread = (flags & MailUnread) != 0;
         bool starred = (flags & MailStarred) != 0;
-        bool open = i == _mailOpen;
-        int first = MailFirstOf(i);
-        int last = MailLastOf(i);
+        bool open = mail == _mailOpen;
+        int first = MailFirstOf(mail);
+        int last = MailLastOf(mail);
         ColorF tone = Look.Accents[(first + last) % Look.Accents.Length];
-        ColorF fill = open ? t.Selection : ColorF.Transparent;
-        ColorF hoverFill = open ? t.Selection : t.Hover;
-        ColorF under = open ? t.Selection : default;
+        ColorF fill = open ? theme.Selection : ColorF.Transparent;
+        ColorF hoverFill = open ? theme.Selection : theme.Hover;
+        ColorF under = open ? theme.Selection : default;
         using (ui.Row().Key(MailRowKey + row)
-            .Role(Role.Option, open).Label(MailFirst[first]).Description(MailTopics[MailTopicOf(i)])
+            .Role(Role.Option, open).Label(MailFirst[first]).Description(MailTopics[MailTopicOf(mail)])
             .FillWidth().Height(MailRowHeight - 2).Padding(new Edges(10, 0, 8, 0)).Gap(10).AlignItems(Align.Center)
             .Radius(Look.ControlRadius - 2).Fill(fill).HoverFill(hoverFill)
-            .OnClick(new Msg(Act.IbOpen, i)).OnKey(_mailKey, new Msg(Act.IbKey, row)).Focusable()
+            .OnClick(new Msg(Act.InboxOpen, mail)).OnKey(_mailKey, new Msg(Act.InboxKey, row)).Focusable()
             .Begin())
         {
-            ColorF dot = unread ? t.Accent : ColorF.Transparent;
+            ColorF dot = unread ? theme.Accent : ColorF.Transparent;
             ui.Box().Key(1).Role(Role.Decoration).Size(7, 7).Radius(3.5f).Fill(dot);
-            ColorF avatar = tone.WithAlpha(t.IsDark ? 0.28f : 0.16f);
+            ColorF avatar = tone.WithAlpha(theme.IsDark ? 0.28f : 0.16f);
             using (ui.Box().Key(2).Role(Role.Decoration).Size(36, 36).Center().Radius(18).Fill(avatar).Begin())
             {
                 Span<char> initials = [MailFirst[first][0], MailLast[last][0]];
-                ui.Text(initials).Key(1).FontSize(Look.Caption).Bold().TextColor(t.Readable(tone, avatar, under));
+                ui.Text(initials).Key(1).FontSize(Look.Caption).Bold().TextColor(theme.Readable(tone, avatar, under));
             }
             using (ui.Column().Key(3).Role(Role.Decoration).Grow().Gap(3).Begin())
             {
@@ -337,30 +338,30 @@ public sealed partial class GalleryApp
                 {
                     ui.Text($"{MailFirst[first]} {MailLast[last]}").Key(1)
                         .Grow().FontSize(Look.Small + 0.5f).Bold(unread).Ellipsis();
-                    ColorF whenColor = t.Readable(unread ? t.Accent : t.MutedText, under);
-                    MailWhen(ui, i, 2).FontSize(Look.Caption).TextColor(whenColor).Bold(unread);
+                    ColorF whenColor = theme.Readable(unread ? theme.Accent : theme.MutedText, under);
+                    MailWhen(ui, mail, 2).FontSize(Look.Caption).TextColor(whenColor).Bold(unread);
                 }
-                ui.Text(MailTopics[MailTopicOf(i)]).Key(2).FontSize(Look.Small).Bold(unread).Ellipsis();
-                ui.Text(MailLines[MailLineOf(i, 0)]).Key(3)
-                    .FontSize(Look.Small).TextColor(t.Readable(t.MutedText, under)).Ellipsis();
+                ui.Text(MailTopics[MailTopicOf(mail)]).Key(2).FontSize(Look.Small).Bold(unread).Ellipsis();
+                ui.Text(MailLines[MailLineOf(mail, 0)]).Key(3)
+                    .FontSize(Look.Small).TextColor(theme.Readable(theme.MutedText, under)).Ellipsis();
             }
             using (ui.Box().Key(4).Role(Role.Checkbox, starred).Label("Star").Tooltip(starred ? "Unstar" : "Star")
                 .Size(30, 30).Center()
-                .Radius(8).HoverFill(t.Hover).PressedFill(t.Pressed)
-                .OnClick(new Msg(Act.IbStar, i))
+                .Radius(8).HoverFill(theme.Hover).PressedFill(theme.Pressed)
+                .OnClick(new Msg(Act.InboxStar, mail))
                 .Begin())
             {
                 ui.Icon(starred ? Look.StarFill : Look.Star).Key(1).Role(Role.Decoration)
-                    .Size(16, 16).TextColor(starred ? t.Warning : t.MutedText);
+                    .Size(16, 16).TextColor(starred ? theme.Warning : theme.MutedText);
             }
         }
     }
 
     // When a message came: the time today, Yesterday, the weekday this week, else the day and month, and the year
     // when it isn't this one. Each $"..." is its own ui.Text, so none makes a string.
-    private static Element<Msg> MailWhen(Ui<Msg> ui, int i, int key)
+    private static Element<Msg> MailWhen(Ui<Msg> ui, int mail, int key)
     {
-        DateTime at = MailTime(i);
+        DateTime at = MailTime(mail);
         int days = (MailNow.Date - at.Date).Days;
         Element<Msg> text;
         if (days == 0)
@@ -376,7 +377,7 @@ public sealed partial class GalleryApp
         return text.Key(key);
     }
 
-    private void MailReader(Ui<Msg> ui, Theme t)
+    private void MailReader(Ui<Msg> ui, Theme theme)
     {
         using (ui.Column().Key(5).Grow().FillHeight().Begin())
         {
@@ -384,63 +385,64 @@ public sealed partial class GalleryApp
             {
                 using (ui.Column().Key(1).Grow().FillWidth().Center().Gap(10).Begin())
                 {
-                    ui.Icon(Look.Mail).Key(1).Role(Role.Decoration).Size(40, 40).TextColor(t.MutedText.WithAlpha(0.6f));
-                    ui.Text("Pick a message to read it.").Key(2).FontSize(Look.Small).TextColor(t.MutedText);
+                    ui.Icon(Look.Mail).Key(1).Role(Role.Decoration).Size(40, 40)
+                        .TextColor(theme.MutedText.WithAlpha(0.6f));
+                    ui.Text("Pick a message to read it.").Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
                 }
                 return;
             }
-            int i = _mailOpen;
-            byte flags = _mail[i];
+            int mail = _mailOpen;
+            byte flags = _mail[mail];
             bool starred = (flags & MailStarred) != 0;
             bool archived = (flags & MailArchived) != 0;
-            int first = MailFirstOf(i);
-            int last = MailLastOf(i);
+            int first = MailFirstOf(mail);
+            int last = MailLastOf(mail);
             ColorF tone = Look.Accents[(first + last) % Look.Accents.Length];
             using (ui.Row().Key(2).Role(Role.ToolBar).Label("Message")
                 .FillWidth().Padding(new Edges(16, 12, 16, 12)).Gap(4).AlignItems(Align.Center)
                 .Begin())
             {
                 string archiveName = archived ? "Move to the inbox" : "Archive";
-                IconButton(ui, 1, Look.Archive, archiveName, t.MutedText, new Msg(Act.IbArchive, i));
+                IconButton(ui, 1, Look.Archive, archiveName, theme.MutedText, new Msg(Act.InboxArchive, mail));
                 VectorPath star = starred ? Look.StarFill : Look.Star;
-                ColorF starColor = starred ? t.Warning : t.MutedText;
-                IconButton(ui, 2, star, starred ? "Unstar" : "Star", starColor, new Msg(Act.IbStar, i));
-                IconButton(ui, 3, Look.Mail, "Mark as unread", t.MutedText, new Msg(Act.IbUnread, i));
+                ColorF starColor = starred ? theme.Warning : theme.MutedText;
+                IconButton(ui, 2, star, starred ? "Unstar" : "Star", starColor, new Msg(Act.InboxStar, mail));
+                IconButton(ui, 3, Look.Mail, "Mark as unread", theme.MutedText, new Msg(Act.InboxUnread, mail));
                 ui.Spacer().Key(4);
-                ui.Text($"{i + 1:N0} of {MailCount:N0}").Key(5).FontSize(Look.Caption).TextColor(t.MutedText);
+                ui.Text($"{mail + 1:N0} of {MailCount:N0}").Key(5).FontSize(Look.Caption).TextColor(theme.MutedText);
             }
-            ui.Box().Key(3).Role(Role.Decoration).FillWidth().Height(1).Fill(t.Border);
+            ui.Box().Key(3).Role(Role.Decoration).FillWidth().Height(1).Fill(theme.Border);
             using (ui.Column().Key(4)
                 .FillWidth().Grow().Padding(new Edges(28, 22, 28, 28)).Gap(18)
                 .Scroll().Scrollbars()
                 .Begin())
             {
-                string topic = MailTopics[MailTopicOf(i)];
+                string topic = MailTopics[MailTopicOf(mail)];
                 ui.Text(topic).Key(1).Role(Role.Heading).Label(topic)
                     .FontSize(Look.Heading + 2).Bold().Wrap().LineHeight(1.25f);
                 using (ui.Row().Key(2).FillWidth().Gap(12).AlignItems(Align.Center).Begin())
                 {
-                    ColorF avatar = tone.WithAlpha(t.IsDark ? 0.28f : 0.16f);
+                    ColorF avatar = tone.WithAlpha(theme.IsDark ? 0.28f : 0.16f);
                     using (ui.Box().Key(1).Role(Role.Decoration).Size(40, 40).Center().Radius(20).Fill(avatar).Begin())
                     {
                         Span<char> initials = [MailFirst[first][0], MailLast[last][0]];
-                        ui.Text(initials).Key(1).FontSize(Look.Small).Bold().TextColor(t.Readable(tone, avatar));
+                        ui.Text(initials).Key(1).FontSize(Look.Small).Bold().TextColor(theme.Readable(tone, avatar));
                     }
                     using (ui.Column().Key(2).Share().Gap(2).Begin())
                     {
                         ui.Text($"{MailFirst[first]} {MailLast[last]}").Key(1).Bold().Ellipsis();
                         ui.Text($"{MailFirstLow[first]}@{MailLastLow[last]}.example, to me").Key(2)
-                            .FontSize(Look.Small).TextColor(t.MutedText).Ellipsis();
-                        MailFull(ui, i, 3).FontSize(Look.Small).TextColor(t.MutedText).Ellipsis();
+                            .FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
+                        MailFull(ui, mail, 3).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                     }
                 }
                 using (ui.Column().Key(3).FillWidth().Gap(12).Begin())
                 {
                     ui.Text("Hi,").Key(1).LineHeight(1.5f);
                     // Two to four lines, made from the message's number.
-                    int lines = 2 + (int)(MailHash(i + 3) % 3);
+                    int lines = 2 + (int)(MailHash(mail + 3) % 3);
                     for (int line = 0; line < lines; line++)
-                        ui.Text(MailLines[MailLineOf(i, line)]).Key(line + 2).Wrap().LineHeight(1.5f);
+                        ui.Text(MailLines[MailLineOf(mail, line)]).Key(line + 2).Wrap().LineHeight(1.5f);
                     ui.Text($"Thanks,\n{MailFirst[first]}").Key(9).Wrap().LineHeight(1.5f);
                 }
             }
@@ -448,21 +450,21 @@ public sealed partial class GalleryApp
     }
 
     // The date in full, for the reader.
-    private static Element<Msg> MailFull(Ui<Msg> ui, int i, int key)
+    private static Element<Msg> MailFull(Ui<Msg> ui, int mail, int key)
     {
-        DateTime at = MailTime(i);
+        DateTime at = MailTime(mail);
         return ui.Text(
             $"{Weekdays[(int)at.DayOfWeek]} {at.Day} {MonthNames[at.Month - 1]} {at.Year}, {at.Hour:00}:{at.Minute:00}")
             .Key(key);
     }
 
-    private void SetMail(int i, byte flag, bool on)
+    private void SetMail(int mail, byte flag, bool on)
     {
-        byte was = _mail[i];
+        byte was = _mail[mail];
         byte now = on ? (byte)(was | flag) : (byte)(was & ~flag);
         if (now == was)
             return;
-        _mail[i] = now;
+        _mail[mail] = now;
         static bool InInbox(byte flags) => (flags & MailArchived) == 0 && (flags & MailUnread) != 0;
         _mailUnreadInbox += (InInbox(now) ? 1 : 0) - (InInbox(was) ? 1 : 0);
         _mailStarredCount += ((now & MailStarred) != 0 ? 1 : 0) - ((was & MailStarred) != 0 ? 1 : 0);
@@ -470,9 +472,9 @@ public sealed partial class GalleryApp
     }
 
     // Takes message i out of the list (archived out of the inbox, or back out of the archive), keeping the rest.
-    private void DropMailRow(int i)
+    private void DropMailRow(int mail)
     {
-        int at = Array.IndexOf(_mailRows, i, 0, _mailShown);
+        int at = Array.IndexOf(_mailRows, mail, 0, _mailShown);
         if (at < 0)
             return;
         Array.Copy(_mailRows, at + 1, _mailRows, at, _mailShown - at - 1);
@@ -494,44 +496,44 @@ public sealed partial class GalleryApp
         Focus(MailRowKey + row);
     }
 
-    private void ArchiveMail(int i)
+    private void ArchiveMail(int mail)
     {
-        bool archived = (_mail[i] & MailArchived) != 0;
-        SetMail(i, MailArchived, !archived);
+        bool archived = (_mail[mail] & MailArchived) != 0;
+        SetMail(mail, MailArchived, !archived);
         if (_mailFolder != 1)
-            DropMailRow(i);
+            DropMailRow(mail);
     }
 
     private void UpdateInbox(Msg msg)
     {
         switch (msg.Action)
         {
-            case Act.IbFolder:
+            case Act.InboxFolder:
                 _mailFolder = msg.Id;
                 _mailOpen = -1;
                 _mailStale = true;
                 break;
-            case Act.IbUnreadOnly:
+            case Act.InboxUnreadOnly:
                 _mailUnreadOnly = msg.Id == 1;
                 _mailStale = true;
                 break;
-            case Act.IbSearch:
+            case Act.InboxSearch:
                 break; // the list filters as it renders
-            case Act.IbOpen:
+            case Act.InboxOpen:
                 _mailOpen = msg.Id;
                 SetMail(msg.Id, MailUnread, false);
                 break;
-            case Act.IbStar:
+            case Act.InboxStar:
                 SetMail(msg.Id, MailStarred, (_mail[msg.Id] & MailStarred) == 0);
                 break;
-            case Act.IbUnread:
+            case Act.InboxUnread:
                 SetMail(msg.Id, MailUnread, true);
                 _mailOpen = -1;
                 break;
-            case Act.IbArchive:
+            case Act.InboxArchive:
                 ArchiveMail(msg.Id);
                 break;
-            case Act.IbKey:
+            case Act.InboxKey:
                 MailKey(msg.Id);
                 break;
         }
@@ -545,7 +547,7 @@ public sealed partial class GalleryApp
             _mailKey.Handled = false;
             return;
         }
-        int i = _mailRows[row];
+        int mail = _mailRows[row];
         if (_mailKey.Is(Keys.Down))
         {
             OpenMailRow(row + 1);
@@ -564,17 +566,17 @@ public sealed partial class GalleryApp
         }
         else if (_mailKey.Is(Keys.S))
         {
-            SetMail(i, MailStarred, (_mail[i] & MailStarred) == 0);
+            SetMail(mail, MailStarred, (_mail[mail] & MailStarred) == 0);
         }
         else if (_mailKey.Is(Keys.U))
         {
-            SetMail(i, MailUnread, true);
-            if (_mailOpen == i)
+            SetMail(mail, MailUnread, true);
+            if (_mailOpen == mail)
                 _mailOpen = -1;
         }
         else if (_mailKey.Is(Keys.E))
         {
-            ArchiveMail(i);
+            ArchiveMail(mail);
             if (_mailShown > 0)
                 Focus(MailRowKey + Math.Min(row, _mailShown - 1));
         }
