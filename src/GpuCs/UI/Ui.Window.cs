@@ -79,7 +79,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> TitleBar([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> bar = Row().FillWidth().Height(TitleBarHeight).AlignItems(Align.Center).WindowDrag();
+        Element<TMsg> bar = RowCore().FillWidth().Height(TitleBarHeight).AlignItems(Align.Center).WindowDrag();
         // libadwaita shows a header bar's contents at half opacity while the window isn't active; Breeze leaves them.
         if (CustomFrame && FrameStyle.Name == "adwaita") bar.Opacity(WindowActive ? 1 : 0.5f).PaintSpring(s_adwBackdrop);
         // Windows 11 draws an inactive window's title and caption glyphs lighter, at once: black on the light bar goes to
@@ -110,7 +110,7 @@ public sealed partial class Ui<TMsg>
         Source(callerFile, callerLine, callerMember);
         float pad = style.ButtonSidePad;
         Edges padding = side == TitleBarSide.Start ? new Edges(pad, style.ButtonTopPad, 0, 0) : new Edges(0, style.ButtonTopPad, pad, 0);
-        using (Row().Key(side == TitleBarSide.Start ? "gpu-cs.window.start" : "gpu-cs.window.end").AlignSelf(Align.Start)
+        using (RowCore().Key(side == TitleBarSide.Start ? "gpu-cs.window.start" : "gpu-cs.window.end").AlignSelf(Align.Start)
                    .Padding(padding).Gap(style.ButtonGap).Begin())
         {
             foreach (WindowPart part in parts)
@@ -175,7 +175,7 @@ public sealed partial class Ui<TMsg>
             WindowPart.Maximize => WindowMaximized ? ("Restore", "gpu-cs.window.maximize") : ("Maximize", "gpu-cs.window.maximize"),
             _ => ("Close", "gpu-cs.window.close"),
         };
-        Element<TMsg> button = Box().Key(key).Size(width, size)
+        Element<TMsg> button = BoxCore().Key(key).Size(width, size)
             .OnClick(default!).TabIndex(-1).KeepsFocus().Role(UI.Role.Button).Label(label).Tooltip(label);
         Items[button.Index].WindowPart = part;
         return button;
@@ -202,7 +202,7 @@ public sealed partial class Ui<TMsg>
         using (CaptionButton(part, size).InstantFeedback().Begin())
         {
             Icon(mark).Key(1).Size(size, size).Absolute(0, 0).TextColor(text).Role(UI.Role.Decoration);
-            Box().Key(2).Size(18 * unit, 18 * unit).Absolute(unit, unit).Radius(9 * unit).SharesHover().InstantFeedback()
+            BoxCore().Key(2).Size(18 * unit, 18 * unit).Absolute(unit, unit).Radius(9 * unit).SharesHover().InstantFeedback()
                 .Fill(redAtRest ? red : ColorF.Transparent)
                 .HoverFill(close ? WindowActive ? FrameStyle.QtLighter(red, 1.5f) : red : text)
                 .PressedFill(close ? FrameStyle.QtLighter(red, 0.5f) : bar.Mix(text, 0.3f)).Role(UI.Role.Decoration);
@@ -225,7 +225,7 @@ public sealed partial class Ui<TMsg>
         ColorF text = Theme.Text;
         using (CaptionButton(part, size).Begin())
         {
-            Box().Key(1).Size(24, 24).Absolute((size - 24) / 2, (size - 24) / 2).Radius(12).SharesHover().PaintSpring(s_adwFeedback)
+            BoxCore().Key(1).Size(24, 24).Absolute((size - 24) / 2, (size - 24) / 2).Radius(12).SharesHover().PaintSpring(s_adwFeedback)
                 .Fill(text.WithAlpha(text.A * 0.10f)).HoverFill(text.WithAlpha(text.A * 0.15f)).PressedFill(text.WithAlpha(text.A * 0.30f))
                 .Role(UI.Role.Decoration);
             Icon(icon).Key(2).Size(16, 16).Absolute((size - 16) / 2, (size - 16) / 2).TextColor(text).Role(UI.Role.Decoration);

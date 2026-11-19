@@ -542,7 +542,7 @@ public sealed partial class GalleryApp
         return -1;
     }
 
-    private void ChatPage(Ui<Msg> ui)
+    private void ChatPage(Ui<Command> ui)
     {
         if (_chatChannels == null)
             ChatInit();
@@ -563,7 +563,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void ChatSidebar(Ui<Msg> ui, int key, Theme theme)
+    private void ChatSidebar(Ui<Command> ui, int key, Theme theme)
     {
         using (ui.Column().Key(key).Role(Role.Group).Label("Conversations")
             .Width(248).FillHeight().Padding(new Edges(12, 16, 12, 12)).Gap(2)
@@ -598,7 +598,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void ChatEntry(Ui<Msg> ui, int key, Theme theme, int entry)
+    private void ChatEntry(Ui<Command> ui, int key, Theme theme, int entry)
     {
         ChatChannel channel = _chatChannels![entry];
         bool open = entry == _chatCurrent;
@@ -636,9 +636,9 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static Element<Msg> ChatFace(Ui<Msg> ui, int key, int who, float size)
+    private static Element<Command> ChatFace(Ui<Command> ui, int key, int who, float size)
     {
-        Element<Msg> face = ui.Box().Key(key).Role(Role.Decoration)
+        Element<Command> face = ui.Box().Key(key).Role(Role.Decoration)
             .Size(size, size).Center()
             .Radius(size / 2).Fill(ChatColours[who].ReadableOn(ColorF.White));
         using (face.Begin())
@@ -646,7 +646,7 @@ public sealed partial class GalleryApp
         return face;
     }
 
-    private void ChatConversation(Ui<Msg> ui, int key, Theme theme)
+    private void ChatConversation(Ui<Command> ui, int key, Theme theme)
     {
         ChatChannel channel = _chatChannels![_chatCurrent];
         using (ui.Column().Key(key).Share().FillHeight().Begin())
@@ -658,7 +658,7 @@ public sealed partial class GalleryApp
             // bottom.
             using (ui.Column().Key(3).FillWidth().Grow().Begin())
             {
-                using (ChildScope<Msg> rows = ui.Column().Key("chat-list").Role(Role.List).Label("Messages")
+                using (ChildScope<Command> rows = ui.Column().Key("chat-list").Role(Role.List).Label("Messages")
                     .FillWidth().Grow().Padding(new Edges(0, 12, 0, 8))
                     .Scrollbars().Virtualize(channel.Rows, new Msg(Act.ChatEdges)).StickToEnd()
                     .Begin())
@@ -688,7 +688,7 @@ public sealed partial class GalleryApp
     }
 
     // Who and what this is.
-    private static void ChatTitle(Ui<Msg> ui, int key, Theme theme, ChatChannel channel)
+    private static void ChatTitle(Ui<Command> ui, int key, Theme theme, ChatChannel channel)
     {
         using (ui.Row().Key(key).FillWidth().Height(60).Padding(20, 0).Gap(12).AlignItems(Align.Center).Begin())
         {
@@ -724,7 +724,7 @@ public sealed partial class GalleryApp
     }
 
     // Shown when scrolled up from the latest: a way back down, counting what came in meanwhile.
-    private static void ChatJumpToLatest(Ui<Msg> ui, int key, Theme theme, ChatChannel channel)
+    private static void ChatJumpToLatest(Ui<Command> ui, int key, Theme theme, ChatChannel channel)
     {
         bool hasNew = channel.NewBelow > 0;
         ColorF fill = hasNew ? theme.Accent : theme.Surface;
@@ -753,7 +753,7 @@ public sealed partial class GalleryApp
 
     // A message: the day it starts if it's the first that day, then who and when unless it follows on from the
     // same person.
-    private void ChatRow(Ui<Msg> ui, Theme theme, ChatChannel channel, int index)
+    private void ChatRow(Ui<Command> ui, Theme theme, ChatChannel channel, int index)
     {
         ChatMessage message = channel.Messages[index];
         ChatMessage? previous = index > 0 ? channel.Messages[index - 1] : null;
@@ -819,7 +819,7 @@ public sealed partial class GalleryApp
     // Who and when (unless it follows on), what it replies to, what it says, its reactions, and whether yours was
     // seen.
     private void ChatBody(
-        Ui<Msg> ui, int key, Theme theme, ChatChannel channel, int index, bool follows, Span<char> buffer)
+        Ui<Command> ui, int key, Theme theme, ChatChannel channel, int index, bool follows, Span<char> buffer)
     {
         ChatMessage message = channel.Messages[index];
         using (ui.Column().Key(key).Grow().Gap(3).Begin())
@@ -877,7 +877,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void ChatStart(Ui<Msg> ui, Theme theme, ChatChannel channel)
+    private static void ChatStart(Ui<Command> ui, Theme theme, ChatChannel channel)
     {
         using (ui.Column().Key(9).FillWidth().Padding(new Edges(20, 20, 20, 10)).Gap(6).Begin())
         {
@@ -891,7 +891,7 @@ public sealed partial class GalleryApp
                     ui.Icon(Look.Hash).Key(1).Size(26, 26).TextColor(theme.MutedText);
             }
             // Each its own ui.Text($"…"): an interpolation inside a ?: is made into a string first, every render.
-            Element<Msg> title, about;
+            Element<Command> title, about;
             if (channel.Direct)
             {
                 title = ui.Text(channel.Name);
@@ -908,7 +908,7 @@ public sealed partial class GalleryApp
     }
 
     private static void ChatReaction(
-        Ui<Msg> ui, int key, Theme theme, GpuCs.Imaging.VectorPath icon, int count, bool mine, Msg click)
+        Ui<Command> ui, int key, Theme theme, GpuCs.Imaging.VectorPath icon, int count, bool mine, Msg click)
     {
         ColorF tint = theme.Accent.WithAlpha(0.14f);
         ColorF fill = mine ? tint : theme.Track;
@@ -927,7 +927,13 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void ChatTool(Ui<Msg> ui, int key, Theme theme, GpuCs.Imaging.VectorPath icon, string tip, Msg click)
+    private static void ChatTool(
+        Ui<Command> ui,
+        int key,
+        Theme theme,
+        GpuCs.Imaging.VectorPath icon,
+        string tip,
+        Msg click)
     {
         using (ui.Box().Key(key).Role(Role.Button).Label(tip)
             .Size(28, 28).Center()
@@ -937,7 +943,7 @@ public sealed partial class GalleryApp
             ui.Icon(icon).Key(1).Size(15, 15).TextColor(theme.MutedText).Role(Role.Decoration);
     }
 
-    private void ChatComposer(Ui<Msg> ui, int key, Theme theme, ChatChannel channel)
+    private void ChatComposer(Ui<Command> ui, int key, Theme theme, ChatChannel channel)
     {
         using (ui.Column().Key(key).FillWidth().Padding(new Edges(20, 0, 20, 16)).Gap(6).Begin())
         {

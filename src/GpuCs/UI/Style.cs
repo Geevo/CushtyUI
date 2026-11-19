@@ -10,7 +10,11 @@ public enum Align : byte { Stretch, Start, Center, End }
 
 /// <summary>Main-axis distribution of free space when no child grows.</summary>
 /// <summary>How <c>Tabs</c> shows the selected tab: an underline that slides under it, or a glass droplet over it.</summary>
-public enum TabLook : byte { Underline, Droplet }
+/// <summary>
+/// How <c>Tabs</c> look: a row with an underline under the selected tab, a row with a droplet over it, or a sidebar,
+/// a column of tabs with icons, the selected one filled.
+/// </summary>
+public enum TabLook : byte { Underline, Droplet, Sidebar }
 
 public enum Justify : byte { Start, Center, End, SpaceBetween, SpaceAround }
 
@@ -49,6 +53,13 @@ public readonly record struct Length(SizeKind Kind, float Value)
 public readonly record struct Edges(float Left, float Top, float Right, float Bottom)
 {
     public static Edges All(float v) => new(v, v, v, v);
+
+    /// <summary>The same on every side: <c>padding: 12</c>.</summary>
+    public static implicit operator Edges(float all) => All(all);
+
+    /// <summary>Left and right, then top and bottom: <c>padding: (32, 28)</c>.</summary>
+    public static implicit operator Edges((float Horizontal, float Vertical) sides) =>
+        Symmetric(sides.Horizontal, sides.Vertical);
     public static Edges Symmetric(float horizontal, float vertical) => new(horizontal, vertical, horizontal, vertical);
     public float Horizontal => Left + Right;
     public float Vertical => Top + Bottom;
@@ -303,4 +314,30 @@ public record struct PaintStyle
     public long Morph;
     /// <summary>A liquid group's blend distance (see <c>Element.Liquid</c>); 0 = not a group.</summary>
     public float LiquidBlend;
+}
+
+/// <summary>
+/// A border: its width on each side and its colour, <c>border: (1, theme.Border)</c> all round or
+/// <c>border: (new Edges(0, 0, 1, 0), theme.Border)</c> on the right only.
+/// </summary>
+public readonly record struct Outline(Edges Widths, ColorF Color)
+{
+    public static implicit operator Outline((float Width, ColorF Color) border) =>
+        new(Edges.All(border.Width), border.Color);
+
+    public static implicit operator Outline((Edges Widths, ColorF Color) border) => new(border.Widths, border.Color);
+}
+
+/// <summary>An element's key, <c>key: row.Id</c> or <c>key: "header"</c>: which one it is among its siblings.</summary>
+public readonly struct ElementKey
+{
+    private ElementKey(long value) => Value = value;
+
+    internal long Value { get; }
+
+    public static implicit operator ElementKey(int key) => new(ElementKeys.Of(key));
+
+    public static implicit operator ElementKey(long key) => new(ElementKeys.Of(key));
+
+    public static implicit operator ElementKey(string key) => new(ElementKeys.Of(key));
 }

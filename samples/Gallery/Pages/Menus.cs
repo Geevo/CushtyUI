@@ -87,7 +87,7 @@ public sealed partial class GalleryApp
         _fileStatus = "";
     }
 
-    private void MenusPage(Ui<Msg> ui)
+    private void MenusPage(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Menus and popups",
             "A menu bar with submenus and shortcuts, context menus, popups that open beside what opened them, and "
@@ -115,7 +115,7 @@ public sealed partial class GalleryApp
     }
 
     // A note in a small window with its own menu bar. The menus change how the note looks.
-    private void MenuBarCard(Ui<Msg> ui, int key)
+    private void MenuBarCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Menu bar",
@@ -153,7 +153,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void NoteMenu(Ui<Msg> ui, int menu)
+    private void NoteMenu(Ui<Command> ui, int menu)
     {
         using (ui.Menu().OnDismiss(new Msg(Act.MenuClose)).Begin())
         {
@@ -172,7 +172,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void FileMenuItems(Ui<Msg> ui)
+    private void FileMenuItems(Ui<Command> ui)
     {
         ui.MenuItem(new Msg(Act.NoteBlank), "New note", NewChord, Look.Plus).Key(1);
         ui.MenuItem(new Msg(Act.NoteRevert), "Revert to the sample", icon: Look.Revert).Key(2)
@@ -182,7 +182,7 @@ public sealed partial class GalleryApp
             .Disabled(_noteUndo == 0);
     }
 
-    private void FormatMenuItems(Ui<Msg> ui)
+    private void FormatMenuItems(Ui<Command> ui)
     {
         ui.MenuCheck(_note.Bold, new Msg(Act.NoteBold), "Bold", BoldChord, Look.Bold).Key(1);
         ui.MenuCheck(_note.Italic, new Msg(Act.NoteItalic), "Italic", ItalicChord, Look.Italic).Key(2);
@@ -211,7 +211,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void ViewMenuItems(Ui<Msg> ui)
+    private void ViewMenuItems(Ui<Command> ui)
     {
         using (NoteSubMenu(ui, 2, "Paper", Look.Doc).Key(1).Begin())
         {
@@ -228,13 +228,13 @@ public sealed partial class GalleryApp
     }
 
     // A submenu's item in the note's menus, opening or closing submenu number `sub`.
-    private Element<Msg> NoteSubMenu(Ui<Msg> ui, int sub, string text, GpuCs.Imaging.VectorPath icon)
+    private Element<Command> NoteSubMenu(Ui<Command> ui, int sub, string text, GpuCs.Imaging.VectorPath icon)
     {
         bool open = _subOpen == sub;
         return ui.SubMenu(open, new Msg(open ? Act.SubClose : Act.SubOpen, sub), text, icon);
     }
 
-    private void Note(Ui<Msg> ui, int key)
+    private void Note(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         // Sepia and Night are papers of their own, in fixed colours whatever the theme.
@@ -260,7 +260,7 @@ public sealed partial class GalleryApp
             else
             {
                 ui.Text(NoteTitle).Key(2).FillWidth().TextAlign(align).TextColor(ink).FontSize(size + 6).Bold();
-                Element<Msg> body = ui.Text(NoteText).Key(3)
+                Element<Command> body = ui.Text(NoteText).Key(3)
                     .FillWidth()
                     .TextAlign(align).TextColor(ink).FontSize(size).Wrap().LineHeight(1.5f);
                 if (_note.Bold)
@@ -295,7 +295,7 @@ public sealed partial class GalleryApp
     }
 
     // Files as tiles: right-click one (or focus it and press the Menu key or Shift+F10) for its menu.
-    private void ContextCard(Ui<Msg> ui, int key)
+    private void ContextCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Context menus",
@@ -319,7 +319,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void FileTile(Ui<Msg> ui, int file)
+    private void FileTile(Ui<Command> ui, int file)
     {
         Theme theme = ui.Theme;
         bool selected = _fileSelected == file;
@@ -349,7 +349,7 @@ public sealed partial class GalleryApp
 
     // A menu at the point the context menu was asked for, so the arrows, letters and the submenu work as in any
     // menu.
-    private void FileMenu(Ui<Msg> ui, int file)
+    private void FileMenu(Ui<Command> ui, int file)
     {
         using (ui.Menu().At(ui.ContextPoint.X, ui.ContextPoint.Y).Key(3)
             .Label(_files[file])
@@ -383,7 +383,7 @@ public sealed partial class GalleryApp
     }
 
     // Popups: one per side of its button, and a reminder picker whose choice shows on the button.
-    private void PopupCard(Ui<Msg> ui, int key)
+    private void PopupCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Popups",
@@ -452,7 +452,7 @@ public sealed partial class GalleryApp
     }
 
     // Tooltips on a row of icon buttons, one of them disabled: its tooltip still shows.
-    private void TooltipCard(Ui<Msg> ui, int key)
+    private void TooltipCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Tooltips",
@@ -483,11 +483,11 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static Element<Msg> IconButton(
-        Ui<Msg> ui, int key, GpuCs.Imaging.VectorPath icon, string tip, ColorF colour, Msg click)
+    private static Element<Command> IconButton(
+        Ui<Command> ui, int key, GpuCs.Imaging.VectorPath icon, string tip, ColorF colour, Msg click)
     {
         Theme theme = ui.Theme;
-        Element<Msg> button = ui.Box().Key(key).Role(Role.Button).Label(tip).Tooltip(tip)
+        Element<Command> button = ui.Box().Key(key).Role(Role.Button).Label(tip).Tooltip(tip)
             .Size(36, 36).Center()
             .Radius(8).HoverFill(theme.Hover).PressedFill(theme.Pressed)
             .OnClick(click);

@@ -83,7 +83,7 @@ public sealed partial class GalleryApp
     private bool _offline;
     private int _openQuestion = 0;
 
-    private void LayoutPage(Ui<Msg> ui)
+    private void LayoutPage(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Layout",
             "Rows and columns that space, align, grow and wrap their children, the grid, splitters, scrolling, "
@@ -109,7 +109,7 @@ public sealed partial class GalleryApp
     }
 
     // Rows and columns: direction, justify, align and gap, with the builder that makes what is shown.
-    private void FlexCard(Ui<Msg> ui, int key)
+    private void FlexCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Rows and columns",
@@ -159,7 +159,7 @@ public sealed partial class GalleryApp
                     // Each box a step further from the accent towards its partner.
                     ColorF from = theme.Accent.Mix(partner, 0.2f * i).ReadableOn(theme.OnAccent);
                     ColorF to = partner.Mix(theme.Accent, 0.2f * i).ReadableOn(theme.OnAccent);
-                    Element<Msg> box = ui.Box().Key(i + 1).Role(Role.Decoration)
+                    Element<Command> box = ui.Box().Key(i + 1).Role(Role.Decoration)
                         .Center()
                         .Radius(10).LinearGradient(from, to, 135);
                     // In a column the boxes are half as tall, so all four and the widest gap fit the stage.
@@ -185,7 +185,7 @@ public sealed partial class GalleryApp
     }
 
     // Growth: children share the space left over by their weights. Click one to change its weight.
-    private void GrowCard(Ui<Msg> ui, int key)
+    private void GrowCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Growth",
@@ -228,7 +228,7 @@ public sealed partial class GalleryApp
     }
 
     // The grid: tracks, and cells that span them. A preset moves the tiles between cells.
-    private void GridCard(Ui<Msg> ui, int key)
+    private void GridCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Grid",
@@ -251,7 +251,7 @@ public sealed partial class GalleryApp
                     (int column, int row, int columnSpan, int rowSpan) = cells[i];
                     // A tile of three cells or more has room for its value in the heading size.
                     bool big = columnSpan * rowSpan >= 3;
-                    Element<Msg> tile = ui.Column().Key(i + 1);
+                    Element<Command> tile = ui.Column().Key(i + 1);
                     // A column below zero leaves the tile for the grid to place.
                     tile = column < 0
                         ? tile.CellSpan(columnSpan, rowSpan)
@@ -275,7 +275,7 @@ public sealed partial class GalleryApp
     private static readonly string[] TileValues = ["$48,210", "12,904", "1,318", "42", "99.98%", "860"];
 
     // Wrapping: tags flow onto more lines as the box narrows.
-    private void WrapCard(Ui<Msg> ui, int key)
+    private void WrapCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Wrapping",
@@ -309,7 +309,7 @@ public sealed partial class GalleryApp
     }
 
     // Splitters: a sidebar beside two panes stacked one above the other, each divider dragged or moved with the keys.
-    private void SplitCard(Ui<Msg> ui, int key)
+    private void SplitCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Splitters",
@@ -339,7 +339,7 @@ public sealed partial class GalleryApp
     // Before its first layout a split has shown nothing: its position is what it will show.
     private static float Shown(SplitState split) => split.Shown > 0 ? split.Shown : split.Position;
 
-    private static void Pane(Ui<Msg> ui, int key, string name, float size, string unit, ColorF fill)
+    private static void Pane(Ui<Command> ui, int key, string name, float size, string unit, ColorF fill)
     {
         Theme theme = ui.Theme;
         using (ui.Column().Key(key).Grow().FillWidth().FillHeight().Padding(16).Gap(4).Fill(fill).Begin())
@@ -352,7 +352,7 @@ public sealed partial class GalleryApp
     }
 
     // Scrolling: a column that scrolls down, and a row of cards that scrolls sideways, each with overlay bars.
-    private void ScrollCard(Ui<Msg> ui, int key)
+    private void ScrollCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Scrolling",
@@ -410,7 +410,7 @@ public sealed partial class GalleryApp
     ];
 
     // Absolute placement: a box placed by two sliders, and a badge pinned to an avatar's corner.
-    private void PlaceCard(Ui<Msg> ui, int key)
+    private void PlaceCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Absolute placement",
@@ -472,7 +472,7 @@ public sealed partial class GalleryApp
     }
 
     // Tabs, with the selected tab's panel under them.
-    private void TabsCard(Ui<Msg> ui, int key)
+    private void TabsCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Tabs",
@@ -498,7 +498,7 @@ public sealed partial class GalleryApp
     }
 
     // An expander on its own, and an accordion that keeps one section open.
-    private void DisclosureCard(Ui<Msg> ui, int key)
+    private void DisclosureCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Expanders and accordions",
@@ -526,7 +526,7 @@ public sealed partial class GalleryApp
     }
 
     /// <summary>A builder call, as it would be written, in a tinted strip.</summary>
-    private static void Code(Ui<Msg> ui, int key, ReadOnlySpan<char> code)
+    private static void Code(Ui<Command> ui, int key, ReadOnlySpan<char> code)
     {
         Theme theme = ui.Theme;
         using (ui.Row().Key(key)

@@ -1,0 +1,103 @@
+using System.Collections.Immutable;
+using GpuCs.Analyzers;
+using GpuCs.Desktop;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+
+namespace GpuCs.Analyzers.Tests;
+
+// [Command] Save() gives the page SaveCommand, and Select(Section section) SelectCommand(section): compiled with the
+// generator, then called, so a command that builds but calls the wrong method, or with the wrong value, fails here.
+public class CommandGeneratorTests
+{
+    private const string Page = """
+        using GpuCs.Desktop;
+        public enum Section { Profile, Security, Preferences }
+        public sealed partial class SettingsPage
+        {
+            public int Saves;
+            public Section Shown;
+            public double Size;
+            public string Word = "";
+            [Command] private void Save() => Saves++;
+            [Command] private void Select(Section section) => Shown = section;
+            [Command] public void Resize(double size) => Size = size;
+            [Command] internal void Say(string word) => Word = word;
+            [Command] private void Toast(UiContext ui) { }
+            [Command] private void Focus(UiContext ui, int row) { }
+            public Command[] Commands() =>
+                [SaveCommand, SelectCommand(Section.Preferences), ResizeCommand(13.5), SayCommand("hello")];
+        }
+        """;
+
+    [Test]
+    public async Task EachMarkedMethodGetsACommandThatCallsIt()
+    {
+        (Compilation compiled, ImmutableArray<Diagnostic> found) = Run(Page);
+        await Assert.That(found).IsEmpty();
+
+        using var image = new MemoryStream();
+        var emitted = compiled.Emit(image);
+        await Assert.That(emitted.Success).IsTrue().Because(string.Join("\n", emitted.Diagnostics));
+        System.Reflection.Assembly assembly = System.Reflection.Assembly.Load(image.ToArray());
+        Type type = assembly.GetType("SettingsPage")!;
+        object page = Activator.CreateInstance(type)!;
+        var commands = (Command[])type.GetMethod("Commands")!.Invoke(page, null)!;
+        foreach (Command command in commands)
+            command.Invoke(null!, page);
+
+        await Assert.That((int)type.GetField("Saves")!.GetValue(page)!).IsEqualTo(1);
+        await Assert.That((int)type.GetField("Shown")!.GetValue(page)!).IsEqualTo(2);
+        await Assert.That((double)type.GetField("Size")!.GetValue(page)!).IsEqualTo(13.5);
+        await Assert.That((string)type.GetField("Word")!.GetValue(page)!).IsEqualTo("hello");
+    }
+
+    [Test]
+    public async Task AMethodThatCantBeACommandIsAnError()
+    {
+        const string Wrong = """
+            using GpuCs.Desktop;
+            public sealed class NotPartial
+            {
+                [Command] private void Save() { }
+            }
+            public sealed partial class Page
+            {
+                [Command] private static void Static() { }
+                [Command] private int Returns() => 1;
+                [Command] private void Two(int row, int column) { }
+            }
+            """;
+        (_, ImmutableArray<Diagnostic> found) = Run(Wrong);
+        string[] messages = [.. found.Where(d => d.Id == "GPUCS006").Select(d => d.GetMessage())];
+        await Assert.That(messages.Length).IsEqualTo(4).Because(string.Join("\n", messages));
+        await Assert.That(messages.Any(m => m.Contains("isn't partial"))).IsTrue();
+        await Assert.That(messages.Any(m => m.Contains("static"))).IsTrue();
+        await Assert.That(messages.Any(m => m.Contains("returns a value"))).IsTrue();
+        await Assert.That(messages.Any(m => m.Contains("more than one value"))).IsTrue();
+    }
+
+    private static (Compilation Compiled, ImmutableArray<Diagnostic> Found) Run(string source)
+    {
+        string[] platform = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
+        List<MetadataReference> references =
+        [
+            .. platform
+                .Where(p => Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal)
+                    || Path.GetFileName(p) is "netstandard.dll" or "mscorlib.dll")
+                .Select(p => MetadataReference.CreateFromFile(p)),
+            MetadataReference.CreateFromFile(typeof(GpuCs.UI.Ui<>).Assembly.Location),
+            MetadataReference.CreateFromFile(typeof(Command).Assembly.Location),
+        ];
+        var options = new CSharpParseOptions(LanguageVersion.Preview);
+        var compilation = CSharpCompilation.Create(
+            "Page",
+            [CSharpSyntaxTree.ParseText(source, options)],
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create([new CommandGenerator().AsSourceGenerator()], parseOptions: options);
+        driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation compiled, out ImmutableArray<Diagnostic> found);
+        ImmutableArray<Diagnostic> errors = [.. compiled.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)];
+        return (compiled, found.AddRange(errors.Where(d => d.Id != "GPUCS006")));
+    }
+}

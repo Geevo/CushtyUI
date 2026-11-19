@@ -63,7 +63,7 @@ public sealed partial class GalleryApp
         return labels;
     }
 
-    private void FieldsPage(Ui<Msg> ui)
+    private void FieldsPage(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         Header(
@@ -206,7 +206,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void FieldLabel(Ui<Msg> ui, int key, string text) =>
+    private static void FieldLabel(Ui<Command> ui, int key, string text) =>
         ui.Text(text).Key(key).Role(Role.Decoration).FontSize(Look.Small).Bold().TextColor(ui.Theme.MutedText);
 
     // Something before an @, and a dot in what follows it that isn't the last character.

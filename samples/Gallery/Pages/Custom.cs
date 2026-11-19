@@ -182,7 +182,7 @@ public sealed partial class GalleryApp
         return percents;
     }
 
-    private void CustomPage(Ui<Msg> ui)
+    private void CustomPage(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Make your own",
             "Controls gpu-cs doesn't ship, made from boxes and five input hooks: OnDrag, OnStep, OnWheel, OnKey " +
@@ -197,7 +197,7 @@ public sealed partial class GalleryApp
 
     // Four knobs: three to turn, one disabled. The knob is the slider, so its pointer space isn't turned; only
     // the indicator inside it is.
-    private void KnobCard(Ui<Msg> ui, int key)
+    private void KnobCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "A rotary knob",
@@ -220,7 +220,7 @@ public sealed partial class GalleryApp
     private const float KnobInset = 14;
     private const int Ticks = 21;
 
-    private void Knob(Ui<Msg> ui, Theme theme, int index)
+    private void Knob(Ui<Command> ui, Theme theme, int index)
     {
         KnobState knob = _knobs[index];
         bool off = index == 3;
@@ -284,7 +284,7 @@ public sealed partial class GalleryApp
 
     // Stars: one focus stop for the group, the stars themselves only clicked. Hovering lights the stars up to the
     // pointer; the arrows, Home, End and 1 to 5 set it from the keyboard.
-    private void RatingCard(Ui<Msg> ui, int key)
+    private void RatingCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "A star rating",
@@ -327,11 +327,11 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void StarRow(Ui<Msg> ui, Theme theme, int key, RatingState rating, string label, bool off)
+    private static void StarRow(Ui<Command> ui, Theme theme, int key, RatingState rating, string label, bool off)
     {
         int lit = rating.Hovered > 0 ? rating.Hovered : rating.Value;
         PointerCursor cursor = off ? PointerCursor.NotAllowed : PointerCursor.Pointer;
-        Element<Msg> row = ui.Row().Key(key).Role(Role.RadioGroup).Label(label).Disabled(off)
+        Element<Command> row = ui.Row().Key(key).Role(Role.RadioGroup).Label(label).Disabled(off)
             .Width(RatingState.Width).Gap(RatingState.Gap).Padding(RatingState.Inset)
             .Radius(8);
         if (!off)
@@ -361,7 +361,7 @@ public sealed partial class GalleryApp
     private const float PuckSize = 26;
     private const float PadInset = 18; // the dot stays whole at the edges
 
-    private void PadCard(Ui<Msg> ui, int key)
+    private void PadCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "A pad for two values",
@@ -418,7 +418,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void PadSlider(Ui<Msg> ui, Theme theme, int key, string name, SliderState state, Msg msg)
+    private static void PadSlider(Ui<Command> ui, Theme theme, int key, string name, SliderState state, Msg msg)
     {
         using (ui.Column().Key(key).Gap(6).FillWidth().Begin())
         {
@@ -433,7 +433,7 @@ public sealed partial class GalleryApp
 
     // Switches with a look of their own: OnClick and Role.Switch, with Checked for the state. A click or Space
     // flips one; the pieces inside slide and fade on springs.
-    private void SwitchCard(Ui<Msg> ui, int key)
+    private void SwitchCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "A switch with a look of its own",
@@ -453,7 +453,7 @@ public sealed partial class GalleryApp
     }
 
     // Day and night: the sky darkens, the sun crosses to become the moon, and stars come out.
-    private void SkySwitch(Ui<Msg> ui, Theme theme)
+    private void SkySwitch(Ui<Command> ui, Theme theme)
     {
         ColorF sky = _night ? ColorF.FromRgb(0x1D2140) : ColorF.FromRgb(0x7CC4F5);
         ColorF body = _night ? ColorF.FromRgb(0xE8E6F0) : ColorF.FromRgb(0xFFC93C); // the moon, or the sun
@@ -492,7 +492,7 @@ public sealed partial class GalleryApp
     }
 
     // A bell that rings when it's on, and is struck through when it's off.
-    private void AlarmSwitch(Ui<Msg> ui, Theme theme)
+    private void AlarmSwitch(Ui<Command> ui, Theme theme)
     {
         ColorF fill = _alarm ? theme.Accent : theme.Track;
         ColorF bell = _alarm ? theme.OnAccent : theme.MutedText;
@@ -523,7 +523,7 @@ public sealed partial class GalleryApp
 
     // Work off the UI thread: Run starts it on the thread pool, and its answer, or its exception, comes back
     // as a message. The window sleeps while it waits, apart from the spinner.
-    private void LoadCard(Ui<Msg> ui, int key)
+    private void LoadCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         bool loading = _loadState == 1;

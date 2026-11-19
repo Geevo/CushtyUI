@@ -59,7 +59,7 @@ public sealed partial class GalleryApp
     private bool _glassShift;
     private bool _moved;
 
-    private void MotionPage(Ui<Msg> ui)
+    private void MotionPage(Ui<Command> ui)
     {
         Header(
             ui,
@@ -76,7 +76,7 @@ public sealed partial class GalleryApp
         MotionLess(ui);
     }
 
-    private void MotionSprings(Ui<Msg> ui)
+    private void MotionSprings(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         using (Card(
@@ -121,7 +121,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void MotionMorphs(Ui<Msg> ui)
+    private void MotionMorphs(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         using (Card(
@@ -180,7 +180,7 @@ public sealed partial class GalleryApp
     }
 
     // The button, the spinner and the check share a Morph key, so each grows out of the last.
-    private void SaveButton(Ui<Msg> ui)
+    private void SaveButton(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         if (_save == Saving)
@@ -206,7 +206,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void MotionTransitions(Ui<Msg> ui)
+    private void MotionTransitions(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         using (Card(
@@ -252,7 +252,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void MotionLiquid(Ui<Msg> ui)
+    private void MotionLiquid(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         using (Card(
@@ -296,7 +296,7 @@ public sealed partial class GalleryApp
     }
 
     // Three actions that run out of a + in one liquid drop, and back into it.
-    private void ActionCluster(Ui<Msg> ui)
+    private void ActionCluster(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         // The +'s centre in the 260 by 220 box, and how far out the actions go.
@@ -343,7 +343,7 @@ public sealed partial class GalleryApp
                 .Animate(theme.Spring);
     }
 
-    private void MotionGlass(Ui<Msg> ui)
+    private void MotionGlass(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         using (Card(
@@ -379,7 +379,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void MotionLess(Ui<Msg> ui)
+    private void MotionLess(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         using (Card(
@@ -410,7 +410,7 @@ public sealed partial class GalleryApp
                         {
                             // A 100 px chip, 4 px in from either end of the 420 px track.
                             float chipX = _moved ? 420 - 104 : 4;
-                            Element<Msg> chip = ui.Box().Key(1).Role(Role.Decoration)
+                            Element<Command> chip = ui.Box().Key(1).Role(Role.Decoration)
                                 .Absolute(chipX, 4).Size(100, 32)
                                 .Radius(16).Fill(LaneColors[i]);
                             // The first moves by default, the second snaps, the third has its own spring.
@@ -426,7 +426,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void Lane(Ui<Msg> ui, int lane)
+    private void Lane(Ui<Command> ui, int lane)
     {
         Theme theme = ui.Theme;
         using (ui.Column().Key(lane + 1).Width(150).Gap(6).Begin())
@@ -446,7 +446,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void SpringSlider(Ui<Msg> ui, int key, string label, SliderState state)
+    private static void SpringSlider(Ui<Command> ui, int key, string label, SliderState state)
     {
         using (ui.Row().Key(key).Gap(12).AlignItems(Align.Center).Begin())
         {

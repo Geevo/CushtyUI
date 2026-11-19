@@ -358,7 +358,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void FilesPage(Ui<Msg> ui)
+    private void FilesPage(Ui<Command> ui)
     {
         if (!_browserReady)
             InitFiles();
@@ -414,9 +414,10 @@ public sealed partial class GalleryApp
     }
 
     // The open folder's table, only the rows in view described, and a line where it has none.
-    private void BrowserFolderTable(Ui<Msg> ui, Theme theme)
+    private void BrowserFolderTable(Ui<Command> ui, Theme theme)
     {
-        using (ChildScope<Msg> rows = ui.Table(_browserTable, _browserCount, new Msg(Act.BrowserTable)).Key("fb-table")
+        var changed = new Msg(Act.BrowserTable);
+        using (ChildScope<Command> rows = ui.Table(_browserTable, _browserCount, changed).Key("fb-table")
             .Label(_browserShown.Name)
             .OnKey(_browserKey, new Msg(Act.BrowserKey))
             .Begin())
@@ -433,7 +434,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void BrowserToolbar(Ui<Msg> ui, Theme theme)
+    private void BrowserToolbar(Ui<Command> ui, Theme theme)
     {
         using (ui.Row().Key(1).Role(Role.ToolBar).Label("Navigation")
             .FillWidth().Padding(10, 8).Gap(4).AlignItems(Align.Center)
@@ -463,7 +464,7 @@ public sealed partial class GalleryApp
     }
 
     // The path from the disk down: each folder a button that opens it.
-    private void BrowserPath(Ui<Msg> ui, Theme theme)
+    private void BrowserPath(Ui<Command> ui, Theme theme)
     {
         using (ui.Row().Key(4).Role(Role.Group).Label("Path")
             .Grow().Height(36).Gap(2).Padding(6, 0).AlignItems(Align.Center)
@@ -497,7 +498,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void BrowserRow(Ui<Msg> ui, Theme theme, int row)
+    private void BrowserRow(Ui<Command> ui, Theme theme, int row)
     {
         DiskFolder folder = _browserShown;
         int entry = _browserRows[row];
@@ -531,7 +532,7 @@ public sealed partial class GalleryApp
     }
 
     // A size in the units that suit it; each form is its own ui.Text, so none makes a string.
-    private static Element<Msg> BrowserSize(Ui<Msg> ui, long bytes, int key)
+    private static Element<Command> BrowserSize(Ui<Command> ui, long bytes, int key)
     {
         if (bytes < 1024)
             return ui.Text($"{bytes} B").Key(key);
@@ -542,7 +543,7 @@ public sealed partial class GalleryApp
         return ui.Text($"{bytes / (1024.0 * 1024 * 1024):0.0} GB").Key(key);
     }
 
-    private static void BrowserCount(Ui<Msg> ui, Theme theme, int items)
+    private static void BrowserCount(Ui<Command> ui, Theme theme, int items)
     {
         if (items == 1)
             ui.Text("1 item").Key(2).TextColor(theme.MutedText);
@@ -550,13 +551,13 @@ public sealed partial class GalleryApp
             ui.Text($"{items:N0} items").Key(2).TextColor(theme.MutedText);
     }
 
-    private static void BrowserWhen(Ui<Msg> ui, Theme theme, int minutesAgo)
+    private static void BrowserWhen(Ui<Command> ui, Theme theme, int minutesAgo)
     {
         DateTime when = BrowserNow.AddMinutes(-minutesAgo);
         ui.Text($"{when:d MMM yyyy, HH:mm}").Key(3).TextColor(theme.MutedText);
     }
 
-    private void BrowserStatus(Ui<Msg> ui, Theme theme)
+    private void BrowserStatus(Ui<Command> ui, Theme theme)
     {
         using (ui.Row().Key(5).FillWidth().Padding(14, 8).Gap(16).AlignItems(Align.Center).Begin())
         {
@@ -582,7 +583,7 @@ public sealed partial class GalleryApp
     }
 
     // The context menu, for the rows selected when it opened.
-    private void BrowserMenu(Ui<Msg> ui)
+    private void BrowserMenu(Ui<Command> ui)
     {
         if ((uint)_browserMenuRow >= (uint)_browserCount)
             return;

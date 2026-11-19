@@ -59,7 +59,7 @@ public sealed partial class GalleryApp
     private static readonly FileFilter[] ImageFilters = [new("Images", "png;jpg;jpeg;webp"), new("Every file", "*")];
     private static readonly FileFilter[] TextFilters = [new("Text", "txt;md")];
 
-    private void DialogsPage(Ui<Msg> ui)
+    private void DialogsPage(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Dialogs and notices",
             "Dialogs that hold the keyboard until they're answered, banners and toasts that tell without taking the " +
@@ -80,7 +80,7 @@ public sealed partial class GalleryApp
     }
 
     // A document with a rename, a delete and an About, each its own kind of dialog.
-    private void DialogCard(Ui<Msg> ui, int key)
+    private void DialogCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Dialogs",
@@ -127,7 +127,7 @@ public sealed partial class GalleryApp
     }
 
     // The open dialog, described last so it is drawn above the page.
-    private void OpenDialog(Ui<Msg> ui)
+    private void OpenDialog(Ui<Command> ui)
     {
         switch (_dialog)
         {
@@ -161,7 +161,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void RenameDocumentDialog(Ui<Msg> ui)
+    private void RenameDocumentDialog(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         using (ui.Dialog().Key(900).OnDismiss(new Msg(Act.DialogCancel)).LabelledBy("gpu-cs.dialog.title").Begin())
@@ -184,7 +184,7 @@ public sealed partial class GalleryApp
     }
 
     // Four banners, each closable; three with an action that changes it.
-    private void BannerCard(Ui<Msg> ui, int key)
+    private void BannerCard(Ui<Command> ui, int key)
     {
         using (Card(ui, key, "Banners",
             "Across the top of what they're about. Read out when they appear, without taking the focus; an error " +
@@ -220,7 +220,7 @@ public sealed partial class GalleryApp
     }
 
     // A new version: Restart shows a spinner, then that it's up to date.
-    private void UpdateBanner(Ui<Msg> ui)
+    private void UpdateBanner(Ui<Command> ui)
     {
         var close = new Msg(Act.BannerClose, 0);
         if (_update == 2)
@@ -240,7 +240,7 @@ public sealed partial class GalleryApp
     }
 
     // A failed sync: Retry shows a spinner, then that it worked.
-    private void SyncBanner(Ui<Msg> ui)
+    private void SyncBanner(Ui<Command> ui)
     {
         var close = new Msg(Act.BannerClose, 2);
         if (_retry == 2)
@@ -260,7 +260,7 @@ public sealed partial class GalleryApp
     }
 
     // Toasts in the window's corner: one with an Undo, one that stays, and a burst that queues.
-    private void ToastCard(Ui<Msg> ui, int key)
+    private void ToastCard(Ui<Command> ui, int key)
     {
         using (Card(ui, key, "Toasts",
             "Stacked in the corner, newest at the bottom. They wait while the pointer is over them or the focus is " +
@@ -281,7 +281,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void ProgressCard(Ui<Msg> ui, int key)
+    private void ProgressCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Progress",
@@ -294,7 +294,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void UploadPanel(Ui<Msg> ui, Theme theme)
+    private void UploadPanel(Ui<Command> ui, Theme theme)
     {
         Span<char> buffer = stackalloc char[48];
         using (ui.Column().Key(1)
@@ -333,7 +333,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void SyncPanel(Ui<Msg> ui, Theme theme)
+    private void SyncPanel(Ui<Command> ui, Theme theme)
     {
         using (ui.Column().Key(2)
             .Gap(12).Padding(16)
@@ -358,7 +358,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void FileDialogCard(Ui<Msg> ui, int key)
+    private void FileDialogCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "File dialogs",
@@ -398,7 +398,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void WindowCard(Ui<Msg> ui, int key)
+    private void WindowCard(Ui<Command> ui, int key)
     {
         bool paletteOpen = _palette is { IsOpen: true };
         bool exportOpen = _export is { IsOpen: true };
@@ -420,7 +420,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void Status(Ui<Msg> ui, int key, ReadOnlySpan<char> text, bool lit)
+    private static void Status(Ui<Command> ui, int key, ReadOnlySpan<char> text, bool lit)
     {
         Theme theme = ui.Theme;
         using (ui.Row().Key(key).Gap(8).AlignItems(Align.Center).Begin())

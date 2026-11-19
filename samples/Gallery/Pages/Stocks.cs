@@ -605,7 +605,7 @@ public sealed partial class GalleryApp
 
     private static ColorF UpDown(Theme theme, double change) => change >= 0 ? theme.Success : theme.Error;
 
-    private void StocksPage(Ui<Msg> ui)
+    private void StocksPage(Ui<Command> ui)
     {
         if (_stockHist == null)
             InitStocks();
@@ -638,7 +638,7 @@ public sealed partial class GalleryApp
     }
 
     // Portfolio, buying power and the market's clock.
-    private void StockSummary(Ui<Msg> ui, int key, Theme theme)
+    private void StockSummary(Ui<Command> ui, int key, Theme theme)
     {
         double value = HoldingsValue();
         double change = HoldingsDayChange();
@@ -678,10 +678,10 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static ChildScope<Msg> SummaryTile(Ui<Msg> ui, int key, Theme theme, string title)
+    private static ChildScope<Command> SummaryTile(Ui<Command> ui, int key, Theme theme, string title)
     {
         // A grid cell each (Stocks three across, RMM four or two): the tile fills it.
-        ChildScope<Msg> tile = ui.Column().Key(key).Role(Role.Group).Label(title)
+        ChildScope<Command> tile = ui.Column().Key(key).Role(Role.Group).Label(title)
             .FillWidth().Gap(6).Padding(20, 18)
             .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border)
             .Begin();
@@ -698,7 +698,7 @@ public sealed partial class GalleryApp
     }
 
     // The watchlist: each stock with today's sparkline, its price and the day's change. Drag to reorder.
-    private void Watchlist(Ui<Msg> ui, int key, Theme theme)
+    private void Watchlist(Ui<Command> ui, int key, Theme theme)
     {
         int dragged = DraggedStock();
         var drop = new Msg(Act.StockDrop);
@@ -734,7 +734,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void MarketIndex(Ui<Msg> ui, int key, Theme theme)
+    private void MarketIndex(Ui<Command> ui, int key, Theme theme)
     {
         float now = _indexDay[_dayCount - 1];
         float change = now - 1000;
@@ -764,12 +764,12 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void WatchRow(Ui<Msg> ui, Theme theme, int stock, int at, bool preview)
+    private void WatchRow(Ui<Command> ui, Theme theme, int stock, int at, bool preview)
     {
         bool selected = stock == _stock;
         float change = DayChange(stock);
         ColorF tone = UpDown(theme, change);
-        Element<Msg> row;
+        Element<Command> row;
         if (preview)
         {
             row = ui.Row().Key(1).Size(Drag.SourceSize.X, Drag.SourceSize.Y).Fill(theme.RaisedSurface).Lifted();
@@ -819,7 +819,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void StockPreview(Ui<Msg> ui, Theme theme)
+    private void StockPreview(Ui<Command> ui, Theme theme)
     {
         int stock = DraggedStock();
         if (stock < 0)
@@ -830,7 +830,7 @@ public sealed partial class GalleryApp
 
     // The chart: the price, the range, the line with the area under it, the price axis on the right and the times
     // under it. Hover for a crosshair and the price at that time.
-    private void ChartCard(Ui<Msg> ui, int key, Theme theme)
+    private void ChartCard(Ui<Command> ui, int key, Theme theme)
     {
         int stock = _stock;
         float last = _chartTarget[_chartCount - 1];
@@ -896,7 +896,7 @@ public sealed partial class GalleryApp
     // The plot: price lines at round numbers labelled on the right, yesterday's close dashed on the day's chart, the
     // line, and a dot at its end or a crosshair where the pointer is. The grid, the dots and the crosshair follow the
     // line exactly as it eases, so they snap rather than spring.
-    private void ChartPlot(Ui<Msg> ui, Theme theme, int stock, ColorF tone, bool hovering, float plotW)
+    private void ChartPlot(Ui<Command> ui, Theme theme, int stock, ColorF tone, bool hovering, float plotW)
     {
         float height = ChartHeight;
         using (ui.Box().Key("stocks.chart")
@@ -977,7 +977,7 @@ public sealed partial class GalleryApp
     }
 
     // Times along the bottom.
-    private void ChartTimes(Ui<Msg> ui, Theme theme, float plotW)
+    private void ChartTimes(Ui<Command> ui, Theme theme, float plotW)
     {
         using (ui.Box().Key(3).FillWidth().Height(16).Snap().Role(Role.Decoration).Begin())
         {
@@ -992,9 +992,9 @@ public sealed partial class GalleryApp
     }
 
     // When the chart's point `i` is: a time today, a day and time, or a day, by the range.
-    private void HoverTime(Ui<Msg> ui, int key, Theme theme, int point)
+    private void HoverTime(Ui<Command> ui, int key, Theme theme, int point)
     {
-        Element<Msg> text;
+        Element<Command> text;
         switch (_stockRange)
         {
             case 0:
@@ -1047,11 +1047,11 @@ public sealed partial class GalleryApp
     }
 
     // The stats and order cards: half the row each where they sit side by side, the full width stacked.
-    private static Element<Msg> HalfOrFull(Ui<Msg> ui, Element<Msg> card) =>
+    private static Element<Command> HalfOrFull(Ui<Command> ui, Element<Command> card) =>
         ui.Below(CardsSideBySide) ? card.FillWidth() : card.Share();
 
     // The day in numbers, and where the price is in its year.
-    private void StatsCard(Ui<Msg> ui, int key, Theme theme)
+    private void StatsCard(Ui<Command> ui, int key, Theme theme)
     {
         int stock = _stock;
         float price = Price(stock);
@@ -1078,7 +1078,7 @@ public sealed partial class GalleryApp
                 using (Stat(ui, 7, theme, "P/E"))
                 {
                     // No P/E for a company losing money.
-                    Element<Msg> ratio = StockEarnings[stock] > 0
+                    Element<Command> ratio = StockEarnings[stock] > 0
                         ? ui.Text($"{price / StockEarnings[stock]:0.0}")
                         : ui.Text("—");
                     ratio.Key(2).Bold();
@@ -1117,15 +1117,15 @@ public sealed partial class GalleryApp
     }
 
     // A stat's name over its value: the value goes in the scope.
-    private static ChildScope<Msg> Stat(Ui<Msg> ui, int key, Theme theme, string name)
+    private static ChildScope<Command> Stat(Ui<Command> ui, int key, Theme theme, string name)
     {
-        ChildScope<Msg> cell = ui.Column().Key(key).Gap(3).Begin();
+        ChildScope<Command> cell = ui.Column().Key(key).Gap(3).Begin();
         ui.Text(name).Key(1).FontSize(Look.Small).TextColor(theme.MutedText);
         return cell;
     }
 
     // Buy or sell: at the market now, or a limit that waits for its price.
-    private void TicketCard(Ui<Msg> ui, int key, Theme theme)
+    private void TicketCard(Ui<Command> ui, int key, Theme theme)
     {
         int stock = _stock;
         double price = Price(stock);
@@ -1203,7 +1203,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void OpenOrders(Ui<Msg> ui, Theme theme)
+    private void OpenOrders(Ui<Command> ui, Theme theme)
     {
         using (ui.Column().Key(7).Role(Role.List).Label("Open orders").FillWidth().Gap(6).Begin())
         {
@@ -1226,14 +1226,14 @@ public sealed partial class GalleryApp
     }
 
     // A name on the left and its value on the right: the value goes in the scope.
-    private static ChildScope<Msg> TicketLine(Ui<Msg> ui, int key, Theme theme, string name)
+    private static ChildScope<Command> TicketLine(Ui<Command> ui, int key, Theme theme, string name)
     {
-        ChildScope<Msg> line = ui.Row().Key(key).FillWidth().Begin();
+        ChildScope<Command> line = ui.Row().Key(key).FillWidth().Begin();
         ui.Text(name).Key(1).FontSize(Look.Small).TextColor(theme.MutedText).Grow();
         return line;
     }
 
-    private void ReviewDialog(Ui<Msg> ui, Theme theme)
+    private void ReviewDialog(Ui<Command> ui, Theme theme)
     {
         int stock = _stock;
         int qty = (int)_orderShares.Value;
@@ -1251,7 +1251,7 @@ public sealed partial class GalleryApp
                     ui.Text($"{qty} shares").Key(2).FontSize(Look.Small).Bold();
                 using (TicketLine(ui, 3, theme, "Order"))
                 {
-                    Element<Msg> order = _limitOrder
+                    Element<Command> order = _limitOrder
                         ? ui.Text($"Limit at {at:N2}")
                         : ui.Text($"Market, about {at:N2}");
                     order.Key(2).FontSize(Look.Small).Bold();
@@ -1276,7 +1276,7 @@ public sealed partial class GalleryApp
     private static readonly string[] HoldingHeads =
         ["Stock", "Shares", "Avg cost", "Price", "Value", "Today", "Return"];
 
-    private void HoldingsCard(Ui<Msg> ui, int key, Theme theme)
+    private void HoldingsCard(Ui<Command> ui, int key, Theme theme)
     {
         using (Card(ui, key, "Holdings", "Click a row to chart it. Values move with the price."))
         using (ui.Column().Key(1).Role(Role.Table).Label("Holdings").FillWidth().Gap(2).Begin())
@@ -1333,7 +1333,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static Element<Msg> HoldingCell(Ui<Msg> ui, int key, Element<Msg> text) =>
+    private static Element<Command> HoldingCell(Ui<Command> ui, int key, Element<Command> text) =>
         text.Key(key).Share().TextAlign(TextAlign.End);
 
     private void UpdateStocks(UiContext ctx, Msg msg)

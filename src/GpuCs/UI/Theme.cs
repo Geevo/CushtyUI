@@ -108,6 +108,12 @@ public sealed record Theme
     /// <summary>Corner radius of fields, buttons and control rows (logical px).</summary>
     public float Radius { get; init; } = 6;
 
+    /// <summary>Corner radius of a <c>Card</c> (logical px).</summary>
+    public float CardRadius { get; init; } = 12;
+
+    /// <summary>The shadow under a <c>Card</c>: a faint one, as a card sits on the page rather than over it.</summary>
+    public BoxShadow CardShadow { get; init; }
+
     /// <summary>Font size (logical px) of text that doesn't set <c>FontSize</c>.</summary>
     public float FontSize { get; init; } = 14;
 
@@ -136,6 +142,7 @@ public sealed record Theme
         Track = new(0.26f, 0.27f, 0.32f),
         Knob = new(0.96f, 0.96f, 0.98f),
         KnobShadow = ColorF.Transparent,
+        CardShadow = new BoxShadow(0, 1, 2, new ColorF(0, 0, 0, 0.25f)),
         Hover = new(1, 1, 1, 0.05f),
         Pressed = new(1, 1, 1, 0.10f),
         FocusRing = new(0.38f, 0.62f, 1f),
@@ -177,6 +184,7 @@ public sealed record Theme
         Track = new(0.82f, 0.83f, 0.86f),
         Knob = new(1f, 1f, 1f),
         KnobShadow = new(0f, 0f, 0f, 0.30f),
+        CardShadow = new BoxShadow(0, 1, 2, new ColorF(0, 0, 0, 0.04f)),
         Hover = new(0, 0, 0, 0.05f),
         Pressed = new(0, 0, 0, 0.10f),
         FocusRing = new(0.15f, 0.42f, 0.92f),

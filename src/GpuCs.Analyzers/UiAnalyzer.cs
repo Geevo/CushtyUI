@@ -209,8 +209,20 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
     private static void Using(SyntaxNodeAnalysisContext c, Types types)
     {
         var u = (UsingStatementSyntax)c.Node;
-        if (u.Expression is not InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Begin" } begin }) return;
-        if (!Chain(begin.Expression).Any(n => n == "OnClick") || Chain(begin.Expression).Any(n => n is "Label" or "Tooltip")) return;
+        if (u.Expression is not InvocationExpressionSyntax opened) return;
+        if (opened.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Begin" } begin)
+        {
+            if (!Chain(begin.Expression).Any(n => n == "OnClick") || Chain(begin.Expression).Any(n => n is "Label" or "Tooltip")) return;
+            if (begin.Expression is InvocationExpressionSyntax made && Named(Root(made), "Label", "Tooltip")) return;
+        }
+        else
+        {
+            // using (ui.Row(onClick: m)): a container that opens as it's made.
+            InvocationExpressionSyntax root = Root(opened);
+            bool clicks = Named(root, "OnClick") || Chain(opened).Any(n => n == "OnClick");
+            bool named = Named(root, "Label", "Tooltip") || Chain(opened).Any(n => n is "Label" or "Tooltip");
+            if (!clicks || named) return;
+        }
         StatementSyntax[] body = u.Statement is BlockSyntax b ? [.. b.Statements] : [u.Statement];
         if (body.Length == 0) return;
         foreach (StatementSyntax s in body)
@@ -279,8 +291,10 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         return n;
     }
 
+    // A call in the chain, or a named argument of the call that made it: .Key(i) or key: i.
     private static bool ChainHas(InvocationExpressionSyntax made, params string[] names)
     {
+        if (Named(made, names)) return true;
         SyntaxNode n = made;
         while (n.Parent is MemberAccessExpressionSyntax m && m.Expression == n && m.Parent is InvocationExpressionSyntax i)
         {
@@ -289,6 +303,11 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
         return false;
     }
+
+    // ui.Row(key: i) for Key: an argument named for the setting, the call's name with a small first letter.
+    private static bool Named(InvocationExpressionSyntax call, params string[] names) =>
+        call.ArgumentList.Arguments.Any(a => a.NameColon is { } colon
+            && names.Any(n => colon.Name.Identifier.ValueText == char.ToLowerInvariant(n[0]) + n.Substring(1)));
 
     // The method names of a chain read back from its end: ui.Box().OnClick(m).Key(1) → Key, OnClick, Box.
     private static System.Collections.Generic.IEnumerable<string> Chain(ExpressionSyntax e)

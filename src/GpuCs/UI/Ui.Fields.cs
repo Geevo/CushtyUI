@@ -26,7 +26,7 @@ public sealed partial class Ui<TMsg>
     // The bordered box of a number or password field: the text, and its buttons, inside.
     private Element<TMsg> FieldBox(ControlPart part)
     {
-        Element<TMsg> box = Row().MinHeight(30).AlignItems(Align.Stretch).Radius(Theme.Radius).Fill(Theme.Field)
+        Element<TMsg> box = RowCore().MinHeight(30).AlignItems(Align.Stretch).Radius(Theme.Radius).Fill(Theme.Field)
             .Border(1, Theme.FieldBorder).Clip();
         Items[box.Index].Part = part;
         return box;
@@ -50,7 +50,7 @@ public sealed partial class Ui<TMsg>
     /// leaves the field, and something that isn't a number puts the value back. Each change of
     /// <see cref="NumberState.Value"/> delivers <paramref name="changed"/>. Give it a width; <c>Label</c> names it.
     /// </summary>
-    public Element<TMsg> NumberField(NumberState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> NumberFieldCore(NumberState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
@@ -59,11 +59,11 @@ public sealed partial class Ui<TMsg>
         {
             Element<TMsg> text = FieldText(state.Editor, null, false, state, changed).Key(1);
             Items[text.Index].Role = UI.Role.SpinButton;
-            Box().Key(2).Width(1).Fill(Theme.FieldBorder).Role(UI.Role.Decoration);
-            using (Column().Key(3).Width(22).AlignItems(Align.Stretch).Begin())
+            BoxCore().Key(2).Width(1).Fill(Theme.FieldBorder).Role(UI.Role.Decoration);
+            using (ColumnCore().Key(3).Width(22).AlignItems(Align.Stretch).Begin())
             {
                 Stepper(ControlPart.StepUp, s_stepUp, state, changed, state.Value < state.Max).Key(1);
-                Box().Key(2).Height(1).Fill(Theme.FieldBorder).Role(UI.Role.Decoration);
+                BoxCore().Key(2).Height(1).Fill(Theme.FieldBorder).Role(UI.Role.Decoration);
                 Stepper(ControlPart.StepDown, s_stepDown, state, changed, state.Value > state.Min).Key(3);
             }
         }
@@ -72,7 +72,7 @@ public sealed partial class Ui<TMsg>
 
     private Element<TMsg> Stepper(ControlPart part, VectorPath icon, NumberState state, TMsg changed, bool enabled)
     {
-        Element<TMsg> e = Box().Grow().Center().HoverFill(Theme.Hover).PressedFill(Theme.Pressed).Role(UI.Role.Decoration);
+        Element<TMsg> e = BoxCore().Grow().Center().HoverFill(Theme.Hover).PressedFill(Theme.Pressed).Role(UI.Role.Decoration);
         ref ElementDesc<TMsg> d = ref Items[e.Index];
         d.Part = part;
         d.Control = state;
@@ -86,7 +86,7 @@ public sealed partial class Ui<TMsg>
     /// history (<see cref="TextEditor.KeepsUndo"/>), so deleted characters don't stay in memory. Otherwise a text
     /// field (<see cref="TextField(TextEditor, string?)"/>). Give it a width; <c>Label</c> names it.
     /// </summary>
-    public Element<TMsg> PasswordField(TextEditor editor, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> PasswordFieldCore(TextEditor editor, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return PasswordField(editor, placeholder, revealed: false, default, hasReveal: false);
@@ -97,7 +97,7 @@ public sealed partial class Ui<TMsg>
     /// <paramref name="toggleReveal"/> (the app flips <paramref name="revealed"/>) and leaves focus in the field.
     /// The button isn't a Tab stop; screen readers can press it.
     /// </summary>
-    public Element<TMsg> PasswordField(TextEditor editor, string? placeholder, bool revealed, TMsg toggleReveal, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> PasswordFieldCore(TextEditor editor, string? placeholder, bool revealed, TMsg toggleReveal, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return PasswordField(editor, placeholder, revealed, toggleReveal, hasReveal: true);
@@ -114,7 +114,7 @@ public sealed partial class Ui<TMsg>
             if (!revealed) Items[text.Index].Role = UI.Role.PasswordText;
             if (hasReveal)
             {
-                Element<TMsg> button = Box().Key(2).Width(32).Center().HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
+                Element<TMsg> button = BoxCore().Key(2).Width(32).Center().HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
                     .OnClick(toggle).Role(UI.Role.Button).Label(revealed ? "Hide password" : "Show password");
                 Items[button.Index].Part = ControlPart.Reveal;
                 using (button.Begin()) Icon(revealed ? s_eyeOff : s_eye).Size(18, 18).TextColor(Theme.MutedText);
@@ -130,11 +130,11 @@ public sealed partial class Ui<TMsg>
     /// a click picks the day, Escape or a click outside closes. Days outside the range can't be picked. Picking
     /// another day sets <see cref="DateState.Value"/> and delivers <paramref name="changed"/>.
     /// </summary>
-    public Element<TMsg> DateField(DateState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> DateFieldCore(DateState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
-        Element<TMsg> button = Row().MinHeight(30).Padding(10, 4).Gap(8).AlignItems(Align.Center).Radius(Theme.Radius)
+        Element<TMsg> button = RowCore().MinHeight(30).Padding(10, 4).Gap(8).AlignItems(Align.Center).Radius(Theme.Radius)
             .Fill(Theme.Field).Border(1, Theme.FieldBorder).OnClick(changed);
         ref ElementDesc<TMsg> d = ref Items[button.Index];
         d.Part = ControlPart.DateField;
@@ -161,9 +161,9 @@ public sealed partial class Ui<TMsg>
         p.Role = UI.Role.Dialog;
         DateOnly shown = state.Shown;
         using (popup.Begin())
-        using (Column().Key(1).Gap(6).Begin())
+        using (ColumnCore().Key(1).Gap(6).Begin())
         {
-            using (Row().Key(1).AlignItems(Align.Center).Gap(4).Begin())
+            using (RowCore().Key(1).AlignItems(Align.Center).Gap(4).Begin())
             {
                 bool hasPrev = shown > DateState.FirstOfMonth(state.Min);
                 bool hasNext = !(shown.Year == 9999 && shown.Month == 12) && shown.AddMonths(1) <= state.Max;
@@ -190,7 +190,7 @@ public sealed partial class Ui<TMsg>
                 {
                     DateOnly day = DateOnly.FromDayNumber(start + c);
                     bool selected = day == value, inMonth = day.Month == shown.Month && day.Year == shown.Year;
-                    Element<TMsg> cell = Box().Key(100 + c).Height(30).MinWidth(32).Center().Radius(Theme.Radius)
+                    Element<TMsg> cell = BoxCore().Key(100 + c).Height(30).MinWidth(32).Center().Radius(Theme.Radius)
                         .Fill(selected ? Theme.AccentFill : ColorF.Transparent).HoverFill(selected ? Theme.AccentFill : Theme.Hover)
                         .PressedFill(selected ? Theme.AccentFill : Theme.Pressed).OnClick(changed).Role(UI.Role.TableCell, selected);
                     if (day == today && !selected) cell.Border(1, Theme.Accent);
@@ -209,7 +209,7 @@ public sealed partial class Ui<TMsg>
 
     private Element<TMsg> MonthButton(ControlPart part, VectorPath icon, DateState state, TMsg changed, string label, bool enabled)
     {
-        Element<TMsg> e = Box().Size(28, 28).Center().Radius(Theme.Radius).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
+        Element<TMsg> e = BoxCore().Size(28, 28).Center().Radius(Theme.Radius).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
             .OnClick(changed).Role(UI.Role.Button).Label(label);
         ref ElementDesc<TMsg> d = ref Items[e.Index];
         d.Part = part;
@@ -226,13 +226,13 @@ public sealed partial class Ui<TMsg>
     /// leaves it. Space, Enter or Alt+Down open the picker; Escape or a click outside closes it. Each change of the
     /// colour delivers <paramref name="changed"/>.
     /// </summary>
-    public Element<TMsg> ColorField(ColorState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ColorFieldCore(ColorState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
         state.SyncHex();
         ColorF color = state.Color;
-        Element<TMsg> button = Row().MinHeight(30).Padding(6, 4).Gap(8).AlignItems(Align.Center).Radius(Theme.Radius)
+        Element<TMsg> button = RowCore().MinHeight(30).Padding(6, 4).Gap(8).AlignItems(Align.Center).Radius(Theme.Radius)
             .Fill(Theme.Field).Border(1, Theme.FieldBorder).OnClick(changed);
         ref ElementDesc<TMsg> d = ref Items[button.Index];
         d.Part = ControlPart.ColorField;
@@ -252,8 +252,8 @@ public sealed partial class Ui<TMsg>
     // A colour over white (so alpha shows), in a thin frame.
     private Element<TMsg> Swatch(ColorF color, float size)
     {
-        Element<TMsg> swatch = Box().Size(size, size).Radius(4).Fill(ColorF.White).Border(1, Theme.Border).Clip().Role(UI.Role.Decoration);
-        using (swatch.Begin()) Box().Key(1).Absolute(0, 0).FillWidth().FillHeight().Radius(4).Fill(color);
+        Element<TMsg> swatch = BoxCore().Size(size, size).Radius(4).Fill(ColorF.White).Border(1, Theme.Border).Clip().Role(UI.Role.Decoration);
+        using (swatch.Begin()) BoxCore().Key(1).Absolute(0, 0).FillWidth().FillHeight().Radius(4).Fill(color);
         return swatch;
     }
 
@@ -268,10 +268,10 @@ public sealed partial class Ui<TMsg>
         p.Role = UI.Role.Dialog;
         ColorF pure = ColorState.FromHsv(state.Hue, 1, 1);
         using (popup.Begin())
-        using (Column().Key(1).Gap(12).Begin())
+        using (ColumnCore().Key(1).Gap(12).Begin())
         {
             // Saturation runs left to right over the hue, brightness bottom to top: white fades out across, black in down.
-            Element<TMsg> pad = Box().Key(1).Size(ColorPadWidth, ColorPadHeight).Radius(Theme.Radius).Label("Saturation and brightness");
+            Element<TMsg> pad = BoxCore().Key(1).Size(ColorPadWidth, ColorPadHeight).Radius(Theme.Radius).Label("Saturation and brightness");
             ref ElementDesc<TMsg> pd = ref Items[pad.Index];
             pd.Part = ControlPart.ColorPad;
             pd.Control = state;
@@ -279,18 +279,18 @@ public sealed partial class Ui<TMsg>
             pd.Role = UI.Role.Slider;
             using (pad.Begin())
             {
-                using (Box().Key(1).Absolute(0, 0).Size(ColorPadWidth, ColorPadHeight).Radius(Theme.Radius).Fill(pure).Clip().Begin())
+                using (BoxCore().Key(1).Absolute(0, 0).Size(ColorPadWidth, ColorPadHeight).Radius(Theme.Radius).Fill(pure).Clip().Begin())
                 {
-                    Box().Key(1).Absolute(0, 0).FillWidth().FillHeight().Radius(Theme.Radius).LinearGradient(ColorF.White, ColorF.White with { A = 0 }, 90);
-                    Box().Key(2).Absolute(0, 0).FillWidth().FillHeight().Radius(Theme.Radius).LinearGradient(ColorF.Black with { A = 0 }, ColorF.Black, 180);
+                    BoxCore().Key(1).Absolute(0, 0).FillWidth().FillHeight().Radius(Theme.Radius).LinearGradient(ColorF.White, ColorF.White with { A = 0 }, 90);
+                    BoxCore().Key(2).Absolute(0, 0).FillWidth().FillHeight().Radius(Theme.Radius).LinearGradient(ColorF.Black with { A = 0 }, ColorF.Black, 180);
                 }
                 const float K = 16;
-                Box().Key(2).Absolute(state.Saturation * ColorPadWidth - K / 2, (1 - state.Brightness) * ColorPadHeight - K / 2)
+                BoxCore().Key(2).Absolute(state.Saturation * ColorPadWidth - K / 2, (1 - state.Brightness) * ColorPadHeight - K / 2)
                     .Size(K, K).Radius(K / 2).Fill(color with { A = 1 }).Border(2, ColorF.White).Shadow(0, 1, 3, ColorF.Black with { A = 0.45f });
             }
             GradientSlider(state.HueSlider, changed, "Hue", 2, pure, alpha: default);
             if (state.HasAlpha) GradientSlider(state.AlphaSlider, changed, "Opacity", 3, Theme.Knob, alpha: color);
-            using (Row().Key(4).Gap(8).AlignItems(Align.Center).Begin())
+            using (RowCore().Key(4).Gap(8).AlignItems(Align.Center).Begin())
             {
                 Swatch(color, 30).Key(1);
                 Element<TMsg> hex = TextField(state.Hex).Key(2).Grow().Label("Hex");
@@ -306,21 +306,21 @@ public sealed partial class Ui<TMsg>
     private void GradientSlider(SliderState slider, TMsg changed, string label, int key, ColorF knob, ColorF alpha)
     {
         float f = slider.Fraction, track = ColorPadWidth - SliderKnob;
-        Element<TMsg> row = Row().Key(key).Width(ColorPadWidth).Height(SliderKnob + 4).AlignItems(Align.Center).Label(label)
+        Element<TMsg> row = RowCore().Key(key).Width(ColorPadWidth).Height(SliderKnob + 4).AlignItems(Align.Center).Label(label)
             .OnDrag(slider.Drag, changed).OnStep(slider.Steps, changed).Value(slider.Value, slider.Min, slider.Max, slider.KeyStep);
         using (row.Begin())
         {
-            using (Row().Key(1).Absolute(SliderKnob / 2, 5).Size(track, 10).Radius(5).Fill(ColorF.White).Clip().Role(UI.Role.Decoration).Begin())
+            using (RowCore().Key(1).Absolute(SliderKnob / 2, 5).Size(track, 10).Radius(5).Fill(ColorF.White).Clip().Role(UI.Role.Decoration).Begin())
             {
                 if (alpha.A <= 0 && alpha == default)
                     for (int i = 0; i < 6; i++)
-                        Box().Key(i + 1).Grow().FillHeight().LinearGradient(ColorState.FromHsv(i * 60, 1, 1), ColorState.FromHsv((i + 1) * 60, 1, 1), 90);
-                else Box().Key(7).Grow().FillHeight().LinearGradient(alpha with { A = 0 }, alpha with { A = 1 }, 90);
+                        BoxCore().Key(i + 1).Grow().FillHeight().LinearGradient(ColorState.FromHsv(i * 60, 1, 1), ColorState.FromHsv((i + 1) * 60, 1, 1), 90);
+                else BoxCore().Key(7).Grow().FillHeight().LinearGradient(alpha with { A = 0 }, alpha with { A = 1 }, 90);
             }
-            Box().Key(2).Grow(f).Height(1);
-            Box().Key(3).Size(SliderKnob, SliderKnob).Radius(SliderKnob / 2).Fill(knob).Border(2, ColorF.White)
+            BoxCore().Key(2).Grow(f).Height(1);
+            BoxCore().Key(3).Size(SliderKnob, SliderKnob).Radius(SliderKnob / 2).Fill(knob).Border(2, ColorF.White)
                 .Shadow(0, 1, 3, ColorF.Black with { A = 0.45f });
-            Box().Key(4).Grow(1 - f).Height(1);
+            BoxCore().Key(4).Grow(1 - f).Height(1);
         }
     }
 }
@@ -344,7 +344,7 @@ public sealed partial class Ui<TMsg>
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(label);
-        Element<TMsg> field = Column().Gap(6).AlignItems(Align.Stretch);
+        Element<TMsg> field = ColumnCore().Gap(6).AlignItems(Align.Stretch);
         ref ElementDesc<TMsg> d = ref Items[field.Index];
         d.Part = ControlPart.Field;
         d.FieldLabel = label;

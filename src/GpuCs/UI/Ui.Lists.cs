@@ -39,7 +39,7 @@ public sealed partial class Ui<TMsg>
         state.Rows = rows;
         state.Count = count;
         if (state.Selected >= count) state.Selected = count - 1;
-        Element<TMsg> list = Column().FillWidth().Grow().Padding(4).Virtualize(count, ListRowHeight).Scrollbars();
+        Element<TMsg> list = ColumnCore().FillWidth().Grow().Padding(4).Virtualize(count, ListRowHeight).Scrollbars();
         // Rows matched by position would slide another row's label into each place, so only rows with ids move.
         if (count > 0 && rows[0].Id >= 0) list.Animate(Theme.Spring);
         else list.Snap();
@@ -57,7 +57,7 @@ public sealed partial class Ui<TMsg>
     private void TreeItem(TreeState state, in TreeRow row, int index, TMsg changed)
     {
         bool selected = index == state.Selected;
-        Element<TMsg> item = Row().Key(row.Id >= 0 ? row.Id : index).Padding(new Edges(0, 0, 8, 0)).Gap(4).AlignItems(Align.Center)
+        Element<TMsg> item = RowCore().Key(row.Id >= 0 ? row.Id : index).Padding(new Edges(0, 0, 8, 0)).Gap(4).AlignItems(Align.Center)
             .Radius(MathF.Max(0, Theme.Radius - 2)).Fill(selected ? Theme.Selection : ColorF.Transparent)
             .HoverFill(selected ? Theme.Selection : Theme.Hover).OnClick(changed).Role(UI.Role.TreeItem, selected);
         ref ElementDesc<TMsg> d = ref Items[item.Index];
@@ -68,7 +68,7 @@ public sealed partial class Ui<TMsg>
         using (item.Begin())
         {
             // The chevron's target is everything before it, the row's full height: the arrow alone is small.
-            Element<TMsg> chevron = Row().Key(1).Width(4 + row.Depth * TreeIndent + 16).FillHeight().AlignItems(Align.Center)
+            Element<TMsg> chevron = RowCore().Key(1).Width(4 + row.Depth * TreeIndent + 16).FillHeight().AlignItems(Align.Center)
                 .Justify(Justify.End).Role(UI.Role.Decoration);
             ref ElementDesc<TMsg> c = ref Items[chevron.Index];
             c.Part = ControlPart.TreeChevron;
@@ -112,7 +112,7 @@ public sealed partial class Ui<TMsg>
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
         state.SetCount(count);
-        Element<TMsg> table = Column().FillWidth().Clip().Role(UI.Role.Table);
+        Element<TMsg> table = ColumnCore().FillWidth().Clip().Role(UI.Role.Table);
         if (!state.FitRows) table.Grow();
         ref ElementDesc<TMsg> t = ref Items[table.Index];
         t.Part = ControlPart.Table;
@@ -121,11 +121,11 @@ public sealed partial class Ui<TMsg>
 
         bool sideways = state.ScrollSideways;
         // The header clips; its titles sit in a row as wide as the columns, which moves sideways with the body.
-        Element<TMsg> header = Row().Key("gpu-cs.table.header").FillWidth().Height(ListRowHeight).Fill(Theme.Surface).Clip();
+        Element<TMsg> header = RowCore().Key("gpu-cs.table.header").FillWidth().Height(ListRowHeight).Fill(Theme.Surface).Clip();
         Items[header.Index].Part = ControlPart.TableHeader;
         using (header.Begin())
         {
-            Element<TMsg> titles = Row().Key(1).FillWidth().FillHeight().Padding(4, 0).Role(UI.Role.TableRow);
+            Element<TMsg> titles = RowCore().Key(1).FillWidth().FillHeight().Padding(4, 0).Role(UI.Role.TableRow);
             if (sideways) titles.MinWidth(state.TotalWidth + 8);
             using (titles.Begin())
             {
@@ -133,10 +133,10 @@ public sealed partial class Ui<TMsg>
                 for (int c = 0; c < columns.Length; c++) HeaderCell(state, c, changed);
             }
         }
-        Box().Key("gpu-cs.table.rule").Height(1).FillWidth().Fill(Theme.Border).Role(UI.Role.Decoration);
+        BoxCore().Key("gpu-cs.table.rule").Height(1).FillWidth().Fill(Theme.Border).Role(UI.Role.Decoration);
 
         float rowHeight = MathF.Max(1, state.RowHeight);
-        Element<TMsg> body = Column().Key("gpu-cs.table.body").FillWidth().Padding(4).Virtualize(state.Count, rowHeight).Scrollbars();
+        Element<TMsg> body = ColumnCore().Key("gpu-cs.table.body").FillWidth().Padding(4).Virtualize(state.Count, rowHeight).Scrollbars();
         if (state.FitRows) body.Height(state.Count * rowHeight + 8);
         else body.Grow();
         if (sideways) body.Scroll(ScrollMode.Both);
@@ -155,7 +155,7 @@ public sealed partial class Ui<TMsg>
         TableColumn col = state.Columns[column];
         float width = state.Widths[column];
         bool sorted = state.SortColumn == column;
-        Element<TMsg> cell = Row().Key(column).Width(width).Padding(8, 0).Gap(4).AlignItems(Align.Center).Role(UI.Role.ColumnHeader);
+        Element<TMsg> cell = RowCore().Key(column).Width(width).Padding(8, 0).Gap(4).AlignItems(Align.Center).Role(UI.Role.ColumnHeader);
         ShrinkToFit(state, column, ref Items[cell.Index].Layout);
         if (col.Share > 0) cell.Grow(col.Share);
         if (col.Sortable) cell.HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(changed);
@@ -171,13 +171,13 @@ public sealed partial class Ui<TMsg>
             Text(col.Header).Key(1).Bold().FontSize(Theme.FontSize - 1).TextColor(Theme.MutedText).Ellipsis()
                 .TextAlign(col.Align).Grow(col.Align == TextAlign.End ? 0 : 1);
             if (sorted) Icon(state.SortDescending ? s_chevron : s_chevronUp).Key(2).Size(14, 14).TextColor(Theme.MutedText);
-            Element<TMsg> edge = Box().Key(3).Pin(Align.End, Align.Start, EdgeX, 0).Size(6, ListRowHeight).Role(UI.Role.Decoration);
+            Element<TMsg> edge = BoxCore().Key(3).Pin(Align.End, Align.Start, EdgeX, 0).Size(6, ListRowHeight).Role(UI.Role.Decoration);
             ref ElementDesc<TMsg> e = ref Items[edge.Index];
             e.Part = ControlPart.ColumnEdge;
             e.Control = state;
             e.OptionIndex = column;
             e.Click = changed;
-            using (edge.Begin()) Box().Key(1).Absolute(5, 6).Size(1, ListRowHeight - 12).Fill(Theme.Border);
+            using (edge.Begin()) BoxCore().Key(1).Absolute(5, 6).Size(1, ListRowHeight - 12).Fill(Theme.Border);
         }
     }
 
@@ -193,7 +193,7 @@ public sealed partial class Ui<TMsg>
         ref ElementDesc<TMsg> body = ref Items[_stack[_depth - 1]];
         if (body.Part != ControlPart.TableBody) throw new InvalidOperationException("TableRow() goes inside a Table()'s Begin().");
         bool selected = state.Selectable && state.IsSelected(row);
-        Element<TMsg> item = Row().Key(row).Height(MathF.Max(1, state.RowHeight)).AlignItems(Align.Center).Radius(MathF.Max(0, Theme.Radius - 2))
+        Element<TMsg> item = RowCore().Key(row).Height(MathF.Max(1, state.RowHeight)).AlignItems(Align.Center).Radius(MathF.Max(0, Theme.Radius - 2))
             .Fill(selected ? Theme.Selection : ColorF.Transparent).Role(UI.Role.TableRow, selected);
         if (state.Selectable) item.HoverFill(selected ? Theme.Selection : Theme.Hover).OnClick(body.Click);
         if (state.ScrollSideways) item.MinWidth(state.TotalWidth);

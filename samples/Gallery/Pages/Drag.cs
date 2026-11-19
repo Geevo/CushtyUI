@@ -94,7 +94,7 @@ public sealed partial class GalleryApp
     private readonly List<string> _droppedFiles = new(16);
     private string? _droppedText;
 
-    private void DragPage(Ui<Msg> ui)
+    private void DragPage(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Drag and drop",
             "Draggable makes a source that carries a number of your choosing, and OnDrop a target. The app is told " +
@@ -122,7 +122,7 @@ public sealed partial class GalleryApp
     private const float RowHeight = 42;
     private const float ListPad = 6;
 
-    private void ReorderCard(Ui<Msg> ui, int key)
+    private void ReorderCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Reorder a list",
@@ -173,7 +173,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void TaskRow(Ui<Msg> ui, Theme theme, int at, int shown)
+    private void TaskRow(Ui<Command> ui, Theme theme, int at, int shown)
     {
         int id = _order[at];
         ColorF fill = _taskMoved == id ? theme.Accent.WithAlpha(0.10f) : ColorF.Transparent;
@@ -191,7 +191,7 @@ public sealed partial class GalleryApp
     }
 
     // Six dots: the grip a row is held by, two columns of three.
-    private static void Grip(Ui<Msg> ui, int key, ColorF colour)
+    private static void Grip(Ui<Command> ui, int key, ColorF colour)
     {
         using (ui.Box().Key(key).Size(10, 16).Role(Role.Decoration).Begin())
         {
@@ -205,7 +205,7 @@ public sealed partial class GalleryApp
     }
 
     // Files dropped into groups. One file is locked and doesn't drag; the archive is closed and takes nothing.
-    private void SortCard(Ui<Msg> ui, int key)
+    private void SortCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         int right = 0;
@@ -259,7 +259,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void Bucket(Ui<Msg> ui, Theme theme, int bucket)
+    private void Bucket(Ui<Command> ui, Theme theme, int bucket)
     {
         bool closed = bucket == ArchiveBucket;
         var msg = new Msg(Act.DragBucket, bucket);
@@ -292,7 +292,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void FileChip(Ui<Msg> ui, int file, Theme theme)
+    private void FileChip(Ui<Command> ui, int file, Theme theme)
     {
         bool locked = file == SortFiles.Length - 1;
         float opacity = Dragging(FilePayload + file) ? 0.35f : 1;
@@ -312,7 +312,7 @@ public sealed partial class GalleryApp
 
     // Stickers dragged from a tray onto a board, placed where they're let go. On the board they drag again;
     // dropped on the bin, they go.
-    private void BoardCard(Ui<Msg> ui, int key)
+    private void BoardCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Place it anywhere",
@@ -367,7 +367,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void Bin(Ui<Msg> ui, Theme theme)
+    private void Bin(Ui<Command> ui, Theme theme)
     {
         bool overBin = ui.IsDragOver(new Msg(Act.DragBin)) && DraggingIn(StickerPayload, MaxStickers);
         ColorF fill = overBin ? theme.Error.WithAlpha(0.14f) : ColorF.Transparent;
@@ -385,7 +385,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void Sticker(Ui<Msg> ui, int key, int kind, int payload, Theme theme, bool placed, float x, float y)
+    private void Sticker(Ui<Command> ui, int key, int kind, int payload, Theme theme, bool placed, float x, float y)
     {
         float opacity = Dragging(payload) ? 0.3f : 1;
         var sticker = ui.Box().Key(key).Role(Role.Image).Label(StickerNames[kind])
@@ -402,7 +402,7 @@ public sealed partial class GalleryApp
     }
 
     // Not drag and drop: OnDrag hands the element the pointer while it's held, for things that move themselves.
-    private void SwipeCard(Ui<Msg> ui, int key)
+    private void SwipeCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         using (Card(ui, key, "Swipe it away",
@@ -431,7 +431,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void SwipeNotice(Ui<Msg> ui, Theme theme, int notice)
+    private void SwipeNotice(Ui<Command> ui, Theme theme, int notice)
     {
         float x = _swipeX[notice];
         float slotHeight = _gone[notice] ? 0 : 76;
@@ -463,7 +463,7 @@ public sealed partial class GalleryApp
     }
 
     // Files and text from a file manager, a browser or an editor.
-    private void OtherAppsCard(Ui<Msg> ui, int key)
+    private void OtherAppsCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         const int MaxFilesShown = 6;
@@ -519,7 +519,7 @@ public sealed partial class GalleryApp
     }
 
     // What follows the pointer: a copy of the row, chip or sticker, a little lifted.
-    private void DragPreviewFor(Ui<Msg> ui)
+    private void DragPreviewFor(Ui<Command> ui)
     {
         DragState drag = Drag;
         if (!drag.Active || drag.External)

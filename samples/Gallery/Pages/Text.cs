@@ -39,7 +39,7 @@ public sealed partial class GalleryApp
     private readonly SliderState _textWidth = new(200, 620, 420, step: 1);
     private int _linkClicks;
 
-    private void TextPage(Ui<Msg> ui)
+    private void TextPage(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         Header(
@@ -106,7 +106,7 @@ public sealed partial class GalleryApp
                         .OnClick(new Msg(Act.Link));
                     ui.Span(", all on shared baselines.");
                 }
-                Element<Msg> clicks;
+                Element<Command> clicks;
                 if (_linkClicks == 0)
                     clicks = ui.Text("The link hasn't been pressed.");
                 else if (_linkClicks == 1)

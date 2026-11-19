@@ -25,13 +25,13 @@ public sealed partial class Ui<TMsg>
         ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
         bool inAccordion = parent.Part == ControlPart.Accordion;
         // In an accordion, a rule between sections.
-        if (inAccordion && parent.LastChild >= 0) Box().Height(1).FillWidth().Fill(Theme.Border).Role(UI.Role.Decoration);
+        if (inAccordion && parent.LastChild >= 0) BoxCore().Height(1).FillWidth().Fill(Theme.Border).Role(UI.Role.Decoration);
 
-        Element<TMsg> outer = Column().FillWidth().Animate(Theme.Spring);
+        Element<TMsg> outer = ColumnCore().FillWidth().Animate(Theme.Spring);
         Items[outer.Index].Part = ControlPart.Expander;
         Push(outer.Index); // closed with the body, when the app's Begin() on it is disposed
 
-        Element<TMsg> header = Row().Key("gpu-cs.expander.header").FillWidth().Gap(8).AlignItems(Align.Center)
+        Element<TMsg> header = RowCore().Key("gpu-cs.expander.header").FillWidth().Gap(8).AlignItems(Align.Center)
             .Padding(inAccordion ? 12 : 8, inAccordion ? 10 : 6)
             .HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(toggle).Role(UI.Role.Button);
         if (!inAccordion) header.Radius(Theme.Radius);
@@ -45,14 +45,14 @@ public sealed partial class Ui<TMsg>
         }
 
         // The clip springs between no height and the body's; the body keeps its own size inside it.
-        Element<TMsg> clip = Column().Key("gpu-cs.expander.clip").FillWidth().Clip();
+        Element<TMsg> clip = ColumnCore().Key("gpu-cs.expander.clip").FillWidth().Clip();
         if (!open)
         {
             clip.Height(0).Opacity(0);
             Items[clip.Index].Inert = true;
         }
         Push(clip.Index);
-        Element<TMsg> body = Column().Key("gpu-cs.expander.body").FillWidth().Gap(8)
+        Element<TMsg> body = ColumnCore().Key("gpu-cs.expander.body").FillWidth().Gap(8)
             .Padding(new Edges(inAccordion ? 36 : 32, 4, inAccordion ? 12 : 8, inAccordion ? 12 : 8));
         Items[body.Index].Part = ControlPart.ExpanderBody;
         Items[body.Index].KeyTo = outer.Index + 1;
@@ -67,7 +67,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> Accordion([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> e = Column().FillWidth().Border(1, Theme.Border).Radius(Theme.Radius).Clip().Animate(Theme.Spring)
+        Element<TMsg> e = ColumnCore().FillWidth().Border(1, Theme.Border).Radius(Theme.Radius).Clip().Animate(Theme.Spring)
             .Fill(Theme.Surface);
         Items[e.Index].Part = ControlPart.Accordion;
         return e;
@@ -147,7 +147,7 @@ public sealed partial class Ui<TMsg>
     private Element<TMsg> Banner(NoticeKind kind, ReadOnlySpan<char> text, TMsg close, bool hasClose)
     {
         ColorF color = NoticeColor(kind);
-        Element<TMsg> banner = Row().FillWidth().Gap(12).AlignItems(Align.Center).Padding(new Edges(12, 8, hasClose ? 6 : 12, 8))
+        Element<TMsg> banner = RowCore().FillWidth().Gap(12).AlignItems(Align.Center).Padding(new Edges(12, 8, hasClose ? 6 : 12, 8))
             .MinHeight(44).Radius(Theme.Radius).Fill(NoticeFill(kind)).Border(1, color with { A = 0.45f })
             .Role(kind == NoticeKind.Error ? UI.Role.Alert : UI.Role.Status).LabelledBy(NoticeTextKey);
         Items[banner.Index].Part = ControlPart.Banner;
@@ -170,11 +170,11 @@ public sealed partial class Ui<TMsg>
         Source(callerFile, callerLine, callerMember);
         ColorF color = NoticeColor(kind), fill = color with { A = Theme.IsDark ? 0.2f : 0.13f };
         // The outer row takes what its parent gives (a table's column, a column's width); the pill inside keeps its own.
-        Element<TMsg> badge = Row().AlignItems(Align.Center);
+        Element<TMsg> badge = RowCore().AlignItems(Align.Center);
         using (badge.Begin())
-        using (Row().Key(1).Gap(6).AlignItems(Align.Center).Padding(8, 2).MinHeight(20).Radius(10).Fill(fill).Begin())
+        using (RowCore().Key(1).Gap(6).AlignItems(Align.Center).Padding(8, 2).MinHeight(20).Radius(10).Fill(fill).Begin())
         {
-            Box().Key(1).Size(6, 6).Radius(3).Fill(color.ReadableOn(Theme.Surface, 3).ReadableOn(Theme.Background, 3)).Role(UI.Role.Decoration);
+            BoxCore().Key(1).Size(6, 6).Radius(3).Fill(color.ReadableOn(Theme.Surface, 3).ReadableOn(Theme.Background, 3)).Role(UI.Role.Decoration);
             Text(text).Key(2).FontSize(Theme.FontSize - 2).Bold().TextColor(Theme.Readable(color, fill));
         }
         return badge;
@@ -182,7 +182,7 @@ public sealed partial class Ui<TMsg>
 
     private Element<TMsg> CloseButton(TMsg close)
     {
-        Element<TMsg> button = Box().Size(28, 28).Center().Radius(Theme.Radius).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
+        Element<TMsg> button = BoxCore().Size(28, 28).Center().Radius(Theme.Radius).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
             .OnClick(close).Role(UI.Role.Button).Label("Dismiss");
         Items[button.Index].Part = ControlPart.BannerClose;
         using (button.Begin()) Icon(s_close).Size(16, 16).TextColor(Theme.MutedText);
@@ -230,7 +230,7 @@ public sealed partial class Ui<TMsg>
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
         // Each slot has room around its card for the shadow (its clip would cut it): the stack is that much wider.
-        Element<TMsg> stack = Column().Width(MathF.Min(ToastWidth, MathF.Max(0, Width - 32)) + 2 * ToastShadowRoom).Animate(Theme.Spring)
+        Element<TMsg> stack = ColumnCore().Width(MathF.Min(ToastWidth, MathF.Max(0, Width - 32)) + 2 * ToastShadowRoom).Animate(Theme.Spring)
             .Role(UI.Role.Group).Label("Notifications");
         ref ElementDesc<TMsg> d = ref Items[stack.Index];
         d.Overlay = true;
@@ -249,7 +249,7 @@ public sealed partial class Ui<TMsg>
         Toast toast = entry.Toast;
         ColorF color = NoticeColor(toast.Kind);
         // The slot: it shrinks to nothing as the toast leaves, and the toasts above slide down.
-        Element<TMsg> slot = Column().Key(toast.Id).FillWidth().Padding(new Edges(ToastShadowRoom, 2, ToastShadowRoom, ToastShadowRoom)).Clip();
+        Element<TMsg> slot = ColumnCore().Key(toast.Id).FillWidth().Padding(new Edges(ToastShadowRoom, 2, ToastShadowRoom, ToastShadowRoom)).Clip();
         ref ElementDesc<TMsg> s = ref Items[slot.Index];
         s.Part = ControlPart.Toast;
         s.Control = state;
@@ -262,7 +262,7 @@ public sealed partial class Ui<TMsg>
         else if (!entry.Entered) slot.Opacity(0).Translate(0, 24); // springs up into place on the next pass
         using (slot.Begin())
         {
-            Element<TMsg> card = Row().Key(1).FillWidth().Gap(10).AlignItems(Align.Center).Padding(new Edges(12, 10, 6, 10))
+            Element<TMsg> card = RowCore().Key(1).FillWidth().Gap(10).AlignItems(Align.Center).Padding(new Edges(12, 10, 6, 10))
                 .Radius(8).Fill(Theme.RaisedSurface).HoverFill(Theme.RaisedSurface).Border(1, Theme.Border)
                 .Shadow(0, 2, 8, new ColorF(0, 0, 0, Theme.IsDark ? 0.4f : 0.14f))
                 .Role(toast.Kind == NoticeKind.Error ? UI.Role.Alert : UI.Role.Notification).LabelledBy(NoticeTextKey);

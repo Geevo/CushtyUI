@@ -177,7 +177,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void InboxPage(Ui<Msg> ui)
+    private void InboxPage(Ui<Command> ui)
     {
         if (!_mailReady)
             InitInbox();
@@ -201,7 +201,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void MailSidebar(Ui<Msg> ui, Theme theme)
+    private void MailSidebar(Ui<Command> ui, Theme theme)
     {
         // Where the window is narrow, the folders are their icons, named in a tooltip, to leave the reader room.
         bool narrow = ui.Below(Wide);
@@ -256,7 +256,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void MailList(Ui<Msg> ui, Theme theme)
+    private void MailList(Ui<Command> ui, Theme theme)
     {
         using (ui.Column().Key(3).Width(ui.ByWidth(Wide, 300, 410)).FillHeight().Begin())
         {
@@ -282,10 +282,10 @@ public sealed partial class GalleryApp
                 }
             }
             ui.Text($"{_mailShown:N0} shown").Key(2).Padding(18, 0).FontSize(Look.Caption).TextColor(theme.MutedText);
-            Element<Msg> list = ui.Column().Key("mail-list").Role(Role.List).Label(MailFolders[_mailFolder])
+            Element<Command> list = ui.Column().Key("mail-list").Role(Role.List).Label(MailFolders[_mailFolder])
                 .FillWidth().Grow().Padding(new Edges(8, 6, 8, 8)).Gap(2)
                 .Virtualize(_mailShown, MailRowHeight).Scrollbars();
-            using (ChildScope<Msg> rows = list.Begin())
+            using (ChildScope<Command> rows = list.Begin())
             {
                 for (int row = rows.First; row < rows.End; row++)
                     MailRow(ui, row, theme);
@@ -304,7 +304,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void MailRow(Ui<Msg> ui, int row, Theme theme)
+    private void MailRow(Ui<Command> ui, int row, Theme theme)
     {
         int mail = _mailRows[row];
         byte flags = _mail[mail];
@@ -359,11 +359,11 @@ public sealed partial class GalleryApp
 
     // When a message came: the time today, Yesterday, the weekday this week, else the day and month, and the year
     // when it isn't this one. Each $"..." is its own ui.Text, so none makes a string.
-    private static Element<Msg> MailWhen(Ui<Msg> ui, int mail, int key)
+    private static Element<Command> MailWhen(Ui<Command> ui, int mail, int key)
     {
         DateTime at = MailTime(mail);
         int days = (MailNow.Date - at.Date).Days;
-        Element<Msg> text;
+        Element<Command> text;
         if (days == 0)
             text = ui.Text($"{at.Hour:00}:{at.Minute:00}");
         else if (days == 1)
@@ -377,7 +377,7 @@ public sealed partial class GalleryApp
         return text.Key(key);
     }
 
-    private void MailReader(Ui<Msg> ui, Theme theme)
+    private void MailReader(Ui<Command> ui, Theme theme)
     {
         using (ui.Column().Key(5).Grow().FillHeight().Begin())
         {
@@ -450,7 +450,7 @@ public sealed partial class GalleryApp
     }
 
     // The date in full, for the reader.
-    private static Element<Msg> MailFull(Ui<Msg> ui, int mail, int key)
+    private static Element<Command> MailFull(Ui<Command> ui, int mail, int key)
     {
         DateTime at = MailTime(mail);
         return ui.Text(

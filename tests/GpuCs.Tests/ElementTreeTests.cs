@@ -187,19 +187,23 @@ public class ElementTreeTests
     }
 
     [Test]
-    public async Task UnkeyedChildrenMatchByPosition()
+    public async Task UnkeyedChildrenMatchByCallSite()
     {
+        // An unkeyed element is known by the line that made it and how many that line made before it: the same
+        // render twice keeps its elements, and two from one line (a loop) go by their order.
         var (tree, ui, sink) = Make();
-        ui.Reset(100, 100);
-        ui.Box().Height(10);
-        ui.Box().Height(10);
-        tree.Update(ui, 0);
-        sink.ResetCounts();
+        void Render(float second)
+        {
+            ui.Reset(100, 100);
+            ui.Box().Height(10);
+            for (int i = 0; i < 2; i++)
+                ui.Box().Height(i == 0 ? second : 5);
+            tree.Update(ui, 0);
+        }
 
-        ui.Reset(100, 100);
-        ui.Box().Height(10);
-        ui.Box().Height(25);
-        tree.Update(ui, 0);
+        Render(10);
+        sink.ResetCounts();
+        Render(25);
         await Assert.That(sink.Creates).IsEqualTo(0);
         await Assert.That(Rect(tree, 1).Height).IsEqualTo(25f);
     }

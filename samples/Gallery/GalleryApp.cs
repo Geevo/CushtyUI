@@ -71,7 +71,6 @@ public enum Act : ushort
     StockPlace, StockCancelOrder,
     ChatOpen, ChatEdges, ChatLatest, ChatKey, ChatSend, ChatDraft, ChatHeart, ChatCheck, ChatReply, ChatReplyCancel,
     ChatQuote,
-    SettingsSection, SettingsReveal, SettingsNotify, SettingsDigest, SettingsField, SettingsDiscard, SettingsSave,
     GlassTab, GlassTabLook, GlassLook, GlassSolid, GlassPlayer, GlassCluster, GlassPlay, GlassNotify, GlassDismiss,
     LabPreset, LabSlide, LabStage,
     ComposeTo, ComposeCc, ComposeBcc, ComposeCopies, ComposeSend, ComposeDiscard, ComposeSentClose, ComposeBody,
@@ -86,9 +85,15 @@ public enum Act : ushort
     FleetMenuClose, FleetScript, FleetUpdates,
 }
 
-public readonly record struct Msg(Act Action, int Id = 0);
+// The pages that aren't classes of their own yet still send these, each a command that calls Handle.
+public readonly record struct Msg(Act Action, int Id = 0)
+{
+    private static readonly Action<GalleryApp, UiContext, Msg> HandleMsg = static (app, ui, msg) => app.Handle(ui, msg);
 
-public sealed partial class GalleryApp : UiApp<Msg>
+    public static implicit operator Command(Msg msg) => Command.ForApp(HandleMsg, msg);
+}
+
+public sealed partial class GalleryApp : UiApp
 {
     public const int Width = 1320;
     public const int Height = 860;
@@ -134,9 +139,11 @@ public sealed partial class GalleryApp : UiApp<Msg>
     private readonly TextEditor _search = new();
     private readonly KeyState _searchKey = new();
     private double _now;
+    private readonly SettingsPage _settings;
 
     public GalleryApp(Page page = Page.Home, int mode = 2, int accent = 0, int motion = 1)
     {
+        _settings = new SettingsPage(_toasts);
         _page = page;
         _motion = motion;
         _mode = mode;
@@ -151,7 +158,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
     public Page CurrentPage => _page;
     public int Accent => _accent;
 
-    protected override void Render(Ui<Msg> ui)
+    protected override void Render(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         ui.Root.Fill(theme.Background);
@@ -238,7 +245,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
                         MailPage(ui);
                         break;
                     case Page.Settings:
-                        SettingsPage(ui);
+                        _settings.Render(ui);
                         break;
                     case Page.Glass:
                         GlassPage(ui);
@@ -266,7 +273,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
     }
 
     // Two soft pools of the accent and its partner behind everything, which the glass sidebar bends.
-    private void Glow(Ui<Msg> ui)
+    private void Glow(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         float alpha = theme.IsDark ? 0.30f : 0.22f;
@@ -285,10 +292,10 @@ public sealed partial class GalleryApp : UiApp<Msg>
 
     // Below 1200 px, at the window's smallest, the page takes room from the margins.
     // Under this the Gallery narrows its padding and stacks what sits side by side (ui.Below, ui.ByWidth).
-    private const float Wide = 1200;
+    internal const float Wide = 1200;
 
     // The window's own title bar: the Gallery draws its frame (WindowFrame.Custom), so the bar runs across the glow.
-    private static void TitleBar(Ui<Msg> ui)
+    private static void TitleBar(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         using (ui.TitleBar().Key(9).Padding(new Edges(16, 0, 0, 0)).Begin())
@@ -299,7 +306,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
         }
     }
 
-    private void Sidebar(Ui<Msg> ui)
+    private void Sidebar(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         // One width at every window size: 248 under 1200 px and 284 over it jumped 36 px in a frame as a resize
@@ -407,7 +414,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
         }
     }
 
-    private void NavItem(Ui<Msg> ui, int key, in Entry entry)
+    private void NavItem(Ui<Command> ui, int key, in Entry entry)
     {
         Theme theme = ui.Theme;
         bool selected = entry.Page == _page;
@@ -465,7 +472,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
     }
 
     /// <summary>The top of a page: what kind of page, its name and what it shows.</summary>
-    private static void Header(Ui<Msg> ui, string kind, string title, string text)
+    internal static void Header(Ui<Command> ui, string kind, string title, string text)
     {
         Theme theme = ui.Theme;
         using (ui.Column().Key(1).Gap(10).Begin())
@@ -477,11 +484,11 @@ public sealed partial class GalleryApp : UiApp<Msg>
     }
 
     /// <summary>A card on a page: a title, a line on what it is for, then its stage.</summary>
-    private static ChildScope<Msg> Card(Ui<Msg> ui, int key, string title, string text)
+    private static ChildScope<Command> Card(Ui<Command> ui, int key, string title, string text)
     {
         Theme theme = ui.Theme;
         ColorF shadow = new(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
-        ChildScope<Msg> card = ui.Column().Key(key)
+        ChildScope<Command> card = ui.Column().Key(key)
             .Gap(18).Padding(24)
             .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border).Shadow(0, 1, 2, shadow)
             .Begin();
@@ -493,7 +500,7 @@ public sealed partial class GalleryApp : UiApp<Msg>
         return card;
     }
 
-    protected override void Update(UiContext ctx, Msg msg)
+    internal void Handle(UiContext ctx, Msg msg)
     {
         switch (msg.Action)
         {
@@ -544,7 +551,6 @@ public sealed partial class GalleryApp : UiApp<Msg>
                 UpdateRmm(ctx, msg);
                 UpdateChat(ctx, msg);
                 UpdateMail(ctx, msg);
-                UpdateSettings(msg);
                 UpdateGlass(msg);
                 UpdateSprings(msg);
                 break;

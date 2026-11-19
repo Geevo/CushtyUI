@@ -10,3 +10,4 @@ GPUCS002 | GpuCs | Info | A colour that isn't the theme's
 GPUCS003 | GpuCs | Warning | Use Share() to split a row evenly
 GPUCS004 | GpuCs | Warning | An element made in a loop without a key
 GPUCS005 | GpuCs | Warning | A button with only an icon and no name
+GPUCS006 | GpuCs | Error | A [Command] method that can't be made a command

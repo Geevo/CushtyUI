@@ -83,7 +83,7 @@ public sealed partial class GalleryApp
 
     private RichTextStyle RichStyle(Theme theme) => new() { Code = GalleryFonts.Code, Size = Look.Body };
 
-    private void RichPage(Ui<Msg> ui)
+    private void RichPage(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Rich editor",
             "Marks, lists, quotes, code and links, edited in place. It reads and writes HTML and Markdown, pastes "
@@ -122,7 +122,7 @@ public sealed partial class GalleryApp
             RichLinkDialog(ui);
     }
 
-    private void RichEditorCard(Ui<Msg> ui)
+    private void RichEditorCard(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         using (Card(ui, 2, "The editor",
@@ -158,7 +158,7 @@ public sealed partial class GalleryApp
                     .Scroll().Scrollbars().Selectable()
                     .Begin())
                 {
-                    Element<Msg> text = ui.Text(_richOut).Key(1).Wrap().LineHeight(1.5f).FontSize(Look.Small);
+                    Element<Command> text = ui.Text(_richOut).Key(1).Wrap().LineHeight(1.5f).FontSize(Look.Small);
                     if (GalleryFonts.Code is { } mono)
                         text.Font(mono);
                 }
@@ -185,7 +185,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void RichPasteCard(Ui<Msg> ui)
+    private void RichPasteCard(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         using (Card(ui, 3, "Paste from anywhere",
@@ -210,7 +210,7 @@ public sealed partial class GalleryApp
                         .Scroll().Scrollbars().Selectable()
                         .Begin())
                     {
-                        Element<Msg> raw = ui.Text(Snippets[_snippet].Html).Key(1)
+                        Element<Command> raw = ui.Text(Snippets[_snippet].Html).Key(1)
                             .Wrap().FontSize(Look.Caption).LineHeight(1.5f).TextColor(theme.MutedText);
                         if (GalleryFonts.Code is { } mono)
                             raw.Font(mono);
@@ -235,7 +235,7 @@ public sealed partial class GalleryApp
     ];
 
     // Presses on the toolbar leave the focus in the editor, so its caret and selection stay where they are.
-    private void RichToolbar(Ui<Msg> ui)
+    private void RichToolbar(Ui<Command> ui)
     {
         RichBlock block = RichTarget.BlockAt(RichTarget.Caret);
         bool inLink = RichTarget.LinkAt(RichTarget.Caret) != null;
@@ -264,24 +264,24 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void RichMarkTool(Ui<Msg> ui, int key, RichMark mark, VectorPath icon, string name)
+    private void RichMarkTool(Ui<Command> ui, int key, RichMark mark, VectorPath icon, string name)
     {
         RichMarkState state = RichTarget.MarkState(mark);
         bool on = state == RichMarkState.On;
         bool mixed = state == RichMarkState.Mixed;
-        Element<Msg> tool = RichTool(ui, key, icon, name, new Msg(Act.RichMark, (int)mark), on, mixed);
+        Element<Command> tool = RichTool(ui, key, icon, name, new Msg(Act.RichMark, (int)mark), on, mixed);
         if (mixed)
             tool.Checked(null);
     }
 
     // A block's button, lit when the caret's block is that kind.
     private static void RichBlockTool(
-        Ui<Msg> ui, int key, VectorPath icon, string name, RichBlockKind kind, RichBlock block) =>
+        Ui<Command> ui, int key, VectorPath icon, string name, RichBlockKind kind, RichBlock block) =>
         RichTool(ui, key, icon, name, new Msg(Act.RichBlock, (int)kind), block.Kind == kind);
 
     // A toolbar button: lit in the accent when on, a faint wash when only part of the selection has it.
-    private static Element<Msg> RichTool(
-        Ui<Msg> ui, int key, VectorPath icon, string name, Msg click, bool on, bool mixed = false)
+    private static Element<Command> RichTool(
+        Ui<Command> ui, int key, VectorPath icon, string name, Msg click, bool on, bool mixed = false)
     {
         Theme theme = ui.Theme;
         ColorF fill;
@@ -301,7 +301,7 @@ public sealed partial class GalleryApp
             fill = ColorF.Transparent;
             iconColor = theme.Text;
         }
-        Element<Msg> button = ui.Box().Key(key).Role(Role.Button).Label(name).Checked(on).Tooltip(name)
+        Element<Command> button = ui.Box().Key(key).Role(Role.Button).Label(name).Checked(on).Tooltip(name)
             .Size(34, 34).Center()
             .Radius(8).Fill(fill).HoverFill(on ? fill : theme.Hover).PressedFill(theme.Pressed)
             .OnClick(click);
@@ -310,13 +310,13 @@ public sealed partial class GalleryApp
         return button;
     }
 
-    private static void ToolGap(Ui<Msg> ui, int key)
+    private static void ToolGap(Ui<Command> ui, int key)
     {
         using (ui.Box().Key(key).Role(Role.Decoration).Padding(6, 0).Begin())
             ui.Box().Key(1).Width(1).Height(20).Fill(ui.Theme.Border);
     }
 
-    private void RichLinkDialog(Ui<Msg> ui)
+    private void RichLinkDialog(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         bool editing = RichTarget.LinkAt(RichTarget.Caret) != null

@@ -58,7 +58,7 @@ public sealed partial class GalleryApp
         _labCurveMade = true;
     }
 
-    private void SpringsPage(Ui<Msg> ui)
+    private void SpringsPage(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         if (!_labCurveMade)
@@ -183,7 +183,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void LabSlider(Ui<Msg> ui, int key, string label, SliderState state, bool seconds)
+    private static void LabSlider(Ui<Command> ui, int key, string label, SliderState state, bool seconds)
     {
         Theme theme = ui.Theme;
         using (ui.Column().Key(key).Gap(6).FillWidth().Begin())
@@ -200,7 +200,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void LabFact(Ui<Msg> ui, int key, string name, ReadOnlySpan<char> value)
+    private static void LabFact(Ui<Command> ui, int key, string name, ReadOnlySpan<char> value)
     {
         Theme theme = ui.Theme;
         using (ui.Column().Key(key).Gap(2).Begin())

@@ -267,6 +267,49 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         }
     }
 
+    private AppSynchronizationContext? _sync;
+
+    // A message to Update, with this app's context current while it runs, so an await in a command carries on on
+    // this thread. The thread's own is put back after: a headless host runs on its caller's thread (a test's).
+    private void Deliver(UiContext ui, TMsg message)
+    {
+        SynchronizationContext? outer = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(_sync);
+        try
+        {
+            Update(ui, message);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(outer);
+        }
+    }
+
+    // The rest of each awaiting command whose task finished, with this app's context current, as in Deliver.
+    private bool RunAwaited()
+    {
+        if (_sync == null)
+            return false;
+        SynchronizationContext? outer = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(_sync);
+        try
+        {
+            return _sync.RunQueued();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(outer);
+        }
+    }
+
+    // An awaited task finished: wake the window, from whichever thread finished it.
+    private void WakeForAwait()
+    {
+        if (_context is not { } ui) return;
+        if (Environment.CurrentManagedThreadId == _appThread) ui.WakeWindows();
+        else ui.WakeFromAnyThread();
+    }
+
     /// <summary>Delivers a message as if an element had been clicked.</summary>
     protected void Dispatch(UiContext ui, TMsg message)
     {
@@ -279,7 +322,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 if (OnCloseRequested(ui)) ui.CloseWindow();
                 return;
         }
-        Update(ui, message);
+        Deliver(ui, message);
     }
 
     /// <summary>The distance the pointer moves, held on the title bar, before the window moves with it (logical px).</summary>
@@ -313,6 +356,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     {
         _context = ui;
         _appThread = Environment.CurrentManagedThreadId;
+        _sync = new AppSynchronizationContext(_appThread, WakeForAwait);
         if (_reducedMotion) ui.ReducedMotion = true;
         if (_reducedTransparency) ui.ReducedTransparency = true;
         _tree = new ElementTree<TMsg>(ui) { PixelScale = ui.Scale, Shaper = ui.Shaper, Snapshot = ui.Snapshot, Motion = _motion, Spelling = _spelling };
@@ -819,9 +863,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         // Update may post more: they are delivered in this pass too.
         while (_posted.TryDequeue(out TMsg posted))
         {
-            Update(ui, posted);
+            Deliver(ui, posted);
             _invalid = true;
         }
+        // The rest of an awaiting command, its awaited task done: it changes the page, so render again.
+        if (RunAwaited()) _invalid = true;
         // An image finished loading on a worker (the host was woken for it): describe again, so it lays out
         // at its natural size and is drawn. The count is the process's, so only if one this window shows changed:
         // an image in another window used to render this one again.
@@ -852,7 +898,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         if (_slidePending)
         {
             _slidePending = false;
-            Update(ui, _slideMessage);
+            Deliver(ui, _slideMessage);
             _invalid = true;
         }
         if (_hoverPending)

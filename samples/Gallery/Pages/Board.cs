@@ -129,7 +129,7 @@ public sealed partial class GalleryApp
         _movedCard = -1;
     }
 
-    private void BoardPage(Ui<Msg> ui)
+    private void BoardPage(Ui<Command> ui)
     {
         if (_cards == 0)
             InitBoard();
@@ -160,7 +160,7 @@ public sealed partial class GalleryApp
     }
 
     // The search, the tags, and how far along the board is.
-    private void BoardToolbar(Ui<Msg> ui, int key, Theme theme)
+    private void BoardToolbar(Ui<Command> ui, int key, Theme theme)
     {
         using (ui.Row().Key(key).FillWidth().Gap(14).AlignItems(Align.Center).WrapItems().Begin())
         {
@@ -197,9 +197,9 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static Element<Msg> Face(Ui<Msg> ui, int key, int who, float size, Theme theme)
+    private static Element<Command> Face(Ui<Command> ui, int key, int who, float size, Theme theme)
     {
-        Element<Msg> face = ui.Box().Key(key).Tooltip(People[who])
+        Element<Command> face = ui.Box().Key(key).Tooltip(People[who])
             .Size(size, size).Center()
             .Radius(size / 2).Fill(PeopleColors[who].ReadableOn(ColorF.White));
         using (face.Begin())
@@ -247,7 +247,7 @@ public sealed partial class GalleryApp
         return -1;
     }
 
-    private void BoardColumn(Ui<Msg> ui, int column, int dragged, Theme theme)
+    private void BoardColumn(Ui<Command> ui, int column, int dragged, Theme theme)
     {
         bool refuses = dragged >= 0 && Refuses(column, dragged, _columnCount, _column);
         var drop = new Msg(Act.BoardDrop, column);
@@ -321,13 +321,13 @@ public sealed partial class GalleryApp
     }
 
     // A column's name, its count of cards, and its button to add one.
-    private void ColumnHeader(Ui<Msg> ui, int column, bool refuses, ColorF dot, Theme theme)
+    private void ColumnHeader(Ui<Command> ui, int column, bool refuses, ColorF dot, Theme theme)
     {
         using (ui.Row().Key(1).Gap(8).AlignItems(Align.Center).Padding(6, 0).Height(30).Begin())
         {
             ui.Box().Key(1).Role(Role.Decoration).Size(8, 8).Radius(4).Fill(dot);
             ui.Text(ColumnNames[column]).Key(2).FontSize(Look.Small + 1).Bold();
-            Element<Msg> count = column == DoingColumn
+            Element<Command> count = column == DoingColumn
                 ? ui.Text($"{_columnCount[column]}/{DoingLimit}")
                 : ui.Text($"{_columnCount[column]}");
             ColorF countFill = theme.IsDark ? new ColorF(1, 1, 1, 0.06f) : new ColorF(0, 0, 0, 0.05f);
@@ -346,7 +346,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private bool AnyColumnOver(Ui<Msg> ui, int dragged)
+    private bool AnyColumnOver(Ui<Command> ui, int dragged)
     {
         for (int column = 0; column < 4; column++)
         {
@@ -356,7 +356,7 @@ public sealed partial class GalleryApp
         return false;
     }
 
-    private void BoardCard(Ui<Msg> ui, int card, int column, Theme theme)
+    private void BoardCard(Ui<Command> ui, int card, int column, Theme theme)
     {
         int steps = _cardSteps[card].Length;
         int done = System.Numerics.BitOperations.PopCount((uint)_cardDone[card]);
@@ -392,7 +392,7 @@ public sealed partial class GalleryApp
     private static string DueText(int day) => day > 30 ? $"Dec {day - 30}" : $"Nov {day}";
 
     // What a card shows: its tag, its title, who has it, when it is due and its checklist.
-    private void CardFace(Ui<Msg> ui, int card, Theme theme, int steps, int done)
+    private void CardFace(Ui<Command> ui, int card, Theme theme, int steps, int done)
     {
         ColorF tag = TagColors[_cardTag[card]];
         ColorF tagFill = tag.WithAlpha(theme.IsDark ? 0.22f : 0.12f);
@@ -410,7 +410,7 @@ public sealed partial class GalleryApp
             ColorF dueColour = late ? theme.Error : theme.MutedText;
             ui.Icon(Look.Clock).Key(3).Size(14, 14).TextColor(dueColour);
             // Each $"..." on its own: under a ?: it would be a string made every frame.
-            Element<Msg> dueText = due > 30 ? ui.Text($"Dec {due - 30}") : ui.Text($"Nov {due}");
+            Element<Command> dueText = due > 30 ? ui.Text($"Dec {due - 30}") : ui.Text($"Nov {due}");
             dueText.Key(4).FontSize(Look.Caption).TextColor(dueColour);
             ColorF stepColour = steps > 0 && done == steps ? theme.Success : theme.MutedText;
             ui.Icon(Look.Steps).Key(5).Size(14, 14).TextColor(stepColour);
@@ -420,7 +420,7 @@ public sealed partial class GalleryApp
 
     // The card under the pointer: lifted, a little larger, on a soft shadow. No tilt: it makes the edges and text
     // jagged.
-    private void BoardPreview(Ui<Msg> ui, Theme theme)
+    private void BoardPreview(Ui<Command> ui, Theme theme)
     {
         DragState drag = Drag;
         if (!drag.Active || drag.External || drag.Payload < BoardPayload || drag.Payload >= BoardPayload + MaxCards)
@@ -438,7 +438,7 @@ public sealed partial class GalleryApp
     }
 
     // A card opened: what it is, who has it, its checklist, and where it is.
-    private void CardDialog(Ui<Msg> ui, Theme theme)
+    private void CardDialog(Ui<Command> ui, Theme theme)
     {
         int card = _openCard;
         int column = ColumnOf(card);

@@ -27,7 +27,7 @@ public sealed partial class GalleryApp
     private readonly bool[] _toppings = [true, true, true, true, true];
     private readonly bool[] _topics = [true, false, true, false, false];
 
-    private void ButtonsPage(Ui<Msg> ui)
+    private void ButtonsPage(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         Header(
@@ -175,7 +175,7 @@ public sealed partial class GalleryApp
     }
 
     // What the last button did, so pressing one visibly does something.
-    private void Result(Ui<Msg> ui, int key, string? empty)
+    private void Result(Ui<Command> ui, int key, string? empty)
     {
         Theme theme = ui.Theme;
         using (ui.Row().Key(key).Gap(8).AlignItems(Align.Center).Begin())
@@ -208,7 +208,7 @@ public sealed partial class GalleryApp
         [0.9f, 0.7f, 0.8f, 0.6f, 0.5f, 0.7f, 0.4f],
     ];
 
-    private void Bars(Ui<Msg> ui, int key)
+    private void Bars(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
         float[] series = Series[_range];

@@ -35,7 +35,7 @@ public sealed partial class Ui<TMsg>
         using (box.Begin())
         {
             FieldText(state.Editor, placeholder, false, state, changed).Key(1);
-            using (Box().Key(2).Width(28).Center().Role(UI.Role.Decoration).Begin())
+            using (BoxCore().Key(2).Width(28).Center().Role(UI.Role.Decoration).Begin())
                 Icon(s_chevron).Size(16, 16).TextColor(Theme.MutedText);
             ComboList(state, suggestions, changed);
         }
@@ -61,7 +61,7 @@ public sealed partial class Ui<TMsg>
 
     private Element<TMsg> Chip(string label, TMsg remove, bool hasRemove, bool selected, ComboState? state)
     {
-        Element<TMsg> chip = Row().Height(24).Padding(new Edges(10, 0, hasRemove ? 2 : 10, 0)).Gap(2).AlignItems(Align.Center)
+        Element<TMsg> chip = RowCore().Height(24).Padding(new Edges(10, 0, hasRemove ? 2 : 10, 0)).Gap(2).AlignItems(Align.Center)
             .Radius(12).Fill(selected ? Theme.Selection : Theme.Track).Border(1, selected ? Theme.Accent : ColorF.Transparent)
             .Role(UI.Role.ListItem).Label(label);
         ref ElementDesc<TMsg> d = ref Items[chip.Index];
@@ -72,7 +72,7 @@ public sealed partial class Ui<TMsg>
             Text(label).Key(1).FontSize(Theme.FontSize - 1);
             if (hasRemove)
             {
-                Element<TMsg> button = Box().Key(2).Size(20, 20).Center().Radius(10).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
+                Element<TMsg> button = BoxCore().Key(2).Size(20, 20).Center().Radius(10).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
                     .OnClick(remove).Role(UI.Role.Button); // each its own: click "Remove dessert"
                 if (state is ChipState chips) button.Label(chips.RemoveName(label));
                 else button.Label(Format($"Remove {label}"));
@@ -138,7 +138,7 @@ public sealed partial class Ui<TMsg>
         p.Role = UI.Role.ListBox;
         using (popup.Begin())
         {
-            Element<TMsg> list = Column().Key(1).FillWidth().Height(shown * ComboRowHeight + 8).Padding(4)
+            Element<TMsg> list = ColumnCore().Key(1).FillWidth().Height(shown * ComboRowHeight + 8).Padding(4)
                 .Virtualize(state.Count, ComboRowHeight).Scrollbars();
             Items[list.Index].Control = state; // found by its state: its path isn't known yet (the caller keys the box after this)
             using ChildScope<TMsg> rows = list.Begin();
@@ -150,7 +150,7 @@ public sealed partial class Ui<TMsg>
     private void ComboRow(ComboState state, string suggestion, ReadOnlySpan<char> typed, int index, TMsg changed)
     {
         bool active = index == state.Active;
-        Element<TMsg> row = Row().Key(index).Height(ComboRowHeight).Padding(8, 0).AlignItems(Align.Center)
+        Element<TMsg> row = RowCore().Key(index).Height(ComboRowHeight).Padding(8, 0).AlignItems(Align.Center)
             .Radius(MathF.Max(0, Theme.Radius - 2)).Fill(active ? Theme.Selection : ColorF.Transparent)
             .HoverFill(active ? Theme.Selection : Theme.Hover).OnClick(changed).Role(UI.Role.Option, active).Label(suggestion);
         ref ElementDesc<TMsg> d = ref Items[row.Index];

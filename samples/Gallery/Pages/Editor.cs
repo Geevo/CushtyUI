@@ -193,7 +193,7 @@ public sealed partial class GalleryApp
         GallerySpelling();
     }
 
-    private void EditorPage(Ui<Msg> ui)
+    private void EditorPage(Ui<Command> ui)
     {
         if (!_editorReady)
             InitEditor();
@@ -281,7 +281,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void EditorShortcuts(Ui<Msg> ui)
+    private static void EditorShortcuts(Ui<Command> ui)
     {
         ui.Shortcut(Keys.N, KeyModifiers.Ctrl, new Msg(Act.EditorNew));
         ui.Shortcut(Keys.O, KeyModifiers.Ctrl, new Msg(Act.EditorOpen));
@@ -303,7 +303,7 @@ public sealed partial class GalleryApp
         ui.Shortcut(Keys.PageDown, KeyModifiers.Ctrl | KeyModifiers.Shift, new Msg(Act.EditorTabMove, 1));
     }
 
-    private void EditorMenuBar(Ui<Msg> ui)
+    private void EditorMenuBar(Ui<Command> ui)
     {
         using (ui.MenuBar().Key(1).FillWidth().Fill(ColorF.Transparent).Padding(8, 4).Begin())
         {
@@ -320,7 +320,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void EditorMenu(Ui<Msg> ui, int menu)
+    private void EditorMenu(Ui<Command> ui, int menu)
     {
         RichTextState state = EditorState;
         bool open = EditorCurrent != null;
@@ -348,7 +348,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void EditorFileMenu(Ui<Msg> ui, bool open)
+    private void EditorFileMenu(Ui<Command> ui, bool open)
     {
         var saveAsChord = new KeyChord(Keys.S, KeyModifiers.Ctrl | KeyModifiers.Shift);
         ui.MenuItem(new Msg(Act.EditorNew), "New", new KeyChord(Keys.N, KeyModifiers.Ctrl), Look.Plus).Key(1);
@@ -375,7 +375,7 @@ public sealed partial class GalleryApp
             .Disabled(!open);
     }
 
-    private static void EditorEditMenu(Ui<Msg> ui, RichTextState state, bool open)
+    private static void EditorEditMenu(Ui<Command> ui, RichTextState state, bool open)
     {
         bool noMatches = state.MatchCount == 0;
         ui.MenuItem(new Msg(Act.RichUndo), "Undo", new KeyChord(Keys.Z, KeyModifiers.Ctrl), Look.Undo)
@@ -400,7 +400,7 @@ public sealed partial class GalleryApp
             .Key(11).Disabled(noMatches);
     }
 
-    private void EditorFormatMenu(Ui<Msg> ui, RichTextState state, bool open)
+    private void EditorFormatMenu(Ui<Command> ui, RichTextState state, bool open)
     {
         EditorMarkCheck(ui, 1, RichMark.Bold, "Bold", new KeyChord(Keys.B, KeyModifiers.Ctrl));
         EditorMarkCheck(ui, 2, RichMark.Italic, "Italic", new KeyChord(Keys.I, KeyModifiers.Ctrl));
@@ -429,7 +429,7 @@ public sealed partial class GalleryApp
         ui.MenuItem(new Msg(Act.RichClear), "Clear formatting", default, Look.Eraser).Key(10).Disabled(!open);
     }
 
-    private void EditorViewMenu(Ui<Msg> ui)
+    private void EditorViewMenu(Ui<Command> ui)
     {
         ui.MenuCheck(_editorOutline, new Msg(Act.EditorOutlineToggle), "Outline").Key(1);
         ui.MenuCheck(_editorStatus, new Msg(Act.EditorStatusToggle), "Status bar").Key(2);
@@ -461,7 +461,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void EditorMarkCheck(Ui<Msg> ui, int key, RichMark mark, string label, KeyChord chord)
+    private void EditorMarkCheck(Ui<Command> ui, int key, RichMark mark, string label, KeyChord chord)
     {
         bool on = EditorState.MarkState(mark) == RichMarkState.On;
         ui.MenuCheck(on, new Msg(Act.RichMark, (int)mark), label, chord).Key(key).Disabled(EditorCurrent == null);
@@ -487,7 +487,7 @@ public sealed partial class GalleryApp
 
     // The tabs: one per document, a dot while it has unsaved changes, a close button, and + for a new one. Drag a
     // tab along the strip and the others part to make room, as cards do on the board; it lands where the gap is.
-    private void EditorTabs(Ui<Msg> ui, Theme theme)
+    private void EditorTabs(Ui<Command> ui, Theme theme)
     {
         EditorDoc? dragged = EditorDraggedTab();
         var drop = new Msg(Act.EditorTabDrop);
@@ -539,7 +539,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void EditorTabFace(Ui<Msg> ui, Theme theme, EditorDoc doc, int tab, bool selected)
+    private void EditorTabFace(Ui<Command> ui, Theme theme, EditorDoc doc, int tab, bool selected)
     {
         ColorF iconColor = selected ? theme.AccentText : theme.MutedText;
         ColorF nameColor = selected ? theme.Text : theme.MutedText;
@@ -563,7 +563,7 @@ public sealed partial class GalleryApp
     }
 
     // The tab under the pointer: lifted, a little larger, on a soft shadow, flat. On a drop it settles into its place.
-    private void EditorTabPreview(Ui<Msg> ui, Theme theme)
+    private void EditorTabPreview(Ui<Command> ui, Theme theme)
     {
         if (EditorDraggedTab() is not { } doc)
             return;
@@ -579,7 +579,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void EditorToolbar(Ui<Msg> ui, Theme theme)
+    private void EditorToolbar(Ui<Command> ui, Theme theme)
     {
         RichTextState state = EditorState;
         _editorStyle.Selected = EditorStyleOf(state);
@@ -601,7 +601,7 @@ public sealed partial class GalleryApp
     }
 
     // Find: slides open under the toolbar. Typing finds as you go; Enter and Shift+Enter step, Escape closes.
-    private void EditorFindBar(Ui<Msg> ui, Theme theme)
+    private void EditorFindBar(Ui<Command> ui, Theme theme)
     {
         float height = _editorFindOpen ? 46 : 0;
         ColorF tint = theme.IsDark ? new ColorF(1, 1, 1, 0.03f) : new ColorF(0, 0, 0, 0.025f);
@@ -663,7 +663,7 @@ public sealed partial class GalleryApp
     }
 
     // The outline: each heading, indented by its level, the section the caret is in lit. A click jumps there.
-    private void EditorOutlinePane(Ui<Msg> ui, Theme theme, EditorDoc doc)
+    private void EditorOutlinePane(Ui<Command> ui, Theme theme, EditorDoc doc)
     {
         RichTextState state = doc.State;
         EditorScanHeadings(doc);
@@ -727,7 +727,7 @@ public sealed partial class GalleryApp
     }
 
     // The document: a page that scrolls, its text at the zoom. Switching tabs fades one page into the next.
-    private void EditorPaper(Ui<Msg> ui, Theme theme, EditorDoc doc)
+    private void EditorPaper(Ui<Command> ui, Theme theme, EditorDoc doc)
     {
         // The body size at the zoom, to the nearest half point.
         float size = MathF.Round(Look.Body * EditorZooms[_editorZoom] / 100f * 2) / 2;
@@ -745,7 +745,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void EditorEmpty(Ui<Msg> ui, Theme theme)
+    private void EditorEmpty(Ui<Command> ui, Theme theme)
     {
         using (ui.Column().Key(7).FillWidth().Grow().Center().Gap(14).Fill(theme.Background).Begin())
         {
@@ -761,7 +761,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void EditorStatusBar(Ui<Msg> ui, Theme theme)
+    private void EditorStatusBar(Ui<Command> ui, Theme theme)
     {
         using (ui.Row().Key(11).FillWidth().Padding(14, 7).Gap(18).AlignItems(Align.Center).Begin())
         {
@@ -813,7 +813,7 @@ public sealed partial class GalleryApp
     }
 
     // Right-click in the page: a misspelled word's suggestions first, then the clipboard and marks.
-    private void EditorContextMenu(Ui<Msg> ui)
+    private void EditorContextMenu(Ui<Command> ui)
     {
         const int MaxSuggestions = 6;
         RichTextState state = EditorState;
@@ -844,7 +844,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void EditorCloseDialog(Ui<Msg> ui, Theme theme)
+    private void EditorCloseDialog(Ui<Command> ui, Theme theme)
     {
         EditorDoc doc = _editorDocs[_editorClosing];
         using (ui.Dialog().Key(903).OnDismiss(new Msg(Act.EditorCloseCancel)).LabelledBy("gpu-cs.dialog.title").Begin())
@@ -861,7 +861,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void EditorKeysDialog(Ui<Msg> ui, Theme theme)
+    private void EditorKeysDialog(Ui<Command> ui, Theme theme)
     {
         using (ui.Dialog().Key(904).OnDismiss(new Msg(Act.EditorDialogClose)).LabelledBy("gpu-cs.dialog.title")
             .MinWidth(560)

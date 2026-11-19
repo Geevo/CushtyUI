@@ -46,7 +46,7 @@ public sealed partial class GalleryApp
         _ => theme,
     };
 
-    private void GlassPage(Ui<Msg> ui)
+    private void GlassPage(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         Header(
@@ -100,7 +100,7 @@ public sealed partial class GalleryApp
     }
 
     // What the glass is made of.
-    private void GlassSettings(Ui<Msg> ui, in GlassStyle look)
+    private void GlassSettings(Ui<Command> ui, in GlassStyle look)
     {
         using (ui.Column().Key(1)
             .Width(ui.ByWidth(Wide, 270, 300)).Padding(18).Gap(10)
@@ -130,7 +130,7 @@ public sealed partial class GalleryApp
     }
 
     // Notifications, newest on top.
-    private void GlassNotifications(Ui<Msg> ui, in GlassStyle look)
+    private void GlassNotifications(Ui<Command> ui, in GlassStyle look)
     {
         Theme theme = ui.Theme;
         using (ui.Column().Key(3).Role(Role.List).Label("Notifications")
@@ -157,7 +157,7 @@ public sealed partial class GalleryApp
     }
 
     // The player: a round button that opens into a panel and closes back into it.
-    private void GlassPlayerPanel(Ui<Msg> ui, in GlassStyle look)
+    private void GlassPlayerPanel(Ui<Command> ui, in GlassStyle look)
     {
         Theme theme = ui.Theme;
         if (!_glassPlayer)
@@ -199,14 +199,14 @@ public sealed partial class GalleryApp
     }
 
     // A liquid cluster: three buttons slide out of the round one and run back into it.
-    private void GlassClusterButtons(Ui<Msg> ui, in GlassStyle look)
+    private void GlassClusterButtons(Ui<Command> ui, in GlassStyle look)
     {
         Theme theme = ui.Theme;
         // The round button's centre in the cluster's 260 by 300 box, and how far out the others go.
         const float CentreX = 200;
         const float CentreY = 240;
         const float Reach = 96;
-        Element<Msg> cluster = ui.Box().Key(50).Pin(Align.End, Align.End).Size(260, 300).Liquid(30);
+        Element<Command> cluster = ui.Box().Key(50).Pin(Align.End, Align.End).Size(260, 300).Liquid(30);
         if (!_glassSolid)
             cluster.Glass(look);
         using (cluster.Begin())
@@ -240,7 +240,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void GlassSlider(Ui<Msg> ui, int key, string label, SliderState state)
+    private static void GlassSlider(Ui<Command> ui, int key, string label, SliderState state)
     {
         using (ui.Row().Key(key).Gap(10).AlignItems(Align.Center).Begin())
         {
@@ -251,7 +251,7 @@ public sealed partial class GalleryApp
     }
 
     // Discs and words on two layers, turning while the music plays and still while it doesn't.
-    private void GlassPicture(Ui<Msg> ui)
+    private void GlassPicture(Ui<Command> ui)
     {
         using (ui.Box().Key(1).Role(Role.Decoration)
             .Pin(Align.Center, Align.Center, 0, 120).Size(1400, 1400)
@@ -279,7 +279,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void GlassDisc(Ui<Msg> ui, int key, float centreX, float centreY, float diameter, ColorF color)
+    private static void GlassDisc(Ui<Command> ui, int key, float centreX, float centreY, float diameter, ColorF color)
     {
         float radius = diameter / 2;
         ui.Box().Key(key)

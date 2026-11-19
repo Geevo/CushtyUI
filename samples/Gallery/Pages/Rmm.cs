@@ -675,7 +675,7 @@ public sealed partial class GalleryApp
         return FleetHasAlert(index) ? theme.Warning : theme.Success;
     }
 
-    private void RmmPage(Ui<Msg> ui)
+    private void RmmPage(Ui<Command> ui)
     {
         if (_fleetDevices == null)
             FleetInit();
@@ -704,7 +704,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void FleetSummary(Ui<Msg> ui, int key, Theme theme)
+    private void FleetSummary(Ui<Command> ui, int key, Theme theme)
     {
         FleetDevice[] devices = _fleetDevices!;
         int online = 0;
@@ -776,7 +776,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void FleetDevices(Ui<Msg> ui, int key, Theme theme)
+    private void FleetDevices(Ui<Command> ui, int key, Theme theme)
     {
         using (ui.Column().Key(key)
             .FillWidth().Height(480)
@@ -807,7 +807,7 @@ public sealed partial class GalleryApp
             ui.Box().Key(2).FillWidth().Height(1).Fill(theme.Border).Role(Role.Decoration);
             using (ui.Column().Key(3).FillWidth().Grow().Fill(theme.Background).Begin())
             {
-                using (ChildScope<Msg> rows = ui.Table(_fleetTable, _fleetCount, new Msg(Act.FleetTable))
+                using (ChildScope<Command> rows = ui.Table(_fleetTable, _fleetCount, new Msg(Act.FleetTable))
                     .Key("rm-table").Label("Devices")
                     .Begin())
                 {
@@ -824,7 +824,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void FleetRow(Ui<Msg> ui, Theme theme, int row)
+    private void FleetRow(Ui<Command> ui, Theme theme, int row)
     {
         int index = _fleetRows[row];
         FleetDevice device = _fleetDevices![index];
@@ -885,7 +885,7 @@ public sealed partial class GalleryApp
     }
 
     // The device picked in the table: who it is, what it's doing, its charts, disks and what happened to it.
-    private void FleetDetail(Ui<Msg> ui, int key, Theme theme)
+    private void FleetDetail(Ui<Command> ui, int key, Theme theme)
     {
         FleetDevice device = _fleetDevices![_fleetSelected];
         bool online = device.State == FleetState.Online;
@@ -919,7 +919,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void FleetDetailTitle(Ui<Msg> ui, int key, Theme theme, FleetDevice device)
+    private static void FleetDetailTitle(Ui<Command> ui, int key, Theme theme, FleetDevice device)
     {
         using (ui.Row().Key(key).FillWidth().Gap(14).AlignItems(Align.Center).Begin())
         {
@@ -945,7 +945,7 @@ public sealed partial class GalleryApp
     }
 
     // What can be done to the device: wake or restart it, run a script, install its updates.
-    private void FleetActions(Ui<Msg> ui, int key, Theme theme, FleetDevice device)
+    private void FleetActions(Ui<Command> ui, int key, Theme theme, FleetDevice device)
     {
         bool online = device.State == FleetState.Online;
         bool busy = device.Updating || device.Script >= 0;
@@ -1010,12 +1010,12 @@ public sealed partial class GalleryApp
     }
 
     // Its operating system, address, how long it's been up or down, and what it is.
-    private void FleetFacts(Ui<Msg> ui, int key, Theme theme, FleetDevice device)
+    private void FleetFacts(Ui<Command> ui, int key, Theme theme, FleetDevice device)
     {
         bool online = device.State == FleetState.Online;
         // The operating system is the longest fact ("Windows Server 2022"): its column is the widest.
         // Two to a row until the window has room for four, wider than the rest of the page needs.
-        Element<Msg> facts;
+        Element<Command> facts;
         if (ui.Below(FactsInARow))
             facts = ui.Grid().Columns(Track.Fr(1), Track.Fr(1));
         else
@@ -1045,7 +1045,7 @@ public sealed partial class GalleryApp
     }
 
     // The selected device's latest four log entries, newest first.
-    private void FleetActivity(Ui<Msg> ui, int key, Theme theme)
+    private void FleetActivity(Ui<Command> ui, int key, Theme theme)
     {
         using (ui.Column().Key(key).Share().Gap(10).Begin())
         {
@@ -1071,7 +1071,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void FleetPill(Ui<Msg> ui, int key, Theme theme, FleetDevice device)
+    private static void FleetPill(Ui<Command> ui, int key, Theme theme, FleetDevice device)
     {
         ColorF colour = device.State switch
         {
@@ -1099,7 +1099,7 @@ public sealed partial class GalleryApp
     }
 
     // What the device is doing now, if anything: a restart, an update, a script.
-    private void FleetJobLine(Ui<Msg> ui, int key, Theme theme, FleetDevice device)
+    private void FleetJobLine(Ui<Command> ui, int key, Theme theme, FleetDevice device)
     {
         bool waiting = device.State is FleetState.Restarting or FleetState.Waking;
         if (!waiting && !device.Updating && device.Script < 0)
@@ -1138,15 +1138,15 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static ChildScope<Msg> FleetFact(Ui<Msg> ui, int key, Theme theme, string name)
+    private static ChildScope<Command> FleetFact(Ui<Command> ui, int key, Theme theme, string name)
     {
-        ChildScope<Msg> fact = ui.Column().Key(key).Gap(4).Role(Role.Group).Label(name).Begin();
+        ChildScope<Command> fact = ui.Column().Key(key).Gap(4).Role(Role.Group).Label(name).Begin();
         ui.Text(name).Key(1).FontSize(Look.Caption).TextColor(theme.MutedText);
         return fact;
     }
 
     private static void FleetChart(
-        Ui<Msg> ui, int key, Theme theme, PlotSeries series, string name, string label, float now)
+        Ui<Command> ui, int key, Theme theme, PlotSeries series, string name, string label, float now)
     {
         ColorF tone = float.IsNaN(now) ? theme.MutedText : FleetLoad(theme, now);
         using (ui.Column().Key(key).Share().Gap(8).Padding(14, 12).Radius(10).Border(1, theme.Border).Begin())
@@ -1182,7 +1182,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void FleetVolume(Ui<Msg> ui, int key, Theme theme, string name, float used, float size)
+    private static void FleetVolume(Ui<Command> ui, int key, Theme theme, string name, float used, float size)
     {
         ColorF colour = used switch
         {
@@ -1216,7 +1216,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void FleetLogLine(Ui<Msg> ui, Theme theme, int slot)
+    private void FleetLogLine(Ui<Command> ui, Theme theme, int slot)
     {
         float arg = _fleetLogArg[slot];
         FleetLog kind = _fleetLogKind[slot];
@@ -1283,7 +1283,7 @@ public sealed partial class GalleryApp
     }
 
     // The alerts feed: newest first. Click one to show its device; the tick acknowledges it.
-    private void FleetAlerts(Ui<Msg> ui, int key, Theme theme)
+    private void FleetAlerts(Ui<Command> ui, int key, Theme theme)
     {
         using (ui.Column().Key(key).Role(Role.Group).Label("Alerts")
             .Width(340).Gap(12).Padding(new Edges(16, 18, 16, 16))
@@ -1331,7 +1331,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void FleetAlertRow(Ui<Msg> ui, Theme theme, int alert)
+    private void FleetAlertRow(Ui<Command> ui, Theme theme, int alert)
     {
         int index = _fleetAlertDevice[alert];
         FleetDevice device = _fleetDevices![index];
@@ -1385,7 +1385,7 @@ public sealed partial class GalleryApp
                 else if (_fleetAlertRepeats[alert] > 0)
                 {
                     // Each its own ui.Text: an interpolation inside a ?: is made into a string first, every render.
-                    Element<Msg> again;
+                    Element<Command> again;
                     if (_fleetAlertRepeats[alert] == 1)
                         again = ui.Text("Back again");
                     else

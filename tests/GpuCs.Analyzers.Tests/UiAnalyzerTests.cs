@@ -142,6 +142,10 @@ public class UiAnalyzerTests
                     ui.Text("inside a keyed parent");
                 Element<M> e = ui.Box();
                 e.Key(i + 10);
+                ui.Text(Names[i], key: i + 20);
+                using (ui.Column(key: i + 30))
+                    ui.Text("a key as a named argument");
+                ui.Text(Names[i], bold: true); // GPUCS004
             }
         ui.Text("not in a loop");
         var table = new TableState();
@@ -165,5 +169,11 @@ public class UiAnalyzerTests
         ui.Button(default, "").Key(4); // GPUCS005
         ui.Button(default, "").Key(5).Label("Close");
         ui.Button(default, "Save").Key(6);
+        using (ui.Row(key: 7, onClick: default)) // GPUCS005
+            ui.Icon(Gear).Key(1);
+        using (ui.Row(key: 8, onClick: default, label: "Settings"))
+            ui.Icon(Gear).Key(1);
+        ui.Button(default, "", key: 9); // GPUCS005
+        ui.Button(default, "", key: 10, tooltip: "Close");
         """);
 }

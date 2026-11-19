@@ -65,7 +65,7 @@ public sealed partial class GalleryApp
 
     private ImageSource Picture => _ownPicture ?? (_picture ??= PaintHills());
 
-    private void DrawingPage(Ui<Msg> ui)
+    private void DrawingPage(Ui<Command> ui)
     {
         ColorF partner = Look.Partner(_accent);
         Header(ui, "COMPONENTS", "Drawing",
@@ -80,7 +80,7 @@ public sealed partial class GalleryApp
         TransformsCard(ui, partner);
     }
 
-    private void ShadowsCard(Ui<Msg> ui, ColorF partner)
+    private void ShadowsCard(Ui<Command> ui, ColorF partner)
     {
         Theme theme = ui.Theme;
         using (Card(ui, 2, "Shadows",
@@ -126,7 +126,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void GradientsCard(Ui<Msg> ui, ColorF partner)
+    private void GradientsCard(Ui<Command> ui, ColorF partner)
     {
         Theme theme = ui.Theme;
         using (Card(ui, 3, "Gradients",
@@ -150,7 +150,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void BordersCard(Ui<Msg> ui, ColorF partner)
+    private void BordersCard(Ui<Command> ui, ColorF partner)
     {
         Theme theme = ui.Theme;
         using (Card(ui, 4, "Borders and corners",
@@ -184,7 +184,7 @@ public sealed partial class GalleryApp
                     using (ui.Row().Key(1).Gap(16).AlignItems(Align.Center).Begin())
                     {
                         ui.Slider(_corner, new Msg(Act.DrawCorner)).Key(1).Label("Corner radius").Width(240);
-                        Element<Msg> radius = _corner.Value >= 60
+                        Element<Command> radius = _corner.Value >= 60
                             ? ui.Text("60 px: a circle")
                             : ui.Text($"{_corner.Value:0} px");
                         radius.Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
@@ -199,7 +199,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void IconsCard(Ui<Msg> ui, ColorF partner)
+    private void IconsCard(Ui<Command> ui, ColorF partner)
     {
         Theme theme = ui.Theme;
         using (Card(ui, 5, "Icons and SVG paths",
@@ -248,7 +248,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void ImagesCard(Ui<Msg> ui)
+    private void ImagesCard(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         using (Card(ui, 6, "Images",
@@ -286,7 +286,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void TransformsCard(Ui<Msg> ui, ColorF partner)
+    private void TransformsCard(Ui<Command> ui, ColorF partner)
     {
         Theme theme = ui.Theme;
         using (Card(ui, 7, "Transforms and opacity",
@@ -328,7 +328,7 @@ public sealed partial class GalleryApp
                     .Transform(Placed()).Opacity(_fade == 1 ? 0.35f : 1).Animate(theme.Spring)
                     .Begin())
                 {
-                    Element<Msg> pressed = _presses switch
+                    Element<Command> pressed = _presses switch
                     {
                         0 => ui.Text("Press the button, turned or not."),
                         1 => ui.Text("Pressed once."),
@@ -376,20 +376,20 @@ public sealed partial class GalleryApp
     private static BoxShadow Dark(in BoxShadow shadow, Theme theme) =>
         theme.IsDark ? shadow with { Color = shadow.Color.WithAlpha(MathF.Min(1, shadow.Color.A * 2.6f)) } : shadow;
 
-    private static Element<Msg> Swatch(Ui<Msg> ui, int key) =>
+    private static Element<Command> Swatch(Ui<Command> ui, int key) =>
         ui.Column().Key(key)
             .Height(150).Padding(14).Justify(Justify.End)
             .Radius(Look.CardRadius).Animate(ui.Theme.Spring);
 
-    private static void SwatchLabel(Ui<Msg> ui, string label) =>
+    private static void SwatchLabel(Ui<Command> ui, string label) =>
         ui.Text(label).Key(1)
             .Padding(8, 4).AlignSelf(Align.Start)
             .FontSize(Look.Small).Bold().Radius(8).Fill(ui.Theme.Surface.WithAlpha(0.85f));
 
-    private static Element<Msg> Edge(Ui<Msg> ui, int key) =>
+    private static Element<Command> Edge(Ui<Command> ui, int key) =>
         ui.Column().Key(key).Size(150, 72).Padding(12).Justify(Justify.Center).Radius(Look.ControlRadius);
 
-    private static void EdgeLabel(Ui<Msg> ui, string label) => ui.Text(label).Key(1).FontSize(Look.Small).Wrap();
+    private static void EdgeLabel(Ui<Command> ui, string label) => ui.Text(label).Key(1).FontSize(Look.Small).Wrap();
 
     private string FitNote() => _fit switch
     {
@@ -400,7 +400,7 @@ public sealed partial class GalleryApp
     };
 
     // Written straight into the text, so a render builds no string.
-    private Element<Msg> PictureNote(Ui<Msg> ui)
+    private Element<Command> PictureNote(Ui<Command> ui)
     {
         ImageSource picture = Picture;
         if (picture.State == ImageState.Failed)

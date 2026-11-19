@@ -235,7 +235,7 @@ public sealed partial class GalleryApp
         FlattenTree();
     }
 
-    private void ListsPage(Ui<Msg> ui)
+    private void ListsPage(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         Header(ui, "COMPONENTS", "Lists and data",
@@ -260,7 +260,7 @@ public sealed partial class GalleryApp
                 .FillWidth().Height(400)
                 .Radius(Look.ControlRadius).Border(1, theme.Border).Clip()
                 .Begin())
-            using (ChildScope<Msg> rows = ui.Table(_orderTable, OrderCount, new Msg(Act.OrderTable))
+            using (ChildScope<Command> rows = ui.Table(_orderTable, OrderCount, new Msg(Act.OrderTable))
                 .Key(1).Label("Orders")
                 .Begin())
             {
@@ -297,7 +297,7 @@ public sealed partial class GalleryApp
     }
 
     // The search box, the count it leaves and who is selected.
-    private void PeopleSearch(Ui<Msg> ui, Theme theme)
+    private void PeopleSearch(Ui<Command> ui, Theme theme)
     {
         using (ui.Row().Key(1).Gap(12).AlignItems(Align.Center).Begin())
         {
@@ -323,13 +323,13 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void PeopleList(Ui<Msg> ui, Theme theme)
+    private void PeopleList(Ui<Command> ui, Theme theme)
     {
-        Element<Msg> list = ui.Column().Key(2).Role(Role.List).Label("People")
+        Element<Command> list = ui.Column().Key(2).Role(Role.List).Label("People")
             .FillWidth().Height(440).Padding(6)
             .Radius(Look.ControlRadius).Border(1, theme.Border)
             .Virtualize(_shownCount, PersonRow).VirtualHeaders(_letters, _letterCount, LetterHeading).Scrollbars();
-        using (ChildScope<Msg> rows = list.Begin())
+        using (ChildScope<Command> rows = list.Begin())
         {
             // The first letter heading at or after the first row on screen; each row that starts one shows it.
             int letter = 0;
@@ -345,7 +345,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void PersonItem(Ui<Msg> ui, int row, bool headed)
+    private void PersonItem(Ui<Command> ui, int row, bool headed)
     {
         Theme theme = ui.Theme;
         int index = _shownPeople[row];
@@ -393,7 +393,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void OrderItem(Ui<Msg> ui, int row)
+    private void OrderItem(Ui<Command> ui, int row)
     {
         Theme theme = ui.Theme;
         ref Order order = ref _orders[_orderRows[row]];
@@ -423,7 +423,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void Tile(Ui<Msg> ui, int tile)
+    private void Tile(Ui<Command> ui, int tile)
     {
         Theme theme = ui.Theme;
         bool picked = _tiles[tile];
@@ -481,7 +481,7 @@ public sealed partial class GalleryApp
     }
 
     // The lines under the cards, written straight into the frame's text: rendering them allocates nothing.
-    private Element<Msg> TileStatus(Ui<Msg> ui)
+    private Element<Command> TileStatus(Ui<Command> ui)
     {
         int count = 0;
         foreach (bool on in _tiles)
@@ -492,7 +492,7 @@ public sealed partial class GalleryApp
         return count == 0 ? ui.Text("None picked") : ui.Text($"{count} picked");
     }
 
-    private Element<Msg> OrderStatus(Ui<Msg> ui)
+    private Element<Command> OrderStatus(Ui<Command> ui)
     {
         int count = _orderTable.SelectedCount;
         if (count == 0)
@@ -500,7 +500,7 @@ public sealed partial class GalleryApp
         return count == 1 ? ui.Text("1 order selected") : ui.Text($"{count:N0} orders selected");
     }
 
-    private Element<Msg> FolderStatus(Ui<Msg> ui)
+    private Element<Command> FolderStatus(Ui<Command> ui)
     {
         int selected = _folders.Selected;
         if ((uint)selected >= (uint)_treeCount) // none, or past the rows: -1 is a large uint

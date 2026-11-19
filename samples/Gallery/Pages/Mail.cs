@@ -87,7 +87,7 @@ public sealed partial class GalleryApp
         ComposeFilterAll();
     }
 
-    private void MailPage(Ui<Msg> ui)
+    private void MailPage(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         if (!_composeReady)
@@ -175,7 +175,7 @@ public sealed partial class GalleryApp
     }
 
     // The formatting toolbar. Presses on it leave the focus in the body, so the caret and selection stay put.
-    private void ComposeToolbar(Ui<Msg> ui)
+    private void ComposeToolbar(Ui<Command> ui)
     {
         using (ui.Row().Key(1).Gap(2).AlignItems(Align.Center).KeepsFocus().WrapItems().Begin())
         {
@@ -201,7 +201,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void ComposeFontDrop(Ui<Msg> ui)
+    private void ComposeFontDrop(Ui<Command> ui)
     {
         using (ComposeDrop(ui, 1, 1, ComposeFamilies[_composeFamily], "Font").Begin())
         {
@@ -229,7 +229,7 @@ public sealed partial class GalleryApp
         };
     }
 
-    private void ComposeSizeDrop(Ui<Msg> ui)
+    private void ComposeSizeDrop(Ui<Command> ui)
     {
         using (ComposeDrop(ui, 2, 2, ComposeSizes[_composeSize], "Size").Begin())
         {
@@ -243,7 +243,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void ComposeColourDrop(Ui<Msg> ui)
+    private void ComposeColourDrop(Ui<Command> ui)
     {
         using (ComposeDrop(ui, 3, 3, null, "Colour").Begin())
         {
@@ -258,7 +258,7 @@ public sealed partial class GalleryApp
     }
 
     // Beside Send: whether to check spelling, and in which languages.
-    private void ComposeSpellingDrop(Ui<Msg> ui)
+    private void ComposeSpellingDrop(Ui<Command> ui)
     {
         using (ComposeDrop(ui, 4, 4, "Spelling", "Spelling").Begin())
         {
@@ -282,14 +282,14 @@ public sealed partial class GalleryApp
         }
     }
 
-    private Element<Msg> ComposeDrop(Ui<Msg> ui, int key, int menu, string? value, string name)
+    private Element<Command> ComposeDrop(Ui<Command> ui, int key, int menu, string? value, string name)
     {
         Theme theme = ui.Theme;
         bool open = _composeMenu == menu;
         Act click = open ? Act.ComposeMenuClose : Act.ComposeMenu;
         ColorF fill = open ? theme.Pressed : ColorF.Transparent;
         ColorF hoverFill = open ? theme.Pressed : theme.Hover;
-        Element<Msg> drop = ui.Row().Key(key).Role(Role.Button).Label(name).Expanded(open).Tooltip(name)
+        Element<Command> drop = ui.Row().Key(key).Role(Role.Button).Label(name).Expanded(open).Tooltip(name)
             .Gap(6).Padding(8, 4).MinHeight(32).AlignItems(Align.Center)
             .Radius(Look.ControlRadius).Fill(fill).HoverFill(hoverFill)
             .OnClick(new Msg(click, menu));
@@ -310,35 +310,35 @@ public sealed partial class GalleryApp
         return drop;
     }
 
-    private void ComposeMark(Ui<Msg> ui, int key, RichMark mark, string glyph, string name)
+    private void ComposeMark(Ui<Command> ui, int key, RichMark mark, string glyph, string name)
     {
         RichMarkState state = _composeBody.MarkState(mark);
         var click = new Msg(Act.ComposeMark, (int)mark);
-        Element<Msg> tool = ComposeTool(ui, key, click, glyph, name, state == RichMarkState.On, mark);
+        Element<Command> tool = ComposeTool(ui, key, click, glyph, name, state == RichMarkState.On, mark);
         if (state == RichMarkState.Mixed)
             tool.Checked(null);
     }
 
     private static void ComposeBlockTool(
-        Ui<Msg> ui, int key, RichBlockKind block, RichBlockKind current, string glyph, string name)
+        Ui<Command> ui, int key, RichBlockKind block, RichBlockKind current, string glyph, string name)
     {
         ComposeTool(ui, key, new Msg(Act.ComposeBlock, (int)block), glyph, name, block == current);
     }
 
     // A toolbar button showing its mark in its own label: B in bold, I in italic, U underlined, S struck through.
-    private static Element<Msg> ComposeTool(
-        Ui<Msg> ui, int key, Msg click, string glyph, string name, bool on, RichMark look = RichMark.None)
+    private static Element<Command> ComposeTool(
+        Ui<Command> ui, int key, Msg click, string glyph, string name, bool on, RichMark look = RichMark.None)
     {
         Theme theme = ui.Theme;
         ColorF fill = on ? theme.Pressed : ColorF.Transparent;
         ColorF hoverFill = on ? theme.Pressed : theme.Hover;
-        Element<Msg> tool = ui.Paragraph().Key(key).Role(Role.Button).Label(name).Checked(on).Tooltip(name)
+        Element<Command> tool = ui.Paragraph().Key(key).Role(Role.Button).Label(name).Checked(on).Tooltip(name)
             .MinWidth(32).MinHeight(32).Padding(8, 4)
             .Radius(Look.ControlRadius).TextAlign(TextAlign.Center).FontSize(Look.Small).Fill(fill).HoverFill(hoverFill)
             .OnClick(click);
         using (tool.Begin())
         {
-            Element<Msg> span = ui.Span(glyph);
+            Element<Command> span = ui.Span(glyph);
             if (look == RichMark.Bold)
                 span.Bold();
             else if (look == RichMark.Italic)
@@ -351,20 +351,20 @@ public sealed partial class GalleryApp
         return tool;
     }
 
-    private static void ComposeGap(Ui<Msg> ui, int key)
+    private static void ComposeGap(Ui<Command> ui, int key)
     {
         using (ui.Box().Key(key).Padding(6, 0).Role(Role.Decoration).Begin())
             ui.Box().Key(1).Width(1).Height(20).Fill(ui.Theme.Border);
     }
 
-    private static ChildScope<Msg> ComposeField(Ui<Msg> ui, int key, string label)
+    private static ChildScope<Command> ComposeField(Ui<Command> ui, int key, string label)
     {
-        ChildScope<Msg> row = ui.Row().Key(key).FillWidth().Gap(12).AlignItems(Align.Center).Begin();
+        ChildScope<Command> row = ui.Row().Key(key).FillWidth().Gap(12).AlignItems(Align.Center).Begin();
         ui.Text(label).Key(1).Width(64).TextColor(ui.Theme.MutedText).Role(Role.Decoration);
         return row;
     }
 
-    private void ComposeContextMenu(Ui<Msg> ui)
+    private void ComposeContextMenu(Ui<Command> ui)
     {
         using (ui.ContextMenu().Key(950).OnDismiss(new Msg(Act.ComposeContextClose)).Label("Edit").Begin())
         {
@@ -401,7 +401,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void ComposeLinkDialog(Ui<Msg> ui)
+    private void ComposeLinkDialog(Ui<Command> ui)
     {
         bool editing = _composeBody.LinkAt(_composeBody.Caret) != null
             || _composeBody.LinkAt(Math.Max(0, _composeBody.SelectionStart)) != null;
@@ -424,7 +424,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void ComposeSentDialog(Ui<Msg> ui)
+    private void ComposeSentDialog(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         using (ui.Dialog().Key(952).OnDismiss(new Msg(Act.ComposeSentClose)).Label("Message sent")

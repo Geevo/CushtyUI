@@ -46,7 +46,7 @@ public sealed partial class GalleryApp
             Page.Drawing),
     ];
 
-    private void HomePage(Ui<Msg> ui)
+    private void HomePage(Ui<Command> ui)
     {
         Hero(ui);
         Numbers(ui);
@@ -69,7 +69,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void Hero(Ui<Msg> ui)
+    private void Hero(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         ColorF white = new(1, 1, 1);
@@ -170,7 +170,7 @@ public sealed partial class GalleryApp
     }
 
     private static void PillButton(
-        Ui<Msg> ui,
+        Ui<Command> ui,
         int key,
         string label,
         VectorPath? icon,
@@ -194,7 +194,7 @@ public sealed partial class GalleryApp
     }
 
     // The app's own numbers, read from its stats as it runs: nothing here is made up.
-    private void Numbers(Ui<Msg> ui)
+    private void Numbers(Ui<Command> ui)
     {
         using (ui.Grid().Key(3).Columns(ui.ByWidth(Wide, 2, 4)).Gap(16).Begin())
         {
@@ -205,10 +205,10 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static ChildScope<Msg> Tile(Ui<Msg> ui, int key, VectorPath icon)
+    private static ChildScope<Command> Tile(Ui<Command> ui, int key, VectorPath icon)
     {
         Theme theme = ui.Theme;
-        ChildScope<Msg> tile = ui.Column().Key(key)
+        ChildScope<Command> tile = ui.Column().Key(key)
             .Gap(6).Padding(20)
             .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border)
             .Begin();
@@ -218,7 +218,7 @@ public sealed partial class GalleryApp
         return tile;
     }
 
-    private static void Number(Ui<Msg> ui, int key, int value, string caption, VectorPath icon)
+    private static void Number(Ui<Command> ui, int key, int value, string caption, VectorPath icon)
     {
         using (Tile(ui, key, icon))
         {
@@ -227,7 +227,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void NumberRenders(Ui<Msg> ui)
+    private void NumberRenders(Ui<Command> ui)
     {
         using (Tile(ui, 2, Look.Wave))
         {
@@ -236,7 +236,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void NumberLastRender(Ui<Msg> ui)
+    private void NumberLastRender(Ui<Command> ui)
     {
         using (Tile(ui, 3, Look.Bolt))
         {
@@ -247,7 +247,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void NumberBytes(Ui<Msg> ui)
+    private void NumberBytes(Ui<Command> ui)
     {
         using (Tile(ui, 4, Look.Chip))
         {
@@ -258,7 +258,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void FeatureCard(Ui<Msg> ui, int card, in Feature feature)
+    private void FeatureCard(Ui<Command> ui, int card, in Feature feature)
     {
         Theme theme = ui.Theme;
         ColorF hoverFill = theme.IsDark ? theme.RaisedSurface : theme.Surface.Mix(theme.Accent, 0.03f);

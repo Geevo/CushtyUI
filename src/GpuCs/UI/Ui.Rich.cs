@@ -79,7 +79,7 @@ public sealed partial class Ui<TMsg>
         ColorF color = style.Color.A > 0 ? style.Color : Theme.Text;
         ColorF linkColor = style.LinkColor.A > 0 ? style.LinkColor : Theme.Accent;
 
-        Element<TMsg> root = Column().Scroll().Scrollbars().MinHeight(MathF.Ceiling(size * 1.35f) * 4 + 20).Padding(12, 10).Fill(Theme.Field).Border(1, Theme.FieldBorder).Radius(Theme.Radius);
+        Element<TMsg> root = ColumnCore().Scroll().Scrollbars().MinHeight(MathF.Ceiling(size * 1.35f) * 4 + 20).Padding(12, 10).Fill(Theme.Field).Border(1, Theme.FieldBorder).Radius(Theme.Radius);
         ref ElementDesc<TMsg> d = ref Items[root.Index];
         d.Part = ControlPart.RichText;
         d.Control = state;
@@ -112,7 +112,7 @@ public sealed partial class Ui<TMsg>
             : block.Kind == RichBlockKind.Quote && before == RichBlockKind.Quote ? 4
             : block.IsHeading ? size * (0.4f + 0.6f * RichHeadingScale(block.HeadingLevel)) : size * 0.6f;
         float indent = block.IsList ? block.Level * RichIndent : 0;
-        Element<TMsg> row = Row().Key(state.BlockId(b)).Padding(new Edges(indent, top, 0, 0)).AlignItems(Align.Start);
+        Element<TMsg> row = RowCore().Key(state.BlockId(b)).Padding(new Edges(indent, top, 0, 0)).AlignItems(Align.Start);
         using (row.Begin())
         {
             if (block.Kind == RichBlockKind.Numbered)
@@ -122,10 +122,10 @@ public sealed partial class Ui<TMsg>
             {
                 // Drawn, not a glyph: a dot, a ring, a square by level, centred on the first line.
                 float dot = MathF.Round(size * 0.36f);
-                using (Row().Key(1).Width(RichIndent).Height(MathF.Round(size * 1.36f)).AlignItems(Align.Center).Justify(Justify.End)
+                using (RowCore().Key(1).Width(RichIndent).Height(MathF.Round(size * 1.36f)).AlignItems(Align.Center).Justify(Justify.End)
                     .Padding(new Edges(0, 0, 8, 0)).Role(UI.Role.Decoration).Begin())
                 {
-                    Element<TMsg> bullet = Box().Key(1).Size(dot, dot);
+                    Element<TMsg> bullet = BoxCore().Key(1).Size(dot, dot);
                     switch (block.Level % 3)
                     {
                         case 0: bullet.Radius(dot / 2).Fill(color); break;
@@ -136,8 +136,8 @@ public sealed partial class Ui<TMsg>
             }
             else if (block.Kind == RichBlockKind.Quote)
             {
-                Box().Key(2).Width(3).FillHeight().Radius(1.5f).Fill(style.RuleColor.A > 0 ? style.RuleColor : Theme.Border).Role(UI.Role.Decoration);
-                Box().Key(3).Width(10);
+                BoxCore().Key(2).Width(3).FillHeight().Radius(1.5f).Fill(style.RuleColor.A > 0 ? style.RuleColor : Theme.Border).Role(UI.Role.Decoration);
+                BoxCore().Key(3).Width(10);
             }
             Element<TMsg> para = Paragraph().Key(4).Wrap().Grow().Font(style.Regular).FontSize(size).TextColor(color);
             ref ElementDesc<TMsg> p = ref Items[para.Index];

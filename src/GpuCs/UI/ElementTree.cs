@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using GpuCs.Imaging;
 using System.Numerics;
 using GpuCs.Compositing;
@@ -253,6 +254,34 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// are kept (with a derived key) rather than failing the update; the first is reported once on stderr.
     /// </summary>
     public int DuplicateKeys { get; private set; }
+
+    // An element the app made without a Key() is known by the line that made it, and among elements from that line by
+    // which one it is: one shown or hidden above it (an error, a bar) doesn't move it to another's place. A control's
+    // own parts, which have no line, go by position. A key from a line has bit 61 set and the top two clear, so it
+    // meets neither a position nor a Key().
+    private void CallSiteKeys(ElementDesc<TMsg>[] items, int first)
+    {
+        if (_callSiteKeys.Length < items.Length) Array.Resize(ref _callSiteKeys, Math.Max(items.Length, _callSiteKeys.Length * 2));
+        int sites = 0;
+        for (int dc = first; dc >= 0; dc = items[dc].NextSibling)
+        {
+            if (items[dc].HasKey || items[dc].SourceFile is not { } file) continue;
+            long site = ((long)RuntimeHelpers.GetHashCode(file) << 24) ^ items[dc].SourceLine;
+            int seen = 0;
+            while (seen < sites && _sites[seen] != site) seen++;
+            if (seen == sites)
+            {
+                if (sites == _sites.Length) { Array.Resize(ref _sites, sites * 2); Array.Resize(ref _siteCounts, sites * 2); }
+                _sites[sites] = site;
+                _siteCounts[sites++] = 0;
+            }
+            long mixed = ElementPath.Mix(site, _siteCounts[seen]++);
+            _callSiteKeys[dc] = (1L << 61) | (mixed & ((1L << 61) - 1));
+        }
+    }
+    private long[] _callSiteKeys = new long[256];
+    private long[] _sites = new long[16];
+    private int[] _siteCounts = new int[16];
 
     private long ResolveDuplicateKey(int parent, long key)
     {
@@ -884,9 +913,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int position = 0;
         float carried = 0; // how far the last row that stayed moves: one that comes after it is carried in with it
         int run = -1;      // the first row of the run being inserted
+        CallSiteKeys(items, desc.FirstChild);
         for (int dc = desc.FirstChild; dc >= 0; dc = items[dc].NextSibling, position++)
         {
-            long key = items[dc].HasKey ? items[dc].Key : position;
+            long key = items[dc].HasKey ? items[dc].Key : items[dc].SourceFile != null ? _callSiteKeys[dc] : position;
             bool found = _byKey.TryGetValue(new NodeKey(n, key), out int cn);
             if (found && _nodes[cn].Generation == _generation)
             {
@@ -4969,6 +4999,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             case Keys.Tab when ctrlTab: forward = (modifiers & KeyModifiers.Shift) == 0; break;
             case Keys.Right or Keys.Left when kind == Roving.Options: return false;
+            case Keys.Down when kind == Roving.Tabs && _nodes[g].Layout.Direction == Axis.Column: forward = true; break;
+            case Keys.Up when kind == Roving.Tabs && _nodes[g].Layout.Direction == Axis.Column: forward = false; break;
             case Keys.Right: forward = true; break;
             case Keys.Left: forward = false; break;
             case Keys.Down when kind is Roving.Radio or Roving.Options: forward = true; break;
