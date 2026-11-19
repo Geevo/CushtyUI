@@ -40,6 +40,12 @@ internal static unsafe class WindowMove
     private static uint s_pressSerial;
     private static bool s_waylandTried;
 
+    /// <summary>
+    /// The compositor is KWin (it has a global only KWin has). KWin takes an <c>ack_configure</c> of a serial already
+    /// acked without complaint, as wlroots doesn't (an error that ends the client): see <see cref="AckConfigure"/>.
+    /// </summary>
+    public static bool IsKWin { get; private set; }
+
     private const uint BtnLeft = 0x110;
 
     /// <summary>Binds the seat once, the first time a window without a system frame opens on Wayland.</summary>
@@ -103,6 +109,7 @@ internal static unsafe class WindowMove
     [UnmanagedCallersOnly]
     private static void OnGlobal(nint data, nint registry, uint name, byte* iface, uint version)
     {
+        if (Is(iface, "org_kde_kwin_slide_manager"u8)) IsKWin = true;
         if (s_compositor == 0 && Is(iface, "wl_compositor"u8))
         {
             WlArgument* c = stackalloc WlArgument[4]; // wl_registry.bind: version 1 has create_region
@@ -195,7 +202,51 @@ internal static unsafe class WindowMove
         return true;
     }
 
-    public static void Unhook(nint toplevel) => s_framed.Remove(toplevel);
+    public static void Unhook(nint toplevel)
+    {
+        if (s_framed.Remove(toplevel, out Sdl3Window? window) && window.XdgSurface != 0) s_surfaces.Remove(window.XdgSurface);
+    }
+
+    // The xdg_surface's configures too, for their serials (SDL's handler first, as it is SDL's to ack them).
+    private static void** s_surfaceListener;
+    private static delegate* unmanaged<nint, nint, uint, void> s_sdlSurfaceConfigure;
+    private static readonly Dictionary<nint, Sdl3Window> s_surfaces = [];
+
+    /// <summary>Tells <paramref name="window"/> each configure's serial. False where it can't.</summary>
+    public static bool HookSurface(nint xdgSurface, Sdl3Window window)
+    {
+        if (xdgSurface == 0) return false;
+        nint sdl = wl_proxy_get_listener(xdgSurface);
+        if (sdl == 0 || *(nint*)(xdgSurface + sizeof(nint)) != sdl) return false;
+        void* iface = *(void**)xdgSurface;
+        int events = *(int*)((byte*)iface + 2 * sizeof(nint) + 2 * sizeof(int));
+        if (events != 1) return false; // xdg_surface has one event: configure(serial)
+        if (s_surfaceListener == null)
+        {
+            s_sdlSurfaceConfigure = (delegate* unmanaged<nint, nint, uint, void>)((void**)sdl)[0];
+            s_surfaceListener = (void**)NativeMemory.AllocZeroed(1, (nuint)sizeof(void*));
+            s_surfaceListener[0] = (delegate* unmanaged<nint, nint, uint, void>)&OnSurfaceConfigure;
+        }
+        else if (((void**)sdl)[0] != (void*)s_sdlSurfaceConfigure) return false;
+        s_surfaces[xdgSurface] = window;
+        *(nint*)(xdgSurface + sizeof(nint)) = (nint)s_surfaceListener;
+        return true;
+    }
+
+    [UnmanagedCallersOnly]
+    private static void OnSurfaceConfigure(nint data, nint xdgSurface, uint serial)
+    {
+        s_sdlSurfaceConfigure(data, xdgSurface, serial);
+        if (s_surfaces.TryGetValue(xdgSurface, out Sdl3Window? window)) window.OnSurfaceConfigure(serial);
+    }
+
+    /// <summary><c>xdg_surface.ack_configure(serial)</c>, from either thread.</summary>
+    public static void AckConfigure(nint xdgSurface, uint serial)
+    {
+        WlArgument a = default;
+        a.U = serial;
+        wl_proxy_marshal_array_flags(xdgSurface, 4, null, wl_proxy_get_version(xdgSurface), 0, &a);
+    }
 
     [UnmanagedCallersOnly]
     private static void OnToplevelConfigure(nint data, nint toplevel, int width, int height, nint states)

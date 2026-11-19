@@ -226,6 +226,42 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     private int _configuredCount;
     private int _presentedW, _presentedH; // logical size of the last frame presented, under _frameLock
 
+    // KWin moves a window by the gravity of the configure acked before a commit, and when a commit changes the window's
+    // size with none acked, by its own: from the centre. While the edge is dragged the geometry goes with the frame
+    // drawn for it (BeforePresent), and with the GPU busy a frame drawn for the size before took SDL's ack with it,
+    // its size unchanged, and the next frame, the new size, went with none: the right edge dragged to the minimum,
+    // 1020 to 1000, and KWin moved the window 10 px right (KWin 6.8, XdgToplevelWindow::handleRoleCommit,
+    // preferredSpontaneousGravity). So under KWin a commit changing the size during a drag acks the configure of the
+    // size its frame was drawn for, the newest of that size. Not simply the newest: acked with a frame drawn for an
+    // older size, it went with that frame, and the frame of its own size after it had none, 30 px in a fast drag.
+    // SDL acks too, which KWin takes as it takes any ack (wlroots would not: an ack it has had is an error).
+    internal nint XdgSurface { get; private set; }
+    private readonly (uint Serial, int W, int H)[] _serials = new (uint, int, int)[16];
+    private int _serialCount;
+    private int _configureW, _configureH; // the surface size of the toplevel configure before its serial
+    private uint _ackedSerial; // the last configure we acked; with the above, under _frameLock
+
+    internal void OnSurfaceConfigure(uint serial)
+    {
+        lock (_frameLock) _serials[_serialCount++ % _serials.Length] = (serial, _configureW, _configureH);
+    }
+
+    // Under _frameLock: acks the newest configure of this surface size, if it's newer than the last we acked.
+    private void AckConfigureOfSize(int w, int h)
+    {
+        for (int i = _serialCount - 1; i >= 0 && i >= _serialCount - _serials.Length; i--)
+        {
+            (uint serial, int cw, int ch) = _serials[i % _serials.Length];
+            if (cw != w || ch != h) continue;
+            if (serial > _ackedSerial)
+            {
+                WindowMove.AckConfigure(XdgSurface, serial);
+                _ackedSerial = serial;
+            }
+            return;
+        }
+    }
+
     /// <summary>
     /// Physical px of transparent margin round the window on each side, where the app draws its shadow (0 when the
     /// system draws the frame, or the window is maximized). <see cref="PixelSize"/> and pointer positions are the
@@ -240,11 +276,16 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     internal void OnConfigure(ref int width, ref int height, bool floating, bool resizing)
     {
         _margin = floating ? ShadowMargin : 0;
-        lock (_frameLock) _dragging = resizing;
+        lock (_frameLock)
+        {
+            _dragging = resizing;
+            (_configureW, _configureH) = (0, 0);
+        }
         if (width <= 0 || height <= 0) return; // SDL keeps its size, the surface's
         int m = (int)_margin;
         width += 2 * m;
         height += 2 * m;
+        lock (_frameLock) (_configureW, _configureH) = (width, height);
         UpdateFrame(width, height);
     }
 
@@ -306,6 +347,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
                 (int cw, int ch, int cm) = _configured[i % _configured.Length];
                 if (cw == w && ch == h) { m = cm; break; }
             }
+            bool resized = w != _frameW || h != _frameH || m != _frameMargin;
+            if (resized && WindowMove.IsKWin && XdgSurface != 0) AckConfigureOfSize(w, h);
             SendFrame(w, h, m);
         }
     }
@@ -551,6 +594,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         if (GetPointer(props, "SDL.window.wayland.libdecor_frame") == 0 && WindowMove.HookToplevel(toplevel, this))
         {
             _toplevel = toplevel;
+            nint xdgSurface = GetPointer(props, "SDL.window.wayland.xdg_surface");
+            if (WindowMove.HookSurface(xdgSurface, this)) XdgSurface = xdgSurface;
             if ((Sdl.SDL_GetWindowFlags(_window) & (Sdl.WindowMaximized | Sdl.WindowFullscreen)) != 0) _margin = 0;
             UpdateFrame();
             if (_minW > 0) SetMinimumSize(_minW, _minH);
