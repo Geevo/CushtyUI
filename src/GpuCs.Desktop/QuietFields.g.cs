@@ -641,6 +641,7 @@ public static class QuietFields
             callerLine: callerLine,
             callerMember: callerMember);
 
+    [Opens]
     public static Element<Command> Split(
         this Ui<Command> ui,
         SplitState state,

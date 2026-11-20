@@ -342,6 +342,12 @@ public sealed unsafe class FontLibrary : IDisposable
     /// <summary>Creates a shaper for one thread (the application thread).</summary>
     public HarfBuzzShaper CreateShaper() => new(this);
 
+    /// <summary>
+    /// False when SheenBidi can't be loaded, as on the system's libraries without it: text is then laid out left to
+    /// right whatever its script.
+    /// </summary>
+    public static bool SupportsBidi => NativeResolver.Has("sheenbidi");
+
     /// <summary>Creates a rasterizer for one thread (the render thread).</summary>
     public FreeTypeRasterizer CreateRasterizer() => new(this);
 

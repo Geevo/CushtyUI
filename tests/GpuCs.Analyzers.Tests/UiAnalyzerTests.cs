@@ -34,17 +34,17 @@ public class UiAnalyzerTests
         }
         """;
 
-    private static async Task<List<(string Id, int Line)>> Analyze(string body)
+    private static async Task<List<(string Id, int Line)>> Analyze(string body, string helpers = "")
     {
-        ImmutableArray<Diagnostic> found = await Diagnostics(body);
+        ImmutableArray<Diagnostic> found = await Diagnostics(body, helpers);
         int first = Header.Split('\n').Length + 1; // the body's first line, 1-based
         foreach (Diagnostic d in found) Console.WriteLine($"{d.Id} at body line {d.Location.GetLineSpan().StartLinePosition.Line + 2 - first}: {d.GetMessage()}");
         return [.. found.Select(d => (d.Id, d.Location.GetLineSpan().StartLinePosition.Line + 2 - first)).OrderBy(x => x.Item2).ThenBy(x => x.Id)];
     }
 
-    private static async Task<ImmutableArray<Diagnostic>> Diagnostics(string body)
+    private static async Task<ImmutableArray<Diagnostic>> Diagnostics(string body, string helpers = "")
     {
-        string source = Header + "\n" + body + "\n" + Footer;
+        string source = Header + "\n" + body + "\n" + Footer.TrimEnd().TrimEnd('}') + helpers + "\n}\n";
         string[] tpa = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
         var refs = tpa.Where(p => Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal) || Path.GetFileName(p) is "netstandard.dll" or "mscorlib.dll")
             .Select(p => MetadataReference.CreateFromFile(p)).ToList();
@@ -62,9 +62,9 @@ public class UiAnalyzerTests
         [.. body.Split('\n').Select((text, i) => (text, i)).Where(x => x.text.Contains("// GPUCS", StringComparison.Ordinal))
             .Select(x => (x.text[(x.text.IndexOf("// GPUCS", StringComparison.Ordinal) + 3)..].Trim(), x.i + 1)).OrderBy(x => x.Item2).ThenBy(x => x.Item1)];
 
-    private static async Task Check(string body)
+    private static async Task Check(string body, string helpers = "")
     {
-        List<(string Id, int Line)> found = await Analyze(body);
+        List<(string Id, int Line)> found = await Analyze(body, helpers);
         await Assert.That(string.Join(", ", found)).IsEqualTo(string.Join(", ", Marked(body)));
     }
 
@@ -176,4 +176,43 @@ public class UiAnalyzerTests
         ui.Button(default, "", key: 9); // GPUCS005
         ui.Button(default, "", key: 10, tooltip: "Close");
         """);
+
+    // A lambda capturing a local makes its closure where the local's scope starts, every render, even when the line
+    // that makes the lambda doesn't run (an app's composer, 24 B a render); one capturing the page makes a
+    // new delegate each time it runs (List.Find in Render, 936 B a render). One capturing nothing is made once.
+    [Test]
+    public Task ALambdaThatAllocatesEachRenderIsFound() => Check("""
+        var names = new System.Collections.Generic.List<string>(Names);
+        string found = names.Find(n => n == _word) ?? ""; // GPUCS007
+        int limit = _count;
+        if (_busy)
+        {
+            bool longer = names.Exists(n => n.Length > limit); // GPUCS007
+        }
+        bool shorter = names.Exists(static n => n.Length < 3);
+        bool empty = names.Exists(n => n.Length == 0);
+        bool dark = names.Exists(n => t.Background.R > 0.5f); // GPUCS007
+        bool any = names.Exists(n => names.Count > 1 && names.Exists(m => m == n)); // GPUCS007
+        """);
+
+    // A Box is IDisposable as every element is, so a using round one compiles, but it never opened: its children go
+    // in its parent and the run-time error named the parent.
+    [Test]
+    public Task AUsingRoundAnElementThatDoesntOpenIsFound() => Check("""
+        using (ui.Box(key: 1, padding: 8)) // GPUCS008
+            ui.Text("in the parent, not the box").Key(1);
+        using (ui.Box().Key(2).Fill(t.Surface)) // GPUCS008
+            ui.Text("nor here").Key(1);
+        using (ui.Row(key: 3, padding: 8))
+            ui.Text("in the row").Key(1);
+        using (ui.Card(key: 4).Fill(t.Surface))
+            ui.Text("in the card").Key(1);
+        using (ui.Box().Key(5).Begin())
+            ui.Text("opened by Begin").Key(1);
+        using (Panel(ui))
+            ui.Text("a helper of the page's own may return its element open").Key(1);
+        """, helpers: """
+        private static Element<M> Panel(Ui<M> ui) => ui.Column(key: 6);
+        """);
 }
+

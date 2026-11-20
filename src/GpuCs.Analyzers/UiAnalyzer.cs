@@ -44,8 +44,19 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         "{0} shows only an icon, so a screen reader has nothing to say for it and a person nothing to read on hover; add .Label(\"...\") and .Tooltip(\"...\") with what it does",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS005");
 
+    public static readonly DiagnosticDescriptor LambdaEachRender = new(
+        "GPUCS007", "A lambda that allocates every render",
+        "{0}",
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS007");
+
+    public static readonly DiagnosticDescriptor UsingDoesntOpen = new(
+        "GPUCS008", "A using round an element that doesn't open",
+        "ui.{0} doesn't open, so what's in this using goes in its parent and the parent is left open; make it ui.Row or ui.Column, which open as they're made, or take the using away",
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS008");
+
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-        ImmutableArray.Create(StringEachRender, LiteralColour, GrowFromOne, NoKeyInLoop, UnnamedIconButton);
+        ImmutableArray.Create(StringEachRender, LiteralColour, GrowFromOne, NoKeyInLoop, UnnamedIconButton,
+            LambdaEachRender, UsingDoesntOpen);
 
     public override void Initialize(AnalysisContext context)
     {
@@ -63,6 +74,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             start.RegisterOperationAction(c => Concatenation(c, types), OperationKind.Binary);
             if (color != null) start.RegisterOperationAction(c => Colour(c, types), OperationKind.ObjectCreation, OperationKind.Invocation);
             start.RegisterSyntaxNodeAction(c => Using(c, types), SyntaxKind.UsingStatement);
+            start.RegisterSyntaxNodeAction(c => UsingDeclaration(c, types), SyntaxKind.LocalDeclarationStatement);
+            start.RegisterOperationAction(c => Lambda(c, types), OperationKind.AnonymousFunction);
         });
     }
 
@@ -205,10 +218,78 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             c.ReportDiagnostic(Diagnostic.Create(LiteralColour, op.Syntax.GetLocation(), op.Syntax.ToString()));
     }
 
+    // GPUCS007: a lambda in a method that describes UI (one taking a Ui) that captures something. Capturing a local
+    // or parameter, C# makes the closure where that variable's scope starts, so every render pays for it whether or
+    // not the lambda's line runs (an app's composer, 24 B a render it didn't change); capturing only this,
+    // a new delegate each time the line runs (List.Find(x => x.Id == _id) in a shell, 936 B a render).
+    private static void Lambda(OperationAnalysisContext c, Types types)
+    {
+        var op = (IAnonymousFunctionOperation)c.Operation;
+        if (op.Symbol.IsStatic) return;
+        IMethodSymbol? method = c.ContainingSymbol as IMethodSymbol;
+        while (method is { MethodKind: MethodKind.LocalFunction or MethodKind.AnonymousFunction }) method = method.ContainingSymbol as IMethodSymbol;
+        if (method == null || !method.Parameters.Any(p => types.IsUi(p.Type))) return;
+        // Only the outermost lambda: one inside it is made when it runs, not when the method does.
+        for (IOperation? at = op.Parent; at != null; at = at.Parent)
+            if (at is IAnonymousFunctionOperation or ILocalFunctionOperation) return;
+        DataFlowAnalysis? flow = op.SemanticModel!.AnalyzeDataFlow(op.Syntax);
+        if (flow == null || !flow.Succeeded) return;
+        var captured = flow.CapturedInside.Where(v => !v.Locations.Any(l => op.Syntax.Span.Contains(l.SourceSpan))).ToList();
+        bool usesThis = flow.ReadInside.Any(v => v is IParameterSymbol { IsThis: true })
+            || op.Body.Descendants().Any(o => o is IInstanceReferenceOperation);
+        captured.RemoveAll(v => v is IParameterSymbol { IsThis: true });
+        string where = method.Name;
+        string message;
+        if (captured.Count > 0)
+        {
+            string names = string.Join(", ", captured.Select(v => v.Name));
+            message = $"This lambda uses {names} from {where}, so C# makes a closure for it where {(captured.Count == 1 ? "that variable's" : "those variables'")} scope starts, every render, whether or not this line runs; "
+                + "use a loop instead of a call taking a lambda (Find, Any, Where), or move the code that makes the lambda into a method of its own so the closure is made only when it's called";
+        }
+        else if (usesThis)
+            message = $"This lambda uses the page, so each time this line runs in {where} it makes a new delegate; "
+                + "use a loop instead of a call taking a lambda (Find, Any, Where), a [Command] method for a click, or a delegate made once in a field";
+        else return; // captures nothing: C# makes it once and keeps it
+        c.ReportDiagnostic(Diagnostic.Create(LambdaEachRender, op.Syntax.GetLocation(), message));
+    }
+
+    // GPUCS008: using var row = ui.Box(...); as the using statement below.
+    private static void UsingDeclaration(SyntaxNodeAnalysisContext c, Types types)
+    {
+        var d = (LocalDeclarationStatementSyntax)c.Node;
+        if (d.UsingKeyword == default) return;
+        foreach (VariableDeclaratorSyntax v in d.Declaration.Variables)
+            if (v.Initializer?.Value is InvocationExpressionSyntax used) NotOpened(c, types, used);
+    }
+
+    // GPUCS008: using (ui.Box(...)) { ... }. Element is IDisposable so the using compiles, but a Box (any call not
+    // marked [Opens]) was never opened: its children go in its parent and the run-time error names the parent.
+    private static void NotOpened(SyntaxNodeAnalysisContext c, Types types, InvocationExpressionSyntax element)
+    {
+        if (!types.IsElement(c.SemanticModel.GetTypeInfo(element, c.CancellationToken).Type)) return;
+        IMethodSymbol? root = null;
+        for (ExpressionSyntax e = element; e is InvocationExpressionSyntax inv; e = inv.Expression is MemberAccessExpressionSyntax m ? m.Expression : null!)
+        {
+            if (c.SemanticModel.GetSymbolInfo(inv, c.CancellationToken).Symbol is not IMethodSymbol call) return;
+            if (Opens(call)) return;
+            root = call;
+            if (inv.Expression is not MemberAccessExpressionSyntax) break;
+        }
+        if (root == null) return;
+        // Only a gpu-cs call (or an extension on Ui, as QuietFields are): a page's own helper may return its element open.
+        bool onUi = types.IsUi(root.ContainingType) || root.ReducedFrom != null && types.IsUi(root.ReceiverType);
+        if (!onUi) return;
+        c.ReportDiagnostic(Diagnostic.Create(UsingDoesntOpen, element.GetLocation(), root.Name));
+    }
+
+    private static bool Opens(IMethodSymbol m) =>
+        (m.ReducedFrom ?? m).GetAttributes().Any(a => a.AttributeClass is { Name: "OpensAttribute", ContainingNamespace.Name: "UI" });
+
     // GPUCS005: using (ui.Box()...OnClick(m).Begin()) ui.Icon(...); with no Label or Tooltip.
     private static void Using(SyntaxNodeAnalysisContext c, Types types)
     {
         var u = (UsingStatementSyntax)c.Node;
+        if (u.Expression is InvocationExpressionSyntax used) NotOpened(c, types, used);
         if (u.Expression is not InvocationExpressionSyntax opened) return;
         if (opened.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Begin" } begin)
         {

@@ -1809,6 +1809,16 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     // The end of a using round an element: closes it, which must be the one open.
     internal void Close(int index)
     {
+        if (_depth > 1 && _stack[_depth - 1] != index && !IsOpen(index))
+        {
+            // A using round an element that never opened (a Box): its children went in its parent. Name it, not the
+            // parent left open after it.
+            ref ElementDesc<TMsg> shut = ref Items[index];
+            string where = shut.SourceFile == null ? "" : $" at {System.IO.Path.GetFileName(shut.SourceFile)}:{shut.SourceLine}";
+            throw new InvalidOperationException(
+                $"The element{where} is in a using but doesn't open, so what's in the using went in its parent: " +
+                "make it a Row or Column, which open as they're made, or take the using away.");
+        }
         if (_depth > 1 && _stack[_depth - 1] != index)
         {
             ref ElementDesc<TMsg> open = ref Items[_stack[_depth - 1]];
@@ -1818,6 +1828,16 @@ public sealed partial class Ui<TMsg> where TMsg : struct
                 "its using ends. Put it in a using, or make an empty one a Box.");
         }
         Pop();
+    }
+
+    private bool IsOpen(int index)
+    {
+        for (int i = 1; i < _depth; i++)
+        {
+            if (_stack[i] == index)
+                return true;
+        }
+        return false;
     }
 
     internal void Pop()

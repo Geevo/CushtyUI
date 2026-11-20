@@ -25,7 +25,7 @@
   </PropertyGroup>
 
   <!-- gpu-cs's analyzers and generator (src/GpuCs.Analyzers): mistakes in UI code found as it is typed, GPUCS001 to
-       GPUCS005, and the commands of [Command] methods (GPUCS006 when one can't be made). Every executable gets them;
+       GPUCS008, and the commands of [Command] methods (GPUCS006 when one can't be made). Every executable gets them;
        GpuCsAnalyzers=false turns the checks off and keeps the commands, and <NoWarn>GPUCS002</NoWarn> or an
        .editorconfig line (dotnet_diagnostic.GPUCS002.severity = none) turns one off. -->
   <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
@@ -33,7 +33,7 @@
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0" />
   </ItemGroup>
   <PropertyGroup Condition="'$(GpuCsAnalyzers)' == 'false'">
-    <NoWarn>$(NoWarn);GPUCS001;GPUCS002;GPUCS003;GPUCS004;GPUCS005</NoWarn>
+    <NoWarn>$(NoWarn);GPUCS001;GPUCS002;GPUCS003;GPUCS004;GPUCS005;GPUCS007;GPUCS008</NoWarn>
   </PropertyGroup>
 
   <!-- The namespaces a page uses, for every executable, so a new app's Program.cs needs no using lines to find
@@ -78,6 +78,15 @@
          dawn-windows.ps1 -Static) in native/out/<rid>-static. -->
     <GpuCsNativeStaticDir>$(MSBuildThisFileDirectory)../native/out/$(GpuCsNativeRid)-static/</GpuCsNativeStaticDir>
   </PropertyGroup>
+
+  <!-- Without native/out an app quietly runs on the system's SDL, FreeType and HarfBuzz, with no SheenBidi, so
+       right-to-left text is laid out left to right: a new worktree of gpu-cs has no native/out, and seven tests
+       failed there with nothing saying why. The build says so. GpuCsSystemLibraries=true says it's meant. -->
+  <Target Name="GpuCsSaySystemLibraries" BeforeTargets="CoreCompile"
+          Condition="'$(GpuCsSystemLibraries)' != 'true' and '$(OutputType)' == 'Exe' and $([MSBuild]::IsOSPlatform('Linux')) and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
+    <Warning Code="GPUCS100"
+             Text="gpu-cs's own native build isn't in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) runs on WebGPUSharp's Dawn and the system's SDL, FreeType and HarfBuzz, with right-to-left text laid out left to right unless SheenBidi is installed. Build it (native/build-linux.sh), or in a worktree link the main checkout's native/out; -p:GpuCsSystemLibraries=true if the system's are meant." />
+  </Target>
 
   <!-- WebGPUSharp's Dawn would be listed in deps.json and found first; leave it out so ours is the one loaded. -->
   <Target Name="GpuCsDropPackageDawn" AfterTargets="ResolvePackageAssets" Condition="'$(GpuCsNativeShared)' == 'true' or '$(GpuCsNativeDawnWin)' == 'true'">

@@ -11,3 +11,5 @@ GPUCS003 | GpuCs | Warning | Use Share() to split a row evenly
 GPUCS004 | GpuCs | Warning | An element made in a loop without a key
 GPUCS005 | GpuCs | Warning | A button with only an icon and no name
 GPUCS006 | GpuCs | Error | A [Command] method that can't be made a command
+GPUCS007 | GpuCs | Warning | A lambda that allocates every render
+GPUCS008 | GpuCs | Warning | A using round an element that doesn't open

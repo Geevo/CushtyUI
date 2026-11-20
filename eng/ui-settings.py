@@ -264,6 +264,8 @@ def main():
         w(f'    /// <inheritdoc cref="{core_cref(name, declaration)}"/>')
         if name in KEYED:
             w("    [Keyed]")
+        if opens:
+            w("    [Opens]")
         w(f"    public Element<TMsg> {name}(")
         w("        " + ",\n        ".join(parameters) + ")")
         w("    {")
@@ -307,6 +309,7 @@ def write_quiet(root):
     w("/// </summary>")
     w("public static class QuietFields")
     w("{")
+    OPENING = {name for name, _, _, opens in CALLS if opens}
     for name, declaration, forward in QUIET:
         own = own_names(declaration)
         settings = [s for s in SETTINGS if s[0] not in own]
@@ -316,6 +319,8 @@ def write_quiet(root):
         parameters.append(CALLER)
         named = [f"{setting}: {setting}" for setting, _, _ in settings]
         named += ["callerFile: callerFile", "callerLine: callerLine", "callerMember: callerMember"]
+        if name in OPENING:
+            w("    [Opens]")
         w(f"    public static Element<Command> {name}(")
         w("        " + ",\n        ".join(parameters) + ")")
         w(f"        => ui.{name}(")

@@ -78,6 +78,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="RowCore(string, int, string)"/>
+    [Opens]
     public Element<TMsg> Row(
         ElementKey? key = null,
         Role? role = null,
@@ -144,6 +145,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="ColumnCore(string, int, string)"/>
+    [Opens]
     public Element<TMsg> Column(
         ElementKey? key = null,
         Role? role = null,
@@ -210,6 +212,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="CardCore(Axis, string, int, string)"/>
+    [Opens]
     public Element<TMsg> Card(
         Axis direction = Axis.Column,
         ElementKey? key = null,
@@ -277,6 +280,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="TabsCore(TabLook, string, int, string)"/>
+    [Opens]
     public Element<TMsg> Tabs(
         TabLook look = TabLook.Underline,
         ElementKey? key = null,
@@ -344,6 +348,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="TabPanelCore(string, int, string)"/>
+    [Opens]
     public Element<TMsg> TabPanel(
         ElementKey? key = null,
         Role? role = null,
@@ -410,6 +415,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="ActionBarCore(TransitionEdge, string, int, string)"/>
+    [Opens]
     public Element<TMsg> ActionBar(
         TransitionEdge edge = TransitionEdge.Bottom,
         ElementKey? key = null,
@@ -477,6 +483,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="SegmentedCore(string, int, string)"/>
+    [Opens]
     public Element<TMsg> Segmented(
         ElementKey? key = null,
         Role? role = null,
@@ -1611,6 +1618,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="GridCore(string, int, string)"/>
+    [Opens]
     public Element<TMsg> Grid(
         ElementKey? key = null,
         Role? role = null,
@@ -1677,6 +1685,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="ParagraphCore(string, int, string)"/>
+    [Opens]
     public Element<TMsg> Paragraph(
         ElementKey? key = null,
         Role? role = null,
@@ -2611,6 +2620,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="RadioGroupCore(string, int, string)"/>
+    [Opens]
     public Element<TMsg> RadioGroup(
         ElementKey? key = null,
         Role? role = null,
@@ -3675,6 +3685,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="TableCore(TableState, int, TMsg, string, int, string)"/>
+    [Opens]
     public Element<TMsg> Table(
         TableState state, int count, TMsg changed,
         ElementKey? key = null,
@@ -3743,6 +3754,7 @@ public sealed partial class Ui<TMsg>
 
     /// <inheritdoc cref="TableRowCore(TableState, int, string, int, string)"/>
     [Keyed]
+    [Opens]
     public Element<TMsg> TableRow(
         TableState state, int row,
         ElementKey? key = null,
@@ -3810,6 +3822,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="SplitCore(SplitState, TMsg, string, int, string)"/>
+    [Opens]
     public Element<TMsg> Split(
         SplitState state, TMsg changed,
         ElementKey? key = null,
@@ -3877,6 +3890,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="ExpanderCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    [Opens]
     public Element<TMsg> Expander(
         bool open, TMsg toggle, ReadOnlySpan<char> title,
         ElementKey? key = null,
@@ -3944,6 +3958,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="AccordionCore(string, int, string)"/>
+    [Opens]
     public Element<TMsg> Accordion(
         ElementKey? key = null,
         Role? role = null,
@@ -4077,6 +4092,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="PopupCore(PopupPlacement, string, int, string)"/>
+    [Opens]
     public Element<TMsg> Popup(
         PopupPlacement placement = PopupPlacement.Below,
         ElementKey? key = null,
@@ -4144,6 +4160,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="ContextMenuCore(string, int, string)"/>
+    [Opens]
     public Element<TMsg> ContextMenu(
         ElementKey? key = null,
         Role? role = null,
@@ -4210,6 +4227,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="DialogCore(string, int, string)"/>
+    [Opens]
     public Element<TMsg> Dialog(
         ElementKey? key = null,
         Role? role = null,
@@ -4343,6 +4361,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="DragPreviewCore(string, int, string)"/>
+    [Opens]
     public Element<TMsg> DragPreview(
         ElementKey? key = null,
         Role? role = null,
@@ -4475,6 +4494,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="MenuBarCore(string, int, string)"/>
+    [Opens]
     public Element<TMsg> MenuBar(
         ElementKey? key = null,
         Role? role = null,
@@ -4541,6 +4561,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="MenuTitleCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    [Opens]
     public Element<TMsg> MenuTitle(
         bool open, TMsg toggle, ReadOnlySpan<char> label,
         ElementKey? key = null,
@@ -4607,6 +4628,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="MenuCore(PopupPlacement, string, int, string)"/>
+    [Opens]
     public Element<TMsg> Menu(
         PopupPlacement placement = PopupPlacement.Below,
         ElementKey? key = null,
@@ -4872,6 +4894,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="SubMenuCore(bool, TMsg, ReadOnlySpan{char}, GpuCs.Imaging.VectorPath?, string, int, string)"/>
+    [Opens]
     public Element<TMsg> SubMenu(
         bool open, TMsg toggle, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon = null,
         ElementKey? key = null,
@@ -4938,6 +4961,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="TitleBarCore(string, int, string)"/>
+    [Opens]
     public Element<TMsg> TitleBar(
         ElementKey? key = null,
         Role? role = null,
@@ -5004,6 +5028,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="ListBoxCore(string, int, string)"/>
+    [Opens]
     public Element<TMsg> ListBox(
         ElementKey? key = null,
         Role? role = null,
@@ -5070,6 +5095,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="ListItemCore(bool, TMsg, string, int, string)"/>
+    [Opens]
     public Element<TMsg> ListItem(
         bool selected, TMsg select,
         ElementKey? key = null,
@@ -5137,6 +5163,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="FieldCore(string, string?, string?, string, int, string)"/>
+    [Opens]
     public Element<TMsg> Field(
         string label, string? error = null, string? hint = null,
         ElementKey? key = null,

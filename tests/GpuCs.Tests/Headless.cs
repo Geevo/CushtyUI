@@ -22,6 +22,17 @@ internal static class Headless
         fonts.AddFallback(Path.Combine(FontDir, "NotoSansHebrew.ttf"));
         fonts.AddFallback(Path.Combine(FontDir, "NotoEmoji-Regular.ttf"), emoji: true); // ✔ and monochrome emoji
         fonts.DiscoverFallbacks = false;
+        if (!FontLibrary.SupportsBidi)
+        {
+            // The tests are for gpu-cs's own native build. Without it the system's FreeType and HarfBuzz are used with
+            // no SheenBidi, and right-to-left tests and goldens fail with nothing saying why: a new worktree has no
+            // native/out, and its seven failures were put down to a font for a day.
+            fonts.Dispose();
+            throw new InvalidOperationException(
+                "SheenBidi isn't loaded, so these tests are running on the system's text libraries, not gpu-cs's own "
+                + "native build: build it (native/build-linux.sh), or in a worktree link the main checkout's native/out "
+                + "(ln -s <checkout>/native/out native/out).");
+        }
         return fonts;
     }
 
