@@ -76,6 +76,7 @@ public sealed class Compositor
     {
         public ExtraChannels Tracks;
         public GpuCs.UI.GradientKind Gradient;
+        public float StripeWidth;
         public bool Glass;
         public GlassPrimitive GlassLook;
         public bool Trail;
@@ -1137,7 +1138,11 @@ public sealed class Compositor
             VisualProperty.BoundsTrail => (TrX0, 4),
             _ => (GAngle, 1),
         };
-        if (cmd.Property == VisualProperty.Gradient) e.Gradient = (GpuCs.UI.GradientKind)(int)cmd.Value.Y;
+        if (cmd.Property == VisualProperty.Gradient)
+        {
+            e.Gradient = (GpuCs.UI.GradientKind)(int)cmd.Value.Y;
+            e.StripeWidth = cmd.Value.Z;
+        }
         Vector4 value = cmd.Value;
         if (cmd.Property == VisualProperty.BoundsTrail)
         {
@@ -1966,7 +1971,14 @@ public sealed class Compositor
                 q.Background = Straight(ref t, R, time);
                 q.BorderColor = Straight(ref extra.Tracks, GR, time);
                 q.BorderWidth = (float)extra.Tracks[GAngle].Value(time);
-                q.GlyphScale = extra.Gradient switch { GpuCs.UI.GradientKind.Radial => 1, GpuCs.UI.GradientKind.RadialToEdges => 2, _ => 0 };
+                q.GlyphScale = extra.Gradient switch
+                {
+                    GpuCs.UI.GradientKind.Radial => 1,
+                    GpuCs.UI.GradientKind.RadialToEdges => 2,
+                    // Stripes: 3 and up, the band's width in logical px above 2.
+                    GpuCs.UI.GradientKind.Stripes => 2 + MathF.Max(extra.StripeWidth, 0.25f),
+                    _ => 0,
+                };
                 q.Opacity = opacity;
                 q.Clip = ToVector(f.Clip);
                 q.Kind = QuadPrimitive.KindGradient;

@@ -157,7 +157,7 @@ public readonly record struct BoxShadow(float OffsetX, float OffsetY, float Blur
 
 /// <summary>A fill's gradient. <see cref="Radial"/> reaches its outer colour at the corners, <see cref="RadialToEdges"/>
 /// at the edges (an ellipse touching each side), so a round element fades out with no rim.</summary>
-public enum GradientKind : byte { None, Linear, Radial, RadialToEdges }
+public enum GradientKind : byte { None, Linear, Radial, RadialToEdges, Stripes }
 
 /// <summary>
 /// How a <c>ui.Button</c> looks: on the raised surface, in the accent colour, in the error colour, or as a link (accent
@@ -289,6 +289,11 @@ public record struct PaintStyle
     /// </summary>
     public bool ShowOnHover;
     /// <summary>
+    /// The other way round from <see cref="ShowOnHover"/>: hidden while that row is hovered or holds the focus, so a
+    /// row's time can give way to its actions in the same place. Set by <c>HideOnHover</c>.
+    /// </summary>
+    public bool HideOnHover;
+    /// <summary>
     /// Takes its hover and press from the nearest element above it that reacts to them: <see cref="HoverFill"/> and
     /// <see cref="PressedFill"/> show while that one is hovered or pressed. Set by <c>SharesHover</c>.
     /// </summary>
@@ -304,6 +309,8 @@ public record struct PaintStyle
     public ColorF GradientTo;
     /// <summary>Linear gradients: degrees, 0 = towards the top, clockwise (CSS); 180 runs top to bottom.</summary>
     public float GradientAngle;
+    /// <summary>Stripes: how wide each band is, in logical px.</summary>
+    public float StripeWidth;
     /// <summary>Drawn transform (see <see cref="Transform2D"/>); identity by default.</summary>
     public Transform2D Transform;
     /// <summary>Drawn as glass (<see cref="Glass"/>, tinted by <see cref="Fill"/>), its contrast kept against <see cref="GlassText"/>.</summary>

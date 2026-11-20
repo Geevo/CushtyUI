@@ -28,6 +28,8 @@ public enum ElementFlags
     Ellipsis = 1 << 16,
     /// <summary>An icon (<c>ui.Icon</c>): a path drawn in the text colour.</summary>
     Icon = 1 << 17,
+    /// <summary>A dialog: while it's open, what's outside it takes no clicks.</summary>
+    Modal = 1 << 18,
 }
 
 /// <summary>
@@ -359,6 +361,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         if (node.Animated) flags |= ElementFlags.Animated;
         if (node.Disabled) flags |= ElementFlags.Disabled;
         if (node.Inert) flags |= ElementFlags.Inert;
+        if (node.Modal) flags |= ElementFlags.Modal;
         if (FocusedVisualId == id + 1) flags |= ElementFlags.Focused;
         if (HoveredVisualId == id + 1) flags |= ElementFlags.Hovered;
         TextLayout? layout = node.HasText ? _texts[id] : null;

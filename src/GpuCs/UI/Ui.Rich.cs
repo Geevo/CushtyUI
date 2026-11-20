@@ -30,6 +30,38 @@ public record struct RichTextStyle
     public ColorF RuleColor = default;
     /// <summary>A code block's fill; transparent is the theme's hover fill.</summary>
     public ColorF CodeFill = default;
+    /// <summary>Inline code's fill; transparent is the theme's hover fill.</summary>
+    public ColorF InlineCodeFill = default;
+    /// <summary>
+    /// Inline code's padding inside its fill, in logical px, as CSS pads <c>code</c>: the sides move the text along,
+    /// and set at all, the fill covers the code font's height and this rather than the line's.
+    /// </summary>
+    public Edges InlineCodePadding = default;
+    /// <summary>Inline code's corner radius; 0 is 3.</summary>
+    public float InlineCodeRadius = 0;
+    /// <summary>Code's size in logical px; 0 is the text's.</summary>
+    public float CodeSize = 0;
+    /// <summary>The colours code blocks are highlighted in; unset, <see cref="CodeColors.For"/> the theme.</summary>
+    public CodeColors Syntax = default;
+    /// <summary>A line's height against the text size (1.625 for CSS's leading-relaxed); 0 is the font's own.</summary>
+    public float LineHeight = 0;
+    /// <summary>The space between blocks against the text size; 0 is 0.6.</summary>
+    public float BlockSpace = 0;
+    /// <summary>The space between a list's items in logical px; 0 is 2.</summary>
+    public float ListSpace = 0;
+
+    // A style made with `default` rather than `new()` has every face 0, the regular one: give it the four.
+    internal readonly RichTextStyle WithFaces()
+    {
+        if (Regular != default || Bold != default || Italic != default) return this;
+        return this with
+        {
+            Regular = FontId.Regular,
+            Bold = FontId.Bold,
+            Italic = FontId.Italic,
+            BoldItalic = FontId.BoldItalic,
+        };
+    }
 
     internal readonly FontId Face(RichMark marks)
     {
@@ -74,7 +106,7 @@ public sealed partial class Ui<TMsg>
     private Element<TMsg> RichTextEditor(RichTextState state, TMsg changed, TMsg link, bool hasLink, RichTextStyle style, string? placeholder)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (style.Regular == default && style.Bold == default && style.Italic == default) style = new RichTextStyle { Code = style.Code, Size = style.Size, Color = style.Color, LinkColor = style.LinkColor };
+        style = style.WithFaces();
         float size = style.Size > 0 ? style.Size : Theme.FontSize;
         ColorF color = style.Color.A > 0 ? style.Color : Theme.Text;
         ColorF linkColor = style.LinkColor.A > 0 ? style.LinkColor : Theme.Accent;
@@ -97,7 +129,8 @@ public sealed partial class Ui<TMsg>
             for (int b = 0; b < state.BlockCount; b++)
             {
                 RichBlock block = state.Block(b);
-                RichBlockRow(state, b, block, before, in style, size, color, linkColor, showPlaceholder ? placeholder : null);
+                RichBlockRow(state, b, block, before, in style, size, color, linkColor, showPlaceholder ? placeholder : null,
+                    editable: true);
                 before = block.Kind;
             }
         }
@@ -105,12 +138,14 @@ public sealed partial class Ui<TMsg>
     }
 
     private void RichBlockRow(RichTextState state, int b, RichBlock block, RichBlockKind before, in RichTextStyle style,
-        float size, ColorF color, ColorF linkColor, string? placeholder)
+        float size, ColorF color, ColorF linkColor, string? placeholder, bool editable)
     {
         // Space above: none at the top, a little between items of one list, more between other blocks.
-        float top = b == 0 ? 0 : block.IsList && (before is RichBlockKind.Bullet or RichBlockKind.Numbered) ? 2
+        float listSpace = style.ListSpace > 0 ? style.ListSpace : 2;
+        float blockSpace = size * (style.BlockSpace > 0 ? style.BlockSpace : 0.6f);
+        float top = b == 0 ? 0 : block.IsList && (before is RichBlockKind.Bullet or RichBlockKind.Numbered) ? listSpace
             : block.Kind == RichBlockKind.Quote && before == RichBlockKind.Quote ? 4
-            : block.IsHeading ? size * (0.4f + 0.6f * RichHeadingScale(block.HeadingLevel)) : size * 0.6f;
+            : block.IsHeading ? size * (0.4f + 0.6f * RichHeadingScale(block.HeadingLevel)) : blockSpace;
         float indent = block.IsList ? block.Level * RichIndent : 0;
         Element<TMsg> row = RowCore().Key(state.BlockId(b)).Padding(new Edges(indent, top, 0, 0)).AlignItems(Align.Start);
         using (row.Begin())
@@ -122,7 +157,7 @@ public sealed partial class Ui<TMsg>
             {
                 // Drawn, not a glyph: a dot, a ring, a square by level, centred on the first line.
                 float dot = MathF.Round(size * 0.36f);
-                using (RowCore().Key(1).Width(RichIndent).Height(MathF.Round(size * 1.36f)).AlignItems(Align.Center).Justify(Justify.End)
+                using (RowCore().Key(1).Width(RichIndent).Height(MathF.Round(size * (style.LineHeight > 0 ? style.LineHeight : 1.36f))).AlignItems(Align.Center).Justify(Justify.End)
                     .Padding(new Edges(0, 0, 8, 0)).Role(UI.Role.Decoration).Begin())
                 {
                     Element<TMsg> bullet = BoxCore().Key(1).Size(dot, dot);
@@ -140,9 +175,14 @@ public sealed partial class Ui<TMsg>
                 BoxCore().Key(3).Width(10);
             }
             Element<TMsg> para = ParagraphCore().Key(4).Wrap().Grow().Font(style.Regular).FontSize(size).TextColor(color);
-            ref ElementDesc<TMsg> p = ref Items[para.Index];
-            p.Part = ControlPart.RichBlock;
-            p.OptionIndex = b;
+            if (style.LineHeight > 0 && !block.IsHeading)
+                para.LineHeight(style.LineHeight);
+            if (editable)
+            {
+                ref ElementDesc<TMsg> p = ref Items[para.Index];
+                p.Part = ControlPart.RichBlock;
+                p.OptionIndex = b;
+            }
             if (block.Kind == RichBlockKind.Code)
             {
                 para.Font(style.Code ?? style.Regular).Fill(style.CodeFill.A > 0 ? style.CodeFill : Theme.Hover).Radius(4).Padding(8, 6);
@@ -196,7 +236,15 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> span = NewSpan(start);
         if (codeBlock && style.Code is { } mono) span.Font(mono);
         else span.Font(style.Face(marks));
-        if ((marks & RichMark.Code) != 0 && !codeBlock) span.Fill(Theme.Hover).Radius(3);
+        if ((marks & RichMark.Code) != 0 && !codeBlock)
+        {
+            span.Fill(style.InlineCodeFill.A > 0 ? style.InlineCodeFill : Theme.Hover)
+                .Radius(style.InlineCodeRadius > 0 ? style.InlineCodeRadius : 3);
+            if (style.InlineCodePadding != default)
+                span.Padding(style.InlineCodePadding);
+            if (style.CodeSize > 0)
+                span.FontSize(style.CodeSize);
+        }
         TextDecoration deco = TextDecoration.None;
         if ((marks & RichMark.Underline) != 0 || link != 0) deco |= TextDecoration.Underline;
         if ((marks & RichMark.Strikethrough) != 0) deco |= TextDecoration.Strikethrough;

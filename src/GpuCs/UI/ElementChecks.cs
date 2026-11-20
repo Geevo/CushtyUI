@@ -74,6 +74,12 @@ public static class ElementChecks
         // other control and no other small control's circle; its own parts and the control it is part of don't count.
         public void SmallTargets()
         {
+            // With a dialog open, what's behind it takes no clicks: only the dialog's own controls are targets.
+            bool modal = false;
+            foreach ((int id, _, _) in Targets)
+                modal |= InModal(id);
+            if (modal)
+                Targets.RemoveAll(target => !InModal(target.Id));
             foreach ((int id, RectF b, RectF hit) in Targets)
             {
                 // A row half scrolled out of view is as big as it was: judge its size whole.
@@ -91,6 +97,13 @@ public static class ElementChecks
                     $"is {b.Width:0} x {b.Height:0} px, under {MinTarget:0} x {MinTarget:0}, and close to {ElementInspection.Describe(in near)}.",
                     "give it Padding() or a MinWidth()/MinHeight() so it takes clicks over at least 24 x 24, or more space around it."));
             }
+        }
+
+        private bool InModal(int id)
+        {
+            for (int p = id; p >= 0 && tree.TryInspect(p, out ElementInfo e); p = e.Parent)
+                if ((e.Flags & ElementFlags.Modal) != 0) return true;
+            return false;
         }
 
         private bool Inside(int id, int ancestor)
@@ -219,8 +232,33 @@ public static class ElementChecks
             RectF childBounds = clips ? Intersect(clipBounds, e.Bounds) : clipBounds;
             bool scrolls = (e.Flags & ElementFlags.Scrolls) != 0;
             for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
-                if (tree.TryInspect(c, out ElementInfo child))
-                    Visit(child, childClip, scrolls ? Infinite : childBounds, clips ? Intersect(visible, e.Bounds) : visible, background, background2, opacity, reported);
+            {
+                if (!tree.TryInspect(c, out ElementInfo child))
+                    continue;
+                ColorF under = background, under2 = background2;
+                if (child.Layout.Absolute)
+                    SiblingsUnder(e.Id, c, child.Bounds, opacity, ref under, ref under2);
+                Visit(child, childClip, scrolls ? Infinite : childBounds, clips ? Intersect(visible, e.Bounds) : visible, under, under2, opacity, reported);
+            }
+        }
+
+        // An element placed absolutely is drawn over the siblings before it, not only its parent: a title over a
+        // banner reads against the banner. The siblings in the flow under its middle count, in the order they're
+        // drawn; others placed absolutely are decorations, as ReadableText takes them.
+        private void SiblingsUnder(int parent, int child, RectF bounds, float opacity, ref ColorF background, ref ColorF background2)
+        {
+            float x = bounds.X + bounds.Width / 2, y = bounds.Y + bounds.Height / 2;
+            for (int c = tree.InspectFirstChild(parent); c >= 0 && c != child; c = tree.InspectNextSibling(c))
+            {
+                if (!tree.TryInspect(c, out ElementInfo sibling) || sibling.Paint.Fill.A <= 0 || sibling.Layout.Absolute)
+                    continue;
+                RectF box = sibling.Bounds;
+                if (x < box.X || x >= box.Right || y < box.Y || y >= box.Bottom) continue;
+                float alpha = opacity * sibling.Paint.Opacity;
+                ColorF far = sibling.Paint.Gradient != GradientKind.None ? sibling.Paint.GradientTo : sibling.Paint.Fill;
+                background = ColorF.Over(background, sibling.Paint.Fill with { A = sibling.Paint.Fill.A * alpha });
+                background2 = ColorF.Over(background2, far with { A = far.A * alpha });
+            }
         }
     }
 
@@ -391,7 +429,11 @@ public static class ElementChecks
         // A box drawn apart from what's behind it (its own fill or a border) whose text starts at its very edge.
         private void Card(in ElementInfo e, ColorF behind, ColorF background)
         {
-            bool drawn = e.Paint.BorderWidth > 0 && e.Paint.BorderColor.A > 0.1f
+            // Rules over and under a row, or beside a quote (borders on two opposite sides at most) draw lines, not a box:
+            // text runs to the row's ends as a table's does.
+            System.Numerics.Vector4 sides = e.Paint.BorderSides;
+            bool ruleOnly = sides != default && (sides.Y == 0 && sides.W == 0 || sides.X == 0 && sides.Z == 0);
+            bool drawn = e.Paint.BorderWidth > 0 && e.Paint.BorderColor.A > 0.1f && !ruleOnly
                 || e.Paint.Fill.A > 0.1f && background.Contrast(behind) > 1.08;
             if (!drawn || e.Bounds.Width < 48 || e.Bounds.Height < 24 || (e.Flags & ElementFlags.Clickable) != 0 || IsEditor(e.Role)) return;
             // Past the edge of a box that doesn't clip: drawn over the box's border and what's beside it. A box that
@@ -411,7 +453,7 @@ public static class ElementChecks
                     }
                 }
             int text = -1;
-            float inset = TextInset(e.Id, e.Bounds, depth: 0, ref text);
+            float inset = TextInset(e.Id, e.Bounds, depth: 0, Band(e), ref text);
             if (inset < 2 && tree.TryInspect(text, out ElementInfo near))
                 problems.Add(Problem(tree, e, "no-padding",
                     $"has {ElementInspection.Describe(in near)}{At(near)} {MathF.Max(0, inset):0} px from its edge.",
@@ -427,9 +469,22 @@ public static class ElementChecks
             return null;
         }
 
-        // How close any text drawn inside comes to the box's left, top or right edge: where its glyphs start, past
+        // A row filled without a border as wide as the column it's in, one of a stack of lines: a diff's added line, a
+        // highlighted row. Its text runs to its top and bottom as the line before and after it does; only its ends
+        // need room.
+        private bool Band(in ElementInfo e)
+        {
+            if (e.Paint.BorderWidth > 0 && e.Paint.BorderColor.A > 0.1f || !tree.TryInspect(e.Parent, out ElementInfo column))
+                return false;
+            Edges pad = column.Layout.Padding;
+            return e.Layout.Direction == Axis.Row && column.Layout.Direction == Axis.Column && !column.Layout.Wrap
+                && MathF.Abs(e.Bounds.X - (column.Bounds.X + pad.Left)) < 1
+                && MathF.Abs(e.Bounds.Right - (column.Bounds.Right - pad.Right)) < 1;
+        }
+
+        // How close any text drawn inside comes to the box's left, top or right edge (a band's left or right): where its glyphs start, past
         // its own padding. Stops at boxes drawn on their own (a nested card judges its own text).
-        private float TextInset(int id, RectF box, int depth, ref int text)
+        private float TextInset(int id, RectF box, int depth, bool band, ref int text)
         {
             float least = float.MaxValue;
             if (depth > 6) return least;
@@ -440,7 +495,8 @@ public static class ElementChecks
                 if ((k.Flags & ElementFlags.Text) != 0 && k.Text is { Length: > 0 } && k.TextWidth > 0)
                 {
                     Edges p = k.Layout.Padding;
-                    float inset = MathF.Min(k.Bounds.X + p.Left - box.X, k.Bounds.Y + p.Top - box.Y);
+                    float left = k.Bounds.X + p.Left - box.X;
+                    float inset = band ? left : MathF.Min(left, k.Bounds.Y + p.Top - box.Y);
                     // Right-aligned text ends at its box's right.
                     if (k.Bounds.Right - p.Right >= box.Right - 0.5f && k.TextWidth >= k.Bounds.Width - p.Left - p.Right - 1)
                         inset = MathF.Min(inset, box.Right - (k.Bounds.Right - p.Right));
@@ -449,7 +505,7 @@ public static class ElementChecks
                 else
                 {
                     int t = -1;
-                    float inset = TextInset(k.Id, box, depth + 1, ref t);
+                    float inset = TextInset(k.Id, box, depth + 1, band, ref t);
                     if (inset < least) { least = inset; text = t; }
                 }
             }

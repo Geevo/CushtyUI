@@ -108,6 +108,27 @@ public class KeyState
 }
 
 /// <summary>
+/// Text typed into an element with <c>OnText</c>: what the keyboard (or an input method) committed, as a text field
+/// would have taken it. A terminal turns it into what it sends its program.
+/// </summary>
+public class TextState
+{
+    private char[] _chars = new char[16];
+    private int _length;
+
+    /// <summary>The characters typed, valid until the next text arrives.</summary>
+    public ReadOnlySpan<char> Text => _chars.AsSpan(0, _length);
+
+    internal void Set(ReadOnlySpan<char> text)
+    {
+        if (_chars.Length < text.Length)
+            _chars = new char[Math.Max(text.Length, _chars.Length * 2)];
+        text.CopyTo(_chars);
+        _length = text.Length;
+    }
+}
+
+/// <summary>
 /// A move by steps on an element with <c>OnStep</c>: the arrow keys (one step), Page Up and Page Down (ten),
 /// Home and End (to the start or the end), or a screen reader's increment, decrement or value.
 /// </summary>
@@ -196,6 +217,8 @@ internal struct InputDesc<TMsg> where TMsg : struct
     public int TabIndex;
     public KeyState? Key;
     public TMsg KeyMessage;
+    public TextState? Text;
+    public TMsg TextMessage;
     public PointerDrag? Drag;
     public TMsg DragMessage;
     public StepState? Step;

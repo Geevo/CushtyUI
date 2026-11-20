@@ -596,6 +596,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                     _invalid = true;
                     if (tree.TryFocusedChange(out TMsg changed)) Dispatch(ui, changed);
                 }
+                // No field took it: an element with OnText (a terminal) does.
+                else if (ev.Kind == PlatformEventKind.TextInput && tree.TryFocusedText(PlatformEvent.GetText(in ev), out TMsg typed))
+                    Dispatch(ui, typed);
                 break;
             case PlatformEventKind.KeyDown when ev.Key == Keys.Escape && tree.DragActive && !tree.DragExternal:
                 EndDrag(ui);

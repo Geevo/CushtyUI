@@ -24,7 +24,37 @@ public sealed partial class ElementTree<TMsg>
             ? _controls[_focused] as RichTextState : null;
 
     /// <summary>A text field or rich-text editor has the focus: text input runs and plain keys type.</summary>
-    public bool TextFocused => FocusedEditor != null || FocusedRich != null;
+    public bool TextFocused => FocusedEditor != null || FocusedRich != null || TextHandler() >= 0;
+
+    // The focused element or the nearest around it with OnText, or -1.
+    private int TextHandler()
+    {
+        for (int n = _focused; n >= 0 && n < _highWater && _nodes[n].Alive; n = _nodes[n].Parent)
+        {
+            if (_nodes[n].Disabled)
+                return -1;
+            if (_nodes[n].HasInput && _inputs[n].Text != null)
+                return n;
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// Committed text that no field took, for the focused element's <c>OnText</c> or the nearest one around it: the
+    /// message to deliver, its <see cref="TextState"/> filled in. False when nothing focused takes text.
+    /// </summary>
+    public bool TryFocusedText(ReadOnlySpan<char> text, out TMsg message)
+    {
+        message = default;
+        if (FocusedEditor != null || FocusedRich != null || text.IsEmpty)
+            return false;
+        int n = TextHandler();
+        if (n < 0)
+            return false;
+        _inputs[n].Text!.Set(text);
+        message = _inputs[n].TextMessage;
+        return true;
+    }
 
     private RichTextState Rich(int root) => (RichTextState)_controls[root]!;
 

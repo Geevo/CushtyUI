@@ -1,0 +1,273 @@
+using System.Text;
+
+namespace GpuCs.Text;
+
+/// <summary>What a part of a <see cref="MarkdownDocument"/> is.</summary>
+public enum MarkdownPartKind : byte
+{
+    /// <summary>Paragraphs, headings, lists and quotes, in <see cref="MarkdownPart.Rich"/>.</summary>
+    Rich,
+
+    /// <summary>A fenced code block: <see cref="MarkdownPart.Code"/> and its <see cref="MarkdownPart.Language"/>.</summary>
+    Code,
+
+    /// <summary>A GitHub table: <see cref="MarkdownPart.Table"/>.</summary>
+    Table,
+}
+
+/// <summary>A table read from Markdown: its header, rows and how each column is aligned.</summary>
+public sealed class MarkdownTable
+{
+    internal MarkdownTable(TextAlign[] alignments, RichTextState[] header, List<RichTextState[]> rows)
+    {
+        Alignments = alignments;
+        Header = header;
+        Rows = rows;
+    }
+
+    /// <summary>How many columns the table has, which every row is padded or cut to.</summary>
+    public int ColumnCount => Alignments.Count;
+
+    /// <summary>Each column's alignment, from the colons in the delimiter row.</summary>
+    public IReadOnlyList<TextAlign> Alignments { get; }
+
+    /// <summary>The header's cells, each one paragraph with its inline marks.</summary>
+    public IReadOnlyList<RichTextState> Header { get; }
+
+    /// <summary>The body's rows, each <see cref="ColumnCount"/> cells.</summary>
+    public IReadOnlyList<RichTextState[]> Rows { get; }
+}
+
+/// <summary>One part of a <see cref="MarkdownDocument"/>, in the order they're read.</summary>
+public sealed class MarkdownPart
+{
+    private MarkdownPart(MarkdownPartKind kind) => Kind = kind;
+
+    public MarkdownPartKind Kind { get; }
+
+    /// <summary>The blocks of a <see cref="MarkdownPartKind.Rich"/> part.</summary>
+    public RichTextState? Rich { get; private init; }
+
+    /// <summary>A code block's text, its lines joined by '\n', without the fences.</summary>
+    public string Code { get; private init; } = "";
+
+    /// <summary>A code block's language, the first word of its info string ("ts"), or "".</summary>
+    public string Language { get; private init; } = "";
+
+    /// <summary>The table of a <see cref="MarkdownPartKind.Table"/> part.</summary>
+    public MarkdownTable? Table { get; private init; }
+
+    internal static MarkdownPart OfRich(RichTextState rich) => new(MarkdownPartKind.Rich) { Rich = rich };
+
+    internal static MarkdownPart OfCode(string code, string language) =>
+        new(MarkdownPartKind.Code) { Code = code, Language = language };
+
+    internal static MarkdownPart OfTable(MarkdownTable table) => new(MarkdownPartKind.Table) { Table = table };
+}
+
+/// <summary>
+/// Markdown read for showing, as a chat or a document shows it: the blocks a <see cref="RichTextState"/> holds
+/// (paragraphs, headings, lists, quotes, with their inline marks and links), and between them what an editor
+/// can't hold, fenced code with its language and GitHub's tables. Read once, when the text changes; drawn each
+/// render by <c>ui.Markdown</c>, or part by part (<c>ui.RichText</c>, <c>ui.CodeBlock</c>, <c>ui.MarkdownTable</c>)
+/// for a page that draws its own code block or table.
+/// </summary>
+public sealed class MarkdownDocument
+{
+    private readonly List<MarkdownPart> _parts = [];
+
+    private MarkdownDocument(string source) => Source = source;
+
+    /// <summary>The Markdown the document was read from.</summary>
+    public string Source { get; }
+
+    public IReadOnlyList<MarkdownPart> Parts => _parts;
+
+    /// <summary>Reads <paramref name="markdown"/>.</summary>
+    public static MarkdownDocument Parse(string markdown)
+    {
+        ArgumentNullException.ThrowIfNull(markdown);
+        var document = new MarkdownDocument(markdown);
+        document.Read(markdown);
+        return document;
+    }
+
+    private void Read(string markdown)
+    {
+        string[] lines = markdown.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        var rich = new StringBuilder();
+        int i = 0;
+        while (i < lines.Length)
+        {
+            string line = lines[i];
+            if (FenceOpening(line, out char fence, out int fenceLength, out int indent, out string language))
+            {
+                i = ReadFence(lines, i + 1, fence, fenceLength, indent, out string code);
+                FlushRich(rich);
+                _parts.Add(MarkdownPart.OfCode(code, language));
+                continue;
+            }
+            if (i + 1 < lines.Length && !InParagraph(lines, i) && TableStart(line, lines[i + 1], out TextAlign[]? aligns))
+            {
+                FlushRich(rich);
+                i = ReadTable(lines, i, aligns!);
+                continue;
+            }
+            rich.Append(line).Append('\n');
+            i++;
+        }
+        FlushRich(rich);
+    }
+
+    private void FlushRich(StringBuilder rich)
+    {
+        if (string.IsNullOrWhiteSpace(rich.ToString()))
+        {
+            rich.Clear();
+            return;
+        }
+        _parts.Add(MarkdownPart.OfRich(RichTextState.FromMarkdown(rich.ToString().TrimEnd('\n'))));
+        rich.Clear();
+    }
+
+    // A table may not start in the middle of a paragraph's lines, as GitHub reads it.
+    private static bool InParagraph(string[] lines, int i) =>
+        i > 0 && !string.IsNullOrWhiteSpace(lines[i - 1]) && !lines[i - 1].TrimStart().StartsWith('#');
+
+    // ---- Fenced code ----
+
+    private static bool FenceOpening(string line, out char fence, out int length, out int indent, out string language)
+    {
+        fence = '\0';
+        length = 0;
+        language = "";
+        indent = 0;
+        while (indent < line.Length && line[indent] == ' ')
+            indent++;
+        if (indent > 3 || indent >= line.Length || line[indent] is not ('`' or '~'))
+            return false;
+        fence = line[indent];
+        int at = indent;
+        while (at < line.Length && line[at] == fence)
+            at++;
+        length = at - indent;
+        if (length < 3)
+            return false;
+        string info = line[at..].Trim();
+        if (fence == '`' && info.Contains('`'))
+            return false;
+        int space = info.IndexOfAny([' ', '\t', '{']);
+        language = space < 0 ? info : info[..space];
+        return true;
+    }
+
+    private static int ReadFence(string[] lines, int i, char fence, int fenceLength, int indent, out string code)
+    {
+        var text = new StringBuilder();
+        for (; i < lines.Length; i++)
+        {
+            string line = lines[i];
+            string trimmed = line.TrimStart(' ');
+            if (line.Length - trimmed.Length <= 3 && trimmed.Length >= fenceLength
+                && trimmed.AsSpan().TrimEnd().IndexOfAnyExcept(fence) < 0 && trimmed.TrimEnd().Length >= fenceLength)
+            {
+                i++;
+                break;
+            }
+            int drop = 0;
+            while (drop < indent && drop < line.Length && line[drop] == ' ')
+                drop++;
+            if (text.Length > 0)
+                text.Append('\n');
+            text.Append(line, drop, line.Length - drop);
+        }
+        code = text.ToString();
+        return i;
+    }
+
+    // ---- Tables ----
+
+    private static bool TableStart(string header, string delimiter, out TextAlign[]? aligns)
+    {
+        aligns = null;
+        if (!header.Contains('|'))
+            return false;
+        List<string> marks = Cells(delimiter);
+        if (marks.Count == 0 || marks.Count != Cells(header).Count)
+            return false;
+        aligns = new TextAlign[marks.Count];
+        for (int c = 0; c < marks.Count; c++)
+        {
+            string mark = marks[c];
+            string dashes = mark.Trim(':');
+            if (dashes.Length == 0 || dashes.AsSpan().IndexOfAnyExcept('-') >= 0)
+                return false;
+            bool left = mark.StartsWith(':');
+            bool right = mark.EndsWith(':');
+            aligns[c] = (left, right) switch
+            {
+                (true, true) => TextAlign.Center,
+                (false, true) => TextAlign.End,
+                _ => TextAlign.Start,
+            };
+        }
+        return true;
+    }
+
+    private int ReadTable(string[] lines, int i, TextAlign[] aligns)
+    {
+        RichTextState[] header = Row(lines[i], aligns.Length);
+        var rows = new List<RichTextState[]>();
+        i += 2;
+        while (i < lines.Length && !string.IsNullOrWhiteSpace(lines[i]) && lines[i].Contains('|'))
+        {
+            rows.Add(Row(lines[i], aligns.Length));
+            i++;
+        }
+        _parts.Add(MarkdownPart.OfTable(new MarkdownTable(aligns, header, rows)));
+        return i;
+    }
+
+    private static RichTextState[] Row(string line, int columns)
+    {
+        List<string> cells = Cells(line);
+        var row = new RichTextState[columns];
+        for (int c = 0; c < columns; c++)
+            row[c] = RichTextState.FromMarkdown(c < cells.Count ? cells[c] : "");
+        return row;
+    }
+
+    // A row's cells: split at each pipe that isn't escaped or inside a code span, the outer pipes dropped.
+    private static List<string> Cells(string line)
+    {
+        var cells = new List<string>();
+        string row = line.Trim();
+        if (row.StartsWith('|'))
+            row = row[1..];
+        if (row.EndsWith('|') && !row.EndsWith("\\|"))
+            row = row[..^1];
+        var cell = new StringBuilder();
+        int ticks = 0;
+        for (int at = 0; at < row.Length; at++)
+        {
+            char ch = row[at];
+            if (ch == '\\' && at + 1 < row.Length && row[at + 1] == '|')
+            {
+                cell.Append('|');
+                at++;
+                continue;
+            }
+            if (ch == '`')
+                ticks ^= 1;
+            if (ch == '|' && ticks == 0)
+            {
+                cells.Add(cell.ToString().Trim());
+                cell.Clear();
+                continue;
+            }
+            cell.Append(ch);
+        }
+        cells.Add(cell.ToString().Trim());
+        return cells;
+    }
+}

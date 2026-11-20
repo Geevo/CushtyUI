@@ -64,7 +64,8 @@ public struct QuadPrimitive
     /// <summary>
     /// A gradient-filled rounded rect: <see cref="Background"/> to <see cref="BorderColor"/> (straight RGBA),
     /// <see cref="BorderWidth"/> the angle in radians (0 = to top, clockwise, as in CSS), <see cref="GlyphScale"/>
-    /// 0 for linear, 1 for radial (from the centre to the farthest corner) or 2 for radial to the edges. No border: one is drawn over it.
+    /// 0 for linear, 1 for radial (from the centre to the farthest corner), 2 for radial to the edges, or 2 plus a band
+    /// width (logical px) for stripes, the two colours in turn along the angle from the rect's start. No border: one is drawn over it.
     /// </summary>
     public const float KindGradient = 5;
     /// <summary>

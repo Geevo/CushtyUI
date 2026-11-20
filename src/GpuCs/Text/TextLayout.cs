@@ -327,9 +327,33 @@ public sealed class TextLayout
         if (Style.Wrap && start < end) shaper.LineBreaks(all[start..end], _breaks.AsSpan(start, end - start));
         if (_shapedCount + count > _shaped.Length) Array.Resize(ref _shaped, GrowTo(_shaped.Length, _shapedCount + count));
         int first = _shapedCount;
+        // Letter spacing goes after a character's last glyph, so a base and its marks stay together; each glyph's
+        // pen moves by the spacing of the characters before it.
+        // A run's padding goes before its first glyph and after its last, in the same way.
+        float spacingBefore = 0;
         for (int i = 0; i < count; i++)
         {
             ShapedGlyph g = scratch[i];
+            int run = _runCount == 0 ? -1 : _charRun[start + g.Cluster];
+            float padStart = run >= 0 && (i == 0 || _charRun[start + scratch[i - 1].Cluster] != run)
+                ? _runs[run].PadStart
+                : 0;
+            g.X += spacingBefore + padStart;
+            // Lines are placed by advances: the first glyph's advance holds the padding and its offset moves it past.
+            g.OffsetX += padStart;
+            g.Advance += padStart;
+            spacingBefore += padStart;
+            bool endsCharacter = i + 1 == count || scratch[i + 1].Cluster != g.Cluster;
+            if (endsCharacter)
+            {
+                g.Advance += Style.LetterSpacing;
+                spacingBefore += Style.LetterSpacing;
+            }
+            if (run >= 0 && (i + 1 == count || _charRun[start + scratch[i + 1].Cluster] != run))
+            {
+                g.Advance += _runs[run].PadEnd;
+                spacingBefore += _runs[run].PadEnd;
+            }
             g.Cluster += start;
             _shaped[_shapedCount++] = g;
         }

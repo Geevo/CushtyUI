@@ -370,7 +370,10 @@ public sealed partial class ElementTree<TMsg>
             if (_nodes[n].Disabled) break;
             if (!_nodes[n].HasInput) continue;
             ref InputDesc<TMsg> input = ref _inputs[n];
-            if (phase == 0 && input.Key is { } state && !(keyCode == Keys.Tab && (modifiers & ~KeyModifiers.Shift) == 0))
+            // Tab moves the focus, unless a field is offering suggestions: then it picks one.
+            bool movesFocus = keyCode == Keys.Tab && (modifiers & ~KeyModifiers.Shift) == 0
+                && FocusedEditor is not { Suggesting: true };
+            if (phase == 0 && input.Key is { } state && !movesFocus)
             {
                 cursor = (n << 1) | 1;
                 state.Key = keyCode;

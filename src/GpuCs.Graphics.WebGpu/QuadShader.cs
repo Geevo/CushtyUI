@@ -501,7 +501,13 @@ fn shade(in: VsOut) -> vec4f {
                 discard;
             }
             var t: f32;
-            if (q.params.w > 0.5) {
+            if (q.params.w > 2.5) {
+                // Stripes: bands of the two colours in turn along the angle, counted from the rect's start edge.
+                let dir = vec2f(sin(q.params.x), -cos(q.params.x));
+                let from_start = dot(p, dir) + abs(half_size.x * dir.x) + abs(half_size.y * dir.y);
+                let band = (q.params.w - 2.0) * s;
+                t = select(0.0, 1.0, (floor(from_start / band) % 2.0) > 0.5);
+            } else if (q.params.w > 0.5) {
                 t = length(p / max(half_size * select(1.41421356, 1.0, q.params.w > 1.5), vec2f(1e-4)));
             } else {
                 let dir = vec2f(sin(q.params.x), -cos(q.params.x));

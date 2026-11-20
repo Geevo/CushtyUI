@@ -120,6 +120,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public GradientKind SentGradient;
         public ColorF SentGradientTo;
         public float SentGradientAngle;
+        public float SentStripeWidth;
         public bool SentIsGlass;
         public GlassStyle SentGlass;
         public ColorF SentGlassText;
@@ -189,6 +190,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool TabIndicator;       // a tab list's underline: placed under the selected tab by layout
         public bool Droplet;            // a tab list whose indicator covers the selected tab, as a segmented control's
         public bool RingsFocus;         // draws the focus ring of the text field directly inside it
+        public bool NoFocusRing;        // its focus shows another way (a caret)
         public Transition Transition;   // how it replaces the element with the same morph key
         public bool GrowCapped;         // arrange scratch: its share would pass its max (or fall short of its min), so it takes CappedAt and the rest share what is left
         public float CappedAt;
@@ -198,6 +200,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool Invalid;            // a field whose value is wrong (Error, Field)
         public bool Scrim;              // a dialog's scrim: placed over the whole window
         public bool Modal;              // a dialog: centred in the window; holds the keyboard and the pointer
+        public float DialogTop;         // a dialog placed this far from the window's top; 0 in the middle
         public Vector4 SentLoop;        // the looping motion last sent (SetLoop)
         public bool HasProgress;
         public float Progress;          // 0..1, or -1: indeterminate
@@ -758,6 +761,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (node.Droplet != desc.Droplet) MarkDirty(n);
             node.Droplet = desc.Droplet;
             node.RingsFocus = desc.RingsFocus;
+            node.NoFocusRing = desc.NoFocusRing;
             node.Transition = desc.Transition;
             node.MenuPart = desc.MenuPart;
             node.Expanded = desc.Expanded;
@@ -767,6 +771,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (node.IsNew && desc.RevealOnAppear && node.Parent >= 0 && _nodes[node.Parent].HasSentRect) _revealNew.Add(n);
             node.Scrim = desc.Scrim;
             node.Modal = desc.Modal;
+            node.DialogTop = desc.DialogTop;
             node.Disabled = disabled;
             node.Inert = inert;
             node.HasContextMenu = desc.HasContextMenu;
@@ -820,7 +825,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // A popup keeps its clip ancestor for the scroll offset it moves with, but isn't clipped by it.
             // Opacity other than 1 makes the node a group for good (an animation ending at 1 doesn't re-place
             // the subtree); a group that doesn't clip passes opacity through without clipping.
-            if (desc.Paint.Opacity != 1 || desc.Disabled || desc.Paint.ShowOnHover || node.Appears) node.AlphaGroup = true;
+            if (desc.Paint.Opacity != 1 || desc.Disabled || desc.Paint.ShowOnHover || desc.Paint.HideOnHover || node.Appears)
+                node.AlphaGroup = true;
             // A loop moves its subtree too, and so does a transition.
             if (!desc.Paint.Transform.IsIdentity || desc.Loop.X != 0 || desc.Transition.Kind != TransitionKind.Morph) node.TransformGroup = true;
             // A drag preview doesn't clip what it holds: a card scaled up as it lifts keeps its edges.
@@ -883,7 +889,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 bool isNew = node.IsNew;
                 node.Paint = desc.Paint;
                 node.OwnDisabled = desc.Disabled;
-                if (node.Paint.ShowOnHover && node.Parent >= 0 && FindUp(node.Parent, pressable: false) is >= 0 and int group)
+                if ((node.Paint.ShowOnHover || node.Paint.HideOnHover) && node.Parent >= 0
+                    && FindUp(node.Parent, pressable: false) is >= 0 and int group)
                     _nodes[group].RevealGroup = true;
                 if (node.Paint.SharesHover && node.Parent >= 0 && FindUp(node.Parent, pressable: false) is >= 0 and int owner)
                     _nodes[owner].HasSharers = true;
@@ -1457,7 +1464,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             if (runs == _runScratch.Length) Array.Resize(ref _runScratch, runs * 2);
             ref ElementDesc<TMsg> span = ref items[c];
-            _runScratch[runs++] = new TextRun(span.TextStart + span.TextLength - desc.TextStart, span.Text.Font, span.Text.Size);
+            _runScratch[runs++] = new TextRun(
+                span.TextStart + span.TextLength - desc.TextStart,
+                span.Text.Font,
+                span.Text.Size,
+                span.Layout.Padding.Left,
+                span.Layout.Padding.Right);
         }
         if (runs == 0)
         {
@@ -1609,6 +1621,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         Send(CompositorCommand.Rects(c + 1, pieces * perPiece, _now));
         if (pieces == 0) return;
+        // A padded span is an inline box, as CSS draws one: its fill covers its font's height and its padding, not
+        // the line's.
+        Edges pad = _nodes[c].Layout.Padding;
+        bool inline = pad != default;
+        float boxAbove = 0, boxHeight = 0;
+        if (inline)
+        {
+            FontMetrics font = Shaper!.GetMetrics(style.Font, style.Size);
+            boxAbove = font.Ascent + pad.Top;
+            boxHeight = font.Ascent + font.Descent + pad.Top + pad.Bottom;
+        }
         for (int l = 0, i = 0; l < lines.Length; l++)
         {
             int end = _lineEnds![l];
@@ -1617,14 +1640,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             while (i < end)
             {
                 if (!InPiece(i, run, in line)) { i++; continue; }
-                float x0 = _placed[i].X, x1 = x0 + _placed[i].Advance;
+                // A piece that starts the run starts at its padding, which is before its first glyph.
+                bool startsRun = i == 0 || _glyphRun[i - 1] != run;
+                float x0 = _placed[i].X - (startsRun ? style.PadStart : 0), x1 = x0 + _placed[i].Advance;
                 for (i++; i < end && InPiece(i, run, in line); i++)
                 {
                     x0 = MathF.Min(x0, _placed[i].X);
                     x1 = MathF.Max(x1, _placed[i].X + _placed[i].Advance);
                 }
                 float x = box.X + x0, w = x1 - x0;
-                Send(CompositorCommand.Rect(c + 1, CommandKind.BoxRect, x, top, w, line.Height, _now));
+                if (inline)
+                    Send(CompositorCommand.Rect(c + 1, CommandKind.BoxRect, x, baseline - boxAbove, w, boxHeight, _now));
+                else
+                    Send(CompositorCommand.Rect(c + 1, CommandKind.BoxRect, x, top, w, line.Height, _now));
                 if ((deco & TextDecoration.Underline) != 0)
                     Send(CompositorCommand.Rect(c + 1, CommandKind.LineRect, x, baseline + m.UnderlineOffset - m.UnderlineThickness * 0.5f, w, m.UnderlineThickness, _now));
                 if ((deco & TextDecoration.Strikethrough) != 0)
@@ -2766,11 +2794,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         float bar = node.Layout.Scrollbar;
         bool stick = node.Layout.StickToEnd;
         if (node.HasSentExtent && node.SentExtent == extent && node.SentScrollbar == bar && node.SentStick == stick) return;
+        bool first = !node.HasSentExtent;
         node.HasSentExtent = true;
         node.SentExtent = extent;
         node.SentScrollbar = bar;
         node.SentStick = stick;
         Send(CompositorCommand.ScrollExtent(n + 1, extent.X, extent.Y, _now, bar, stick));
+        // A scrolled box that keeps to its end (a chat's messages, a log) opens at its end, as a list of measured
+        // rows does in HoldPlace; from then on the compositor follows the end while it's there.
+        if (first && stick && node.VRows == null)
+            Jump(n, MathF.Max(0, extent.Y - node.Rect.Height));
     }
 
     // A table's header moves sideways with its body, on the render thread, so the titles stay over their columns.
@@ -2930,7 +2963,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         float borderWidth = p.BorderWidth;
         Vector4 sides = p.BorderSides;
         BorderLine line = p.BorderLine;
-        if (n == RingOwner(_focused) && !_quietFocus && !IsListContainer(n))
+        if (n == RingOwner(_focused) && !_quietFocus && !IsListContainer(n) && !node.NoFocusRing)
         {
             borderColor = _theme.FocusRing;
             borderWidth = MathF.Max(2, borderWidth);
@@ -2939,7 +2972,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         float opacity = node.OwnDisabled ? p.Opacity * _theme.DisabledOpacity : p.Opacity;
-        if (p.ShowOnHover && !Revealed(n)) opacity = 0;
+        if (p.ShowOnHover && !Revealed(n) || p.HideOnHover && Revealed(n)) opacity = 0;
         bool first = !node.HasSentPaint;
         bool animate = !first && !_snapPaint && (_themeFade || node.Animated || interaction);
         // The theme's spring is for movement; colours change on the quick interaction spring unless asked otherwise.
@@ -2951,8 +2984,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // animate as they open, and hovered on that spring they lagged behind a table's.
             // Passed straight from one element to the next, feedback comes on quickly where the pointer is and goes
             // quickly where it was; from or to nothing, it eases on and off. A press shows at once.
-            bool handover = p.ShowOnHover ? _revealHandover : _hoverHandover;
-            bool on = n == _hovered || p.ShowOnHover && opacity > 0;
+            bool handover = p.ShowOnHover || p.HideOnHover ? _revealHandover : _hoverHandover;
+            bool on = n == _hovered || (p.ShowOnHover || p.HideOnHover) && opacity > 0;
             if (n == _pressed) animate = false;
             spec = !handover ? FeedbackSoft : on ? FeedbackIn : FeedbackFade;
             opacitySpec = !handover ? FeedbackSoftOpacity : on ? FeedbackInOpacity : FeedbackFadeOpacity;
@@ -3006,14 +3039,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SendPaint(n, VisualProperty.ShadowColor, shadow.Color.ToVector4(), animate, spec);
             node.SentShadow = shadow.IsNone ? default : shadow;
         }
-        if (first ? p.Gradient != GradientKind.None : node.SentGradient != p.Gradient || node.SentGradientTo != p.GradientTo || node.SentGradientAngle != p.GradientAngle)
+        if (first ? p.Gradient != GradientKind.None : node.SentGradient != p.Gradient || node.SentGradientTo != p.GradientTo || node.SentGradientAngle != p.GradientAngle
+            || node.SentStripeWidth != p.StripeWidth)
         {
             bool sameKind = !first && node.SentGradient == p.Gradient;
-            SendPaint(n, VisualProperty.Gradient, new Vector4(p.GradientAngle * (MathF.PI / 180), (float)p.Gradient, 0, 0), animate && sameKind, spec);
+            SendPaint(n, VisualProperty.Gradient, new Vector4(p.GradientAngle * (MathF.PI / 180), (float)p.Gradient, p.StripeWidth, 0), animate && sameKind, spec);
             SendPaint(n, VisualProperty.GradientColor, p.GradientTo.ToVector4(), animate && sameKind, spec);
             node.SentGradient = p.Gradient;
             node.SentGradientTo = p.GradientTo;
             node.SentGradientAngle = p.GradientAngle;
+            node.SentStripeWidth = p.StripeWidth;
         }
         if (p.IsGlass != node.SentIsGlass || (p.IsGlass && (node.SentGlass != p.Glass || node.SentGlassText != p.GlassText)))
         {
@@ -3657,7 +3692,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 bool up = ev.Key == Keys.Up;
                 // A one-line field with its own OnKey sees Up and Down (a search field moving through its results);
                 // one without takes the caret to the start or end.
-                if (!ed.Multiline && !shift && _nodes[n].HasInput && _inputs[n].Key != null) return EditResult.None;
+                // So does one offering suggestions, its list moving instead of its caret.
+                if ((!ed.Multiline || ed.Suggesting) && !shift && _nodes[n].HasInput && _inputs[n].Key != null)
+                    return EditResult.None;
                 if (!ed.Multiline || _texts[n] is not { } layout) { ed.Move(up ? CaretMove.Start : CaretMove.End, shift); break; }
                 int caret = DisplayCaret(n), line = layout.LineOf(caret);
                 float width = MathF.Max(0, _nodes[n].Rect.Width - _nodes[n].Layout.Padding.Horizontal);
@@ -3673,7 +3710,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             case Keys.Delete: ed.DeleteForward(word: ctrl && !_nodes[n].Masked); break;
             case Keys.Enter:
             case Keys.KeypadEnter:
-                if (!ed.Multiline || ed.EnterSends && !shift) return EditResult.None; // the app's to handle (submit)
+                // The app's to handle: submit, or pick the suggestion.
+                if (!ed.Multiline || ed.EnterSends && !shift || ed.Suggesting) return EditResult.None;
                 ed.Insert("\n");
                 break;
             case Keys.Escape:
@@ -3823,7 +3861,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             {
                 float dw = MathF.Min(node.Measured.X, MathF.Max(0, screen.Width - 2 * DialogMargin));
                 float dh = MathF.Min(node.Measured.Y, MathF.Max(0, screen.Height - 2 * DialogMargin));
-                r = new RectF(MathF.Round(screen.X + (screen.Width - dw) / 2), MathF.Round(screen.Y + (screen.Height - dh) / 2), dw, dh);
+                float top = node.DialogTop > 0
+                    ? MathF.Min(node.DialogTop, MathF.Max(DialogMargin, screen.Height - DialogMargin - dh))
+                    : (screen.Height - dh) / 2;
+                r = new RectF(MathF.Round(screen.X + (screen.Width - dw) / 2), MathF.Round(screen.Y + top), dw, dh);
             }
             Vector2 at = PresentedShift(node.SentClip);
             return new RectF(r.X - at.X, r.Y - at.Y, r.Width, r.Height);
@@ -5040,10 +5081,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // there rather than nowhere, where Tab would start again from the top of the window.
     private readonly long[] _orphanPaths = new long[16];
     private int _orphanCount;
+    private bool _orphanQuiet; // the focus that went was placed by a press, so where it goes shows no ring either
 
     private void OrphanFocus(int n)
     {
         _orphanCount = 0;
+        _orphanQuiet = _quietFocus;
         for (int a = _nodes[n].Parent; a >= 0 && _orphanCount < _orphanPaths.Length; a = _nodes[a].Parent)
             if (_nodes[a].Alive) _orphanPaths[_orphanCount++] = _nodes[a].Path;
     }
@@ -5066,6 +5109,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     if (!IsFocusable(c) || OverlayAbove(c) != OverlayAbove(a)) continue; // not into a popup that's open
                     int g = RovingGroupOf(c);
                     SetFocus(g >= 0 && IsInside(g, a) && RovingEntry(g) is var entry and >= 0 ? entry : c);
+                    if (_orphanQuiet)
+                    {
+                        _quietFocus = true;
+                        SyncPaint(RingOwner(_focused), interaction: true);
+                    }
                     return;
                 }
                 break;
@@ -5319,7 +5367,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         for (int c = _nodes[group].FirstChild; c >= 0; c = _nodes[c].NextSibling)
         {
-            if (_nodes[c].Paint.ShowOnHover && _nodes[c].HasSentPaint) SyncPaint(c, interaction: true);
+            if ((_nodes[c].Paint.ShowOnHover || _nodes[c].Paint.HideOnHover) && _nodes[c].HasSentPaint)
+                SyncPaint(c, interaction: true);
             if (!_nodes[c].RevealGroup) SyncReveals(c);
         }
     }

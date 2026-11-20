@@ -20,9 +20,11 @@ public readonly record struct FontId(int Value)
 
 /// <summary>
 /// One style run of a paragraph: characters up to <see cref="End"/> (UTF-16, exclusive) are shaped with this
-/// font and size. Runs are given in order and the last one ends at the text's length.
+/// font and size. Runs are given in order and the last one ends at the text's length. <see cref="PadStart"/> and
+/// <see cref="PadEnd"/> are space before the run's first character and after its last, as CSS pads an inline box:
+/// the room a filled span (inline code) gets round its text.
 /// </summary>
-public readonly record struct TextRun(int End, FontId Font, float Size);
+public readonly record struct TextRun(int End, FontId Font, float Size, float PadStart = 0, float PadEnd = 0);
 
 /// <summary>Underline and strikethrough position and thickness in logical px (offsets are below the baseline when positive).</summary>
 public readonly record struct DecorationMetrics(float UnderlineOffset, float UnderlineThickness, float StrikeOffset, float StrikeThickness)
@@ -220,4 +222,9 @@ public record struct TextStyle
     public bool Ellipsis;
     /// <summary>Sit at the top of a taller box instead of in its middle (a multiline text field).</summary>
     public bool Top;
+    /// <summary>
+    /// Logical px added after each character, as CSS's <c>letter-spacing</c>: negative tightens a heading
+    /// (-0.75 at 30 px), positive spaces out small capitals. The last character keeps its spacing too, as in a browser.
+    /// </summary>
+    public float LetterSpacing;
 }

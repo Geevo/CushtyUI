@@ -64,6 +64,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool TabIndicator;       // a tab list's underline, placed by layout under the selected tab
     public bool Droplet;            // a tab list whose indicator is a droplet over the whole tab, not an underline
     public bool RingsFocus;         // draws the focus ring of a text field directly inside it
+    public bool NoFocusRing;        // shows its focus some other way (a caret): no ring
     public Transition Transition;   // how it replaces the element with the same morph key
     public MenuPart MenuPart;       // a menu bar, title, menu, item or submenu item
     public bool MenuIcon;           // a menu item that shows an icon before its label
@@ -74,6 +75,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public string? FieldLabel, FieldError, FieldHint; // a Field(): what it puts round the app's control as it closes
     public bool Scrim;              // a dialog's scrim: an overlay over the whole window
     public bool Modal;              // a dialog: an overlay centred in the window, holding the keyboard and pointer
+    public float DialogTop;         // DialogTop(): a dialog this far from the window's top rather than in its middle
     public Vector4 Loop;            // looping motion run by the compositor: LoopKind, period (s), slide from, slide span
     public bool HasProgress;        // a progress bar or spinner: Progress is 0..1, or -1 when indeterminate
     public float Progress;
@@ -345,7 +347,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// row, a label on a tinted track. A colour that reads already is kept, so a page that passes check draws as it
     /// did; one under 4.5:1 (3:1 from 24 px) is moved lighter or darker until it reads. Left alone: disabled text,
     /// which is faint on purpose, text with a translucent colour, and text over glass, a gradient or an image, whose
-    /// backdrop isn't one colour.
+    /// backdrop isn't one colour. Also left alone: an element placed absolutely over siblings in the flow that
+    /// paint, a title over a banner, as which of them is under it isn't known until layout (check judges it then).
     /// </summary>
     private void ReadableText(int n, ColorF behind)
     {
@@ -358,7 +361,16 @@ public sealed partial class Ui<TMsg> where TMsg : struct
                 a.Paint.TextColor = a.Paint.TextColor.ReadableOn(behind, a.Text.Size >= 24 ? 3f : 4.5f);
             return;
         }
-        for (int c = a.FirstChild; c >= 0; c = Items[c].NextSibling) ReadableText(c, behind);
+        bool painted = false;
+        for (int c = a.FirstChild; c >= 0; c = Items[c].NextSibling)
+        {
+            ref ElementDesc<TMsg> child = ref Items[c];
+            if (!(child.Layout.Absolute && painted))
+                ReadableText(c, behind);
+            // Only a sibling in the flow counts: decorations placed absolutely don't span what's over them.
+            bool fills = child.Paint.Fill.A > 0 || child.Paint.Gradient != GradientKind.None || child.Image != null;
+            painted |= fills && !child.Layout.Absolute;
+        }
     }
 
     /// <summary>The root element (fills the window). Style it like any other element.</summary>
@@ -750,7 +762,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// stopping at the ends, Home and End jump to them, and the item moved to scrolls into view. Name it with
     /// <c>Label</c>; chain <c>.Virtualize(count, rowHeight)</c> and <c>.Scrollbars()</c> for a long one, and
     /// <c>ScrollToRow(key, row)</c> from <c>Update</c> brings a row the app picked into view.
-    /// Use <c>using (ui.ListBox().Label("Orders").Begin()) { ui.ListItem(...); ... }</c>.
+    /// Use <c>using (ui.ListBox(label: "Orders")) { ui.ListItem(...); ... }</c>.
     /// </summary>
     private Element<TMsg> ListBoxCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
@@ -765,7 +777,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <summary>
     /// One item of a <see cref="ListBox"/>: a row filled with <see cref="Theme.Selection"/> when
     /// <paramref name="selected"/>, its text kept readable on it. Clicking it, or moving to it with the arrow keys,
-    /// delivers <paramref name="select"/>. Put its content inside: <c>using (ui.ListItem(i == sel, new Pick(i)).Key(id).Begin())</c>;
+    /// delivers <paramref name="select"/>. Put its content inside: <c>using (ui.ListItem(i == sel, new Pick(i), key: id))</c>;
     /// it is named by its text, or by <c>Label</c>.
     /// </summary>
     private Element<TMsg> ListItemCore(bool selected, TMsg select, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
@@ -1330,20 +1342,41 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         if (option.Secondary != null) row.Label(option.Label); // a screen reader says the label alone
     }
 
-    /// <summary>An on/off switch with an optional label; the knob slides when <paramref name="on"/> changes.</summary>
-    private Element<TMsg> SwitchCore(bool on, TMsg toggle, ReadOnlySpan<char> label = default, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    /// <summary>
+    /// An on/off switch with an optional label; the knob slides when <paramref name="on"/> changes. A
+    /// <paramref name="style"/> gives the track and knob sizes and colours other than the theme's.
+    /// </summary>
+    private Element<TMsg> SwitchCore(bool on, TMsg toggle, ReadOnlySpan<char> label = default, SwitchStyle? style = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> row = RowCore().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(6)
-            .HoverFill(Theme.Hover).OnClick(toggle).Role(UI.Role.Switch, on);
+        float width = style?.Width ?? 36;
+        float height = style?.Height ?? 20;
+        float knob = style?.Knob ?? 16;
+        float inset = style?.Inset ?? 2;
+        ColorF track = on ? Or(style?.On, Theme.Accent) : Or(style?.Off, Theme.Track);
+        ColorF knobFill = on ? Or(style?.KnobOn, Theme.Knob) : Or(style?.KnobOff, Theme.Knob);
+        ColorF hover = style is null ? Theme.Hover : style.HoverFill;
+        // A track under 24 px still takes clicks over 24: the row round it makes up the difference.
+        float padX = MathF.Max(style is null ? 4 : 0, (24 - width) / 2);
+        float padY = MathF.Max(style is null ? 3 : 0, (24 - height) / 2);
+        Element<TMsg> row = RowCore().Gap(8).AlignItems(Align.Center).Padding(padX, padY).Radius(6)
+            .HoverFill(hover).OnClick(toggle).Role(UI.Role.Switch, on);
         using (row.Begin())
         {
-            using (BoxCore().Size(36, 20).Radius(10).Fill(on ? Theme.Accent : Theme.Track).Animate(Theme.Spring).Begin())
-                Knob(BoxCore().Absolute(on ? 18 : 2, 2).Size(16, 16).Radius(8).Fill(Theme.Knob).Animate(Theme.Spring));
+            float knobX = on ? width - inset - knob : inset;
+            float knobY = (height - knob) / 2;
+            using (BoxCore().Size(width, height).Radius(height / 2).Fill(track).Animate(Theme.Spring).Begin())
+            {
+                Knob(BoxCore().Absolute(knobX, knobY).Size(knob, knob).Radius(knob / 2).Fill(knobFill)
+                    .Animate(Theme.Spring));
+            }
             if (!label.IsEmpty) Text(label);
         }
         return row;
     }
+
+    private static ColorF Or(ColorF? given, ColorF fallback) =>
+        given is { } colour && colour != default ? colour : fallback;
 
     /// <summary>
     /// A horizontal slider over <paramref name="state"/> (app state: the same instance every render).
@@ -2067,6 +2100,12 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> ShowOnHover() { D.Paint.ShowOnHover = true; return this; }
 
     /// <summary>
+    /// Hides this element while the pointer is over its row or the focus is inside it, the other way round from
+    /// <see cref="ShowOnHover"/>: a row's time that its actions take the place of. It fades as they do.
+    /// </summary>
+    public Element<TMsg> HideOnHover() { D.Paint.HideOnHover = true; return this; }
+
+    /// <summary>
     /// Takes its hover and press from the nearest element above it that reacts to them (a button, a clickable row):
     /// its <see cref="HoverFill"/> and <see cref="PressedFill"/> show while that one is hovered or pressed, and the
     /// pointer over it is over that one. For a part of a control that changes with it, such as the circle inside a
@@ -2230,6 +2269,22 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
         return this;
     }
 
+    /// <summary>
+    /// Fills with stripes: bands <paramref name="width"/> px wide, <paramref name="first"/> then
+    /// <paramref name="second"/> in turn, counted from the start edge along the angle (as in
+    /// <see cref="LinearGradient"/>: 180, the default, runs top to bottom, so the bands lie across). A CSS
+    /// repeating-linear-gradient with hard stops, as a diff's deleted-line bar is drawn.
+    /// </summary>
+    public Element<TMsg> Stripes(ColorF first, ColorF second, float width, float angleDegrees = 180)
+    {
+        D.Paint.Fill = first;
+        D.Paint.Gradient = GradientKind.Stripes;
+        D.Paint.GradientTo = second;
+        D.Paint.GradientAngle = angleDegrees;
+        D.Paint.StripeWidth = width;
+        return this;
+    }
+
     /// <summary>Clips descendants to this element's bounds.</summary>
     public Element<TMsg> Clip() { D.Layout.Clip = true; return this; }
 
@@ -2346,6 +2401,13 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// inside it has focus, the box draws the focus ring instead of the field. Give the field no border of its own.
     /// </summary>
     public Element<TMsg> RingsFocus(bool on = true) { D.RingsFocus = on; return this; }
+
+    /// <summary>
+    /// With false, the element draws no focus ring when it has the focus, as CSS's <c>outline-none</c>: a text field
+    /// set in a larger box, a chat app's message box, whose caret already shows where typing goes. Keep the ring on
+    /// anything without a caret, or a keyboard user can't tell where the focus is.
+    /// </summary>
+    public Element<TMsg> FocusRing(bool shown = true) { D.NoFocusRing = !shown; return this; }
     public Element<TMsg> TextColor(ColorF color) { D.Paint.TextColor = color; return this; }
     public Element<TMsg> TextAlign(TextAlign align) { D.Text.Align = align; return this; }
     /// <summary>
@@ -2363,6 +2425,8 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> Ellipsis(bool ellipsis = true) { D.Text.Ellipsis = ellipsis; return this; }
     /// <summary>Line height as a multiple of the font size (0 = the font's own).</summary>
     public Element<TMsg> LineHeight(float multiple) { D.Text.LineHeight = multiple; return this; }
+    /// <summary>Logical px added after each character, as CSS's <c>letter-spacing</c> (negative tightens).</summary>
+    public Element<TMsg> LetterSpacing(float px) { D.Text.LetterSpacing = px; return this; }
 
     // Behaviour ------------------------------------------------------------------------------
 
@@ -2466,6 +2530,22 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
         ref InputDesc<TMsg> i = ref In;
         i.Key = key;
         i.KeyMessage = message;
+        return this;
+    }
+
+    /// <summary>
+    /// Delivers <paramref name="message"/> with the text a key (or an input method) types while this element, or
+    /// anything inside it that isn't a text field, has the focus, <paramref name="text"/> filled in. Text input runs
+    /// while it's focused, as it does for a field: a terminal takes its typing this way, and its other keys (Enter,
+    /// the arrows, Ctrl and a letter) with <see cref="OnKey"/>, passing on the keys that type. Add
+    /// <c>Focusable</c> for the element to take the focus itself.
+    /// </summary>
+    public Element<TMsg> OnText(TextState text, TMsg message)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ref InputDesc<TMsg> i = ref In;
+        i.Text = text;
+        i.TextMessage = message;
         return this;
     }
 
@@ -2586,6 +2666,33 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// is a row with it; use it for a bar of another shape, a sidebar's top or a tab strip's empty end.
     /// </summary>
     public Element<TMsg> WindowDrag() { D.WindowPart = WindowPart.TitleBar; return this; }
+
+    /// <summary>
+    /// Places a dialog this far from the window's top, centred across it, rather than in the window's middle: a
+    /// command palette's place, which stays put as its results come and go. Kept <c>DialogMargin</c> from the
+    /// bottom; in a window too short for it, it moves up.
+    /// </summary>
+    public Element<TMsg> DialogTop(float top) { D.DialogTop = top; return this; }
+
+    /// <summary>
+    /// The look of a dialog's scrim, the cover over the rest of the window: its colour, and how much what's under it
+    /// is blurred (the sigma, as CSS's <c>backdrop-filter: blur()</c> takes it; 0: none). With reduced transparency
+    /// there's no blur.
+    /// </summary>
+    public Element<TMsg> Scrim(ColorF fill, float blur = 0)
+    {
+        if (_index == 0 || !_ui.Items[_index - 1].Scrim)
+            throw new InvalidOperationException("Scrim() is for a dialog, whose scrim comes just before it.");
+        ref ElementDesc<TMsg> scrim = ref _ui.Items[_index - 1];
+        scrim.Paint.Fill = fill;
+        if (blur > 0 && !_ui.ReducedTransparency)
+        {
+            scrim.Paint.IsGlass = true;
+            scrim.Paint.Glass = new GlassStyle { Tint = fill, Blur = blur, Saturation = 1 };
+            scrim.Paint.GlassText = _ui.Theme.Text;
+        }
+        return this;
+    }
 
     /// <summary>
     /// Makes the element a drag source: pressing on it and moving the pointer 4 px starts a drag that carries
