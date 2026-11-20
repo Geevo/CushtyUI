@@ -61,16 +61,21 @@ loop, an icon button with no name.
 
 ## Writing pages
 
-- `Render(ui)` describes the window from state; `Update(ui, msg)` changes state. Messages are structs.
-- Key anything that can appear, disappear or move: list rows, popups, conditional parts (`.Key(i)`).
+- `Render(ui)` describes the window from state. A click runs a command: a method marked `[Command]` on a
+  `partial` page makes `SaveCommand`, or `RemoveCommand(id)` for one taking a value. The window renders after any
+  command; a field that keeps its own value needs none.
+- A page reads as nested bodies: a container opens as it's made and closes at the end of its `using`, what an
+  element is first and how it looks as named arguments, `using (ui.Card(Axis.Row, gap: 12, padding: 16)) { ... }`.
+  A virtual list gives its rows first inside its using: `VirtualWindow rows = list.RowsOnScreen;`.
+- Key anything that can appear, disappear or move: list rows, popups, conditional parts (`key: i`).
 - Colours from `ui.Theme` (`t.Accent`, `t.AccentText`, `t.Readable(text, fill, under)`), not literals.
 - Text with numbers in it: `ui.Text($"{n} items")`, or `ui.Format($"...")` for a call taking a span. A format
   goes after a colon in the hole and a culture first, `ui.Text(culture, $"{date:dddd d MMMM}")`, never
   `{x.ToString(...)}`, which makes a string each render (GPUCS001 says so).
-- Equal columns: `.Share()`. Content-sized growth: `.Grow()`. A fixed width that may give way: `.Shrink()`.
+- Equal columns: `share: true`. Content-sized growth: `grow: true`. A fixed width that may give way: `shrink: true`.
 - A layout that changes with the window: `ui.Below(1200)` or `ui.ByWidth(1200, narrow, wide)`, so `sweep`
   knows the breakpoint.
-- Name every control a screen reader would meet: its own text, `.Label("...")` or `.LabelledBy(key)`.
+- Name every control a screen reader would meet: its own text, `label: "..."` or `.LabelledBy(key)`.
 
 ## Writing code people can read
 
@@ -84,9 +89,9 @@ warnings (the Gallery so far, the rest as it is rewritten), and `CodeStyleTests`
   plain counter is `i` or `j`, and a coordinate `x` or `y`; an `int` that picks a mail, a tab or a lane is `mail`,
   `tab`, `lane`. No two-letter prefixes for a page's names (`IbStar`, `_edZoom`): its word (`InboxStar`,
   `_editorZoom`). `NamingTests` checks the rewritten folders.
-- A fluent chain that fits on a line stays on one. A longer one breaks with each line one kind of call: the element
-  and its key, role and name; then layout; then look; then `.Begin()`. Work out conditional values in a local
-  before the chain.
+- Settings go as named arguments in the element's call, not chained after it. A call too long for a line breaks
+  with each line one kind of setting: the element and its key, role and name; then layout; then look. Work out
+  conditional values in a local before the call (`bool stacked = ui.Below(900);` then `fillWidth: stacked`).
 - `dotnet format whitespace <project>` fixes the layout, and the build names the rest.
 
 ## Changing the framework

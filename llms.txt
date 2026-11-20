@@ -1,8 +1,9 @@
 # gpu-cs
 
 > A minimal, NativeAOT-first, GPU-accelerated UI framework for C#/.NET 10. SDL3 for windows and input, Dawn
-> (WebGPU) for drawing, springs on a render thread. Apps describe the window from state in `Render(ui)` with a
-> fluent element API and change state in `Update(ui, msg)`; steady frames allocate nothing.
+> (WebGPU) for drawing, springs on a render thread. Apps describe the window from state in `Render(ui)`, a
+> container's children nested in its `using` block and its settings as named arguments, and change state in
+> `[Command]` methods; steady frames allocate nothing.
 
 Every app runs headless from a script (`--headless -c "check; shot a.png"`), so an agent can find elements,
 drive them, check a page for problems with file and line, and look at screenshots without a display.
@@ -34,40 +35,50 @@ usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Desktop`), so no
 return DesktopHost.Run(new NotesApp(), new DesktopOptions { Title = "Notes", Width = 900, Height = 600, MinWidth = 360, MinHeight = 400 });
 
 // NotesApp.cs
-public enum Act { Add, Remove }
-public readonly record struct Msg(Act Act, int Id = 0);
-
-public sealed class NotesApp : UiApp<Msg>
+public sealed partial class NotesApp : UiApp
 {
     private readonly List<(int Id, string Text)> _notes = [(1, "Buy milk")];
-    private int _next = 2;
+    private int _nextId = 2;
 
     public NotesApp() => Theme = Theme.System; // follow the OS's light or dark (the default is Dark); sweep checks both
 
-    protected override void Render(Ui<Msg> ui)
+    protected override void Render(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
-        using (ui.Column().Key(1).Padding(24).Gap(12).Fill(theme.Background).Grow().Begin())
+        using (ui.Column(key: 1, padding: 24, gap: 12, grow: true, fill: theme.Background))
         {
-            ui.Text("Notes").Key(1).FontSize(24).Bold();
-            ui.Text($"{_notes.Count} to do").Key(2).TextColor(theme.MutedText);
+            ui.Text("Notes", key: 1, fontSize: 24, bold: true);
+            ui.Text($"{_notes.Count} to do", key: 2, textColor: theme.MutedText);
             foreach ((int id, string text) in _notes)
-                using (ui.Row().Key(100 + id).Gap(8).Padding(12, 8).Radius(8).Fill(theme.Surface).Begin())
+            {
+                using (ui.Row(key: 100 + id, gap: 8, padding: (12, 8), radius: 8, fill: theme.Surface))
                 {
-                    ui.Text(text).Key(1).Grow();
-                    ui.Button(new Msg(Act.Remove, id), "Remove", ButtonKind.Link).Key(2);
+                    ui.Text(text, key: 1, grow: true);
+                    ui.Button(RemoveCommand(id), "Remove", ButtonKind.Link, key: 2);
                 }
-            ui.Button(new Msg(Act.Add), "Add note", ButtonKind.Primary).Key(3).AlignSelf(Align.Start); // not column-wide
+            }
+            ui.Button(AddCommand, "Add note", ButtonKind.Primary, key: 3, alignSelf: Align.Start); // not column-wide
         }
     }
 
-    protected override void Update(UiContext ui, Msg msg)
+    [Command]
+    private void Add()
     {
-        if (msg.Act == Act.Add) _notes.Add((_next, $"Note {_next++}"));
-        else _notes.RemoveAll(n => n.Id == msg.Id);
+        _notes.Add((_nextId, $"Note {_nextId}"));
+        _nextId++;
     }
+
+    [Command]
+    private void Remove(int id) => _notes.RemoveAll(note => note.Id == id);
 }
 ```
+
+A container (`Row Column Card Grid Table ListBox Field Dialog Menu Popup Tabs Split Expander` and the like) opens
+as it's made and closes at the end of its `using`; every element call takes any setting as a named argument
+(`key: padding: gap: grow: share: fill: border: (1, colour) radius: fontSize: bold: textColor: onClick: label:`),
+and the chained form `ui.Row().Gap(8)` still works for anything without one. A `[Command]` method in a partial
+class becomes `AddCommand`, or `RemoveCommand(id)` for one taking a value; the window renders again after each.
+A field given no command (`ui.DateField(_from, label: "From")`) keeps its own value and re-renders as it changes.
 
 `dotnet run -- --headless -c "size 900 600; check; sweep; shot a.png"` checks it; AGENTS.md has the loop and a session
 kept open (`tail -f cmds.txt | dotnet run --no-build -- --headless > out.log`, 0.1 s a command, not 5 to 8 s a run).
@@ -82,10 +93,12 @@ means the dialog's element (`click "Refund" button`).
 - Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Padding(all | h, v | left, top, right, bottom) Size Width
   Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`;
   breakpoints `ui.Below(w)`, `ui.ByWidth(w, narrow, wide)`. Side by side when wide, stacked when narrow:
-  `ui.Box().Direction(narrow ? Axis.Column : Axis.Row)`, its columns `.Share()`d (stacked, each keeps its height).
+  `ui.Row(gap: 16).Direction(narrow ? Axis.Column : Axis.Row)`, its columns `share: true` (stacked, each keeps
+  its height). A value worked out from state goes in a local before the call: `bool stacked = ui.Below(900);` then
+  `ui.Column(fillWidth: stacked, share: !stacked)`.
 - Look: `Fill Border(1, theme.Border) Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
   Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another.
-- Controls: `Button(msg, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Button(msg, Icons.Back, "Orders")`
+- Controls: `Button(SaveCommand, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Button(BackCommand, Icons.Back, "Orders")`
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text add
   `.Label("Close")`), `Checkbox Switch Radio RadioGroup
   Segmented Slider Select ComboBox TextField PasswordField NumberField DateField ColorField Chip ChipField Tabs Tab
@@ -93,29 +106,32 @@ means the dialog's element (`click "Refund" button`).
   Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field Badge(text,
   NoticeKind.Success|Warning|Error|Info|Neutral)`.
 - State and input: a control holds its state in an object you keep in a field. `ui.TextField(editor, "hint")` with
-  `editor = new TextEditor()`, `.OnChange(msg)` after each edit, `editor.Value` to read or set; `ui.Select(new
-  SelectState(), SelectOption[] { "Admin", "Viewer" }, msg)`, `.Selected`; `.OnKey(keyState, msg)` with `keyState =
-  new KeyState()`, in Update `if (keyState.Is(Keys.Enter)) ... else keyState.Handled = false;` (on a one-line
+  `editor = new TextEditor()`, `onChange: EditedCommand` after each edit, `editor.Value` to read or set; `ui.Select(new
+  SelectState(), SelectOption[] { "Admin", "Viewer" }, RoleChangedCommand)`, `.Selected`; `.OnKey(keyState, KeyCommand)` with `keyState =
+  new KeyState()`, in that command `if (keyState.Is(Keys.Enter)) ... else keyState.Handled = false;` (on a one-line
   field it gets Up, Down, Enter and Escape: a search box moving through its results). Window-wide keys:
-  `ui.Shortcut(Keys.F, KeyModifiers.Ctrl, msg)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes. Something
-  of your own that takes the focus: `.Focusable()`. From the app: `Focus("key")`, `ScrollIntoView("key")` (an
+  `ui.Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes. Something
+  of your own that takes the focus: `.Focusable()`. From a command taking the context,
+  `[Command] void Invite(UiContext ui)`: `ui.Focus("key")`, `ScrollIntoView("key")` (an
   error that appears under a field), `ScrollToRow("listKey", row)` (a row of a Virtualize list that isn't realised
-  yet), `BoundsOf`; a key is an int or a string, `.Key("ing-7-name")` then `Focus("ing-7-name")`. A miss (no
+  yet), `BoundsOf`; a key is an int or a string, `key: "ing-7-name"` then `ui.Focus("ing-7-name")`. A miss (no
   element with that key) is printed by the headless script as `note:`.
 - More state: `new TextEditor { Multiline = true }` for a text area (give it a Height or MinHeight);
-  `ui.NumberField(new NumberState(value: 4, min: 1, max: 24), msg)`, read `.Value`, set with `.Set(6)`;
-  `ui.ChipField(chips, suggestions, msg)` with `chips = new ChipState()`, `chips.Chips` the list, `chips.Event` in
-  Update (`ComboEvent.ChipAdded`, `ChipRemoved`, `ChipRefused` for one already there, `chips.Refused` naming it);
-  each chip's button reads "Remove <chip>". `ui.Icon(Icons.Menu)` draws in `theme.Text` unless `.TextColor(...)`.
-- A list to pick from (an inbox, a master-detail list): `using (ui.ListBox().Label("Orders").Begin())` and per row
-  `using (ui.ListItem(i == selected, new Pick(i)).Key(id).Begin()) { ...row content... }`. One Tab stop; Up, Down,
+  `ui.NumberField(new NumberState(value: 4, min: 1, max: 24))` (no command needed), read `.Value`, set with `.Set(6)`;
+  `ui.ChipField(chips, suggestions, TagsCommand)` with `chips = new ChipState()`, `chips.Chips` the list, `chips.Event` in
+  that command (`ComboEvent.ChipAdded`, `ChipRemoved`, `ChipRefused` for one already there, `chips.Refused` naming it);
+  each chip's button reads "Remove <chip>". `ui.Icon(Icons.Menu)` draws in `theme.Text` unless given `textColor:`.
+- A list to pick from (an inbox, a master-detail list): `using (ui.ListBox(label: "Orders"))` and per row
+  `using (ui.ListItem(i == selected, PickCommand(i), key: id)) { ...row content... }`. One Tab stop; Up, Down,
   Home and End move and select; the selected row fills with `Theme.Selection` and its text stays readable. Long:
-  `ui.ListBox().Virtualize(count, 48).Scrollbars()` and rows `scope.First` to `scope.End - 1`.
-- A form field: `using (ui.Field("Email address", error, "hint").Key("email").Begin()) ui.TextField(...)`: the label
+  `using (Element<Command> list = ui.ListBox(scrollbars: true).Virtualize(count, 48))`, then first thing in it
+  `VirtualWindow rows = list.RowsOnScreen;` and rows `rows.First` to `rows.End - 1`.
+- A form field: `using (ui.Field("Email address", error, "hint", key: "email")) ui.TextField(...)`: the label
   names the control; a non-null error turns its border red, marks it invalid and shows under it, scrolled into view.
 - A table on a page: `new TableState(new TableColumn("Member", 160, Share: 1), new TableColumn("Role", 100)) {
-  RowHeight = 48, FitRows = true, Selectable = false }`, then `using (var rows = ui.Table(table, n, msg).Begin())`
-  and per row `using (ui.TableRow(table, r).Begin())` with one element per column (a Column for name over email).
+  RowHeight = 48, FitRows = true, Selectable = false }`, then `using (Element<Command> list = ui.Table(table, n,
+  ChangedCommand))` with `VirtualWindow rows = list.RowsOnScreen;` first in it, and per row
+  `using (ui.TableRow(table, row))` with one element per column (a Column for name over email).
   Without FitRows it fills its parent and scrolls, for a long list in a pane.
 - Theme colours (`ui.Theme`): `Background Surface RaisedSurface Border Text MutedText Accent AccentFill AccentText
   OnAccent Error ErrorFill Success Warning Field FieldBorder Hover Pressed Selection FocusRing Scrim`;

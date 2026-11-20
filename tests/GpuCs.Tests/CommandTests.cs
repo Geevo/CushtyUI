@@ -49,15 +49,19 @@ internal sealed class CommandApp : UiApp
 internal sealed class QuietFieldApp : UiApp
 {
     public readonly NumberState ItemsPerPage = new(25, 10, 200, 5);
+    public readonly SliderState Volume = new(0, 100, value: 40, step: 1);
     public int Renders;
     public double ShownItemsPerPage;
+    public float ShownVolume;
 
     protected override void Render(Ui<Command> ui)
     {
         Renders++;
         ShownItemsPerPage = ItemsPerPage.Value;
+        ShownVolume = Volume.Value;
         ui.Root.Padding(16).Gap(8);
         ui.NumberField(ItemsPerPage, label: "Items per page", width: 130);
+        ui.Slider(Volume, label: "Volume", width: 200);
     }
 }
 
@@ -131,6 +135,24 @@ public class CommandTests
         await Assert.That(app.ItemsPerPage.Value).IsEqualTo(30);
         await Assert.That(app.Renders).IsGreaterThan(rendersBefore);
         await Assert.That(app.ShownItemsPerPage).IsEqualTo(30);
+    }
+
+    [Test]
+    public async Task ASliderGivenNoCommandRendersAgainWhenItMoves()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new QuietFieldApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Click("Volume", Role.Slider); // a click on the track moves the knob there, its middle
+        host.Settle();
+        float clicked = app.Volume.Value;
+        int rendersBefore = app.Renders;
+        host.Key(Keys.Right);
+        host.Settle();
+        await Assert.That(app.Volume.Value).IsEqualTo(clicked + 1);
+        await Assert.That(app.Renders).IsGreaterThan(rendersBefore);
+        await Assert.That(app.ShownVolume).IsEqualTo(clicked + 1);
     }
 
     [Test]

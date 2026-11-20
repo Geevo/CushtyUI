@@ -752,7 +752,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <c>ScrollToRow(key, row)</c> from <c>Update</c> brings a row the app picked into view.
     /// Use <c>using (ui.ListBox().Label("Orders").Begin()) { ui.ListItem(...); ... }</c>.
     /// </summary>
-    public Element<TMsg> ListBox([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ListBoxCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> list = ColumnCore().Gap(2);
@@ -768,7 +768,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// delivers <paramref name="select"/>. Put its content inside: <c>using (ui.ListItem(i == sel, new Pick(i)).Key(id).Begin())</c>;
     /// it is named by its text, or by <c>Label</c>.
     /// </summary>
-    public Element<TMsg> ListItem(bool selected, TMsg select, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ListItemCore(bool selected, TMsg select, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return RowCore().Gap(8).AlignItems(Align.Center).Padding(8, 6).Radius(Theme.Radius)
@@ -1145,7 +1145,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>A message box: <paramref name="title"/>, <paramref name="text"/> and an OK button that sends <paramref name="ok"/> (as does Escape).</summary>
-    public Element<TMsg> MessageBox(ReadOnlySpan<char> title, ReadOnlySpan<char> text, TMsg ok, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> MessageBoxCore(ReadOnlySpan<char> title, ReadOnlySpan<char> text, TMsg ok, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> dialog = DialogCore().OnDismiss(ok).Role(UI.Role.Alert).LabelledBy(DialogTitleKey).DescribedBy(DialogTextKey);
@@ -1165,7 +1165,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <paramref name="confirm"/>, drawn as <paramref name="kind"/>. Enter presses the confirm button, except for a
     /// destructive one, where it presses Cancel.
     /// </summary>
-    public Element<TMsg> Confirm(ReadOnlySpan<char> title, ReadOnlySpan<char> text, ReadOnlySpan<char> confirmLabel, TMsg confirm, TMsg cancel,
+    private Element<TMsg> ConfirmCore(ReadOnlySpan<char> title, ReadOnlySpan<char> text, ReadOnlySpan<char> confirmLabel, TMsg confirm, TMsg cancel,
         ButtonKind kind = ButtonKind.Primary, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);

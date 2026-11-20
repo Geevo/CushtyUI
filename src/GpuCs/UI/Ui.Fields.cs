@@ -340,7 +340,7 @@ public sealed partial class Ui<TMsg>
     /// using (ui.Field("Email address", _emailError, "We send the invite here.").Key("email").Begin())
     ///     ui.TextField(_email, "name@example.com").OnChange(new Msg(Act.EmailEdited));
     /// </code></example>
-    public Element<TMsg> Field(string label, string? error = null, string? hint = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> FieldCore(string label, string? error = null, string? hint = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(label);
