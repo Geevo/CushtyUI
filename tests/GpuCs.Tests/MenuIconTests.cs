@@ -23,7 +23,9 @@ public class MenuIconTests
                 ui.MenuItem(Msg.Toggle, "New", new KeyChord(Keys.N, KeyModifiers.Ctrl), icons ? Plus : null).Key(1);
                 ui.MenuItem(Msg.Remove, "Quit", new KeyChord(Keys.Q, KeyModifiers.Ctrl)).Key(2);
                 ui.MenuCheck(true, Msg.Inner, "Wrap lines", new KeyChord(Keys.W, KeyModifiers.Ctrl | KeyModifiers.Shift)).Key(3);
-                ui.SubMenu(false, Msg.Toggle, "Theme", icons ? Plus : null).Key(4);
+                using (ui.SubMenu(false, Msg.Toggle, "Theme", icons ? Plus : null).Key(4))
+                {
+                }
             }
         }
         protected override void Update(UiContext ui, Msg message) { }

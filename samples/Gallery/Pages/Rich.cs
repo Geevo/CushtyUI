@@ -93,26 +93,43 @@ public sealed partial class GalleryApp
         RichPasteCard(ui);
 
         Theme theme = ui.Theme;
-        using (ui.Grid().Key(4).Columns(2).Gap(16).Begin())
+        using (ui.Grid(key: 4, gap: 16, columns: 2))
         {
             using (Card(ui, 1, "Empty",
                 "Its placeholder shows until the first letter. Four lines tall until it is given a height."))
             {
-                ui.RichTextEditor(_richEmpty, new Msg(Act.RichNote), RichStyle(theme), "Write a note…").Key(1)
-                    .Label("Note").FillWidth();
+                ui.RichTextEditor(
+                    _richEmpty,
+                    new Msg(Act.RichNote),
+                    RichStyle(theme),
+                    "Write a note…",
+                    key: 1,
+                    label: "Note",
+                    fillWidth: true);
             }
 
             using (Card(ui, 2, "Keys", "Built in, with nothing for the app to do."))
-            using (ui.Grid().Key(1).Columns(2).Gap(8).Begin())
+            using (ui.Grid(key: 1, gap: 8, columns: 2))
             {
                 for (int i = 0; i < RichKeys.Length; i++)
                 {
-                    using (ui.Row().Key(i + 1).Gap(10).AlignItems(Align.Center).Begin())
+                    using (ui.Row(key: i + 1, gap: 10, alignItems: Align.Center))
                     {
-                        ui.Text(RichKeys[i].Keys).Key(1)
-                            .FontSize(Look.Caption).Bold().Padding(6, 2).Radius(6).Fill(theme.Hover)
-                            .Border(1, theme.Border);
-                        ui.Text(RichKeys[i].Does).Key(2).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
+                        ui.Text(
+                            RichKeys[i].Keys,
+                            key: 1,
+                            fontSize: Look.Caption,
+                            bold: true,
+                            padding: (6, 2),
+                            radius: 6,
+                            fill: theme.Hover,
+                            border: (1, theme.Border));
+                        ui.Text(
+                            RichKeys[i].Does,
+                            key: 2,
+                            fontSize: Look.Small,
+                            textColor: theme.MutedText,
+                            ellipsis: true);
                     }
                 }
             }
@@ -129,17 +146,17 @@ public sealed partial class GalleryApp
             "The toolbar follows the caret: a mark is lit when the selection has it all, "
             + "and half lit when only part of it does."))
         {
-            using (ui.Row().Key(1).Gap(12).MinHeight(34).AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 1, gap: 12, minHeight: 34, alignItems: Align.Center))
             {
-                using (ui.Row().Key(1).Grow().Begin())
+                using (ui.Row(key: 1, grow: true))
                 {
                     if (_richView == 0)
                         RichToolbar(ui);
                 }
-                using (ui.Segmented().Key(2).Label("Show").Begin())
+                using (ui.Segmented(key: 2, label: "Show"))
                 {
                     for (int i = 0; i < RichViews.Length; i++)
-                        ui.Segment(_richView == i, new Msg(Act.RichView, i), RichViews[i]).Key(i);
+                        ui.Segment(_richView == i, new Msg(Act.RichView, i), RichViews[i], key: i);
                 }
             }
 
@@ -147,18 +164,36 @@ public sealed partial class GalleryApp
             {
                 Msg changed = new(Act.RichChanged);
                 Msg linkKey = new(Act.RichLinkKey);
-                ui.RichTextEditor(_rich, changed, linkKey, RichStyle(theme), "Release notes").Key(2)
-                    .Label("Release notes").FillWidth().Height(360);
+                ui.RichTextEditor(
+                    _rich,
+                    changed,
+                    linkKey,
+                    RichStyle(theme),
+                    "Release notes",
+                    key: 2,
+                    label: "Release notes",
+                    fillWidth: true,
+                    height: 360);
             }
             else
             {
-                using (ui.Column().Key(3)
-                    .FillWidth().Height(360).Padding(16, 12)
-                    .Radius(theme.Radius).Fill(theme.Field).Border(1, theme.FieldBorder)
-                    .Scroll().Scrollbars().Selectable()
-                    .Begin())
+                using (ui.Column(
+                    key: 3,
+                    fillWidth: true,
+                    height: 360,
+                    padding: (16, 12),
+                    radius: theme.Radius,
+                    fill: theme.Field,
+                    border: (1, theme.FieldBorder),
+                    scroll: ScrollMode.Vertical,
+                    scrollbars: true).Selectable())
                 {
-                    Element<Command> text = ui.Text(_richOut).Key(1).Wrap().LineHeight(1.5f).FontSize(Look.Small);
+                    Element<Command> text = ui.Text(
+                        _richOut,
+                        key: 1,
+                        wrap: true,
+                        lineHeight: 1.5f,
+                        fontSize: Look.Small);
                     if (GalleryFonts.Code is { } mono)
                         text.Font(mono);
                 }
@@ -177,10 +212,10 @@ public sealed partial class GalleryApp
                 2 => "The HTML it writes, which it reads back to the same document.",
                 _ => "Plain text, for a mail's text part: bullets as “- ”, numbers as “1. ”, quotes as “> ”.",
             };
-            using (ui.Row().Key(4).Gap(16).AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 4, gap: 16, alignItems: Align.Center))
             {
-                ui.Text(status).Key(1).Grow().FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
-                ui.Button(new Msg(Act.RichReset), "Start again").Key(2);
+                ui.Text(status, key: 1, grow: true, fontSize: Look.Small, textColor: theme.MutedText, ellipsis: true);
+                ui.Button(new Msg(Act.RichReset), "Start again", key: 2);
             }
         }
     }
@@ -194,33 +229,48 @@ public sealed partial class GalleryApp
             + "PasteMarkdown. Ctrl+V in the editor above does the same with your own clipboard, and Ctrl+Shift+V "
             + "pastes plain text."))
         {
-            using (ui.Segmented().Key(1).Label("Copied from").Begin())
+            using (ui.Segmented(key: 1, label: "Copied from"))
             {
                 for (int i = 0; i < Snippets.Length; i++)
-                    ui.Segment(_snippet == i, new Msg(Act.RichPaste, i), Snippets[i].Name).Key(i);
+                    ui.Segment(_snippet == i, new Msg(Act.RichPaste, i), Snippets[i].Name, key: i);
             }
-            using (ui.Grid().Key(2).Columns(2).Gap(16).Begin())
+            using (ui.Grid(key: 2, gap: 16, columns: 2))
             {
-                using (ui.Column().Key(1).Gap(8).Begin())
+                using (ui.Column(key: 1, gap: 8))
                 {
-                    ui.Text("On the clipboard").Key(1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
-                    using (ui.Column().Key(2)
-                        .FillWidth().Height(200).Padding(12, 10)
-                        .Radius(theme.Radius).Fill(theme.Hover)
-                        .Scroll().Scrollbars().Selectable()
-                        .Begin())
+                    ui.Text("On the clipboard", key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
+                    using (ui.Column(
+                        key: 2,
+                        fillWidth: true,
+                        height: 200,
+                        padding: (12, 10),
+                        radius: theme.Radius,
+                        fill: theme.Hover,
+                        scroll: ScrollMode.Vertical,
+                        scrollbars: true).Selectable())
                     {
-                        Element<Command> raw = ui.Text(Snippets[_snippet].Html).Key(1)
-                            .Wrap().FontSize(Look.Caption).LineHeight(1.5f).TextColor(theme.MutedText);
+                        Element<Command> raw = ui.Text(
+                            Snippets[_snippet].Html,
+                            key: 1,
+                            wrap: true,
+                            fontSize: Look.Caption,
+                            lineHeight: 1.5f,
+                            textColor: theme.MutedText);
                         if (GalleryFonts.Code is { } mono)
                             raw.Font(mono);
                     }
                 }
-                using (ui.Column().Key(2).Gap(8).Begin())
+                using (ui.Column(key: 2, gap: 8))
                 {
-                    ui.Text("In the editor").Key(1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
-                    ui.RichTextEditor(_pasted, new Msg(Act.RichNote), RichStyle(theme)).Key(2)
-                        .Label("Pasted").FillWidth().Height(200);
+                    ui.Text("In the editor", key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
+                    ui.RichTextEditor(
+                        _pasted,
+                        new Msg(Act.RichNote),
+                        RichStyle(theme),
+                        key: 2,
+                        label: "Pasted",
+                        fillWidth: true,
+                        height: 200);
                 }
             }
         }
@@ -241,7 +291,7 @@ public sealed partial class GalleryApp
         bool inLink = RichTarget.LinkAt(RichTarget.Caret) != null;
         bool canOutdent = block.IsList && block.Level > 0;
         bool canIndent = block.IsList && block.Level < RichTextState.MaxLevel;
-        using (ui.Row().Key(1).Gap(2).AlignItems(Align.Center).KeepsFocus().WrapItems().Begin())
+        using (ui.Row(key: 1, gap: 2, alignItems: Align.Center, wrapItems: true).KeepsFocus())
         {
             RichMarkTool(ui, 1, RichMark.Bold, Look.Bold, "Bold");
             RichMarkTool(ui, 2, RichMark.Italic, Look.Italic, "Italic");
@@ -301,19 +351,28 @@ public sealed partial class GalleryApp
             fill = ColorF.Transparent;
             iconColor = theme.Text;
         }
-        Element<Command> button = ui.Box().Key(key).Role(Role.Button).Label(name).Checked(on).Tooltip(name)
-            .Size(34, 34).Center()
-            .Radius(8).Fill(fill).HoverFill(on ? fill : theme.Hover).PressedFill(theme.Pressed)
-            .OnClick(click);
-        using (button.Begin())
-            ui.Icon(icon).Key(1).Role(Role.Decoration).Size(18, 18).TextColor(iconColor);
-        return button;
+        using (Element<Command> button = ui.Column(
+            key: key,
+            role: Role.Button,
+            label: name,
+            tooltip: name,
+            size: 34,
+            center: true,
+            radius: 8,
+            fill: fill,
+            hoverFill: on ? fill : theme.Hover,
+            pressedFill: theme.Pressed,
+            onClick: click).Checked(on))
+        {
+            ui.Icon(icon, key: 1, role: Role.Decoration, size: 18, textColor: iconColor);
+            return button;
+        }
     }
 
     private static void ToolGap(Ui<Command> ui, int key)
     {
-        using (ui.Box().Key(key).Role(Role.Decoration).Padding(6, 0).Begin())
-            ui.Box().Key(1).Width(1).Height(20).Fill(ui.Theme.Border);
+        using (ui.Column(key: key, role: Role.Decoration, padding: (6, 0)))
+            ui.Box(key: 1, width: 1, height: 20, fill: ui.Theme.Border);
     }
 
     private void RichLinkDialog(Ui<Command> ui)
@@ -328,21 +387,31 @@ public sealed partial class GalleryApp
             explanation = "The selected text links to this address.";
         else
             explanation = "The address goes in at the caret, as a link.";
-        using (ui.Dialog().Key(901).LabelledBy("gpu-cs.dialog.title").OnDismiss(new Msg(Act.RichLinkCancel)).Begin())
+        using (ui.Dialog(key: 901, onDismiss: new Msg(Act.RichLinkCancel)).LabelledBy("gpu-cs.dialog.title"))
         {
             ui.DialogTitle(editing ? "Edit the link" : "Add a link");
-            ui.Text(explanation).Key(2).Wrap().TextColor(theme.MutedText);
-            ui.TextField(_richAddress, "https://").Key("address").Label("Address").FillWidth()
-                .OnChange(new Msg(Act.RichChanged));
+            ui.Text(explanation, key: 2, wrap: true, textColor: theme.MutedText);
+            ui.TextField(
+                _richAddress,
+                "https://",
+                key: "address",
+                label: "Address",
+                fillWidth: true,
+                onChange: new Msg(Act.RichChanged));
             bool empty = _richAddress.Text.Trim().Length == 0;
-            using (ui.Row().Key(5).Gap(8).Begin())
+            using (ui.Row(key: 5, gap: 8))
             {
                 if (editing)
-                    ui.Button(new Msg(Act.RichLinkRemove), "Remove").Key(1).MinWidth(80);
-                ui.Box().Key(2).Grow();
-                ui.Button(new Msg(Act.RichLinkCancel), "Cancel").Key(3).MinWidth(80);
-                ui.Button(new Msg(Act.RichLinkSave), editing ? "Save" : "Add", ButtonKind.Primary).Key(4)
-                    .Default().MinWidth(80).Disabled(empty);
+                    ui.Button(new Msg(Act.RichLinkRemove), "Remove", key: 1, minWidth: 80);
+                ui.Box(key: 2, grow: true);
+                ui.Button(new Msg(Act.RichLinkCancel), "Cancel", key: 3, minWidth: 80);
+                ui.Button(
+                    new Msg(Act.RichLinkSave),
+                    editing ? "Save" : "Add",
+                    ButtonKind.Primary,
+                    key: 4,
+                    minWidth: 80,
+                    disabled: empty).Default();
             }
         }
     }

@@ -30,7 +30,7 @@ public sealed partial class Ui<TMsg>
     /// data and flattens it again. Fills its parent. When the rows carry <see cref="TreeRow.Id"/>s, opening a row
     /// slides its children out from under it and the rows below make room; closing tucks them back.
     /// </summary>
-    public Element<TMsg> TreeView(TreeState state, TreeRow[] rows, int count, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> TreeViewCore(TreeState state, TreeRow[] rows, int count, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
@@ -107,7 +107,7 @@ public sealed partial class Ui<TMsg>
     ///             ui.Text($"{files[r].Size} KB");
     ///         }
     /// </code></example>
-    public Element<TMsg> Table(TableState state, int count, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> TableCore(TableState state, int count, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
@@ -186,7 +186,7 @@ public sealed partial class Ui<TMsg>
     /// row of an icon and text); each is given its column's width, padding and alignment, and read as a cell.
     /// </summary>
     [Keyed]
-    public Element<TMsg> TableRow(TableState state, int row, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> TableRowCore(TableState state, int row, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);

@@ -203,16 +203,28 @@ public sealed partial class GalleryApp
         using (Card(ui, key, "A rotary knob",
             "OnDrag turns it as the pointer goes up or right, OnWheel a step a notch, and OnStep takes the arrows, " +
             "Page keys, Home and End. Value and ValueText make it a slider to a screen reader."))
-        using (ui.Row().Key(1)
-            .FillWidth().Gap(28).WrapItems().AlignItems(Align.Center).Padding(new Edges(24, 22, 24, 18))
-            .Radius(Look.ControlRadius).Fill(StageFill(theme)).Border(1, theme.Border)
-            .Begin())
+        using (ui.Row(
+            key: 1,
+            fillWidth: true,
+            gap: 28,
+            wrapItems: true,
+            alignItems: Align.Center,
+            padding: new Edges(24, 22, 24, 18),
+            radius: Look.ControlRadius,
+            fill: StageFill(theme),
+            border: (1, theme.Border)))
         {
             for (int i = 0; i < _knobs.Length; i++)
                 Knob(ui, theme, i);
-            ui.Text("Drag up or right, scroll, or focus one and use the arrows. Locked is disabled: it dims and " +
-                    "takes nothing.")
-                .Key(10).Width(220).FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
+            ui.Text(
+                "Drag up or right, scroll, or focus one and use the arrows. Locked is disabled: it dims and " +
+                "takes nothing.",
+                key: 10,
+                width: 220,
+                fontSize: Look.Small,
+                textColor: theme.MutedText,
+                wrap: true,
+                lineHeight: 1.4f);
         }
     }
 
@@ -230,14 +242,19 @@ public sealed partial class GalleryApp
             cursor = PointerCursor.NotAllowed;
         else if (knob.Drag.Held)
             cursor = PointerCursor.Grabbing;
-        using (ui.Column().Key(1 + index).Gap(10).AlignItems(Align.Center).Disabled(off).Begin())
+        using (ui.Column(key: 1 + index, gap: 10, alignItems: Align.Center, disabled: off))
         {
-            using (ui.Box().Key(1).Label(KnobNames[index])
-                .Size(KnobSize, KnobSize).Radius(KnobSize / 2)
-                .OnDrag(knob.Drag, msg).OnStep(knob.Steps, msg).OnWheel(knob.Wheel, msg)
-                .Value(knob.Value, 0, 100, 1).ValueText(Percents[knob.Value])
-                .Cursor(cursor)
-                .Begin())
+            using (ui.Column(
+                key: 1,
+                label: KnobNames[index],
+                size: KnobSize,
+                radius: KnobSize / 2,
+                cursor: cursor)
+                .OnDrag(knob.Drag, msg)
+                .OnStep(knob.Steps, msg)
+                .OnWheel(knob.Wheel, msg)
+                .Value(knob.Value, 0, 100, 1)
+                .ValueText(Percents[knob.Value]))
             {
                 // The scale: ticks round the dial from -135° to 135°, lit up to the value, every fifth one longer.
                 int lit = (int)MathF.Round(knob.Value / 100f * (Ticks - 1));
@@ -246,13 +263,20 @@ public sealed partial class GalleryApp
                     float angle = -135 + tick * 270f / (Ticks - 1);
                     float tickLength = tick % 5 == 0 ? 9 : 6;
                     ColorF tickColor = tick <= lit ? theme.Accent : theme.Track;
-                    using (ui.Box().Key(10 + tick).Role(Role.Decoration)
-                        .Absolute(0, 0).Size(KnobSize, KnobSize).Rotate(angle).TransformOrigin(0.5f, 0.5f)
-                        .Begin())
+                    using (ui.Column(
+                        key: 10 + tick,
+                        role: Role.Decoration,
+                        size: KnobSize,
+                        absolute: (0, 0)).Rotate(angle).TransformOrigin(0.5f, 0.5f))
                     {
-                        ui.Box().Key(1)
-                            .Absolute(KnobSize / 2 - 1.5f, 1).Size(3, tickLength)
-                            .Radius(1.5f).Fill(tickColor).Animate(theme.Spring);
+                        ui.Box(
+                            key: 1,
+                            width: 3,
+                            height: tickLength,
+                            radius: 1.5f,
+                            fill: tickColor,
+                            animate: theme.Spring,
+                            absolute: (KnobSize / 2 - 1.5f, 1));
                     }
                 }
                 // The dial, and the indicator on it that turns. It lifts while it's held.
@@ -260,24 +284,30 @@ public sealed partial class GalleryApp
                 float shadowY = knob.Drag.Held ? 6 : 3;
                 float shadowBlur = knob.Drag.Held ? 14 : 8;
                 var shadow = new ColorF(0, 0, 0, theme.IsDark ? 0.45f : 0.18f);
-                using (ui.Box().Key(1).Role(Role.Decoration)
-                    .Absolute(KnobInset, KnobInset).Size(dial, dial)
-                    .Radius(dial / 2).Fill(theme.RaisedSurface).Border(1, theme.Border)
-                    .Shadow(0, shadowY, shadowBlur, shadow)
-                    .Animate(theme.Spring)
-                    .Begin())
-                using (ui.Box().Key(1).Role(Role.Decoration)
-                    .Absolute(0, 0).Size(dial, dial).Rotate(knob.Angle).TransformOrigin(0.5f, 0.5f)
-                    .Animate(theme.Spring)
-                    .Begin())
+                using (ui.Column(
+                    key: 1,
+                    role: Role.Decoration,
+                    size: dial,
+                    radius: dial / 2,
+                    fill: theme.RaisedSurface,
+                    border: (1, theme.Border),
+                    animate: theme.Spring,
+                    absolute: (KnobInset, KnobInset),
+                    shadow: new BoxShadow(0, shadowY, shadowBlur, shadow)))
+                using (ui.Column(
+                    key: 1,
+                    role: Role.Decoration,
+                    size: dial,
+                    animate: theme.Spring,
+                    absolute: (0, 0)).Rotate(knob.Angle).TransformOrigin(0.5f, 0.5f))
                 {
-                    ui.Box().Key(1).Absolute(dial / 2 - 3, 7).Size(6, 14).Radius(3).Fill(theme.Accent);
+                    ui.Box(key: 1, width: 6, height: 14, radius: 3, fill: theme.Accent, absolute: (dial / 2 - 3, 7));
                 }
             }
-            using (ui.Column().Key(2).Role(Role.Decoration).Gap(1).AlignItems(Align.Center).Begin())
+            using (ui.Column(key: 2, role: Role.Decoration, gap: 1, alignItems: Align.Center))
             {
-                ui.Text(Percents[knob.Value]).Key(1).Bold();
-                ui.Text(KnobNames[index]).Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(Percents[knob.Value], key: 1, bold: true);
+                ui.Text(KnobNames[index], key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
         }
     }
@@ -290,39 +320,52 @@ public sealed partial class GalleryApp
         using (Card(ui, key, "A star rating",
             "A radio group drawn as stars. OnPointerMove lights the stars up to the pointer, OnKey takes the arrows " +
             "and 1 to 5, and each star is a radio button that is clicked, not tabbed to."))
-        using (ui.Row().Key(1)
-            .FillWidth().Gap(40).WrapItems().AlignItems(Align.Center).Padding(22)
-            .Radius(Look.ControlRadius).Fill(StageFill(theme)).Border(1, theme.Border)
-            .Begin())
+        using (ui.Row(
+            key: 1,
+            fillWidth: true,
+            gap: 40,
+            wrapItems: true,
+            alignItems: Align.Center,
+            padding: 22,
+            radius: Look.ControlRadius,
+            fill: StageFill(theme),
+            border: (1, theme.Border)))
         {
-            using (ui.Column().Key(1).Gap(8).Begin())
+            using (ui.Column(key: 1, gap: 8))
             {
-                ui.Text("Your rating").Key(1).FontSize(Look.Small).Bold().TextColor(theme.MutedText);
+                ui.Text("Your rating", key: 1, fontSize: Look.Small, bold: true, textColor: theme.MutedText);
                 StarRow(ui, theme, 2, _rating, "Your rating", false);
                 int shown = _rating.Hovered > 0 ? _rating.Hovered : _rating.Value;
-                ui.Text(StarWords[shown]).Key(3).Role(Role.Decoration).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(
+                    StarWords[shown],
+                    key: 3,
+                    role: Role.Decoration,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
             }
-            using (ui.Column().Key(2).Gap(8).Begin())
+            using (ui.Column(key: 2, gap: 8))
             {
-                ui.Text("Disabled").Key(1).FontSize(Look.Small).Bold().TextColor(theme.MutedText);
+                ui.Text("Disabled", key: 1, fontSize: Look.Small, bold: true, textColor: theme.MutedText);
                 StarRow(ui, theme, 2, _ratingOff, "Rating, disabled", true);
-                ui.Text(StarWords[_ratingOff.Value])
-                    .Key(3).Role(Role.Decoration).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(
+                    StarWords[_ratingOff.Value],
+                    key: 3,
+                    role: Role.Decoration,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
             }
-            using (ui.Column().Key(3).Gap(8).Begin())
+            using (ui.Column(key: 3, gap: 8))
             {
-                ui.Text("Shown only").Key(1).FontSize(Look.Small).Bold().TextColor(theme.MutedText);
-                using (ui.Row().Key(2).Role(Role.Image).Label("4 out of 5 stars")
-                    .Gap(2).AlignItems(Align.Center)
-                    .Begin())
+                ui.Text("Shown only", key: 1, fontSize: Look.Small, bold: true, textColor: theme.MutedText);
+                using (ui.Row(key: 2, role: Role.Image, label: "4 out of 5 stars", gap: 2, alignItems: Align.Center))
                 {
                     for (int i = 1; i <= 5; i++)
                     {
                         ColorF color = i <= 4 ? theme.Warning : theme.Track;
-                        ui.Icon(Look.StarFill).Key(i).Role(Role.Decoration).Size(18, 18).TextColor(color);
+                        ui.Icon(Look.StarFill, key: i, role: Role.Decoration, size: 18, textColor: color);
                     }
                 }
-                ui.Text("An image with a name").Key(3).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text("An image with a name", key: 3, fontSize: Look.Small, textColor: theme.MutedText);
             }
         }
     }
@@ -331,26 +374,37 @@ public sealed partial class GalleryApp
     {
         int lit = rating.Hovered > 0 ? rating.Hovered : rating.Value;
         PointerCursor cursor = off ? PointerCursor.NotAllowed : PointerCursor.Pointer;
-        Element<Command> row = ui.Row().Key(key).Role(Role.RadioGroup).Label(label).Disabled(off)
-            .Width(RatingState.Width).Gap(RatingState.Gap).Padding(RatingState.Inset)
-            .Radius(8);
-        if (!off)
+        using (Element<Command> row = ui.Row(
+            key: key,
+            role: Role.RadioGroup,
+            label: label,
+            disabled: off,
+            width: RatingState.Width,
+            gap: RatingState.Gap,
+            padding: RatingState.Inset,
+            radius: 8))
         {
-            row.Focusable()
-                .OnKey(rating.Keys, new Msg(Act.CustomStarKey))
-                .OnPointerMove(rating.Hover, new Msg(Act.CustomStarHover));
-        }
-        using (row.Begin())
-        {
+            if (!off)
+            {
+                row.Focusable()
+                    .OnKey(rating.Keys, new Msg(Act.CustomStarKey))
+                    .OnPointerMove(rating.Hover, new Msg(Act.CustomStarHover));
+            }
             for (int i = 1; i <= RatingState.Stars; i++)
             {
                 // An empty star still reads 3:1, as check asks of an icon.
                 ColorF color = i <= lit ? theme.Warning : theme.MutedText;
                 float scale = rating.Hovered == i ? 1.15f : 1;
-                ui.Icon(Look.StarFill).Key(i).Role(Role.RadioButton).Checked(i == rating.Value).Label(StarWords[i])
-                    .Size(RatingState.StarSize, RatingState.StarSize)
-                    .TextColor(color).Scale(scale).Animate(theme.Spring)
-                    .OnClick(new Msg(Act.CustomRate, i)).TabIndex(-1).Cursor(cursor);
+                ui.Icon(
+                    Look.StarFill,
+                    key: i,
+                    role: Role.RadioButton,
+                    label: StarWords[i],
+                    size: RatingState.StarSize,
+                    textColor: color,
+                    animate: theme.Spring,
+                    onClick: new Msg(Act.CustomRate, i),
+                    cursor: cursor).Checked(i == rating.Value).Scale(scale).TabIndex(-1);
             }
         }
     }
@@ -367,10 +421,16 @@ public sealed partial class GalleryApp
         using (Card(ui, key, "A pad for two values",
             "OnDrag's Point is where the pointer is in the pad, so a press jumps the dot there and a drag carries " +
             "it. OnKey moves it with the arrows. The sliders share its state: move either and the other follows."))
-        using (ui.Row().Key(1)
-            .FillWidth().Gap(36).WrapItems().AlignItems(Align.Center).Padding(22)
-            .Radius(Look.ControlRadius).Fill(StageFill(theme)).Border(1, theme.Border)
-            .Begin())
+        using (ui.Row(
+            key: 1,
+            fillWidth: true,
+            gap: 36,
+            wrapItems: true,
+            alignItems: Align.Center,
+            padding: 22,
+            radius: Look.ControlRadius,
+            fill: StageFill(theme),
+            border: (1, theme.Border)))
         {
             // The dot's centre: warmth left to right, brightness bottom to top, inside the inset.
             float travel = PadSize - 2 * PadInset;
@@ -379,55 +439,95 @@ public sealed partial class GalleryApp
             ColorF from = theme.Accent.WithAlpha(0.85f);
             ColorF to = Look.Partner(_accent).WithAlpha(0.85f);
             PointerCursor cursor = _pad.Held ? PointerCursor.Grabbing : PointerCursor.Crosshair;
-            using (ui.Box().Key(1).Role(Role.Group).Label("Mix pad")
+            using (ui.Column(
+                key: 1,
+                role: Role.Group,
+                label: "Mix pad",
+                size: PadSize,
+                radius: 14)
                 .Description("Arrows move the dot; the sliders beside it read its values")
-                .Size(PadSize, PadSize)
-                .Radius(14).LinearGradient(from, to, 45).Border(1, theme.Border).Clip()
-                .OnDrag(_pad, new Msg(Act.CustomPad)).Focusable().OnKey(_padKey, new Msg(Act.CustomPadKey))
-                .Cursor(cursor)
-                .Begin())
+                .LinearGradient(from, to, 45)
+                .Border(1, theme.Border)
+                .Clip()
+                .OnDrag(_pad, new Msg(Act.CustomPad))
+                .Focusable()
+                .OnKey(_padKey, new Msg(Act.CustomPadKey))
+                .Cursor(cursor))
             {
                 // A grid in quarters, then the crosshair through the dot, then the dot.
                 var gridLine = new ColorF(1, 1, 1, 0.22f);
                 for (int line = 1; line < 4; line++)
                 {
-                    ui.Box().Key(10 + line).Role(Role.Decoration)
-                        .Absolute(line * PadSize / 4, 0).Size(1, PadSize).Fill(gridLine);
-                    ui.Box().Key(20 + line).Role(Role.Decoration)
-                        .Absolute(0, line * PadSize / 4).Size(PadSize, 1).Fill(gridLine);
+                    ui.Box(
+                        key: 10 + line,
+                        role: Role.Decoration,
+                        width: 1,
+                        height: PadSize,
+                        fill: gridLine,
+                        absolute: (line * PadSize / 4, 0));
+                    ui.Box(
+                        key: 20 + line,
+                        role: Role.Decoration,
+                        width: PadSize,
+                        height: 1,
+                        fill: gridLine,
+                        absolute: (0, line * PadSize / 4));
                 }
                 var crosshair = new ColorF(1, 1, 1, 0.75f);
-                ui.Box().Key(30).Role(Role.Decoration)
-                    .Absolute(x - 0.5f, 0).Size(1.5f, PadSize).Fill(crosshair).Animate(theme.Spring);
-                ui.Box().Key(31).Role(Role.Decoration)
-                    .Absolute(0, y - 0.5f).Size(PadSize, 1.5f).Fill(crosshair).Animate(theme.Spring);
+                ui.Box(
+                    key: 30,
+                    role: Role.Decoration,
+                    width: 1.5f,
+                    height: PadSize,
+                    fill: crosshair,
+                    animate: theme.Spring,
+                    absolute: (x - 0.5f, 0));
+                ui.Box(
+                    key: 31,
+                    role: Role.Decoration,
+                    width: PadSize,
+                    height: 1.5f,
+                    fill: crosshair,
+                    animate: theme.Spring,
+                    absolute: (0, y - 0.5f));
                 float puck = _pad.Held ? PuckSize + 6 : PuckSize;
-                ui.Box().Key(32).Role(Role.Decoration)
-                    .Absolute(x - puck / 2, y - puck / 2).Size(puck, puck)
-                    .Radius(puck / 2).Fill(ColorF.White).Border(3, theme.Accent)
-                    .Shadow(0, 4, 12, new ColorF(0, 0, 0, 0.35f)).Animate(theme.Spring);
+                ui.Box(
+                    key: 32,
+                    role: Role.Decoration,
+                    size: puck,
+                    radius: puck / 2,
+                    fill: ColorF.White,
+                    border: (3, theme.Accent),
+                    animate: theme.Spring,
+                    absolute: (x - puck / 2, y - puck / 2),
+                    shadow: new BoxShadow(0, 4, 12, new ColorF(0, 0, 0, 0.35f)));
             }
-            using (ui.Column().Key(2).Gap(14).Width(300).Begin())
+            using (ui.Column(key: 2, gap: 14, width: 300))
             {
                 PadSlider(ui, theme, 1, "Warmth", _padX, new Msg(Act.CustomPadX));
                 PadSlider(ui, theme, 2, "Brightness", _padY, new Msg(Act.CustomPadY));
-                ui.Text("Warmth runs left to right and brightness bottom to top. The dot springs when a key or a " +
-                        "slider moves it, and follows the pointer exactly while it's held.")
-                    .Key(3).FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
+                ui.Text(
+                    "Warmth runs left to right and brightness bottom to top. The dot springs when a key or a " +
+                    "slider moves it, and follows the pointer exactly while it's held.",
+                    key: 3,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText,
+                    wrap: true,
+                    lineHeight: 1.4f);
             }
         }
     }
 
     private static void PadSlider(Ui<Command> ui, Theme theme, int key, string name, SliderState state, Msg msg)
     {
-        using (ui.Column().Key(key).Gap(6).FillWidth().Begin())
+        using (ui.Column(key: key, gap: 6, fillWidth: true))
         {
-            using (ui.Row().Key(1).FillWidth().Role(Role.Decoration).Begin())
+            using (ui.Row(key: 1, fillWidth: true, role: Role.Decoration))
             {
-                ui.Text(name).Key(1).FontSize(Look.Small).Bold().Grow();
-                ui.Text(Percents[(int)state.Value]).Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(name, key: 1, fontSize: Look.Small, bold: true, grow: true);
+                ui.Text(Percents[(int)state.Value], key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
-            ui.Slider(state, msg).Key(2).FillWidth().Label(name);
+            ui.Slider(state, msg, key: 2, fillWidth: true, label: name);
         }
     }
 
@@ -439,16 +539,28 @@ public sealed partial class GalleryApp
         using (Card(ui, key, "A switch with a look of its own",
             "OnClick with Role.Switch and Checked is a switch to the keyboard and to a screen reader, whatever it " +
             "looks like. Space and Enter flip it when it has the focus."))
-        using (ui.Row().Key(1)
-            .FillWidth().Gap(40).WrapItems().AlignItems(Align.Center).Padding(22)
-            .Radius(Look.ControlRadius).Fill(StageFill(theme)).Border(1, theme.Border)
-            .Begin())
+        using (ui.Row(
+            key: 1,
+            fillWidth: true,
+            gap: 40,
+            wrapItems: true,
+            alignItems: Align.Center,
+            padding: 22,
+            radius: Look.ControlRadius,
+            fill: StageFill(theme),
+            border: (1, theme.Border)))
         {
             SkySwitch(ui, theme);
             AlarmSwitch(ui, theme);
-            ui.Text("Both are read as switches, on or off, with their names. The built-in Switch is these same " +
-                    "few lines.")
-                .Key(3).Width(240).FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
+            ui.Text(
+                "Both are read as switches, on or off, with their names. The built-in Switch is these same " +
+                "few lines.",
+                key: 3,
+                width: 240,
+                fontSize: Look.Small,
+                textColor: theme.MutedText,
+                wrap: true,
+                lineHeight: 1.4f);
         }
     }
 
@@ -461,33 +573,57 @@ public sealed partial class GalleryApp
         float craterX = _night ? 13 : 40;
         float nightOpacity = _night ? 1 : 0;
         float starScale = _night ? 1 : 0.2f;
-        using (ui.Row().Key(1).Gap(14).AlignItems(Align.Center).Begin())
+        using (ui.Row(key: 1, gap: 14, alignItems: Align.Center))
         {
-            using (ui.Box().Key(1).Role(Role.Switch).Checked(_night).Label("Night sky")
-                .Size(84, 40)
-                .Radius(20).Fill(sky).Animate(theme.Spring).Clip()
-                .OnClick(new Msg(Act.CustomSky)).Focusable().Cursor(PointerCursor.Pointer)
-                .Begin())
+            using (ui.Column(
+                key: 1,
+                role: Role.Switch,
+                label: "Night sky",
+                width: 84,
+                height: 40,
+                radius: 20,
+                fill: sky,
+                animate: theme.Spring,
+                clip: true,
+                onClick: new Msg(Act.CustomSky),
+                cursor: PointerCursor.Pointer).Checked(_night).Focusable())
             {
                 for (int star = 0; star < 3; star++)
                 {
                     float starY = star == 1 ? 10 : 22;
-                    ui.Box().Key(10 + star).Role(Role.Decoration)
-                        .Absolute(16 + star * 13, starY).Size(3, 3)
-                        .Radius(1.5f).Fill(ColorF.White).Opacity(nightOpacity).Scale(starScale).Animate(theme.Spring);
+                    ui.Box(
+                        key: 10 + star,
+                        role: Role.Decoration,
+                        size: 3,
+                        radius: 1.5f,
+                        fill: ColorF.White,
+                        opacity: nightOpacity,
+                        animate: theme.Spring,
+                        absolute: (16 + star * 13, starY)).Scale(starScale);
                 }
-                using (ui.Box().Key(1).Role(Role.Decoration)
-                    .Absolute(bodyX, 4).Size(32, 32)
-                    .Radius(16).Fill(body).Shadow(0, 2, 6, new ColorF(0, 0, 0, 0.25f)).Animate(theme.Spring)
-                    .Begin())
+                using (ui.Column(
+                    key: 1,
+                    role: Role.Decoration,
+                    size: 32,
+                    radius: 16,
+                    fill: body,
+                    animate: theme.Spring,
+                    absolute: (bodyX, 4),
+                    shadow: new BoxShadow(0, 2, 6, new ColorF(0, 0, 0, 0.25f))))
                 {
                     // The moon's crater, faded out by day.
-                    ui.Box().Key(1).Role(Role.Decoration)
-                        .Absolute(craterX, 6).Size(10, 10)
-                        .Radius(5).Fill(ColorF.FromRgb(0xC9C5D6)).Opacity(nightOpacity).Animate(theme.Spring);
+                    ui.Box(
+                        key: 1,
+                        role: Role.Decoration,
+                        size: 10,
+                        radius: 5,
+                        fill: ColorF.FromRgb(0xC9C5D6),
+                        opacity: nightOpacity,
+                        animate: theme.Spring,
+                        absolute: (craterX, 6));
                 }
             }
-            ui.Text(_night ? "Night" : "Day").Key(2).Bold().Role(Role.Decoration);
+            ui.Text(_night ? "Night" : "Day", key: 2, bold: true, role: Role.Decoration);
         }
     }
 
@@ -498,25 +634,41 @@ public sealed partial class GalleryApp
         ColorF bell = _alarm ? theme.OnAccent : theme.MutedText;
         float tilt = _alarm ? 0 : -14;
         float strike = _alarm ? 0 : 28;
-        using (ui.Row().Key(2).Gap(14).AlignItems(Align.Center).Begin())
+        using (ui.Row(key: 2, gap: 14, alignItems: Align.Center))
         {
-            using (ui.Box().Key(1).Role(Role.Switch).Checked(_alarm).Label("Alarm")
-                .Size(48, 48).Center()
-                .Radius(14).Fill(fill).Animate(theme.Spring)
-                .OnClick(new Msg(Act.CustomAlarm)).Focusable().Cursor(PointerCursor.Pointer)
-                .Begin())
+            using (ui.Column(
+                key: 1,
+                role: Role.Switch,
+                label: "Alarm",
+                size: 48,
+                center: true,
+                radius: 14,
+                fill: fill,
+                animate: theme.Spring,
+                onClick: new Msg(Act.CustomAlarm),
+                cursor: PointerCursor.Pointer).Checked(_alarm).Focusable())
             {
-                ui.Icon(Look.Bell).Key(1).Role(Role.Decoration)
-                    .Size(24, 24)
-                    .TextColor(bell).Rotate(tilt).Animate(theme.Spring);
-                ui.Box().Key(2).Role(Role.Decoration)
-                    .Absolute(10, 23).Size(strike, 2.5f)
-                    .Radius(1.25f).Rotate(45).TransformOrigin(0.5f, 0.5f).Fill(theme.MutedText).Animate(theme.Spring);
+                ui.Icon(
+                    Look.Bell,
+                    key: 1,
+                    role: Role.Decoration,
+                    size: 24,
+                    textColor: bell,
+                    animate: theme.Spring).Rotate(tilt);
+                ui.Box(
+                    key: 2,
+                    role: Role.Decoration,
+                    width: strike,
+                    height: 2.5f,
+                    radius: 1.25f,
+                    fill: theme.MutedText,
+                    animate: theme.Spring,
+                    absolute: (10, 23)).Rotate(45).TransformOrigin(0.5f, 0.5f);
             }
-            using (ui.Column().Key(2).Gap(2).Role(Role.Decoration).Begin())
+            using (ui.Column(key: 2, gap: 2, role: Role.Decoration))
             {
-                ui.Text("Alarm").Key(1).Bold();
-                ui.Text(_alarm ? "7:30 tomorrow" : "Off").Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text("Alarm", key: 1, bold: true);
+                ui.Text(_alarm ? "7:30 tomorrow" : "Off", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
         }
     }
@@ -530,19 +682,23 @@ public sealed partial class GalleryApp
         using (Card(ui, key, "Work in the background",
             "Run(work, done, failed) runs work on the thread pool and posts done's message, or failed's, back to " +
             "Update. Nothing waits on the UI thread, and the exception never reaches the renderer."))
-        using (ui.Column().Key(1)
-            .FillWidth().Gap(14).Padding(22)
-            .Radius(Look.ControlRadius).Fill(StageFill(theme)).Border(1, theme.Border)
-            .Begin())
+        using (ui.Column(
+            key: 1,
+            fillWidth: true,
+            gap: 14,
+            padding: 22,
+            radius: Look.ControlRadius,
+            fill: StageFill(theme),
+            border: (1, theme.Border)))
         {
-            using (ui.Row().Key(1).Gap(12).WrapItems().AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 1, gap: 12, wrapItems: true, alignItems: Align.Center))
             {
-                ui.Button(new Msg(Act.CustomLoad), "Load tasks").Key(1).Disabled(loading);
-                ui.Button(new Msg(Act.CustomLoad, 1), "Load, and fail").Key(2).Disabled(loading);
+                ui.Button(new Msg(Act.CustomLoad), "Load tasks", key: 1, disabled: loading);
+                ui.Button(new Msg(Act.CustomLoad, 1), "Load, and fail", key: 2, disabled: loading);
                 if (_loadState is 2 or 3)
-                    ui.Button(new Msg(Act.CustomLoadClear), "Clear").Key(3);
+                    ui.Button(new Msg(Act.CustomLoadClear), "Clear", key: 3);
                 if (loading)
-                    ui.Spinner().Key(4).Label("Loading");
+                    ui.Spinner(key: 4, label: "Loading");
                 string status = _loadState switch
                 {
                     1 => "Loading on the thread pool…",
@@ -551,21 +707,29 @@ public sealed partial class GalleryApp
                     _ => "Nothing loaded yet.",
                 };
                 ColorF statusColor = _loadState == 3 ? theme.Error : theme.MutedText;
-                ui.Text(status).Key(5).FontSize(Look.Small).TextColor(statusColor);
+                ui.Text(status, key: 5, fontSize: Look.Small, textColor: statusColor);
             }
             if (_loadState == 2 && _fetched != null)
             {
-                using (ui.Column().Key(2).Role(Role.List).Label("Fetched tasks").FillWidth().Gap(2).Begin())
+                using (ui.Column(key: 2, role: Role.List, label: "Fetched tasks", fillWidth: true, gap: 2))
                 {
                     for (int i = 0; i < _fetched.Length; i++)
                     {
-                        using (ui.Row().Key(1 + i).Role(Role.ListItem).Label(_fetched[i])
-                            .FillWidth().Height(36).Padding(10, 0).Gap(10).AlignItems(Align.Center)
-                            .Radius(8).HoverFill(theme.Hover).Transition(Transition.Slide(TransitionEdge.Bottom))
-                            .Begin())
+                        using (ui.Row(
+                            key: 1 + i,
+                            role: Role.ListItem,
+                            label: _fetched[i],
+                            fillWidth: true,
+                            height: 36,
+                            padding: (10, 0),
+                            gap: 10,
+                            alignItems: Align.Center,
+                            radius: 8,
+                            hoverFill: theme.Hover,
+                            transition: Transition.Slide(TransitionEdge.Bottom)))
                         {
-                            ui.Icon(Look.Check).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(theme.Success);
-                            ui.Text(_fetched[i]).Key(2).Role(Role.Decoration);
+                            ui.Icon(Look.Check, key: 1, role: Role.Decoration, size: 16, textColor: theme.Success);
+                            ui.Text(_fetched[i], key: 2, role: Role.Decoration);
                         }
                     }
                 }

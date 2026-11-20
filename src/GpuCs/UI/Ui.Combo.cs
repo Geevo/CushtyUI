@@ -23,7 +23,7 @@ public sealed partial class Ui<TMsg>
     /// text is bold; the list is virtualised. <paramref name="suggestions"/> is the app's list (kept, not copied).
     /// Give it a width; <c>Label</c> names it.
     /// </summary>
-    public Element<TMsg> ComboBox(ComboState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ComboBoxCore(ComboState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
@@ -46,14 +46,14 @@ public sealed partial class Ui<TMsg>
     /// A chip: a label in a rounded pill, with a remove button when <paramref name="remove"/> is given (it delivers
     /// that message). Read as a list item, its button as "Remove" and the label ("Remove dessert").
     /// </summary>
-    public Element<TMsg> Chip(string label, TMsg remove, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ChipCore(string label, TMsg remove, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return Chip(label, remove, hasRemove: true, selected: false, null);
     }
 
     /// <inheritdoc cref="Chip(string, TMsg)"/>
-    public Element<TMsg> Chip(string label, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ChipCore(string label, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return Chip(label, default!, hasRemove: false, selected: false, null);
@@ -96,7 +96,7 @@ public sealed partial class Ui<TMsg>
     /// allows them). Each chip reads as a list item with a "Remove ..." button naming it, before the text. Give it a width;
     /// <c>Label</c> names it. The chips and the text wrap onto more lines as the box fills.
     /// </summary>
-    public Element<TMsg> ChipField(ChipState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ChipFieldCore(ChipState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
@@ -131,7 +131,7 @@ public sealed partial class Ui<TMsg>
         if (state.Active >= state.Count) state.Active = state.Count - 1;
         if (!state.IsOpen || state.Count == 0) return;
         int shown = Math.Min(state.Count, ComboVisibleRows);
-        Element<TMsg> popup = Popup().Key(ComboListKey).Padding(0);
+        Element<TMsg> popup = PopupCore().Key(ComboListKey).Padding(0);
         ref ElementDesc<TMsg> p = ref Items[popup.Index];
         p.Part = ControlPart.ComboList;
         p.Control = state;
@@ -162,7 +162,7 @@ public sealed partial class Ui<TMsg>
             int at = typed.IsEmpty ? -1 : suggestion.AsSpan().IndexOf(typed, StringComparison.OrdinalIgnoreCase);
             if (at < 0) Text(suggestion).Key(1).Grow().Ellipsis();
             else
-                using (Paragraph().Key(2).Grow().Ellipsis().Begin())
+                using (ParagraphCore().Key(2).Grow().Ellipsis().Begin())
                 {
                     ReadOnlySpan<char> s = suggestion;
                     if (at > 0) Span(s[..at]).Key(1);

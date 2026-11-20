@@ -152,7 +152,7 @@ public sealed partial class Ui<TMsg>
 
     private void Calendar(DateState state, TMsg changed)
     {
-        Element<TMsg> popup = Popup().Key(3).Padding(8).Label("Calendar");
+        Element<TMsg> popup = PopupCore().Key(3).Padding(8).Label("Calendar");
         ref ElementDesc<TMsg> p = ref Items[popup.Index];
         p.Part = ControlPart.FieldPopup;
         p.Control = state;
@@ -173,7 +173,7 @@ public sealed partial class Ui<TMsg>
                 Text(title[..n]).Key(2).Grow().Bold().TextAlign(TextAlign.Center);
                 MonthButton(ControlPart.CalNext, s_chevronRight, state, changed, "Next month", hasNext).Key(3);
             }
-            Element<TMsg> grid = Grid().Key(2).Columns(7).Gap(2).Label("Days");
+            Element<TMsg> grid = GridCore().Key(2).Columns(7).Gap(2).Label("Days");
             ref ElementDesc<TMsg> g = ref Items[grid.Index];
             g.Part = ControlPart.CalGrid;
             g.Control = state;
@@ -259,7 +259,7 @@ public sealed partial class Ui<TMsg>
 
     private void ColorPicker(ColorState state, ColorF color, TMsg changed)
     {
-        Element<TMsg> popup = Popup().Key(4).Padding(12).Label("Colour");
+        Element<TMsg> popup = PopupCore().Key(4).Padding(12).Label("Colour");
         ref ElementDesc<TMsg> p = ref Items[popup.Index];
         p.Part = ControlPart.FieldPopup;
         p.Control = state;

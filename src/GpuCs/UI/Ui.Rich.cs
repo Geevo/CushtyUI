@@ -58,14 +58,14 @@ public sealed partial class Ui<TMsg>
     /// Ctrl+click on a link, set <see cref="RichTextState.LinkAction"/> and deliver <paramref name="link"/>.
     /// It scrolls; give it a height (or <c>Grow</c>). Without one it is four lines tall.
     /// </summary>
-    public Element<TMsg> RichTextEditor(RichTextState state, TMsg changed, TMsg link, RichTextStyle style = default, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> RichTextEditorCore(RichTextState state, TMsg changed, TMsg link, RichTextStyle style = default, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return RichTextEditor(state, changed, link, hasLink: true, style, placeholder);
     }
 
     /// <inheritdoc cref="RichTextEditor(RichTextState, TMsg, TMsg, RichTextStyle, string?)"/>
-    public Element<TMsg> RichTextEditor(RichTextState state, TMsg changed, RichTextStyle style = default, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> RichTextEditorCore(RichTextState state, TMsg changed, RichTextStyle style = default, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return RichTextEditor(state, changed, default, hasLink: false, style, placeholder);
@@ -139,7 +139,7 @@ public sealed partial class Ui<TMsg>
                 BoxCore().Key(2).Width(3).FillHeight().Radius(1.5f).Fill(style.RuleColor.A > 0 ? style.RuleColor : Theme.Border).Role(UI.Role.Decoration);
                 BoxCore().Key(3).Width(10);
             }
-            Element<TMsg> para = Paragraph().Key(4).Wrap().Grow().Font(style.Regular).FontSize(size).TextColor(color);
+            Element<TMsg> para = ParagraphCore().Key(4).Wrap().Grow().Font(style.Regular).FontSize(size).TextColor(color);
             ref ElementDesc<TMsg> p = ref Items[para.Index];
             p.Part = ControlPart.RichBlock;
             p.OptionIndex = b;

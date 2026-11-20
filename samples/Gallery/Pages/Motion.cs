@@ -86,36 +86,43 @@ public sealed partial class GalleryApp
             "A spring is a duration and a bounce. Press a pill to send it to the other end, again before it lands " +
             "to turn it mid-flight. Each lane has its own spring."))
         {
-            using (ui.Row().Key(1).Gap(16).WrapItems(balance: true).Begin())
+            using (ui.Row(key: 1, gap: 16).WrapItems(balance: true))
             {
                 for (int i = 0; i < LaneSprings.Length; i++)
                     Lane(ui, i);
             }
-            ui.Button(new Msg(Act.MotionAllPills), "Send them all").Key(2).AlignSelf(Align.Start);
-            using (ui.Row().Key(3).Gap(32).WrapItems().AlignItems(Align.Center).Padding(new Edges(12, 0, 0, 0)).Begin())
+            ui.Button(new Msg(Act.MotionAllPills), "Send them all", key: 2, alignSelf: Align.Start);
+            using (ui.Row(key: 3, gap: 32, wrapItems: true, alignItems: Align.Center, padding: new Edges(12, 0, 0, 0)))
             {
                 var spec = new SpringSpec(_springDuration.Value, _springBounce.Value);
-                using (ui.Column().Key(1).Gap(12).Begin())
+                using (ui.Column(key: 1, gap: 12))
                 {
-                    ui.Text("Your own spring").Key(1).Bold();
+                    ui.Text("Your own spring", key: 1, bold: true);
                     // The ball, 48 px, 8 px in from either end of the 420 px track.
                     float ballX = _ballRight ? 420 - 56 : 8;
-                    using (ui.Box().Key(2).Size(420, 64).Radius(32).Fill(theme.Hover).Begin())
+                    using (ui.Column(key: 2, width: 420, height: 64, radius: 32, fill: theme.Hover))
                     {
-                        ui.Box().Key(1).Role(Role.Decoration)
-                            .Absolute(ballX, 8).Size(48, 48)
-                            .Radius(24).LinearGradient(theme.Accent, Look.Partner(_accent), 135)
+                        ui.Box(
+                            key: 1,
+                            role: Role.Decoration,
+                            size: 48,
+                            radius: 24,
+                            absolute: (ballX, 8))
+                            .LinearGradient(theme.Accent, Look.Partner(_accent), 135)
                             .Animate(spec);
                     }
-                    ui.Button(new Msg(Act.MotionSend), "Send it", ButtonKind.Primary).Key(3).AlignSelf(Align.Start);
+                    ui.Button(new Msg(Act.MotionSend), "Send it", ButtonKind.Primary, key: 3, alignSelf: Align.Start);
                 }
-                using (ui.Column().Key(2).Gap(10).Begin())
+                using (ui.Column(key: 2, gap: 10))
                 {
                     SpringSlider(ui, 1, "Duration", _springDuration);
                     SpringSlider(ui, 2, "Bounce", _springBounce);
-                    ui.Text($"new SpringSpec({_springDuration.Value:0.00}, {_springBounce.Value:0.00}): " +
-                            $"stiffness {spec.Stiffness:0}, damping {spec.Damping:0.0}.").Key(3)
-                        .FontSize(Look.Small).TextColor(theme.MutedText);
+                    ui.Text(
+                        $"new SpringSpec({_springDuration.Value:0.00}, {_springBounce.Value:0.00}): " +
+                        $"stiffness {spec.Stiffness:0}, damping {spec.Damping:0.0}.",
+                        key: 3,
+                        fontSize: Look.Small,
+                        textColor: theme.MutedText);
                 }
             }
         }
@@ -130,49 +137,77 @@ public sealed partial class GalleryApp
             "Morphs",
             "Give two elements the same Morph key and let one replace the other: the new one starts where the old " +
             "one was, with its size, corners and colour, and springs to its own. Their contents cross-fade."))
-        using (ui.Row().Key(1).Gap(48).WrapItems().Begin())
+        using (ui.Row(key: 1, gap: 48, wrapItems: true))
         {
-            using (ui.Column().Key(1).Gap(14).Width(260).Begin())
+            using (ui.Column(key: 1, gap: 14, width: 260))
             {
-                using (ui.Row().Key(1).Height(48).AlignItems(Align.Center).Begin())
+                using (ui.Row(key: 1, height: 48, alignItems: Align.Center))
                     SaveButton(ui);
-                ui.Text("A button becomes its own spinner while it works, then a check. It goes back by itself.").Key(2)
-                    .Wrap()
-                    .FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(
+                    "A button becomes its own spinner while it works, then a check. It goes back by itself.",
+                    key: 2,
+                    wrap: true,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
             }
-            using (ui.Column().Key(2).Gap(14).Begin())
-            using (ui.Box().Key(1).Size(380, 170).Begin())
+            using (ui.Column(key: 2, gap: 14))
+            using (ui.Column(key: 1, width: 380, height: 170))
             {
                 if (!_panel)
                 {
-                    ui.Text("A round button opens into a panel and closes back into it.").Key(3)
-                        .Absolute(0, 72).Width(260).Wrap()
-                        .FontSize(Look.Small).TextColor(theme.MutedText);
-                    using (ui.Box().Key(1).Role(Role.Button).Label("Open the note").Tooltip("Open the note")
-                        .Absolute(0, 0).Size(56, 56).Center()
-                        .Radius(28).Fill(theme.Accent).Shadow(0, 6, 16, theme.Accent.WithAlpha(0.35f))
-                        .Morph(7002).OnClick(new Msg(Act.MotionPanel))
-                        .Begin())
-                        ui.Icon(Look.Plus).Key(1).Size(24, 24).TextColor(theme.OnAccent);
+                    ui.Text(
+                        "A round button opens into a panel and closes back into it.",
+                        key: 3,
+                        width: 260,
+                        wrap: true,
+                        fontSize: Look.Small,
+                        textColor: theme.MutedText,
+                        absolute: (0, 72));
+                    using (ui.Column(
+                        key: 1,
+                        role: Role.Button,
+                        label: "Open the note",
+                        tooltip: "Open the note",
+                        size: 56,
+                        center: true,
+                        radius: 28,
+                        fill: theme.Accent,
+                        onClick: new Msg(Act.MotionPanel),
+                        absolute: (0, 0),
+                        shadow: new BoxShadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)),
+                        morph: 7002))
+                        ui.Icon(Look.Plus, key: 1, size: 24, textColor: theme.OnAccent);
                 }
                 else
                 {
                     ColorF shadow = new(0, 0, 0, theme.IsDark ? 0.45f : 0.14f);
-                    using (ui.Column().Key(2)
-                        .Absolute(0, 0).Size(380, 170).Padding(20).Gap(10)
-                        .Radius(24).Fill(theme.RaisedSurface).Border(1, theme.Border).Shadow(0, 12, 32, shadow).Clip()
-                        .Morph(7002)
-                        .Begin())
+                    using (ui.Column(
+                        key: 2,
+                        width: 380,
+                        height: 170,
+                        padding: 20,
+                        gap: 10,
+                        radius: 24,
+                        fill: theme.RaisedSurface,
+                        border: (1, theme.Border),
+                        clip: true,
+                        absolute: (0, 0),
+                        shadow: new BoxShadow(0, 12, 32, shadow),
+                        morph: 7002))
                     {
-                        using (ui.Row().Key(1).AlignItems(Align.Center).Begin())
+                        using (ui.Row(key: 1, alignItems: Align.Center))
                         {
-                            ui.Text("A quick note").Key(1).Grow().FontSize(Look.Lead).Bold();
-                            ui.Button(new Msg(Act.MotionPanel), "Close").Key(2);
+                            ui.Text("A quick note", key: 1, grow: true, fontSize: Look.Lead, bold: true);
+                            ui.Button(new Msg(Act.MotionPanel), "Close", key: 2);
                         }
-                        ui.Text("The round button opened into this panel. Close it and the panel shrinks back into " +
-                                "the button, its text fading as it goes.").Key(2)
-                            .Wrap()
-                            .FontSize(Look.Small).TextColor(theme.MutedText).LineHeight(1.4f);
+                        ui.Text(
+                            "The round button opened into this panel. Close it and the panel shrinks back into " +
+                            "the button, its text fading as it goes.",
+                            key: 2,
+                            fontSize: Look.Small,
+                            textColor: theme.MutedText,
+                            wrap: true,
+                            lineHeight: 1.4f);
                     }
                 }
             }
@@ -185,24 +220,31 @@ public sealed partial class GalleryApp
         Theme theme = ui.Theme;
         if (_save == Saving)
         {
-            using (ui.Box().Key(2).Size(44, 44).Center().Radius(22).Fill(theme.Accent).Morph(7001).Begin())
-                ui.Spinner().Key(1).Label("Saving").TextColor(theme.OnAccent);
+            using (ui.Column(key: 2, size: 44, center: true, radius: 22, fill: theme.Accent, morph: 7001))
+                ui.Spinner(key: 1, label: "Saving", textColor: theme.OnAccent);
         }
         else if (_save == Saved)
         {
-            using (ui.Row().Key(3).Role(Role.Button).Label("Saved")
-                .Height(44).Padding(18, 0).Gap(8).AlignItems(Align.Center)
-                .Radius(22).Fill(theme.Success)
-                .Morph(7001).OnClick(new Msg(Act.MotionSaveReset))
-                .Begin())
+            using (ui.Row(
+                key: 3,
+                role: Role.Button,
+                label: "Saved",
+                height: 44,
+                padding: (18, 0),
+                gap: 8,
+                alignItems: Align.Center,
+                radius: 22,
+                fill: theme.Success,
+                onClick: new Msg(Act.MotionSaveReset),
+                morph: 7001))
             {
-                ui.Icon(Look.Check).Key(1).Size(18, 18).TextColor(new ColorF(1, 1, 1));
-                ui.Text("Saved").Key(2).Bold().TextColor(new ColorF(1, 1, 1));
+                ui.Icon(Look.Check, key: 1, size: 18, textColor: new ColorF(1, 1, 1));
+                ui.Text("Saved", key: 2, bold: true, textColor: new ColorF(1, 1, 1));
             }
         }
         else
         {
-            ui.Button(new Msg(Act.MotionSave), "Save changes", ButtonKind.Primary).Key(1).Morph(7001);
+            ui.Button(new Msg(Act.MotionSave), "Save changes", ButtonKind.Primary, key: 1, morph: 7001);
         }
     }
 
@@ -216,36 +258,48 @@ public sealed partial class GalleryApp
             "When the replacing element has a Transition, the change can fade, slide, push or zoom instead of " +
             "morphing. The gallery's pages change this way."))
         {
-            using (ui.Row().Key(1).Gap(16).WrapItems().AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 1, gap: 16, wrapItems: true, alignItems: Align.Center))
             {
-                using (ui.Segmented().Key(1).Label("Transition").Begin())
+                using (ui.Segmented(key: 1, label: "Transition"))
                 {
                     for (int i = 0; i < TransitionNames.Length; i++)
-                        ui.Segment(_transition == i, new Msg(Act.MotionKind, i), TransitionNames[i]).Key(i + 1);
+                        ui.Segment(_transition == i, new Msg(Act.MotionKind, i), TransitionNames[i], key: i + 1);
                 }
-                ui.Button(new Msg(Act.MotionPrev), "Previous").Key(2);
-                ui.Button(new Msg(Act.MotionNext), "Next", ButtonKind.Primary).Key(3);
+                ui.Button(new Msg(Act.MotionPrev), "Previous", key: 2);
+                ui.Button(new Msg(Act.MotionNext), "Next", ButtonKind.Primary, key: 3);
             }
-            using (ui.Box().Key(2).Size(644, 210).Radius(18).Fill(theme.Hover).Clip().Begin())
+            using (ui.Column(key: 2, width: 644, height: 210, radius: 18, fill: theme.Hover, clip: true))
             {
                 RectF rect = SlideRects[_slide];
                 bool circle = _slide == CircleSlide;
                 // Each slide a gradient between two of the lane colours, deep enough for white text.
                 ColorF from = LaneColors[_slide * 2 % LaneColors.Length].ReadableOn(ColorF.White, 5.5f);
                 ColorF to = LaneColors[((_slide * 2) + 3) % LaneColors.Length].ReadableOn(ColorF.White, 5.5f);
-                using (ui.Column().Key(10 + _slide)
-                    .Absolute(rect.X, rect.Y).Size(rect.Width, rect.Height).Padding(20).Gap(6)
-                    .Justify(circle ? Justify.Center : Justify.End).AlignItems(circle ? Align.Center : Align.Start)
-                    .Radius(circle ? 75 : 20).LinearGradient(from, to, 135)
-                    .Morph(7003).Transition(SlideTransition())
-                    .Begin())
+                using (ui.Column(
+                    key: 10 + _slide,
+                    width: rect.Width,
+                    height: rect.Height,
+                    padding: 20,
+                    gap: 6,
+                    justify: circle ? Justify.Center : Justify.End,
+                    alignItems: circle ? Align.Center : Align.Start,
+                    radius: circle ? 75 : 20,
+                    absolute: (rect.X, rect.Y)).LinearGradient(from, to, 135).Morph(7003).Transition(SlideTransition()))
                 {
-                    ui.Text(SlideTitles[_slide]).Key(1).FontSize(Look.Lead).Bold().TextColor(new ColorF(1, 1, 1));
+                    ui.Text(
+                        SlideTitles[_slide],
+                        key: 1,
+                        fontSize: Look.Lead,
+                        bold: true,
+                        textColor: new ColorF(1, 1, 1));
                     if (!circle)
                     {
-                        ui.Text(SlideTexts[_slide]).Key(2)
-                            .Wrap()
-                            .FontSize(Look.Small).TextColor(new ColorF(1, 1, 1, 0.92f));
+                        ui.Text(
+                            SlideTexts[_slide],
+                            key: 2,
+                            wrap: true,
+                            fontSize: Look.Small,
+                            textColor: new ColorF(1, 1, 1, 0.92f));
                     }
                 }
             }
@@ -261,35 +315,52 @@ public sealed partial class GalleryApp
             "Liquid",
             "Shapes in a Liquid group are drawn as one. Near each other they grow a neck and run together; pulled " +
             "apart they break into drops. The blend is how far apart they start to join."))
-        using (ui.Row().Key(1).Gap(40).WrapItems().Begin())
+        using (ui.Row(key: 1, gap: 40, wrapItems: true))
         {
-            using (ui.Column().Key(1).Gap(14).Begin())
+            using (ui.Column(key: 1, gap: 14))
             {
-                using (ui.Box().Key(1).Size(440, 180).Radius(18).Fill(theme.Hover).Clip().Begin())
-                using (ui.Box().Key(1).Absolute(0, 0).Size(440, 180).Liquid(_blend.Value).Begin())
+                using (ui.Column(key: 1, width: 440, height: 180, radius: 18, fill: theme.Hover, clip: true))
+                using (ui.Column(key: 1, width: 440, height: 180, absolute: (0, 0)).Liquid(_blend.Value))
                 {
                     // A big drop and a small one, the small one's centre "Apart" px past the big one's edge.
                     float smallX = 160 + _apart.Value - 35;
-                    ui.Box().Key(1).Role(Role.Decoration).Absolute(40, 30).Size(120, 120).Radius(60).Fill(theme.Accent);
-                    ui.Box().Key(2).Role(Role.Decoration).Absolute(smallX, 55).Size(70, 70).Radius(35)
-                        .Fill(theme.Accent);
+                    ui.Box(
+                        key: 1,
+                        role: Role.Decoration,
+                        size: 120,
+                        radius: 60,
+                        fill: theme.Accent,
+                        absolute: (40, 30));
+                    ui.Box(
+                        key: 2,
+                        role: Role.Decoration,
+                        size: 70,
+                        radius: 35,
+                        fill: theme.Accent,
+                        absolute: (smallX, 55));
                 }
                 SpringSlider(ui, 2, "Apart", _apart);
                 SpringSlider(ui, 3, "Blend", _blend);
             }
-            using (ui.Column().Key(2).Gap(14).Begin())
+            using (ui.Column(key: 2, gap: 14))
             {
-                using (ui.Box().Key(1).Size(260, 220).Liquid(28).Begin())
+                using (ui.Column(key: 1, width: 260, height: 220).Liquid(28))
                     ActionCluster(ui);
                 if (_clusterPicked < 0)
                 {
-                    ui.Text("Press + and the actions run out of it.").Key(2)
-                        .FontSize(Look.Small).TextColor(theme.MutedText);
+                    ui.Text(
+                        "Press + and the actions run out of it.",
+                        key: 2,
+                        fontSize: Look.Small,
+                        textColor: theme.MutedText);
                 }
                 else
                 {
-                    ui.Text($"You picked {ClusterNames[_clusterPicked]}.").Key(2)
-                        .FontSize(Look.Small).TextColor(theme.MutedText);
+                    ui.Text(
+                        $"You picked {ClusterNames[_clusterPicked]}.",
+                        key: 2,
+                        fontSize: Look.Small,
+                        textColor: theme.MutedText);
                 }
             }
         }
@@ -311,36 +382,52 @@ public sealed partial class GalleryApp
             float x = CentreX - 24 + (reach * (float)Math.Cos(angle));
             float y = CentreY - 24 - (reach * (float)Math.Sin(angle));
             // Closed, the actions sit under the + as part of its drop, out of reach of clicks and Tab.
-            var action = ui.Box().Key(i + 1)
-                .Absolute(x, y).Size(48, 48).Center()
-                .Radius(24).Fill(theme.Accent)
-                .Animate(new SpringSpec(0.5 + (0.08 * i), 0.2));
-            if (_cluster)
+            using (Element<Command> action = ui.Column(
+                key: i + 1,
+                size: 48,
+                center: true,
+                radius: 24,
+                fill: theme.Accent,
+                animate: new SpringSpec(0.5 + (0.08 * i), 0.2),
+                absolute: (x, y)))
             {
-                action.OnClick(new Msg(Act.MotionClusterPick, i))
-                    .Role(Role.Button).Label(ClusterNames[i]).Tooltip(ClusterNames[i]);
-            }
-            else
-            {
-                action.Role(Role.Decoration);
-            }
-            float iconOpacity = _cluster ? 1 : 0;
-            float iconScale = _cluster ? 1 : 0.4f;
-            using (action.Begin())
-            {
-                ui.Icon(ClusterIcons[i]).Key(1)
-                    .Size(20, 20)
-                    .TextColor(theme.OnAccent).Opacity(iconOpacity).Scale(iconScale).Animate(theme.Spring);
+                if (_cluster)
+                {
+                    action.OnClick(new Msg(Act.MotionClusterPick, i))
+                        .Role(Role.Button).Label(ClusterNames[i]).Tooltip(ClusterNames[i]);
+                }
+                else
+                {
+                    action.Role(Role.Decoration);
+                }
+                float iconOpacity = _cluster ? 1 : 0;
+                float iconScale = _cluster ? 1 : 0.4f;
+                ui.Icon(
+                    ClusterIcons[i],
+                    key: 1,
+                    size: 20,
+                    textColor: theme.OnAccent,
+                    opacity: iconOpacity,
+                    animate: theme.Spring).Scale(iconScale);
             }
         }
         string name = _cluster ? "Close the actions" : "More actions";
-        using (ui.Box().Key(4).Role(Role.Button).Label(name)
-            .Absolute(CentreX - 32, CentreY - 32).Size(64, 64).Center()
-            .Radius(32).Fill(theme.Accent)
-            .OnClick(new Msg(Act.MotionCluster))
-            .Begin())
-            ui.Icon(Look.Plus).Key(1).Size(26, 26).TextColor(theme.OnAccent).Rotate(_cluster ? 45 : 0)
-                .Animate(theme.Spring);
+        using (ui.Column(
+            key: 4,
+            role: Role.Button,
+            label: name,
+            size: 64,
+            center: true,
+            radius: 32,
+            fill: theme.Accent,
+            onClick: new Msg(Act.MotionCluster),
+            absolute: (CentreX - 32, CentreY - 32)))
+            ui.Icon(
+                Look.Plus,
+                key: 1,
+                size: 26,
+                textColor: theme.OnAccent,
+                animate: theme.Spring).Rotate(_cluster ? 45 : 0);
     }
 
     private void MotionGlass(Ui<Command> ui)
@@ -353,29 +440,41 @@ public sealed partial class GalleryApp
             "Glass shows what is behind it, blurred and bent at its edge. It follows what moves under it; over " +
             "still content it costs nothing more. The Glass page has much more."))
         {
-            using (ui.Box().Key(1).Size(644, 200).Radius(18).Fill(theme.Hover).Clip().Begin())
+            using (ui.Column(key: 1, width: 644, height: 200, radius: 18, fill: theme.Hover, clip: true))
             {
                 for (int i = 0; i < LaneColors.Length; i++)
                 {
                     // A row of shapes 110 px apart, zigzagging, that runs left to right or back again.
                     float x = _glassShift ? 520 - (i * 110) : 30 + (i * 110);
                     float y = i % 2 == 0 ? 30 : 100;
-                    ui.Box().Key(i + 1).Role(Role.Decoration)
-                        .Absolute(x, y).Size(84, 84)
-                        .Radius(i == 2 ? 20 : 42).Fill(LaneColors[i])
-                        .Animate(LaneSprings[i]);
+                    ui.Box(
+                        key: i + 1,
+                        role: Role.Decoration,
+                        size: 84,
+                        radius: i == 2 ? 20 : 42,
+                        fill: LaneColors[i],
+                        animate: LaneSprings[i],
+                        absolute: (x, y));
                 }
-                using (ui.Column().Key(10)
-                    .Absolute(162, 46).Size(320, 108).Padding(20).Gap(6).Justify(Justify.Center)
-                    .Radius(26).Glass()
-                    .Begin())
+                using (ui.Column(
+                    key: 10,
+                    width: 320,
+                    height: 108,
+                    padding: 20,
+                    gap: 6,
+                    justify: Justify.Center,
+                    radius: 26,
+                    absolute: (162, 46)).Glass())
                 {
-                    ui.Text("Glass").Key(1).FontSize(Look.Lead).Bold();
-                    ui.Text("Its tint, blur and lens come from the theme.").Key(2)
-                        .FontSize(Look.Small).TextColor(theme.MutedText);
+                    ui.Text("Glass", key: 1, fontSize: Look.Lead, bold: true);
+                    ui.Text(
+                        "Its tint, blur and lens come from the theme.",
+                        key: 2,
+                        fontSize: Look.Small,
+                        textColor: theme.MutedText);
                 }
             }
-            ui.Button(new Msg(Act.MotionGlass), "Move the shapes").Key(2).AlignSelf(Align.Start);
+            ui.Button(new Msg(Act.MotionGlass), "Move the shapes", key: 2, alignSelf: Align.Start);
         }
     }
 
@@ -389,30 +488,35 @@ public sealed partial class GalleryApp
             "Reduce motion snaps every change to its end, for people who find motion hard; it changes the whole " +
             "gallery. Motion Off moves only what asks for it with Animate. Snap places one element at once."))
         {
-            using (ui.Row().Key(1).Gap(28).WrapItems().AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 1, gap: 28, wrapItems: true, alignItems: Align.Center))
             {
-                ui.Switch(ReducedMotion, new Msg(Act.MotionReduce), "Reduce motion").Key(1);
-                using (ui.Segmented().Key(2).Label("Motion").Begin())
+                ui.Switch(ReducedMotion, new Msg(Act.MotionReduce), "Reduce motion", key: 1);
+                using (ui.Segmented(key: 2, label: "Motion"))
                 {
-                    ui.Segment(Motion == MotionMode.Full, new Msg(Act.MotionMode, 0), "Full").Key(1);
-                    ui.Segment(Motion == MotionMode.Off, new Msg(Act.MotionMode, 1), "Off").Key(2);
+                    ui.Segment(Motion == MotionMode.Full, new Msg(Act.MotionMode, 0), "Full", key: 1);
+                    ui.Segment(Motion == MotionMode.Off, new Msg(Act.MotionMode, 1), "Off", key: 2);
                 }
-                ui.Button(new Msg(Act.MotionMove), "Move them", ButtonKind.Primary).Key(3);
+                ui.Button(new Msg(Act.MotionMove), "Move them", ButtonKind.Primary, key: 3);
             }
-            using (ui.Column().Key(2).Gap(10).Begin())
+            using (ui.Column(key: 2, gap: 10))
             {
                 for (int i = 0; i < MoveNames.Length; i++)
                 {
-                    using (ui.Row().Key(i + 1).Gap(16).AlignItems(Align.Center).Begin())
+                    using (ui.Row(key: i + 1, gap: 16, alignItems: Align.Center))
                     {
-                        ui.Text(MoveNames[i]).Key(1).Width(130).FontSize(Look.Small);
-                        using (ui.Box().Key(2).Size(420, 40).Radius(20).Fill(theme.Hover).Begin())
+                        ui.Text(MoveNames[i], key: 1, width: 130, fontSize: Look.Small);
+                        using (ui.Column(key: 2, width: 420, height: 40, radius: 20, fill: theme.Hover))
                         {
                             // A 100 px chip, 4 px in from either end of the 420 px track.
                             float chipX = _moved ? 420 - 104 : 4;
-                            Element<Command> chip = ui.Box().Key(1).Role(Role.Decoration)
-                                .Absolute(chipX, 4).Size(100, 32)
-                                .Radius(16).Fill(LaneColors[i]);
+                            Element<Command> chip = ui.Box(
+                                key: 1,
+                                role: Role.Decoration,
+                                width: 100,
+                                height: 32,
+                                radius: 16,
+                                fill: LaneColors[i],
+                                absolute: (chipX, 4));
                             // The first moves by default, the second snaps, the third has its own spring.
                             if (i == 1)
                                 chip.Snap();
@@ -422,36 +526,43 @@ public sealed partial class GalleryApp
                     }
                 }
             }
-            ui.Text(MotionNote()).Key(3).Wrap().FontSize(Look.Small).TextColor(theme.MutedText);
+            ui.Text(MotionNote(), key: 3, wrap: true, fontSize: Look.Small, textColor: theme.MutedText);
         }
     }
 
     private void Lane(Ui<Command> ui, int lane)
     {
         Theme theme = ui.Theme;
-        using (ui.Column().Key(lane + 1).Width(150).Gap(6).Begin())
+        using (ui.Column(key: lane + 1, width: 150, gap: 6))
         {
             // The pill, 64 px, 10 px in from the top or the bottom of its 200 px lane.
             float pillY = _laneUp[lane] ? 10 : 200 - 74;
-            using (ui.Box().Key(1).Size(150, 200).Radius(20).Fill(theme.Hover).Begin())
-            using (ui.Box().Key(1).Role(Role.Button).Label(LaneNames[lane])
-                .Absolute(10, pillY).Size(130, 64)
-                .Radius(16).Fill(LaneColors[lane]).HoverFill(LaneColors[lane].WithAlpha(0.8f))
-                .Animate(LaneSprings[lane]).OnClick(new Msg(Act.MotionPill, lane))
-                .Begin())
+            using (ui.Column(key: 1, width: 150, height: 200, radius: 20, fill: theme.Hover))
+            using (ui.Column(
+                key: 1,
+                role: Role.Button,
+                label: LaneNames[lane],
+                width: 130,
+                height: 64,
+                radius: 16,
+                fill: LaneColors[lane],
+                hoverFill: LaneColors[lane].WithAlpha(0.8f),
+                animate: LaneSprings[lane],
+                onClick: new Msg(Act.MotionPill, lane),
+                absolute: (10, pillY)))
             {
             }
-            ui.Text(LaneNames[lane]).Key(2).FontSize(Look.Small).Bold();
-            ui.Text(LaneNotes[lane]).Key(3).FontSize(Look.Caption).TextColor(theme.MutedText);
+            ui.Text(LaneNames[lane], key: 2, fontSize: Look.Small, bold: true);
+            ui.Text(LaneNotes[lane], key: 3, fontSize: Look.Caption, textColor: theme.MutedText);
         }
     }
 
     private static void SpringSlider(Ui<Command> ui, int key, string label, SliderState state)
     {
-        using (ui.Row().Key(key).Gap(12).AlignItems(Align.Center).Begin())
+        using (ui.Row(key: key, gap: 12, alignItems: Align.Center))
         {
-            ui.Text(label).Key(1).FontSize(Look.Small).Width(64);
-            ui.Slider(state, new Msg(Act.MotionSlide)).Key(2).Width(240).Label(label);
+            ui.Text(label, key: 1, fontSize: Look.Small, width: 64);
+            ui.Slider(state, new Msg(Act.MotionSlide), key: 2, width: 240, label: label);
         }
     }
 

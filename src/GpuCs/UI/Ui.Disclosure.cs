@@ -19,7 +19,7 @@ public sealed partial class Ui<TMsg>
     /// using (ui.Expander(state.Advanced, Msg.ToggleAdvanced, "Advanced").Begin())
     ///     ui.Checkbox(state.Proxy, Msg.ToggleProxy, "Use a proxy");
     /// </code></example>
-    public Element<TMsg> Expander(bool open, TMsg toggle, ReadOnlySpan<char> title, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ExpanderCore(bool open, TMsg toggle, ReadOnlySpan<char> title, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
@@ -64,7 +64,7 @@ public sealed partial class Ui<TMsg>
     /// Which sections are open is the app's: to keep at most one open, open the one whose index the app keeps and have
     /// each toggle set it (or clear it when that one is toggled again).
     /// </summary>
-    public Element<TMsg> Accordion([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> AccordionCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> e = ColumnCore().FillWidth().Border(1, Theme.Border).Radius(Theme.Radius).Clip().Animate(Theme.Spring)
@@ -131,14 +131,14 @@ public sealed partial class Ui<TMsg>
     /// status (an alert for <see cref="NoticeKind.Error"/>), announced when it appears without taking the focus.
     /// <c>Begin()</c> it to add actions (buttons) after the text.
     /// </summary>
-    public Element<TMsg> Banner(NoticeKind kind, ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> BannerCore(NoticeKind kind, ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return Banner(kind, text, default, hasClose: false);
     }
 
     /// <summary>A banner with a close button at its end that delivers <paramref name="close"/>; the app stops describing it.</summary>
-    public Element<TMsg> Banner(NoticeKind kind, ReadOnlySpan<char> text, TMsg close, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> BannerCore(NoticeKind kind, ReadOnlySpan<char> text, TMsg close, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return Banner(kind, text, close, hasClose: true);
@@ -165,7 +165,7 @@ public sealed partial class Ui<TMsg>
     /// page or a card: a status in a table cell or beside a name (Active, Pending, Failed, Away). It keeps its own
     /// width wherever it is put, a table cell or a stretching column included. Read as its text.
     /// </summary>
-    public Element<TMsg> Badge(ReadOnlySpan<char> text, NoticeKind kind = NoticeKind.Info, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> BadgeCore(ReadOnlySpan<char> text, NoticeKind kind = NoticeKind.Info, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ColorF color = NoticeColor(kind), fill = color with { A = Theme.IsDark ? 0.2f : 0.13f };
@@ -225,7 +225,7 @@ public sealed partial class Ui<TMsg>
     /// taking the focus. An action, a close or a timeout sets <see cref="ToastState.Event"/> and
     /// <see cref="ToastState.Target"/> and delivers <paramref name="changed"/>.
     /// </summary>
-    public Element<TMsg> Toasts(ToastState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ToastsCore(ToastState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);

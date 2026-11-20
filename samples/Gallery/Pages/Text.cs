@@ -50,36 +50,42 @@ public sealed partial class GalleryApp
             "Select any of it, follow its links, and drag to see it reflow.");
 
         using (Card(ui, 2, "Type scale", "The gallery's seven sizes, from the hero's display type down to captions."))
-        using (ui.Column().Key(1).Gap(14).Begin())
+        using (ui.Column(key: 1, gap: 14))
         {
             for (int i = 0; i < TypeScale.Length; i++)
             {
                 TypeStep step = TypeScale[i];
-                using (ui.Row().Key(i + 1).Gap(16).AlignItems(Align.Center).Begin())
+                using (ui.Row(key: i + 1, gap: 16, alignItems: Align.Center))
                 {
-                    ui.Text(step.Name).Key(1).Grow().Ellipsis().FontSize(step.Size).Bold(step.Bold).LineHeight(1.15f);
-                    ui.Text($"{step.Size:0} px").Key(2).FontSize(Look.Caption).TextColor(theme.MutedText);
+                    ui.Text(
+                        step.Name,
+                        key: 1,
+                        grow: true,
+                        ellipsis: true,
+                        fontSize: step.Size,
+                        lineHeight: 1.15f).Bold(step.Bold);
+                    ui.Text($"{step.Size:0} px", key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
                 }
             }
         }
 
-        using (ui.Grid().Key(3).Columns(2).Gap(16).Begin())
+        using (ui.Grid(key: 3, gap: 16, columns: 2))
         {
             using (Card(ui, 1, "Styles", "Weights, decorations and colours, alone or together."))
-            using (ui.Column().Key(1).Gap(10).Begin())
+            using (ui.Column(key: 1, gap: 10))
             {
-                ui.Text("Regular, the body of the page").Key(1);
-                ui.Text("Semibold, for what matters").Key(2).Bold();
-                ui.Text("Italic, for a word of emphasis").Key(3).Italic();
-                ui.Text("Underlined, at the font's own line").Key(4).Underline();
-                ui.Text("Struck out, but still there").Key(5).Strikethrough().TextColor(theme.MutedText);
-                using (ui.Row().Key(6).Gap(14).WrapItems().Begin())
+                ui.Text("Regular, the body of the page", key: 1);
+                ui.Text("Semibold, for what matters", key: 2, bold: true);
+                ui.Text("Italic, for a word of emphasis", key: 3).Italic();
+                ui.Text("Underlined, at the font's own line", key: 4).Underline();
+                ui.Text("Struck out, but still there", key: 5, textColor: theme.MutedText).Strikethrough();
+                using (ui.Row(key: 6, gap: 14, wrapItems: true))
                 {
-                    ui.Text("Accent").Key(1).Bold().TextColor(theme.AccentText);
-                    ui.Text("Success").Key(2).Bold().TextColor(theme.Success);
-                    ui.Text("Warning").Key(3).Bold().TextColor(theme.Warning);
-                    ui.Text("Error").Key(4).Bold().TextColor(theme.Error);
-                    ui.Text("Muted").Key(5).Bold().TextColor(theme.MutedText);
+                    ui.Text("Accent", key: 1, bold: true, textColor: theme.AccentText);
+                    ui.Text("Success", key: 2, bold: true, textColor: theme.Success);
+                    ui.Text("Warning", key: 3, bold: true, textColor: theme.Warning);
+                    ui.Text("Error", key: 4, bold: true, textColor: theme.Error);
+                    ui.Text("Muted", key: 5, bold: true, textColor: theme.MutedText);
                 }
             }
 
@@ -89,21 +95,23 @@ public sealed partial class GalleryApp
                 "Rich paragraphs",
                 "Runs of different styles in one paragraph, wrapped as one. Links are spans that click."))
             {
-                using (ui.Paragraph().Key(1).Wrap().LineHeight(1.55f).Begin())
+                using (ui.Paragraph(key: 1, wrap: true, lineHeight: 1.55f))
                 {
                     ui.Span("A paragraph can mix ");
-                    ui.Span("bold").Bold();
+                    ui.Span("bold", bold: true);
                     ui.Span(", ");
                     ui.Span("italic").Italic();
                     ui.Span(", ");
-                    ui.Span("larger").FontSize(Look.Heading).Bold();
+                    ui.Span("larger", fontSize: Look.Heading, bold: true);
                     ui.Span(" and ");
-                    ui.Span("smaller").FontSize(Look.Caption);
+                    ui.Span("smaller", fontSize: Look.Caption);
                     ui.Span(" text, ");
-                    ui.Span("colour").TextColor(theme.AccentText).Bold();
+                    ui.Span("colour", textColor: theme.AccentText, bold: true);
                     ui.Span(" and ");
-                    ui.Span("a link that you can press").Underline().TextColor(theme.AccentText)
-                        .OnClick(new Msg(Act.Link));
+                    ui.Span(
+                        "a link that you can press",
+                        textColor: theme.AccentText,
+                        onClick: new Msg(Act.Link)).Underline();
                     ui.Span(", all on shared baselines.");
                 }
                 Element<Command> clicks;
@@ -119,42 +127,65 @@ public sealed partial class GalleryApp
 
         using (Card(ui, 4, "Wrapping", "Drag to change the width of the box below."))
         {
-            using (ui.Row().Key(1).Gap(16).AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 1, gap: 16, alignItems: Align.Center))
             {
-                ui.Slider(_textWidth, new Msg(Act.TextWidth)).Key(1).Width(320).Label("Width");
-                ui.Text($"{_textWidth.Value:0} px wide").Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Slider(_textWidth, new Msg(Act.TextWidth), key: 1, width: 320, label: "Width");
+                ui.Text($"{_textWidth.Value:0} px wide", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
             ColorF boxFill = theme.Accent.WithAlpha(theme.IsDark ? 0.08f : 0.05f);
-            using (ui.Column().Key(2)
-                .Width((float)_textWidth.Value).Padding(16)
-                .Radius(Look.ControlRadius).Fill(boxFill).Border(1, theme.Accent.WithAlpha(0.35f))
-                .Begin())
-                ui.Text(Flowing).Key(1).Wrap().LineHeight(1.5f);
+            using (ui.Column(
+                key: 2,
+                width: (float)_textWidth.Value,
+                padding: 16,
+                radius: Look.ControlRadius,
+                fill: boxFill,
+                border: (1, theme.Accent.WithAlpha(0.35f))))
+                ui.Text(Flowing, key: 1, wrap: true, lineHeight: 1.5f);
         }
 
-        using (ui.Grid().Key(5).Columns(2).Gap(16).Begin())
+        using (ui.Grid(key: 5, gap: 16, columns: 2))
         {
             using (Card(ui, 1, "Alignment and truncation", "Start, centre and end, and a line too long for its box."))
-            using (ui.Column().Key(1).Gap(8).Begin())
+            using (ui.Column(key: 1, gap: 8))
             {
-                ui.Text("Aligned to the start").Key(1)
-                    .FillWidth().Padding(10, 6)
-                    .TextAlign(TextAlign.Start).Radius(8).Fill(theme.Hover);
-                ui.Text("Centred").Key(2)
-                    .FillWidth().Padding(10, 6)
-                    .TextAlign(TextAlign.Center).Radius(8).Fill(theme.Hover);
-                ui.Text("Aligned to the end").Key(3)
-                    .FillWidth().Padding(10, 6)
-                    .TextAlign(TextAlign.End).Radius(8).Fill(theme.Hover);
-                ui.Text("A line far too long for the box it is in ends with an ellipsis, not off the edge").Key(4)
-                    .FillWidth().Ellipsis().Padding(10, 6)
-                    .Radius(8).Fill(theme.Hover);
+                ui.Text(
+                    "Aligned to the start",
+                    key: 1,
+                    fillWidth: true,
+                    padding: (10, 6),
+                    textAlign: TextAlign.Start,
+                    radius: 8,
+                    fill: theme.Hover);
+                ui.Text(
+                    "Centred",
+                    key: 2,
+                    fillWidth: true,
+                    padding: (10, 6),
+                    textAlign: TextAlign.Center,
+                    radius: 8,
+                    fill: theme.Hover);
+                ui.Text(
+                    "Aligned to the end",
+                    key: 3,
+                    fillWidth: true,
+                    padding: (10, 6),
+                    textAlign: TextAlign.End,
+                    radius: 8,
+                    fill: theme.Hover);
+                ui.Text(
+                    "A line far too long for the box it is in ends with an ellipsis, not off the edge",
+                    key: 4,
+                    fillWidth: true,
+                    ellipsis: true,
+                    padding: (10, 6),
+                    radius: 8,
+                    fill: theme.Hover);
             }
 
             using (Card(ui, 2, "Selection", "Drag across, double-click a word, triple-click a paragraph, then Ctrl+C."))
-            using (ui.Column().Key(1).Gap(10).Selectable().Begin())
+            using (ui.Column(key: 1, gap: 10).Selectable())
             {
-                ui.Text("One selection can run across labels and paragraphs.").Key(1).Wrap().Bold();
+                ui.Text("One selection can run across labels and paragraphs.", key: 1, wrap: true, bold: true);
                 ui.Text("Start dragging in this line and carry on into the next one: both are selected, " +
                         "and copying takes the text of each, in order.").Key(2)
                     .Wrap()
@@ -168,13 +199,18 @@ public sealed partial class GalleryApp
             "Every script",
             "Fonts the system has fill in what the app's own font lacks: right to left, complex scripts, CJK " +
             "and colour emoji."))
-        using (ui.Grid().Key(1).Columns(2).Gap(12).Begin())
+        using (ui.Grid(key: 1, gap: 12, columns: 2))
         {
             for (int i = 0; i < Scripts.Length; i++)
             {
-                ui.Text(Scripts[i]).Key(i + 1)
-                    .Padding(12, 10).Ellipsis()
-                    .FontSize(Look.Lead).Radius(Look.ControlRadius).Fill(theme.Hover);
+                ui.Text(
+                    Scripts[i],
+                    key: i + 1,
+                    padding: (12, 10),
+                    ellipsis: true,
+                    fontSize: Look.Lead,
+                    radius: Look.ControlRadius,
+                    fill: theme.Hover);
             }
         }
     }

@@ -2,13 +2,16 @@
 // Change the lists there and run it again, not this file.
 #nullable enable
 using System.Runtime.CompilerServices;
+using GpuCs.Imaging;
 using GpuCs.Motion;
+using GpuCs.Platform;
 using GpuCs.Text;
 
 namespace GpuCs.UI;
 
 public sealed partial class Ui<TMsg>
 {
+    /// <inheritdoc cref="BoxCore(string, int, string)"/>
     public Element<TMsg> Box(
         ElementKey? key = null,
         Role? role = null,
@@ -33,6 +36,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -41,6 +46,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -54,14 +60,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = BoxCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="RowCore(string, int, string)"/>
     public Element<TMsg> Row(
         ElementKey? key = null,
         Role? role = null,
@@ -86,6 +95,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -94,6 +105,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -107,14 +119,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = RowCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return Open(e);
     }
 
+    /// <inheritdoc cref="ColumnCore(string, int, string)"/>
     public Element<TMsg> Column(
         ElementKey? key = null,
         Role? role = null,
@@ -139,6 +154,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -147,6 +164,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -160,14 +178,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ColumnCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return Open(e);
     }
 
+    /// <inheritdoc cref="CardCore(Axis, string, int, string)"/>
     public Element<TMsg> Card(
         Axis direction = Axis.Column,
         ElementKey? key = null,
@@ -193,6 +214,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -201,6 +224,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -214,14 +238,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = CardCore(direction, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return Open(e);
     }
 
+    /// <inheritdoc cref="TabsCore(TabLook, string, int, string)"/>
     public Element<TMsg> Tabs(
         TabLook look = TabLook.Underline,
         ElementKey? key = null,
@@ -247,6 +274,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -255,6 +284,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -268,14 +298,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TabsCore(look, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return Open(e);
     }
 
+    /// <inheritdoc cref="TabPanelCore(string, int, string)"/>
     public Element<TMsg> TabPanel(
         ElementKey? key = null,
         Role? role = null,
@@ -300,6 +333,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -308,6 +343,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -321,14 +357,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TabPanelCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return Open(e);
     }
 
+    /// <inheritdoc cref="ActionBarCore(TransitionEdge, string, int, string)"/>
     public Element<TMsg> ActionBar(
         TransitionEdge edge = TransitionEdge.Bottom,
         ElementKey? key = null,
@@ -354,6 +393,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -362,6 +403,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -375,14 +417,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ActionBarCore(edge, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return Open(e);
     }
 
+    /// <inheritdoc cref="SegmentedCore(string, int, string)"/>
     public Element<TMsg> Segmented(
         ElementKey? key = null,
         Role? role = null,
@@ -407,6 +452,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -415,6 +462,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -428,14 +476,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SegmentedCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return Open(e);
     }
 
+    /// <inheritdoc cref="TextCore(string, string, int, string)"/>
     public Element<TMsg> Text(
         string text,
         ElementKey? key = null,
@@ -461,6 +512,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -469,6 +522,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -482,14 +536,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TextCore(text, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="TextCore(ReadOnlySpan{char}, string, int, string)"/>
     public Element<TMsg> Text(
         ReadOnlySpan<char> text,
         ElementKey? key = null,
@@ -515,6 +572,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -523,6 +582,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -536,14 +596,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TextCore(text, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="TextCore(ref UiTextHandler{TMsg}, string, int, string)"/>
     public Element<TMsg> Text(
         [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
         ElementKey? key = null,
@@ -569,6 +632,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -577,6 +642,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -590,14 +656,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TextCore(ref text, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="TextCore(IFormatProvider?, ref UiTextHandler{TMsg}, string, int, string)"/>
     public Element<TMsg> Text(
         IFormatProvider? provider, [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text,
         ElementKey? key = null,
@@ -623,6 +692,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -631,6 +702,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -644,14 +716,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TextCore(provider, ref text, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="IconCore(GpuCs.Imaging.VectorPath, string, int, string)"/>
     public Element<TMsg> Icon(
         GpuCs.Imaging.VectorPath path,
         ElementKey? key = null,
@@ -677,6 +752,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -685,6 +762,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -698,14 +776,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = IconCore(path, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="ButtonCore(TMsg, ReadOnlySpan{char}, ButtonKind, string, int, string)"/>
     public Element<TMsg> Button(
         TMsg click, ReadOnlySpan<char> label, ButtonKind kind = ButtonKind.Standard,
         ElementKey? key = null,
@@ -730,6 +811,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -738,6 +821,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -751,14 +835,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ButtonCore(click, label, kind, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="ButtonCore(TMsg, GpuCs.Imaging.VectorPath, ReadOnlySpan{char}, ButtonKind, string, int, string)"/>
     public Element<TMsg> Button(
         TMsg click, GpuCs.Imaging.VectorPath icon, ReadOnlySpan<char> label = default, ButtonKind kind = ButtonKind.Standard,
         ElementKey? key = null,
@@ -783,6 +870,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -791,6 +880,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -804,14 +894,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ButtonCore(click, icon, label, kind, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="TabCore(bool, TMsg, ReadOnlySpan{char}, GpuCs.Imaging.VectorPath?, string, int, string)"/>
     public Element<TMsg> Tab(
         bool selected, TMsg select, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon = null,
         ElementKey? key = null,
@@ -836,6 +929,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -844,6 +939,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -857,14 +953,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TabCore(selected, select, label, icon, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="SegmentCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     public Element<TMsg> Segment(
         bool selected, TMsg select, ReadOnlySpan<char> label,
         ElementKey? key = null,
@@ -889,6 +988,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -897,6 +998,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -910,14 +1012,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SegmentCore(selected, select, label, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="SwitchCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     public Element<TMsg> Switch(
         bool on, TMsg toggle, ReadOnlySpan<char> text = default,
         ElementKey? key = null,
@@ -943,6 +1048,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -951,6 +1058,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -964,14 +1072,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SwitchCore(on, toggle, text, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="TextFieldCore(TextEditor, string?, string, int, string)"/>
     public Element<TMsg> TextField(
         TextEditor editor, string? placeholder = null,
         ElementKey? key = null,
@@ -997,6 +1108,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -1005,6 +1118,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -1018,14 +1132,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TextFieldCore(editor, placeholder, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="PasswordFieldCore(TextEditor, string?, string, int, string)"/>
     public Element<TMsg> PasswordField(
         TextEditor editor, string? placeholder = null,
         ElementKey? key = null,
@@ -1051,6 +1168,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -1059,6 +1178,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -1072,14 +1192,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = PasswordFieldCore(editor, placeholder, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="PasswordFieldCore(TextEditor, string?, bool, TMsg, string, int, string)"/>
     public Element<TMsg> PasswordField(
         TextEditor editor, string? placeholder, bool revealed, TMsg toggleReveal,
         ElementKey? key = null,
@@ -1105,6 +1228,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -1113,6 +1238,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -1126,14 +1252,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = PasswordFieldCore(editor, placeholder, revealed, toggleReveal, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="NumberFieldCore(NumberState, TMsg, string, int, string)"/>
     public Element<TMsg> NumberField(
         NumberState state, TMsg changed,
         ElementKey? key = null,
@@ -1159,6 +1288,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -1167,6 +1298,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -1180,14 +1312,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = NumberFieldCore(state, changed, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="DateFieldCore(DateState, TMsg, string, int, string)"/>
     public Element<TMsg> DateField(
         DateState state, TMsg changed,
         ElementKey? key = null,
@@ -1213,6 +1348,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -1221,6 +1358,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -1234,14 +1372,17 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = DateFieldCore(state, changed, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
     }
 
+    /// <inheritdoc cref="ColorFieldCore(ColorState, TMsg, string, int, string)"/>
     public Element<TMsg> ColorField(
         ColorState state, TMsg changed,
         ElementKey? key = null,
@@ -1267,6 +1408,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -1275,6 +1418,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -1288,12 +1432,2754 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign = null,
         TMsg? onClick = null,
         TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ColorFieldCore(state, changed, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
         return e;
+    }
+
+    /// <inheritdoc cref="GridCore(string, int, string)"/>
+    public Element<TMsg> Grid(
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = GridCore(callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="ParagraphCore(string, int, string)"/>
+    public Element<TMsg> Paragraph(
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = ParagraphCore(callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="SpanCore(string, string, int, string)"/>
+    public Element<TMsg> Span(
+        string text,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = SpanCore(text, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="SpanCore(ReadOnlySpan{char}, string, int, string)"/>
+    public Element<TMsg> Span(
+        ReadOnlySpan<char> text,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = SpanCore(text, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="SpanCore(ref UiTextHandler{TMsg}, string, int, string)"/>
+    public Element<TMsg> Span(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = SpanCore(ref text, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="SpacerCore(float, string, int, string)"/>
+    public Element<TMsg> Spacer(
+        float weight = 1,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = SpacerCore(weight, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="ImageCore(ImageSource, string, int, string)"/>
+    public Element<TMsg> Image(
+        ImageSource source,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = ImageCore(source, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="PlotCore(PlotSeries, float, float, string, int, string)"/>
+    public Element<TMsg> Plot(
+        PlotSeries series, float lineWidth = 2, float area = 0,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = PlotCore(series, lineWidth, area, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="ProgressCore(float, string, int, string)"/>
+    public Element<TMsg> Progress(
+        float fraction,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = ProgressCore(fraction, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="ProgressCore(string, int, string)"/>
+    public Element<TMsg> Progress(
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = ProgressCore(callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="SpinnerCore(string, int, string)"/>
+    public Element<TMsg> Spinner(
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = SpinnerCore(callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="BadgeCore(ReadOnlySpan{char}, NoticeKind, string, int, string)"/>
+    public Element<TMsg> Badge(
+        ReadOnlySpan<char> text, NoticeKind kind = NoticeKind.Info,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = BadgeCore(text, kind, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="BannerCore(NoticeKind, ReadOnlySpan{char}, string, int, string)"/>
+    public Element<TMsg> Banner(
+        NoticeKind kind, ReadOnlySpan<char> text,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = BannerCore(kind, text, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="BannerCore(NoticeKind, ReadOnlySpan{char}, TMsg, string, int, string)"/>
+    public Element<TMsg> Banner(
+        NoticeKind kind, ReadOnlySpan<char> text, TMsg close,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = BannerCore(kind, text, close, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="CheckboxCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    public Element<TMsg> Checkbox(
+        bool isChecked, TMsg toggle, ReadOnlySpan<char> label = default,
+        ElementKey? key = null,
+        Role? role = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = CheckboxCore(isChecked, toggle, label, callerFile, callerLine, callerMember);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="RadioGroupCore(string, int, string)"/>
+    public Element<TMsg> RadioGroup(
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = RadioGroupCore(callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="RadioCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    public Element<TMsg> Radio(
+        bool selected, TMsg select, ReadOnlySpan<char> label = default,
+        ElementKey? key = null,
+        Role? role = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = RadioCore(selected, select, label, callerFile, callerLine, callerMember);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="SliderCore(SliderState, TMsg, string, int, string)"/>
+    public Element<TMsg> Slider(
+        SliderState state, TMsg changed,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = SliderCore(state, changed, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="SelectCore(SelectState, SelectOption[], TMsg, string, int, string)"/>
+    public Element<TMsg> Select(
+        SelectState state, SelectOption[] options, TMsg changed,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = SelectCore(state, options, changed, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="ComboBoxCore(ComboState, IReadOnlyList{string}, TMsg, string?, string, int, string)"/>
+    public Element<TMsg> ComboBox(
+        ComboState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = ComboBoxCore(state, suggestions, changed, placeholder, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="ChipCore(string, string, int, string)"/>
+    public Element<TMsg> Chip(
+        string label,
+        ElementKey? key = null,
+        Role? role = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = ChipCore(label, callerFile, callerLine, callerMember);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="ChipCore(string, TMsg, string, int, string)"/>
+    public Element<TMsg> Chip(
+        string label, TMsg remove,
+        ElementKey? key = null,
+        Role? role = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = ChipCore(label, remove, callerFile, callerLine, callerMember);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="ChipFieldCore(ChipState, IReadOnlyList{string}, TMsg, string?, string, int, string)"/>
+    public Element<TMsg> ChipField(
+        ChipState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = ChipFieldCore(state, suggestions, changed, placeholder, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="RichTextEditorCore(RichTextState, TMsg, RichTextStyle, string?, string, int, string)"/>
+    public Element<TMsg> RichTextEditor(
+        RichTextState state, TMsg changed, RichTextStyle style = default, string? placeholder = null,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = RichTextEditorCore(state, changed, style, placeholder, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="RichTextEditorCore(RichTextState, TMsg, TMsg, RichTextStyle, string?, string, int, string)"/>
+    public Element<TMsg> RichTextEditor(
+        RichTextState state, TMsg changed, TMsg link, RichTextStyle style = default, string? placeholder = null,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = RichTextEditorCore(state, changed, link, style, placeholder, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="TreeViewCore(TreeState, TreeRow[], int, TMsg, string, int, string)"/>
+    public Element<TMsg> TreeView(
+        TreeState state, TreeRow[] rows, int count, TMsg changed,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = TreeViewCore(state, rows, count, changed, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="TableCore(TableState, int, TMsg, string, int, string)"/>
+    public Element<TMsg> Table(
+        TableState state, int count, TMsg changed,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = TableCore(state, count, changed, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="TableRowCore(TableState, int, string, int, string)"/>
+    [Keyed]
+    public Element<TMsg> TableRow(
+        TableState state, int row,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = TableRowCore(state, row, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="SplitCore(SplitState, TMsg, string, int, string)"/>
+    public Element<TMsg> Split(
+        SplitState state, TMsg changed,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = SplitCore(state, changed, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="ExpanderCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    public Element<TMsg> Expander(
+        bool open, TMsg toggle, ReadOnlySpan<char> title,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = ExpanderCore(open, toggle, title, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="AccordionCore(string, int, string)"/>
+    public Element<TMsg> Accordion(
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = AccordionCore(callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="ToastsCore(ToastState, TMsg, string, int, string)"/>
+    public Element<TMsg> Toasts(
+        ToastState state, TMsg changed,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = ToastsCore(state, changed, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="PopupCore(PopupPlacement, string, int, string)"/>
+    public Element<TMsg> Popup(
+        PopupPlacement placement = PopupPlacement.Below,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = PopupCore(placement, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="ContextMenuCore(string, int, string)"/>
+    public Element<TMsg> ContextMenu(
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = ContextMenuCore(callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="DialogCore(string, int, string)"/>
+    public Element<TMsg> Dialog(
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = DialogCore(callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="DialogTitleCore(ReadOnlySpan{char}, string, int, string)"/>
+    public Element<TMsg> DialogTitle(
+        ReadOnlySpan<char> title,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = DialogTitleCore(title, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="DragPreviewCore(string, int, string)"/>
+    public Element<TMsg> DragPreview(
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = DragPreviewCore(callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="DropGapCore(string, int, string)"/>
+    public Element<TMsg> DropGap(
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = DropGapCore(callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="MenuBarCore(string, int, string)"/>
+    public Element<TMsg> MenuBar(
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = MenuBarCore(callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="MenuTitleCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    public Element<TMsg> MenuTitle(
+        bool open, TMsg toggle, ReadOnlySpan<char> label,
+        ElementKey? key = null,
+        Role? role = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = MenuTitleCore(open, toggle, label, callerFile, callerLine, callerMember);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="MenuCore(PopupPlacement, string, int, string)"/>
+    public Element<TMsg> Menu(
+        PopupPlacement placement = PopupPlacement.Below,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = MenuCore(placement, callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="MenuItemCore(TMsg, ReadOnlySpan{char}, KeyChord, GpuCs.Imaging.VectorPath?, string, int, string)"/>
+    public Element<TMsg> MenuItem(
+        TMsg click, ReadOnlySpan<char> label, KeyChord shortcut = default, GpuCs.Imaging.VectorPath? icon = null,
+        ElementKey? key = null,
+        Role? role = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = MenuItemCore(click, label, shortcut, icon, callerFile, callerLine, callerMember);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="MenuCheckCore(bool, TMsg, ReadOnlySpan{char}, KeyChord, GpuCs.Imaging.VectorPath?, string, int, string)"/>
+    public Element<TMsg> MenuCheck(
+        bool isChecked, TMsg toggle, ReadOnlySpan<char> label, KeyChord shortcut = default, GpuCs.Imaging.VectorPath? icon = null,
+        ElementKey? key = null,
+        Role? role = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = MenuCheckCore(isChecked, toggle, label, shortcut, icon, callerFile, callerLine, callerMember);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="MenuSeparatorCore(string, int, string)"/>
+    public Element<TMsg> MenuSeparator(
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = MenuSeparatorCore(callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return e;
+    }
+
+    /// <inheritdoc cref="SubMenuCore(bool, TMsg, ReadOnlySpan{char}, GpuCs.Imaging.VectorPath?, string, int, string)"/>
+    public Element<TMsg> SubMenu(
+        bool open, TMsg toggle, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon = null,
+        ElementKey? key = null,
+        Role? role = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = SubMenuCore(open, toggle, label, icon, callerFile, callerLine, callerMember);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
+    }
+
+    /// <inheritdoc cref="TitleBarCore(string, int, string)"/>
+    public Element<TMsg> TitleBar(
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        ColorF? fill = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        PointerCursor? cursor = null,
+        bool disabled = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = TitleBarCore(callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, fill, hoverFill, pressedFill, radius, border, shadow, clip, opacity, morph, scroll, scrollbars, transition, animate, fontSize, bold, textColor, wrap, ellipsis, lineHeight, textAlign, onClick, onChange, onDismiss, cursor, disabled);
+        return Open(e);
     }
 
     private static void Apply(
@@ -1321,6 +4207,8 @@ public sealed partial class Ui<TMsg>
         Align? alignSelf,
         bool center,
         bool wrapItems,
+        int? columns,
+        (float X, float Y)? absolute,
         ColorF? fill,
         ColorF? hoverFill,
         ColorF? pressedFill,
@@ -1329,6 +4217,7 @@ public sealed partial class Ui<TMsg>
         BoxShadow? shadow,
         bool clip,
         float? opacity,
+        ElementKey? morph,
         ScrollMode? scroll,
         bool scrollbars,
         Transition? transition,
@@ -1342,6 +4231,8 @@ public sealed partial class Ui<TMsg>
         TextAlign? textAlign,
         TMsg? onClick,
         TMsg? onChange,
+        TMsg? onDismiss,
+        PointerCursor? cursor,
         bool disabled)
     {
         if (key.HasValue)
@@ -1390,6 +4281,10 @@ public sealed partial class Ui<TMsg>
             e.Center();
         if (wrapItems)
             e.WrapItems();
+        if (columns.HasValue)
+            e.Columns(columns.Value);
+        if (absolute.HasValue)
+            e.Absolute(absolute.Value.X, absolute.Value.Y);
         if (fill.HasValue)
             e.Fill(fill.Value);
         if (hoverFill.HasValue)
@@ -1406,6 +4301,8 @@ public sealed partial class Ui<TMsg>
             e.Clip();
         if (opacity.HasValue)
             e.Opacity(opacity.Value);
+        if (morph.HasValue)
+            e.SetMorph(morph.Value.Value);
         if (scroll.HasValue)
             e.Scroll(scroll.Value);
         if (scrollbars)
@@ -1432,6 +4329,10 @@ public sealed partial class Ui<TMsg>
             e.OnClick(onClick.Value);
         if (onChange.HasValue)
             e.OnChange(onChange.Value);
+        if (onDismiss.HasValue)
+            e.OnDismiss(onDismiss.Value);
+        if (cursor.HasValue)
+            e.Cursor(cursor.Value);
         if (disabled)
             e.Disabled();
     }

@@ -373,28 +373,41 @@ public sealed partial class GalleryApp
             "column to sort, Ctrl and Shift to select more than one, Enter or a double click to open a folder. " +
             "Right-click for a menu; Delete deletes. Back, forward and up work as in a browser, and so does the path.");
         float shadowAlpha = theme.IsDark ? 0.25f : 0.04f;
-        using (ui.Column().Key(2)
-            .FillWidth().Height(640)
-            .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border).Clip()
-            .Shadow(0, 1, 2, new ColorF(0, 0, 0, shadowAlpha))
-            .Begin())
+        using (ui.Column(
+            key: 2,
+            fillWidth: true,
+            height: 640,
+            radius: Look.CardRadius,
+            fill: theme.Surface,
+            border: (1, theme.Border),
+            clip: true,
+            shadow: new BoxShadow(0, 1, 2, new ColorF(0, 0, 0, shadowAlpha))))
         {
             BrowserToolbar(ui, theme);
-            ui.Box().Key(2).FillWidth().Height(1).Fill(theme.Border).Role(Role.Decoration);
-            using (ui.Split(_browserSplit, new Msg(Act.BrowserSplit)).Key(3).Label("Folders and files")
-                .FillWidth().Grow()
-                .Begin())
+            ui.Box(key: 2, fillWidth: true, height: 1, fill: theme.Border, role: Role.Decoration);
+            using (ui.Split(
+                _browserSplit,
+                new Msg(Act.BrowserSplit),
+                key: 3,
+                label: "Folders and files",
+                fillWidth: true,
+                grow: true))
             {
-                using (ui.Column().Key(1).Padding(6).Begin())
-                    ui.TreeView(_browserTree, _browserTreeRows, _browserTreeCount, new Msg(Act.BrowserTree)).Key(1)
-                        .Label("Folders");
-                using (ui.Column().Key(2).Fill(theme.Background).Begin())
+                using (ui.Column(key: 1, padding: 6))
+                    ui.TreeView(
+                        _browserTree,
+                        _browserTreeRows,
+                        _browserTreeCount,
+                        new Msg(Act.BrowserTree),
+                        key: 1,
+                        label: "Folders");
+                using (ui.Column(key: 2, fill: theme.Background))
                 {
                     BrowserFolderTable(ui, theme);
                     BrowserMenu(ui);
                 }
             }
-            ui.Box().Key(4).FillWidth().Height(1).Fill(theme.Border).Role(Role.Decoration);
+            ui.Box(key: 4, fillWidth: true, height: 1, fill: theme.Border, role: Role.Decoration);
             BrowserStatus(ui, theme);
         }
         if (_browserConfirm > 0)
@@ -417,28 +430,40 @@ public sealed partial class GalleryApp
     private void BrowserFolderTable(Ui<Command> ui, Theme theme)
     {
         var changed = new Msg(Act.BrowserTable);
-        using (ChildScope<Command> rows = ui.Table(_browserTable, _browserCount, changed).Key("fb-table")
-            .Label(_browserShown.Name)
-            .OnKey(_browserKey, new Msg(Act.BrowserKey))
-            .Begin())
+        using (Element<Command> table = ui.Table(
+            _browserTable,
+            _browserCount,
+            changed,
+            key: "fb-table",
+            label: _browserShown.Name).OnKey(_browserKey, new Msg(Act.BrowserKey)))
         {
+            VirtualWindow rows = table.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
                 BrowserRow(ui, theme, row);
         }
         if (_browserCount == 0)
         {
             string empty = _browserFilter.Text.Length > 0 ? "Nothing here matches." : "This folder is empty.";
-            ui.Text(empty).Key(2)
-                .Absolute(0, 60).FillWidth()
-                .TextAlign(TextAlign.Center).TextColor(theme.MutedText);
+            ui.Text(
+                empty,
+                key: 2,
+                fillWidth: true,
+                textAlign: TextAlign.Center,
+                textColor: theme.MutedText,
+                absolute: (0, 60));
         }
     }
 
     private void BrowserToolbar(Ui<Command> ui, Theme theme)
     {
-        using (ui.Row().Key(1).Role(Role.ToolBar).Label("Navigation")
-            .FillWidth().Padding(10, 8).Gap(4).AlignItems(Align.Center)
-            .Begin())
+        using (ui.Row(
+            key: 1,
+            role: Role.ToolBar,
+            label: "Navigation",
+            fillWidth: true,
+            padding: (10, 8),
+            gap: 4,
+            alignItems: Align.Center))
         {
             IconButton(ui, 1, Look.Back, "Back", theme.Text, new Msg(Act.BrowserBack)).Disabled(!BrowserCanStep(-1));
             IconButton(ui, 2, Look.Forward, "Forward", theme.Text, new Msg(Act.BrowserForward))
@@ -446,16 +471,28 @@ public sealed partial class GalleryApp
             IconButton(ui, 3, Look.Up, "Up a folder", theme.Text, new Msg(Act.BrowserUp))
                 .Disabled(_browserShown.Parent == null);
             BrowserPath(ui, theme);
-            using (ui.Row().Key(5)
-                .Width(220).Height(36).Gap(8).AlignItems(Align.Center).Padding(10, 0)
-                .Radius(Look.ControlRadius).Fill(theme.Field).Border(1, theme.FieldBorder).RingsFocus()
-                .Begin())
+            using (ui.Row(
+                key: 5,
+                width: 220,
+                height: 36,
+                gap: 8,
+                alignItems: Align.Center,
+                padding: (10, 0),
+                radius: Look.ControlRadius,
+                fill: theme.Field,
+                border: (1, theme.FieldBorder)).RingsFocus())
             {
-                ui.Icon(Look.Search).Key(1).Size(16, 16).TextColor(theme.MutedText).Role(Role.Decoration);
-                ui.TextField(_browserFilter, "Filter this folder").Key("fb-filter").Label("Filter this folder")
-                    .Grow().Padding(0, 6)
-                    .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
-                    .OnChange(new Msg(Act.BrowserFilter));
+                ui.Icon(Look.Search, key: 1, size: 16, textColor: theme.MutedText, role: Role.Decoration);
+                ui.TextField(
+                    _browserFilter,
+                    "Filter this folder",
+                    key: "fb-filter",
+                    label: "Filter this folder",
+                    grow: true,
+                    padding: (0, 6),
+                    fill: ColorF.Transparent,
+                    border: (0, ColorF.Transparent),
+                    onChange: new Msg(Act.BrowserFilter));
             }
             IconButton(ui, 6, Look.FolderPlus, "New folder", theme.Text, new Msg(Act.BrowserNewFolder));
             IconButton(ui, 7, Look.Trash, "Delete", theme.Text, new Msg(Act.BrowserDelete))
@@ -466,10 +503,19 @@ public sealed partial class GalleryApp
     // The path from the disk down: each folder a button that opens it.
     private void BrowserPath(Ui<Command> ui, Theme theme)
     {
-        using (ui.Row().Key(4).Role(Role.Group).Label("Path")
-            .Grow().Height(36).Gap(2).Padding(6, 0).AlignItems(Align.Center)
-            .Radius(Look.ControlRadius).Fill(theme.Field).Border(1, theme.FieldBorder).Clip()
-            .Begin())
+        using (ui.Row(
+            key: 4,
+            role: Role.Group,
+            label: "Path",
+            grow: true,
+            height: 36,
+            gap: 2,
+            padding: (6, 0),
+            alignItems: Align.Center,
+            radius: Look.ControlRadius,
+            fill: theme.Field,
+            border: (1, theme.FieldBorder),
+            clip: true))
         {
             Span<DiskFolder?> path = [null, null, null, null, null, null, null, null];
             int depth = 0;
@@ -484,15 +530,25 @@ public sealed partial class GalleryApp
                 DiskFolder folder = path[level]!;
                 bool last = level == 0;
                 ColorF color = last ? theme.Text : theme.MutedText;
-                ui.Text(folder.Name).Key(10 + (level * 2)).Role(Role.Button).Label(folder.Name)
-                    .Padding(6, 4)
-                    .Radius(6).FontSize(Look.Small).Bold(last).TextColor(color).HoverFill(theme.Hover)
-                    .OnClick(new Msg(Act.BrowserCrumb, level));
+                ui.Text(
+                    folder.Name,
+                    key: 10 + (level * 2),
+                    role: Role.Button,
+                    label: folder.Name,
+                    padding: (6, 4),
+                    radius: 6,
+                    fontSize: Look.Small,
+                    textColor: color,
+                    hoverFill: theme.Hover,
+                    onClick: new Msg(Act.BrowserCrumb, level)).Bold(last);
                 if (!last)
                 {
-                    ui.Icon(Look.Chevron).Key(11 + (level * 2)).Role(Role.Decoration)
-                        .Size(12, 12)
-                        .TextColor(theme.MutedText);
+                    ui.Icon(
+                        Look.Chevron,
+                        key: 11 + (level * 2),
+                        role: Role.Decoration,
+                        size: 12,
+                        textColor: theme.MutedText);
                 }
             }
         }
@@ -503,31 +559,35 @@ public sealed partial class GalleryApp
         DiskFolder folder = _browserShown;
         int entry = _browserRows[row];
         int folders = folder.Children.Count;
-        using (ui.TableRow(_browserTable, row).OnContextMenu(new Msg(Act.BrowserMenu, row)).Begin())
+        using (ui.TableRow(_browserTable, row).OnContextMenu(new Msg(Act.BrowserMenu, row)))
         {
             if (entry < folders)
             {
                 DiskFolder child = folder.Children[entry];
-                using (ui.Row().Key(1).Gap(8).AlignItems(Align.Center).Begin())
+                using (ui.Row(key: 1, gap: 8, alignItems: Align.Center))
                 {
-                    ui.Icon(Look.Folder).Key(1).Size(16, 16).TextColor(theme.AccentText).Role(Role.Decoration);
-                    ui.Text(child.Name).Key(2).Ellipsis().Grow();
+                    ui.Icon(Look.Folder, key: 1, size: 16, textColor: theme.AccentText, role: Role.Decoration);
+                    ui.Text(child.Name, key: 2, ellipsis: true, grow: true);
                 }
                 BrowserCount(ui, theme, child.Children.Count + child.Files);
                 BrowserWhen(ui, theme, child.MinutesAgo);
-                ui.Text("Folder").Key(4).TextColor(theme.MutedText);
+                ui.Text("Folder", key: 4, textColor: theme.MutedText);
                 return;
             }
             int file = entry - folders;
             int extension = BrowserExt(folder, file);
-            using (ui.Row().Key(1).Gap(8).AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 1, gap: 8, alignItems: Align.Center))
             {
-                ui.Icon(Look.FileIcon).Key(1).Size(16, 16).TextColor(theme.MutedText).Role(Role.Decoration);
-                ui.Text($"{folder.Prefix}-{file + 1:D5}.{BrowserExtensions[extension]}").Key(2).Ellipsis().Grow();
+                ui.Icon(Look.FileIcon, key: 1, size: 16, textColor: theme.MutedText, role: Role.Decoration);
+                ui.Text(
+                    $"{folder.Prefix}-{file + 1:D5}.{BrowserExtensions[extension]}",
+                    key: 2,
+                    ellipsis: true,
+                    grow: true);
             }
             BrowserSize(ui, BrowserBytes(folder, file), 2);
             BrowserWhen(ui, theme, BrowserMinutesAgo(folder, file));
-            ui.Text(BrowserKinds[extension]).Key(4).TextColor(theme.MutedText);
+            ui.Text(BrowserKinds[extension], key: 4, textColor: theme.MutedText);
         }
     }
 
@@ -535,49 +595,59 @@ public sealed partial class GalleryApp
     private static Element<Command> BrowserSize(Ui<Command> ui, long bytes, int key)
     {
         if (bytes < 1024)
-            return ui.Text($"{bytes} B").Key(key);
+            return ui.Text($"{bytes} B", key: key);
         if (bytes < 1024 * 1024)
-            return ui.Text($"{bytes / 1024.0:0.0} KB").Key(key);
+            return ui.Text($"{bytes / 1024.0:0.0} KB", key: key);
         if (bytes < 1024L * 1024 * 1024)
-            return ui.Text($"{bytes / (1024.0 * 1024):0.0} MB").Key(key);
-        return ui.Text($"{bytes / (1024.0 * 1024 * 1024):0.0} GB").Key(key);
+            return ui.Text($"{bytes / (1024.0 * 1024):0.0} MB", key: key);
+        return ui.Text($"{bytes / (1024.0 * 1024 * 1024):0.0} GB", key: key);
     }
 
     private static void BrowserCount(Ui<Command> ui, Theme theme, int items)
     {
         if (items == 1)
-            ui.Text("1 item").Key(2).TextColor(theme.MutedText);
+            ui.Text("1 item", key: 2, textColor: theme.MutedText);
         else
-            ui.Text($"{items:N0} items").Key(2).TextColor(theme.MutedText);
+            ui.Text($"{items:N0} items", key: 2, textColor: theme.MutedText);
     }
 
     private static void BrowserWhen(Ui<Command> ui, Theme theme, int minutesAgo)
     {
         DateTime when = BrowserNow.AddMinutes(-minutesAgo);
-        ui.Text($"{when:d MMM yyyy, HH:mm}").Key(3).TextColor(theme.MutedText);
+        ui.Text($"{when:d MMM yyyy, HH:mm}", key: 3, textColor: theme.MutedText);
     }
 
     private void BrowserStatus(Ui<Command> ui, Theme theme)
     {
-        using (ui.Row().Key(5).FillWidth().Padding(14, 8).Gap(16).AlignItems(Align.Center).Begin())
+        using (ui.Row(key: 5, fillWidth: true, padding: (14, 8), gap: 16, alignItems: Align.Center))
         {
             int folders = _browserShown.Children.Count;
             int files = _browserShown.Files;
             if (_browserTable.SelectedCount > 0)
             {
-                ui.Text($"{_browserTable.SelectedCount:N0} of {_browserCount:N0} selected").Key(1)
-                    .FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(
+                    $"{_browserTable.SelectedCount:N0} of {_browserCount:N0} selected",
+                    key: 1,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
                 if (_browserSelectedBytes > 0)
                     BrowserSize(ui, _browserSelectedBytes, 2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
             else if (_browserCount < folders + files)
             {
-                ui.Text($"{_browserCount:N0} of {folders + files:N0} match").Key(3)
-                    .FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(
+                    $"{_browserCount:N0} of {folders + files:N0} match",
+                    key: 3,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
             }
             else
             {
-                ui.Text($"{folders} folders, {files:N0} files").Key(4).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(
+                    $"{folders} folders, {files:N0} files",
+                    key: 4,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
             }
         }
     }
@@ -589,15 +659,21 @@ public sealed partial class GalleryApp
             return;
         int entry = _browserRows[_browserMenuRow];
         bool folder = entry < _browserShown.Children.Count && _browserTable.SelectedCount == 1;
-        using (ui.Menu().Key(3).Label("Actions")
-            .At(ui.ContextPoint.X, ui.ContextPoint.Y)
-            .OnDismiss(new Msg(Act.BrowserMenuClose))
-            .Begin())
+        using (ui.Menu(
+            key: 3,
+            label: "Actions",
+            onDismiss: new Msg(Act.BrowserMenuClose)).At(ui.ContextPoint.X, ui.ContextPoint.Y))
         {
-            ui.MenuItem(new Msg(Act.BrowserOpen, _browserMenuRow), "Open", default, Look.Open).Key(1).Disabled(!folder);
-            ui.MenuItem(new Msg(Act.BrowserSelectAll), "Select all", new KeyChord(Keys.A, KeyModifiers.Ctrl)).Key(2);
-            ui.MenuSeparator().Key(3);
-            ui.MenuItem(new Msg(Act.BrowserDelete), "Delete", new KeyChord(Keys.Delete), Look.Trash).Key(4);
+            ui.MenuItem(
+                new Msg(Act.BrowserOpen, _browserMenuRow),
+                "Open",
+                default,
+                Look.Open,
+                key: 1,
+                disabled: !folder);
+            ui.MenuItem(new Msg(Act.BrowserSelectAll), "Select all", new KeyChord(Keys.A, KeyModifiers.Ctrl), key: 2);
+            ui.MenuSeparator(key: 3);
+            ui.MenuItem(new Msg(Act.BrowserDelete), "Delete", new KeyChord(Keys.Delete), Look.Trash, key: 4);
         }
     }
 

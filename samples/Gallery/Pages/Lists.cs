@@ -249,44 +249,55 @@ public sealed partial class GalleryApp
             PeopleSearch(ui, theme);
             PeopleList(ui, theme);
             if (_shownCount == 0)
-                ui.Text("No one by that name.").Key(3).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text("No one by that name.", key: 3, fontSize: Look.Small, textColor: theme.MutedText);
         }
 
         using (Card(ui, 3, "A table",
             "Orders. Click a title to sort by it, again for the other way; drag a title's edge to resize. Ctrl and " +
             "Shift select more than one."))
         {
-            using (ui.Column().Key(1)
-                .FillWidth().Height(400)
-                .Radius(Look.ControlRadius).Border(1, theme.Border).Clip()
-                .Begin())
-            using (ChildScope<Command> rows = ui.Table(_orderTable, OrderCount, new Msg(Act.OrderTable))
-                .Key(1).Label("Orders")
-                .Begin())
+            using (ui.Column(
+                key: 1,
+                fillWidth: true,
+                height: 400,
+                radius: Look.ControlRadius,
+                border: (1, theme.Border),
+                clip: true))
+            using (Element<Command> table = ui.Table(
+                _orderTable,
+                OrderCount,
+                new Msg(Act.OrderTable),
+                key: 1,
+                label: "Orders"))
             {
+                VirtualWindow rows = table.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                     OrderItem(ui, row);
             }
             OrderStatus(ui).Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
         }
 
-        using (ui.Grid().Key(4).Columns(Track.Fr(2), Track.Fr(3)).Gap(16).Begin())
+        using (ui.Grid(key: 4, gap: 16).Columns(Track.Fr(2), Track.Fr(3)))
         {
             using (Card(ui, 1, "A tree",
                 "A project's folders. The arrow keys move and open them; typing finds one by its name."))
             {
-                using (ui.Column().Key(1)
-                    .FillWidth().Grow().MinHeight(300)
-                    .Radius(Look.ControlRadius).Border(1, theme.Border).Clip()
-                    .Begin())
+                using (ui.Column(
+                    key: 1,
+                    fillWidth: true,
+                    grow: true,
+                    minHeight: 300,
+                    radius: Look.ControlRadius,
+                    border: (1, theme.Border),
+                    clip: true))
                 {
-                    ui.TreeView(_folders, _treeRows, _treeCount, new Msg(Act.Folders)).Key(1).Label("Project");
+                    ui.TreeView(_folders, _treeRows, _treeCount, new Msg(Act.Folders), key: 1, label: "Project");
                 }
                 FolderStatus(ui).Key(2).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
             }
             using (Card(ui, 2, "A grid", "Tiles that wrap into columns. Click to pick as many as you like."))
             {
-                using (ui.Grid().Key(1).Columns(3).Gap(12).Begin())
+                using (ui.Grid(key: 1, gap: 12, columns: 3))
                 {
                     for (int i = 0; i < _tiles.Length; i++)
                         Tile(ui, i);
@@ -299,38 +310,59 @@ public sealed partial class GalleryApp
     // The search box, the count it leaves and who is selected.
     private void PeopleSearch(Ui<Command> ui, Theme theme)
     {
-        using (ui.Row().Key(1).Gap(12).AlignItems(Align.Center).Begin())
+        using (ui.Row(key: 1, gap: 12, alignItems: Align.Center))
         {
-            using (ui.Row().Key(1)
-                .Width(320).Height(38).Padding(12, 0).Gap(8).AlignItems(Align.Center)
-                .Radius(Look.ControlRadius).Fill(theme.Field).Border(1, theme.FieldBorder).RingsFocus()
-                .Begin())
+            using (ui.Row(
+                key: 1,
+                width: 320,
+                height: 38,
+                padding: (12, 0),
+                gap: 8,
+                alignItems: Align.Center,
+                radius: Look.ControlRadius,
+                fill: theme.Field,
+                border: (1, theme.FieldBorder)).RingsFocus())
             {
-                ui.Icon(Look.Search).Key(1).Size(16, 16).TextColor(theme.MutedText).Role(Role.Decoration);
-                ui.TextField(_peopleSearch, "Search people").Key(2).Label("Search people")
-                    .Grow().Padding(0)
-                    .Border(0, ColorF.Transparent).Fill(ColorF.Transparent)
-                    .OnChange(new Msg(Act.PeopleSearch));
+                ui.Icon(Look.Search, key: 1, size: 16, textColor: theme.MutedText, role: Role.Decoration);
+                ui.TextField(
+                    _peopleSearch,
+                    "Search people",
+                    key: 2,
+                    label: "Search people",
+                    grow: true,
+                    padding: 0,
+                    border: (0, ColorF.Transparent),
+                    fill: ColorF.Transparent,
+                    onChange: new Msg(Act.PeopleSearch));
             }
-            ui.Text($"{_shownCount:N0} of {PeopleCount:N0}").Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
-            ui.Spacer().Key(3);
+            ui.Text($"{_shownCount:N0} of {PeopleCount:N0}", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+            ui.Spacer(key: 3);
             if (_person >= 0)
             {
                 ref Person person = ref _people[_person];
-                ui.Text($"Selected: {FirstNames[person.First]} {LastNames[person.Last]}")
-                    .Key(4).FontSize(Look.Small).TextColor(theme.AccentText);
+                ui.Text(
+                    $"Selected: {FirstNames[person.First]} {LastNames[person.Last]}",
+                    key: 4,
+                    fontSize: Look.Small,
+                    textColor: theme.AccentText);
             }
         }
     }
 
     private void PeopleList(Ui<Command> ui, Theme theme)
     {
-        Element<Command> list = ui.Column().Key(2).Role(Role.List).Label("People")
-            .FillWidth().Height(440).Padding(6)
-            .Radius(Look.ControlRadius).Border(1, theme.Border)
-            .Virtualize(_shownCount, PersonRow).VirtualHeaders(_letters, _letterCount, LetterHeading).Scrollbars();
-        using (ChildScope<Command> rows = list.Begin())
+        using (Element<Command> list = ui.Column(
+            key: 2,
+            role: Role.List,
+            label: "People",
+            fillWidth: true,
+            height: 440,
+            padding: 6,
+            radius: Look.ControlRadius,
+            border: (1, theme.Border),
+            scrollbars: true).Virtualize(_shownCount, PersonRow).VirtualHeaders(_letters, _letterCount, LetterHeading))
         {
+            VirtualWindow rows = list.RowsOnScreen;
             // The first letter heading at or after the first row on screen; each row that starts one shows it.
             int letter = 0;
             while (letter < _letterCount && _letters[letter] < rows.First)
@@ -353,42 +385,64 @@ public sealed partial class GalleryApp
         bool selected = index == _person;
         string first = FirstNames[person.First];
         string last = LastNames[person.Last];
-        using (ui.Column().Key(row).FillWidth().Begin())
+        using (ui.Column(key: row, fillWidth: true))
         {
             if (headed)
             {
-                using (ui.Row().Key(1).Height(LetterHeading).Padding(12, 0).AlignItems(Align.End).Begin())
-                    ui.Text(last.AsSpan(0, 1)).Key(1).FontSize(Look.Caption).Bold().TextColor(theme.AccentText);
+                using (ui.Row(key: 1, height: LetterHeading, padding: (12, 0), alignItems: Align.End))
+                    ui.Text(last.AsSpan(0, 1), key: 1, fontSize: Look.Caption, bold: true, textColor: theme.AccentText);
             }
             ColorF fill = selected ? theme.Selection : ColorF.Transparent;
             ColorF hoverFill = selected ? theme.Selection : theme.Hover;
-            using (ui.Row().Key(2).Role(Role.Option, selected)
-                .Height(PersonRow).FillWidth().Padding(12, 0).Gap(12).AlignItems(Align.Center)
-                .Radius(Look.ControlRadius - 2).Fill(fill).HoverFill(hoverFill)
-                .OnClick(new Msg(Act.Person, index))
-                .Begin())
+            using (ui.Row(
+                key: 2,
+                height: PersonRow,
+                fillWidth: true,
+                padding: (12, 0),
+                gap: 12,
+                alignItems: Align.Center,
+                radius: Look.ControlRadius - 2,
+                fill: fill,
+                hoverFill: hoverFill,
+                onClick: new Msg(Act.Person, index)).Role(Role.Option, selected))
             {
                 // An avatar: the initials on a tint of a colour picked from the name.
                 ColorF tone = Look.Accents[(person.First + person.Last) % Look.Accents.Length];
                 ColorF tint = tone.WithAlpha(theme.IsDark ? 0.28f : 0.16f);
-                using (ui.Row().Key(1).Role(Role.Decoration)
-                    .Size(34, 34).Justify(Justify.Center).AlignItems(Align.Center)
-                    .Radius(17).Fill(tint)
-                    .Begin())
+                using (ui.Row(
+                    key: 1,
+                    role: Role.Decoration,
+                    size: 34,
+                    justify: Justify.Center,
+                    alignItems: Align.Center,
+                    radius: 17,
+                    fill: tint))
                 {
                     Span<char> initials = [first[0], last[0]];
-                    ui.Text(initials).Key(1).FontSize(Look.Caption).Bold().TextColor(theme.Readable(tone, tint));
+                    ui.Text(
+                        initials,
+                        key: 1,
+                        fontSize: Look.Caption,
+                        bold: true,
+                        textColor: theme.Readable(tone, tint));
                 }
-                using (ui.Column().Key(2).Grow().Gap(2).Begin())
+                using (ui.Column(key: 2, grow: true, gap: 2))
                 {
                     char initial = (char)('A' + person.Initial);
-                    ui.Text($"{first} {initial}. {last}").Key(1).Bold().Ellipsis();
-                    ui.Text($"{Roles[person.Role]} · {Cities[person.City]}")
-                        .Key(2).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
+                    ui.Text($"{first} {initial}. {last}", key: 1, bold: true, ellipsis: true);
+                    ui.Text(
+                        $"{Roles[person.Role]} · {Cities[person.City]}",
+                        key: 2,
+                        fontSize: Look.Small,
+                        textColor: theme.MutedText,
+                        ellipsis: true);
                 }
                 int joinedYear = 2015 + (person.Joined / 12);
-                ui.Text($"Joined {Months[person.Joined % 12]} {joinedYear}")
-                    .Key(3).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(
+                    $"Joined {Months[person.Joined % 12]} {joinedYear}",
+                    key: 3,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
             }
         }
     }
@@ -398,10 +452,10 @@ public sealed partial class GalleryApp
         Theme theme = ui.Theme;
         ref Order order = ref _orders[_orderRows[row]];
         ref Person customer = ref _people[order.Customer];
-        using (ui.TableRow(_orderTable, row).Begin())
+        using (ui.TableRow(_orderTable, row))
         {
-            ui.Text($"#{order.Number}").Key(1).TextColor(theme.MutedText);
-            ui.Text($"{FirstNames[customer.First]} {LastNames[customer.Last]}").Key(2);
+            ui.Text($"#{order.Number}", key: 1, textColor: theme.MutedText);
+            ui.Text($"{FirstNames[customer.First]} {LastNames[customer.Last]}", key: 2);
             ColorF tone = order.Status switch
             {
                 0 => theme.Success,
@@ -409,17 +463,17 @@ public sealed partial class GalleryApp
                 2 => theme.Warning,
                 _ => theme.MutedText,
             };
-            using (ui.Row().Key(3).Gap(6).AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 3, gap: 6, alignItems: Align.Center))
             {
-                ui.Box().Key(1).Size(7, 7).Radius(3.5f).Fill(tone).Role(Role.Decoration);
-                ui.Text(Statuses[order.Status]).Key(2);
+                ui.Box(key: 1, size: 7, radius: 3.5f, fill: tone, role: Role.Decoration);
+                ui.Text(Statuses[order.Status], key: 2);
             }
             // A calendar where every month has 28 days is fine for a demo.
             int month = order.Day / 28;
             int day = (order.Day % 28) + 1;
             int year = 2016 + (month / 12);
-            ui.Text($"{day} {Months[month % 12]} {year}").Key(4).TextColor(theme.MutedText);
-            ui.Text($"£{order.Pence / 100}.{order.Pence % 100:D2}").Key(5);
+            ui.Text($"{day} {Months[month % 12]} {year}", key: 4, textColor: theme.MutedText);
+            ui.Text($"£{order.Pence / 100}.{order.Pence % 100:D2}", key: 5);
         }
     }
 
@@ -438,23 +492,28 @@ public sealed partial class GalleryApp
         float borderWidth = picked ? 2 : 1;
         ColorF border = picked ? tone : theme.Border;
         int items = (((tile * 37) + 11) % 90) + 4; // a made-up count, 4 to 93, different for each tile
-        using (ui.Column().Key(tile).Role(Role.Checkbox, picked)
-            .Height(96).Padding(12).Gap(6)
-            .Radius(Look.ControlRadius).Fill(fill).HoverFill(hoverFill).Border(borderWidth, border)
-            .OnClick(new Msg(Act.Tile, tile))
-            .Animate(theme.Spring)
-            .Begin())
+        using (ui.Column(
+            key: tile,
+            height: 96,
+            padding: 12,
+            gap: 6,
+            radius: Look.ControlRadius,
+            fill: fill,
+            hoverFill: hoverFill,
+            border: (borderWidth, border),
+            onClick: new Msg(Act.Tile, tile),
+            animate: theme.Spring).Role(Role.Checkbox, picked))
         {
-            using (ui.Row().Key(1).Begin())
+            using (ui.Row(key: 1))
             {
-                ui.Icon(TileIcons[tile % TileIcons.Length]).Key(1).Size(22, 22).TextColor(tone).Role(Role.Decoration);
-                ui.Spacer().Key(2);
+                ui.Icon(TileIcons[tile % TileIcons.Length], key: 1, size: 22, textColor: tone, role: Role.Decoration);
+                ui.Spacer(key: 2);
                 if (picked)
-                    ui.Icon(Look.Check).Key(3).Size(18, 18).TextColor(tone).Role(Role.Decoration);
+                    ui.Icon(Look.Check, key: 3, size: 18, textColor: tone, role: Role.Decoration);
             }
-            ui.Spacer().Key(2);
-            ui.Text(TileNames[tile]).Key(3).Bold().Ellipsis();
-            ui.Text($"{items} items").Key(4).FontSize(Look.Caption).TextColor(theme.MutedText);
+            ui.Spacer(key: 2);
+            ui.Text(TileNames[tile], key: 3, bold: true, ellipsis: true);
+            ui.Text($"{items} items", key: 4, fontSize: Look.Caption, textColor: theme.MutedText);
         }
     }
 

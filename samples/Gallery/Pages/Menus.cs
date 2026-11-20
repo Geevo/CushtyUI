@@ -107,7 +107,7 @@ public sealed partial class GalleryApp
         }
         MenuBarCard(ui, 2);
         ContextCard(ui, 3);
-        using (ui.Grid().Key(4).Columns(2).Gap(16).Begin())
+        using (ui.Grid(key: 4, gap: 16, columns: 2))
         {
             PopupCard(ui, 1);
             TooltipCard(ui, 2);
@@ -122,19 +122,26 @@ public sealed partial class GalleryApp
             "Titles that open menus of items with icons, check marks, submenus and shortcuts. "
             + "The shortcuts work with the menus shut, too."))
         {
-            using (ui.Column().Key(1).FillWidth().Radius(Look.ControlRadius).Border(1, theme.Border).Clip().Begin())
+            using (ui.Column(
+                key: 1,
+                fillWidth: true,
+                radius: Look.ControlRadius,
+                border: (1, theme.Border),
+                clip: true))
             {
-                using (ui.Row().Key(1)
-                    .FillWidth().Padding(6, 4)
-                    .Fill(StageFill(theme)).Border(new Edges(0, 0, 0, 1), theme.Border)
-                    .Begin())
-                using (ui.MenuBar().Key(1).Label("Note").Padding(0).Fill(ColorF.Transparent).Begin())
+                using (ui.Row(
+                    key: 1,
+                    fillWidth: true,
+                    padding: (6, 4),
+                    fill: StageFill(theme),
+                    border: (new Edges(0, 0, 0, 1), theme.Border)))
+                using (ui.MenuBar(key: 1, label: "Note", padding: 0, fill: ColorF.Transparent))
                 {
                     for (int menu = 0; menu < MenuNames.Length; menu++)
                     {
                         bool open = _menuOpen == menu;
                         var toggle = new Msg(open ? Act.MenuClose : Act.MenuOpen, menu);
-                        using (ui.MenuTitle(open, toggle, MenuNames[menu]).Key(menu + 1).Begin())
+                        using (ui.MenuTitle(open, toggle, MenuNames[menu], key: menu + 1))
                         {
                             if (open)
                                 NoteMenu(ui, menu);
@@ -143,19 +150,22 @@ public sealed partial class GalleryApp
                 }
                 Note(ui, 2);
             }
-            using (ui.Row().Key(2).Gap(8).AlignItems(Align.Center).WrapItems().Begin())
+            using (ui.Row(key: 2, gap: 8, alignItems: Align.Center, wrapItems: true))
             {
                 bool picked = _lastCommand.Length > 0;
-                ui.Box().Key(1).Role(Role.Decoration).Size(8, 8).Radius(4).Fill(picked ? theme.Success : theme.Track);
-                ui.Text(picked ? _lastCommand : "Nothing picked yet.").Key(2)
-                    .FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Box(key: 1, role: Role.Decoration, size: 8, radius: 4, fill: picked ? theme.Success : theme.Track);
+                ui.Text(
+                    picked ? _lastCommand : "Nothing picked yet.",
+                    key: 2,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
             }
         }
     }
 
     private void NoteMenu(Ui<Command> ui, int menu)
     {
-        using (ui.Menu().OnDismiss(new Msg(Act.MenuClose)).Begin())
+        using (ui.Menu(onDismiss: new Msg(Act.MenuClose)))
         {
             switch (menu)
             {
@@ -174,38 +184,42 @@ public sealed partial class GalleryApp
 
     private void FileMenuItems(Ui<Command> ui)
     {
-        ui.MenuItem(new Msg(Act.NoteBlank), "New note", NewChord, Look.Plus).Key(1);
-        ui.MenuItem(new Msg(Act.NoteRevert), "Revert to the sample", icon: Look.Revert).Key(2)
-            .Disabled(!_note.Blank);
-        ui.MenuSeparator().Key(3);
-        ui.MenuItem(new Msg(Act.NoteUndo), "Undo the last change", UndoChord, Look.Undo).Key(4)
-            .Disabled(_noteUndo == 0);
+        ui.MenuItem(new Msg(Act.NoteBlank), "New note", NewChord, Look.Plus, key: 1);
+        ui.MenuItem(new Msg(Act.NoteRevert), "Revert to the sample", icon: Look.Revert, key: 2, disabled: !_note.Blank);
+        ui.MenuSeparator(key: 3);
+        ui.MenuItem(
+            new Msg(Act.NoteUndo),
+            "Undo the last change",
+            UndoChord,
+            Look.Undo,
+            key: 4,
+            disabled: _noteUndo == 0);
     }
 
     private void FormatMenuItems(Ui<Command> ui)
     {
-        ui.MenuCheck(_note.Bold, new Msg(Act.NoteBold), "Bold", BoldChord, Look.Bold).Key(1);
-        ui.MenuCheck(_note.Italic, new Msg(Act.NoteItalic), "Italic", ItalicChord, Look.Italic).Key(2);
-        ui.MenuSeparator().Key(3);
-        using (NoteSubMenu(ui, 0, "Size", Look.TextSize).Key(4).Begin())
+        ui.MenuCheck(_note.Bold, new Msg(Act.NoteBold), "Bold", BoldChord, Look.Bold, key: 1);
+        ui.MenuCheck(_note.Italic, new Msg(Act.NoteItalic), "Italic", ItalicChord, Look.Italic, key: 2);
+        ui.MenuSeparator(key: 3);
+        using (NoteSubMenu(ui, 0, "Size", Look.TextSize).Key(4))
         {
             if (_subOpen == 0)
             {
-                using (ui.Menu(PopupPlacement.Right).OnDismiss(new Msg(Act.SubClose)).Begin())
+                using (ui.Menu(PopupPlacement.Right, onDismiss: new Msg(Act.SubClose)))
                 {
                     for (int i = 0; i < NoteSizes.Length; i++)
-                        ui.MenuCheck(_note.Size == i, new Msg(Act.NoteSize, i), NoteSizes[i]).Key(i + 1);
+                        ui.MenuCheck(_note.Size == i, new Msg(Act.NoteSize, i), NoteSizes[i], key: i + 1);
                 }
             }
         }
-        using (NoteSubMenu(ui, 1, "Align", Look.Align).Key(5).Begin())
+        using (NoteSubMenu(ui, 1, "Align", Look.Align).Key(5))
         {
             if (_subOpen == 1)
             {
-                using (ui.Menu(PopupPlacement.Right).OnDismiss(new Msg(Act.SubClose)).Begin())
+                using (ui.Menu(PopupPlacement.Right, onDismiss: new Msg(Act.SubClose)))
                 {
                     for (int i = 0; i < NoteAligns.Length; i++)
-                        ui.MenuCheck(_note.Align == i, new Msg(Act.NoteAlign, i), NoteAligns[i]).Key(i + 1);
+                        ui.MenuCheck(_note.Align == i, new Msg(Act.NoteAlign, i), NoteAligns[i], key: i + 1);
                 }
             }
         }
@@ -213,18 +227,18 @@ public sealed partial class GalleryApp
 
     private void ViewMenuItems(Ui<Command> ui)
     {
-        using (NoteSubMenu(ui, 2, "Paper", Look.Doc).Key(1).Begin())
+        using (NoteSubMenu(ui, 2, "Paper", Look.Doc).Key(1))
         {
             if (_subOpen == 2)
             {
-                using (ui.Menu(PopupPlacement.Right).OnDismiss(new Msg(Act.SubClose)).Begin())
+                using (ui.Menu(PopupPlacement.Right, onDismiss: new Msg(Act.SubClose)))
                 {
                     for (int i = 0; i < Papers.Length; i++)
-                        ui.MenuCheck(_note.Paper == i, new Msg(Act.NotePaper, i), Papers[i]).Key(i + 1);
+                        ui.MenuCheck(_note.Paper == i, new Msg(Act.NotePaper, i), Papers[i], key: i + 1);
                 }
             }
         }
-        ui.MenuCheck(_wordCount, new Msg(Act.NoteCount), "Word count", CountChord, Look.Hash).Key(2);
+        ui.MenuCheck(_wordCount, new Msg(Act.NoteCount), "Word count", CountChord, Look.Hash, key: 2);
     }
 
     // A submenu's item in the note's menus, opening or closing submenu number `sub`.
@@ -246,34 +260,58 @@ public sealed partial class GalleryApp
         };
         TextAlign align = (TextAlign)_note.Align;
         float size = NoteSizePx[_note.Size];
-        using (ui.Column().Key(key)
-            .FillWidth().MinHeight(190).Padding(new Edges(28, 22, 28, 16)).Gap(10)
-            .Fill(paper)
-            .Begin())
+        using (ui.Column(
+            key: key,
+            fillWidth: true,
+            minHeight: 190,
+            padding: new Edges(28, 22, 28, 16),
+            gap: 10,
+            fill: paper))
         {
             if (_note.Blank)
             {
-                ui.Text("An empty note. Revert brings the sample back.").Key(1)
-                    .FillWidth()
-                    .TextAlign(align).TextColor(muted).FontSize(size).Italic();
+                ui.Text(
+                    "An empty note. Revert brings the sample back.",
+                    key: 1,
+                    fillWidth: true,
+                    textAlign: align,
+                    textColor: muted,
+                    fontSize: size).Italic();
             }
             else
             {
-                ui.Text(NoteTitle).Key(2).FillWidth().TextAlign(align).TextColor(ink).FontSize(size + 6).Bold();
-                Element<Command> body = ui.Text(NoteText).Key(3)
-                    .FillWidth()
-                    .TextAlign(align).TextColor(ink).FontSize(size).Wrap().LineHeight(1.5f);
+                ui.Text(
+                    NoteTitle,
+                    key: 2,
+                    fillWidth: true,
+                    textAlign: align,
+                    textColor: ink,
+                    fontSize: size + 6,
+                    bold: true);
+                Element<Command> body = ui.Text(
+                    NoteText,
+                    key: 3,
+                    fillWidth: true,
+                    textAlign: align,
+                    textColor: ink,
+                    fontSize: size,
+                    wrap: true,
+                    lineHeight: 1.5f);
                 if (_note.Bold)
                     body.Bold();
                 if (_note.Italic)
                     body.Italic();
             }
-            ui.Spacer().Key(4);
+            ui.Spacer(key: 4);
             if (_wordCount)
             {
-                ui.Text(_note.Blank ? "0 words" : NoteWords).Key(5)
-                    .FillWidth()
-                    .TextAlign(TextAlign.End).FontSize(Look.Caption).TextColor(muted);
+                ui.Text(
+                    _note.Blank ? "0 words" : NoteWords,
+                    key: 5,
+                    fillWidth: true,
+                    textAlign: TextAlign.End,
+                    fontSize: Look.Caption,
+                    textColor: muted);
             }
         }
     }
@@ -302,19 +340,24 @@ public sealed partial class GalleryApp
             "Right-click a folder, or focus one and press Shift+F10 or the Menu key. Star it, colour it, duplicate "
             + "it or delete it, from the menu or with its shortcut on the selected folder."))
         {
-            using (ui.Row().Key(1).Role(Role.Group).Label("Folders")
-                .Gap(12).WrapItems(balance: true)
-                .Animate(theme.Spring)
-                .Begin())
+            using (ui.Row(
+                key: 1,
+                role: Role.Group,
+                label: "Folders",
+                gap: 12,
+                animate: theme.Spring).WrapItems(balance: true))
             {
                 for (int i = 0; i < _fileCount; i++)
                     FileTile(ui, i);
             }
-            using (ui.Row().Key(2).Gap(12).AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 2, gap: 12, alignItems: Align.Center))
             {
-                ui.Button(new Msg(Act.FilesReset), "Put them back").Key(1);
-                ui.Text(_fileStatus.Length == 0 ? "Right-click a folder." : _fileStatus).Key(2)
-                    .FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Button(new Msg(Act.FilesReset), "Put them back", key: 1);
+                ui.Text(
+                    _fileStatus.Length == 0 ? "Right-click a folder." : _fileStatus,
+                    key: 2,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
             }
         }
     }
@@ -328,20 +371,34 @@ public sealed partial class GalleryApp
         ColorF border = selected ? theme.Accent.WithAlpha(0.6f) : theme.Border;
         ColorF hoverFill = selected ? theme.Accent.WithAlpha(theme.IsDark ? 0.22f : 0.14f) : theme.Hover;
         // Keyed by name, so a duplicate or a delete moves the others rather than renaming them.
-        using (ui.Column().Key(_files[file]).Role(Role.Button).Label(_files[file])
-            .Width(150).Padding(14).Gap(10)
-            .Radius(12).Fill(fill).Border(1, border).HoverFill(hoverFill)
-            .OnClick(new Msg(Act.FileSelect, file)).OnContextMenu(new Msg(Act.FileMenu, file))
-            .Begin())
+        using (ui.Column(
+            key: _files[file],
+            role: Role.Button,
+            label: _files[file],
+            width: 150,
+            padding: 14,
+            gap: 10,
+            radius: 12,
+            fill: fill,
+            border: (1, border),
+            hoverFill: hoverFill,
+            onClick: new Msg(Act.FileSelect, file)).OnContextMenu(new Msg(Act.FileMenu, file)))
         {
-            using (ui.Row().Key(1).FillWidth().AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 1, fillWidth: true, alignItems: Align.Center))
             {
-                ui.Icon(Look.Folder).Key(1).Role(Role.Decoration).Size(28, 28).TextColor(tint);
-                ui.Spacer().Key(2);
+                ui.Icon(Look.Folder, key: 1, role: Role.Decoration, size: 28, textColor: tint);
+                ui.Spacer(key: 2);
                 if (_fileStar[file])
-                    ui.Icon(Look.Star).Key(3).Role(Role.Decoration).Size(16, 16).TextColor(theme.AccentText);
+                    ui.Icon(Look.Star, key: 3, role: Role.Decoration, size: 16, textColor: theme.AccentText);
             }
-            ui.Text(_files[file]).Key(2).Role(Role.Decoration).FillWidth().FontSize(Look.Small).Bold().Ellipsis();
+            ui.Text(
+                _files[file],
+                key: 2,
+                role: Role.Decoration,
+                fillWidth: true,
+                fontSize: Look.Small,
+                bold: true,
+                ellipsis: true);
             if (_fileMenu == file)
                 FileMenu(ui, file);
         }
@@ -351,34 +408,42 @@ public sealed partial class GalleryApp
     // menu.
     private void FileMenu(Ui<Command> ui, int file)
     {
-        using (ui.Menu().At(ui.ContextPoint.X, ui.ContextPoint.Y).Key(3)
-            .Label(_files[file])
-            .OnDismiss(new Msg(Act.FileMenuClose))
-            .Begin())
+        using (ui.Menu(
+            key: 3,
+            label: _files[file],
+            onDismiss: new Msg(Act.FileMenuClose)).At(ui.ContextPoint.X, ui.ContextPoint.Y))
         {
-            ui.MenuItem(new Msg(Act.FileOpen, file), "Open", OpenChord, Look.Open).Key(1);
-            ui.MenuCheck(_fileStar[file], new Msg(Act.FileStar, file), "Starred", StarChord, Look.Star).Key(2);
+            ui.MenuItem(new Msg(Act.FileOpen, file), "Open", OpenChord, Look.Open, key: 1);
+            ui.MenuCheck(_fileStar[file], new Msg(Act.FileStar, file), "Starred", StarChord, Look.Star, key: 2);
             bool colourOpen = _fileSub == 0;
             var colourToggle = new Msg(colourOpen ? Act.FileSubClose : Act.FileSubOpen, 0);
-            using (ui.SubMenu(colourOpen, colourToggle, "Colour", Look.Palette).Key(3).Begin())
+            using (ui.SubMenu(colourOpen, colourToggle, "Colour", Look.Palette, key: 3))
             {
                 if (colourOpen)
                 {
-                    using (ui.Menu(PopupPlacement.Right).OnDismiss(new Msg(Act.FileSubClose)).Begin())
+                    using (ui.Menu(PopupPlacement.Right, onDismiss: new Msg(Act.FileSubClose)))
                     {
                         for (int colour = 0; colour < ColourNames.Length; colour++)
                         {
                             bool isColour = _fileColour[file] == colour;
-                            ui.MenuCheck(isColour, new Msg(Act.FileColour, colour), ColourNames[colour])
-                                .Key(colour + 1);
+                            ui.MenuCheck(
+                                isColour,
+                                new Msg(Act.FileColour, colour),
+                                ColourNames[colour],
+                                key: colour + 1);
                         }
                     }
                 }
             }
-            ui.MenuItem(new Msg(Act.FileDuplicate, file), "Duplicate", DuplicateChord, Look.Copy).Key(4)
-                .Disabled(_fileCount == _files.Length);
-            ui.MenuSeparator().Key(5);
-            ui.MenuItem(new Msg(Act.FileDelete, file), "Delete", DeleteChord, Look.Trash).Key(6);
+            ui.MenuItem(
+                new Msg(Act.FileDuplicate, file),
+                "Duplicate",
+                DuplicateChord,
+                Look.Copy,
+                key: 4,
+                disabled: _fileCount == _files.Length);
+            ui.MenuSeparator(key: 5);
+            ui.MenuItem(new Msg(Act.FileDelete, file), "Delete", DeleteChord, Look.Trash, key: 6);
         }
     }
 
@@ -390,7 +455,7 @@ public sealed partial class GalleryApp
             "A popup opens beside what opened it, over everything, and flips or shifts to stay in the window. "
             + "A press outside it or Escape closes it."))
         {
-            using (ui.Grid().Key(1).Columns(3).Rows(Track.Px(40), Track.Px(40), Track.Px(40)).Gap(8).Begin())
+            using (ui.Grid(key: 1, gap: 8, columns: 3).Rows(Track.Px(40), Track.Px(40), Track.Px(40)))
             {
                 for (int i = 0; i < Sides.Length; i++)
                 {
@@ -404,49 +469,64 @@ public sealed partial class GalleryApp
                     };
                     bool open = _sidePopup == i;
                     var toggle = new Msg(open ? Act.SideClose : Act.SideOpen, i);
-                    using (ui.Button(toggle, Sides[i]).Key(i + 1).Cell(column, row).Begin())
+                    using (ui.Button(toggle, Sides[i], key: i + 1).Cell(column, row).Begin())
                     {
                         if (open)
                         {
-                            using (ui.Popup(SidePlacements[i]).Key(10)
-                                .Padding(14).Gap(6).MinWidth(200)
-                                .OnDismiss(new Msg(Act.SideClose))
-                                .Begin())
+                            using (ui.Popup(
+                                SidePlacements[i],
+                                key: 10,
+                                padding: 14,
+                                gap: 6,
+                                minWidth: 200,
+                                onDismiss: new Msg(Act.SideClose)))
                             {
-                                ui.Text(Sides[i]).Key(1).Bold();
-                                ui.Text("Opened on this side of its button.").Key(2)
-                                    .Wrap().MaxWidth(200).FontSize(Look.Small).TextColor(theme.MutedText);
+                                ui.Text(Sides[i], key: 1, bold: true);
+                                ui.Text(
+                                    "Opened on this side of its button.",
+                                    key: 2,
+                                    wrap: true,
+                                    maxWidth: 200,
+                                    fontSize: Look.Small,
+                                    textColor: theme.MutedText);
                             }
                         }
                     }
                 }
             }
-            using (ui.Row().Key(2).Gap(12).AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 2, gap: 12, alignItems: Align.Center))
             {
                 string reminder = _reminder < 0 ? "Remind me" : Reminders[_reminder];
-                using (ui.Row().Key(1).Role(Role.Button).Label(reminder).Expanded(_reminderOpen)
-                    .Gap(8).Padding(12, 8).AlignItems(Align.Center)
-                    .Radius(Look.ControlRadius).Border(1, theme.FieldBorder).HoverFill(theme.Hover)
-                    .PressedFill(theme.Pressed)
-                    .OnClick(new Msg(_reminderOpen ? Act.ReminderClose : Act.ReminderOpen))
-                    .Begin())
+                using (ui.Row(
+                    key: 1,
+                    role: Role.Button,
+                    label: reminder,
+                    gap: 8,
+                    padding: (12, 8),
+                    alignItems: Align.Center,
+                    radius: Look.ControlRadius,
+                    border: (1, theme.FieldBorder),
+                    hoverFill: theme.Hover,
+                    pressedFill: theme.Pressed,
+                    onClick: new Msg(_reminderOpen ? Act.ReminderClose : Act.ReminderOpen)).Expanded(_reminderOpen))
                 {
-                    ui.Icon(Look.Bolt).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(theme.AccentText);
-                    ui.Text(reminder).Key(2).Role(Role.Decoration);
+                    ui.Icon(Look.Bolt, key: 1, role: Role.Decoration, size: 16, textColor: theme.AccentText);
+                    ui.Text(reminder, key: 2, role: Role.Decoration);
                     if (_reminderOpen)
                     {
-                        using (ui.Menu().Key(3).Label("Remind me")
-                            .MinWidth(220)
-                            .OnDismiss(new Msg(Act.ReminderClose))
-                            .Begin())
+                        using (ui.Menu(
+                            key: 3,
+                            label: "Remind me",
+                            minWidth: 220,
+                            onDismiss: new Msg(Act.ReminderClose)))
                         {
                             for (int i = 0; i < Reminders.Length; i++)
-                                ui.MenuCheck(_reminder == i, new Msg(Act.ReminderPick, i), Reminders[i]).Key(i + 1);
+                                ui.MenuCheck(_reminder == i, new Msg(Act.ReminderPick, i), Reminders[i], key: i + 1);
                         }
                     }
                 }
                 if (_reminder >= 0)
-                    ui.Button(new Msg(Act.ReminderPick, -1), "Clear").Key(2);
+                    ui.Button(new Msg(Act.ReminderPick, -1), "Clear", key: 2);
             }
         }
     }
@@ -459,10 +539,16 @@ public sealed partial class GalleryApp
             "Rest the pointer on a button to see what it does. "
             + "A disabled button still shows its tooltip, to say why."))
         {
-            using (ui.Row().Key(1).Role(Role.ToolBar).Label("Actions")
-                .Gap(6).Padding(6).AlignSelf(Align.Start)
-                .Radius(Look.ControlRadius).Fill(StageFill(theme)).Border(1, theme.Border)
-                .Begin())
+            using (ui.Row(
+                key: 1,
+                role: Role.ToolBar,
+                label: "Actions",
+                gap: 6,
+                padding: 6,
+                alignSelf: Align.Start,
+                radius: Look.ControlRadius,
+                fill: StageFill(theme),
+                border: (1, theme.Border)))
             {
                 ColorF likeColor = _likes > 0 ? theme.Error : theme.MutedText;
                 ColorF boostColor = _boosts > 0 ? theme.Warning : theme.MutedText;
@@ -479,7 +565,7 @@ public sealed partial class GalleryApp
             string watching = _watching ? "Watching." : "Not watching.";
             ReadOnlySpan<char> counts = Format(buffer,
                 $"{_likes} likes, {_boosts} boosts, {_adds} added to lists. {watching}");
-            ui.Text(counts).Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
+            ui.Text(counts, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
         }
     }
 
@@ -487,13 +573,21 @@ public sealed partial class GalleryApp
         Ui<Command> ui, int key, GpuCs.Imaging.VectorPath icon, string tip, ColorF colour, Msg click)
     {
         Theme theme = ui.Theme;
-        Element<Command> button = ui.Box().Key(key).Role(Role.Button).Label(tip).Tooltip(tip)
-            .Size(36, 36).Center()
-            .Radius(8).HoverFill(theme.Hover).PressedFill(theme.Pressed)
-            .OnClick(click);
-        using (button.Begin())
-            ui.Icon(icon).Key(1).Role(Role.Decoration).Size(18, 18).TextColor(colour);
-        return button;
+        using (Element<Command> button = ui.Column(
+            key: key,
+            role: Role.Button,
+            label: tip,
+            tooltip: tip,
+            size: 36,
+            center: true,
+            radius: 8,
+            hoverFill: theme.Hover,
+            pressedFill: theme.Pressed,
+            onClick: click))
+        {
+            ui.Icon(icon, key: 1, role: Role.Decoration, size: 18, textColor: colour);
+            return button;
+        }
     }
 
     private void ChangeNote(NoteLook next)

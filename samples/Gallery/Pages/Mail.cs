@@ -98,50 +98,87 @@ public sealed partial class GalleryApp
             "and plain text that went, and Undo brings the draft back.");
 
         var shadow = new ColorF(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
-        using (ui.Column().Key(2)
-            .FillWidth().Height(640).Padding(24).Gap(12)
-            .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border).Clip().Shadow(0, 1, 2, shadow)
-            .Begin())
+        using (ui.Column(
+            key: 2,
+            fillWidth: true,
+            height: 640,
+            padding: 24,
+            gap: 12,
+            radius: Look.CardRadius,
+            fill: theme.Surface,
+            border: (1, theme.Border),
+            clip: true,
+            shadow: new BoxShadow(0, 1, 2, shadow)))
         {
-            ui.Text("New message").Key(1).FontSize(Look.Heading).Bold();
+            ui.Text("New message", key: 1, fontSize: Look.Heading, bold: true);
             if (_composeOutside.Length > 0)
-                ui.Banner(NoticeKind.Warning, _composeOutside).Key(2).Transition(Transition.Fade());
+                ui.Banner(NoticeKind.Warning, _composeOutside, key: 2, transition: Transition.Fade());
 
             using (ComposeField(ui, 3, "To"))
-                ui.ChipField(_composeTo, _composeToMatches, new Msg(Act.ComposeTo), "Name or address").Key(2).Share()
-                    .Label("To");
-            using (ui.Expander(_composeCopies, new Msg(Act.ComposeCopies), "Cc and Bcc").Key(4).Begin())
+                ui.ChipField(
+                    _composeTo,
+                    _composeToMatches,
+                    new Msg(Act.ComposeTo),
+                    "Name or address",
+                    key: 2,
+                    share: true,
+                    label: "To");
+            using (ui.Expander(_composeCopies, new Msg(Act.ComposeCopies), "Cc and Bcc", key: 4))
             {
                 using (ComposeField(ui, 1, "Cc"))
-                    ui.ChipField(_composeCc, _composeCcMatches, new Msg(Act.ComposeCc)).Key(2).Share().Label("Cc");
+                    ui.ChipField(
+                        _composeCc,
+                        _composeCcMatches,
+                        new Msg(Act.ComposeCc),
+                        key: 2,
+                        share: true,
+                        label: "Cc");
                 using (ComposeField(ui, 2, "Bcc"))
-                    ui.ChipField(_composeBcc, _composeBccMatches, new Msg(Act.ComposeBcc)).Key(2).Share().Label("Bcc");
+                    ui.ChipField(
+                        _composeBcc,
+                        _composeBccMatches,
+                        new Msg(Act.ComposeBcc),
+                        key: 2,
+                        share: true,
+                        label: "Bcc");
             }
             using (ComposeField(ui, 5, "Subject"))
             {
-                ui.TextField(_composeSubject).Key(2).Label("Subject")
-                    .Share()
-                    .Spellcheck(_composeSpellOn).OnContextMenu(new Msg(Act.ComposeContext, 1));
+                ui.TextField(
+                    _composeSubject,
+                    key: 2,
+                    label: "Subject",
+                    share: true).Spellcheck(_composeSpellOn).OnContextMenu(new Msg(Act.ComposeContext, 1));
             }
 
-            using (ui.Column().Key(6).Grow().FillWidth().Gap(6).Begin())
+            using (ui.Column(key: 6, grow: true, fillWidth: true, gap: 6))
             {
                 ComposeToolbar(ui);
                 var changed = new Msg(Act.ComposeBody);
                 var link = new Msg(Act.ComposeLink);
-                ui.RichTextEditor(_composeBody, changed, link, ComposeStyle(theme), "Message")
-                    .Key(2).Label("Message")
-                    .Grow().FillWidth()
-                    .Spellcheck(_composeSpellOn).OnContextMenu(new Msg(Act.ComposeContext));
+                ui.RichTextEditor(
+                    _composeBody,
+                    changed,
+                    link,
+                    ComposeStyle(theme),
+                    "Message",
+                    key: 2,
+                    label: "Message",
+                    grow: true,
+                    fillWidth: true).Spellcheck(_composeSpellOn).OnContextMenu(new Msg(Act.ComposeContext));
             }
 
-            using (ui.Row().Key(7).FillWidth().Gap(12).AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 7, fillWidth: true, gap: 12, alignItems: Align.Center))
             {
-                ui.Text(_composeStatus).Key(1).Grow().FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(_composeStatus, key: 1, grow: true, fontSize: Look.Small, textColor: theme.MutedText);
                 ComposeSpellingDrop(ui);
-                ui.Button(new Msg(Act.ComposeDiscard), "Discard").Key(2);
-                ui.Button(new Msg(Act.ComposeSend), "Send", ButtonKind.Primary).Key(3)
-                    .Disabled(_composeTo.Chips.Count == 0);
+                ui.Button(new Msg(Act.ComposeDiscard), "Discard", key: 2);
+                ui.Button(
+                    new Msg(Act.ComposeSend),
+                    "Send",
+                    ButtonKind.Primary,
+                    key: 3,
+                    disabled: _composeTo.Chips.Count == 0);
             }
         }
         if (_composeContext)
@@ -177,7 +214,7 @@ public sealed partial class GalleryApp
     // The formatting toolbar. Presses on it leave the focus in the body, so the caret and selection stay put.
     private void ComposeToolbar(Ui<Command> ui)
     {
-        using (ui.Row().Key(1).Gap(2).AlignItems(Align.Center).KeepsFocus().WrapItems().Begin())
+        using (ui.Row(key: 1, gap: 2, alignItems: Align.Center, wrapItems: true).KeepsFocus())
         {
             ComposeFontDrop(ui);
             ComposeSizeDrop(ui);
@@ -203,16 +240,16 @@ public sealed partial class GalleryApp
 
     private void ComposeFontDrop(Ui<Command> ui)
     {
-        using (ComposeDrop(ui, 1, 1, ComposeFamilies[_composeFamily], "Font").Begin())
+        using (ComposeDrop(ui, 1, 1, ComposeFamilies[_composeFamily], "Font"))
         {
             if (_composeMenu != 1)
                 return;
-            using (ui.Menu().OnDismiss(new Msg(Act.ComposeMenuClose)).Begin())
+            using (ui.Menu(onDismiss: new Msg(Act.ComposeMenuClose)))
             {
                 for (int i = 0; i < ComposeFamilies.Length; i++)
                 {
                     if (ComposeFamilyAvailable(i))
-                        ui.MenuCheck(_composeFamily == i, new Msg(Act.ComposeFamily, i), ComposeFamilies[i]).Key(i);
+                        ui.MenuCheck(_composeFamily == i, new Msg(Act.ComposeFamily, i), ComposeFamilies[i], key: i);
                 }
             }
         }
@@ -231,28 +268,28 @@ public sealed partial class GalleryApp
 
     private void ComposeSizeDrop(Ui<Command> ui)
     {
-        using (ComposeDrop(ui, 2, 2, ComposeSizes[_composeSize], "Size").Begin())
+        using (ComposeDrop(ui, 2, 2, ComposeSizes[_composeSize], "Size"))
         {
             if (_composeMenu != 2)
                 return;
-            using (ui.Menu().OnDismiss(new Msg(Act.ComposeMenuClose)).Begin())
+            using (ui.Menu(onDismiss: new Msg(Act.ComposeMenuClose)))
             {
                 for (int i = 0; i < ComposeSizes.Length; i++)
-                    ui.MenuCheck(_composeSize == i, new Msg(Act.ComposeSize, i), ComposeSizes[i]).Key(i);
+                    ui.MenuCheck(_composeSize == i, new Msg(Act.ComposeSize, i), ComposeSizes[i], key: i);
             }
         }
     }
 
     private void ComposeColourDrop(Ui<Command> ui)
     {
-        using (ComposeDrop(ui, 3, 3, null, "Colour").Begin())
+        using (ComposeDrop(ui, 3, 3, null, "Colour"))
         {
             if (_composeMenu != 3)
                 return;
-            using (ui.Menu().OnDismiss(new Msg(Act.ComposeMenuClose)).Begin())
+            using (ui.Menu(onDismiss: new Msg(Act.ComposeMenuClose)))
             {
                 for (int i = 0; i < ComposeColours.Length; i++)
-                    ui.MenuCheck(_composeColour == i, new Msg(Act.ComposeColour, i), ComposeColours[i]).Key(i);
+                    ui.MenuCheck(_composeColour == i, new Msg(Act.ComposeColour, i), ComposeColours[i], key: i);
             }
         }
     }
@@ -260,14 +297,14 @@ public sealed partial class GalleryApp
     // Beside Send: whether to check spelling, and in which languages.
     private void ComposeSpellingDrop(Ui<Command> ui)
     {
-        using (ComposeDrop(ui, 4, 4, "Spelling", "Spelling").Begin())
+        using (ComposeDrop(ui, 4, 4, "Spelling", "Spelling"))
         {
             if (_composeMenu != 4)
                 return;
-            using (ui.Menu().OnDismiss(new Msg(Act.ComposeMenuClose)).Begin())
+            using (ui.Menu(onDismiss: new Msg(Act.ComposeMenuClose)))
             {
-                ui.MenuCheck(_composeSpellOn, new Msg(Act.ComposeSpelling), "Check spelling").Key(1);
-                ui.MenuSeparator().Key(2);
+                ui.MenuCheck(_composeSpellOn, new Msg(Act.ComposeSpelling), "Check spelling", key: 1);
+                ui.MenuSeparator(key: 2);
                 if (_composeLanguages.Length == 0)
                     _composeLanguages = SpellChecker.Available();
                 SpellChecker checker = GallerySpelling();
@@ -276,7 +313,7 @@ public sealed partial class GalleryApp
                 {
                     string language = _composeLanguages[i];
                     bool on = Array.IndexOf(checker.Languages, language) >= 0;
-                    ui.MenuCheck(on, new Msg(Act.ComposeLanguage, i), language).Key(3 + i).Disabled(!_composeSpellOn);
+                    ui.MenuCheck(on, new Msg(Act.ComposeLanguage, i), language, key: 3 + i, disabled: !_composeSpellOn);
                 }
             }
         }
@@ -289,24 +326,31 @@ public sealed partial class GalleryApp
         Act click = open ? Act.ComposeMenuClose : Act.ComposeMenu;
         ColorF fill = open ? theme.Pressed : ColorF.Transparent;
         ColorF hoverFill = open ? theme.Pressed : theme.Hover;
-        Element<Command> drop = ui.Row().Key(key).Role(Role.Button).Label(name).Expanded(open).Tooltip(name)
-            .Gap(6).Padding(8, 4).MinHeight(32).AlignItems(Align.Center)
-            .Radius(Look.ControlRadius).Fill(fill).HoverFill(hoverFill)
-            .OnClick(new Msg(click, menu));
-        using (drop.Begin())
+        // Its button, left open for the caller's using to put its menu in.
+        Element<Command> drop = ui.Row(
+            key: key,
+            role: Role.Button,
+            label: name,
+            tooltip: name,
+            gap: 6,
+            padding: (8, 4),
+            minHeight: 32,
+            alignItems: Align.Center,
+            radius: Look.ControlRadius,
+            fill: fill,
+            hoverFill: hoverFill,
+            onClick: new Msg(click, menu)).Expanded(open);
+        if (value != null)
         {
-            if (value != null)
-            {
-                ui.Text(value).Key(1).FontSize(Look.Small).Role(Role.Decoration);
-            }
-            else
-            {
-                // The colour menu shows the colour itself: the text's colour while it's automatic.
-                ColorF swatch = _composeColour == 0 ? theme.Text : ComposeColourValues[_composeColour];
-                ui.Box().Key(1).Role(Role.Decoration).Size(14, 14).Radius(7).Fill(swatch);
-            }
-            ui.Icon(ComposeChevron).Key(2).Size(14, 14).TextColor(theme.MutedText).Role(Role.Decoration);
+            ui.Text(value, key: 1, fontSize: Look.Small, role: Role.Decoration);
         }
+        else
+        {
+            // The colour menu shows the colour itself: the text's colour while it's automatic.
+            ColorF swatch = _composeColour == 0 ? theme.Text : ComposeColourValues[_composeColour];
+            ui.Box(key: 1, role: Role.Decoration, size: 14, radius: 7, fill: swatch);
+        }
+        ui.Icon(ComposeChevron, key: 2, size: 14, textColor: theme.MutedText, role: Role.Decoration);
         return drop;
     }
 
@@ -332,11 +376,20 @@ public sealed partial class GalleryApp
         Theme theme = ui.Theme;
         ColorF fill = on ? theme.Pressed : ColorF.Transparent;
         ColorF hoverFill = on ? theme.Pressed : theme.Hover;
-        Element<Command> tool = ui.Paragraph().Key(key).Role(Role.Button).Label(name).Checked(on).Tooltip(name)
-            .MinWidth(32).MinHeight(32).Padding(8, 4)
-            .Radius(Look.ControlRadius).TextAlign(TextAlign.Center).FontSize(Look.Small).Fill(fill).HoverFill(hoverFill)
-            .OnClick(click);
-        using (tool.Begin())
+        using (Element<Command> tool = ui.Paragraph(
+            key: key,
+            role: Role.Button,
+            label: name,
+            tooltip: name,
+            minWidth: 32,
+            minHeight: 32,
+            padding: (8, 4),
+            radius: Look.ControlRadius,
+            textAlign: TextAlign.Center,
+            fontSize: Look.Small,
+            fill: fill,
+            hoverFill: hoverFill,
+            onClick: click).Checked(on))
         {
             Element<Command> span = ui.Span(glyph);
             if (look == RichMark.Bold)
@@ -347,57 +400,65 @@ public sealed partial class GalleryApp
                 span.Underline();
             else if (look == RichMark.Strikethrough)
                 span.Strikethrough();
+            return tool;
         }
-        return tool;
     }
 
     private static void ComposeGap(Ui<Command> ui, int key)
     {
-        using (ui.Box().Key(key).Padding(6, 0).Role(Role.Decoration).Begin())
-            ui.Box().Key(1).Width(1).Height(20).Fill(ui.Theme.Border);
+        using (ui.Column(key: key, padding: (6, 0), role: Role.Decoration))
+            ui.Box(key: 1, width: 1, height: 20, fill: ui.Theme.Border);
     }
 
-    private static ChildScope<Command> ComposeField(Ui<Command> ui, int key, string label)
+    private static Element<Command> ComposeField(Ui<Command> ui, int key, string label)
     {
-        ChildScope<Command> row = ui.Row().Key(key).FillWidth().Gap(12).AlignItems(Align.Center).Begin();
-        ui.Text(label).Key(1).Width(64).TextColor(ui.Theme.MutedText).Role(Role.Decoration);
+        Element<Command> row = ui.Row(key: key, fillWidth: true, gap: 12, alignItems: Align.Center);
+        ui.Text(label, key: 1, width: 64, textColor: ui.Theme.MutedText, role: Role.Decoration);
         return row;
     }
 
     private void ComposeContextMenu(Ui<Command> ui)
     {
-        using (ui.ContextMenu().Key(950).OnDismiss(new Msg(Act.ComposeContextClose)).Label("Edit").Begin())
+        using (ui.ContextMenu(key: 950, label: "Edit", onDismiss: new Msg(Act.ComposeContextClose)))
         {
             if (_composeMisspelling is { } misspelling)
             {
                 // The word's suggestions first, as desktops put them, then learning or ignoring it.
                 string[] suggestions = misspelling.Suggestions;
                 for (int i = 0; i < suggestions.Length; i++)
-                    ui.MenuItem(new Msg(Act.ComposeSuggestion, i), suggestions[i]).Key(20 + i).Bold();
+                    ui.MenuItem(new Msg(Act.ComposeSuggestion, i), suggestions[i], key: 20 + i, bold: true);
                 if (suggestions.Length == 0)
-                    ui.MenuItem(new Msg(Act.ComposeContextClose), "No suggestions").Key(19).Disabled();
-                ui.MenuItem(new Msg(Act.ComposeLearn), ui.Format($"Add “{misspelling.Word}” to dictionary")).Key(30);
-                ui.MenuItem(new Msg(Act.ComposeIgnore), "Ignore").Key(31);
-                ui.MenuSeparator().Key(32);
+                    ui.MenuItem(new Msg(Act.ComposeContextClose), "No suggestions", key: 19, disabled: true);
+                ui.MenuItem(new Msg(Act.ComposeLearn), ui.Format($"Add “{misspelling.Word}” to dictionary"), key: 30);
+                ui.MenuItem(new Msg(Act.ComposeIgnore), "Ignore", key: 31);
+                ui.MenuSeparator(key: 32);
             }
             bool selected = _composeContextSubject ? _composeSubject.HasSelection : _composeBody.HasSelection;
-            ui.MenuItem(new Msg(Act.ComposeCut), "Cut", new KeyChord('x', KeyModifiers.Ctrl)).Key(1)
-                .Disabled(!selected);
-            ui.MenuItem(new Msg(Act.ComposeCopy), "Copy", new KeyChord('c', KeyModifiers.Ctrl)).Key(2)
-                .Disabled(!selected);
-            ui.MenuItem(new Msg(Act.ComposePaste), "Paste", new KeyChord('v', KeyModifiers.Ctrl)).Key(3);
+            ui.MenuItem(
+                new Msg(Act.ComposeCut),
+                "Cut",
+                new KeyChord('x', KeyModifiers.Ctrl),
+                key: 1,
+                disabled: !selected);
+            ui.MenuItem(
+                new Msg(Act.ComposeCopy),
+                "Copy",
+                new KeyChord('c', KeyModifiers.Ctrl),
+                key: 2,
+                disabled: !selected);
+            ui.MenuItem(new Msg(Act.ComposePaste), "Paste", new KeyChord('v', KeyModifiers.Ctrl), key: 3);
             if (_composeContextSubject)
                 return;
-            ui.MenuSeparator().Key(4);
+            ui.MenuSeparator(key: 4);
             bool bold = _composeBody.MarkState(RichMark.Bold) == RichMarkState.On;
             bool italic = _composeBody.MarkState(RichMark.Italic) == RichMarkState.On;
             string link = _composeBody.LinkAt(_composeBody.Caret) != null ? "Edit link…" : "Link…";
             var toggleBold = new Msg(Act.ComposeMark, (int)RichMark.Bold);
             var toggleItalic = new Msg(Act.ComposeMark, (int)RichMark.Italic);
-            ui.MenuCheck(bold, toggleBold, "Bold", new KeyChord('b', KeyModifiers.Ctrl)).Key(5);
-            ui.MenuCheck(italic, toggleItalic, "Italic", new KeyChord('i', KeyModifiers.Ctrl)).Key(6);
-            ui.MenuItem(new Msg(Act.ComposeLink, 1), link, new KeyChord('k', KeyModifiers.Ctrl)).Key(7);
-            ui.MenuItem(new Msg(Act.ComposeClear), "Clear formatting").Key(8);
+            ui.MenuCheck(bold, toggleBold, "Bold", new KeyChord('b', KeyModifiers.Ctrl), key: 5);
+            ui.MenuCheck(italic, toggleItalic, "Italic", new KeyChord('i', KeyModifiers.Ctrl), key: 6);
+            ui.MenuItem(new Msg(Act.ComposeLink, 1), link, new KeyChord('k', KeyModifiers.Ctrl), key: 7);
+            ui.MenuItem(new Msg(Act.ComposeClear), "Clear formatting", key: 8);
         }
     }
 
@@ -409,17 +470,17 @@ public sealed partial class GalleryApp
         string help = _composeBody.HasSelection
             ? "The selected text links to this address."
             : "The address goes in at the caret, as a link.";
-        using (ui.Dialog().Key(951).OnDismiss(new Msg(Act.ComposeLinkCancel)).Label(title).Begin())
+        using (ui.Dialog(key: 951, label: title, onDismiss: new Msg(Act.ComposeLinkCancel)))
         {
             ui.DialogTitle(title);
-            ui.Text(help).Key(2).Wrap().TextColor(ui.Theme.MutedText);
-            ui.TextField(_composeAddress, "https://").Key(3).FillWidth().Label("Address");
-            using (ui.Row().Key(4).Gap(8).Justify(Justify.End).Begin())
+            ui.Text(help, key: 2, wrap: true, textColor: ui.Theme.MutedText);
+            ui.TextField(_composeAddress, "https://", key: 3, fillWidth: true, label: "Address");
+            using (ui.Row(key: 4, gap: 8, justify: Justify.End))
             {
                 if (editing)
-                    ui.Button(new Msg(Act.ComposeLinkRemove), "Remove link", ButtonKind.Destructive).Key(1);
-                ui.Button(new Msg(Act.ComposeLinkCancel), "Cancel").Key(2);
-                ui.Button(new Msg(Act.ComposeLinkOk), "OK", ButtonKind.Primary).Key(3).Default().MinWidth(80);
+                    ui.Button(new Msg(Act.ComposeLinkRemove), "Remove link", ButtonKind.Destructive, key: 1);
+                ui.Button(new Msg(Act.ComposeLinkCancel), "Cancel", key: 2);
+                ui.Button(new Msg(Act.ComposeLinkOk), "OK", ButtonKind.Primary, key: 3, minWidth: 80).Default();
             }
         }
     }
@@ -427,23 +488,28 @@ public sealed partial class GalleryApp
     private void ComposeSentDialog(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
-        using (ui.Dialog().Key(952).OnDismiss(new Msg(Act.ComposeSentClose)).Label("Message sent")
-            .MaxWidth(620)
-            .Begin())
+        using (ui.Dialog(key: 952, label: "Message sent", maxWidth: 620, onDismiss: new Msg(Act.ComposeSentClose)))
         {
             ui.DialogTitle("Message sent");
-            ui.Text("HTML").Key(2).Bold();
-            ui.Text(_composeSentHtml!).Key(3)
-                .Padding(8)
-                .Radius(4).Fill(theme.Hover).FontSize(Look.Small).Font(GalleryFonts.Code ?? FontId.Regular)
-                .Wrap().Selectable();
-            ui.Text("Plain text").Key(4).Bold();
-            ui.Text(_composeSentPlain!).Key(5)
-                .Padding(8)
-                .Radius(4).Fill(theme.Hover).FontSize(Look.Small)
-                .Wrap().Selectable();
-            using (ui.Row().Key(6).Gap(8).Justify(Justify.End).Begin())
-                ui.Button(new Msg(Act.ComposeSentClose), "Close", ButtonKind.Primary).Key(1).Default().MinWidth(80);
+            ui.Text("HTML", key: 2, bold: true);
+            ui.Text(
+                _composeSentHtml!,
+                key: 3,
+                padding: 8,
+                radius: 4,
+                fill: theme.Hover,
+                fontSize: Look.Small).Font(GalleryFonts.Code ?? FontId.Regular).Wrap().Selectable();
+            ui.Text("Plain text", key: 4, bold: true);
+            ui.Text(
+                _composeSentPlain!,
+                key: 5,
+                padding: 8,
+                radius: 4,
+                fill: theme.Hover,
+                fontSize: Look.Small,
+                wrap: true).Selectable();
+            using (ui.Row(key: 6, gap: 8, justify: Justify.End))
+                ui.Button(new Msg(Act.ComposeSentClose), "Close", ButtonKind.Primary, key: 1, minWidth: 80).Default();
         }
     }
 

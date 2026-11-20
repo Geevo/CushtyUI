@@ -8,6 +8,7 @@ Card) opens as it's made and `using` closes it. Run it after changing a list bel
     python3 eng/ui-settings.py
 """
 
+import re
 import pathlib
 
 # A setting: its name, its type, and what it does to the element `e` when given.
@@ -36,6 +37,8 @@ SETTINGS = [
     ("alignSelf", "Align?", "e.AlignSelf(alignSelf.Value)"),
     ("center", "bool", "e.Center()"),
     ("wrapItems", "bool", "e.WrapItems()"),
+    ("columns", "int?", "e.Columns(columns.Value)"),
+    ("absolute", "(float X, float Y)?", "e.Absolute(absolute.Value.X, absolute.Value.Y)"),
     ("fill", "ColorF?", "e.Fill(fill.Value)"),
     ("hoverFill", "ColorF?", "e.HoverFill(hoverFill.Value)"),
     ("pressedFill", "ColorF?", "e.PressedFill(pressedFill.Value)"),
@@ -44,6 +47,7 @@ SETTINGS = [
     ("shadow", "BoxShadow?", "e.Shadow(shadow.Value)"),
     ("clip", "bool", "e.Clip()"),
     ("opacity", "float?", "e.Opacity(opacity.Value)"),
+    ("morph", "ElementKey?", "e.SetMorph(morph.Value.Value)"),
     ("scroll", "ScrollMode?", "e.Scroll(scroll.Value)"),
     ("scrollbars", "bool", "e.Scrollbars()"),
     ("transition", "Transition?", "e.Transition(transition.Value)"),
@@ -57,11 +61,16 @@ SETTINGS = [
     ("textAlign", "TextAlign?", "e.TextAlign(textAlign.Value)"),
     ("onClick", "TMsg?", "e.OnClick(onClick.Value)"),
     ("onChange", "TMsg?", "e.OnChange(onChange.Value)"),
+    ("onDismiss", "TMsg?", "e.OnDismiss(onDismiss.Value)"),
+    ("cursor", "PointerCursor?", "e.Cursor(cursor.Value)"),
     ("disabled", "bool", "e.Disabled()"),
 ]
 
 # An element call: its name, its own parameters (declaration, then how they're passed on), whether it opens, and
 # the attributes its first parameter carries. Each one's body is the method named <Name>Core.
+# Calls that key their element themselves, so GPUCS004 doesn't ask for a key in a loop.
+KEYED = {"TableRow"}
+
 CALLS = [
     ("Box", "", "", False),
     ("Row", "", "", True),
@@ -92,6 +101,63 @@ CALLS = [
     ("NumberField", "NumberState state, TMsg changed", "state, changed", False),
     ("DateField", "DateState state, TMsg changed", "state, changed", False),
     ("ColorField", "ColorState state, TMsg changed", "state, changed", False),
+    ("Grid", "", "", True),
+    ("Paragraph", "", "", True),
+    ("Span", "string text", "text", False),
+    ("Span", "ReadOnlySpan<char> text", "text", False),
+    ("Span", '[InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text', "ref text", False),
+    ("Spacer", "float weight = 1", "weight", False),
+    ("Image", "ImageSource source", "source", False),
+    ("Plot", "PlotSeries series, float lineWidth = 2, float area = 0", "series, lineWidth, area", False),
+    ("Progress", "float fraction", "fraction", False),
+    ("Progress", "", "", False),
+    ("Spinner", "", "", False),
+    ("Badge", "ReadOnlySpan<char> text, NoticeKind kind = NoticeKind.Info", "text, kind", False),
+    ("Banner", "NoticeKind kind, ReadOnlySpan<char> text", "kind, text", False),
+    ("Banner", "NoticeKind kind, ReadOnlySpan<char> text, TMsg close", "kind, text, close", False),
+    ("Checkbox", "bool isChecked, TMsg toggle, ReadOnlySpan<char> label = default", "isChecked, toggle, label", False),
+    ("RadioGroup", "", "", True),
+    ("Radio", "bool selected, TMsg select, ReadOnlySpan<char> label = default", "selected, select, label", False),
+    ("Slider", "SliderState state, TMsg changed", "state, changed", False),
+    ("Select", "SelectState state, SelectOption[] options, TMsg changed", "state, options, changed", False),
+    ("ComboBox", "ComboState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null",
+     "state, suggestions, changed, placeholder", False),
+    ("Chip", "string label", "label", False),
+    ("Chip", "string label, TMsg remove", "label, remove", False),
+    ("ChipField", "ChipState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null",
+     "state, suggestions, changed, placeholder", False),
+    ("RichTextEditor", "RichTextState state, TMsg changed, RichTextStyle style = default, string? placeholder = null",
+     "state, changed, style, placeholder", False),
+    ("RichTextEditor",
+     "RichTextState state, TMsg changed, TMsg link, RichTextStyle style = default, string? placeholder = null",
+     "state, changed, link, style, placeholder", False),
+    ("TreeView", "TreeState state, TreeRow[] rows, int count, TMsg changed", "state, rows, count, changed", False),
+    ("Table", "TableState state, int count, TMsg changed", "state, count, changed", True),
+    ("TableRow", "TableState state, int row", "state, row", True),
+    ("Split", "SplitState state, TMsg changed", "state, changed", True),
+    ("Expander", "bool open, TMsg toggle, ReadOnlySpan<char> title", "open, toggle, title", True),
+    ("Accordion", "", "", True),
+    ("Toasts", "ToastState state, TMsg changed", "state, changed", False),
+    ("Popup", "PopupPlacement placement = PopupPlacement.Below", "placement", True),
+    ("ContextMenu", "", "", True),
+    ("Dialog", "", "", True),
+    ("DialogTitle", "ReadOnlySpan<char> title", "title", False),
+    ("DragPreview", "", "", True),
+    ("DropGap", "", "", False),
+    ("MenuBar", "", "", True),
+    ("MenuTitle", "bool open, TMsg toggle, ReadOnlySpan<char> label", "open, toggle, label", True),
+    ("Menu", "PopupPlacement placement = PopupPlacement.Below", "placement", True),
+    ("MenuItem",
+     "TMsg click, ReadOnlySpan<char> label, KeyChord shortcut = default, GpuCs.Imaging.VectorPath? icon = null",
+     "click, label, shortcut, icon", False),
+    ("MenuCheck",
+     "bool isChecked, TMsg toggle, ReadOnlySpan<char> label, KeyChord shortcut = default, "
+     "GpuCs.Imaging.VectorPath? icon = null",
+     "isChecked, toggle, label, shortcut, icon", False),
+    ("MenuSeparator", "", "", False),
+    ("SubMenu", "bool open, TMsg toggle, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon = null",
+     "open, toggle, label, icon", True),
+    ("TitleBar", "", "", True),
 ]
 
 # Fields that keep their own value (a NumberState, a DateState) and so need no command to work: in an app whose
@@ -106,6 +172,32 @@ QUIET = [
 
 CALLER = ('[CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, '
           '[CallerMemberName] string callerMember = ""')
+
+
+def core_cref(name, declaration):
+    """The cref of a call's Core method, whose docs the generated call shows."""
+    types = []
+    depth = 0
+    part = ""
+    parts = []
+    for ch in declaration:
+        if ch in "<([":
+            depth += 1
+        elif ch in ">)]":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(part)
+            part = ""
+        else:
+            part += ch
+    if part.strip():
+        parts.append(part)
+    for part in parts:
+        part = re.sub(r"^\s*\[[^\]]*\]\s*", "", part).split("=")[0].strip()
+        type_ = part.rsplit(None, 1)[0].replace("<", "{").replace(">", "}")
+        types.append(type_)
+    types += ["string", "int", "string"]
+    return f"{name}Core({', '.join(types)})"
 
 
 def own_names(declaration):
@@ -125,7 +217,9 @@ def main():
     w("// Change the lists there and run it again, not this file.")
     w("#nullable enable")
     w("using System.Runtime.CompilerServices;")
+    w("using GpuCs.Imaging;")
     w("using GpuCs.Motion;")
+    w("using GpuCs.Platform;")
     w("using GpuCs.Text;")
     w("")
     w("namespace GpuCs.UI;")
@@ -142,6 +236,9 @@ def main():
         apply_args = ", ".join(
             setting if setting not in own else ("false" if type_ == "bool" else "null")
             for setting, type_, _ in SETTINGS)
+        w(f'    /// <inheritdoc cref="{core_cref(name, declaration)}"/>')
+        if name in KEYED:
+            w("    [Keyed]")
         w(f"    public Element<TMsg> {name}(")
         w("        " + ",\n        ".join(parameters) + ")")
         w("    {")
@@ -172,6 +269,7 @@ def write_quiet(root):
     w("#nullable enable")
     w("using System.Runtime.CompilerServices;")
     w("using GpuCs.Motion;")
+    w("using GpuCs.Platform;")
     w("using GpuCs.Text;")
     w("using GpuCs.UI;")
     w("")

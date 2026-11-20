@@ -3,6 +3,7 @@
 #nullable enable
 using System.Runtime.CompilerServices;
 using GpuCs.Motion;
+using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
 
@@ -41,6 +42,8 @@ public static class QuietFields
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -49,6 +52,7 @@ public static class QuietFields
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -62,6 +66,8 @@ public static class QuietFields
         TextAlign? textAlign = null,
         Command? onClick = null,
         Command? onChange = null,
+        Command? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
         => ui.NumberField(
@@ -90,6 +96,8 @@ public static class QuietFields
             alignSelf: alignSelf,
             center: center,
             wrapItems: wrapItems,
+            columns: columns,
+            absolute: absolute,
             fill: fill,
             hoverFill: hoverFill,
             pressedFill: pressedFill,
@@ -98,6 +106,7 @@ public static class QuietFields
             shadow: shadow,
             clip: clip,
             opacity: opacity,
+            morph: morph,
             scroll: scroll,
             scrollbars: scrollbars,
             transition: transition,
@@ -111,6 +120,8 @@ public static class QuietFields
             textAlign: textAlign,
             onClick: onClick,
             onChange: onChange,
+            onDismiss: onDismiss,
+            cursor: cursor,
             disabled: disabled,
             callerFile: callerFile,
             callerLine: callerLine,
@@ -142,6 +153,8 @@ public static class QuietFields
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -150,6 +163,7 @@ public static class QuietFields
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -163,6 +177,8 @@ public static class QuietFields
         TextAlign? textAlign = null,
         Command? onClick = null,
         Command? onChange = null,
+        Command? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
         => ui.DateField(
@@ -191,6 +207,8 @@ public static class QuietFields
             alignSelf: alignSelf,
             center: center,
             wrapItems: wrapItems,
+            columns: columns,
+            absolute: absolute,
             fill: fill,
             hoverFill: hoverFill,
             pressedFill: pressedFill,
@@ -199,6 +217,7 @@ public static class QuietFields
             shadow: shadow,
             clip: clip,
             opacity: opacity,
+            morph: morph,
             scroll: scroll,
             scrollbars: scrollbars,
             transition: transition,
@@ -212,6 +231,8 @@ public static class QuietFields
             textAlign: textAlign,
             onClick: onClick,
             onChange: onChange,
+            onDismiss: onDismiss,
+            cursor: cursor,
             disabled: disabled,
             callerFile: callerFile,
             callerLine: callerLine,
@@ -243,6 +264,8 @@ public static class QuietFields
         Align? alignSelf = null,
         bool center = false,
         bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
         ColorF? fill = null,
         ColorF? hoverFill = null,
         ColorF? pressedFill = null,
@@ -251,6 +274,7 @@ public static class QuietFields
         BoxShadow? shadow = null,
         bool clip = false,
         float? opacity = null,
+        ElementKey? morph = null,
         ScrollMode? scroll = null,
         bool scrollbars = false,
         Transition? transition = null,
@@ -264,6 +288,8 @@ public static class QuietFields
         TextAlign? textAlign = null,
         Command? onClick = null,
         Command? onChange = null,
+        Command? onDismiss = null,
+        PointerCursor? cursor = null,
         bool disabled = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
         => ui.ColorField(
@@ -292,6 +318,8 @@ public static class QuietFields
             alignSelf: alignSelf,
             center: center,
             wrapItems: wrapItems,
+            columns: columns,
+            absolute: absolute,
             fill: fill,
             hoverFill: hoverFill,
             pressedFill: pressedFill,
@@ -300,6 +328,7 @@ public static class QuietFields
             shadow: shadow,
             clip: clip,
             opacity: opacity,
+            morph: morph,
             scroll: scroll,
             scrollbars: scrollbars,
             transition: transition,
@@ -313,6 +342,8 @@ public static class QuietFields
             textAlign: textAlign,
             onClick: onClick,
             onChange: onChange,
+            onDismiss: onDismiss,
+            cursor: cursor,
             disabled: disabled,
             callerFile: callerFile,
             callerLine: callerLine,

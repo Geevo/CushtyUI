@@ -687,7 +687,7 @@ public sealed partial class GalleryApp
             "when the cause goes away.");
         FleetSummary(ui, 2, theme);
         FleetDevices(ui, 3, theme);
-        using (ui.Row().Key(4).FillWidth().Gap(20).AlignItems(Align.Stretch).Begin())
+        using (ui.Row(key: 4, fillWidth: true, gap: 20, alignItems: Align.Stretch))
         {
             FleetDetail(ui, 1, theme);
             FleetAlerts(ui, 2, theme);
@@ -738,87 +738,132 @@ public sealed partial class GalleryApp
             alertsColour = theme.Warning;
         else
             alertsColour = theme.Success;
-        using (ui.Grid().Key(key).FillWidth().Columns(ui.ByWidth(Wide, 2, 4)).Gap(20).Begin())
+        using (ui.Grid(key: key, fillWidth: true, gap: 20, columns: ui.ByWidth(Wide, 2, 4)))
         {
             using (SummaryTile(ui, 1, theme, "Devices"))
             {
-                ui.Text($"{online} online").Key(2).FontSize(28).Bold();
-                ui.Text($"of {devices.Length} · {devices.Length - online} not responding").Key(3)
-                    .Wrap().FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text($"{online} online", key: 2, fontSize: 28, bold: true);
+                ui.Text(
+                    $"of {devices.Length} · {devices.Length - online} not responding",
+                    key: 3,
+                    wrap: true,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
             }
             using (SummaryTile(ui, 2, theme, "Alerts"))
             {
-                ui.Text($"{critical + warnings} open").Key(2)
-                    .FontSize(28).Bold().TextColor(alertsColour)
-                    .Animate(theme.Spring);
-                ui.Text($"{critical} critical · {warnings} {(warnings == 1 ? "warning" : "warnings")}").Key(3)
-                    .Wrap().FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(
+                    $"{critical + warnings} open",
+                    key: 2,
+                    fontSize: 28,
+                    bold: true,
+                    textColor: alertsColour,
+                    animate: theme.Spring);
+                ui.Text(
+                    $"{critical} critical · {warnings} {(warnings == 1 ? "warning" : "warnings")}",
+                    key: 3,
+                    wrap: true,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
             }
             using (SummaryTile(ui, 3, theme, "Patching"))
             {
-                ui.Text($"{patched * 100 / devices.Length}%").Key(2).FontSize(28).Bold();
+                ui.Text($"{patched * 100 / devices.Length}%", key: 2, fontSize: 28, bold: true);
                 if (waiting == 0)
                 {
-                    ui.Text("Every device is up to date").Key(3).FontSize(Look.Small).Wrap().TextColor(theme.MutedText);
+                    ui.Text(
+                        "Every device is up to date",
+                        key: 3,
+                        fontSize: Look.Small,
+                        wrap: true,
+                        textColor: theme.MutedText);
                 }
                 else
                 {
                     string devicesWord = behind == 1 ? "device" : "devices";
-                    ui.Text($"up to date · {waiting} updates waiting on {behind} {devicesWord}").Key(3)
-                        .Wrap().FontSize(Look.Small).TextColor(theme.MutedText);
+                    ui.Text(
+                        $"up to date · {waiting} updates waiting on {behind} {devicesWord}",
+                        key: 3,
+                        wrap: true,
+                        fontSize: Look.Small,
+                        textColor: theme.MutedText);
                 }
             }
             using (SummaryTile(ui, 4, theme, "Backups"))
             {
-                ui.Text($"{backups} of {devices.Length}").Key(2).FontSize(28).Bold();
-                ui.Text("Last night at 01:00").Key(3).FontSize(Look.Small).Wrap().TextColor(theme.MutedText);
+                ui.Text($"{backups} of {devices.Length}", key: 2, fontSize: 28, bold: true);
+                ui.Text("Last night at 01:00", key: 3, fontSize: Look.Small, wrap: true, textColor: theme.MutedText);
             }
         }
     }
 
     private void FleetDevices(Ui<Command> ui, int key, Theme theme)
     {
-        using (ui.Column().Key(key)
-            .FillWidth().Height(480)
-            .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border).Clip()
-            .Begin())
+        using (ui.Column(
+            key: key,
+            fillWidth: true,
+            height: 480,
+            radius: Look.CardRadius,
+            fill: theme.Surface,
+            border: (1, theme.Border),
+            clip: true))
         {
-            using (ui.Row().Key(1).FillWidth().Padding(14, 10).Gap(12).AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 1, fillWidth: true, padding: (14, 10), gap: 12, alignItems: Align.Center))
             {
-                ui.Text("Devices").Key(1).FontSize(Look.Lead).Bold();
-                ui.Text($"{_fleetCount} shown").Key(2).FontSize(Look.Caption).TextColor(theme.MutedText).Grow();
-                using (ui.Segmented().Key(3).Label("Show").Begin())
+                ui.Text("Devices", key: 1, fontSize: Look.Lead, bold: true);
+                ui.Text($"{_fleetCount} shown", key: 2, fontSize: Look.Caption, textColor: theme.MutedText, grow: true);
+                using (ui.Segmented(key: 3, label: "Show"))
                 {
                     for (int i = 0; i < FleetFilters.Length; i++)
-                        ui.Segment(_fleetFilter == i, new Msg(Act.FleetFilter, i), FleetFilters[i]).Key(i + 1);
+                        ui.Segment(_fleetFilter == i, new Msg(Act.FleetFilter, i), FleetFilters[i], key: i + 1);
                 }
-                using (ui.Row().Key(4)
-                    .Width(230).Height(36).Gap(8).AlignItems(Align.Center).Padding(10, 0)
-                    .Radius(Look.ControlRadius).Fill(theme.Field).Border(1, theme.FieldBorder).RingsFocus()
-                    .Begin())
+                using (ui.Row(
+                    key: 4,
+                    width: 230,
+                    height: 36,
+                    gap: 8,
+                    alignItems: Align.Center,
+                    padding: (10, 0),
+                    radius: Look.ControlRadius,
+                    fill: theme.Field,
+                    border: (1, theme.FieldBorder)).RingsFocus())
                 {
-                    ui.Icon(Look.Search).Key(1).Size(16, 16).TextColor(theme.MutedText).Role(Role.Decoration);
-                    ui.TextField(_fleetSearch, "Device, client or user").Key("rm-search").Label("Search devices")
-                        .Grow().Padding(0, 6)
-                        .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
-                        .OnChange(new Msg(Act.FleetSearch));
+                    ui.Icon(Look.Search, key: 1, size: 16, textColor: theme.MutedText, role: Role.Decoration);
+                    ui.TextField(
+                        _fleetSearch,
+                        "Device, client or user",
+                        key: "rm-search",
+                        label: "Search devices",
+                        grow: true,
+                        padding: (0, 6),
+                        fill: ColorF.Transparent,
+                        border: (0, ColorF.Transparent),
+                        onChange: new Msg(Act.FleetSearch));
                 }
             }
-            ui.Box().Key(2).FillWidth().Height(1).Fill(theme.Border).Role(Role.Decoration);
-            using (ui.Column().Key(3).FillWidth().Grow().Fill(theme.Background).Begin())
+            ui.Box(key: 2, fillWidth: true, height: 1, fill: theme.Border, role: Role.Decoration);
+            using (ui.Column(key: 3, fillWidth: true, grow: true, fill: theme.Background))
             {
-                using (ChildScope<Command> rows = ui.Table(_fleetTable, _fleetCount, new Msg(Act.FleetTable))
-                    .Key("rm-table").Label("Devices")
-                    .Begin())
+                using (Element<Command> table = ui.Table(
+                    _fleetTable,
+                    _fleetCount,
+                    new Msg(Act.FleetTable),
+                    key: "rm-table",
+                    label: "Devices"))
                 {
+                    VirtualWindow rows = table.RowsOnScreen;
                     for (int row = rows.First; row < rows.End; row++)
                         FleetRow(ui, theme, row);
                 }
                 if (_fleetCount == 0)
                 {
-                    ui.Text("No device matches.").Key(2)
-                        .Absolute(0, 70).FillWidth()
-                        .TextAlign(TextAlign.Center).TextColor(theme.MutedText);
+                    ui.Text(
+                        "No device matches.",
+                        key: 2,
+                        fillWidth: true,
+                        textAlign: TextAlign.Center,
+                        textColor: theme.MutedText,
+                        absolute: (0, 70));
                 }
             }
         }
@@ -831,54 +876,61 @@ public sealed partial class GalleryApp
         bool online = device.State == FleetState.Online;
         // Muted text on a selected row reads on the selection, not the page.
         ColorF muted = theme.Readable(theme.MutedText, _fleetTable.IsSelected(row) ? theme.Selection : default);
-        using (ui.TableRow(_fleetTable, row).Begin())
+        using (ui.TableRow(_fleetTable, row))
         {
-            using (ui.Row().Key(1).Gap(10).AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 1, gap: 10, alignItems: Align.Center))
             {
-                ui.Box().Key(1).Size(8, 8).Radius(4).Fill(FleetDot(theme, index)).Role(Role.Decoration);
-                ui.Text(device.Name).Key(2).Bold().Ellipsis().Grow();
+                ui.Box(key: 1, size: 8, radius: 4, fill: FleetDot(theme, index), role: Role.Decoration);
+                ui.Text(device.Name, key: 2, bold: true, ellipsis: true, grow: true);
             }
-            ui.Text(FleetClients[device.Client]).Key(2).TextColor(muted);
-            ui.Text(FleetOsNames[device.Os]).Key(3).TextColor(muted);
+            ui.Text(FleetClients[device.Client], key: 2, textColor: muted);
+            ui.Text(FleetOsNames[device.Os], key: 3, textColor: muted);
             if (online)
             {
                 // The processor's load as a bar 52 px long, never less than a sliver.
-                using (ui.Row().Key(4).Gap(8).AlignItems(Align.Center).Begin())
+                using (ui.Row(key: 4, gap: 8, alignItems: Align.Center))
                 {
                     float barWidth = MathF.Max(3, 52 * device.Cpu / 100);
-                    using (ui.Box().Key(1).Size(52, 6).Radius(3).Fill(theme.Track).Clip().Role(Role.Decoration).Begin())
-                        ui.Box().Key(1).Size(barWidth, 6).Radius(3).Fill(FleetLoad(theme, device.Cpu));
-                    ui.Text($"{device.Cpu:0}%").Key(2);
+                    using (ui.Column(
+                        key: 1,
+                        width: 52,
+                        height: 6,
+                        radius: 3,
+                        fill: theme.Track,
+                        clip: true,
+                        role: Role.Decoration))
+                        ui.Box(key: 1, width: barWidth, height: 6, radius: 3, fill: FleetLoad(theme, device.Cpu));
+                    ui.Text($"{device.Cpu:0}%", key: 2);
                 }
             }
             else
             {
-                ui.Text("—").Key(4).TextColor(muted);
+                ui.Text("—", key: 4, textColor: muted);
             }
             if (online)
-                ui.Text($"{device.Mem:0}%").Key(5);
+                ui.Text($"{device.Mem:0}%", key: 5);
             else
-                ui.Text("—").Key(5).TextColor(muted);
+                ui.Text("—", key: 5, textColor: muted);
             ColorF diskColour = device.DiskUsed >= 0.9f ? theme.Error : theme.Text;
-            ui.Text($"{device.DiskUsed * 100:0}%").Key(6).TextColor(diskColour);
+            ui.Text($"{device.DiskUsed * 100:0}%", key: 6, textColor: diskColour);
             if (device.Patches == 0)
-                ui.Text("None").Key(7).TextColor(muted);
+                ui.Text("None", key: 7, textColor: muted);
             else
-                ui.Text($"{device.Patches}").Key(7).TextColor(theme.Warning).Bold();
+                ui.Text($"{device.Patches}", key: 7, textColor: theme.Warning, bold: true);
             switch (device.State)
             {
                 case FleetState.Online:
-                    ui.Text("Now").Key(8).TextColor(muted);
+                    ui.Text("Now", key: 8, textColor: muted);
                     break;
                 case FleetState.Restarting:
-                    ui.Text("Restarting…").Key(8).TextColor(theme.AccentText);
+                    ui.Text("Restarting…", key: 8, textColor: theme.AccentText);
                     break;
                 case FleetState.Waking:
-                    ui.Text("Waking…").Key(8).TextColor(theme.AccentText);
+                    ui.Text("Waking…", key: 8, textColor: theme.AccentText);
                     break;
                 default:
                     Span<char> buffer = stackalloc char[24];
-                    ui.Text(FleetAgo(buffer, _fleetClock - device.Since)).Key(8).TextColor(muted);
+                    ui.Text(FleetAgo(buffer, _fleetClock - device.Since), key: 8, textColor: muted);
                     break;
             }
         }
@@ -889,27 +941,33 @@ public sealed partial class GalleryApp
     {
         FleetDevice device = _fleetDevices![_fleetSelected];
         bool online = device.State == FleetState.Online;
-        using (ui.Column().Key(key).Role(Role.Group).Label("Device")
-            .Share().Gap(18).Padding(20)
-            .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border)
-            .Begin())
+        using (ui.Column(
+            key: key,
+            role: Role.Group,
+            label: "Device",
+            share: true,
+            gap: 18,
+            padding: 20,
+            radius: Look.CardRadius,
+            fill: theme.Surface,
+            border: (1, theme.Border)))
         {
             FleetDetailTitle(ui, 1, theme, device);
             FleetActions(ui, 2, theme, device);
             FleetJobLine(ui, 3, theme, device);
             FleetFacts(ui, 4, theme, device);
-            using (ui.Row().Key(5).FillWidth().Gap(16).Begin())
+            using (ui.Row(key: 5, fillWidth: true, gap: 16))
             {
                 float cpuNow = online ? device.Cpu : float.NaN;
                 float memNow = online ? device.Mem : float.NaN;
                 FleetChart(ui, 1, theme, device.CpuHist, "Processor", "Processor, the last minute", cpuNow);
                 FleetChart(ui, 2, theme, device.MemHist, "Memory", "Memory, the last minute", memNow);
             }
-            using (ui.Row().Key(6).FillWidth().Gap(24).AlignItems(Align.Start).Begin())
+            using (ui.Row(key: 6, fillWidth: true, gap: 24, alignItems: Align.Start))
             {
-                using (ui.Column().Key(1).Share().Gap(12).Begin())
+                using (ui.Column(key: 1, share: true, gap: 12))
                 {
-                    ui.Text("Disks").Key(1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
+                    ui.Text("Disks", key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
                     FleetVolume(ui, 2, theme, "C:", device.DiskUsed, device.DiskGb);
                     if (device.Disk2Gb > 0)
                         FleetVolume(ui, 3, theme, "D:", device.Disk2Used, device.Disk2Gb);
@@ -921,7 +979,7 @@ public sealed partial class GalleryApp
 
     private static void FleetDetailTitle(Ui<Command> ui, int key, Theme theme, FleetDevice device)
     {
-        using (ui.Row().Key(key).FillWidth().Gap(14).AlignItems(Align.Center).Begin())
+        using (ui.Row(key: key, fillWidth: true, gap: 14, alignItems: Align.Center))
         {
             GpuCs.Imaging.VectorPath icon = device.Kind switch
             {
@@ -929,16 +987,23 @@ public sealed partial class GalleryApp
                 FleetLaptop => Look.Laptop,
                 _ => Look.Monitor,
             };
-            using (ui.Box().Key(1).Role(Role.Decoration)
-                .Size(44, 44).Center()
-                .Radius(12).Fill(theme.Accent.WithAlpha(0.14f))
-                .Begin())
-                ui.Icon(icon).Key(1).Size(22, 22).TextColor(theme.AccentText);
-            using (ui.Column().Key(2).Gap(3).Grow().Begin())
+            using (ui.Column(
+                key: 1,
+                role: Role.Decoration,
+                size: 44,
+                center: true,
+                radius: 12,
+                fill: theme.Accent.WithAlpha(0.14f)))
+                ui.Icon(icon, key: 1, size: 22, textColor: theme.AccentText);
+            using (ui.Column(key: 2, gap: 3, grow: true))
             {
-                ui.Text(device.Name).Key(1).FontSize(Look.Lead + 2).Bold();
-                ui.Text($"{FleetClients[device.Client]} · {device.Who}").Key(2)
-                    .Wrap().FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(device.Name, key: 1, fontSize: Look.Lead + 2, bold: true);
+                ui.Text(
+                    $"{FleetClients[device.Client]} · {device.Who}",
+                    key: 2,
+                    wrap: true,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
             }
             FleetPill(ui, 3, theme, device);
         }
@@ -949,7 +1014,7 @@ public sealed partial class GalleryApp
     {
         bool online = device.State == FleetState.Online;
         bool busy = device.Updating || device.Script >= 0;
-        using (ui.Row().Key(key).FillWidth().Gap(8).AlignItems(Align.Center).WrapItems().Begin())
+        using (ui.Row(key: key, fillWidth: true, gap: 8, alignItems: Align.Center, wrapItems: true))
         {
             if (device.State == FleetState.Offline)
             {
@@ -957,32 +1022,43 @@ public sealed partial class GalleryApp
                 string tip = wakes
                     ? "Send a wake-on-LAN packet from another device on its network"
                     : "Laptops don't wake over the network";
-                ui.Button(new Msg(Act.FleetWake), "Wake").Key(1).Disabled(!wakes).Tooltip(tip);
+                ui.Button(new Msg(Act.FleetWake), "Wake", key: 1, disabled: !wakes, tooltip: tip);
             }
             else
             {
-                ui.Button(new Msg(Act.FleetRestart), "Restart").Key(2).Disabled(!online || busy);
+                ui.Button(new Msg(Act.FleetRestart), "Restart", key: 2, disabled: !online || busy);
             }
             Act menuClick = _fleetMenu ? Act.FleetMenuClose : Act.FleetMenu;
-            using (ui.Row().Key(3).Role(Role.Button).Label("Run script").Expanded(_fleetMenu).Disabled(!online || busy)
-                .Gap(6).Padding(12, 0).Height(36).AlignItems(Align.Center)
-                .Radius(Look.ControlRadius).Border(1, theme.FieldBorder).HoverFill(theme.Hover)
-                .PressedFill(theme.Pressed)
-                .OnClick(new Msg(menuClick))
-                .Begin())
+            using (ui.Row(
+                key: 3,
+                role: Role.Button,
+                label: "Run script",
+                disabled: !online || busy,
+                gap: 6,
+                padding: (12, 0),
+                height: 36,
+                alignItems: Align.Center,
+                radius: Look.ControlRadius,
+                border: (1, theme.FieldBorder),
+                hoverFill: theme.Hover,
+                pressedFill: theme.Pressed,
+                onClick: new Msg(menuClick)).Expanded(_fleetMenu))
             {
-                ui.Text("Run script").Key(1).Role(Role.Decoration);
-                ui.Icon(Look.Chevron).Key(2).Size(14, 14).Rotate(90).TextColor(theme.MutedText).Role(Role.Decoration);
+                ui.Text("Run script", key: 1, role: Role.Decoration);
+                ui.Icon(Look.Chevron, key: 2, size: 14, textColor: theme.MutedText, role: Role.Decoration).Rotate(90);
                 if (_fleetMenu)
                 {
-                    using (ui.Menu().Key(3).OnDismiss(new Msg(Act.FleetMenuClose)).Label("Scripts").Begin())
+                    using (ui.Menu(key: 3, label: "Scripts", onDismiss: new Msg(Act.FleetMenuClose)))
                     {
                         for (int i = 0; i < FleetScripts.Length; i++)
                         {
                             // The print spooler is Windows' own.
                             bool unavailable = i == FleetScriptPrintSpooler && !FleetIsWindows(device);
-                            ui.MenuItem(new Msg(Act.FleetScript, i), FleetScripts[i]).Key(i + 1)
-                                .Disabled(unavailable);
+                            ui.MenuItem(
+                                new Msg(Act.FleetScript, i),
+                                FleetScripts[i],
+                                key: i + 1,
+                                disabled: unavailable);
                         }
                     }
                 }
@@ -993,17 +1069,20 @@ public sealed partial class GalleryApp
                 ReadOnlySpan<char> install = device.Patches == 1
                     ? "Install 1 update"
                     : Format(buffer, $"Install {device.Patches} updates");
-                ui.Button(new Msg(Act.FleetUpdates), install, ButtonKind.Primary).Key(4).Disabled(!online || busy);
+                ui.Button(new Msg(Act.FleetUpdates), install, ButtonKind.Primary, key: 4, disabled: !online || busy);
             }
             if (device.NeedsReboot)
             {
-                using (ui.Row().Key(5)
-                    .Gap(6).Padding(10, 6).AlignItems(Align.Center)
-                    .Radius(8).Fill(theme.Warning.WithAlpha(0.14f))
-                    .Begin())
+                using (ui.Row(
+                    key: 5,
+                    gap: 6,
+                    padding: (10, 6),
+                    alignItems: Align.Center,
+                    radius: 8,
+                    fill: theme.Warning.WithAlpha(0.14f)))
                 {
-                    ui.Icon(Look.Revert).Key(1).Size(14, 14).TextColor(theme.Warning).Role(Role.Decoration);
-                    ui.Text("Restart to finish installing").Key(2).FontSize(Look.Small).TextColor(theme.Warning);
+                    ui.Icon(Look.Revert, key: 1, size: 14, textColor: theme.Warning, role: Role.Decoration);
+                    ui.Text("Restart to finish installing", key: 2, fontSize: Look.Small, textColor: theme.Warning);
                 }
             }
         }
@@ -1015,45 +1094,47 @@ public sealed partial class GalleryApp
         bool online = device.State == FleetState.Online;
         // The operating system is the longest fact ("Windows Server 2022"): its column is the widest.
         // Two to a row until the window has room for four, wider than the rest of the page needs.
-        Element<Command> facts;
-        if (ui.Below(FactsInARow))
-            facts = ui.Grid().Columns(Track.Fr(1), Track.Fr(1));
-        else
-            facts = ui.Grid().Columns(Track.Fr(1.6f), Track.Fr(1.1f), Track.Fr(1), Track.Fr(1.1f));
-        using (facts.Key(key).FillWidth().Gap(16).Begin())
+        using (Element<Command> facts = ui.Grid(key: key, fillWidth: true, gap: 16))
         {
+            if (ui.Below(FactsInARow))
+                facts.Columns(Track.Fr(1), Track.Fr(1));
+            else
+                facts.Columns(Track.Fr(1.6f), Track.Fr(1.1f), Track.Fr(1), Track.Fr(1.1f));
             using (FleetFact(ui, 1, theme, "Operating system"))
-                ui.Text(FleetOsNames[device.Os]).Key(2).Wrap();
+                ui.Text(FleetOsNames[device.Os], key: 2, wrap: true);
             using (FleetFact(ui, 2, theme, "IP address"))
-                ui.Text(device.Ip).Key(2);
+                ui.Text(device.Ip, key: 2);
             using (FleetFact(ui, 3, theme, online ? "Up for" : "Offline for"))
             {
                 bool settled = device.State is FleetState.Online or FleetState.Offline;
                 double seconds = settled ? _fleetClock - device.Since : 0;
                 if (device.State is FleetState.Restarting or FleetState.Waking)
-                    ui.Text("Starting up").Key(2);
+                    ui.Text("Starting up", key: 2);
                 else if (seconds < 3600)
-                    ui.Text($"{(int)(seconds / 60)} min").Key(2);
+                    ui.Text($"{(int)(seconds / 60)} min", key: 2);
                 else if (seconds < 86400)
-                    ui.Text($"{(int)(seconds / 3600)} h {(int)(seconds % 3600 / 60)} min").Key(2);
+                    ui.Text($"{(int)(seconds / 3600)} h {(int)(seconds % 3600 / 60)} min", key: 2);
                 else
-                    ui.Text($"{(int)(seconds / 86400)} d {(int)(seconds % 86400 / 3600)} h").Key(2);
+                    ui.Text($"{(int)(seconds / 86400)} d {(int)(seconds % 86400 / 3600)} h", key: 2);
             }
             using (FleetFact(ui, 4, theme, "Hardware"))
-                ui.Text($"{FleetKinds[device.Kind]}, {device.RamGb:0} GB").Key(2);
+                ui.Text($"{FleetKinds[device.Kind]}, {device.RamGb:0} GB", key: 2);
         }
     }
 
     // The selected device's latest four log entries, newest first.
     private void FleetActivity(Ui<Command> ui, int key, Theme theme)
     {
-        using (ui.Column().Key(key).Share().Gap(10).Begin())
+        using (ui.Column(key: key, share: true, gap: 10))
         {
-            ui.Text("Activity").Key(1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
-            using (ui.Column().Key(2).Role(Role.List).Label("Activity")
-                .FillWidth().Gap(8)
-                .Animate(theme.Spring)
-                .Begin())
+            ui.Text("Activity", key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
+            using (ui.Column(
+                key: 2,
+                role: Role.List,
+                label: "Activity",
+                fillWidth: true,
+                gap: 8,
+                animate: theme.Spring))
             {
                 int shown = 0;
                 // Back through the ring from the newest; a slot never written, or one before the first, ends it.
@@ -1087,14 +1168,17 @@ public sealed partial class GalleryApp
             _ => "Waking",
         };
         ColorF fill = colour.WithAlpha(0.14f);
-        using (ui.Row().Key(key)
-            .Gap(7).Padding(11, 5).AlignItems(Align.Center)
-            .Radius(14).Fill(fill)
-            .Animate(theme.Spring)
-            .Begin())
+        using (ui.Row(
+            key: key,
+            gap: 7,
+            padding: (11, 5),
+            alignItems: Align.Center,
+            radius: 14,
+            fill: fill,
+            animate: theme.Spring))
         {
-            ui.Box().Key(1).Size(8, 8).Radius(4).Fill(colour).Role(Role.Decoration);
-            ui.Text(state).Key(2).FontSize(Look.Small).Bold().TextColor(theme.Readable(colour, fill));
+            ui.Box(key: 1, size: 8, radius: 4, fill: colour, role: Role.Decoration);
+            ui.Text(state, key: 2, fontSize: Look.Small, bold: true, textColor: theme.Readable(colour, fill));
         }
     }
 
@@ -1104,44 +1188,50 @@ public sealed partial class GalleryApp
         bool waiting = device.State is FleetState.Restarting or FleetState.Waking;
         if (!waiting && !device.Updating && device.Script < 0)
             return;
-        using (ui.Column().Key(key)
-            .FillWidth().Gap(8).Padding(14, 12)
-            .Radius(10).Fill(theme.Accent.WithAlpha(0.08f)).Border(1, theme.Accent.WithAlpha(0.25f))
-            .Begin())
+        using (ui.Column(
+            key: key,
+            fillWidth: true,
+            gap: 8,
+            padding: (14, 12),
+            radius: 10,
+            fill: theme.Accent.WithAlpha(0.08f),
+            border: (1, theme.Accent.WithAlpha(0.25f))))
         {
-            using (ui.Row().Key(1).Gap(10).AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 1, gap: 10, alignItems: Align.Center))
             {
-                ui.Spinner().Key(1).Size(16, 16).Label("Working");
+                ui.Spinner(key: 1, size: 16, label: "Working");
                 if (device.State == FleetState.Restarting)
                 {
-                    ui.Text("Restarting. It reports in again once Windows is up.").Key(2).FontSize(Look.Small);
+                    ui.Text("Restarting. It reports in again once Windows is up.", key: 2, fontSize: Look.Small);
                 }
                 else if (device.State == FleetState.Waking)
                 {
-                    ui.Text("Wake packet sent. Waiting for it to start.").Key(2).FontSize(Look.Small);
+                    ui.Text("Wake packet sent. Waiting for it to start.", key: 2, fontSize: Look.Small);
                 }
                 else if (device.Updating)
                 {
-                    ui.Text($"Installing update {device.PatchesStart - device.Patches + 1} of {device.PatchesStart}")
-                        .Key(2).FontSize(Look.Small);
+                    ui.Text(
+                        $"Installing update {device.PatchesStart - device.Patches + 1} of {device.PatchesStart}",
+                        key: 2,
+                        fontSize: Look.Small);
                 }
                 else
                 {
-                    ui.Text($"Running {FleetScripts[device.Script]}…").Key(2).FontSize(Look.Small);
+                    ui.Text($"Running {FleetScripts[device.Script]}…", key: 2, fontSize: Look.Small);
                 }
             }
             if (device.Updating)
             {
                 float done = (device.PatchesStart - device.Patches) / (float)device.PatchesStart;
-                ui.Progress(done).Key(2).FillWidth().Label("Updates installed");
+                ui.Progress(done, key: 2, fillWidth: true, label: "Updates installed");
             }
         }
     }
 
-    private static ChildScope<Command> FleetFact(Ui<Command> ui, int key, Theme theme, string name)
+    private static Element<Command> FleetFact(Ui<Command> ui, int key, Theme theme, string name)
     {
-        ChildScope<Command> fact = ui.Column().Key(key).Gap(4).Role(Role.Group).Label(name).Begin();
-        ui.Text(name).Key(1).FontSize(Look.Caption).TextColor(theme.MutedText);
+        Element<Command> fact = ui.Column(key: key, gap: 4, role: Role.Group, label: name);
+        ui.Text(name, key: 1, fontSize: Look.Caption, textColor: theme.MutedText);
         return fact;
     }
 
@@ -1149,35 +1239,46 @@ public sealed partial class GalleryApp
         Ui<Command> ui, int key, Theme theme, PlotSeries series, string name, string label, float now)
     {
         ColorF tone = float.IsNaN(now) ? theme.MutedText : FleetLoad(theme, now);
-        using (ui.Column().Key(key).Share().Gap(8).Padding(14, 12).Radius(10).Border(1, theme.Border).Begin())
+        using (ui.Column(key: key, share: true, gap: 8, padding: (14, 12), radius: 10, border: (1, theme.Border)))
         {
-            using (ui.Row().Key(1).FillWidth().AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 1, fillWidth: true, alignItems: Align.Center))
             {
-                ui.Text(name).Key(1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText).Grow();
+                ui.Text(name, key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText, grow: true);
                 if (float.IsNaN(now))
-                    ui.Text("No data").Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
+                    ui.Text("No data", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
                 else
-                    ui.Text($"{now:0}%").Key(2).Bold().TextColor(theme.Readable(tone)).Animate(theme.Spring);
+                    ui.Text($"{now:0}%", key: 2, bold: true, textColor: theme.Readable(tone), animate: theme.Spring);
             }
-            using (ui.Box().Key(2).FillWidth().Height(96).Clip().Snap().Begin())
+            using (ui.Column(key: 2, fillWidth: true, height: 96, clip: true).Snap())
             {
                 // Grid lines at 75, 50 and 25%.
                 for (int i = 1; i <= 3; i++)
                 {
-                    ui.Box().Key(10 + i).Role(Role.Decoration)
-                        .Absolute(0, 24 * i).FillWidth().Height(1)
-                        .Fill(theme.Border.WithAlpha(0.6f));
+                    ui.Box(
+                        key: 10 + i,
+                        role: Role.Decoration,
+                        fillWidth: true,
+                        height: 1,
+                        fill: theme.Border.WithAlpha(0.6f),
+                        absolute: (0, 24 * i));
                 }
                 float areaAlpha = theme.IsDark ? 0.3f : 0.2f;
-                ui.Plot(series, 1.75f, areaAlpha).Key(1).Label(label)
-                    .Absolute(0, 0).FillWidth().Height(96)
-                    .TextColor(tone)
-                    .Animate(theme.Spring);
+                ui.Plot(
+                    series,
+                    1.75f,
+                    areaAlpha,
+                    key: 1,
+                    label: label,
+                    fillWidth: true,
+                    height: 96,
+                    textColor: tone,
+                    animate: theme.Spring,
+                    absolute: (0, 0));
             }
-            using (ui.Row().Key(3).FillWidth().Begin())
+            using (ui.Row(key: 3, fillWidth: true))
             {
-                ui.Text("60 s ago").Key(1).FontSize(Look.Caption).TextColor(theme.MutedText).Grow();
-                ui.Text("Now").Key(2).FontSize(Look.Caption).TextColor(theme.MutedText);
+                ui.Text("60 s ago", key: 1, fontSize: Look.Caption, textColor: theme.MutedText, grow: true);
+                ui.Text("Now", key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
             }
         }
     }
@@ -1190,28 +1291,39 @@ public sealed partial class GalleryApp
             >= 0.8f => theme.Warning,
             _ => theme.Accent,
         };
-        using (ui.Column().Key(key).FillWidth().Gap(6).Role(Role.Group).Label(name).Begin())
+        using (ui.Column(key: key, fillWidth: true, gap: 6, role: Role.Group, label: name))
         {
-            using (ui.Row().Key(1).FillWidth().Begin())
+            using (ui.Row(key: 1, fillWidth: true))
             {
-                ui.Text(name).Key(1).Bold().Grow();
+                ui.Text(name, key: 1, bold: true, grow: true);
                 if (size >= 1000)
                 {
-                    ui.Text($"{used * size / 1000:0.0} of {size / 1000:0.0} TB").Key(2)
-                        .FontSize(Look.Small).TextColor(theme.MutedText);
+                    ui.Text(
+                        $"{used * size / 1000:0.0} of {size / 1000:0.0} TB",
+                        key: 2,
+                        fontSize: Look.Small,
+                        textColor: theme.MutedText);
                 }
                 else
                 {
-                    ui.Text($"{used * size:0} of {size:0} GB").Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
+                    ui.Text(
+                        $"{used * size:0} of {size:0} GB",
+                        key: 2,
+                        fontSize: Look.Small,
+                        textColor: theme.MutedText);
                 }
             }
-            using (ui.Row().Key(2).Role(Role.Decoration)
-                .FillWidth().Height(8)
-                .Radius(4).Fill(theme.Track).Clip()
-                .Begin())
+            using (ui.Row(
+                key: 2,
+                role: Role.Decoration,
+                fillWidth: true,
+                height: 8,
+                radius: 4,
+                fill: theme.Track,
+                clip: true))
             {
-                ui.Box().Key(1).Share(used).FillHeight().Radius(4).Fill(colour);
-                ui.Box().Key(2).Share(1 - used);
+                ui.Box(key: 1, fillHeight: true, radius: 4, fill: colour).Share(used);
+                ui.Box(key: 2).Share(1 - used);
             }
         }
     }
@@ -1221,42 +1333,42 @@ public sealed partial class GalleryApp
         float arg = _fleetLogArg[slot];
         FleetLog kind = _fleetLogKind[slot];
         Span<char> buffer = stackalloc char[24];
-        using (ui.Row().Key(1000 + _fleetLogId[slot]).FillWidth().Gap(10).AlignItems(Align.Start).Begin())
+        using (ui.Row(key: 1000 + _fleetLogId[slot], fillWidth: true, gap: 10, alignItems: Align.Start))
         {
             bool good = kind is FleetLog.Back or FleetLog.Woke or FleetLog.UpdatesDone;
             ColorF dot = good ? theme.Success : theme.Border;
-            using (ui.Box().Key(1).Size(6, 18).Center().Role(Role.Decoration).Begin())
-                ui.Box().Key(1).Size(6, 6).Radius(3).Fill(dot);
-            using (ui.Column().Key(2).Grow().Gap(2).Begin())
+            using (ui.Column(key: 1, width: 6, height: 18, center: true, role: Role.Decoration))
+                ui.Box(key: 1, size: 6, radius: 3, fill: dot);
+            using (ui.Column(key: 2, grow: true, gap: 2))
             {
                 switch (kind)
                 {
                     case FleetLog.Scan when arg == 0:
-                        ui.Text("Patch scan: up to date").Key(1).FontSize(Look.Small).Wrap();
+                        ui.Text("Patch scan: up to date", key: 1, fontSize: Look.Small, wrap: true);
                         break;
                     case FleetLog.Scan:
-                        ui.Text($"Patch scan: {arg:0} updates available").Key(1).FontSize(Look.Small).Wrap();
+                        ui.Text($"Patch scan: {arg:0} updates available", key: 1, fontSize: Look.Small, wrap: true);
                         break;
                     case FleetLog.BackupDone:
-                        ui.Text($"Backup finished, {arg:0.0} GB").Key(1).FontSize(Look.Small).Wrap();
+                        ui.Text($"Backup finished, {arg:0.0} GB", key: 1, fontSize: Look.Small, wrap: true);
                         break;
                     case FleetLog.RestartAsked:
-                        ui.Text("Restart sent by you").Key(1).FontSize(Look.Small).Wrap();
+                        ui.Text("Restart sent by you", key: 1, fontSize: Look.Small, wrap: true);
                         break;
                     case FleetLog.Back:
-                        ui.Text("Back online after a restart").Key(1).FontSize(Look.Small).Wrap();
+                        ui.Text("Back online after a restart", key: 1, fontSize: Look.Small, wrap: true);
                         break;
                     case FleetLog.WakeAsked:
-                        ui.Text("Wake sent by you").Key(1).FontSize(Look.Small).Wrap();
+                        ui.Text("Wake sent by you", key: 1, fontSize: Look.Small, wrap: true);
                         break;
                     case FleetLog.Woke:
-                        ui.Text("Woke up and reported in").Key(1).FontSize(Look.Small).Wrap();
+                        ui.Text("Woke up and reported in", key: 1, fontSize: Look.Small, wrap: true);
                         break;
                     case FleetLog.UpdatesStarted:
-                        ui.Text($"Installing {arg:0} updates, sent by you").Key(1).FontSize(Look.Small).Wrap();
+                        ui.Text($"Installing {arg:0} updates, sent by you", key: 1, fontSize: Look.Small, wrap: true);
                         break;
                     case FleetLog.UpdatesDone:
-                        ui.Text($"Installed {arg:0} updates").Key(1).FontSize(Look.Small).Wrap();
+                        ui.Text($"Installed {arg:0} updates", key: 1, fontSize: Look.Small, wrap: true);
                         break;
                     case FleetLog.Script:
                         int script = (int)(arg / FleetScriptStride);
@@ -1264,20 +1376,30 @@ public sealed partial class GalleryApp
                         switch (script)
                         {
                             case FleetScriptCleanUp:
-                                ui.Text($"Clean up disk: {result:0.0} GB freed").Key(1).FontSize(Look.Small).Wrap();
+                                ui.Text(
+                                    $"Clean up disk: {result:0.0} GB freed",
+                                    key: 1,
+                                    fontSize: Look.Small,
+                                    wrap: true);
                                 break;
                             case FleetScriptBackup:
-                                ui.Text($"Run backup now: {result:0.0} GB backed up").Key(1)
-                                    .FontSize(Look.Small).Wrap();
+                                ui.Text(
+                                    $"Run backup now: {result:0.0} GB backed up",
+                                    key: 1,
+                                    fontSize: Look.Small,
+                                    wrap: true);
                                 break;
                             default:
-                                ui.Text($"{FleetScripts[script]}: done").Key(1).FontSize(Look.Small).Wrap();
+                                ui.Text($"{FleetScripts[script]}: done", key: 1, fontSize: Look.Small, wrap: true);
                                 break;
                         }
                         break;
                 }
-                ui.Text(FleetAgo(buffer, _fleetClock - _fleetLogAt[slot])).Key(2).FontSize(Look.Caption)
-                    .TextColor(theme.MutedText);
+                ui.Text(
+                    FleetAgo(buffer, _fleetClock - _fleetLogAt[slot]),
+                    key: 2,
+                    fontSize: Look.Caption,
+                    textColor: theme.MutedText);
             }
         }
     }
@@ -1285,12 +1407,18 @@ public sealed partial class GalleryApp
     // The alerts feed: newest first. Click one to show its device; the tick acknowledges it.
     private void FleetAlerts(Ui<Command> ui, int key, Theme theme)
     {
-        using (ui.Column().Key(key).Role(Role.Group).Label("Alerts")
-            .Width(340).Gap(12).Padding(new Edges(16, 18, 16, 16))
-            .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border)
-            .Begin())
+        using (ui.Column(
+            key: key,
+            role: Role.Group,
+            label: "Alerts",
+            width: 340,
+            gap: 12,
+            padding: new Edges(16, 18, 16, 16),
+            radius: Look.CardRadius,
+            fill: theme.Surface,
+            border: (1, theme.Border)))
         {
-            using (ui.Row().Key(1).FillWidth().Gap(8).AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 1, fillWidth: true, gap: 8, alignItems: Align.Center))
             {
                 // The badge counts what still needs looking at, as the summary does; cleared ones wait to be
                 // acknowledged.
@@ -1303,28 +1431,40 @@ public sealed partial class GalleryApp
                 ColorF errorTint = theme.Error.WithAlpha(0.16f);
                 ColorF badgeFill = open == 0 ? theme.Track : errorTint;
                 ColorF badgeInk = open == 0 ? theme.MutedText : theme.Readable(theme.Error, errorTint);
-                ui.Text("Alerts").Key(1).FontSize(Look.Lead).Bold();
-                ui.Text($"{open}").Key(2)
-                    .Padding(7, 2)
-                    .Radius(9).Fill(badgeFill).TextColor(badgeInk).FontSize(Look.Caption).Bold()
-                    .Tooltip("Open alerts");
-                ui.Spacer().Key(3);
-                ui.Button(new Msg(Act.FleetAckAll), "Acknowledge all").Key(4).Disabled(_fleetAlertCount == 0);
+                ui.Text("Alerts", key: 1, fontSize: Look.Lead, bold: true);
+                ui.Text(
+                    $"{open}",
+                    key: 2,
+                    padding: (7, 2),
+                    radius: 9,
+                    fill: badgeFill,
+                    textColor: badgeInk,
+                    fontSize: Look.Caption,
+                    bold: true,
+                    tooltip: "Open alerts");
+                ui.Spacer(key: 3);
+                ui.Button(new Msg(Act.FleetAckAll), "Acknowledge all", key: 4, disabled: _fleetAlertCount == 0);
             }
-            using (ui.Column().Key(2).Role(Role.List).Label("Alerts")
-                .FillWidth().Grow().MinHeight(200).Gap(8)
-                .Scroll().Animate(theme.Spring)
-                .Begin())
+            using (ui.Column(
+                key: 2,
+                role: Role.List,
+                label: "Alerts",
+                fillWidth: true,
+                grow: true,
+                minHeight: 200,
+                gap: 8,
+                scroll: ScrollMode.Vertical,
+                animate: theme.Spring))
             {
                 for (int i = 0; i < _fleetAlertCount; i++)
                     FleetAlertRow(ui, theme, i);
                 if (_fleetAlertCount == 0)
                 {
-                    using (ui.Column().Key(1).FillWidth().Padding(0, 40).Gap(8).AlignItems(Align.Center).Begin())
+                    using (ui.Column(key: 1, fillWidth: true, padding: (0, 40), gap: 8, alignItems: Align.Center))
                     {
-                        ui.Icon(Look.Check).Key(1).Size(28, 28).TextColor(theme.Success).Role(Role.Decoration);
-                        ui.Text("All clear").Key(2).Bold();
-                        ui.Text("New alerts show up here.").Key(3).FontSize(Look.Small).TextColor(theme.MutedText);
+                        ui.Icon(Look.Check, key: 1, size: 28, textColor: theme.Success, role: Role.Decoration);
+                        ui.Text("All clear", key: 2, bold: true);
+                        ui.Text("New alerts show up here.", key: 3, fontSize: Look.Small, textColor: theme.MutedText);
                     }
                 }
             }
@@ -1349,38 +1489,50 @@ public sealed partial class GalleryApp
         float arg = _fleetAlertArg[alert];
         Span<char> buffer = stackalloc char[24];
         string name = FleetAlertNames[(int)_fleetAlertKind[alert]];
-        using (ui.Row().Key(10_000 + _fleetAlertId[alert]).Role(Role.ListItem).Label(name)
-            .FillWidth().Gap(10).Padding(10, 10).AlignItems(Align.Start)
-            .Radius(10).Fill(fill).HoverFill(hover).Border(1, theme.Border)
-            .OnClick(new Msg(Act.FleetAlertOpen, index)).Transition(Transition.Slide(TransitionEdge.Right))
-            .Begin())
+        using (ui.Row(
+            key: 10_000 + _fleetAlertId[alert],
+            role: Role.ListItem,
+            label: name,
+            fillWidth: true,
+            gap: 10,
+            padding: (10, 10),
+            alignItems: Align.Start,
+            radius: 10,
+            fill: fill,
+            hoverFill: hover,
+            border: (1, theme.Border),
+            onClick: new Msg(Act.FleetAlertOpen, index),
+            transition: Transition.Slide(TransitionEdge.Right)))
         {
-            ui.Box().Key(1).Size(4, 36).Radius(2).Fill(colour).Role(Role.Decoration);
-            using (ui.Column().Key(2).Grow().Gap(3).Begin())
+            ui.Box(key: 1, width: 4, height: 36, radius: 2, fill: colour, role: Role.Decoration);
+            using (ui.Column(key: 2, grow: true, gap: 3))
             {
                 switch (_fleetAlertKind[alert])
                 {
                     case FleetAlert.Cpu:
-                        ui.Text("Processor above 90%").Key(1).Bold().Wrap();
+                        ui.Text("Processor above 90%", key: 1, bold: true, wrap: true);
                         break;
                     case FleetAlert.Disk:
-                        ui.Text($"Disk C: {arg:0}% full").Key(1).Bold().Wrap();
+                        ui.Text($"Disk C: {arg:0}% full", key: 1, bold: true, wrap: true);
                         break;
                     case FleetAlert.Offline:
-                        ui.Text("Not responding").Key(1).Bold().Wrap();
+                        ui.Text("Not responding", key: 1, bold: true, wrap: true);
                         break;
                     case FleetAlert.Backup:
-                        ui.Text("Backup failed: destination unreachable").Key(1).Bold().Wrap();
+                        ui.Text("Backup failed: destination unreachable", key: 1, bold: true, wrap: true);
                         break;
                     default:
-                        ui.Text($"Antivirus definitions {arg:0} days old").Key(1).Bold().Wrap();
+                        ui.Text($"Antivirus definitions {arg:0} days old", key: 1, bold: true, wrap: true);
                         break;
                 }
-                ui.Text($"{device.Name} · {FleetAgo(buffer, _fleetClock - _fleetAlertAt[alert])}").Key(2)
-                    .FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(
+                    $"{device.Name} · {FleetAgo(buffer, _fleetClock - _fleetAlertAt[alert])}",
+                    key: 2,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
                 if (cleared)
                 {
-                    ui.Text("Cleared").Key(3).FontSize(Look.Caption).Bold().TextColor(theme.Success);
+                    ui.Text("Cleared", key: 3, fontSize: Look.Caption, bold: true, textColor: theme.Success);
                 }
                 else if (_fleetAlertRepeats[alert] > 0)
                 {

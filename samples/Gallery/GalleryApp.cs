@@ -166,18 +166,24 @@ public sealed partial class GalleryApp : UiApp
         Glow(ui);
         if (ui.CustomFrame)
             TitleBar(ui);
-        using (ui.Row().Key(10).Grow().FillWidth().Begin())
+        using (ui.Row(key: 10, grow: true, fillWidth: true))
         {
             Sidebar(ui);
             // Each page has its own scroller, so a new page starts at the top, and its transition brings it in over
             // the last; the frame clips them, so neither moves over the sidebar.
             Edges pagePadding = ui.ByWidth(Wide, new Edges(20, 28, 28, 40), new Edges(40, 36, 48, 56));
-            using (ui.Column().Key(11).Grow().FillHeight().Clip().Begin())
-            using (ui.Column().Key((int)_page + 1000)
-                .Morph(1).Transition(PageTransition())
-                .Grow().FillWidth().Scroll().Scrollbars().Padding(pagePadding).AlignItems(Align.Center)
-                .Begin())
-            using (ui.Column().Key(1).FillWidth().MaxWidth(1060).Gap(28).Begin())
+            using (ui.Column(key: 11, grow: true, fillHeight: true, clip: true))
+            using (ui.Column(
+                key: (int)_page + 1000,
+                transition: PageTransition(),
+                grow: true,
+                fillWidth: true,
+                scroll: ScrollMode.Vertical,
+                scrollbars: true,
+                padding: pagePadding,
+                alignItems: Align.Center,
+                morph: 1))
+            using (ui.Column(key: 1, fillWidth: true, maxWidth: 1060, gap: 28))
             {
                 switch (_page)
                 {
@@ -279,15 +285,25 @@ public sealed partial class GalleryApp : UiApp
         float alpha = theme.IsDark ? 0.30f : 0.22f;
         ColorF accent = theme.Accent;
         ColorF partner = Look.Partner(_accent);
-        ui.Box().Key(1).Role(Role.Decoration)
-            .Absolute(-260, -320).Size(900, 900)
-            .Radius(450).RadialGradient(accent.WithAlpha(alpha), accent.WithAlpha(0), toEdges: true);
-        ui.Box().Key(2).Role(Role.Decoration)
-            .Absolute(-200, 420).Size(720, 720)
-            .Radius(360).RadialGradient(partner.WithAlpha(alpha * 0.8f), partner.WithAlpha(0), toEdges: true);
-        ui.Box().Key(3).Role(Role.Decoration)
-            .Absolute(Width - 520, -360).Size(900, 900)
-            .Radius(450).RadialGradient(partner.WithAlpha(alpha * 0.45f), partner.WithAlpha(0), toEdges: true);
+        ui.Box(
+            key: 1,
+            role: Role.Decoration,
+            size: 900,
+            radius: 450,
+            absolute: (-260, -320)).RadialGradient(accent.WithAlpha(alpha), accent.WithAlpha(0), toEdges: true);
+        ui.Box(
+            key: 2,
+            role: Role.Decoration,
+            size: 720,
+            radius: 360,
+            absolute: (-200, 420)).RadialGradient(partner.WithAlpha(alpha * 0.8f), partner.WithAlpha(0), toEdges: true);
+        ui.Box(
+            key: 3,
+            role: Role.Decoration,
+            size: 900,
+            radius: 450,
+            absolute: (Width - 520, -360))
+            .RadialGradient(partner.WithAlpha(alpha * 0.45f), partner.WithAlpha(0), toEdges: true);
     }
 
     // Below 1200 px, at the window's smallest, the page takes room from the margins.
@@ -298,10 +314,10 @@ public sealed partial class GalleryApp : UiApp
     private static void TitleBar(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
-        using (ui.TitleBar().Key(9).Padding(new Edges(16, 0, 0, 0)).Begin())
+        using (ui.TitleBar(key: 9, padding: new Edges(16, 0, 0, 0)))
         {
             ui.WindowButtons(TitleBarSide.Start);
-            ui.Text("gpu-cs · Gallery").Key(1).Grow().FontSize(Look.Small).TextColor(theme.Text);
+            ui.Text("gpu-cs · Gallery", key: 1, grow: true, fontSize: Look.Small, textColor: theme.Text);
             ui.WindowButtons();
         }
     }
@@ -311,51 +327,73 @@ public sealed partial class GalleryApp : UiApp
         Theme theme = ui.Theme;
         // One width at every window size: 248 under 1200 px and 284 over it jumped 36 px in a frame as a resize
         // crossed the breakpoint, which the user saw as the sidebar stretching.
-        using (ui.Column().Key(1).Width(248).FillHeight().Padding(14).Begin())
-        using (ui.Column().Key(1)
-            .Grow().Padding(new Edges(14, 18, 14, 14)).Gap(14)
-            .Radius(Look.PanelRadius).Glass()
-            .Begin())
+        using (ui.Column(key: 1, width: 248, fillHeight: true, padding: 14))
+        using (ui.Column(
+            key: 1,
+            grow: true,
+            padding: new Edges(14, 18, 14, 14),
+            gap: 14,
+            radius: Look.PanelRadius).Glass())
         {
             // The mark and the name.
-            using (ui.Row().Key(1).Gap(12).AlignItems(Align.Center).Padding(6, 2).Begin())
+            using (ui.Row(key: 1, gap: 12, alignItems: Align.Center, padding: (6, 2)))
             {
-                using (ui.Box().Key(1).Role(Role.Decoration)
-                    .Size(36, 36).Center()
-                    .Radius(11).LinearGradient(theme.Accent, Look.Partner(_accent), 135)
-                    .Shadow(0, 6, 16, theme.Accent.WithAlpha(0.35f))
-                    .Begin())
-                    ui.Icon(Look.Sparkle).Key(1).Size(20, 20).TextColor(theme.OnAccent);
-                using (ui.Column().Key(2).Gap(1).Begin())
+                using (ui.Column(
+                    key: 1,
+                    role: Role.Decoration,
+                    size: 36,
+                    center: true,
+                    radius: 11)
+                    .LinearGradient(theme.Accent, Look.Partner(_accent), 135)
+                    .Shadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)))
+                    ui.Icon(Look.Sparkle, key: 1, size: 20, textColor: theme.OnAccent);
+                using (ui.Column(key: 2, gap: 1))
                 {
-                    ui.Text("gpu-cs").Key(1).FontSize(Look.Lead).Bold();
-                    ui.Text("Gallery").Key(2).FontSize(Look.Caption).TextColor(theme.MutedText);
+                    ui.Text("gpu-cs", key: 1, fontSize: Look.Lead, bold: true);
+                    ui.Text("Gallery", key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
                 }
             }
 
             // Search.
             // A faint wash over the glass: white in the dark theme, black in the light.
             ColorF searchFill = theme.IsDark ? new ColorF(1, 1, 1, 0.05f) : new ColorF(0, 0, 0, 0.04f);
-            using (ui.Row().Key(2)
-                .Gap(8).AlignItems(Align.Center).Padding(10, 0).Height(36)
-                .Radius(Look.ControlRadius).Fill(searchFill).Border(1, theme.Border).RingsFocus()
-                .Begin())
+            using (ui.Row(
+                key: 2,
+                gap: 8,
+                alignItems: Align.Center,
+                padding: (10, 0),
+                height: 36,
+                radius: Look.ControlRadius,
+                fill: searchFill,
+                border: (1, theme.Border)).RingsFocus())
             {
-                ui.Icon(Look.Search).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(theme.MutedText);
-                ui.TextField(_search, "Search pages").Key("search").Label("Search pages")
-                    .Grow().Padding(0, 6)
-                    .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
-                    .OnChange(new Msg(Act.Search)).OnKey(_searchKey, new Msg(Act.SearchKey));
+                ui.Icon(Look.Search, key: 1, role: Role.Decoration, size: 16, textColor: theme.MutedText);
+                ui.TextField(
+                    _search,
+                    "Search pages",
+                    key: "search",
+                    label: "Search pages",
+                    grow: true,
+                    padding: (0, 6),
+                    fill: ColorF.Transparent,
+                    border: (0, ColorF.Transparent),
+                    onChange: new Msg(Act.Search)).OnKey(_searchKey, new Msg(Act.SearchKey));
                 if (_search.Text.Length == 0)
                 {
-                    ui.Text("Ctrl K").Key(3).Role(Role.Decoration)
-                        .Padding(6, 2)
-                        .FontSize(Look.Caption - 1).TextColor(theme.MutedText).Radius(6).Border(1, theme.Border);
+                    ui.Text(
+                        "Ctrl K",
+                        key: 3,
+                        role: Role.Decoration,
+                        padding: (6, 2),
+                        fontSize: Look.Caption - 1,
+                        textColor: theme.MutedText,
+                        radius: 6,
+                        border: (1, theme.Border));
                 }
             }
 
             // The pages, by group.
-            using (ui.Column().Key(3).Grow().Scroll().Gap(2).Begin())
+            using (ui.Column(key: 3, grow: true, scroll: ScrollMode.Vertical, gap: 2))
             {
                 ReadOnlySpan<char> query = _search.Text.Trim();
                 string group = "";
@@ -368,46 +406,61 @@ public sealed partial class GalleryApp : UiApp
                     if (entry.Group != group)
                     {
                         group = entry.Group;
-                        ui.Text(group).Key(500 + i).Role(Role.Decoration)
-                            .Padding(new Edges(10, 14, 10, 6))
-                            .FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
+                        ui.Text(
+                            group,
+                            key: 500 + i,
+                            role: Role.Decoration,
+                            padding: new Edges(10, 14, 10, 6),
+                            fontSize: Look.Caption,
+                            bold: true,
+                            textColor: theme.MutedText);
                     }
                     NavItem(ui, i, entry);
                     shown++;
                 }
                 if (shown == 0)
-                    ui.Text("No page matches.").Key(999).FontSize(Look.Small).TextColor(theme.MutedText).Padding(10, 8);
+                    ui.Text(
+                        "No page matches.",
+                        key: 999,
+                        fontSize: Look.Small,
+                        textColor: theme.MutedText,
+                        padding: (10, 8));
             }
 
             // Look: light, dark or system, and the accent.
-            using (ui.Column().Key(4)
-                .Gap(12).Padding(new Edges(4, 12, 4, 4))
-                .Border(new Edges(0, 1, 0, 0), theme.Border)
-                .Begin())
+            using (ui.Column(
+                key: 4,
+                gap: 12,
+                padding: new Edges(4, 12, 4, 4),
+                border: (new Edges(0, 1, 0, 0), theme.Border)))
             {
-                using (ui.Segmented().Key(1).Label("Appearance").Begin())
+                using (ui.Segmented(key: 1, label: "Appearance"))
                 {
                     for (int i = 0; i < Modes.Length; i++)
-                        ui.Segment(_mode == i, new Msg(Act.Mode, i), Modes[i]).Key(i + 1).Grow();
+                        ui.Segment(_mode == i, new Msg(Act.Mode, i), Modes[i], key: i + 1, grow: true);
                 }
-                using (ui.Segmented().Key(3).Label("Page transition").Begin())
+                using (ui.Segmented(key: 3, label: "Page transition"))
                 {
                     for (int i = 0; i < Motions.Length; i++)
-                        ui.Segment(_motion == i, new Msg(Act.Motion, i), Motions[i]).Key(i + 1).Grow();
+                        ui.Segment(_motion == i, new Msg(Act.Motion, i), Motions[i], key: i + 1, grow: true);
                 }
-                using (ui.Row().Key(2).Role(Role.RadioGroup).Label("Accent").Gap(8).AlignItems(Align.Center).Begin())
+                using (ui.Row(key: 2, role: Role.RadioGroup, label: "Accent", gap: 8, alignItems: Align.Center))
                 {
                     for (int accent = 0; accent < Look.Accents.Length; accent++)
                     {
                         bool on = accent == _accent;
                         ColorF ring = on ? theme.Text : ColorF.Transparent;
                         string name = Look.AccentNames[accent];
-                        using (ui.Box().Key(accent + 1).Role(Role.RadioButton, on).Label(name).Tooltip(name)
-                            .Size(26, 26).Center()
-                            .Radius(13).Border(2, ring)
-                            .OnClick(new Msg(Act.Accent, accent))
-                            .Begin())
-                            ui.Box().Key(1).Role(Role.Decoration).Size(18, 18).Radius(9).Fill(Look.Accents[accent]);
+                        using (ui.Column(
+                            key: accent + 1,
+                            label: name,
+                            tooltip: name,
+                            size: 26,
+                            center: true,
+                            radius: 13,
+                            border: (2, ring),
+                            onClick: new Msg(Act.Accent, accent)).Role(Role.RadioButton, on))
+                            ui.Box(key: 1, role: Role.Decoration, size: 18, radius: 9, fill: Look.Accents[accent]);
                     }
                 }
             }
@@ -422,15 +475,25 @@ public sealed partial class GalleryApp : UiApp
         ColorF fill = selected ? theme.Accent.WithAlpha(selectedAlpha) : ColorF.Transparent;
         ColorF hoverFill = selected ? fill : theme.Hover;
         ColorF iconColor = selected ? theme.AccentText : theme.MutedText;
-        using (ui.Row().Key(key + 1).Role(Role.Tab, selected).Label(entry.Name)
-            .Gap(11).Padding(10, 8).AlignItems(Align.Center)
-            .Radius(Look.ControlRadius).Fill(fill).HoverFill(hoverFill).PressedFill(theme.Pressed)
-            .OnClick(new Msg(Act.Go, (int)entry.Page))
-            .Begin())
+        using (ui.Row(
+            key: key + 1,
+            label: entry.Name,
+            gap: 11,
+            padding: (10, 8),
+            alignItems: Align.Center,
+            radius: Look.ControlRadius,
+            fill: fill,
+            hoverFill: hoverFill,
+            pressedFill: theme.Pressed,
+            onClick: new Msg(Act.Go, (int)entry.Page)).Role(Role.Tab, selected))
         {
-            ui.Icon(entry.Icon).Key(1).Role(Role.Decoration).Size(18, 18).TextColor(iconColor);
-            ui.Text(entry.Name).Key(2).Role(Role.Decoration)
-                .FontSize(Look.Small + 0.5f).TextColor(theme.Text).Bold(selected);
+            ui.Icon(entry.Icon, key: 1, role: Role.Decoration, size: 18, textColor: iconColor);
+            ui.Text(
+                entry.Name,
+                key: 2,
+                role: Role.Decoration,
+                fontSize: Look.Small + 0.5f,
+                textColor: theme.Text).Bold(selected);
         }
     }
 
@@ -475,27 +538,38 @@ public sealed partial class GalleryApp : UiApp
     internal static void Header(Ui<Command> ui, string kind, string title, string text)
     {
         Theme theme = ui.Theme;
-        using (ui.Column().Key(1).Gap(10).Begin())
+        using (ui.Column(key: 1, gap: 10))
         {
-            ui.Text(kind).Key(1).FontSize(Look.Caption).Bold().TextColor(theme.AccentText);
-            ui.Text(title).Key(2).FontSize(Look.Title).Bold().LineHeight(1.1f);
-            ui.Text(text).Key(3).FontSize(Look.Lead).TextColor(theme.MutedText).Wrap().MaxWidth(680).LineHeight(1.45f);
+            ui.Text(kind, key: 1, fontSize: Look.Caption, bold: true, textColor: theme.AccentText);
+            ui.Text(title, key: 2, fontSize: Look.Title, bold: true, lineHeight: 1.1f);
+            ui.Text(
+                text,
+                key: 3,
+                fontSize: Look.Lead,
+                textColor: theme.MutedText,
+                wrap: true,
+                maxWidth: 680,
+                lineHeight: 1.45f);
         }
     }
 
     /// <summary>A card on a page: a title, a line on what it is for, then its stage.</summary>
-    private static ChildScope<Command> Card(Ui<Command> ui, int key, string title, string text)
+    private static Element<Command> Card(Ui<Command> ui, int key, string title, string text)
     {
         Theme theme = ui.Theme;
         ColorF shadow = new(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
-        ChildScope<Command> card = ui.Column().Key(key)
-            .Gap(18).Padding(24)
-            .Radius(Look.CardRadius).Fill(theme.Surface).Border(1, theme.Border).Shadow(0, 1, 2, shadow)
-            .Begin();
-        using (ui.Column().Key(100).Gap(4).Begin())
+        Element<Command> card = ui.Column(
+            key: key,
+            gap: 18,
+            padding: 24,
+            radius: Look.CardRadius,
+            fill: theme.Surface,
+            border: (1, theme.Border),
+            shadow: new BoxShadow(0, 1, 2, shadow));
+        using (ui.Column(key: 100, gap: 4))
         {
-            ui.Text(title).Key(1).FontSize(Look.Lead).Bold();
-            ui.Text(text).Key(2).FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
+            ui.Text(title, key: 1, fontSize: Look.Lead, bold: true);
+            ui.Text(text, key: 2, fontSize: Look.Small, textColor: theme.MutedText, wrap: true, lineHeight: 1.4f);
         }
         return card;
     }

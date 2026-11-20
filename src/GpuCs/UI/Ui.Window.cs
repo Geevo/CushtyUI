@@ -76,7 +76,7 @@ public sealed partial class Ui<TMsg>
     ///     ui.WindowButtons();
     /// }
     /// </code></example>
-    public Element<TMsg> TitleBar([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> TitleBarCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> bar = RowCore().FillWidth().Height(TitleBarHeight).AlignItems(Align.Center).WindowDrag();

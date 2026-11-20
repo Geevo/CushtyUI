@@ -44,65 +44,78 @@ public sealed partial class GalleryApp
             "Primary for the main action, standard for the rest, destructive for what can't be undone. " +
             "Disabled ones can't be pressed or focused."))
         {
-            using (ui.Row().Key(1).Gap(12).WrapItems().AlignItems(Align.Center).Begin())
+            using (ui.Row(key: 1, gap: 12, wrapItems: true, alignItems: Align.Center))
             {
-                ui.Button(new Msg(Act.Click, 0), ButtonNames[0], ButtonKind.Primary).Key(1);
-                ui.Button(new Msg(Act.Click, 1), ButtonNames[1]).Key(2);
-                ui.Button(new Msg(Act.Click, 2), ButtonNames[2], ButtonKind.Destructive).Key(3);
-                ui.Button(new Msg(Act.None), "Disabled", ButtonKind.Primary).Key(4).Disabled();
-                ui.Box().Key(5).Role(Role.Decoration).Size(1, 28).Fill(theme.Border);
+                ui.Button(new Msg(Act.Click, 0), ButtonNames[0], ButtonKind.Primary, key: 1);
+                ui.Button(new Msg(Act.Click, 1), ButtonNames[1], key: 2);
+                ui.Button(new Msg(Act.Click, 2), ButtonNames[2], ButtonKind.Destructive, key: 3);
+                ui.Button(new Msg(Act.None), "Disabled", ButtonKind.Primary, key: 4, disabled: true);
+                ui.Box(key: 5, role: Role.Decoration, width: 1, height: 28, fill: theme.Border);
                 // Made from a row, an icon and text: a button needs nothing more than a click and a role.
                 ColorF tint = theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f);
                 ColorF hoverTint = theme.Accent.WithAlpha(theme.IsDark ? 0.26f : 0.16f);
                 ColorF pressedTint = theme.Accent.WithAlpha(theme.IsDark ? 0.34f : 0.22f);
                 ColorF tintText = theme.Readable(theme.Accent, tint);
-                using (ui.Row().Key(6).Role(Role.Button).Label(ButtonNames[3])
-                    .Gap(8).Padding(14, 7).AlignItems(Align.Center)
-                    .Radius(theme.Radius).Fill(tint).HoverFill(hoverTint).PressedFill(pressedTint)
-                    .OnClick(new Msg(Act.Click, 3))
-                    .Begin())
+                using (ui.Row(
+                    key: 6,
+                    role: Role.Button,
+                    label: ButtonNames[3],
+                    gap: 8,
+                    padding: (14, 7),
+                    alignItems: Align.Center,
+                    radius: theme.Radius,
+                    fill: tint,
+                    hoverFill: hoverTint,
+                    pressedFill: pressedTint,
+                    onClick: new Msg(Act.Click, 3)))
                 {
-                    ui.Icon(Look.Plus).Key(1).Role(Role.Decoration).Size(16, 16).TextColor(tintText);
-                    ui.Text(ButtonNames[3]).Key(2).Role(Role.Decoration).TextColor(tintText).Bold();
+                    ui.Icon(Look.Plus, key: 1, role: Role.Decoration, size: 16, textColor: tintText);
+                    ui.Text(ButtonNames[3], key: 2, role: Role.Decoration, textColor: tintText, bold: true);
                 }
                 ColorF likeFill = _liked ? theme.Error.WithAlpha(0.14f) : ColorF.Transparent;
                 ColorF heart = _liked ? theme.Error : theme.MutedText;
-                using (ui.Box().Key(7).Role(Role.Switch, _liked).Label("Like").Tooltip(_liked ? "Liked" : "Like")
-                    .Size(36, 36).Center()
-                    .Radius(18).Border(1, theme.Border).Fill(likeFill).HoverFill(theme.Hover)
-                    .OnClick(new Msg(Act.Like))
-                    .Begin())
-                    ui.Icon(Look.Heart).Key(1).Role(Role.Decoration).Size(18, 18).TextColor(heart);
+                using (ui.Column(
+                    key: 7,
+                    label: "Like",
+                    tooltip: _liked ? "Liked" : "Like",
+                    size: 36,
+                    center: true,
+                    radius: 18,
+                    border: (1, theme.Border),
+                    fill: likeFill,
+                    hoverFill: theme.Hover,
+                    onClick: new Msg(Act.Like)).Role(Role.Switch, _liked))
+                    ui.Icon(Look.Heart, key: 1, role: Role.Decoration, size: 18, textColor: heart);
             }
             Result(ui, 2, _lastButton < 0 ? "Nothing pressed yet." : null);
         }
 
-        using (ui.Grid().Key(3).Columns(3).Gap(16).Begin())
+        using (ui.Grid(key: 3, gap: 16, columns: 3))
         {
             using (Card(ui, 1, "Checkboxes", "Any number at once."))
-            using (ui.Column().Key(1).Gap(12).Begin())
+            using (ui.Column(key: 1, gap: 12))
             {
-                ui.Checkbox(_checks[0], new Msg(Act.Check, 0), "Email me a receipt").Key(1);
-                ui.Checkbox(_checks[1], new Msg(Act.Check, 1), "Gift wrap it").Key(2);
-                ui.Checkbox(_checks[2], new Msg(Act.Check, 2), "Remember me").Key(3);
-                ui.Checkbox(true, new Msg(Act.None), "Disabled, on").Key(4).Disabled();
-                ui.Checkbox(false, new Msg(Act.None), "Disabled, off").Key(5).Disabled();
+                ui.Checkbox(_checks[0], new Msg(Act.Check, 0), "Email me a receipt", key: 1);
+                ui.Checkbox(_checks[1], new Msg(Act.Check, 1), "Gift wrap it", key: 2);
+                ui.Checkbox(_checks[2], new Msg(Act.Check, 2), "Remember me", key: 3);
+                ui.Checkbox(true, new Msg(Act.None), "Disabled, on", key: 4, disabled: true);
+                ui.Checkbox(false, new Msg(Act.None), "Disabled, off", key: 5, disabled: true);
             }
 
             using (Card(ui, 2, "Radio buttons", "One of a few, all in view."))
-            using (ui.RadioGroup().Key(1).Gap(12).Label("Delivery").Begin())
+            using (ui.RadioGroup(key: 1, gap: 12, label: "Delivery"))
             {
                 for (int i = 0; i < Deliveries.Length; i++)
-                    ui.Radio(_delivery == i, new Msg(Act.Radio, i), Deliveries[i]).Key(i + 1);
-                ui.Radio(false, new Msg(Act.None), "By drone, disabled").Key(9).Disabled();
+                    ui.Radio(_delivery == i, new Msg(Act.Radio, i), Deliveries[i], key: i + 1);
+                ui.Radio(false, new Msg(Act.None), "By drone, disabled", key: 9, disabled: true);
             }
 
             using (Card(ui, 3, "Switches", "On and off, taking effect at once."))
-            using (ui.Column().Key(1).Gap(14).Begin())
+            using (ui.Column(key: 1, gap: 14))
             {
-                ui.Switch(_switches[0], new Msg(Act.Switch, 0), "Wi-Fi").Key(1);
-                ui.Switch(_switches[1], new Msg(Act.Switch, 1), "Bluetooth").Key(2);
-                ui.Switch(true, new Msg(Act.None), "Location, disabled").Key(3).Disabled();
+                ui.Switch(_switches[0], new Msg(Act.Switch, 0), "Wi-Fi", key: 1);
+                ui.Switch(_switches[1], new Msg(Act.Switch, 1), "Bluetooth", key: 2);
+                ui.Switch(true, new Msg(Act.None), "Location, disabled", key: 3, disabled: true);
                 string radios = (_switches[0], _switches[1]) switch
                 {
                     (true, true) => "Both radios on.",
@@ -110,11 +123,11 @@ public sealed partial class GalleryApp
                     (false, true) => "Bluetooth only.",
                     _ => "Both radios off.",
                 };
-                ui.Text(radios).Key(4).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(radios, key: 4, fontSize: Look.Small, textColor: theme.MutedText);
             }
         }
 
-        using (ui.Grid().Key(4).Columns(2).Gap(16).Begin())
+        using (ui.Grid(key: 4, gap: 16, columns: 2))
         {
             using (Card(
                 ui,
@@ -122,10 +135,10 @@ public sealed partial class GalleryApp
                 "Segmented controls",
                 "One of a few views, side by side. The highlight springs to the choice."))
             {
-                using (ui.Segmented().Key(1).Label("Range").AlignSelf(Align.Start).Begin())
+                using (ui.Segmented(key: 1, label: "Range", alignSelf: Align.Start))
                 {
                     for (int i = 0; i < Ranges.Length; i++)
-                        ui.Segment(_range == i, new Msg(Act.Segment, i), Ranges[i]).Key(i + 1);
+                        ui.Segment(_range == i, new Msg(Act.Segment, i), Ranges[i], key: i + 1);
                 }
                 Bars(ui, 2);
             }
@@ -136,20 +149,20 @@ public sealed partial class GalleryApp
                 "Chips",
                 "Small choices in a row. Remove ones you don't want, or toggle topics on and off."))
             {
-                using (ui.Row().Key(1).Gap(8).WrapItems().Begin())
+                using (ui.Row(key: 1, gap: 8, wrapItems: true))
                 {
                     int left = 0;
                     for (int i = 0; i < Toppings.Length; i++)
                     {
                         if (!_toppings[i])
                             continue;
-                        ui.Chip(Toppings[i], new Msg(Act.RemoveChip, i)).Key(i + 1);
+                        ui.Chip(Toppings[i], new Msg(Act.RemoveChip, i), key: i + 1);
                         left++;
                     }
                     if (left < Toppings.Length)
-                        ui.Button(new Msg(Act.ResetChips), "Put them back").Key(20);
+                        ui.Button(new Msg(Act.ResetChips), "Put them back", key: 20);
                 }
-                using (ui.Row().Key(2).Gap(8).WrapItems().Begin())
+                using (ui.Row(key: 2, gap: 8, wrapItems: true))
                 {
                     for (int i = 0; i < Topics.Length; i++)
                     {
@@ -158,15 +171,22 @@ public sealed partial class GalleryApp
                         ColorF border = on ? theme.Accent : theme.FieldBorder;
                         ColorF hoverFill = on ? theme.Accent.Mix(theme.Text, 0.1f) : theme.Hover;
                         ColorF text = on ? theme.OnAccent : theme.Text;
-                        using (ui.Row().Key(i + 1).Role(Role.Checkbox, on).Label(Topics[i])
-                            .Gap(6).Padding(12, 6).AlignItems(Align.Center)
-                            .Radius(99).Fill(fill).Border(1, border).HoverFill(hoverFill).Animate(theme.Spring)
-                            .OnClick(new Msg(Act.Check, TopicCheck + i))
-                            .Begin())
+                        using (ui.Row(
+                            key: i + 1,
+                            label: Topics[i],
+                            gap: 6,
+                            padding: (12, 6),
+                            alignItems: Align.Center,
+                            radius: 99,
+                            fill: fill,
+                            border: (1, border),
+                            hoverFill: hoverFill,
+                            animate: theme.Spring,
+                            onClick: new Msg(Act.Check, TopicCheck + i)).Role(Role.Checkbox, on))
                         {
                             if (on)
-                                ui.Icon(Look.Check).Key(1).Role(Role.Decoration).Size(14, 14).TextColor(theme.OnAccent);
-                            ui.Text(Topics[i]).Key(2).Role(Role.Decoration).FontSize(Look.Small).TextColor(text);
+                                ui.Icon(Look.Check, key: 1, role: Role.Decoration, size: 14, textColor: theme.OnAccent);
+                            ui.Text(Topics[i], key: 2, role: Role.Decoration, fontSize: Look.Small, textColor: text);
                         }
                     }
                 }
@@ -178,7 +198,7 @@ public sealed partial class GalleryApp
     private void Result(Ui<Command> ui, int key, string? empty)
     {
         Theme theme = ui.Theme;
-        using (ui.Row().Key(key).Gap(8).AlignItems(Align.Center).Begin())
+        using (ui.Row(key: key, gap: 8, alignItems: Align.Center))
         {
             ColorF dot = _lastButton switch
             {
@@ -186,15 +206,18 @@ public sealed partial class GalleryApp
                 DeleteButton => theme.Error,
                 _ => theme.Success,
             };
-            ui.Box().Key(1).Role(Role.Decoration).Size(8, 8).Radius(4).Fill(dot);
+            ui.Box(key: 1, role: Role.Decoration, size: 8, radius: 4, fill: dot);
             if (empty != null)
             {
-                ui.Text(empty).Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(empty, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
             else
             {
-                ui.Text($"{ButtonNames[_lastButton]} pressed. {_buttonClicks} presses so far.").Key(2)
-                    .FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(
+                    $"{ButtonNames[_lastButton]} pressed. {_buttonClicks} presses so far.",
+                    key: 2,
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
             }
         }
     }
@@ -212,16 +235,20 @@ public sealed partial class GalleryApp
     {
         Theme theme = ui.Theme;
         float[] series = Series[_range];
-        using (ui.Row().Key(key).Role(Role.Decoration).Height(96).Gap(10).AlignItems(Align.End).Begin())
+        using (ui.Row(key: key, role: Role.Decoration, height: 96, gap: 10, alignItems: Align.End))
         {
             for (int i = 0; i < series.Length; i++)
             {
                 // A bar 12 px at 0 to the row's 96 at 1, and fainter the shorter it is.
                 float value = series[i];
-                ui.Box().Key(i + 1)
-                    .Grow().Height(12 + (84 * value))
-                    .Radius(6).LinearGradient(theme.Accent, Look.Partner(_accent), 180)
-                    .Opacity(0.55f + (0.45f * value)).Animate(theme.Spring);
+                ui.Box(
+                    key: i + 1,
+                    grow: true,
+                    height: 12 + (84 * value),
+                    radius: 6)
+                    .LinearGradient(theme.Accent, Look.Partner(_accent), 180)
+                    .Opacity(0.55f + (0.45f * value))
+                    .Animate(theme.Spring);
             }
         }
     }
