@@ -266,10 +266,13 @@ public static class ElementChecks
     // descendants count where it doesn't clip them itself.
     private static float OverflowingContent(IElementInspector tree, in ElementInfo e, RectF box)
     {
-        if (e.Paint.Opacity <= 0.01f || e.Bounds.Width <= 0 || e.Bounds.Height <= 0) return 0;
+        // A popup floats over the page, not clipped by the box it was described in nor sitting in it: a menu opening
+        // from a button in a card runs past the card as it should.
+        if (e.Paint.Opacity <= 0.01f || e.Bounds.Width <= 0 || e.Bounds.Height <= 0 || (e.Flags & ElementFlags.Popup) != 0)
+            return 0;
         bool content = (e.Flags & (ElementFlags.Text | ElementFlags.Clickable)) != 0 || Semantics.NeedsName(e.Role);
         float over = content ? Over(e.Bounds, box) : 0;
-        if ((e.Flags & (ElementFlags.Clips | ElementFlags.Scrolls | ElementFlags.Popup)) != 0) return over;
+        if ((e.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) != 0) return over;
         for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
             if (tree.TryInspect(c, out ElementInfo child)) over = MathF.Max(over, OverflowingContent(tree, child, box));
         return over;

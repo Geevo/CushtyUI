@@ -116,6 +116,12 @@ means the dialog's element (`click "Refund" button`).
   error that appears under a field), `ScrollToRow("listKey", row)` (a row of a Virtualize list that isn't realised
   yet), `BoundsOf`; a key is an int or a string, `key: "ing-7-name"` then `ui.Focus("ing-7-name")`. A miss (no
   element with that key) is printed by the headless script as `note:`.
+- Files and popups: `ShowFileDialog(ui, new FileDialog { Kind = FileDialogKind.Open, AllowMany = true },
+  OpenedCommand)`, then `FileDialogAnswer.Paths` in that command (empty if cancelled; headless `dialog a.txt b.txt`
+  answers it). `using (ui.Popup(PopupPlacement.AboveEnd, onDismiss: CloseCommand))` inside the button it opens from
+  (`Below Above Left Right BelowEnd AboveEnd`). An app styled like a web page sets
+  `ClickCursor = PointerCursor.Pointer` for the hand over what can be clicked; a chromeless top bar takes
+  `windowDrag: true`.
 - More state: `new TextEditor { Multiline = true }` for a text area (give it a Height or MinHeight);
   `ui.NumberField(new NumberState(value: 4, min: 1, max: 24))` (no command needed), read `.Value`, set with `.Set(6)`;
   `ui.ChipField(chips, suggestions, TagsCommand)` with `chips = new ChipState()`, `chips.Chips` the list, `chips.Event` in

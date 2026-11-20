@@ -134,7 +134,26 @@ internal struct WindowShortcut<TMsg> where TMsg : struct
 }
 
 /// <summary>Where a <see cref="Ui{TMsg}.Popup"/> opens relative to its anchor. It flips to the other side when it doesn't fit.</summary>
-public enum PopupPlacement : byte { Below, Above, Right, Left }
+public enum PopupPlacement : byte
+{
+    /// <summary>Under the anchor, its left edge on the anchor's.</summary>
+    Below,
+
+    /// <summary>Over the anchor, its left edge on the anchor's.</summary>
+    Above,
+
+    /// <summary>To the right of the anchor, its top on the anchor's.</summary>
+    Right,
+
+    /// <summary>To the left of the anchor, its top on the anchor's.</summary>
+    Left,
+
+    /// <summary>Under the anchor, its right edge on the anchor's: a menu for a button at the end of a bar.</summary>
+    BelowEnd,
+
+    /// <summary>Over the anchor, its right edge on the anchor's.</summary>
+    AboveEnd,
+}
 
 /// <summary>Rows of a virtualised list to describe in this pass: indices [First, End).</summary>
 public readonly record struct VirtualWindow(int First, int End);
@@ -1490,7 +1509,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         ref ElementDesc<TMsg> d = ref Items[e.Index];
         d.Overlay = true;
         d.Placement = placement;
-        d.MatchAnchorWidth = placement is PopupPlacement.Below or PopupPlacement.Above;
+        d.MatchAnchorWidth = placement is PopupPlacement.Below or PopupPlacement.Above or PopupPlacement.BelowEnd
+            or PopupPlacement.AboveEnd;
         d.Layout.Absolute = true;
         d.Layout.Clip = true;
         d.Layout.Padding = Edges.All(4);

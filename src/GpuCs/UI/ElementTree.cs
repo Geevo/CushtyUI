@@ -3909,15 +3909,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (node.MatchAnchorWidth) w = MathF.Max(w, a.Width);
         w = MathF.Min(w, MathF.Max(0, win.Width - 2 * Margin));
         float x, y;
-        if (node.Placement is PopupPlacement.Below or PopupPlacement.Above)
+        if (node.Placement is PopupPlacement.Below or PopupPlacement.Above or PopupPlacement.BelowEnd
+            or PopupPlacement.AboveEnd)
         {
             float below = win.Bottom - Margin - (a.Bottom + Gap), above = a.Y - Gap - (win.Y + Margin);
-            bool down = node.Placement == PopupPlacement.Below
+            bool down = node.Placement is PopupPlacement.Below or PopupPlacement.BelowEnd
                 ? h <= below || below >= above
                 : !(h <= above || above >= below);
             h = MathF.Min(h, MathF.Max(0, down ? below : above));
             y = down ? a.Bottom + Gap : a.Y - Gap - h;
-            x = MathF.Max(win.X + Margin, MathF.Min(a.X, win.Right - Margin - w));
+            // Its start on the anchor's, or its end on the anchor's end; either way kept in the window.
+            bool atEnd = node.Placement is PopupPlacement.BelowEnd or PopupPlacement.AboveEnd;
+            float start = atEnd ? a.Right - w : a.X;
+            x = MathF.Max(win.X + Margin, MathF.Min(start, win.Right - Margin - w));
         }
         else
         {
@@ -4126,6 +4130,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // Open dismissible popups, outermost first, with the element that had focus when each opened.
     private int[] _menuPopup = new int[4];
     private int[] _menuReturn = new int[4];
+    private bool[] _menuReturnQuiet = new bool[4]; // that element had a press's quiet focus, with no ring
     private int _menuDepth;
     private bool _pressKeptFocus; // the last press was in a KeepsFocus element, with something focused
     private bool _menuSwitch; // the next menu to open was asked for with Left or Right from its neighbour's
@@ -4141,19 +4146,28 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         // Closed ones (removed, or no longer dismissible popups): unwind, restoring focus.
         int restore = -1;
+        bool restoreQuiet = false;
         bool closed = false;
         while (_menuDepth > 0)
         {
             int p = _menuPopup[_menuDepth - 1];
             if (p >= 0 && HoldsKeys(p)) break;
-            restore = _menuReturn[--_menuDepth];
+            --_menuDepth;
+            restore = _menuReturn[_menuDepth];
+            restoreQuiet = _menuReturnQuiet[_menuDepth];
             closed = true;
         }
         int top = TopDismissible();
         if (closed)
         {
             bool focusLost = _focused < 0 || (top >= 0 && !IsInside(_focused, top));
-            if (focusLost && restore >= 0 && _nodes[restore].Alive && (top < 0 || IsInside(restore, top))) SetFocus(restore);
+            if (focusLost && restore >= 0 && _nodes[restore].Alive && (top < 0 || IsInside(restore, top)))
+            {
+                // A button pressed to open the menu, and the menu closed with the pointer (a pick, a press outside):
+                // the focus goes back without the ring, as a browser's :focus-visible. A key closing it shows it.
+                if (restoreQuiet && PointerLed) QuietFocus(restore);
+                else SetFocus(restore);
+            }
         }
         // A newly opened one.
         if (top >= 0 && (_menuDepth == 0 || _menuPopup[_menuDepth - 1] != top))
@@ -4162,12 +4176,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             {
                 Array.Resize(ref _menuPopup, _menuDepth * 2);
                 Array.Resize(ref _menuReturn, _menuDepth * 2);
+                Array.Resize(ref _menuReturnQuiet, _menuDepth * 2);
             }
             // Switched to with Left or Right from a neighbour's menu: focus goes back to its own title.
             int title = _nodes[top].Parent;
             bool switched = _menuSwitch && title >= 0 && _nodes[title].MenuPart == MenuPart.Title;
             _menuSwitch = false;
             _menuPopup[_menuDepth] = top;
+            _menuReturnQuiet[_menuDepth] = !switched && _quietFocus;
             _menuReturn[_menuDepth++] = switched ? title : _focused;
             if (_nodes[top].SelectPart == SelectPart.List) SelectOpened(top);
             else if (_nodes[top].Part == ControlPart.FieldPopup) FieldOpened(top);
@@ -4598,9 +4614,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     /// <summary>
     /// The pointer's shape over <paramref name="hitVisualId"/>: an element's own <c>Cursor</c>, resize arrows over a
-    /// column edge, an I-beam over a text field; while something is held, its shape.
+    /// column edge, an I-beam over a text field, <paramref name="clickCursor"/> over anything else that acts on a
+    /// click; while something is held, its shape.
     /// </summary>
-    public PointerCursor CursorAt(int hitVisualId)
+    public PointerCursor CursorAt(int hitVisualId, PointerCursor clickCursor = PointerCursor.Default)
     {
         int n = _held >= 0 ? _held : _sliding >= 0 ? _sliding : NodeOf(hitVisualId);
         for (; n >= 0; n = _nodes[n].Parent)
@@ -4610,7 +4627,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (node.HasInput && _inputs[n].HasCursor) return _inputs[n].Cursor;
             if (node.Part == ControlPart.ColumnEdge) return PointerCursor.ResizeHorizontal;
             if (_editors[n] != null || node.Part == ControlPart.RichText) return PointerCursor.Text;
-            if (node.HasClick || node.Overlay) return PointerCursor.Default;
+            if (node.HasClick) return clickCursor;
+            if (node.Overlay) return PointerCursor.Default;
         }
         return PointerCursor.Default;
     }
@@ -4662,6 +4680,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     public int FocusedVisualId => _focused < 0 ? -1 : _focused + 1;
+
+    /// <summary>
+    /// The focused element shows the focus ring: it was reached with a key, not given the focus by a press, as a
+    /// browser's <c>:focus-visible</c>.
+    /// </summary>
+    public bool FocusRingShown => _focused >= 0 && !_quietFocus && !_nodes[_focused].NoFocusRing;
 
     private bool IsFocusable(int n) => _nodes[n].Alive && !_nodes[n].Disabled
         && (_nodes[n].HasClick || _editors[n] != null || _nodes[n].Part is ControlPart.ColorPad or ControlPart.RichText || TakesFocus(n)

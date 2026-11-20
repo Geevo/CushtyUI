@@ -580,6 +580,30 @@ public class ControlsTests
         await Assert.That(app.T.FocusedVisualId).IsEqualTo(openerId); // back on the opener the press focused
     }
 
+    // A chat app's composer menus: a pick with the pointer put the focus back on the opener with the ring round it, which a
+    // browser shows only when the menu was used from the keyboard.
+    [Test]
+    public async Task AMenuPickedFromWithThePointerGivesTheFocusBackWithoutTheRing()
+    {
+        var host = new Host();
+        var app = new KeyMenuApp();
+        app.OnStart(host.Ui);
+        host.Frame();
+        RectF opener = app.T.LayoutRect(Child(app.T, 2));
+        host.Send(app, PlatformEventKind.PointerDown, opener.X + 10, opener.Y + 10);
+        host.Send(app, PlatformEventKind.PointerUp, opener.X + 10, opener.Y + 10);
+        host.Frame();
+        await Assert.That(app.Open).IsTrue();
+        RectF item = app.T.LayoutRect(Child(app.T, 2, 3, 1));
+        host.Send(app, PlatformEventKind.PointerDown, item.X + 4, item.Y + 4);
+        host.Send(app, PlatformEventKind.PointerUp, item.X + 4, item.Y + 4);
+        host.Frame();
+        await Assert.That(app.Picked).IsEqualTo(1);
+        await Assert.That(app.Open).IsFalse();
+        await Assert.That(app.T.FocusedVisualId).IsEqualTo(Child(app.T, 2)); // back on the opener
+        await Assert.That(app.T.FocusRingShown).IsFalse();
+    }
+
     [Test]
     public async Task APopupFadesInWhenItOpensAndOutWhenItClosesWithoutBlockingClicks()
     {

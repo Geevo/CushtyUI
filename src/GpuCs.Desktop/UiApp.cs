@@ -829,10 +829,17 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         return false;
     }
 
+    /// <summary>
+    /// The pointer over anything that acts on a click and asks for no cursor of its own (<c>cursor:</c>): the arrow,
+    /// as a desktop app's buttons, or <see cref="PointerCursor.Pointer"/>, the hand a web page's buttons, links and
+    /// menu items show, for an app that looks like one. A disabled control keeps the arrow.
+    /// </summary>
+    protected PointerCursor ClickCursor { get; set; }
+
     // Resize arrows over a divider or column edge, an I-beam over a text field.
     private void SyncCursor(UiContext ui, float x, float y)
     {
-        PointerCursor cursor = Tree.DragActive ? PointerCursor.Default : Tree.CursorAt(ui.HitTest(x, y));
+        PointerCursor cursor = Tree.DragActive ? PointerCursor.Default : Tree.CursorAt(ui.HitTest(x, y), ClickCursor);
         if (cursor == _cursor || ui.TextInput is not { } host) return;
         _cursor = cursor;
         host.SetCursor(cursor);

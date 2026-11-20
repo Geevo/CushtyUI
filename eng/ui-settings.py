@@ -70,6 +70,7 @@ SETTINGS = [
     ("onChange", "TMsg?", "e.OnChange(onChange.Value)"),
     ("onDismiss", "TMsg?", "e.OnDismiss(onDismiss.Value)"),
     ("cursor", "PointerCursor?", "e.Cursor(cursor.Value)"),
+    ("windowDrag", "bool", "e.WindowDrag()"),
     ("disabled", "bool", "e.Disabled()"),
 ]
 

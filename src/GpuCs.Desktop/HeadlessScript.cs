@@ -39,7 +39,7 @@ public static class HeadlessScript
           release                       let go of the button where the pointer is
           dropfile "name" <path>...     drop files from another app onto an element
           droptext "name" "text"        drop text from another app onto an element
-          hover "name" [role]           move the pointer over an element
+          hover "name" [role]           move the pointer over an element; says the cursor it shows
           move <x> <y>                  move the pointer
           focus "name" [role]           press Tab until the element has focus
           key <combo>                   e.g. tab, shift+tab, enter, escape, space, down, ctrl+a, backspace, x, f5, shift+f10, menu
@@ -419,6 +419,7 @@ public static class HeadlessScript
                 SemanticNode n = host.Find(t[Arg(t, 1)], RoleAt(t, 2));
                 host.PointerMove(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
                 host.Settle();
+                output.WriteLine($"cursor {host.TextInput.Cursor}");
                 break;
             }
             case "move": host.PointerMove(Num(t[Arg(t, 1)]), Num(t[Arg(t, 2)])); host.Settle(); break;
