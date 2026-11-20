@@ -109,7 +109,12 @@ public sealed partial class Ui<TMsg>
         if (shown == 0) return;
         Source(callerFile, callerLine, callerMember);
         float pad = style.ButtonSidePad;
-        Edges padding = side == TitleBarSide.Start ? new Edges(pad, style.ButtonTopPad, 0, 0) : new Edges(0, style.ButtonTopPad, pad, 0);
+        // In a bar of the app's own taller than the desktop's, the buttons keep their place in the middle rather than
+        // their distance from the top.
+        Length barHeight = Items[_stack[_depth - 1]].Layout.Height;
+        float extra = barHeight.Kind == SizeKind.Fixed ? MathF.Max(0, barHeight.Value - style.TitleBarHeight) / 2 : 0;
+        float top = style.ButtonTopPad + extra;
+        Edges padding = side == TitleBarSide.Start ? new Edges(pad, top, 0, 0) : new Edges(0, top, pad, 0);
         using (RowCore().Key(side == TitleBarSide.Start ? "gpu-cs.window.start" : "gpu-cs.window.end").AlignSelf(Align.Start)
                    .Padding(padding).Gap(style.ButtonGap).Begin())
         {

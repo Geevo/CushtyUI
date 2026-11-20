@@ -101,6 +101,35 @@ public class WindowFrameTests
         return dir;
     }
 
+    // An app's own top bar taller than the desktop's, as a chat app's 40 px one is.
+    private sealed class TallBarApp : UiApp
+    {
+        protected override void Render(Ui<Command> ui)
+        {
+            using (ui.Column(key: 1, grow: true))
+            {
+                using (ui.Row(key: 1, fillWidth: true, height: 40, alignItems: Align.Center, windowDrag: true))
+                {
+                    ui.Text("Notes", key: 1, grow: true);
+                    ui.WindowButtons();
+                }
+                ui.Box(key: 2, grow: true);
+            }
+        }
+    }
+
+    // The buttons sat 4 px from the top of a 40 px bar, as in Breeze's 28 px one, 12 px above the middle.
+    [Test]
+    public async Task InABarTallerThanTheDesktopsTheButtonsAreInTheMiddle()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new TallBarApp(),
+            new HeadlessOptions { Width = 600, Height = 300, Fonts = fonts, Frame = WindowFrame.Custom, FrameStyle = s_breeze });
+        host.Settle();
+        await Assert.That(host.Find("Close", Role.Button).Bounds).IsEqualTo(new RectF(576, 10, 20, 20));
+    }
+
     [Test]
     public async Task TheButtonsAreTheDesktopsOwnWhereItPutsThem()
     {
