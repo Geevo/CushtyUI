@@ -69,6 +69,8 @@ SETTINGS = [
     ("onClick", "TMsg?", "e.OnClick(onClick.Value)"),
     ("onChange", "TMsg?", "e.OnChange(onChange.Value)"),
     ("onDismiss", "TMsg?", "e.OnDismiss(onDismiss.Value)"),
+    ("onDoubleClick", "TMsg?", "e.OnDoubleClick(onDoubleClick.Value)"),
+    ("onDrag", "(PointerDrag Drag, TMsg Moved)?", "e.OnDrag(onDrag.Value.Drag, onDrag.Value.Moved)"),
     ("cursor", "PointerCursor?", "e.Cursor(cursor.Value)"),
     ("windowDrag", "bool", "e.WindowDrag()"),
     ("disabled", "bool", "e.Disabled()"),

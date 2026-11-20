@@ -5415,6 +5415,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (x.Disabled) return -1;
             if (x.Paint.SharesHover) continue; // it follows the one above
             if (x.HasClick || (pressable ? x.Paint.HasPressedFill || x.Draggable : x.Paint.HasHoverFill)) return n;
+            // An edge to drag or double-click is hovered as a button is: its showOnHover line comes up.
+            if (!pressable && x.HasInput && (_inputs[n].Drag != null || _inputs[n].HasDoubleClick)) return n;
         }
         return -1;
     }

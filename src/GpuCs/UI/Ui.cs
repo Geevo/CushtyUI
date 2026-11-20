@@ -2134,8 +2134,9 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
 
     /// <summary>
     /// Shows this element only while the pointer is over the row it belongs to (the nearest element above it with a
-    /// hover fill or a click), or the focus is inside that row: the actions on a chat message or a mail row. It fades
-    /// in and out, stays in the accessibility tree and can still be reached with Tab.
+    /// hover fill, a click, a drag or a double click), or the focus is inside that row: the actions on a chat message
+    /// or a mail row, the line down a sidebar's edge. It fades in and out, stays in the accessibility tree and can
+    /// still be reached with Tab.
     /// </summary>
     public Element<TMsg> ShowOnHover() { D.Paint.ShowOnHover = true; return this; }
 
