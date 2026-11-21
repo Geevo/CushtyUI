@@ -8,7 +8,5 @@
     <PackageVersion Include="TUnit" Version="1.84.0" />
     <!-- The analyzers' compiler API: as old as the oldest compiler they run in (4.12 is Visual Studio 17.12, .NET 9's SDK). -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.12.0" />
-    <!-- SDK 10.0.113 defaults to ILCompiler 10.0.13 (CVE-2026-111497, GHSA-p3jp-9v83-76w9). Pin patched. -->
-    <PackageVersion Include="Microsoft.DotNet.ILCompiler" Version="10.0.15" />
   </ItemGroup>
 </Project>

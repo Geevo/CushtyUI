@@ -7,20 +7,23 @@
     Without it an app still builds and runs, but on WebGPUSharp's Dawn and the system's SDL, HarfBuzz and
     FreeType, and -p:GpuCsStaticNative=true links nothing in.
   -->
-  <!-- NativeAOT executables: use the patched ILCompiler and NativeAOT runtime pack instead of the SDK-bundled 10.0.13.
-       VersionOverride, so a repository with central package management needn't list it. -->
+  <!-- NativeAOT executables on .NET 10: use the patched ILCompiler and NativeAOT runtime pack instead of the
+       SDK-bundled 10.0.13 (CVE-2026-111497, GHSA-p3jp-9v83-76w9). VersionOverride, so a repository with central
+       package management needn't list it. An app on a later .NET keeps its own SDK's, as a 10.0 ILCompiler can't
+       compile against a later CoreLib ("Overriding System.Private.CoreLib.dll with a newer version is not
+       supported"). -->
   <PropertyGroup>
     <!-- A preview SDK's NETSDK1057 line, once per project, is 1 KB of every build that says nothing about the app. -->
     <SuppressNETCoreSdkPreviewMessage Condition="'$(SuppressNETCoreSdkPreviewMessage)' == ''">true</SuppressNETCoreSdkPreviewMessage>
-    <GpuCsILCompilerVersion Condition="'$(GpuCsILCompilerVersion)' == ''">10.0.15</GpuCsILCompilerVersion>
+    <GpuCsILCompilerVersion Condition="'$(GpuCsILCompilerVersion)' == '' and $(TargetFramework.StartsWith('net10.'))">10.0.15</GpuCsILCompilerVersion>
   </PropertyGroup>
-  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(ManagePackageVersionsCentrally)' == 'true'">
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(ManagePackageVersionsCentrally)' == 'true' and '$(GpuCsILCompilerVersion)' != ''">
     <PackageReference Include="Microsoft.DotNet.ILCompiler" VersionOverride="$(GpuCsILCompilerVersion)" />
   </ItemGroup>
-  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(ManagePackageVersionsCentrally)' != 'true'">
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(ManagePackageVersionsCentrally)' != 'true' and '$(GpuCsILCompilerVersion)' != ''">
     <PackageReference Include="Microsoft.DotNet.ILCompiler" Version="$(GpuCsILCompilerVersion)" />
   </ItemGroup>
-  <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != ''">
+  <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != '' and '$(GpuCsILCompilerVersion)' != ''">
     <RuntimeFrameworkVersion>$(GpuCsILCompilerVersion)</RuntimeFrameworkVersion>
   </PropertyGroup>
 
