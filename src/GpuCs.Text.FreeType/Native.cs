@@ -72,6 +72,16 @@ internal struct hb_glyph_info_t
     public uint Codepoint, Mask, Cluster, Var1, Var2;
 }
 
+/// <summary>A feature turned off (value 0) over the whole buffer: HarfBuzz's global start and end.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct hb_feature_t(uint tag)
+{
+    public uint Tag = tag;
+    public uint Value = 0;
+    public uint Start = 0;
+    public uint End = uint.MaxValue;
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct hb_glyph_position_t
 {
@@ -155,7 +165,7 @@ internal static unsafe partial class HB
     public const int DirectionLtr = 4, DirectionRtl = 5;
     public const int CategoryEnclosingMark = 11, CategoryNonSpacingMark = 12, CategorySpacingMark = 10, CategoryFormat = 1;
     public static readonly uint ScriptCommon = Tag('Z', 'y', 'y', 'y'), ScriptInherited = Tag('Z', 'i', 'n', 'h'), ScriptUnknown = Tag('Z', 'z', 'z', 'z');
-    private static uint Tag(char a, char b, char c, char d) => (uint)a << 24 | (uint)b << 16 | (uint)c << 8 | d;
+    internal static uint Tag(char a, char b, char c, char d) => (uint)a << 24 | (uint)b << 16 | (uint)c << 8 | d;
 }
 
 /// <summary>

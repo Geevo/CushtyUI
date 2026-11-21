@@ -10,14 +10,24 @@ namespace GpuCs.UI;
 /// <param name="Depth">0 for a top-level row, 1 for its children, and so on.</param>
 /// <param name="HasChildren">It can be opened: it shows a chevron.</param>
 /// <param name="Expanded">It is open: its children follow it.</param>
-/// <param name="Icon">Drawn before the label, in the text colour.</param>
+/// <param name="Icon">Drawn before the label, in <paramref name="IconColor"/>.</param>
 /// <param name="Id">
 /// The app's id for the node, the same on every flattening and unique in the tree (or -1 for every row: rows are then
 /// matched by position). With ids, rows move to their new places when a node opens or closes.
 /// </param>
 /// <param name="Detail">Shown after the label in the muted text colour, cut short first when the row is narrow: a size, a
 /// count, where it came from. Not part of what typing finds the row by.</param>
-public readonly record struct TreeRow(string Label, int Depth = 0, bool HasChildren = false, bool Expanded = false, VectorPath? Icon = null, int Id = -1, string? Detail = null);
+/// <param name="IconColor">The icon's colour, the theme's muted text where null: an editor's file tree colours a file's
+/// icon by its kind.</param>
+public readonly record struct TreeRow(
+    string Label,
+    int Depth = 0,
+    bool HasChildren = false,
+    bool Expanded = false,
+    VectorPath? Icon = null,
+    int Id = -1,
+    string? Detail = null,
+    ColorF? IconColor = null);
 
 /// <summary>What the user asked a <see cref="Ui{TMsg}.TreeView"/> for: read it in the tree's message.</summary>
 public enum TreeAction : byte
@@ -50,6 +60,12 @@ public sealed class TreeState
     /// (the default), a click selects and only the chevron, or a double click, opens one.
     /// </summary>
     public bool OpenOnClick { get; set; }
+
+    /// <summary>
+    /// Each row's height in logical px, <see cref="Ui{TMsg}.ListRowHeight"/> by default; an editor's file tree, dense,
+    /// has 22 or 24.
+    /// </summary>
+    public float RowHeight { get; set; } = Ui<int>.ListRowHeight;
 
     /// <summary>What the last message asks for.</summary>
     public TreeAction Action { get; internal set; }

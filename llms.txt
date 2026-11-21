@@ -126,7 +126,10 @@ means the dialog's element (`click "Refund" button`).
   `ui.NumberField(new NumberState(value: 4, min: 1, max: 24))` (no command needed), read `.Value`, set with `.Set(6)`;
   `ui.ChipField(chips, suggestions, TagsCommand)` with `chips = new ChipState()`, `chips.Chips` the list, `chips.Event` in
   that command (`ComboEvent.ChipAdded`, `ChipRemoved`, `ChipRefused` for one already there, `chips.Refused` naming it);
-  each chip's button reads "Remove <chip>". `ui.Icon(Icons.Menu)` draws in `theme.Text` unless given `textColor:`.
+  each chip's button reads "Remove <chip>". `ui.Icon(Icons.Menu)` draws in `theme.Text` unless given `textColor:`;
+  an SVG path of any scale filling its box: `VectorPath.ParseToFit(data)`. A tree's rows: `new TreeRow(..., IconColor:
+  t.Accent)`, `treeState.RowHeight = 24`. A code font without ligatures, in `DesktopOptions.AddFonts`:
+  `fonts.Add(path, ligatures: false)`.
 - A list to pick from (an inbox, a master-detail list): `using (ui.ListBox(label: "Orders"))` and per row
   `using (ui.ListItem(i == selected, PickCommand(i), key: id)) { ...row content... }`. One Tab stop; Up, Down,
   Home and End move and select; the selected row fills with `Theme.Selection` and its text stays readable. Long:

@@ -98,22 +98,34 @@ public static class HeadlessScript
     /// </summary>
     public static bool Requested(out string source, out bool inline)
     {
-        string[] args = Environment.GetCommandLineArgs();
-        inline = false;
-        for (int i = 1; i < args.Length; i++)
-        {
-            if (args[i] != "--headless") continue;
-            if (i + 2 < args.Length && args[i + 1] == "-c")
-            {
-                inline = true;
-                source = args[i + 2];
-                return true;
-            }
-            source = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? args[i + 1] : "-";
+        if (Requested(Environment.GetCommandLineArgs(), out source, out inline))
             return true;
-        }
         source = Environment.GetEnvironmentVariable("GPUCS_HEADLESS") ?? "";
         return source.Length > 0;
+    }
+
+    /// <summary>
+    /// Reads <c>--headless</c> from <paramref name="args"/> (the program's path first): its <c>-c "..."</c> wherever
+    /// it stands, the app's own options before, between or after them (<c>--headless --dark -c "..."</c>), or a script
+    /// file straight after it.
+    /// </summary>
+    internal static bool Requested(string[] args, out string source, out bool inline)
+    {
+        inline = false;
+        source = "";
+        int headless = Array.IndexOf(args, "--headless", 1);
+        if (headless < 0)
+            return false;
+        int script = Array.IndexOf(args, "-c", 1);
+        if (script > 0 && script + 1 < args.Length)
+        {
+            inline = true;
+            source = args[script + 1];
+            return true;
+        }
+        bool file = headless + 1 < args.Length && !args[headless + 1].StartsWith('-');
+        source = file ? args[headless + 1] : "-";
+        return true;
     }
 
     public static int Run(DesktopApp app, DesktopOptions options, string source, bool inline = false)

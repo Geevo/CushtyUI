@@ -1,4 +1,5 @@
 using System.Text;
+using GpuCs.Text;
 
 namespace GpuCs.UI;
 
@@ -498,10 +499,21 @@ public static class ElementChecks
                 if ((k.Flags & ElementFlags.Text) != 0 && k.Text is { Length: > 0 } && k.TextWidth > 0)
                 {
                     Edges p = k.Layout.Padding;
-                    float left = k.Bounds.X + p.Left - box.X;
+                    // Where its glyphs start: a right-aligned line number's are at the end of its box, not its left.
+                    float room = k.Bounds.Width - p.Left - p.Right - k.TextWidth;
+                    float shift = k.TextAlign switch
+                    {
+                        TextAlign.End => MathF.Max(0, room),
+                        TextAlign.Center => MathF.Max(0, room / 2),
+                        _ => 0,
+                    };
+                    float left = k.Bounds.X + p.Left + shift - box.X;
                     float inset = band ? left : MathF.Min(left, k.Bounds.Y + p.Top - box.Y);
-                    // Right-aligned text ends at its box's right.
-                    if (k.Bounds.Right - p.Right >= box.Right - 0.5f && k.TextWidth >= k.Bounds.Width - p.Left - p.Right - 1)
+                    // Right-aligned text ends at its box's right. Text ending past it, a long line in a view scrolling
+                    // sideways, is cut off or spills, which other checks judge, not text at the edge.
+                    float end = k.Bounds.Right - p.Right;
+                    bool atRight = end >= box.Right - 0.5f && end <= box.Right + 0.5f;
+                    if (atRight && k.TextWidth >= k.Bounds.Width - p.Left - p.Right - 1)
                         inset = MathF.Min(inset, box.Right - (k.Bounds.Right - p.Right));
                     if (inset < least) { least = inset; text = k.Id; }
                 }

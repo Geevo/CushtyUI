@@ -10,7 +10,7 @@ namespace GpuCs.Text.FreeType;
 /// </summary>
 public sealed unsafe class FontLibrary : IDisposable
 {
-    internal readonly record struct FontData(nint Blob, nint Data, int Length, int FaceIndex, string Path, bool Fallback, bool Emoji = false);
+    internal readonly record struct FontData(nint Blob, nint Data, int Length, int FaceIndex, string Path, bool Fallback, bool Emoji = false, bool NoLigatures = false);
 
     private FontData[] _fonts = new FontData[8];
     private int _count;
@@ -30,9 +30,16 @@ public sealed unsafe class FontLibrary : IDisposable
         }
     }
 
-    /// <summary>Registers a font an app names directly (regular, bold, ...).</summary>
-    public FontId Add(string path, int faceIndex = 0) =>
-        AddCore(path, faceIndex, fallback: false) is int id and >= 0 ? new FontId(id) : throw new FileNotFoundException("Font not found or empty.", path);
+    /// <summary>
+    /// Registers a font an app names directly (regular, bold, ...). <paramref name="ligatures"/> false shapes it with
+    /// the font's ligatures and contextual alternates off, as a code editor shows <c>&lt;=</c> and <c>=&gt;</c> as
+    /// typed in a programming font that joins them (JetBrains Mono, Fira Code); the same file added both ways is two
+    /// fonts.
+    /// </summary>
+    public FontId Add(string path, int faceIndex = 0, bool ligatures = true) =>
+        AddCore(path, faceIndex, fallback: false, noLigatures: !ligatures) is int id and >= 0
+            ? new FontId(id)
+            : throw new FileNotFoundException("Font not found or empty.", path);
 
     /// <summary>
     /// Registers a font used only for characters the requested font lacks. Returns false if it can't be read.
@@ -47,12 +54,12 @@ public sealed unsafe class FontLibrary : IDisposable
     /// </summary>
     public static bool ColorBitmapsSupported { get; } = Environment.GetEnvironmentVariable("GPUCS_COLOR_EMOJI") != "0";
 
-    private int AddCore(string path, int faceIndex, bool fallback, bool emoji = false)
+    private int AddCore(string path, int faceIndex, bool fallback, bool emoji = false, bool noLigatures = false)
     {
         lock (_gate)
         {
             for (int i = 0; i < _count; i++)
-                if (_fonts[i].Path == path && _fonts[i].FaceIndex == faceIndex)
+                if (_fonts[i].Path == path && _fonts[i].FaceIndex == faceIndex && _fonts[i].NoLigatures == noLigatures)
                 {
                     // Only the shaper (the thread calling this) reads Emoji; the other fields are unchanged.
                     if (emoji && !_fonts[i].Emoji) _fonts[i] = _fonts[i] with { Emoji = true };
@@ -77,7 +84,7 @@ public sealed unsafe class FontLibrary : IDisposable
                 _fonts.CopyTo(grown, 0);
                 Volatile.Write(ref _fonts, grown);
             }
-            _fonts[_count] = new FontData(blob, (nint)data, (int)length, faceIndex, path, fallback, emoji);
+            _fonts[_count] = new FontData(blob, (nint)data, (int)length, faceIndex, path, fallback, emoji, noLigatures);
             Volatile.Write(ref _count, _count + 1);
             return _count - 1;
         }
@@ -666,7 +673,20 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
         HB.hb_buffer_set_direction(_buffer, rtl ? HB.DirectionRtl : HB.DirectionLtr);
         if (script != HB.ScriptCommon) HB.hb_buffer_set_script(_buffer, script);
         HB.hb_buffer_guess_segment_properties(_buffer);
-        HB.hb_shape(Font(font, size), _buffer, 0, 0);
+        if (_library[font].NoLigatures)
+        {
+            // Standard, contextual and discretionary ligatures and contextual alternates off over the whole run.
+            hb_feature_t* off = stackalloc hb_feature_t[4];
+            off[0] = new hb_feature_t(HB.Tag('l', 'i', 'g', 'a'));
+            off[1] = new hb_feature_t(HB.Tag('c', 'l', 'i', 'g'));
+            off[2] = new hb_feature_t(HB.Tag('c', 'a', 'l', 't'));
+            off[3] = new hb_feature_t(HB.Tag('d', 'l', 'i', 'g'));
+            HB.hb_shape(Font(font, size), _buffer, (nint)off, 4);
+        }
+        else
+        {
+            HB.hb_shape(Font(font, size), _buffer, 0, 0);
+        }
 
         uint n;
         hb_glyph_info_t* infos = HB.hb_buffer_get_glyph_infos(_buffer, &n);

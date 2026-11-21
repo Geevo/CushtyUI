@@ -39,7 +39,7 @@ public sealed partial class Ui<TMsg>
         state.Rows = rows;
         state.Count = count;
         if (state.Selected >= count) state.Selected = count - 1;
-        Element<TMsg> list = ColumnCore().FillWidth().Grow().Padding(4).Virtualize(count, ListRowHeight).Scrollbars();
+        Element<TMsg> list = ColumnCore().FillWidth().Grow().Padding(4).Virtualize(count, MathF.Max(1, state.RowHeight)).Scrollbars();
         // Rows matched by position would slide another row's label into each place, so only rows with ids move.
         if (count > 0 && rows[0].Id >= 0) list.Animate(Theme.Spring);
         else list.Snap();
@@ -78,7 +78,7 @@ public sealed partial class Ui<TMsg>
                 using (chevron.Begin())
                     if (row.Id >= 0) Icon(s_chevronRight).Key(1).Size(16, 16).TextColor(Theme.MutedText).Rotate(row.Expanded ? 90 : 0); // it turns
                     else Icon(row.Expanded ? s_chevron : s_chevronRight).Key(1).Size(16, 16).TextColor(Theme.MutedText);
-            if (row.Icon is { } icon) Icon(icon).Key(2).Size(16, 16).TextColor(Theme.MutedText).Role(UI.Role.Decoration);
+            if (row.Icon is { } icon) Icon(icon).Key(2).Size(16, 16).TextColor(row.IconColor ?? Theme.MutedText).Role(UI.Role.Decoration);
             if (row.Detail is null) Text(row.Label).Key(3).Grow().Ellipsis();
             else
             {

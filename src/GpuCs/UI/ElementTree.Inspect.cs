@@ -37,7 +37,8 @@ public enum ElementFlags
 /// (stable while it lives; its visual is <c>Id + 1</c>). <see cref="SourceFile"/> and <see cref="SourceLine"/> are the
 /// app's call that described it and <see cref="SourceMember"/> the method it was in; a control's inner parts have
 /// none (their nearest ancestor with one says where). <see cref="TextWidth"/> and <see cref="TextHeight"/> are what its
-/// text takes laid out (its widest line and all its lines), 0 without text.
+/// text takes laid out (its widest line and all its lines), 0 without text, and <see cref="TextAlign"/> where its lines
+/// sit across its box.
 /// </summary>
 public readonly record struct ElementInfo(
     int Id,
@@ -59,7 +60,8 @@ public readonly record struct ElementInfo(
     float TextWidth = 0,
     float TextHeight = 0,
     float FontSize = 0,
-    RectF LayoutBounds = default)
+    RectF LayoutBounds = default,
+    TextAlign TextAlign = TextAlign.Start)
 {
     /// <summary>The source file as shown: relative to the folder above the framework's <c>src</c> when it's in it.</summary>
     public string? SourceShort => SourceFile is { } f ? ElementInspection.ShortPath(f) : null;
@@ -368,7 +370,8 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         if (layout is { Style.Ellipsis: true }) flags |= ElementFlags.Ellipsis;
         info = new ElementInfo(id, node.Parent, depth, node.Key, KindOf(id), PresentedBounds(id), node.Layout, node.Paint,
             node.Role, _labels[id], layout?.Text.ToString(), _tooltips[id], flags, _sources[id].File, _sources[id].Line, _sources[id].Member,
-            layout?.Width ?? 0, layout?.Height ?? 0, layout?.Style.Size ?? 0, node.Rect);
+            layout?.Width ?? 0, layout?.Height ?? 0, layout?.Style.Size ?? 0, node.Rect,
+            layout?.Style.Align ?? TextAlign.Start);
         return true;
     }
 

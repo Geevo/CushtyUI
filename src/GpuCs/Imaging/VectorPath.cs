@@ -127,6 +127,24 @@ public sealed class VectorPath
         return path;
     }
 
+    /// <summary>
+    /// Parses SVG path data drawn to fill its box whatever coordinates it was written in, as XAML draws a geometry in a
+    /// <c>PathIcon</c> or a <c>Path</c> with <c>Stretch="Uniform"</c>: the view box is the square round the path's
+    /// bounds (control points included), centred on them. For icon sets that mix scales, a 16-unit icon beside a
+    /// 512-unit one, where <see cref="Parse(string, float, FillRule)"/> would need each one's size.
+    /// </summary>
+    public static VectorPath ParseToFit(string data, FillRule fill = FillRule.NonZero)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        var b = new PathBuilder();
+        new SvgPathParser(data, b).Run();
+        RectF bounds = b.Bounds;
+        float side = MathF.Max(MathF.Max(bounds.Width, bounds.Height), 1e-3f);
+        var square = new RectF(
+            bounds.X - (side - bounds.Width) * 0.5f, bounds.Y - (side - bounds.Height) * 0.5f, side, side);
+        return Parse(data, square, fill);
+    }
+
     /// <summary>The bounds of the points (control points included).</summary>
     public RectF Bounds
     {
@@ -180,6 +198,22 @@ public sealed class PathBuilder
     private bool _open; // a Move began the current subpath
 
     public Vector2 Current => _current;
+
+    /// <summary>The bounds of the points so far (control points included).</summary>
+    internal RectF Bounds
+    {
+        get
+        {
+            if (_points.Count == 0) return default;
+            Vector2 min = _points[0], max = _points[0];
+            foreach (Vector2 p in _points)
+            {
+                min = Vector2.Min(min, p);
+                max = Vector2.Max(max, p);
+            }
+            return new RectF(min.X, min.Y, max.X - min.X, max.Y - min.Y);
+        }
+    }
 
     public PathBuilder MoveTo(float x, float y)
     {
