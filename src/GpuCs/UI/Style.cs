@@ -335,6 +335,43 @@ public readonly record struct Outline(Edges Widths, ColorF Color)
     public static implicit operator Outline((Edges Widths, ColorF Color) border) => new(border.Widths, border.Color);
 }
 
+/// <summary>
+/// Where a pinned element sits in its parent's padding box, <c>pin: (Align.End, Align.Start)</c>, then moved by
+/// <see cref="Dx"/> and <see cref="Dy"/>: <c>pin: (Align.Center, Align.End, 0, -14)</c> is a "jump to latest" button
+/// over the bottom of a list.
+/// </summary>
+public readonly record struct PinPosition(Align X, Align Y, float Dx = 0, float Dy = 0)
+{
+    public static implicit operator PinPosition((Align X, Align Y) pin) => new(pin.X, pin.Y);
+
+    public static implicit operator PinPosition((Align X, Align Y, float Dx, float Dy) pin) =>
+        new(pin.X, pin.Y, pin.Dx, pin.Dy);
+}
+
+/// <summary>
+/// A fill that changes across the element, <c>gradient: GradientFill.Linear(from, to, 90)</c>: what
+/// <c>.LinearGradient</c>, <c>.RadialGradient</c> and <c>.Stripes</c> draw, as a setting.
+/// </summary>
+public readonly record struct GradientFill(
+    GradientKind Kind,
+    ColorF From,
+    ColorF To,
+    float Angle = 180,
+    float Width = 0)
+{
+    /// <summary>From one colour to the other along the angle, in degrees as in CSS: 90 runs left to right.</summary>
+    public static GradientFill Linear(ColorF from, ColorF to, float angleDegrees = 180) =>
+        new(GradientKind.Linear, from, to, angleDegrees);
+
+    /// <summary>From the centre to the corners, or to the edges when <paramref name="toEdges"/>.</summary>
+    public static GradientFill Radial(ColorF inner, ColorF outer, bool toEdges = false) =>
+        new(toEdges ? GradientKind.RadialToEdges : GradientKind.Radial, inner, outer, 0);
+
+    /// <summary>Bands <paramref name="width"/> px wide in turn along the angle.</summary>
+    public static GradientFill Stripes(ColorF first, ColorF second, float width, float angleDegrees = 180) =>
+        new(GradientKind.Stripes, first, second, angleDegrees, width);
+}
+
 /// <summary>An element's key, <c>key: row.Id</c> or <c>key: "header"</c>: which one it is among its siblings.</summary>
 public readonly struct ElementKey
 {

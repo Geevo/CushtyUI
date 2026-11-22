@@ -2297,6 +2297,17 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
         return this;
     }
 
+    /// <summary>Fills with a gradient or stripes: <c>.Gradient(GradientFill.Linear(from, to, 90))</c>.</summary>
+    public Element<TMsg> Gradient(GradientFill gradient)
+    {
+        D.Paint.Fill = gradient.From;
+        D.Paint.Gradient = gradient.Kind;
+        D.Paint.GradientTo = gradient.To;
+        D.Paint.GradientAngle = gradient.Angle;
+        D.Paint.StripeWidth = gradient.Width;
+        return this;
+    }
+
     /// <summary>
     /// Fills with a radial gradient from <paramref name="inner"/> at the centre to <paramref name="outer"/> at the
     /// corners, or at the edges when <paramref name="toEdges"/> (a glow on a round element then fades out with no rim).

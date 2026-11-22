@@ -95,7 +95,9 @@ means the dialog's element (`click "Refund" button`).
   breakpoints `ui.Below(w)`, `ui.ByWidth(w, narrow, wide)`. Side by side when wide, stacked when narrow:
   `ui.Row(gap: 16).Direction(narrow ? Axis.Column : Axis.Row)`, its columns `share: true` (stacked, each keeps
   its height). A value worked out from state goes in a local before the call: `bool stacked = ui.Below(900);` then
-  `ui.Column(fillWidth: stacked, share: !stacked)`.
+  `ui.Column(fillWidth: stacked, share: !stacked)`. Over its parent, out of flow: `pin: (Align.End, Align.Start)`,
+  or moved from there, `pin: (Align.Center, Align.End, 0, -14)`.
+- Gradients: `gradient: GradientFill.Linear(from, to, 90)` (`Radial`, `Stripes`).
 - Look: `Fill Border(1, theme.Border) Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
   Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another.
 - Controls: `Button(SaveCommand, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Button(BackCommand, Icons.Back, "Orders")`
