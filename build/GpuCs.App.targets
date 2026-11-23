@@ -17,6 +17,14 @@
     <SuppressNETCoreSdkPreviewMessage Condition="'$(SuppressNETCoreSdkPreviewMessage)' == ''">true</SuppressNETCoreSdkPreviewMessage>
     <GpuCsILCompilerVersion Condition="'$(GpuCsILCompilerVersion)' == '' and $(TargetFramework.StartsWith('net10.'))">10.0.15</GpuCsILCompilerVersion>
   </PropertyGroup>
+  <!-- NativeAOT folds methods whose bodies are the same into one: the Gallery 53 KB smaller, its frames timing the
+       same. Folded methods share an address, so two delegates to different ones can compare equal; gpu-cs compares
+       none, and an app that does sets it false. OptimizationPreference=Size and leaving it unset were 0.44 and 0.32 MB
+       smaller but 10 us a frame slower; StackTraceSupport=false is 0.31 MB at the cost of method names in crash
+       traces, the app's choice. -->
+  <PropertyGroup Condition="'$(IlcFoldIdenticalMethodBodies)' == ''">
+    <IlcFoldIdenticalMethodBodies>true</IlcFoldIdenticalMethodBodies>
+  </PropertyGroup>
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(ManagePackageVersionsCentrally)' == 'true' and '$(GpuCsILCompilerVersion)' != ''">
     <PackageReference Include="Microsoft.DotNet.ILCompiler" VersionOverride="$(GpuCsILCompilerVersion)" />
   </ItemGroup>
