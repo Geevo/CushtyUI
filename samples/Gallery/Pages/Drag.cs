@@ -10,7 +10,8 @@ using GpuCs.Text;
 using GpuCs.UI;
 using static Parts;
 
-public sealed partial class GalleryApp
+// The drag in progress comes from the window: its payload, where it is and what it carries.
+public sealed partial class DragPage(DragState drag)
 {
     // Payloads: a task is 1-12, a file 100-107, a sticker from the tray 200-203, a sticker on the board 300-311.
     private const int TaskPayload = 1;
@@ -70,6 +71,13 @@ public sealed partial class GalleryApp
         "Backup finished. Swipe or press Delete to dismiss",
         "Meeting moved to 3 pm. Swipe or press Delete to dismiss",
     ];
+    private static readonly ColorF[] NoticeColors =
+    [
+        ColorF.FromRgb(0x4F8CFF),
+        ColorF.FromRgb(0x2BB894),
+        ColorF.FromRgb(0xF2A516),
+        ColorF.FromRgb(0x9B6BFF),
+    ];
     private const float StickerSize = 56;
     private const float BoardWidth = 520;
     private const float BoardHeight = 240;
@@ -95,7 +103,7 @@ public sealed partial class GalleryApp
     private readonly List<string> _droppedFiles = new(16);
     private string? _droppedText;
 
-    private void ShowDrag(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Drag and drop",
             "Draggable makes a source that carries a number of your choosing, and OnDrop a target. The app is told " +
@@ -108,11 +116,11 @@ public sealed partial class GalleryApp
         DragPreviewFor(ui);
     }
 
-    private bool Dragging(long payload) => Drag.Active && !Drag.External && Drag.Payload == payload;
+    private bool Dragging(long payload) => drag.Active && !drag.External && drag.Payload == payload;
 
     private bool DraggingIn(int first, int count)
     {
-        return Drag.Active && !Drag.External && PayloadIn(Drag.Payload, first, count);
+        return drag.Active && !drag.External && PayloadIn(drag.Payload, first, count);
     }
 
     private static bool PayloadIn(long payload, int first, int count) => payload >= first && payload < first + count;
@@ -134,10 +142,10 @@ public sealed partial class GalleryApp
         {
             int dragged = -1;
             if (DraggingIn(TaskPayload, TaskNames.Length))
-                dragged = (int)(Drag.Payload - TaskPayload);
+                dragged = (int)(drag.Payload - TaskPayload);
             int gap = -1;
             if (dragged >= 0)
-                gap = ui.DropSlot(new Msg(Act.DragListDrop), Array.IndexOf(_order, dragged));
+                gap = ui.DropSlot(DropTaskCommand, Array.IndexOf(_order, dragged));
             using (ui.Column(
                 key: 1,
                 role: Role.List,
@@ -149,7 +157,7 @@ public sealed partial class GalleryApp
                 radius: Look.ControlRadius,
                 fill: StageFill(theme),
                 border: (1, theme.Border)))
-            using (ui.Column(key: 1, fillWidth: true, padding: ListPad).OnDrop(new Msg(Act.DragListDrop)))
+            using (ui.Column(key: 1, fillWidth: true, padding: ListPad).OnDrop(DropTaskCommand))
             {
                 // The rows in the order they show: the dragged one left out, the gap in its place.
                 for (int shown = 0, at = 0; shown < _order.Length; shown++)
@@ -185,7 +193,7 @@ public sealed partial class GalleryApp
                         fontSize: Look.Small,
                         wrap: true);
                 }
-                ui.Button(new Msg(Act.DragListReset), "Put them back", key: 3, alignSelf: Align.Start);
+                ui.Button(ResetTasksCommand, "Put them back", key: 3, alignSelf: Align.Start);
             }
         }
     }
@@ -208,7 +216,7 @@ public sealed partial class GalleryApp
             morph: 9000 + id,
             cursor: PointerCursor.Grab)
             .Draggable(TaskPayload + id, DragAxis.Vertical)
-            .OnKey(_taskKey, new Msg(Act.DragRowKey, at))
+            .OnKey(_taskKey, TaskKeyCommand(at))
             .Focusable())
         {
             Grip(ui, 1, theme.MutedText.WithAlpha(0.7f));
@@ -248,7 +256,7 @@ public sealed partial class GalleryApp
             "Drop each file in its group. The group under the drag lights up. A disabled source doesn't drag, and " +
             "a disabled target takes nothing: the contract is locked, and the archive is closed."))
         {
-            bool overTray = ui.IsDragOver(new Msg(Act.DragTray)) && DraggingIn(FilePayload, SortFiles.Length);
+            bool overTray = ui.IsDragOver(DropInTrayCommand) && DraggingIn(FilePayload, SortFiles.Length);
             ColorF trayBorder = overTray ? theme.Accent : theme.Border;
             using (ui.Row(
                 key: 1,
@@ -262,7 +270,7 @@ public sealed partial class GalleryApp
                 alignItems: Align.Center,
                 radius: Look.ControlRadius,
                 fill: StageFill(theme),
-                border: (1, trayBorder)).OnDrop(new Msg(Act.DragTray)))
+                border: (1, trayBorder)).OnDrop(DropInTrayCommand))
             {
                 if (placed == SortFiles.Length)
                     ui.Text("Nothing left to sort.", key: 99, fontSize: Look.Small, textColor: theme.MutedText);
@@ -292,7 +300,7 @@ public sealed partial class GalleryApp
                         fontSize: Look.Small,
                         textColor: scoreColor);
                 }
-                ui.Button(new Msg(Act.DragSortReset), "Start again", key: 2);
+                ui.Button(ResetFilesCommand, "Start again", key: 2);
             }
         }
     }
@@ -300,8 +308,8 @@ public sealed partial class GalleryApp
     private void Bucket(Ui<Command> ui, Theme theme, int bucket)
     {
         bool closed = bucket == ArchiveBucket;
-        var msg = new Msg(Act.DragBucket, bucket);
-        bool over = ui.IsDragOver(msg) && DraggingIn(FilePayload, SortFiles.Length);
+        Command drop = DropInBucketCommand(bucket);
+        bool over = ui.IsDragOver(drop) && DraggingIn(FilePayload, SortFiles.Length);
         ColorF fill = over ? theme.Accent.WithAlpha(0.12f) : StageFill(theme);
         float borderWidth = over ? 2 : 1;
         ColorF border = over ? theme.Accent : theme.Border;
@@ -317,7 +325,7 @@ public sealed partial class GalleryApp
             radius: Look.ControlRadius,
             fill: fill,
             border: (borderWidth, border),
-            disabled: closed).OnDrop(msg))
+            disabled: closed).OnDrop(drop))
         {
             using (ui.Row(key: 1, gap: 8, alignItems: Align.Center))
             {
@@ -376,7 +384,7 @@ public sealed partial class GalleryApp
         using (ui.Row(key: 1, gap: 20, wrapItems: true, alignItems: Align.Start))
         {
             bool stickerDragged = DraggingIn(NewStickerPayload, 4) || DraggingIn(StickerPayload, MaxStickers);
-            bool overBoard = ui.IsDragOver(new Msg(Act.DragBoard)) && stickerDragged;
+            bool overBoard = ui.IsDragOver(DropOnBoardCommand) && stickerDragged;
             float boardBorderWidth = overBoard ? 2 : 1;
             ColorF boardBorder = overBoard ? theme.Accent : theme.Border;
             using (ui.Column(
@@ -388,7 +396,7 @@ public sealed partial class GalleryApp
                 radius: Look.ControlRadius,
                 fill: StageFill(theme),
                 border: (boardBorderWidth, boardBorder),
-                clip: true).OnDrop(new Msg(Act.DragBoard)))
+                clip: true).OnDrop(DropOnBoardCommand))
             {
                 if (_stickers == 0)
                 {
@@ -433,14 +441,14 @@ public sealed partial class GalleryApp
                         fontSize: Look.Small,
                         textColor: theme.MutedText);
                 }
-                ui.Button(new Msg(Act.DragBoardClear), "Clear the board", key: 4, alignSelf: Align.Start);
+                ui.Button(ClearBoardCommand, "Clear the board", key: 4, alignSelf: Align.Start);
             }
         }
     }
 
     private void Bin(Ui<Command> ui, Theme theme)
     {
-        bool overBin = ui.IsDragOver(new Msg(Act.DragBin)) && DraggingIn(StickerPayload, MaxStickers);
+        bool overBin = ui.IsDragOver(DropInBinCommand) && DraggingIn(StickerPayload, MaxStickers);
         ColorF fill = overBin ? theme.Error.WithAlpha(0.14f) : ColorF.Transparent;
         float borderWidth = overBin ? 2 : 1;
         ColorF border = overBin ? theme.Error : theme.Border;
@@ -455,7 +463,7 @@ public sealed partial class GalleryApp
             center: true,
             radius: Look.ControlRadius,
             fill: fill,
-            border: (borderWidth, border)).OnDrop(new Msg(Act.DragBin)))
+            border: (borderWidth, border)).OnDrop(DropInBinCommand))
         {
             ui.Icon(Look.Trash, key: 1, role: Role.Decoration, size: 22, textColor: iconColor);
             ui.Text("Bin", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
@@ -510,7 +518,7 @@ public sealed partial class GalleryApp
                     ui.Text("All clear.", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
                 else
                     ui.Text($"{left} left.", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
-                ui.Button(new Msg(Act.DragSwipeReset), "Bring them back", key: 2);
+                ui.Button(ResetSwipesCommand, "Bring them back", key: 2);
             }
         }
     }
@@ -544,11 +552,11 @@ public sealed partial class GalleryApp
                 shadow: new BoxShadow(0, 2, 6, shadow),
                 cursor: cursor)
                 .Translate(x, 0)
-                .OnDrag(_swipe[notice], new Msg(Act.DragSwipe, notice))
-                .OnKey(_swipeKey, new Msg(Act.DragSwipeKey, notice))
+                .OnDrag(_swipe[notice], SwipeCommand(notice))
+                .OnKey(_swipeKey, SwipeKeyCommand(notice))
                 .Focusable())
             {
-                ui.Box(key: 1, size: 36, radius: 18, fill: LaneColors[notice], role: Role.Decoration);
+                ui.Box(key: 1, size: 36, radius: 18, fill: NoticeColors[notice], role: Role.Decoration);
                 using (ui.Column(key: 2, grow: true, gap: 2))
                 {
                     ui.Text(SwipeTitles[notice], key: 1, bold: true, ellipsis: true);
@@ -572,7 +580,7 @@ public sealed partial class GalleryApp
             "OnFileDrop takes files and text dragged in from another app: a file manager, a browser, an editor. " +
             "Drag.Files and Drag.Text hold what came while the drop is handled."))
         {
-            bool over = ui.IsDragOver(new Msg(Act.DragFiles));
+            bool over = ui.IsDragOver(DropFilesCommand);
             ColorF fill = over ? theme.Accent.WithAlpha(0.12f) : StageFill(theme);
             float borderWidth = over ? 2 : 1;
             ColorF border = over ? theme.Accent : theme.Border;
@@ -588,7 +596,7 @@ public sealed partial class GalleryApp
                 center: true,
                 radius: Look.ControlRadius,
                 fill: fill,
-                border: (borderWidth, border)).OnFileDrop(new Msg(Act.DragFiles)))
+                border: (borderWidth, border)).OnFileDrop(DropFilesCommand))
             {
                 ui.Icon(Look.Open, key: 1, size: 26, textColor: iconColor, role: Role.Decoration);
                 if (over)
@@ -632,14 +640,13 @@ public sealed partial class GalleryApp
                 }
             }
             if (_droppedFiles.Count > 0 || _droppedText is not null)
-                ui.Button(new Msg(Act.DragFilesClear), "Clear", key: 2, alignSelf: Align.Start);
+                ui.Button(ClearFilesCommand, "Clear", key: 2, alignSelf: Align.Start);
         }
     }
 
     // What follows the pointer: a copy of the row, chip or sticker, a little lifted.
     private void DragPreviewFor(Ui<Command> ui)
     {
-        DragState drag = Drag;
         if (!drag.Active || drag.External)
             return;
         Theme theme = ui.Theme;
@@ -704,122 +711,148 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void UpdateDrag(Msg msg)
+    // The drop lands where the gap was.
+    [Command]
+    private void DropTask()
     {
-        DragState drag = Drag;
         long payload = drag.Payload;
-        switch (msg.Action)
+        if (PayloadIn(payload, TaskPayload, TaskNames.Length))
+            MoveTask((int)(payload - TaskPayload), drag.Slot);
+    }
+
+    [Command]
+    private void TaskKey(int at)
+    {
+        if (_taskKey.Is(Keys.Up, KeyModifiers.Alt) && at > 0)
+            MoveTask(_order[at], at - 1);
+        else if (_taskKey.Is(Keys.Down, KeyModifiers.Alt) && at < _order.Length - 1)
+            MoveTask(_order[at], at + 1);
+        else
+            _taskKey.Handled = false;
+    }
+
+    [Command]
+    private void ResetTasks()
+    {
+        for (int i = 0; i < _order.Length; i++)
+            _order[i] = i;
+        _taskMoved = -1;
+    }
+
+    [Command]
+    private void DropInBucket(int bucket)
+    {
+        long payload = drag.Payload;
+        if (PayloadIn(payload, FilePayload, SortFiles.Length))
+            _fileBucket[payload - FilePayload] = bucket;
+    }
+
+    [Command]
+    private void DropInTray()
+    {
+        long payload = drag.Payload;
+        if (PayloadIn(payload, FilePayload, SortFiles.Length))
+            _fileBucket[payload - FilePayload] = -1;
+    }
+
+    [Command]
+    private void ResetFiles() => Array.Fill(_fileBucket, -1);
+
+    [Command]
+    private void DropOnBoard()
+    {
+        long payload = drag.Payload;
+        // Where the sticker's corner lands, kept on the board.
+        float x = Math.Clamp(drag.TargetPoint.X - drag.Grab.X, 0, BoardWidth - StickerSize);
+        float y = Math.Clamp(drag.TargetPoint.Y - drag.Grab.Y, 0, BoardHeight - StickerSize);
+        if (PayloadIn(payload, StickerPayload, _stickers))
         {
-            case Act.DragListDrop when PayloadIn(payload, TaskPayload, TaskNames.Length):
-                {
-                    // The drop lands where the gap was.
-                    MoveTask((int)(payload - TaskPayload), drag.Slot);
-                    break;
-                }
-            case Act.DragRowKey:
-                {
-                    int at = msg.Id;
-                    if (_taskKey.Is(Keys.Up, KeyModifiers.Alt) && at > 0)
-                        MoveTask(_order[at], at - 1);
-                    else if (_taskKey.Is(Keys.Down, KeyModifiers.Alt) && at < _order.Length - 1)
-                        MoveTask(_order[at], at + 1);
-                    else
-                        _taskKey.Handled = false;
-                    break;
-                }
-            case Act.DragListReset:
-                for (int i = 0; i < _order.Length; i++)
-                    _order[i] = i;
-                _taskMoved = -1;
-                break;
-            case Act.DragBucket when PayloadIn(payload, FilePayload, SortFiles.Length):
-                _fileBucket[payload - FilePayload] = msg.Id;
-                break;
-            case Act.DragTray when PayloadIn(payload, FilePayload, SortFiles.Length):
-                _fileBucket[payload - FilePayload] = -1;
-                break;
-            case Act.DragSortReset:
-                Array.Fill(_fileBucket, -1);
-                break;
-            case Act.DragBoard:
-                {
-                    // Where the sticker's corner lands, kept on the board.
-                    float x = Math.Clamp(drag.TargetPoint.X - drag.Grab.X, 0, BoardWidth - StickerSize);
-                    float y = Math.Clamp(drag.TargetPoint.Y - drag.Grab.Y, 0, BoardHeight - StickerSize);
-                    if (PayloadIn(payload, StickerPayload, _stickers))
-                    {
-                        _stickerX[payload - StickerPayload] = x;
-                        _stickerY[payload - StickerPayload] = y;
-                    }
-                    else if (PayloadIn(payload, NewStickerPayload, 4) && _stickers < MaxStickers)
-                    {
-                        _stickerKind[_stickers] = (int)(payload - NewStickerPayload);
-                        _stickerX[_stickers] = x;
-                        _stickerY[_stickers] = y;
-                        _stickers++;
-                    }
-                    break;
-                }
-            case Act.DragBin when PayloadIn(payload, StickerPayload, _stickers):
-                {
-                    // The ones after it move down a place, keeping their order.
-                    for (int sticker = (int)(payload - StickerPayload); sticker < _stickers - 1; sticker++)
-                    {
-                        _stickerX[sticker] = _stickerX[sticker + 1];
-                        _stickerY[sticker] = _stickerY[sticker + 1];
-                        _stickerKind[sticker] = _stickerKind[sticker + 1];
-                    }
-                    _stickers--;
-                    break;
-                }
-            case Act.DragBoardClear:
-                _stickers = 0;
-                break;
-            case Act.DragSwipe:
-                {
-                    PointerDrag swipe = _swipe[msg.Id];
-                    if (_gone[msg.Id])
-                        break;
-                    if (swipe.Phase == DragPhase.Up)
-                    {
-                        _swipeHeld[msg.Id] = false;
-                        if (Math.Abs(swipe.Travel.X) > SwipeDismissAt)
-                            Dismiss(msg.Id, swipe.Travel.X);
-                        else
-                            _swipeX[msg.Id] = 0;
-                    }
-                    else
-                    {
-                        _swipeHeld[msg.Id] = true;
-                        _swipeX[msg.Id] = swipe.Travel.X;
-                    }
-                    break;
-                }
-            case Act.DragSwipeKey:
-                if (_swipeKey.Is(Keys.Delete) || _swipeKey.Is(Keys.Backspace))
-                    Dismiss(msg.Id, 1);
-                else
-                    _swipeKey.Handled = false;
-                break;
-            case Act.DragSwipeReset:
-                for (int i = 0; i < _gone.Length; i++)
-                {
-                    _gone[i] = false;
-                    _swipeX[i] = 0;
-                    _swipeHeld[i] = false;
-                }
-                break;
-            case Act.DragFiles:
-                _droppedFiles.Clear();
-                _droppedText = drag.Text;
-                for (int i = 0; i < drag.Files.Count; i++)
-                    _droppedFiles.Add(drag.Files[i]);
-                break;
-            case Act.DragFilesClear:
-                _droppedFiles.Clear();
-                _droppedText = null;
-                break;
+            _stickerX[payload - StickerPayload] = x;
+            _stickerY[payload - StickerPayload] = y;
         }
+        else if (PayloadIn(payload, NewStickerPayload, 4) && _stickers < MaxStickers)
+        {
+            _stickerKind[_stickers] = (int)(payload - NewStickerPayload);
+            _stickerX[_stickers] = x;
+            _stickerY[_stickers] = y;
+            _stickers++;
+        }
+    }
+
+    [Command]
+    private void DropInBin()
+    {
+        long payload = drag.Payload;
+        if (!PayloadIn(payload, StickerPayload, _stickers))
+            return;
+        // The ones after it move down a place, keeping their order.
+        for (int sticker = (int)(payload - StickerPayload); sticker < _stickers - 1; sticker++)
+        {
+            _stickerX[sticker] = _stickerX[sticker + 1];
+            _stickerY[sticker] = _stickerY[sticker + 1];
+            _stickerKind[sticker] = _stickerKind[sticker + 1];
+        }
+        _stickers--;
+    }
+
+    [Command]
+    private void ClearBoard() => _stickers = 0;
+
+    [Command]
+    private void Swipe(int notice)
+    {
+        PointerDrag swipe = _swipe[notice];
+        if (_gone[notice])
+            return;
+        if (swipe.Phase == DragPhase.Up)
+        {
+            _swipeHeld[notice] = false;
+            if (Math.Abs(swipe.Travel.X) > SwipeDismissAt)
+                Dismiss(notice, swipe.Travel.X);
+            else
+                _swipeX[notice] = 0;
+        }
+        else
+        {
+            _swipeHeld[notice] = true;
+            _swipeX[notice] = swipe.Travel.X;
+        }
+    }
+
+    [Command]
+    private void SwipeKey(int notice)
+    {
+        if (_swipeKey.Is(Keys.Delete) || _swipeKey.Is(Keys.Backspace))
+            Dismiss(notice, 1);
+        else
+            _swipeKey.Handled = false;
+    }
+
+    [Command]
+    private void ResetSwipes()
+    {
+        for (int i = 0; i < _gone.Length; i++)
+        {
+            _gone[i] = false;
+            _swipeX[i] = 0;
+            _swipeHeld[i] = false;
+        }
+    }
+
+    [Command]
+    private void DropFiles()
+    {
+        _droppedFiles.Clear();
+        _droppedText = drag.Text;
+        for (int i = 0; i < drag.Files.Count; i++)
+            _droppedFiles.Add(drag.Files[i]);
+    }
+
+    [Command]
+    private void ClearFiles()
+    {
+        _droppedFiles.Clear();
+        _droppedText = null;
     }
 
     private void Dismiss(int notice, float direction)
@@ -835,5 +868,17 @@ public sealed partial class GalleryApp
             return;
         Reorder.Move(_order.AsSpan(), Array.IndexOf(_order, id), to);
         _taskMoved = id;
+    }
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    private DragPage? _dragPage;
+
+    private void ShowDrag(Ui<Command> ui) => (_dragPage ??= new DragPage(Drag)).Render(ui);
+
+    private static void UpdateDrag(Msg msg)
+    {
     }
 }

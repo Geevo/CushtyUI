@@ -7,7 +7,8 @@ using GpuCs.Text;
 using GpuCs.UI;
 using static Parts;
 
-public sealed partial class GalleryApp
+// The page opens windows and file dialogs through the gallery, and shows its toasts in the gallery's stack.
+public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
 {
     private const int NoDialog = 0;
     private const int RenameDialog = 1;
@@ -28,7 +29,6 @@ public sealed partial class GalleryApp
     private int _retry;       // 0 failed, 1 retrying, 2 synced
     private double _bannerDue = double.PositiveInfinity;
 
-    private readonly ToastState _toasts = new(3);
     private int _archived;
     private int _undoId;
     private int _toastCount;
@@ -60,7 +60,7 @@ public sealed partial class GalleryApp
     private static readonly FileFilter[] ImageFilters = [new("Images", "png;jpg;jpeg;webp"), new("Every file", "*")];
     private static readonly FileFilter[] TextFilters = [new("Text", "txt;md")];
 
-    private void ShowDialogs(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Dialogs and notices",
             "Dialogs that hold the keyboard until they're answered, banners and toasts that tell without taking the " +
@@ -117,15 +117,19 @@ public sealed partial class GalleryApp
                 }
                 if (_docGone)
                 {
-                    ui.Button(new Msg(Act.DocRestore), "Bring it back", key: 3);
+                    ui.Button(RestoreDocumentCommand, "Bring it back", key: 3);
                 }
                 else
                 {
-                    ui.Button(new Msg(Act.DialogOpen, RenameDialog), "Rename", key: 3);
-                    ui.Button(new Msg(Act.DialogOpen, DiscardDialog), "Discard changes", key: 4, disabled: !_docEdited);
-                    ui.Button(new Msg(Act.DialogOpen, DeleteDialog), "Delete", ButtonKind.Destructive, key: 5);
+                    ui.Button(ShowDialogCommand(RenameDialog), "Rename", key: 3);
+                    ui.Button(
+                        ShowDialogCommand(DiscardDialog),
+                        "Discard changes",
+                        key: 4,
+                        disabled: !_docEdited);
+                    ui.Button(ShowDialogCommand(DeleteDialog), "Delete", ButtonKind.Destructive, key: 5);
                 }
-                ui.Button(new Msg(Act.DialogOpen, AboutDialog), "About", key: 6);
+                ui.Button(ShowDialogCommand(AboutDialog), "About", key: 6);
             }
             bool answered = _dialogStatus.Length > 0;
             Status(ui, 2, answered ? _dialogStatus : "No dialog answered yet.", answered);
@@ -146,8 +150,8 @@ public sealed partial class GalleryApp
                     "It goes for good, with its history. Enter presses Cancel here, so a slip of the key deletes " +
                     "nothing.",
                     "Delete",
-                    new Msg(Act.DeleteYes),
-                    new Msg(Act.DialogCancel),
+                    DeleteDocumentCommand,
+                    CancelDialogCommand,
                     ButtonKind.Destructive).Key(900);
                 break;
             case DiscardDialog:
@@ -155,14 +159,14 @@ public sealed partial class GalleryApp
                     "Discard your changes?",
                     "The document goes back to how it was when you last saved it.",
                     "Discard",
-                    new Msg(Act.DiscardYes),
-                    new Msg(Act.DialogCancel)).Key(900);
+                    DiscardChangesCommand,
+                    CancelDialogCommand).Key(900);
                 break;
             case AboutDialog:
                 ui.MessageBox(
                     "About the gallery",
                     "Every control on these pages is gpu-cs, drawn on the GPU. Nothing here is a picture of one.",
-                    new Msg(Act.DialogCancel)).Key(900);
+                    CancelDialogCommand).Key(900);
                 break;
         }
     }
@@ -170,7 +174,7 @@ public sealed partial class GalleryApp
     private void RenameDocumentDialog(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
-        using (ui.Dialog(key: 900, onDismiss: new Msg(Act.DialogCancel)).LabelledBy("gpu-cs.dialog.title"))
+        using (ui.Dialog(key: 900, onDismiss: CancelDialogCommand).LabelledBy("gpu-cs.dialog.title"))
         {
             ui.DialogTitle("Rename the document");
             ui.Text("A name shows in the list and on the tab.", key: 2, wrap: true, textColor: theme.MutedText);
@@ -179,16 +183,15 @@ public sealed partial class GalleryApp
                 "A name",
                 key: "rename",
                 label: "Name",
-                fillWidth: true,
-                onChange: new Msg(Act.RenameEdit));
+                fillWidth: true);
             bool empty = _rename.Text.Trim().Length == 0;
             if (empty)
                 ui.Text("The name can't be empty.", key: 4, fontSize: Look.Small, textColor: theme.Error);
             using (ui.Row(key: 5, gap: 8, justify: Justify.End))
             {
-                ui.Button(new Msg(Act.DialogCancel), "Cancel", key: 1, minWidth: 80);
+                ui.Button(CancelDialogCommand, "Cancel", key: 1, minWidth: 80);
                 ui.Button(
-                    new Msg(Act.RenameSave),
+                    SaveNameCommand,
                     "Rename",
                     ButtonKind.Primary,
                     key: 2,
@@ -214,10 +217,10 @@ public sealed partial class GalleryApp
                     using (ui.Banner(
                         NoticeKind.Warning,
                         "Storage is 92% full.",
-                        new Msg(Act.BannerClose, 1),
+                        CloseBannerCommand(1),
                         key: 2).Begin())
                     {
-                        ui.Button(new Msg(Act.BannerAction, 1), "Free up space", key: 5);
+                        ui.Button(BannerActionCommand(1), "Free up space", key: 5);
                     }
                 }
                 if (!_bannerShut[2])
@@ -234,14 +237,14 @@ public sealed partial class GalleryApp
             for (int i = 0; i < _bannerShut.Length; i++)
                 any |= _bannerShut[i];
             if (any || _update != 0 || _retry != 0)
-                ui.Button(new Msg(Act.BannersReset), "Bring them back", key: 2);
+                ui.Button(ResetBannersCommand, "Bring them back", key: 2);
         }
     }
 
     // A new version: Restart shows a spinner, then that it's up to date.
     private void UpdateBanner(Ui<Command> ui)
     {
-        var close = new Msg(Act.BannerClose, 0);
+        Command close = CloseBannerCommand(0);
         if (_update == 2)
         {
             ui.Banner(NoticeKind.Success, "You're up to date.", close, key: 1);
@@ -254,14 +257,14 @@ public sealed partial class GalleryApp
             if (restarting)
                 ui.Spinner(key: 5, size: 18, label: "Restarting");
             else
-                ui.Button(new Msg(Act.BannerAction, 0), "Restart", key: 5);
+                ui.Button(BannerActionCommand(0), "Restart", key: 5);
         }
     }
 
     // A failed sync: Retry shows a spinner, then that it worked.
     private void SyncBanner(Ui<Command> ui)
     {
-        var close = new Msg(Act.BannerClose, 2);
+        Command close = CloseBannerCommand(2);
         if (_retry == 2)
         {
             ui.Banner(NoticeKind.Success, "All 3 files synced.", close, key: 3);
@@ -274,7 +277,7 @@ public sealed partial class GalleryApp
             if (retrying)
                 ui.Spinner(key: 5, size: 18, label: "Trying again");
             else
-                ui.Button(new Msg(Act.BannerAction, 2), "Retry", key: 5);
+                ui.Button(BannerActionCommand(2), "Retry", key: 5);
         }
     }
 
@@ -287,14 +290,14 @@ public sealed partial class GalleryApp
         {
             using (ui.Row(key: 1, gap: 8, wrapItems: true))
             {
-                ui.Button(new Msg(Act.ToastSave), "Save", key: 1);
-                ui.Button(new Msg(Act.ToastArchive), "Archive", ButtonKind.Primary, key: 2);
-                ui.Button(new Msg(Act.ToastFail), "Send offline", key: 3);
-                ui.Button(new Msg(Act.ToastBurst), "Five at once", key: 4);
+                ui.Button(SaveToastCommand, "Save", key: 1);
+                ui.Button(ArchiveToastCommand, "Archive", ButtonKind.Primary, key: 2);
+                ui.Button(OfflineToastCommand, "Send offline", key: 3);
+                ui.Button(BurstToastsCommand, "Five at once", key: 4);
             }
             Span<char> buffer = stackalloc char[64];
             ui.Text(
-                Format(buffer, $"{_archived} archived. {_toasts.Count} toasts held; three show at once."),
+                Format(buffer, $"{_archived} archived. {toasts.Count} toasts held; three show at once."),
                 key: 2,
                 fontSize: Look.Small,
                 textColor: ui.Theme.MutedText);
@@ -341,7 +344,7 @@ public sealed partial class GalleryApp
             {
                 if (_upload >= 1)
                 {
-                    ui.Button(new Msg(Act.UploadReset), "Upload again", key: 1);
+                    ui.Button(ResetUploadCommand, "Upload again", key: 1);
                 }
                 else
                 {
@@ -351,8 +354,8 @@ public sealed partial class GalleryApp
                     else if (_upload > 0)
                         label = "Resume";
                     ButtonKind kind = _uploading ? ButtonKind.Standard : ButtonKind.Primary;
-                    ui.Button(new Msg(Act.UploadRun), label, kind, key: 1);
-                    ui.Button(new Msg(Act.UploadReset), "Cancel", key: 2, disabled: _upload == 0);
+                    ui.Button(RunUploadCommand, label, kind, key: 1);
+                    ui.Button(ResetUploadCommand, "Cancel", key: 2, disabled: _upload == 0);
                 }
             }
         }
@@ -386,7 +389,7 @@ public sealed partial class GalleryApp
             else
                 ui.Box(key: 3, fillWidth: true, height: 6, radius: 3, fill: theme.Track, role: Role.Decoration);
             using (ui.Row(key: 4, gap: 8))
-                ui.Button(new Msg(Act.SyncRun), _syncing ? "Stop" : "Sync now", key: 1);
+                ui.Button(RunSyncCommand, _syncing ? "Stop" : "Sync now", key: 1);
         }
     }
 
@@ -399,9 +402,9 @@ public sealed partial class GalleryApp
         {
             using (ui.Row(key: 1, gap: 8, wrapItems: true))
             {
-                ui.Button(new Msg(Act.PickFile, (int)FileDialogKind.Open), "Open images", key: 1);
-                ui.Button(new Msg(Act.PickFile, (int)FileDialogKind.Save), "Save as", key: 2);
-                ui.Button(new Msg(Act.PickFile, (int)FileDialogKind.Folder), "Pick a folder", key: 3);
+                ui.Button(PickFileCommand(FileDialogKind.Open), "Open images", key: 1);
+                ui.Button(PickFileCommand(FileDialogKind.Save), "Save as", key: 2);
+                ui.Button(PickFileCommand(FileDialogKind.Folder), "Pick a folder", key: 3);
             }
             using (ui.Column(
                 key: 2,
@@ -448,8 +451,8 @@ public sealed partial class GalleryApp
         {
             using (ui.Row(key: 1, gap: 8, wrapItems: true))
             {
-                ui.Button(new Msg(Act.PaletteOpen), paletteOpen ? "Close the palette" : "Open a palette", key: 1);
-                ui.Button(new Msg(Act.ExportOpen), "Export...", ButtonKind.Primary, key: 2, disabled: exportOpen);
+                ui.Button(TogglePaletteCommand, paletteOpen ? "Close the palette" : "Open a palette", key: 1);
+                ui.Button(OpenExportCommand, "Export...", ButtonKind.Primary, key: 2, disabled: exportOpen);
             }
             string palette = paletteOpen
                 ? "The palette is open: pick an accent there."
@@ -470,22 +473,11 @@ public sealed partial class GalleryApp
         }
     }
 
-    // The soonest of every page's timers: the window sleeps until then.
-    protected override double NextTick(UiContext ui)
-    {
-        double next = Math.Min(_uploadNext, _syncEnd);
-        next = Math.Min(next, _bannerDue);
-        next = Math.Min(next, _saveDue);
-        double pages = Math.Min(Math.Min(StocksNextTick(), RmmNextTick()), ChatNextTick());
-        return Math.Min(next, pages);
-    }
+    // The soonest of the page's timers: the upload's next step, the sync's end and a banner's action.
+    internal double NextTick() => Math.Min(Math.Min(_uploadNext, _syncEnd), _bannerDue);
 
-    protected override void OnTick(UiContext ui)
+    internal void Tick(double now)
     {
-        double now = ui.Now;
-        StocksTick(now);
-        RmmTick(now);
-        ChatTick(now);
         if (now >= _uploadNext)
         {
             float step = UploadSteps[_uploadStep % UploadSteps.Length];
@@ -515,181 +507,238 @@ public sealed partial class GalleryApp
             if (_retry == 1)
                 _retry = 2;
         }
-        MotionTick(now);
-        Invalidate();
     }
 
-    private void UpdateDialogs(UiContext ctx, Msg msg)
+    // ---- The document's dialogs ----
+
+    [Command]
+    private void ShowDialog(int dialog)
+    {
+        _dialog = dialog;
+        if (_dialog == RenameDialog)
+        {
+            _rename.SetText(_docName);
+            _rename.SelectAll();
+        }
+    }
+
+    [Command]
+    private void CancelDialog()
+    {
+        _dialogStatus = _dialog switch
+        {
+            AboutDialog => "Read the About box.",
+            RenameDialog => "Kept the old name.",
+            _ => "Cancelled. Nothing changed.",
+        };
+        _dialog = NoDialog;
+    }
+
+    [Command]
+    private void SaveName()
+    {
+        ReadOnlySpan<char> name = _rename.Text.Trim();
+        if (name.Length == 0)
+            return;
+        if (!name.SequenceEqual(_docName))
+        {
+            _docName = name.ToString();
+            _docEdited = true;
+        }
+        _dialogStatus = "Renamed it.";
+        _dialog = NoDialog;
+    }
+
+    [Command]
+    private void DeleteDocument()
+    {
+        _docGone = true;
+        _dialogStatus = "Deleted it.";
+        _dialog = NoDialog;
+    }
+
+    [Command]
+    private void DiscardChanges()
+    {
+        _docEdited = false;
+        _dialogStatus = "Discarded the changes.";
+        _dialog = NoDialog;
+    }
+
+    [Command]
+    private void RestoreDocument()
+    {
+        _docGone = false;
+        _docName = "Trip to the coast";
+        _docEdited = true;
+        _dialogStatus = "";
+    }
+
+    // ---- Banners ----
+
+    [Command]
+    private void CloseBanner(int banner) => _bannerShut[banner] = true;
+
+    // Restart and Retry pretend to take a moment; Free up space closes its banner.
+    [Command]
+    private void BannerAction(UiContext ui, int banner)
     {
         const double BannerWait = 1.6; // seconds a banner's action pretends to take
-        switch (msg.Action)
+        if (banner == 0)
         {
-            case Act.DialogOpen:
-                _dialog = msg.Id;
-                if (_dialog == RenameDialog)
-                {
-                    _rename.SetText(_docName);
-                    _rename.SelectAll();
-                }
-                break;
-            case Act.DialogCancel:
-                _dialogStatus = _dialog switch
-                {
-                    AboutDialog => "Read the About box.",
-                    RenameDialog => "Kept the old name.",
-                    _ => "Cancelled. Nothing changed.",
-                };
-                _dialog = NoDialog;
-                break;
-            case Act.RenameEdit:
-                break;
-            case Act.RenameSave:
-                ReadOnlySpan<char> name = _rename.Text.Trim();
-                if (name.Length == 0)
-                    break;
-                if (!name.SequenceEqual(_docName))
-                {
-                    _docName = name.ToString();
-                    _docEdited = true;
-                }
-                _dialogStatus = "Renamed it.";
-                _dialog = NoDialog;
-                break;
-            case Act.DeleteYes:
-                _docGone = true;
-                _dialogStatus = "Deleted it.";
-                _dialog = NoDialog;
-                break;
-            case Act.DiscardYes:
-                _docEdited = false;
-                _dialogStatus = "Discarded the changes.";
-                _dialog = NoDialog;
-                break;
-            case Act.DocRestore:
-                _docGone = false;
-                _docName = "Trip to the coast";
-                _docEdited = true;
-                _dialogStatus = "";
-                break;
-
-            case Act.BannerClose:
-                _bannerShut[msg.Id] = true;
-                break;
-            case Act.BannerAction:
-                if (msg.Id == 0)
-                {
-                    _update = 1;
-                    _bannerDue = ctx.Now + BannerWait;
-                }
-                else if (msg.Id == 2)
-                {
-                    _retry = 1;
-                    _bannerDue = ctx.Now + BannerWait;
-                }
-                else
-                {
-                    _bannerShut[1] = true;
-                }
-                break;
-            case Act.BannersReset:
-                Array.Clear(_bannerShut);
-                _update = 0;
-                _retry = 0;
-                _bannerDue = double.PositiveInfinity;
-                break;
-
-            case Act.ToastSave:
-                _toasts.Show("Saved.", NoticeKind.Success, timeout: 3);
-                break;
-            case Act.ToastArchive:
-                _archived++;
-                _undoId = _toasts.Show("Conversation archived.", NoticeKind.Info, "Undo");
-                break;
-            case Act.ToastFail:
-                _toasts.Show("Couldn't send: you're offline. It stays until you close it.", NoticeKind.Error);
-                break;
-            case Act.ToastBurst:
-                for (int i = 0; i < 5; i++)
-                {
-                    _toasts.Show(BurstTexts[_toastCount % BurstTexts.Length], NoticeKind.Info, timeout: 4);
-                    _toastCount++;
-                }
-                break;
-            case Act.ToastChanged:
-                bool undo = _toasts.Event == ToastEvent.Action && _toasts.Target == _undoId;
-                if (undo)
-                    _archived--;
-                _toastLog = _toasts.Event switch
-                {
-                    ToastEvent.Action when undo => "Undo pressed: the conversation is back.",
-                    ToastEvent.Action => "An action was pressed.",
-                    ToastEvent.Closed => "A toast was closed.",
-                    ToastEvent.TimedOut => "A toast timed out.",
-                    _ => _toastLog,
-                };
-                break;
-
-            case Act.UploadRun:
-                _uploading = !_uploading;
-                _uploadNext = _uploading ? ctx.Now + UploadTick : double.PositiveInfinity;
-                break;
-            case Act.UploadReset:
-                _upload = 0;
-                _uploadStep = 0;
-                _uploading = false;
-                _uploadNext = double.PositiveInfinity;
-                break;
-            case Act.SyncRun:
-                _syncing = !_syncing;
-                _syncEnd = _syncing ? ctx.Now + 2.5 : double.PositiveInfinity;
-                if (!_syncing)
-                    _syncStatus = "Stopped. Nothing new.";
-                break;
-
-            case Act.PickFile:
-                _pickKind = (FileDialogKind)msg.Id;
-                ShowFileDialog(ctx, MakeFileDialog(_pickKind), new Msg(Act.FilePicked));
-                break;
-            case Act.FilePicked:
-                _picked = FileDialogAnswer.Paths;
-                _pickTitle = PickTitle(FileDialogAnswer);
-                break;
-
-            case Act.PaletteOpen:
-                if (_palette is { IsOpen: true })
-                {
-                    _palette.Close();
-                }
-                else
-                {
-                    var options = new WindowOptions { Title = "Palette", Width = 300, Height = 360, Resizable = false };
-                    _palette = ctx.OpenWindow(new PaletteApp(this) { Theme = Theme }, options);
-                }
-                break;
-            case Act.ExportOpen:
-                {
-                    var options = new WindowOptions
-                    {
-                        Title = "Export",
-                        Width = 420,
-                        Height = 330,
-                        Resizable = false,
-                        Modal = true,
-                    };
-                    _export = ctx.OpenWindow(new ExportApp(this) { Theme = Theme }, options);
-                    break;
-                }
-            case Act.Exported:
-                _exportStatus = msg.Id switch
-                {
-                    0 => "Exported as PDF.",
-                    1 => "Exported as HTML.",
-                    _ => "Exported as plain text.",
-                };
-                break;
-            case Act.WindowClosed:
-                break; // a window closed: the buttons read it as they render
+            _update = 1;
+            _bannerDue = ui.Now + BannerWait;
         }
+        else if (banner == 2)
+        {
+            _retry = 1;
+            _bannerDue = ui.Now + BannerWait;
+        }
+        else
+        {
+            _bannerShut[1] = true;
+        }
+    }
+
+    [Command]
+    private void ResetBanners()
+    {
+        Array.Clear(_bannerShut);
+        _update = 0;
+        _retry = 0;
+        _bannerDue = double.PositiveInfinity;
+    }
+
+    // ---- Toasts ----
+
+    [Command]
+    private void SaveToast() => toasts.Show("Saved.", NoticeKind.Success, timeout: 3);
+
+    [Command]
+    private void ArchiveToast()
+    {
+        _archived++;
+        _undoId = toasts.Show("Conversation archived.", NoticeKind.Info, "Undo");
+    }
+
+    [Command]
+    private void OfflineToast() =>
+        toasts.Show("Couldn't send: you're offline. It stays until you close it.", NoticeKind.Error);
+
+    [Command]
+    private void BurstToasts()
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            toasts.Show(BurstTexts[_toastCount % BurstTexts.Length], NoticeKind.Info, timeout: 4);
+            _toastCount++;
+        }
+    }
+
+    // A toast in the gallery's stack was closed, timed out or had its action pressed.
+    internal void ToastChanged()
+    {
+        bool undo = toasts.Event == ToastEvent.Action && toasts.Target == _undoId;
+        if (undo)
+            _archived--;
+        _toastLog = toasts.Event switch
+        {
+            ToastEvent.Action when undo => "Undo pressed: the conversation is back.",
+            ToastEvent.Action => "An action was pressed.",
+            ToastEvent.Closed => "A toast was closed.",
+            ToastEvent.TimedOut => "A toast timed out.",
+            _ => _toastLog,
+        };
+    }
+
+    // ---- Progress ----
+
+    [Command]
+    private void RunUpload(UiContext ui)
+    {
+        _uploading = !_uploading;
+        _uploadNext = _uploading ? ui.Now + UploadTick : double.PositiveInfinity;
+    }
+
+    [Command]
+    private void ResetUpload()
+    {
+        _upload = 0;
+        _uploadStep = 0;
+        _uploading = false;
+        _uploadNext = double.PositiveInfinity;
+    }
+
+    [Command]
+    private void RunSync(UiContext ui)
+    {
+        _syncing = !_syncing;
+        _syncEnd = _syncing ? ui.Now + 2.5 : double.PositiveInfinity;
+        if (!_syncing)
+            _syncStatus = "Stopped. Nothing new.";
+    }
+
+    // ---- File dialogs and windows ----
+
+    [Command]
+    private void PickFile(UiContext ui, FileDialogKind kind)
+    {
+        _pickKind = kind;
+        gallery.OpenFileDialog(ui, MakeFileDialog(_pickKind), FilePickedCommand);
+    }
+
+    [Command]
+    private void FilePicked()
+    {
+        FileDialogResult answer = gallery.FileAnswer;
+        _picked = answer.Paths;
+        _pickTitle = PickTitle(answer);
+    }
+
+    [Command]
+    private void TogglePalette(UiContext ui)
+    {
+        if (_palette is { IsOpen: true })
+        {
+            _palette.Close();
+        }
+        else
+        {
+            var options = new WindowOptions { Title = "Palette", Width = 300, Height = 360, Resizable = false };
+            _palette = ui.OpenWindow(new PaletteApp(gallery, this) { Theme = gallery.Theme }, options);
+        }
+    }
+
+    [Command]
+    private void OpenExport(UiContext ui)
+    {
+        var options = new WindowOptions
+        {
+            Title = "Export",
+            Width = 420,
+            Height = 330,
+            Resizable = false,
+            Modal = true,
+        };
+        _export = ui.OpenWindow(new ExportApp(gallery, this) { Theme = gallery.Theme }, options);
+    }
+
+    // The export window's answer.
+    [Command]
+    internal void Exported(int format)
+    {
+        _exportStatus = format switch
+        {
+            0 => "Exported as PDF.",
+            1 => "Exported as HTML.",
+            _ => "Exported as plain text.",
+        };
+    }
+
+    // A window closed: the buttons read it as they render.
+    [Command]
+    internal void WindowClosed()
+    {
     }
 
     private static FileDialog MakeFileDialog(FileDialogKind kind)
@@ -740,20 +789,76 @@ public sealed partial class GalleryApp
         "Photo 5 of 5 uploaded.",
     ];
 
-    // Keeps the other windows in this window's look when its mode or accent changes.
-    private void ThemeWindows()
+    // Keeps the other windows in the gallery's look when its mode or accent changes.
+    internal void ThemeWindows(Theme theme)
     {
         if (_palette is { IsOpen: true, App: PaletteApp palette })
-            palette.Theme = Theme;
+            palette.Theme = theme;
         if (_export is { IsOpen: true, App: ExportApp export })
-            export.Theme = Theme;
+            export.Theme = theme;
+    }
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    // The stack of toasts in the window's corner, which the shell draws and every page can add to.
+    private readonly ToastState _toasts = new(3);
+    private DialogsPage? _dialogsPage;
+
+    private DialogsPage DialogsPage => _dialogsPage ??= new DialogsPage(this, _toasts);
+
+    private void ShowDialogs(Ui<Command> ui) => DialogsPage.Render(ui);
+
+    // The shell's toasts report to the page: the Undo of its archive and its line of what closed.
+    private void UpdateDialogs(UiContext ctx, Msg msg)
+    {
+        if (msg.Action == Act.ToastChanged)
+            DialogsPage.ToastChanged();
+    }
+
+    // A page's file dialog: its answer comes as the command, which reads FileAnswer.
+    internal void OpenFileDialog(UiContext ui, FileDialog dialog, Command onAnswer) =>
+        ShowFileDialog(ui, dialog, onAnswer);
+
+    internal FileDialogResult FileAnswer => FileDialogAnswer;
+
+    // The palette window picks the accent, as the sidebar's swatches do.
+    [Command]
+    internal void PickAccent(int accent)
+    {
+        _accent = accent;
+        Theme = Look.Make(_mode, _accent);
+        ThemeWindows();
+    }
+
+    // Keeps the other windows in this window's look when its mode or accent changes.
+    private void ThemeWindows() => DialogsPage.ThemeWindows(Theme);
+
+    // The soonest of every page's timers: the window sleeps until then.
+    protected override double NextTick(UiContext ui)
+    {
+        double next = Math.Min(DialogsPage.NextTick(), _saveDue);
+        double pages = Math.Min(Math.Min(StocksNextTick(), RmmNextTick()), ChatNextTick());
+        return Math.Min(next, pages);
+    }
+
+    protected override void OnTick(UiContext ui)
+    {
+        double now = ui.Now;
+        StocksTick(now);
+        RmmTick(now);
+        ChatTick(now);
+        DialogsPage.Tick(now);
+        MotionTick(now);
+        Invalidate();
     }
 }
 
 public readonly record struct WinMsg(int Act, int Id = 0);
 
 // A small window of accents: picking one changes the gallery's.
-internal sealed class PaletteApp(GalleryApp gallery) : UiApp<WinMsg>
+internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : UiApp<WinMsg>
 {
     private const int PickAccent = 1;
 
@@ -794,14 +899,14 @@ internal sealed class PaletteApp(GalleryApp gallery) : UiApp<WinMsg>
     protected override void Update(UiContext ui, WinMsg msg)
     {
         _accent = msg.Id;
-        gallery.Post(new Msg(Act.Accent, msg.Id));
+        gallery.Post(gallery.PickAccentCommand(msg.Id));
     }
 
-    public override void OnClosed(UiContext ui) => gallery.Post(new Msg(Act.WindowClosed));
+    public override void OnClosed(UiContext ui) => gallery.Post(page.WindowClosedCommand);
 }
 
 // A modal export window: the gallery takes no input until it closes.
-internal sealed class ExportApp(GalleryApp gallery) : UiApp<WinMsg>
+internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : UiApp<WinMsg>
 {
     private const int PickFormat = 1;
     private const int ToggleImages = 2;
@@ -851,11 +956,11 @@ internal sealed class ExportApp(GalleryApp gallery) : UiApp<WinMsg>
                 ui.CloseWindow();
                 break;
             case ConfirmExport:
-                gallery.Post(new Msg(Act.Exported, _format));
+                gallery.Post(page.ExportedCommand(_format));
                 ui.CloseWindow();
                 break;
         }
     }
 
-    public override void OnClosed(UiContext ui) => gallery.Post(new Msg(Act.WindowClosed));
+    public override void OnClosed(UiContext ui) => gallery.Post(page.WindowClosedCommand);
 }

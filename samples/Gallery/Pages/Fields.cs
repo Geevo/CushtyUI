@@ -7,9 +7,9 @@ using GpuCs.Text;
 using GpuCs.UI;
 using static Parts;
 
-public sealed partial class GalleryApp
+public sealed partial class FieldsPage
 {
-    private static readonly string[] Cities =
+    internal static readonly string[] Cities =
     [
         "Amsterdam", "Athens", "Barcelona", "Berlin", "Bristol", "Brussels", "Budapest", "Copenhagen", "Dublin",
         "Edinburgh", "Florence", "Geneva", "Hamburg", "Helsinki", "Krakow", "Lisbon", "London", "Lyon", "Madrid",
@@ -17,7 +17,7 @@ public sealed partial class GalleryApp
         "Seville", "Stockholm", "Tallinn", "Valencia", "Venice", "Vienna", "Vilnius", "Warsaw", "Zurich",
     ];
 
-    private static readonly string[] Labels =
+    internal static readonly string[] Labels =
         ["design", "bug", "docs", "motion", "speed", "text", "glass", "keyboard", "screen reader"];
 
     private static readonly SelectOption[] Plans =
@@ -48,6 +48,12 @@ public sealed partial class GalleryApp
     private readonly ChipState _labels = MakeLabels();
     private readonly List<string> _labelMatches = new(Labels.Length);
 
+    public FieldsPage()
+    {
+        Match(Cities, "", _cityMatches);
+        Match(Labels, "", _labelMatches, _labels.Chips);
+    }
+
     private static DateState MakeDate()
     {
         var today = new DateOnly(2026, 11, 15);
@@ -64,7 +70,7 @@ public sealed partial class GalleryApp
         return labels;
     }
 
-    private void ShowFields(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         Header(
@@ -89,8 +95,7 @@ public sealed partial class GalleryApp
                     key: 4,
                     label: "Email",
                     fillWidth: true,
-                    border: (1, bad ? theme.Error : theme.FieldBorder),
-                    onChange: new Msg(Act.Field)).DescribedBy(5);
+                    border: (1, bad ? theme.Error : theme.FieldBorder)).DescribedBy(5);
                 string verdict = bad ? "That doesn't look like an email address yet." : "Looks good.";
                 ui.Text(verdict, key: 5, fontSize: Look.Small, textColor: bad ? theme.Error : theme.Success);
                 FieldLabel(ui, 6, "Disabled");
@@ -105,8 +110,7 @@ public sealed partial class GalleryApp
                     key: 1,
                     label: "Notes",
                     fillWidth: true,
-                    height: 118,
-                    onChange: new Msg(Act.Field));
+                    height: 118);
                 ui.Text($"{_notes.Text.Length} characters", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
         }
@@ -119,11 +123,10 @@ public sealed partial class GalleryApp
                     _password,
                     "At least 12 characters",
                     _revealed,
-                    new Msg(Act.Reveal),
+                    RevealCommand,
                     key: 1,
                     label: "Password",
-                    fillWidth: true,
-                    onChange: new Msg(Act.Field));
+                    fillWidth: true);
                 // Four bars, as many lit as the score, red for weak, amber for fair and green past that.
                 int score = Strength(_password.Text);
                 ColorF lit = score switch
@@ -150,12 +153,12 @@ public sealed partial class GalleryApp
                     using (ui.Column(key: 1, gap: 6))
                     {
                         FieldLabel(ui, 1, "Quantity");
-                        ui.NumberField(_quantity, new Msg(Act.Field), key: 2, width: 120, label: "Quantity");
+                        ui.NumberField(_quantity, key: 2, width: 120, label: "Quantity");
                     }
                     using (ui.Column(key: 2, gap: 6))
                     {
                         FieldLabel(ui, 1, "Price, £");
-                        ui.NumberField(_price, new Msg(Act.Field), key: 2, width: 140, label: "Price in pounds");
+                        ui.NumberField(_price, key: 2, width: 140, label: "Price in pounds");
                     }
                 }
                 using (ui.Row(key: 2, gap: 8, alignItems: Align.End))
@@ -170,7 +173,7 @@ public sealed partial class GalleryApp
         {
             using (Card(ui, 1, "Date", "Enter or Alt+Down opens the calendar; arrows move by day and week."))
             {
-                ui.DateField(_date, new Msg(Act.Field), key: 1, width: 200, label: "Arrival");
+                ui.DateField(_date, key: 1, width: 200, label: "Arrival");
                 int nights = _date.Value.DayNumber - (_date.Today ?? _date.Value).DayNumber;
                 ui.Text(
                     _date.Culture,
@@ -183,7 +186,7 @@ public sealed partial class GalleryApp
             using (Card(ui, 2, "Colour", "Drag in the square, or type a hex value."))
             using (ui.Row(key: 1, gap: 16, alignItems: Align.Center))
             {
-                ui.ColorField(_colour, new Msg(Act.Field), key: 1, width: 170, label: "Colour");
+                ui.ColorField(_colour, key: 1, width: 170, label: "Colour");
                 ColorF faded = _colour.Color.Mix(theme.Background, 0.5f);
                 ui.Box(
                     key: 2,
@@ -204,7 +207,7 @@ public sealed partial class GalleryApp
             using (ui.Column(key: 1, gap: 6))
             {
                 FieldLabel(ui, 1, "Plan");
-                ui.Select(_plan, Plans, new Msg(Act.Field), key: 2, fillWidth: true, label: "Plan");
+                ui.Select(_plan, Plans, key: 2, fillWidth: true, label: "Plan");
                 ui.Text(
                     Plans[_plan.Selected].Secondary ?? "",
                     key: 3,
@@ -217,7 +220,7 @@ public sealed partial class GalleryApp
                 ui.ComboBox(
                     _city,
                     _cityMatches,
-                    new Msg(Act.City),
+                    CityChangedCommand,
                     "Start typing a city",
                     key: 2,
                     label: "City",
@@ -231,7 +234,7 @@ public sealed partial class GalleryApp
                 ui.ChipField(
                     _labels,
                     _labelMatches,
-                    new Msg(Act.Labels),
+                    LabelsChangedCommand,
                     "Add a label",
                     key: 2,
                     label: "Labels",
@@ -283,7 +286,7 @@ public sealed partial class GalleryApp
     }
 
     // Suggestions for what is typed: the app's own list, filtered into a list kept from render to render.
-    private static void Match(string[] all, ReadOnlySpan<char> text, List<string> into, List<string>? except = null)
+    internal static void Match(string[] all, ReadOnlySpan<char> text, List<string> into, List<string>? except = null)
     {
         into.Clear();
         text = text.Trim();
@@ -295,21 +298,44 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void UpdateFields(Msg msg)
+    [Command]
+    private void Reveal() => _revealed = !_revealed;
+
+    // What is typed in the combo box or the chip field picks the suggestions under it.
+    [Command]
+    private void CityChanged()
     {
-        switch (msg.Action)
-        {
-            case Act.Reveal:
-                _revealed = !_revealed;
-                break;
-            case Act.City:
-                if (_city.Event == ComboEvent.Edited)
-                    Match(Cities, _city.Editor.Text, _cityMatches);
-                break;
-            case Act.Labels:
-                if (_labels.Event is ComboEvent.Edited or ComboEvent.ChipAdded or ComboEvent.ChipRemoved)
-                    Match(Labels, _labels.Editor.Text, _labelMatches, _labels.Chips);
-                break;
-        }
+        if (_city.Event == ComboEvent.Edited)
+            Match(Cities, _city.Editor.Text, _cityMatches);
     }
+
+    [Command]
+    private void LabelsChanged()
+    {
+        if (_labels.Event is ComboEvent.Edited or ComboEvent.ChipAdded or ComboEvent.ChipRemoved)
+            Match(Labels, _labels.Editor.Text, _labelMatches, _labels.Chips);
+    }
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    private readonly FieldsPage _fieldsPage = new();
+
+    private void ShowFields(Ui<Command> ui) => _fieldsPage.Render(ui);
+
+    private static void UpdateFields(Msg msg)
+    {
+    }
+
+    // GalleryApp's constructor still fills the suggestions FieldsPage now fills in its own; these take them until
+    // those two lines go.
+    private static string[] Cities => FieldsPage.Cities;
+    private static string[] Labels => FieldsPage.Labels;
+    private readonly List<string> _cityMatches = [];
+    private readonly List<string> _labelMatches = [];
+    private readonly ChipState _labels = new();
+
+    private static void Match(string[] all, ReadOnlySpan<char> text, List<string> into, List<string>? except = null) =>
+        FieldsPage.Match(all, text, into, except);
 }

@@ -144,13 +144,12 @@ public sealed class RatingState
     }
 }
 
-public sealed partial class GalleryApp
+public sealed partial class CustomPage(GalleryApp gallery)
 {
     private static readonly string[] Percents = MakePercents();
     private static readonly string[] StarWords =
         ["No rating", "1 star", "2 stars", "3 stars", "4 stars", "5 stars"];
     private static readonly string[] KnobNames = ["Bass", "Middle", "Treble", "Locked"];
-    private static readonly int[] KnobStart = [62, 40, 75, 30];
     private static readonly string[] Fetched =
     [
         "Write the release notes",
@@ -171,7 +170,6 @@ public sealed partial class GalleryApp
     private bool _night;
     private bool _alarm = true;
     private int _loadState; // 0 nothing yet, 1 loading, 2 loaded, 3 failed
-    private int _loads;
     private string[]? _fetched;
     private string? _loadError;
 
@@ -183,7 +181,7 @@ public sealed partial class GalleryApp
         return percents;
     }
 
-    private void ShowCustom(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Make your own",
             "Controls gpu-cs doesn't ship, made from boxes and five input hooks: OnDrag, OnStep, OnWheel, OnKey " +
@@ -237,7 +235,6 @@ public sealed partial class GalleryApp
     {
         KnobState knob = _knobs[index];
         bool off = index == 3;
-        var msg = new Msg(Act.CustomKnob, index);
         PointerCursor cursor = PointerCursor.Grab;
         if (off)
             cursor = PointerCursor.NotAllowed;
@@ -251,9 +248,10 @@ public sealed partial class GalleryApp
                 size: KnobSize,
                 radius: KnobSize / 2,
                 cursor: cursor)
-                .OnDrag(knob.Drag, msg)
-                .OnStep(knob.Steps, msg)
-                .OnWheel(knob.Wheel, msg)
+                // The knob's state moves itself, so its hooks need no command: the window renders again.
+                .OnDrag(knob.Drag, default)
+                .OnStep(knob.Steps, default)
+                .OnWheel(knob.Wheel, default)
                 .Value(knob.Value, 0, 100, 1)
                 .ValueText(Percents[knob.Value]))
             {
@@ -371,7 +369,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void StarRow(Ui<Command> ui, Theme theme, int key, RatingState rating, string label, bool off)
+    private void StarRow(Ui<Command> ui, Theme theme, int key, RatingState rating, string label, bool off)
     {
         int lit = rating.Hovered > 0 ? rating.Hovered : rating.Value;
         PointerCursor cursor = off ? PointerCursor.NotAllowed : PointerCursor.Pointer;
@@ -386,11 +384,7 @@ public sealed partial class GalleryApp
             radius: 8))
         {
             if (!off)
-            {
-                row.Focusable()
-                    .OnKey(rating.Keys, new Msg(Act.CustomStarKey))
-                    .OnPointerMove(rating.Hover, new Msg(Act.CustomStarHover));
-            }
+                row.Focusable().OnKey(rating.Keys, default).OnPointerMove(rating.Hover, default);
             for (int i = 1; i <= RatingState.Stars; i++)
             {
                 // An empty star still reads 3:1, as check asks of an icon.
@@ -404,7 +398,7 @@ public sealed partial class GalleryApp
                     size: RatingState.StarSize,
                     textColor: color,
                     animate: theme.Spring,
-                    onClick: new Msg(Act.CustomRate, i),
+                    onClick: RateCommand(i),
                     cursor: cursor).Checked(i == rating.Value).Scale(scale).TabIndex(-1);
             }
         }
@@ -438,7 +432,7 @@ public sealed partial class GalleryApp
             float x = PadInset + _padX.Value / 100 * travel;
             float y = PadInset + (1 - _padY.Value / 100) * travel;
             ColorF from = theme.Accent.WithAlpha(0.85f);
-            ColorF to = Look.Partner(_accent).WithAlpha(0.85f);
+            ColorF to = Look.Partner(gallery.Accent).WithAlpha(0.85f);
             PointerCursor cursor = _pad.Held ? PointerCursor.Grabbing : PointerCursor.Crosshair;
             using (ui.Column(
                 key: 1,
@@ -450,9 +444,9 @@ public sealed partial class GalleryApp
                 .LinearGradient(from, to, 45)
                 .Border(1, theme.Border)
                 .Clip()
-                .OnDrag(_pad, new Msg(Act.CustomPad))
+                .OnDrag(_pad, PadMovedCommand)
                 .Focusable()
-                .OnKey(_padKey, new Msg(Act.CustomPadKey))
+                .OnKey(_padKey, PadKeyCommand)
                 .Cursor(cursor))
             {
                 // A grid in quarters, then the crosshair through the dot, then the dot.
@@ -505,8 +499,8 @@ public sealed partial class GalleryApp
             }
             using (ui.Column(key: 2, gap: 14, width: 300))
             {
-                PadSlider(ui, theme, 1, "Warmth", _padX, new Msg(Act.CustomPadX));
-                PadSlider(ui, theme, 2, "Brightness", _padY, new Msg(Act.CustomPadY));
+                PadSlider(ui, theme, 1, "Warmth", _padX);
+                PadSlider(ui, theme, 2, "Brightness", _padY);
                 ui.Text(
                     "Warmth runs left to right and brightness bottom to top. The dot springs when a key or a " +
                     "slider moves it, and follows the pointer exactly while it's held.",
@@ -519,7 +513,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void PadSlider(Ui<Command> ui, Theme theme, int key, string name, SliderState state, Msg msg)
+    private static void PadSlider(Ui<Command> ui, Theme theme, int key, string name, SliderState state)
     {
         using (ui.Column(key: key, gap: 6, fillWidth: true))
         {
@@ -528,7 +522,7 @@ public sealed partial class GalleryApp
                 ui.Text(name, key: 1, fontSize: Look.Small, bold: true, grow: true);
                 ui.Text(Percents[(int)state.Value], key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
-            ui.Slider(state, msg, key: 2, fillWidth: true, label: name);
+            ui.Slider(state, key: 2, fillWidth: true, label: name);
         }
     }
 
@@ -586,7 +580,7 @@ public sealed partial class GalleryApp
                 fill: sky,
                 animate: theme.Spring,
                 clip: true,
-                onClick: new Msg(Act.CustomSky),
+                onClick: ToggleSkyCommand,
                 cursor: PointerCursor.Pointer).Checked(_night).Focusable())
             {
                 for (int star = 0; star < 3; star++)
@@ -646,7 +640,7 @@ public sealed partial class GalleryApp
                 radius: 14,
                 fill: fill,
                 animate: theme.Spring,
-                onClick: new Msg(Act.CustomAlarm),
+                onClick: ToggleAlarmCommand,
                 cursor: PointerCursor.Pointer).Checked(_alarm).Focusable())
             {
                 ui.Icon(
@@ -694,10 +688,10 @@ public sealed partial class GalleryApp
         {
             using (ui.Row(key: 1, gap: 12, wrapItems: true, alignItems: Align.Center))
             {
-                ui.Button(new Msg(Act.CustomLoad), "Load tasks", key: 1, disabled: loading);
-                ui.Button(new Msg(Act.CustomLoad, 1), "Load, and fail", key: 2, disabled: loading);
+                ui.Button(LoadCommand(false), "Load tasks", key: 1, disabled: loading);
+                ui.Button(LoadCommand(true), "Load, and fail", key: 2, disabled: loading);
                 if (_loadState is 2 or 3)
-                    ui.Button(new Msg(Act.CustomLoadClear), "Clear", key: 3);
+                    ui.Button(ClearLoadCommand, "Clear", key: 3);
                 if (loading)
                     ui.Spinner(key: 4, label: "Loading");
                 string status = _loadState switch
@@ -738,13 +732,11 @@ public sealed partial class GalleryApp
         }
     }
 
-    // In a method of its own: a lambda's captures in a switch would be allocated on every message, not just this
-    // one.
+    [Command]
     private void Load(bool fail)
     {
         _loadState = 1;
-        _loads++;
-        Run(
+        gallery.Run(
             async () =>
             {
                 await System.Threading.Tasks.Task.Delay(LoadDelay).ConfigureAwait(false);
@@ -755,12 +747,12 @@ public sealed partial class GalleryApp
             names =>
             {
                 _fetched = names;
-                return new Msg(Act.CustomLoaded);
+                return LoadedCommand;
             },
             error =>
             {
                 _loadError = error.Message;
-                return new Msg(Act.CustomLoadFailed);
+                return LoadFailedCommand;
             });
     }
 
@@ -770,6 +762,7 @@ public sealed partial class GalleryApp
     /// <summary>The star under the pointer, 0 for none.</summary>
     public int RatingHovered => _rating.Hovered;
 
+    [Command]
     private void PadKey()
     {
         KeyState key = _padKey;
@@ -786,6 +779,7 @@ public sealed partial class GalleryApp
             key.Handled = false;
     }
 
+    [Command]
     private void PadMoved()
     {
         PointerDrag drag = _pad;
@@ -796,47 +790,50 @@ public sealed partial class GalleryApp
         _padY.Value = MathF.Round(Math.Clamp(1 - (drag.Point.Y - PadInset) / travel, 0, 1) * 100);
     }
 
-    private void UpdateCustom(Msg msg)
+    [Command]
+    private void Rate(int stars) => _rating.Value = stars;
+
+    [Command]
+    private void ToggleSky() => _night = !_night;
+
+    [Command]
+    private void ToggleAlarm() => _alarm = !_alarm;
+
+    [Command]
+    private void Loaded() => _loadState = 2;
+
+    [Command]
+    private void LoadFailed() => _loadState = 3;
+
+    [Command]
+    private void ClearLoad()
     {
-        switch (msg.Action)
-        {
-            case Act.CustomKnob:
-                break; // the knob's state moved itself
-            case Act.CustomStarKey:
-            case Act.CustomStarHover:
-                break;
-            case Act.CustomRate:
-                _rating.Value = msg.Id;
-                break;
-            case Act.CustomPad:
-                PadMoved();
-                break;
-            case Act.CustomPadKey:
-                PadKey();
-                break;
-            case Act.CustomPadX:
-            case Act.CustomPadY:
-                break;
-            case Act.CustomSky:
-                _night = !_night;
-                break;
-            case Act.CustomAlarm:
-                _alarm = !_alarm;
-                break;
-            case Act.CustomLoad:
-                Load(msg.Id == 1);
-                break;
-            case Act.CustomLoaded:
-                _loadState = 2;
-                break;
-            case Act.CustomLoadFailed:
-                _loadState = 3;
-                break;
-            case Act.CustomLoadClear:
-                _loadState = 0;
-                _fetched = null;
-                _loadError = null;
-                break;
-        }
+        _loadState = 0;
+        _fetched = null;
+        _loadError = null;
+    }
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    private CustomPage? _customPage;
+
+    private CustomPage CustomPage => _customPage ??= new CustomPage(this);
+
+    /// <summary>How long the pretend fetch takes, in ms (the probe uses less).</summary>
+    public int LoadDelay
+    {
+        get => CustomPage.LoadDelay;
+        set => CustomPage.LoadDelay = value;
+    }
+
+    /// <summary>The star under the pointer, 0 for none.</summary>
+    public int RatingHovered => CustomPage.RatingHovered;
+
+    private void ShowCustom(Ui<Command> ui) => CustomPage.Render(ui);
+
+    private static void UpdateCustom(Msg msg)
+    {
     }
 }
