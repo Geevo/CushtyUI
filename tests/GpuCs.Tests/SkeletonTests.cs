@@ -53,7 +53,8 @@ public class SkeletonTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new AvatarApp();
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = WindowWidth, Height = 200, Fonts = fonts });
+        var options = new HeadlessOptions { Width = WindowWidth, Height = 200, Fonts = fonts };
+        using var host = new HeadlessHost(app, options);
         host.Settle();
         int renders = app.RenderStats.RenderCount;
 
@@ -81,7 +82,8 @@ public class SkeletonTests
     public async Task TheSweepKeepsAskingForFramesWhileItsLightIsOffTheBlock()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using var host = new HeadlessHost(new AvatarApp(), new HeadlessOptions { Width = WindowWidth, Height = 200, Fonts = fonts });
+        var options = new HeadlessOptions { Width = WindowWidth, Height = 200, Fonts = fonts };
+        using var host = new HeadlessHost(new AvatarApp(), options);
         host.Settle();
         double cycle = (WindowWidth + 280.0) / Compositor.SweepSpeed + Ui<SubMsg>.SkeletonRest;
         int frames = (int)Math.Ceiling(2 * cycle * 60);
@@ -103,7 +105,13 @@ public class SkeletonTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ui.Column(key: 1, fillWidth: true, fillHeight: true, scroll: ScrollMode.Vertical, padding: 20, gap: 900))
+            using (ui.Column(
+                key: 1,
+                fillWidth: true,
+                fillHeight: true,
+                scroll: ScrollMode.Vertical,
+                padding: 20,
+                gap: 900))
             {
                 ui.Text("Top", key: 1);
                 using (ui.Column(key: 2, label: "Far down", busy: true))
@@ -123,7 +131,8 @@ public class SkeletonTests
     public async Task FilmScrollsToAnElementBelowTheWindow()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using var host = new HeadlessHost(new FarDownApp(), new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        var options = new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts };
+        using var host = new HeadlessHost(new FarDownApp(), options);
         host.Settle();
         string path = Path.Combine(Path.GetTempPath(), $"gpucs-film-{Environment.ProcessId}.png");
         var output = new StringWriter();

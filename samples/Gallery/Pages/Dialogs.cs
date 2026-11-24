@@ -1,4 +1,4 @@
-// Dialogs and notices: modal dialogs, banners, toasts, progress, native file dialogs and more windows.
+// Dialogs and notices: modal dialogs, banners, toasts, progress, skeletons, native file dialogs and more windows.
 
 using GpuCs;
 using GpuCs.Desktop;
@@ -43,6 +43,10 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
     private bool _syncing;
     private string _syncStatus = "Last synced an hour ago.";
 
+    // A profile shown as skeletons while it loads.
+    private bool _profileLoading = true;
+    private int _profileLoads; // which load is the latest: an earlier one coming back late is ignored
+
     private string[] _picked = [];
     private string _pickTitle = "Nothing picked yet.";
     private FileDialogKind _pickKind;
@@ -64,7 +68,8 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
     {
         Header(ui, "COMPONENTS", "Dialogs and notices",
             "Dialogs that hold the keyboard until they're answered, banners and toasts that tell without taking the " +
-            "focus, progress for work of known and unknown length, the desktop's own file dialogs, and more windows.");
+            "focus, progress for work of known and unknown length, skeletons while a page loads, the desktop's own " +
+            "file dialogs, and more windows.");
         DialogCard(ui, 2);
         using (ui.Grid(key: 3, gap: 16, columns: 2))
         {
@@ -73,6 +78,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
         }
 
         ProgressCard(ui, 4);
+        SkeletonCard(ui, 6);
         using (ui.Grid(key: 5, gap: 16, columns: 2))
         {
             FileDialogCard(ui, 1);
@@ -447,6 +453,149 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             }
         }
     }
+
+    // Skeletons stand in for a profile while it loads, laid out as it will be, so nothing moves when it comes.
+    private void SkeletonCard(Ui<Command> ui, int key)
+    {
+        Theme theme = ui.Theme;
+        using (Card(ui, key, "Skeleton screens",
+            "Skeleton blocks stand where content will be while it loads, so the page has its shape at once and " +
+            "nothing jumps when it comes. One light sweeps across them all, run by the compositor: the app " +
+            "doesn't render while it waits. busy: true tells a screen reader the profile is loading."))
+        using (ui.Column(
+            key: 1,
+            fillWidth: true,
+            gap: 18,
+            padding: 22,
+            radius: Look.ControlRadius,
+            fill: StageFill(theme),
+            border: (1, theme.Border)))
+        {
+            string action = _profileLoading ? "Finish loading" : "Load again";
+            ui.Button(ProfileLoadCommand, action, key: 1, alignSelf: Align.Start);
+            using (ui.Column(
+                key: 2,
+                label: "Profile",
+                busy: _profileLoading,
+                fillWidth: true,
+                maxWidth: 460,
+                gap: 14))
+            {
+                if (_profileLoading)
+                {
+                    ProfileSkeleton(ui);
+                }
+                else
+                {
+                    Profile(ui, theme);
+                }
+            }
+        }
+    }
+
+    // The profile's shape: an avatar, a name and a role, a cover and three lines of text.
+    private static void ProfileSkeleton(Ui<Command> ui)
+    {
+        using (ui.Row(key: 1, gap: 12, alignItems: Align.Center))
+        {
+            ui.Skeleton(key: 1, size: ProfileAvatar, radius: ProfileAvatar / 2);
+            using (ui.Column(key: 2, gap: 8))
+            {
+                ui.Skeleton(key: 1, width: 150, shrink: true);
+                ui.Skeleton(key: 2, width: 100, height: 10, shrink: true);
+            }
+        }
+
+        ui.Skeleton(key: 2, fillWidth: true, height: ProfileCover, radius: 10);
+        using (ui.Column(key: 3, fillWidth: true, gap: 8))
+        {
+            ui.Skeleton(key: 1, fillWidth: true, height: 12);
+            ui.Skeleton(key: 2, fillWidth: true, height: 12);
+            ui.Skeleton(key: 3, width: 220, height: 12, shrink: true);
+        }
+    }
+
+    private static void Profile(Ui<Command> ui, Theme theme)
+    {
+        Transition appear = Transition.Fade();
+        using (ui.Row(key: 11, gap: 12, alignItems: Align.Center, transition: appear))
+        {
+            using (ui.Column(
+                key: 1,
+                role: Role.Decoration,
+                size: ProfileAvatar,
+                center: true,
+                radius: ProfileAvatar / 2,
+                fill: theme.AccentFill))
+            {
+                ui.Text("MO", key: 1, bold: true, textColor: theme.OnAccent);
+            }
+
+            using (ui.Column(key: 2, gap: 2))
+            {
+                ui.Text("Mara Okafor", key: 1, bold: true);
+                ui.Text("Design lead at Maple & Oak", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+            }
+        }
+
+        using (ui.Column(
+            key: 12,
+            fillWidth: true,
+            height: ProfileCover,
+            justify: Justify.End,
+            padding: 14,
+            radius: 10,
+            gradient: GradientFill.Linear(theme.AccentFill, theme.Accent, 135),
+            transition: appear))
+        {
+            ui.Text("The spring catalogue", key: 1, bold: true, textColor: theme.OnAccent);
+        }
+
+        ui.Text(
+            "Forty new pieces in oak and ash, each made to order in the workshop. The catalogue is out on Monday; " +
+            "the first twenty orders come with a hand-finished stool.",
+            key: 13,
+            wrap: true,
+            lineHeight: 1.4f,
+            transition: appear);
+    }
+
+    private const float ProfileAvatar = 44;
+    private const float ProfileCover = 120;
+
+    // Loading again shows the skeletons until the pretend fetch comes back; finishing shows the profile at once.
+    [Command]
+    private void ProfileLoad()
+    {
+        _profileLoads++;
+        _profileLoading = !_profileLoading;
+        if (!_profileLoading)
+        {
+            return;
+        }
+
+        int load = _profileLoads;
+        gallery.Run(
+            async () =>
+            {
+                await System.Threading.Tasks.Task.Delay(ProfileDelay).ConfigureAwait(false);
+                return load;
+            },
+            ProfileLoadedCommand,
+            error => ProfileLoadedCommand(load));
+    }
+
+    [Command]
+    private void ProfileLoaded(int load)
+    {
+        if (load == _profileLoads)
+        {
+            _profileLoading = false;
+        }
+    }
+
+    /// <summary>How long the pretend profile takes to load, in ms.</summary>
+    public int ProfileDelay { get; set; } = 2500;
 
     private void FileDialogCard(Ui<Command> ui, int key)
     {
