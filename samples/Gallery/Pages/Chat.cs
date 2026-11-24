@@ -10,14 +10,14 @@ using GpuCs.Text;
 using GpuCs.UI;
 using static Parts;
 
-public sealed partial class GalleryApp
+public sealed partial class ChatPage
 {
-    private const int ChatYou = 0;
-    private const int ChatAway = 6;          // Kit, the one person who is away
-    private const int ChatHistoryBatch = 16;         // messages of history loaded at a time
-    private const double ChatDaySeconds = 86400;
+    private const int You = 0;
+    private const int Away = 6;          // Kit, the one person who is away
+    private const int HistoryBatch = 16;         // messages of history loaded at a time
+    private const double DaySeconds = 86400;
 
-    private sealed class ChatMessage
+    private sealed class Message
     {
         public int Id;
         public int Who;
@@ -31,7 +31,7 @@ public sealed partial class GalleryApp
         public bool Seen;            // one of yours someone has read
     }
 
-    private sealed class ChatChannel
+    private sealed class Channel
     {
         public string Name = "";
         public string Topic = "";
@@ -40,7 +40,7 @@ public sealed partial class GalleryApp
         public int With;             // a direct message: who with
         public int[] Members = [];
         public string MembersTip = "";
-        public readonly List<ChatMessage> Messages = new(256);
+        public readonly List<Message> Messages = new(256);
         public readonly ListRows Rows = new(44, 256);
         public readonly TextEditor Draft = new(2000) { Multiline = true, EnterSends = true };
         public readonly KeyState Keys = new();
@@ -56,29 +56,29 @@ public sealed partial class GalleryApp
         public double OldestAt;
     }
 
-    private static readonly string[] ChatPeople =
+    private static readonly string[] People =
     [
         "You", "Ines Duarte", "Tomasz Wilk", "Amara Obi", "Felix Brandt", "Noor Haddad", "Kit Larsen",
     ];
-    private static readonly string[] ChatFirst = ["You", "Ines", "Tomasz", "Amara", "Felix", "Noor", "Kit"];
+    private static readonly string[] FirstNames = ["You", "Ines", "Tomasz", "Amara", "Felix", "Noor", "Kit"];
     // Made once, so drawing who is typing, replying or has seen allocates nothing.
-    private static readonly string[] ChatTyping = Array.ConvertAll(ChatFirst, first => first + " is typing…");
-    private static readonly string[] ChatReplying = Array.ConvertAll(ChatFirst, first => "Replying to " + first);
-    private static readonly string[] ChatSeenBy = Array.ConvertAll(ChatFirst, first => "Seen by " + first);
-    private static readonly string[] ChatInitials = ["YO", "ID", "TW", "AO", "FB", "NH", "KL"];
-    private static readonly ColorF[] ChatColours =
+    private static readonly string[] Typing = Array.ConvertAll(FirstNames, first => first + " is typing…");
+    private static readonly string[] Replying = Array.ConvertAll(FirstNames, first => "Replying to " + first);
+    private static readonly string[] SeenBy = Array.ConvertAll(FirstNames, first => "Seen by " + first);
+    private static readonly string[] Initials = ["YO", "ID", "TW", "AO", "FB", "NH", "KL"];
+    private static readonly ColorF[] Colours =
     [
         ColorF.FromRgb(0x6366F1), ColorF.FromRgb(0xF2506A), ColorF.FromRgb(0x2BB894), ColorF.FromRgb(0xF29A16),
         ColorF.FromRgb(0x4F8CFF), ColorF.FromRgb(0xA855F7), ColorF.FromRgb(0x14A894),
     ];
-    private static readonly string[] ChatDays =
+    private static readonly string[] Weekdays =
     [
         "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
     ];
 
-    // Each channel's history, oldest first: who said it (an index into ChatPeople), a bar, then what they said.
+    // Each channel's history, oldest first: who said it (an index into People), a bar, then what they said.
     // It's read back a page at a time as you scroll up, and runs out at the start of the channel.
-    private static readonly string[][] ChatLines =
+    private static readonly string[][] History =
     [
         [
             "5|Hello and welcome to the studio's new chat. Lunch, news and the odd plant delivery go here.",
@@ -253,7 +253,7 @@ public sealed partial class GalleryApp
     ];
 
     // What people say on their own while you watch, by channel.
-    private static readonly string[][] ChatLive =
+    private static readonly string[][] Live =
     [
         [
             "Lunch is here, it's in the kitchen.",
@@ -300,7 +300,7 @@ public sealed partial class GalleryApp
     ];
 
     // Replies to what you send, by channel.
-    private static readonly string[][] ChatReplies =
+    private static readonly string[][] Replies =
     [
         ["Sounds good!", "Ha, fair.", "Noted, thanks.", "Good to know."],
         ["Nice, I like that.", "Let's try it and see.", "Agreed, go for it.", "Hmm, can you post a screenshot?"],
@@ -311,36 +311,63 @@ public sealed partial class GalleryApp
         ["Love it.", "Trying that now.", "Good shout."],
     ];
 
-    private ChatChannel[]? _chatChannels;
-    private int _chatCurrent;              // the open channel
-    private int _chatNextId = 1;
-    private int _chatReplyTo = -1;
-    private int _chatFlash = -1;           // a message lit up for a moment, having been gone to from a reply
-    private double _chatClock;             // seconds since the start of today
-    private double _chatStart = double.NaN;
-    private double _chatNext;
-    private double _chatLiveAt = 2;        // when someone next starts typing, on the chat clock
-    private double _chatTypingUntil;
-    private double _chatFlashUntil;
-    private int _chatTypingWho;
-    private int _chatTypingIn = -1;
-    private bool _chatTypingReply;
-    private uint _chatRng = 0x9E3779B9;
+    private readonly GalleryApp _app;
+    private readonly Channel[] _channels;
+    private int _current;              // the open channel
+    private int _nextId = 1;
+    private int _replyTo = -1;
+    private int _flash = -1;           // a message lit up for a moment, having been gone to from a reply
+    private double _clock;             // seconds since the start of today
+    private double _start = double.NaN;
+    private double _next;
+    private double _liveAt = 2;        // when someone next starts typing, on the chat clock
+    private double _typingUntil;
+    private double _flashUntil;
+    private int _typingWho;
+    private int _typingIn = -1;
+    private bool _typingReply;
+    private uint _random = 0x9E3779B9;
+
+    public ChatPage(GalleryApp app)
+    {
+        _app = app;
+        _channels =
+        [
+            MakeChannel("general", "Studio news, lunch, and the plant delivery", 0, [1, 2, 3, 4, 5, 6]),
+            MakeChannel("design", "Work in progress: post early, post often", 1, [1, 2, 3, 4, 6]),
+            MakeChannel("launch", "Bluewater Dental site: go-live Tuesday 9:00", 2, [2, 4, 5]),
+            MakeChannel("random", "Gerald the seagull and other news", 3, [1, 2, 3, 4, 5, 6]),
+            MakeDirect("Ines Duarte", 1, 4, "Message Ines"),
+            MakeDirect("Felix Brandt", 4, 5, "Message Felix"),
+            MakeDirect("Kit Larsen", 6, 6, "Message Kit"),
+        ];
+        _current = 1;
+        const double HalfPastNine = 9.5 * 3600; // this morning, where the latest of each history is
+        foreach (Channel channel in _channels)
+        {
+            channel.OldestAt = HalfPastNine;
+            LoadOlder(channel, HistoryBatch);
+            channel.Rows.Reset(channel.Messages.Count);
+        }
+        _channels[0].Unread = 3;
+        _channels[3].Unread = 1;
+        _channels[5].Unread = 2;
+    }
 
     // A number from 0 up to 1: xorshift32, the same sequence every run, so the page draws the same each time.
-    private float ChatRand()
+    private float NextRandom()
     {
-        uint state = _chatRng;
+        uint state = _random;
         state ^= state << 13;
         state ^= state >> 17;
         state ^= state << 5;
-        _chatRng = state;
+        _random = state;
         return state / 4294967296f; // 2^32
     }
 
-    private static ChatChannel ChatMake(string name, string topic, int seed, int[] members)
+    private static Channel MakeChannel(string name, string topic, int seed, int[] members)
     {
-        return new ChatChannel
+        return new Channel
         {
             Name = name,
             Topic = topic,
@@ -351,9 +378,9 @@ public sealed partial class GalleryApp
         };
     }
 
-    private static ChatChannel ChatMakeDirect(string name, int who, int seed, string placeholder)
+    private static Channel MakeDirect(string name, int who, int seed, string placeholder)
     {
-        return new ChatChannel
+        return new Channel
         {
             Name = name,
             Direct = true,
@@ -364,59 +391,34 @@ public sealed partial class GalleryApp
         };
     }
 
-    private void ChatInit()
-    {
-        _chatChannels =
-        [
-            ChatMake("general", "Studio news, lunch, and the plant delivery", 0, [1, 2, 3, 4, 5, 6]),
-            ChatMake("design", "Work in progress: post early, post often", 1, [1, 2, 3, 4, 6]),
-            ChatMake("launch", "Bluewater Dental site: go-live Tuesday 9:00", 2, [2, 4, 5]),
-            ChatMake("random", "Gerald the seagull and other news", 3, [1, 2, 3, 4, 5, 6]),
-            ChatMakeDirect("Ines Duarte", 1, 4, "Message Ines"),
-            ChatMakeDirect("Felix Brandt", 4, 5, "Message Felix"),
-            ChatMakeDirect("Kit Larsen", 6, 6, "Message Kit"),
-        ];
-        _chatCurrent = 1;
-        const double HalfPastNine = 9.5 * 3600; // this morning, where the latest of each history is
-        foreach (ChatChannel channel in _chatChannels)
-        {
-            channel.OldestAt = HalfPastNine;
-            ChatOlder(channel, ChatHistoryBatch);
-            channel.Rows.Reset(channel.Messages.Count);
-        }
-        _chatChannels[0].Unread = 3;
-        _chatChannels[3].Unread = 1;
-        _chatChannels[5].Unread = 2;
-    }
-
     // Up to count older messages above the oldest one, walking back through the channel's history: through the
     // day, and into the days before.
-    private void ChatOlder(ChatChannel channel, int count)
+    private void LoadOlder(Channel channel, int count)
     {
-        string[] lines = ChatLines[channel.Seed];
+        string[] lines = History[channel.Seed];
         count = Math.Min(count, lines.Length - channel.Back);
-        var older = new ChatMessage[count];
+        var older = new Message[count];
         double at = channel.OldestAt;
         for (int index = count - 1; index >= 0; index--)
         {
             // Runs of a few messages minutes apart; now and then an hour or two, or the evening before.
-            float roll = ChatRand();
+            float roll = NextRandom();
             float secondsBefore = roll switch
             {
-                < 0.55f => 40 + ChatRand() * 200,         // the same conversation: under five minutes
-                < 0.9f => 900 + ChatRand() * 4000,        // later on: a quarter of an hour to an hour and a half
-                _ => 9 * 3600 + ChatRand() * 9000,        // the evening before: nine to eleven and a half hours
+                < 0.55f => 40 + NextRandom() * 200,         // the same conversation: under five minutes
+                < 0.9f => 900 + NextRandom() * 4000,        // later on: a quarter of an hour to an hour and a half
+                _ => 9 * 3600 + NextRandom() * 9000,        // the evening before: nine to eleven and a half hours
             };
             at -= secondsBefore;
             string line = lines[lines.Length - 1 - channel.Back++];
             // About one in eight has hearts from up to three others, one in twelve a tick.
             int hearts = 0;
-            if (ChatRand() < 0.12f)
-                hearts = 1 + (int)(ChatRand() * Math.Min(3, channel.Members.Length));
-            int checks = ChatRand() < 0.08f ? 1 : 0;
-            older[index] = new ChatMessage
+            if (NextRandom() < 0.12f)
+                hearts = 1 + (int)(NextRandom() * Math.Min(3, channel.Members.Length));
+            int checks = NextRandom() < 0.08f ? 1 : 0;
+            older[index] = new Message
             {
-                Id = _chatNextId++,
+                Id = _nextId++,
                 Who = line[0] - '0',
                 Text = line[2..],
                 At = at,
@@ -427,105 +429,106 @@ public sealed partial class GalleryApp
         }
         channel.OldestAt = at;
         // Pages of history left, the last one perhaps short.
-        channel.OlderPages = (lines.Length - channel.Back + ChatHistoryBatch - 1) / ChatHistoryBatch;
+        channel.OlderPages = (lines.Length - channel.Back + HistoryBatch - 1) / HistoryBatch;
         channel.Messages.InsertRange(0, older);
     }
 
     // Someone in the channel other than the last to speak (now and then, you).
-    private int ChatPick(ChatChannel channel, int lastWho)
+    private int PickSpeaker(Channel channel, int lastWho)
     {
         for (int tries = 0; tries < 8; tries++)
         {
-            int who = ChatRand() < 0.15f ? ChatYou : channel.Members[(int)(ChatRand() * channel.Members.Length)];
+            int who = NextRandom() < 0.15f ? You : channel.Members[(int)(NextRandom() * channel.Members.Length)];
             if (who != lastWho)
                 return who;
         }
         return channel.Members[0];
     }
 
-    private double ChatNextTick() => _chatChannels == null || _page != Page.Chat ? double.PositiveInfinity : _chatNext;
+    // When the chat next needs a tick: only while it is on screen.
+    public double NextTick() => _app.CurrentPage != Page.Chat ? double.PositiveInfinity : _next;
 
-    private void ChatTick(double now)
+    public void Tick(double now)
     {
-        if (_chatChannels == null || _page != Page.Chat || now < _chatNext)
+        if (_app.CurrentPage != Page.Chat || now < _next)
             return;
-        if (double.IsNaN(_chatStart))
+        if (double.IsNaN(_start))
         {
             const double QuarterPastTwo = 14.25 * 3600; // in the afternoon, when the page opens
-            _chatStart = now - QuarterPastTwo;
-            _chatLiveAt = QuarterPastTwo + 2;
+            _start = now - QuarterPastTwo;
+            _liveAt = QuarterPastTwo + 2;
         }
-        _chatClock = now - _chatStart;
-        _chatNext = now + 0.25;
+        _clock = now - _start;
+        _next = now + 0.25;
 
-        foreach (ChatChannel channel in _chatChannels)
+        foreach (Channel channel in _channels)
         {
-            if (channel.Loading && _chatClock >= channel.LoadDue)
+            if (channel.Loading && _clock >= channel.LoadDue)
             {
                 // History arrives: above what is being read, which stays put.
                 int before = channel.Messages.Count;
-                ChatOlder(channel, ChatHistoryBatch);
+                LoadOlder(channel, HistoryBatch);
                 channel.Loading = false;
                 channel.Rows.Insert(0, channel.Messages.Count - before);
             }
         }
 
-        if (_chatTypingIn >= 0 && _chatClock >= _chatTypingUntil)
+        if (_typingIn >= 0 && _clock >= _typingUntil)
         {
-            ChatChannel channel = _chatChannels[_chatTypingIn];
-            string[] say = _chatTypingReply ? ChatReplies[channel.Seed] : ChatLive[channel.Seed];
+            Channel channel = _channels[_typingIn];
+            string[] say = _typingReply ? Replies[channel.Seed] : Live[channel.Seed];
             // In turn, so none comes twice running.
-            int turn = _chatTypingReply ? channel.Answered++ : channel.Said++;
-            ChatPost(_chatTypingIn, _chatTypingWho, say[turn % say.Length]);
+            int turn = _typingReply ? channel.Answered++ : channel.Said++;
+            Post(_typingIn, _typingWho, say[turn % say.Length]);
             // Whoever answered has read what you sent.
-            if (_chatTypingReply)
+            if (_typingReply)
             {
-                for (int i = channel.Messages.Count - 2; i >= 0 && channel.Messages[i].Who == ChatYou; i--)
+                for (int i = channel.Messages.Count - 2; i >= 0 && channel.Messages[i].Who == You; i--)
                     channel.Messages[i].Seen = true;
             }
-            _chatTypingIn = -1;
-            _chatLiveAt = _chatClock + 4 + ChatRand() * 6;
+            _typingIn = -1;
+            _liveAt = _clock + 4 + NextRandom() * 6;
         }
-        else if (_chatTypingIn < 0 && _chatClock >= _chatLiveAt)
+        else if (_typingIn < 0 && _clock >= _liveAt)
         {
             // Someone starts typing somewhere: here more often than elsewhere.
-            int index = ChatRand() < 0.55f ? _chatCurrent : (int)(ChatRand() * _chatChannels.Length);
-            ChatChannel channel = _chatChannels[index];
-            _chatTypingIn = index;
+            int index = NextRandom() < 0.55f ? _current : (int)(NextRandom() * _channels.Length);
+            Channel channel = _channels[index];
+            _typingIn = index;
             int lastWho = channel.Messages.Count > 0 ? channel.Messages[^1].Who : -1;
-            _chatTypingWho = channel.Direct ? channel.With : ChatPick(channel, lastWho);
-            if (_chatTypingWho == ChatYou)
-                _chatTypingWho = channel.Members[0];
-            _chatTypingReply = false;
-            _chatTypingUntil = _chatClock + 1.6 + ChatRand() * 2;
+            _typingWho = channel.Direct ? channel.With : PickSpeaker(channel, lastWho);
+            if (_typingWho == You)
+                _typingWho = channel.Members[0];
+            _typingReply = false;
+            _typingUntil = _clock + 1.6 + NextRandom() * 2;
         }
-        if (_chatFlash >= 0 && _chatClock >= _chatFlashUntil)
-            _chatFlash = -1;
+        if (_flash >= 0 && _clock >= _flashUntil)
+            _flash = -1;
     }
 
-    private void ChatPost(int channelIndex, int who, string text, int replyTo = -1)
+    private void Post(int channelIndex, int who, string text, int replyTo = -1)
     {
-        ChatChannel channel = _chatChannels![channelIndex];
-        channel.Messages.Add(new ChatMessage
+        Channel channel = _channels[channelIndex];
+        channel.Messages.Add(new Message
         {
-            Id = _chatNextId++,
+            Id = _nextId++,
             Who = who,
             Text = text,
-            At = _chatClock,
+            At = _clock,
             ReplyTo = replyTo,
         });
         channel.Rows.Add();
-        if (who == ChatYou)
+        if (who == You)
             return;
-        if (channelIndex != _chatCurrent)
+        if (channelIndex != _current)
             channel.Unread++;
         else if (!channel.Rows.AtEnd)
             channel.NewBelow++;
     }
 
-    private ChatMessage? ChatFind(ChatChannel channel, int id)
+    private Message? Find(Channel channel, int id)
     {
-        foreach (ChatMessage message in channel.Messages)
+        foreach (Message message in channel.Messages)
         {
             if (message.Id == id)
                 return message;
@@ -533,7 +536,7 @@ public sealed partial class GalleryApp
         return null;
     }
 
-    private int ChatIndex(ChatChannel channel, int id)
+    private int IndexOf(Channel channel, int id)
     {
         for (int i = 0; i < channel.Messages.Count; i++)
         {
@@ -543,10 +546,8 @@ public sealed partial class GalleryApp
         return -1;
     }
 
-    private void ShowChat(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
-        if (_chatChannels == null)
-            ChatInit();
         Theme theme = ui.Theme;
         Header(ui, "SHOWCASE", "Chat",
             "The team chat of a small design studio. Scroll up and older messages load above without moving what " +
@@ -563,13 +564,13 @@ public sealed partial class GalleryApp
             clip: true,
             shadow: new BoxShadow(0, 1, 2, shadow)))
         {
-            ChatSidebar(ui, 1, theme);
+            Sidebar(ui, 1, theme);
             ui.Box(key: 2, width: 1, fillHeight: true, fill: theme.Border, role: Role.Decoration);
-            ChatConversation(ui, 3, theme);
+            Conversation(ui, 3, theme);
         }
     }
 
-    private void ChatSidebar(Ui<Command> ui, int key, Theme theme)
+    private void Sidebar(Ui<Command> ui, int key, Theme theme)
     {
         using (ui.Column(
             key: key,
@@ -606,7 +607,7 @@ public sealed partial class GalleryApp
                 bold: true,
                 textColor: theme.MutedText);
             for (int i = 0; i < 4; i++)
-                ChatEntry(ui, 10 + i, theme, i);
+                Entry(ui, 10 + i, theme, i);
             ui.Text(
                 "DIRECT MESSAGES",
                 key: 3,
@@ -614,15 +615,15 @@ public sealed partial class GalleryApp
                 fontSize: Look.Caption - 1,
                 bold: true,
                 textColor: theme.MutedText);
-            for (int i = 4; i < _chatChannels!.Length; i++)
-                ChatEntry(ui, 10 + i, theme, i);
+            for (int i = 4; i < _channels.Length; i++)
+                Entry(ui, 10 + i, theme, i);
         }
     }
 
-    private void ChatEntry(Ui<Command> ui, int key, Theme theme, int entry)
+    private void Entry(Ui<Command> ui, int key, Theme theme, int entry)
     {
-        ChatChannel channel = _chatChannels![entry];
-        bool open = entry == _chatCurrent;
+        Channel channel = _channels[entry];
+        bool open = entry == _current;
         bool unread = channel.Unread > 0;
         ColorF fill = open ? theme.Selection : ColorF.Transparent;
         ColorF hover = open ? theme.Selection : theme.Hover;
@@ -640,14 +641,14 @@ public sealed partial class GalleryApp
             fill: fill,
             hoverFill: hover,
             pressedFill: theme.Pressed,
-            onClick: new Msg(Act.ChatOpen, entry)).Selected(open))
+            onClick: OpenCommand(entry)).Selected(open))
         {
             if (channel.Direct)
             {
                 using (ui.Column(key: 1, size: 22, role: Role.Decoration))
                 {
-                    ChatFace(ui, 1, channel.With, 22);
-                    ColorF status = channel.With == ChatAway ? theme.Warning : theme.Success;
+                    Face(ui, 1, channel.With, 22);
+                    ColorF status = channel.With == Away ? theme.Warning : theme.Success;
                     ui.Box(key: 2, size: 9, radius: 5, fill: status, border: (2, theme.Surface), absolute: (15, 15));
                 }
             }
@@ -673,7 +674,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static Element<Command> ChatFace(Ui<Command> ui, int key, int who, float size)
+    private static Element<Command> Face(Ui<Command> ui, int key, int who, float size)
     {
         using (Element<Command> face = ui.Column(
             key: key,
@@ -681,19 +682,19 @@ public sealed partial class GalleryApp
             size: size,
             center: true,
             radius: size / 2,
-            fill: ChatColours[who].ReadableOn(ColorF.White)))
+            fill: Colours[who].ReadableOn(ColorF.White)))
         {
-            ui.Text(ChatInitials[who], key: 1, fontSize: size * 0.36f, bold: true, textColor: ColorF.White);
+            ui.Text(Initials[who], key: 1, fontSize: size * 0.36f, bold: true, textColor: ColorF.White);
             return face;
         }
     }
 
-    private void ChatConversation(Ui<Command> ui, int key, Theme theme)
+    private void Conversation(Ui<Command> ui, int key, Theme theme)
     {
-        ChatChannel channel = _chatChannels![_chatCurrent];
+        Channel channel = _channels[_current];
         using (ui.Column(key: key, share: true, fillHeight: true))
         {
-            ChatTitle(ui, 1, theme, channel);
+            Title(ui, 1, theme, channel);
             ui.Box(key: 2, fillWidth: true, height: 1, fill: theme.Border, role: Role.Decoration);
 
             // The messages, and over them the history loading at the top and the way back to the latest at the
@@ -707,11 +708,11 @@ public sealed partial class GalleryApp
                     fillWidth: true,
                     grow: true,
                     padding: new Edges(0, 12, 0, 8),
-                    scrollbars: true).Virtualize(channel.Rows, new Msg(Act.ChatEdges)).StickToEnd())
+                    scrollbars: true).Virtualize(channel.Rows, EdgesCommand).StickToEnd())
                 {
                     VirtualWindow rows = list.RowsOnScreen;
                     for (int i = rows.First; i < rows.End; i++)
-                        ChatRow(ui, theme, channel, i);
+                        MessageRow(ui, theme, channel, i);
                 }
                 if (channel.Loading)
                 {
@@ -732,20 +733,20 @@ public sealed partial class GalleryApp
                     }
                 }
                 if (!channel.Rows.AtEnd)
-                    ChatJumpToLatest(ui, 3, theme, channel);
+                    JumpToLatest(ui, 3, theme, channel);
             }
 
-            ChatComposer(ui, 4, theme, channel);
+            Composer(ui, 4, theme, channel);
         }
     }
 
     // Who and what this is.
-    private static void ChatTitle(Ui<Command> ui, int key, Theme theme, ChatChannel channel)
+    private static void Title(Ui<Command> ui, int key, Theme theme, Channel channel)
     {
         using (ui.Row(key: key, fillWidth: true, height: 60, padding: (20, 0), gap: 12, alignItems: Align.Center))
         {
             if (channel.Direct)
-                ChatFace(ui, 1, channel.With, 30);
+                Face(ui, 1, channel.With, 30);
             else
                 ui.Icon(Look.Hash, key: 1, size: 20, textColor: theme.MutedText, role: Role.Decoration);
             using (ui.Column(key: 2, grow: true, gap: 2))
@@ -753,7 +754,7 @@ public sealed partial class GalleryApp
                 ui.Text(channel.Name, key: 1, fontSize: Look.Lead, bold: true);
                 if (channel.Direct)
                 {
-                    string presence = channel.With == ChatAway ? "Away · back at four" : "Active now";
+                    string presence = channel.With == Away ? "Away · back at four" : "Active now";
                     ui.Text(presence, key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
                 }
                 else
@@ -769,14 +770,14 @@ public sealed partial class GalleryApp
                 using (ui.Column(key: 3, width: stackWidth, height: 26, tooltip: channel.MembersTip))
                 {
                     for (int i = 0; i < faces; i++)
-                        ChatFace(ui, i + 1, channel.Members[i], 26).Absolute(18 * i, 0).Border(2, theme.Surface);
+                        Face(ui, i + 1, channel.Members[i], 26).Absolute(18 * i, 0).Border(2, theme.Surface);
                 }
             }
         }
     }
 
     // Shown when scrolled up from the latest: a way back down, counting what came in meanwhile.
-    private static void ChatJumpToLatest(Ui<Command> ui, int key, Theme theme, ChatChannel channel)
+    private void JumpToLatest(Ui<Command> ui, int key, Theme theme, Channel channel)
     {
         bool hasNew = channel.NewBelow > 0;
         ColorF fill = hasNew ? theme.Accent : theme.Surface;
@@ -795,7 +796,7 @@ public sealed partial class GalleryApp
             fill: fill,
             border: (1, border),
             hoverFill: hover,
-            onClick: new Msg(Act.ChatLatest),
+            onClick: GoToLatestCommand,
             transition: Transition.Slide(TransitionEdge.Bottom),
             shadow: new BoxShadow(0, 2, 10, shadow)).Pin(Align.Center, Align.End, 0, -14))
         {
@@ -818,19 +819,19 @@ public sealed partial class GalleryApp
 
     // A message: the day it starts if it's the first that day, then who and when unless it follows on from the
     // same person.
-    private void ChatRow(Ui<Command> ui, Theme theme, ChatChannel channel, int index)
+    private void MessageRow(Ui<Command> ui, Theme theme, Channel channel, int index)
     {
-        ChatMessage message = channel.Messages[index];
-        ChatMessage? previous = index > 0 ? channel.Messages[index - 1] : null;
-        int day = (int)Math.Floor(message.At / ChatDaySeconds);
-        bool newDay = previous == null || (int)Math.Floor(previous.At / ChatDaySeconds) != day;
+        Message message = channel.Messages[index];
+        Message? previous = index > 0 ? channel.Messages[index - 1] : null;
+        int day = (int)Math.Floor(message.At / DaySeconds);
+        bool newDay = previous == null || (int)Math.Floor(previous.At / DaySeconds) != day;
         // Within five minutes of the same person's last, and not a reply: no face or name again.
         bool follows = !newDay && previous!.Who == message.Who && message.At - previous.At < 300 && message.ReplyTo < 0;
         Span<char> buffer = stackalloc char[40];
         using (ui.Column(key: message.Id, fillWidth: true))
         {
             if (index == 0 && channel.OlderPages == 0)
-                ChatStart(ui, theme, channel);
+                StartOfChannel(ui, theme, channel);
             if (newDay)
             {
                 using (ui.Row(
@@ -843,7 +844,7 @@ public sealed partial class GalleryApp
                 {
                     ui.Box(key: 1, grow: true, height: 1, fill: theme.Border);
                     ui.Text(
-                        ChatDay(buffer, day),
+                        Day(buffer, day),
                         key: 2,
                         fontSize: Look.Caption,
                         bold: true,
@@ -851,7 +852,7 @@ public sealed partial class GalleryApp
                     ui.Box(key: 3, grow: true, height: 1, fill: theme.Border);
                 }
             }
-            bool lit = message.Id == _chatFlash;
+            bool lit = message.Id == _flash;
             ColorF flash = theme.Accent.WithAlpha(0.14f);
             ColorF fill = lit ? flash : ColorF.Transparent;
             ColorF hover = lit ? flash : theme.Hover;
@@ -871,7 +872,7 @@ public sealed partial class GalleryApp
                 if (follows)
                 {
                     ui.Text(
-                        ChatTime(buffer, message.At),
+                        Time(buffer, message.At),
                         key: 1,
                         width: 36,
                         padding: new Edges(0, 2, 0, 0),
@@ -881,9 +882,9 @@ public sealed partial class GalleryApp
                 }
                 else
                 {
-                    ChatFace(ui, 1, message.Who, 36);
+                    Face(ui, 1, message.Who, 36);
                 }
-                ChatBody(ui, 2, theme, channel, index, follows, buffer);
+                Body(ui, 2, theme, channel, index, follows, buffer);
                 // On hover: react or reply.
                 ColorF shadow = new(0, 0, 0, 0.1f);
                 using (ui.Row(
@@ -895,9 +896,9 @@ public sealed partial class GalleryApp
                     border: (1, theme.Border),
                     shadow: new BoxShadow(0, 1, 4, shadow)).ShowOnHover())
                 {
-                    ChatTool(ui, 1, theme, Look.Heart, "Love", new Msg(Act.ChatHeart, message.Id));
-                    ChatTool(ui, 2, theme, Look.Check, "Done", new Msg(Act.ChatCheck, message.Id));
-                    ChatTool(ui, 3, theme, Look.Undo, "Reply", new Msg(Act.ChatReply, message.Id));
+                    Tool(ui, 1, theme, Look.Heart, "Love", ToggleHeartCommand(message.Id));
+                    Tool(ui, 2, theme, Look.Check, "Done", ToggleCheckCommand(message.Id));
+                    Tool(ui, 3, theme, Look.Undo, "Reply", ReplyCommand(message.Id));
                 }
             }
         }
@@ -905,21 +906,21 @@ public sealed partial class GalleryApp
 
     // Who and when (unless it follows on), what it replies to, what it says, its reactions, and whether yours was
     // seen.
-    private void ChatBody(
-        Ui<Command> ui, int key, Theme theme, ChatChannel channel, int index, bool follows, Span<char> buffer)
+    private void Body(
+        Ui<Command> ui, int key, Theme theme, Channel channel, int index, bool follows, Span<char> buffer)
     {
-        ChatMessage message = channel.Messages[index];
+        Message message = channel.Messages[index];
         using (ui.Column(key: key, grow: true, gap: 3))
         {
             if (!follows)
             {
                 using (ui.Row(key: 1, gap: 8, alignItems: Align.End))
                 {
-                    ui.Text(ChatPeople[message.Who], key: 1, bold: true);
-                    ui.Text(ChatTime(buffer, message.At), key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
+                    ui.Text(People[message.Who], key: 1, bold: true);
+                    ui.Text(Time(buffer, message.At), key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
                 }
             }
-            if (message.ReplyTo >= 0 && ChatFind(channel, message.ReplyTo) is { } quoted)
+            if (message.ReplyTo >= 0 && Find(channel, message.ReplyTo) is { } quoted)
             {
                 using (ui.Row(
                     key: 2,
@@ -931,18 +932,18 @@ public sealed partial class GalleryApp
                     radius: 8,
                     fill: theme.Track,
                     hoverFill: theme.Hover,
-                    onClick: new Msg(Act.ChatQuote, message.ReplyTo)))
+                    onClick: GoToQuotedCommand(message.ReplyTo)))
                 {
                     ui.Box(
                         key: 1,
                         width: 3,
                         height: 32,
                         radius: 2,
-                        fill: ChatColours[quoted.Who],
+                        fill: Colours[quoted.Who],
                         role: Role.Decoration);
                     using (ui.Column(key: 2, grow: true, gap: 1))
                     {
-                        ui.Text(ChatPeople[quoted.Who], key: 1, fontSize: Look.Caption, bold: true);
+                        ui.Text(People[quoted.Who], key: 1, fontSize: Look.Caption, bold: true);
                         ui.Text(quoted.Text, key: 2, fontSize: Look.Small, textColor: theme.MutedText, ellipsis: true);
                     }
                 }
@@ -954,21 +955,21 @@ public sealed partial class GalleryApp
             {
                 using (ui.Row(key: 4, gap: 6, padding: new Edges(0, 2, 0, 0)))
                 {
-                    var heart = new Msg(Act.ChatHeart, message.Id);
-                    var check = new Msg(Act.ChatCheck, message.Id);
+                    Command heart = ToggleHeartCommand(message.Id);
+                    Command check = ToggleCheckCommand(message.Id);
                     if (hearts > 0)
-                        ChatReaction(ui, 1, theme, Look.Heart, hearts, message.MyHeart, heart);
+                        Reaction(ui, 1, theme, Look.Heart, hearts, message.MyHeart, heart);
                     if (checks > 0)
-                        ChatReaction(ui, 2, theme, Look.Check, checks, message.MyCheck, check);
+                        Reaction(ui, 2, theme, Look.Check, checks, message.MyCheck, check);
                 }
             }
-            if (message.Who == ChatYou && index == channel.Messages.Count - 1)
+            if (message.Who == You && index == channel.Messages.Count - 1)
             {
                 string status;
                 if (!message.Seen)
                     status = "Sent";
                 else if (channel.Direct)
-                    status = ChatSeenBy[channel.With];
+                    status = SeenBy[channel.With];
                 else
                     status = "Seen";
                 ui.Text(status, key: 5, fontSize: Look.Caption, textColor: theme.MutedText);
@@ -976,13 +977,13 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void ChatStart(Ui<Command> ui, Theme theme, ChatChannel channel)
+    private static void StartOfChannel(Ui<Command> ui, Theme theme, Channel channel)
     {
         using (ui.Column(key: 9, fillWidth: true, padding: new Edges(20, 20, 20, 10), gap: 6))
         {
             if (channel.Direct)
             {
-                ChatFace(ui, 1, channel.With, 52);
+                Face(ui, 1, channel.With, 52);
             }
             else
             {
@@ -1006,8 +1007,8 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void ChatReaction(
-        Ui<Command> ui, int key, Theme theme, GpuCs.Imaging.VectorPath icon, int count, bool mine, Msg click)
+    private static void Reaction(
+        Ui<Command> ui, int key, Theme theme, GpuCs.Imaging.VectorPath icon, int count, bool mine, Command click)
     {
         ColorF tint = theme.Accent.WithAlpha(0.14f);
         ColorF fill = mine ? tint : theme.Track;
@@ -1034,13 +1035,13 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void ChatTool(
+    private static void Tool(
         Ui<Command> ui,
         int key,
         Theme theme,
         GpuCs.Imaging.VectorPath icon,
         string tip,
-        Msg click)
+        Command click)
     {
         using (ui.Column(
             key: key,
@@ -1056,16 +1057,16 @@ public sealed partial class GalleryApp
             ui.Icon(icon, key: 1, size: 15, textColor: theme.MutedText, role: Role.Decoration);
     }
 
-    private void ChatComposer(Ui<Command> ui, int key, Theme theme, ChatChannel channel)
+    private void Composer(Ui<Command> ui, int key, Theme theme, Channel channel)
     {
         using (ui.Column(key: key, fillWidth: true, padding: new Edges(20, 0, 20, 16), gap: 6))
         {
             // Who is typing, in this channel.
             using (ui.Row(key: 1, fillWidth: true, height: 20, gap: 6, alignItems: Align.Center))
             {
-                if (_chatTypingIn == _chatCurrent)
+                if (_typingIn == _current)
                 {
-                    using (ui.Row(key: _chatTypingWho, gap: 6, alignItems: Align.Center, transition: Transition.Fade()))
+                    using (ui.Row(key: _typingWho, gap: 6, alignItems: Align.Center, transition: Transition.Fade()))
                     {
                         // Three dots bouncing one after another.
                         for (int dot = 0; dot < 3; dot++)
@@ -1077,7 +1078,7 @@ public sealed partial class GalleryApp
                                 radius: 3,
                                 fill: theme.MutedText).Bounce(1.1f, 0.8f, dot * 0.15f);
                         }
-                        ui.Text(ChatTyping[_chatTypingWho], key: 9, fontSize: Look.Caption, textColor: theme.MutedText);
+                        ui.Text(Typing[_typingWho], key: 9, fontSize: Look.Caption, textColor: theme.MutedText);
                     }
                 }
             }
@@ -1088,7 +1089,7 @@ public sealed partial class GalleryApp
                 fill: theme.Field,
                 border: (1, theme.FieldBorder)).RingsFocus())
             {
-                if (_chatReplyTo >= 0 && ChatFind(channel, _chatReplyTo) is { } quoted)
+                if (_replyTo >= 0 && Find(channel, _replyTo) is { } quoted)
                 {
                     using (ui.Row(
                         key: 1,
@@ -1100,7 +1101,7 @@ public sealed partial class GalleryApp
                     {
                         ui.Icon(Look.Undo, key: 1, size: 14, textColor: theme.AccentText, role: Role.Decoration);
                         ui.Text(
-                            ChatReplying[quoted.Who],
+                            Replying[quoted.Who],
                             key: 2,
                             fontSize: Look.Caption,
                             bold: true,
@@ -1112,7 +1113,7 @@ public sealed partial class GalleryApp
                             textColor: theme.MutedText,
                             ellipsis: true,
                             grow: true);
-                        ChatTool(ui, 4, theme, Look.Plus, "Cancel reply", new Msg(Act.ChatReplyCancel));
+                        Tool(ui, 4, theme, Look.Plus, "Cancel reply", CancelReplyCommand);
                     }
                 }
                 using (ui.Row(key: 2, fillWidth: true, gap: 6, padding: 6, alignItems: Align.End))
@@ -1126,9 +1127,8 @@ public sealed partial class GalleryApp
                         maxHeight: 140,
                         padding: (8, 7),
                         fill: ColorF.Transparent,
-                        border: (0, ColorF.Transparent),
-                        onChange: new Msg(Act.ChatDraft)).OnKey(channel.Keys, new Msg(Act.ChatKey));
-                    bool empty = ChatBlank(channel.Draft);
+                        border: (0, ColorF.Transparent)).OnKey(channel.Keys, ComposerKeyCommand);
+                    bool empty = IsBlank(channel.Draft);
                     ColorF fill = empty ? theme.Track : theme.Accent;
                     ColorF hover = empty ? theme.Track : ColorF.Over(theme.Accent, theme.Hover);
                     ColorF ink = empty ? theme.MutedText : theme.OnAccent;
@@ -1142,7 +1142,7 @@ public sealed partial class GalleryApp
                         radius: 9,
                         fill: fill,
                         hoverFill: hover,
-                        onClick: new Msg(Act.ChatSend),
+                        onClick: SendCommand,
                         tooltip: "Send (Enter)",
                         animate: theme.Spring))
                         ui.Icon(Look.Arrow, key: 1, size: 16, textColor: ink, role: Role.Decoration);
@@ -1151,7 +1151,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static bool ChatBlank(TextEditor editor)
+    private static bool IsBlank(TextEditor editor)
     {
         foreach (char character in editor.Text)
         {
@@ -1161,15 +1161,15 @@ public sealed partial class GalleryApp
         return true;
     }
 
-    private static ReadOnlySpan<char> ChatTime(Span<char> buffer, double at)
+    private static ReadOnlySpan<char> Time(Span<char> buffer, double at)
     {
-        double secondsIntoDay = at - Math.Floor(at / ChatDaySeconds) * ChatDaySeconds;
+        double secondsIntoDay = at - Math.Floor(at / DaySeconds) * DaySeconds;
         int hours = (int)(secondsIntoDay / 3600);
         int minutes = (int)(secondsIntoDay / 60) % 60;
         return buffer.TryWrite($"{hours:00}:{minutes:00}", out int length) ? buffer[..length] : default;
     }
 
-    private static ReadOnlySpan<char> ChatDay(Span<char> buffer, int day)
+    private static ReadOnlySpan<char> Day(Span<char> buffer, int day)
     {
         if (day == 0)
             return "Today";
@@ -1181,104 +1181,144 @@ public sealed partial class GalleryApp
         bool written;
         int length;
         if (date >= 1)
-            written = buffer.TryWrite($"{ChatDays[weekday]} {date} November", out length);
+            written = buffer.TryWrite($"{Weekdays[weekday]} {date} November", out length);
         else
-            written = buffer.TryWrite($"{ChatDays[weekday]} {31 + date} October", out length);
+            written = buffer.TryWrite($"{Weekdays[weekday]} {31 + date} October", out length);
         return written ? buffer[..length] : default;
     }
 
-    private void ChatSend(ChatChannel channel)
+    private void SendDraft(Channel channel)
     {
-        if (ChatBlank(channel.Draft))
+        if (IsBlank(channel.Draft))
             return;
         string text = channel.Draft.Text.ToString().Trim();
-        ChatPost(_chatCurrent, ChatYou, text, _chatReplyTo);
+        Post(_current, You, text, _replyTo);
         channel.Draft.SetText("");
-        _chatReplyTo = -1;
+        _replyTo = -1;
         channel.NewBelow = 0;
         // What you send is read and answered, typing first.
-        if (_chatTypingIn < 0 || _chatTypingIn == _chatCurrent)
+        if (_typingIn < 0 || _typingIn == _current)
         {
-            _chatTypingIn = _chatCurrent;
-            _chatTypingWho = channel.Direct ? channel.With : ChatPick(channel, ChatYou);
-            if (_chatTypingWho == ChatYou)
-                _chatTypingWho = channel.Members[0];
-            _chatTypingReply = true;
-            _chatTypingUntil = _chatClock + 1.4 + ChatRand() * 1.5;
-            _chatNext = 0;
+            _typingIn = _current;
+            _typingWho = channel.Direct ? channel.With : PickSpeaker(channel, You);
+            if (_typingWho == You)
+                _typingWho = channel.Members[0];
+            _typingReply = true;
+            _typingUntil = _clock + 1.4 + NextRandom() * 1.5;
+            _next = 0;
         }
         // Sending from up the history goes to the end to show it.
         if (!channel.Rows.AtEnd)
-            ScrollToRow("chat-list", channel.Messages.Count - 1);
+            _app.ChatScrollToRow("chat-list", channel.Messages.Count - 1);
     }
 
-    private void UpdateChat(UiContext ctx, Msg msg)
+    [Command]
+    private void Open(int channel)
     {
-        if (_chatChannels == null)
+        if (channel == _current)
             return;
-        ChatChannel channel = _chatChannels[_chatCurrent];
-        switch (msg.Action)
+        _current = channel;
+        _replyTo = -1;
+        _channels[_current].Unread = 0;
+        if (_channels[_current].Rows.AtEnd)
+            _channels[_current].NewBelow = 0;
+        _app.ChatFocus("chat-box");
+    }
+
+    // The list scrolled to its end or near its start: what came in is read, and older history starts to load.
+    [Command]
+    private void Edges()
+    {
+        Channel channel = _channels[_current];
+        if (channel.Rows.AtEnd)
+            channel.NewBelow = 0;
+        if (channel.Rows.NearStart && channel.OlderPages > 0 && !channel.Loading)
         {
-            case Act.ChatOpen:
-                if (msg.Id == _chatCurrent)
-                    break;
-                _chatCurrent = msg.Id;
-                _chatReplyTo = -1;
-                _chatChannels[_chatCurrent].Unread = 0;
-                if (_chatChannels[_chatCurrent].Rows.AtEnd)
-                    _chatChannels[_chatCurrent].NewBelow = 0;
-                Focus("chat-box");
-                break;
-            case Act.ChatEdges:
-                if (channel.Rows.AtEnd)
-                    channel.NewBelow = 0;
-                if (channel.Rows.NearStart && channel.OlderPages > 0 && !channel.Loading)
-                {
-                    channel.Loading = true;
-                    channel.LoadDue = _chatClock + 0.6 + ChatRand() * 0.5;
-                }
-                break;
-            case Act.ChatLatest:
-                channel.NewBelow = 0;
-                ScrollToRow("chat-list", channel.Messages.Count - 1);
-                break;
-            case Act.ChatKey:
-                if (channel.Keys.Is(Keys.Enter) || channel.Keys.Is(Keys.KeypadEnter))
-                    ChatSend(channel);
-                else if (channel.Keys.Is(Keys.Escape) && _chatReplyTo >= 0)
-                    _chatReplyTo = -1;
-                else
-                    channel.Keys.Handled = false;
-                break;
-            case Act.ChatSend:
-                ChatSend(channel);
-                Focus("chat-box");
-                break;
-            case Act.ChatDraft:
-                break;
-            case Act.ChatHeart or Act.ChatCheck:
-                if (ChatFind(channel, msg.Id) is not { } message)
-                    break;
-                if (msg.Action == Act.ChatHeart)
-                    message.MyHeart = !message.MyHeart;
-                else
-                    message.MyCheck = !message.MyCheck;
-                break;
-            case Act.ChatReply:
-                _chatReplyTo = msg.Id;
-                Focus("chat-box");
-                break;
-            case Act.ChatReplyCancel:
-                _chatReplyTo = -1;
-                break;
-            case Act.ChatQuote:
-                int index = ChatIndex(channel, msg.Id);
-                if (index < 0)
-                    break;
-                ScrollToRow("chat-list", index);
-                _chatFlash = msg.Id;
-                _chatFlashUntil = _chatClock + 1.6;
-                break;
+            channel.Loading = true;
+            channel.LoadDue = _clock + 0.6 + NextRandom() * 0.5;
         }
     }
+
+    [Command]
+    private void GoToLatest()
+    {
+        Channel channel = _channels[_current];
+        channel.NewBelow = 0;
+        _app.ChatScrollToRow("chat-list", channel.Messages.Count - 1);
+    }
+
+    [Command]
+    private void ComposerKey()
+    {
+        Channel channel = _channels[_current];
+        if (channel.Keys.Is(Keys.Enter) || channel.Keys.Is(Keys.KeypadEnter))
+            SendDraft(channel);
+        else if (channel.Keys.Is(Keys.Escape) && _replyTo >= 0)
+            _replyTo = -1;
+        else
+            channel.Keys.Handled = false;
+    }
+
+    [Command]
+    private void Send()
+    {
+        SendDraft(_channels[_current]);
+        _app.ChatFocus("chat-box");
+    }
+
+    [Command]
+    private void ToggleHeart(int id)
+    {
+        if (Find(_channels[_current], id) is { } message)
+            message.MyHeart = !message.MyHeart;
+    }
+
+    [Command]
+    private void ToggleCheck(int id)
+    {
+        if (Find(_channels[_current], id) is { } message)
+            message.MyCheck = !message.MyCheck;
+    }
+
+    [Command]
+    private void Reply(int id)
+    {
+        _replyTo = id;
+        _app.ChatFocus("chat-box");
+    }
+
+    [Command]
+    private void CancelReply() => _replyTo = -1;
+
+    // A reply's quote pressed: the message it quotes, scrolled to and lit up for a moment.
+    [Command]
+    private void GoToQuoted(int id)
+    {
+        int index = IndexOf(_channels[_current], id);
+        if (index < 0)
+            return;
+        _app.ChatScrollToRow("chat-list", index);
+        _flash = id;
+        _flashUntil = _clock + 1.6;
+    }
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    private ChatPage? _chatPage;
+
+    private void ShowChat(Ui<Command> ui) => (_chatPage ??= new ChatPage(this)).Render(ui);
+
+    private static void UpdateChat(UiContext ctx, Msg msg)
+    {
+    }
+
+    private double ChatNextTick() => _chatPage?.NextTick() ?? double.PositiveInfinity;
+
+    private void ChatTick(double now) => _chatPage?.Tick(now);
+
+    internal void ChatFocus(string key) => Focus(key);
+
+    internal void ChatScrollToRow(string listKey, int row) => ScrollToRow(listKey, row);
 }

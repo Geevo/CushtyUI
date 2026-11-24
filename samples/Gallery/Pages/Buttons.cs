@@ -5,7 +5,7 @@ using GpuCs;
 using GpuCs.UI;
 using static Parts;
 
-public sealed partial class GalleryApp
+public sealed partial class ButtonsPage(GalleryApp app)
 {
     private static readonly string[] ButtonNames = ["Save changes", "Cancel", "Delete", "New item"];
     private static readonly string[] Deliveries = ["Standard, 3 to 5 days", "Express, next day", "Pick up in store"];
@@ -13,8 +13,6 @@ public sealed partial class GalleryApp
     private static readonly string[] Toppings = ["Basil", "Mozzarella", "Olives", "Chilli", "Mushrooms"];
     private static readonly string[] Topics = ["Design", "Motion", "Text", "Glass", "Speed"];
 
-    // Act.Check's id for the topic chips: 10 and up, under it the checkboxes.
-    private const int TopicCheck = 10;
     // The button whose press shows red: Delete.
     private const int DeleteButton = 2;
 
@@ -28,7 +26,7 @@ public sealed partial class GalleryApp
     private readonly bool[] _toppings = [true, true, true, true, true];
     private readonly bool[] _topics = [true, false, true, false, false];
 
-    private void ShowButtons(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         Header(
@@ -47,10 +45,10 @@ public sealed partial class GalleryApp
         {
             using (ui.Row(key: 1, gap: 12, wrapItems: true, alignItems: Align.Center))
             {
-                ui.Button(new Msg(Act.Click, 0), ButtonNames[0], ButtonKind.Primary, key: 1);
-                ui.Button(new Msg(Act.Click, 1), ButtonNames[1], key: 2);
-                ui.Button(new Msg(Act.Click, 2), ButtonNames[2], ButtonKind.Destructive, key: 3);
-                ui.Button(new Msg(Act.None), "Disabled", ButtonKind.Primary, key: 4, disabled: true);
+                ui.Button(PressCommand(0), ButtonNames[0], ButtonKind.Primary, key: 1);
+                ui.Button(PressCommand(1), ButtonNames[1], key: 2);
+                ui.Button(PressCommand(2), ButtonNames[2], ButtonKind.Destructive, key: 3);
+                ui.Button(default, "Disabled", ButtonKind.Primary, key: 4, disabled: true);
                 ui.Box(key: 5, role: Role.Decoration, width: 1, height: 28, fill: theme.Border);
                 // Made from a row, an icon and text: a button needs nothing more than a click and a role.
                 ColorF tint = theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f);
@@ -68,7 +66,7 @@ public sealed partial class GalleryApp
                     fill: tint,
                     hoverFill: hoverTint,
                     pressedFill: pressedTint,
-                    onClick: new Msg(Act.Click, 3)))
+                    onClick: PressCommand(3)))
                 {
                     ui.Icon(Look.Plus, key: 1, role: Role.Decoration, size: 16, textColor: tintText);
                     ui.Text(ButtonNames[3], key: 2, role: Role.Decoration, textColor: tintText, bold: true);
@@ -85,7 +83,7 @@ public sealed partial class GalleryApp
                     border: (1, theme.Border),
                     fill: likeFill,
                     hoverFill: theme.Hover,
-                    onClick: new Msg(Act.Like)).Role(Role.Switch, _liked))
+                    onClick: LikeCommand).Role(Role.Switch, _liked))
                     ui.Icon(Look.Heart, key: 1, role: Role.Decoration, size: 18, textColor: heart);
             }
             Result(ui, 2, _lastButton < 0 ? "Nothing pressed yet." : null);
@@ -96,27 +94,27 @@ public sealed partial class GalleryApp
             using (Card(ui, 1, "Checkboxes", "Any number at once."))
             using (ui.Column(key: 1, gap: 12))
             {
-                ui.Checkbox(_checks[0], new Msg(Act.Check, 0), "Email me a receipt", key: 1);
-                ui.Checkbox(_checks[1], new Msg(Act.Check, 1), "Gift wrap it", key: 2);
-                ui.Checkbox(_checks[2], new Msg(Act.Check, 2), "Remember me", key: 3);
-                ui.Checkbox(true, new Msg(Act.None), "Disabled, on", key: 4, disabled: true);
-                ui.Checkbox(false, new Msg(Act.None), "Disabled, off", key: 5, disabled: true);
+                ui.Checkbox(_checks[0], CheckCommand(0), "Email me a receipt", key: 1);
+                ui.Checkbox(_checks[1], CheckCommand(1), "Gift wrap it", key: 2);
+                ui.Checkbox(_checks[2], CheckCommand(2), "Remember me", key: 3);
+                ui.Checkbox(true, default, "Disabled, on", key: 4, disabled: true);
+                ui.Checkbox(false, default, "Disabled, off", key: 5, disabled: true);
             }
 
             using (Card(ui, 2, "Radio buttons", "One of a few, all in view."))
             using (ui.RadioGroup(key: 1, gap: 12, label: "Delivery"))
             {
                 for (int i = 0; i < Deliveries.Length; i++)
-                    ui.Radio(_delivery == i, new Msg(Act.Radio, i), Deliveries[i], key: i + 1);
-                ui.Radio(false, new Msg(Act.None), "By drone, disabled", key: 9, disabled: true);
+                    ui.Radio(_delivery == i, DeliverCommand(i), Deliveries[i], key: i + 1);
+                ui.Radio(false, default, "By drone, disabled", key: 9, disabled: true);
             }
 
             using (Card(ui, 3, "Switches", "On and off, taking effect at once."))
             using (ui.Column(key: 1, gap: 14))
             {
-                ui.Switch(_switches[0], new Msg(Act.Switch, 0), "Wi-Fi", key: 1);
-                ui.Switch(_switches[1], new Msg(Act.Switch, 1), "Bluetooth", key: 2);
-                ui.Switch(true, new Msg(Act.None), "Location, disabled", key: 3, disabled: true);
+                ui.Switch(_switches[0], SwitchCommand(0), "Wi-Fi", key: 1);
+                ui.Switch(_switches[1], SwitchCommand(1), "Bluetooth", key: 2);
+                ui.Switch(true, default, "Location, disabled", key: 3, disabled: true);
                 string radios = (_switches[0], _switches[1]) switch
                 {
                     (true, true) => "Both radios on.",
@@ -139,7 +137,7 @@ public sealed partial class GalleryApp
                 using (ui.Segmented(key: 1, label: "Range", alignSelf: Align.Start))
                 {
                     for (int i = 0; i < Ranges.Length; i++)
-                        ui.Segment(_range == i, new Msg(Act.Segment, i), Ranges[i], key: i + 1);
+                        ui.Segment(_range == i, PickRangeCommand(i), Ranges[i], key: i + 1);
                 }
                 Bars(ui, 2);
             }
@@ -157,11 +155,11 @@ public sealed partial class GalleryApp
                     {
                         if (!_toppings[i])
                             continue;
-                        ui.Chip(Toppings[i], new Msg(Act.RemoveChip, i), key: i + 1);
+                        ui.Chip(Toppings[i], RemoveToppingCommand(i), key: i + 1);
                         left++;
                     }
                     if (left < Toppings.Length)
-                        ui.Button(new Msg(Act.ResetChips), "Put them back", key: 20);
+                        ui.Button(PutToppingsBackCommand, "Put them back", key: 20);
                 }
                 using (ui.Row(key: 2, gap: 8, wrapItems: true))
                 {
@@ -183,7 +181,7 @@ public sealed partial class GalleryApp
                             border: (1, border),
                             hoverFill: hoverFill,
                             animate: theme.Spring,
-                            onClick: new Msg(Act.Check, TopicCheck + i)).Role(Role.Checkbox, on))
+                            onClick: ToggleTopicCommand(i)).Role(Role.Checkbox, on))
                         {
                             if (on)
                                 ui.Icon(Look.Check, key: 1, role: Role.Decoration, size: 14, textColor: theme.OnAccent);
@@ -247,45 +245,53 @@ public sealed partial class GalleryApp
                     grow: true,
                     height: 12 + (84 * value),
                     radius: 6)
-                    .LinearGradient(theme.Accent, Look.Partner(_accent), 180)
+                    .LinearGradient(theme.Accent, Look.Partner(app.Accent), 180)
                     .Opacity(0.55f + (0.45f * value))
                     .Animate(theme.Spring);
             }
         }
     }
 
-    private void UpdateButtons(Msg msg)
+    [Command]
+    private void Press(int button)
     {
-        switch (msg.Action)
-        {
-            case Act.Click:
-                _lastButton = msg.Id;
-                _buttonClicks++;
-                break;
-            case Act.Like:
-                _liked = !_liked;
-                break;
-            case Act.Check:
-                if (msg.Id >= TopicCheck)
-                    _topics[msg.Id - TopicCheck] = !_topics[msg.Id - TopicCheck];
-                else
-                    _checks[msg.Id] = !_checks[msg.Id];
-                break;
-            case Act.Radio:
-                _delivery = msg.Id;
-                break;
-            case Act.Switch:
-                _switches[msg.Id] = !_switches[msg.Id];
-                break;
-            case Act.Segment:
-                _range = msg.Id;
-                break;
-            case Act.RemoveChip:
-                _toppings[msg.Id] = false;
-                break;
-            case Act.ResetChips:
-                Array.Fill(_toppings, true);
-                break;
-        }
+        _lastButton = button;
+        _buttonClicks++;
+    }
+
+    [Command]
+    private void Like() => _liked = !_liked;
+
+    [Command]
+    private void Check(int box) => _checks[box] = !_checks[box];
+
+    [Command]
+    private void ToggleTopic(int topic) => _topics[topic] = !_topics[topic];
+
+    [Command]
+    private void Deliver(int delivery) => _delivery = delivery;
+
+    [Command]
+    private void Switch(int radio) => _switches[radio] = !_switches[radio];
+
+    [Command]
+    private void PickRange(int range) => _range = range;
+
+    [Command]
+    private void RemoveTopping(int topping) => _toppings[topping] = false;
+
+    [Command]
+    private void PutToppingsBack() => Array.Fill(_toppings, true);
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    private ButtonsPage? _buttonsPage;
+
+    private void ShowButtons(Ui<Command> ui) => (_buttonsPage ??= new ButtonsPage(this)).Render(ui);
+
+    private static void UpdateButtons(Msg msg)
+    {
     }
 }
