@@ -467,6 +467,34 @@ public class AgentTrialTests
         await Assert.That(TheLine(host, code).Bounds.X).IsLessThan(line.Bounds.X - 100);
     }
 
+    // A touchpad's scroll down over a code block in a column that scrolls down moves the column, not the block's
+    // line: a box that scrolls only sideways takes the sideways part and leaves the rest to the box around it,
+    // and turns a plain wheel sideways only when nothing around it scrolls down (a row of tabs on a fixed page).
+    [Test]
+    [Arguments(0f)]
+    [Arguments(3f)]
+    public async Task AScrollDownOverACodeBlockScrollsWhatHoldsIt(float sideways)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        const string code = "int total = first + second + third + fourth + fifth + sixth + seventh + eighth;";
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column(key: 1, fillWidth: true, height: 200, scroll: ScrollMode.Vertical, gap: 10))
+            {
+                for (int i = 0; i < 8; i++)
+                    ui.CodeBlock(code, "cs", key: i + 1);
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
+        host.Settle();
+        ElementInfo line = TheLine(host, code);
+        host.Wheel(150, 30, dx: sideways, dy: 200);
+        host.Settle();
+        ElementInfo after = TheLine(host, code);
+        await Assert.That(after.Bounds.Y).IsLessThan(line.Bounds.Y - 100);
+        await Assert.That(after.Bounds.X).IsGreaterThanOrEqualTo(line.Bounds.X - sideways - 1);
+    }
+
     private static ElementInfo TheLine(HeadlessHost host, string text)
     {
         for (int id = 0; id < 10_000; id++)

@@ -3213,22 +3213,45 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     /// <summary>
-    /// Scrolls the nearest scroll container at or above <paramref name="hitVisualId"/> that can move along
-    /// the delta. Only sends a command: the render thread animates the offset.
+    /// Scrolls the scroll containers at and above <paramref name="hitVisualId"/>: each takes the part of the delta
+    /// along the axes it scrolls, nearest first, and the rest goes on to the ones around it. A touchpad's scroll down
+    /// over a code block that scrolls sideways moves the page, and only its sideways part moves the block. Only sends
+    /// commands: the render thread animates the offsets.
     /// </summary>
     public bool Wheel(int hitVisualId, float dx, float dy, double now)
     {
         _now = now;
         LastCommands = 0;
-        for (int n = NodeOf(hitVisualId); n >= 0; n = _nodes[n].Parent)
+        bool scrolled = false;
+        for (int n = NodeOf(hitVisualId); n >= 0 && (dx != 0 || dy != 0); n = _nodes[n].Parent)
         {
             ScrollMode mode = _nodes[n].Layout.Scroll;
             float sx = (mode & ScrollMode.Horizontal) != 0 ? dx : 0;
             float sy = (mode & ScrollMode.Vertical) != 0 ? dy : 0;
-            if (mode == ScrollMode.Horizontal && dx == 0) sx = dy; // a plain wheel scrolls a sideways-only row (tabs)
-            if (sx == 0 && sy == 0) continue;
+            // A plain wheel scrolls a sideways-only row (tabs) when nothing around it scrolls down.
+            bool turnsSideways = mode == ScrollMode.Horizontal && dx == 0 && !ScrollsDownAbove(n);
+            if (turnsSideways)
+                sx = dy;
+            if (sx == 0 && sy == 0)
+                continue;
             Send(CompositorCommand.Scroll(n + 1, sx, sy, now));
-            return true;
+            scrolled = true;
+            if (turnsSideways)
+                break;
+            if (sx != 0)
+                dx = 0;
+            if (sy != 0)
+                dy = 0;
+        }
+        return scrolled;
+    }
+
+    private bool ScrollsDownAbove(int node)
+    {
+        for (int n = _nodes[node].Parent; n >= 0; n = _nodes[n].Parent)
+        {
+            if ((_nodes[n].Layout.Scroll & ScrollMode.Vertical) != 0)
+                return true;
         }
         return false;
     }
