@@ -11,6 +11,9 @@ namespace GpuCs.Platform.Sdl3;
 public sealed unsafe partial class SdlImage : IImageDecoder
 {
     internal const string Lib = "SDL3_image";
+    // 64 million pixels, 256 MB of RGBA, a 8192 px square: past this an image is refused, w * h * 4 being past an
+    // int's reach long before a picture anyone shows.
+    internal const long MaxPixels = 1L << 26;
     private const uint PixelFormatRgba32 = 0x16762004; // SDL_PIXELFORMAT_ABGR8888: bytes R, G, B, A on little-endian
 
     private SdlImage(int version) => Name = $"SDL3_image {version / 1000000}.{version / 1000 % 1000}.{version % 1000}";
@@ -44,6 +47,7 @@ public sealed unsafe partial class SdlImage : IImageDecoder
             if (surface == null) { error = Sdl.GetError(); return false; }
             int w = surface->W, h = surface->H, pitch = surface->Pitch;
             if (w <= 0 || h <= 0) { error = "empty image"; return false; }
+            if ((long)w * h > MaxPixels) { error = $"{w}x{h} is larger than an image is let be"; return false; }
             var pixels = new byte[w * h * 4];
             for (int y = 0; y < h; y++)
                 new ReadOnlySpan<byte>(surface->Pixels + (long)y * pitch, w * 4).CopyTo(pixels.AsSpan(y * w * 4, w * 4));

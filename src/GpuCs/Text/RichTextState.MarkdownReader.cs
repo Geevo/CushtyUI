@@ -328,6 +328,18 @@ public sealed partial class RichTextState
         private readonly List<Bracket> _brackets = new();
         private int _u, _b, _i, _st, _code; // HTML tags open
 
+        // What keeps a block's reading in proportion to its length, each once a walk over the rest of the line per
+        // character, found by fuzzing: the delimiters still open, as a stack; the marks of emphasis and links, as
+        // spans added up once the block is read rather than written over their text each time one closes; each
+        // run of backticks by its length; where the last search for '>' ended; and the bare addresses tried in one
+        // run of text with no space.
+        private readonly List<int> _openers = new();
+        private readonly List<(int From, int To, uint Mark)> _markSpans = new();
+        private readonly List<(int From, int To, uint Link)> _linkSpans = new();
+        private Dictionary<int, Queue<int>>? _ticks;
+        private int _gtFrom = -1, _gt = -1;
+        private int _bareRunEnd = -1, _bareTries;
+
         public void Read(string t)
         {
             int i = 0;
@@ -370,7 +382,9 @@ public sealed partial class RichTextState
                     {
                         string? e = HtmlReader.Entity(t.AsSpan(i), out int n);
                         if (e == null) { Emit('&'); i++; continue; }
-                        foreach (char x in e) Emit(x);
+                        // "&#10;" is a character, not the end of a block: a newline among the text's own would
+                        // split the block it's in, and the marks running over it, from what the reader knows.
+                        foreach (char x in e) Emit(char.IsControl(x) ? ' ' : x);
                         i += n;
                         continue;
                     }
@@ -397,8 +411,46 @@ public sealed partial class RichTextState
                 }
             }
             Emphasis(0);
+            ApplySpans();
             for (int k = 0; k < _chars.Count; k++)
                 if (!_dead[k]) _s.AppendRaw(_chars[k], _attrs[k]);
+        }
+
+        // Emphasis by how many of its spans each character is in, counted at the spans' ends; then the links, the
+        // spans left being apart, an outer link having taken the place of those inside it.
+        private void ApplySpans()
+        {
+            if (_markSpans.Count > 0)
+            {
+                int stride = _chars.Count + 1;
+                var ends = new int[3 * stride];
+                foreach ((int from, int to, uint mark) in _markSpans)
+                {
+                    int slot = mark switch
+                    {
+                        (uint)RichMark.Bold => 0,
+                        (uint)RichMark.Italic => 1,
+                        _ => 2,
+                    };
+                    ends[slot * stride + from]++;
+                    ends[slot * stride + to]--;
+                }
+                int bold = 0, italic = 0, struck = 0;
+                for (int k = 0; k < _chars.Count; k++)
+                {
+                    bold += ends[k];
+                    italic += ends[stride + k];
+                    struck += ends[2 * stride + k];
+                    if (bold > 0) _attrs[k] |= (uint)RichMark.Bold;
+                    if (italic > 0) _attrs[k] |= (uint)RichMark.Italic;
+                    if (struck > 0) _attrs[k] |= (uint)RichMark.Strikethrough;
+                }
+            }
+            foreach ((int from, int to, uint link) in _linkSpans)
+            {
+                for (int k = from; k < to; k++)
+                    _attrs[k] = (_attrs[k] & MarkBits) | link;
+            }
         }
 
         private uint Marks()
@@ -424,6 +476,12 @@ public sealed partial class RichTextState
             _chars.RemoveAt(_chars.Count - 1);
             _attrs.RemoveAt(_attrs.Count - 1);
             _dead.RemoveAt(_dead.Count - 1);
+            // A link's text ending in spaces before a newline loses them, and its span with them.
+            if (_linkSpans.Count > 0 && _linkSpans[^1].To > _chars.Count)
+            {
+                (int from, _, uint link) = _linkSpans[^1];
+                _linkSpans[^1] = (from, _chars.Count, link);
+            }
         }
 
         private void Break() => Emit(LineBreak);
@@ -435,12 +493,9 @@ public sealed partial class RichTextState
             int n = 0;
             while (i + n < t.Length && t[i + n] == '`') n++;
             int from = i + n;
-            for (int j = from; j < t.Length; j++)
+            int j = NextTicks(t, from, n);
+            if (j >= 0)
             {
-                if (t[j] != '`') continue;
-                int m = 0;
-                while (j + m < t.Length && t[j + m] == '`') m++;
-                if (m != n) { j += m - 1; continue; }
                 ReadOnlySpan<char> code = t.AsSpan(from, j - from);
                 bool allSpace = true;
                 foreach (char x in code) if (x is not (' ' or '\n')) { allSpace = false; break; }
@@ -450,6 +505,32 @@ public sealed partial class RichTextState
             }
             for (int k = 0; k < n; k++) Emit('`');
             return from;
+        }
+
+        // Where the next run of exactly n backticks starts at or after from, or -1. The runs are found on the first
+        // call, and as the reading only goes forward, those passed are dropped.
+        private int NextTicks(string t, int from, int n)
+        {
+            if (_ticks == null)
+            {
+                _ticks = new Dictionary<int, Queue<int>>();
+                int at = t.IndexOf('`');
+                while (at >= 0)
+                {
+                    int length = 0;
+                    while (at + length < t.Length && t[at + length] == '`') length++;
+                    if (!_ticks.TryGetValue(length, out Queue<int>? runs))
+                    {
+                        runs = new Queue<int>();
+                        _ticks[length] = runs;
+                    }
+                    runs.Enqueue(at);
+                    at = t.IndexOf('`', at + length);
+                }
+            }
+            if (!_ticks.TryGetValue(n, out Queue<int>? same)) return -1;
+            while (same.Count > 0 && same.Peek() < from) same.Dequeue();
+            return same.Count > 0 ? same.Peek() : -1;
         }
 
         // A run of '*', '_' or '~': text for now, and a delimiter that may open or close emphasis.
@@ -481,49 +562,82 @@ public sealed partial class RichTextState
 
         private static bool IsPunct(char c) => char.IsPunctuation(c) || char.IsSymbol(c);
 
-        // CommonMark's emphasis: each closer, from the first, matched with the nearest opener it may close.
+        // CommonMark's emphasis: each closer, from the first, matched with the nearest opener it may close. The
+        // openers still open are a stack, everything between a closer and its opener being spent; and a closer
+        // that finds no opener leaves a floor that closers of its kind don't search below again, as nothing below
+        // it can become one they may close (cmark's openers_bottom).
         private void Emphasis(int bottom)
         {
+            _openers.Clear();
+            Span<int> floors = stackalloc int[FloorKinds];
+            floors.Fill(bottom);
             for (int c = bottom; c < _delims.Count; c++)
             {
                 Delimiter closer = _delims[c];
-                if (!closer.CanClose || closer.Length == 0) continue;
-                int found = -1;
-                for (int o = c - 1; o >= bottom; o--)
+                while (closer.CanClose && closer.Length > 0)
                 {
-                    Delimiter opener = _delims[o];
-                    if (opener.Char != closer.Char || !opener.CanOpen || opener.Length == 0) continue;
-                    if (closer.Char == '~')
+                    int kind = FloorKind(closer);
+                    int found = -1;
+                    for (int top = _openers.Count - 1; top >= 0 && _openers[top] >= floors[kind]; top--)
                     {
-                        if (opener.Length != closer.Length) continue;
+                        if (Closes(_delims[_openers[top]], closer))
+                        {
+                            found = top;
+                            break;
+                        }
                     }
-                    else if ((opener.CanClose || closer.CanOpen) && (opener.Original + closer.Original) % 3 == 0
-                        && !(opener.Original % 3 == 0 && closer.Original % 3 == 0))
-                        continue;
-                    found = o;
-                    break;
+                    if (found < 0)
+                    {
+                        floors[kind] = c;
+                        if (!closer.CanOpen) closer.Length = 0;
+                        break;
+                    }
+                    int at = _openers[found];
+                    Delimiter op = _delims[at];
+                    int use = closer.Char == '~' ? closer.Length : op.Length >= 2 && closer.Length >= 2 ? 2 : 1;
+                    RichMark mark = closer.Char switch
+                    {
+                        '~' => RichMark.Strikethrough,
+                        _ => use == 2 ? RichMark.Bold : RichMark.Italic,
+                    };
+                    int from = op.Pos + op.Length, to = closer.Pos;
+                    if (from < to) _markSpans.Add((from, to, (uint)mark));
+                    for (int k = from - use; k < from; k++) _dead[k] = true;
+                    for (int k = to; k < to + use; k++) _dead[k] = true;
+                    // The openers between are spent, unmatched.
+                    _openers.RemoveRange(found + 1, _openers.Count - found - 1);
+                    op.Length -= use;
+                    _delims[at] = op;
+                    if (op.Length == 0) _openers.RemoveAt(found);
+                    closer.Length -= use;
+                    closer.Pos += use;
                 }
-                if (found < 0)
-                {
-                    if (!closer.CanOpen) { closer.Length = 0; _delims[c] = closer; }
-                    continue;
-                }
-                Delimiter op = _delims[found];
-                int use = closer.Char == '~' ? closer.Length : op.Length >= 2 && closer.Length >= 2 ? 2 : 1;
-                RichMark mark = closer.Char == '~' ? RichMark.Strikethrough : use == 2 ? RichMark.Bold : RichMark.Italic;
-                int from = op.Pos + op.Length, to = closer.Pos;
-                for (int k = from; k < to; k++) _attrs[k] |= (uint)mark;
-                for (int k = from - use; k < from; k++) _dead[k] = true;
-                for (int k = to; k < to + use; k++) _dead[k] = true;
-                for (int k = found + 1; k < c; k++) { Delimiter d = _delims[k]; d.Length = 0; _delims[k] = d; }
-                op.Length -= use;
-                _delims[found] = op;
-                closer.Length -= use;
-                closer.Pos += use;
                 _delims[c] = closer;
-                if (closer.Length > 0) c--; // the rest of the closer may close another
+                if (closer.CanOpen && closer.Length > 0) _openers.Add(c);
             }
             _delims.RemoveRange(bottom, _delims.Count - bottom);
+        }
+
+        // Closers that can be matched with the same openers: by character, and for '*' and '_' by whether the
+        // closer can open and its run's length modulo 3, for '~' by its length (one or two).
+        private const int FloorKinds = 14;
+
+        private static int FloorKind(Delimiter closer) => closer.Char switch
+        {
+            '~' => 12 + closer.Length - 1,
+            _ => (closer.Char == '*' ? 0 : 6) + (closer.CanOpen ? 3 : 0) + closer.Original % 3,
+        };
+
+        private static bool Closes(Delimiter opener, Delimiter closer)
+        {
+            if (opener.Char != closer.Char || !opener.CanOpen || opener.Length == 0) return false;
+            if (closer.Char == '~') return opener.Length == closer.Length;
+            // The rule of three: a run that can both open and close doesn't pair with one whose length makes a
+            // multiple of three with its own, unless both are.
+            bool both = opener.CanClose || closer.CanOpen;
+            bool ofThree = (opener.Original + closer.Original) % 3 == 0;
+            bool eachOfThree = opener.Original % 3 == 0 && closer.Original % 3 == 0;
+            return !(both && ofThree && !eachOfThree);
         }
 
         // "]": with "(address)" after it, the text since the last "[" is a link; otherwise it is text.
@@ -541,8 +655,20 @@ public sealed partial class RichTextState
             _dead[b.Pos] = true;
             if (b.Image) _dead[b.Pos - 1] = true;
             uint link = (uint)_s.InternLink(address!) << LinkShift;
-            for (int k = b.Pos + 1; k < _chars.Count; k++) _attrs[k] = (_attrs[k] & MarkBits) | link;
-            if (!b.Image) for (int k = 0; k < _brackets.Count; k++) { Bracket o = _brackets[k]; o.Active = false; _brackets[k] = o; } // no link in a link
+            // The links inside this one (images) give way to it.
+            while (_linkSpans.Count > 0 && _linkSpans[^1].From > b.Pos)
+                _linkSpans.RemoveAt(_linkSpans.Count - 1);
+            _linkSpans.Add((b.Pos + 1, _chars.Count, link));
+            // No link in a link. The brackets still active are those opened since the last link, at the top.
+            if (!b.Image)
+            {
+                for (int k = _brackets.Count - 1; k >= 0 && _brackets[k].Active; k--)
+                {
+                    Bracket outer = _brackets[k];
+                    outer.Active = false;
+                    _brackets[k] = outer;
+                }
+            }
             return after;
         }
 
@@ -574,7 +700,8 @@ public sealed partial class RichTextState
                 {
                     char c = t[j];
                     if (c == '\\' && j + 1 < t.Length && IsAsciiPunctuation(t[j + 1])) { sb.Append(t[j + 1]); j += 2; continue; }
-                    if (c == '(') depth++;
+                    // Parentheses nest 32 deep, as in cmark: "[a](" over and over was a search to the line's end each.
+                    if (c == '(') { if (++depth > 32) return false; }
                     else if (c == ')') { if (depth == 0) break; depth--; }
                     sb.Append(c);
                     j++;
@@ -584,9 +711,15 @@ public sealed partial class RichTextState
             while (j < t.Length && t[j] is ' ' or '\n' or '\t') j++;
             if (j < t.Length && t[j] is '"' or '\'' or '(')
             {
-                char close = t[j] == '(' ? ')' : t[j];
+                char open = t[j];
+                char close = open == '(' ? ')' : open;
                 j++;
-                while (j < t.Length && t[j] != close) j += t[j] == '\\' ? 2 : 1;
+                // A title in parentheses holds no "(" of its own: '[](a (' over and over searched to the end each.
+                while (j < t.Length && t[j] != close)
+                {
+                    if (open == '(' && t[j] == '(') return false;
+                    j += t[j] == '\\' ? 2 : 1;
+                }
                 if (j >= t.Length) return false;
                 j++;
                 while (j < t.Length && t[j] is ' ' or '\n' or '\t') j++;
@@ -612,7 +745,13 @@ public sealed partial class RichTextState
         // "<": an address in angle brackets, a mark's HTML tag, a comment, or text.
         private int Angle(string t, int i)
         {
-            int gt = t.IndexOf('>', i + 1);
+            // The '>' found last is the next one for every '<' before it.
+            if (_gtFrom < 0 || i + 1 < _gtFrom || _gt >= 0 && i + 1 > _gt)
+            {
+                _gtFrom = i + 1;
+                _gt = t.IndexOf('>', i + 1);
+            }
+            int gt = _gt;
             if (gt < 0) { Emit('<'); return i + 1; }
             ReadOnlySpan<char> inner = t.AsSpan(i + 1, gt - i - 1);
             if (inner.StartsWith("!--"))
@@ -620,6 +759,8 @@ public sealed partial class RichTextState
                 int end = t.IndexOf("-->", i + 4, StringComparison.Ordinal);
                 return end < 0 ? t.Length : end + 3;
             }
+            // No address or tag has a '<' in it; and what's left, ending at a '>' with none, is read once.
+            if (inner.Contains('<')) { Emit('<'); return i + 1; }
             int colon = inner.IndexOf(':');
             if (colon > 1 && inner.IndexOfAny(' ', '<', '\n') < 0 && IsScheme(inner[..colon]))
             {
@@ -662,6 +803,8 @@ public sealed partial class RichTextState
             foreach (char c in text) Emit(c, link);
         }
 
+        private const int MaxBareTries = 8;
+
         // A bare "http://", "https://" or "www." address after a space or the text's start, as GitHub links them.
         private bool Bare(string t, int i, out int after)
         {
@@ -670,14 +813,29 @@ public sealed partial class RichTextState
             ReadOnlySpan<char> r = t.AsSpan(i);
             bool www = r.StartsWith("www.", StringComparison.OrdinalIgnoreCase);
             if (!www && !r.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !r.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return false;
-            int end = 0;
-            while (end < r.Length && !char.IsWhiteSpace(r[end]) && r[end] != '<') end++;
+            // An address starts after a space, or after '(', '*', '_' or '~' in a run of text with none, and ends
+            // where the run does: a few tries in one run, each reading to its end, and the rest of the run is text.
+            if (i >= _bareRunEnd)
+            {
+                int stop = 0;
+                while (stop < r.Length && !char.IsWhiteSpace(r[stop]) && r[stop] != '<') stop++;
+                _bareRunEnd = i + stop;
+                _bareTries = 0;
+            }
+            if (++_bareTries > MaxBareTries) return false;
+            int end = _bareRunEnd - i;
             // Trailing punctuation is the sentence's, and so is a ")" with no "(" for it.
+            int opens = r[..end].Count('('), closes = r[..end].Count(')');
             while (end > 0)
             {
                 char c = r[end - 1];
                 if (c is '?' or '!' or '.' or ',' or ':' or '*' or '_' or '~' or '\'' or '"') { end--; continue; }
-                if (c == ')' && r[..end].Count('(') < r[..end].Count(')')) { end--; continue; }
+                if (c == ')' && opens < closes)
+                {
+                    end--;
+                    closes--;
+                    continue;
+                }
                 break;
             }
             int scheme = www ? 4 : r.IndexOf("//") + 2;

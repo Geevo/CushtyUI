@@ -269,6 +269,9 @@ public sealed partial class HunspellDictionary
                 foreach (ushort c in a.Cont) _contClasses.Add(c);
             }
             a.Append = add == "0" ? "" : add;
+            // A rule taking or adding more than a word can hold never applies, and its length sizes buffers on
+            // the stack: one of 100,000 characters overflowed it.
+            if (a.Strip.Length > MaxWordLength || a.Append.Length > MaxWordLength) continue;
             a.Conds = ParseCondition(f.Length > 4 ? f[4] : ".");
             if (a.Conds.Length == 1 && a.Conds[0].Set == null && a.Conds[0].Literal == '.') a.Conds = [];
             list.Add(a);
@@ -393,6 +396,9 @@ public sealed partial class HunspellDictionary
             if (lineNo++ == 0)
             {
                 int.TryParse(line.Trim(), out count);
+                // The count is the file's word, sizing the table: each entry takes two characters at least, and
+                // 800,000,000 doubled past int.MaxValue, where finding its power of two never ended.
+                count = Math.Clamp(count, 0, text.Length / 2);
                 _buckets = new int[NextPow2(Math.Max(1024, count * 2))];
                 Array.Fill(_buckets, -1);
                 _tails = new int[_buckets.Length];
@@ -922,24 +928,31 @@ public sealed partial class HunspellDictionary
 
     // ---- compounds ----
 
+    // The steps a word's compounds may take: each split tried, each rule matched against. Splits multiply with a
+    // word's length where many of its pieces are words, and "a" compounding with "aa" and "aaa" made 28 letters
+    // take a second and 100 never finish; past the budget the word is called misspelt.
+    private const int CompoundSteps = 20_000;
+
     private int CompoundCheck(ReadOnlySpan<char> word, int depth)
     {
+        int budget = CompoundSteps;
         if (_compoundRules.Count > 0)
         {
             Span<int> parts = stackalloc int[Math.Min(word.Length, 32) + 1];
-            int r = RuleCompound(word, 0, parts, 0);
+            int r = RuleCompound(word, 0, parts, 0, ref budget);
             if (r >= 0) return r;
         }
         if (_compoundFlag == 0 && _compoundBegin == 0) return -1;
-        return FlagCompound(word, 0, default);
+        return FlagCompound(word, 0, default, ref budget);
     }
 
     // COMPOUNDRULE: split into roots whose flags spell out one of the rules.
-    private int RuleCompound(ReadOnlySpan<char> word, int at, Span<int> parts, int count)
+    private int RuleCompound(ReadOnlySpan<char> word, int at, Span<int> parts, int count, ref int budget)
     {
         if (count >= parts.Length) return -1;
         for (int end = at + _compoundMin; end <= word.Length; end++)
         {
+            if (--budget < 0) return -1;
             ReadOnlySpan<char> piece = word[at..end];
             for (int he = Find(piece); he >= 0; he = NextHomonym(he, piece))
             {
@@ -947,11 +960,11 @@ public sealed partial class HunspellDictionary
                 parts[count] = he;
                 if (end == word.Length)
                 {
-                    if (count + 1 >= 2 && MatchesAnyRule(parts[..(count + 1)])) return he;
+                    if (count + 1 >= 2 && MatchesAnyRule(parts[..(count + 1)], ref budget)) return he;
                 }
                 else
                 {
-                    int r = RuleCompound(word, end, parts, count + 1);
+                    int r = RuleCompound(word, end, parts, count + 1, ref budget);
                     if (r >= 0) return r;
                 }
             }
@@ -965,15 +978,16 @@ public sealed partial class HunspellDictionary
         return false;
     }
 
-    private bool MatchesAnyRule(ReadOnlySpan<int> parts)
+    private bool MatchesAnyRule(ReadOnlySpan<int> parts, ref int budget)
     {
         for (int r = 0; r < _compoundRules.Count; r++)
-            if (MatchRule(_compoundRules[r], _compoundRuleQuant[r], 0, parts)) return true;
+            if (MatchRule(_compoundRules[r], _compoundRuleQuant[r], 0, parts, ref budget)) return true;
         return false;
     }
 
-    private bool MatchRule(ushort[][] elems, byte[] quant, int e, ReadOnlySpan<int> parts)
+    private bool MatchRule(ushort[][] elems, byte[] quant, int e, ReadOnlySpan<int> parts, ref int budget)
     {
+        if (--budget < 0) return false;
         if (e == elems.Length) return parts.IsEmpty;
         bool Accepts(int he)
         {
@@ -983,25 +997,26 @@ public sealed partial class HunspellDictionary
         switch (quant[e])
         {
             case 1: // zero or more
-                if (MatchRule(elems, quant, e + 1, parts)) return true;
+                if (MatchRule(elems, quant, e + 1, parts, ref budget)) return true;
                 for (int i = 0; i < parts.Length && Accepts(parts[i]); i++)
-                    if (MatchRule(elems, quant, e + 1, parts[(i + 1)..])) return true;
+                    if (MatchRule(elems, quant, e + 1, parts[(i + 1)..], ref budget)) return true;
                 return false;
             case 2: // zero or one
-                if (MatchRule(elems, quant, e + 1, parts)) return true;
-                return !parts.IsEmpty && Accepts(parts[0]) && MatchRule(elems, quant, e + 1, parts[1..]);
+                if (MatchRule(elems, quant, e + 1, parts, ref budget)) return true;
+                return !parts.IsEmpty && Accepts(parts[0]) && MatchRule(elems, quant, e + 1, parts[1..], ref budget);
             default:
-                return !parts.IsEmpty && Accepts(parts[0]) && MatchRule(elems, quant, e + 1, parts[1..]);
+                return !parts.IsEmpty && Accepts(parts[0]) && MatchRule(elems, quant, e + 1, parts[1..], ref budget);
         }
     }
 
     // COMPOUNDFLAG / BEGIN / MIDDLE / END: a first part, then either a last part or another compound.
-    private int FlagCompound(ReadOnlySpan<char> word, int wordNum, ReadOnlySpan<char> previous)
+    private int FlagCompound(ReadOnlySpan<char> word, int wordNum, ReadOnlySpan<char> previous, ref int budget)
     {
         int min = _compoundMin;
         if (word.Length < min * 2 || wordNum >= _compoundWordMax) return -1; // not wordNum + 2 > max + 1: unset, max is int.MaxValue
         for (int i = min; i <= word.Length - min; i++)
         {
+            if (--budget < 0) return -1;
             ReadOnlySpan<char> first = word[..i], rest = word[i..];
             if (_checkCompoundTriple && i >= 2 && word[i - 1] == word[i]
                 && (word[i - 2] == word[i - 1] || (i + 1 < word.Length && word[i + 1] == word[i]))) continue;
@@ -1015,7 +1030,7 @@ public sealed partial class HunspellDictionary
                 int p2 = CompoundPart(rest, _compoundFlag, _compoundEnd, PartKind.Last);
                 if (p2 >= 0 && !(_checkCompoundDup && first.SequenceEqual(rest))) return p2;
             }
-            int deeper = FlagCompound(rest, wordNum + 1, first);
+            int deeper = FlagCompound(rest, wordNum + 1, first, ref budget);
             if (deeper >= 0) return deeper;
         }
         return -1;

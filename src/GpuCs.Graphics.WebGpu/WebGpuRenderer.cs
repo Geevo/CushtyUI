@@ -371,22 +371,28 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
             },
             UncapturedErrorCallbackInfo = new UncapturedErrorCallbackInfoFFI { Callback = &OnUncapturedError, Userdata1 = self },
         };
-        DeviceRequest request = default;
+        // The callback's state is native memory: given up on, the request may still finish at a later
+        // InstanceProcessEvents, writing where this frame's stack was. Freed when it has, kept when it hasn't.
+        var request = (DeviceRequest*)NativeMemory.AllocZeroed((nuint)sizeof(DeviceRequest));
         var info = new RequestDeviceCallbackInfoFFI
         {
             Mode = CallbackMode.AllowProcessEvents,
             Callback = &OnDeviceRequested,
-            Userdata1 = &request,
+            Userdata1 = request,
         };
         WebGPU_FFI.AdapterRequestDevice(adapter, &desc, info);
-        for (int i = 0; i < 10_000 && request.Done == 0; i++)
+        for (int i = 0; i < 10_000 && Volatile.Read(ref request->Done) == 0; i++)
         {
             WebGPU_FFI.InstanceProcessEvents(instanceH);
-            if (request.Done == 0) Thread.Sleep(1);
+            if (Volatile.Read(ref request->Done) == 0) Thread.Sleep(1);
         }
-        if (request.Status != RequestDeviceStatus.Success || (nuint)request.Device == 0)
-            throw new InvalidOperationException($"wgpuAdapterRequestDevice failed ({request.Status}).");
-        return request.Device;
+        if (Volatile.Read(ref request->Done) == 0)
+            throw new TimeoutException("wgpuAdapterRequestDevice did not finish in 10 s.");
+        DeviceRequest done = *request;
+        NativeMemory.Free(request);
+        if (done.Status != RequestDeviceStatus.Success || (nuint)done.Device == 0)
+            throw new InvalidOperationException($"wgpuAdapterRequestDevice failed ({done.Status}).");
+        return done.Device;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -507,17 +513,27 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
     private static AdapterHandle RequestAdapter(InstanceHandle instance, SurfaceHandle surface)
     {
         var options = new RequestAdapterOptionsFFI { CompatibleSurface = surface, PowerPreference = PowerPreference.HighPerformance };
-        AdapterRequest request = default;
-        var info = new RequestAdapterCallbackInfoFFI { Mode = CallbackMode.AllowProcessEvents, Callback = &OnAdapterRequested, Userdata1 = &request };
+        // Native memory, as for the device: kept if the request is given up on, as it may still finish.
+        var request = (AdapterRequest*)NativeMemory.AllocZeroed((nuint)sizeof(AdapterRequest));
+        var info = new RequestAdapterCallbackInfoFFI
+        {
+            Mode = CallbackMode.AllowProcessEvents,
+            Callback = &OnAdapterRequested,
+            Userdata1 = request,
+        };
         WebGPU_FFI.InstanceRequestAdapter(instance, &options, info);
-        for (int i = 0; i < 10_000 && request.Done == 0; i++)
+        for (int i = 0; i < 10_000 && Volatile.Read(ref request->Done) == 0; i++)
         {
             WebGPU_FFI.InstanceProcessEvents(instance);
-            if (request.Done == 0) Thread.Sleep(1);
+            if (Volatile.Read(ref request->Done) == 0) Thread.Sleep(1);
         }
-        if (request.Status != RequestAdapterStatus.Success || (nuint)request.Adapter == 0)
-            throw new InvalidOperationException($"wgpuInstanceRequestAdapter failed ({request.Status}).");
-        return request.Adapter;
+        if (Volatile.Read(ref request->Done) == 0)
+            throw new TimeoutException("wgpuInstanceRequestAdapter did not finish in 10 s.");
+        AdapterRequest done = *request;
+        NativeMemory.Free(request);
+        if (done.Status != RequestAdapterStatus.Success || (nuint)done.Adapter == 0)
+            throw new InvalidOperationException($"wgpuInstanceRequestAdapter failed ({done.Status}).");
+        return done.Adapter;
     }
 
     private static TextureFormat PickFormat(ReadOnlySpan<TextureFormat> formats)
@@ -1231,18 +1247,29 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
             WebGPU_FFI.CommandBufferRelease(commands);
             WebGPU_FFI.CommandEncoderRelease(encoder);
 
-            ReadbackState state = default;
-            var info = new BufferMapCallbackInfoFFI { Mode = CallbackMode.AllowProcessEvents, Callback = &OnReadbackMapped, Userdata1 = &state };
+            // Native memory: on a timeout the buffer is destroyed below and its callback still comes, aborted, at a
+            // later InstanceProcessEvents. Freed once it has come, kept if it hasn't.
+            var state = (ReadbackState*)NativeMemory.AllocZeroed((nuint)sizeof(ReadbackState));
+            var info = new BufferMapCallbackInfoFFI
+            {
+                Mode = CallbackMode.AllowProcessEvents,
+                Callback = &OnReadbackMapped,
+                Userdata1 = state,
+            };
             WebGPU_FFI.BufferMapAsync(staging, MapMode.Read, 0, (nuint)size, info);
             long deadline = System.Diagnostics.Stopwatch.GetTimestamp() + 30 * System.Diagnostics.Stopwatch.Frequency;
-            while (Volatile.Read(ref state.Done) == 0)
+            while (Volatile.Read(ref state->Done) == 0)
             {
                 WebGPU_FFI.InstanceProcessEvents(_instanceH);
-                if (Volatile.Read(ref state.Done) != 0) break;
-                if (System.Diagnostics.Stopwatch.GetTimestamp() > deadline) throw new TimeoutException("GPU readback did not finish in 30 s.");
+                if (Volatile.Read(ref state->Done) != 0) break;
+                if (System.Diagnostics.Stopwatch.GetTimestamp() > deadline)
+                    throw new TimeoutException("GPU readback did not finish in 30 s.");
                 Thread.Yield();
             }
-            if (state.Status != MapAsyncStatus.Success) throw new InvalidOperationException($"GPU readback failed ({state.Status}).");
+            MapAsyncStatus status = state->Status;
+            NativeMemory.Free(state);
+            if (status != MapAsyncStatus.Success)
+                throw new InvalidOperationException($"GPU readback failed ({status}).");
             var mapped = (byte*)WebGPU_FFI.BufferGetConstMappedRange(staging, 0, (nuint)size);
             for (int y = 0; y < h; y++)
                 new ReadOnlySpan<byte>(mapped + (long)y * stride, w * 4).CopyTo(rgba.Slice(y * w * 4, w * 4));

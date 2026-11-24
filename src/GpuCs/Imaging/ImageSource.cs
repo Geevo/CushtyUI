@@ -163,7 +163,7 @@ public sealed class ImageSource : IDisposable
     /// </summary>
     public static ImageSource FromPixels(int width, int height, ReadOnlySpan<byte> rgba, float density = 1)
     {
-        if (width <= 0 || height <= 0 || rgba.Length < width * height * 4)
+        if (width <= 0 || height <= 0 || rgba.Length < (long)width * height * 4)
             throw new ArgumentException($"Expected {width}x{height} RGBA pixels ({width * height * 4} bytes), got {rgba.Length}.");
         var source = new ImageSource(density, null);
         source.Finish(BuildLevels(width, height, rgba[..(width * height * 4)].ToArray()), null, notify: false);

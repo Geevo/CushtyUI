@@ -20,6 +20,7 @@ public sealed partial class RichTextState
     {
         _length = 0;
         _linkCount = 0;
+        _linkIds?.Clear();
         new HtmlReader(this).Read(html);
         if (_length == 0 || _text[_length - 1] != BlockSeparator) AppendRaw(BlockSeparator, NewTerminator(RichBlockKind.Paragraph, 0));
         Reset();

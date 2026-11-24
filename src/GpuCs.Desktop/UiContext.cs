@@ -163,10 +163,12 @@ public sealed class UiContext : ICompositorSink
     internal Func<string, bool>? UrlOpener { get; set; }
 
     /// <summary>
-    /// Opens <paramref name="url"/> (http, https, mailto or file) in the desktop's browser or the app it belongs to.
-    /// False when the host can't, or the desktop refused it. Headless, it is only recorded (<c>HeadlessHost.OpenedUrls</c>).
+    /// Opens <paramref name="url"/>, an http, https or mailto address, in the desktop's browser or mail app. False
+    /// for any other address (<see cref="GpuCs.Platform.Links.CanOpen"/>: a file, a share or another scheme would run
+    /// the program it names), when the host can't, or when the desktop refused it. Headless, it is only recorded
+    /// (<c>HeadlessHost.OpenedUrls</c>).
     /// </summary>
-    public bool OpenUrl(string url) => UrlOpener is { } open && open(url);
+    public bool OpenUrl(string url) => GpuCs.Platform.Links.CanOpen(url) && UrlOpener is { } open && open(url);
 
     /// <summary>Marks subsequent commands as caused by an input event (for latency measurement).</summary>
     internal void BeginInput(long stopwatchTimestamp) => _inputTimestamp = stopwatchTimestamp;

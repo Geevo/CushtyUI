@@ -34,7 +34,8 @@ public sealed class MarkdownTable
     /// <summary>The header's cells, each one paragraph with its inline marks.</summary>
     public IReadOnlyList<RichTextState> Header { get; }
 
-    /// <summary>The body's rows, each <see cref="ColumnCount"/> cells.</summary>
+    /// <summary>The body's rows, each <see cref="ColumnCount"/> cells. Cells are for showing: the empty ones are
+    /// one state, shared.</summary>
     public IReadOnlyList<RichTextState[]> Rows { get; }
 }
 
@@ -74,7 +75,16 @@ public sealed class MarkdownPart
 /// </summary>
 public sealed class MarkdownDocument
 {
+    // Cells read into the document's tables: a state each for those with text, an empty one shared by the rest.
+    // Past MaxCells with text, or MaxSlots in all (a reference each), a table ends and its lines are read as text:
+    // 6 KB of Markdown, a header of 1,000 columns and 1,000 rows of "|", made a million states and ran the process
+    // out of memory.
+    private const int MaxCells = 50_000;
+    private const int MaxSlots = 2_000_000;
     private readonly List<MarkdownPart> _parts = [];
+    private int _cells;
+    private int _slots;
+    private RichTextState? _emptyCell;
 
     private MarkdownDocument(string source) => Source = source;
 
@@ -107,7 +117,8 @@ public sealed class MarkdownDocument
                 _parts.Add(MarkdownPart.OfCode(code, language));
                 continue;
             }
-            if (i + 1 < lines.Length && !InParagraph(lines, i) && TableStart(line, lines[i + 1], out TextAlign[]? aligns))
+            if (i + 1 < lines.Length && !InParagraph(lines, i)
+                && TableStart(line, lines[i + 1], out TextAlign[]? aligns) && Fits(Cells(line), aligns!.Length))
             {
                 FlushRich(rich);
                 i = ReadTable(lines, i, aligns!);
@@ -216,28 +227,54 @@ public sealed class MarkdownDocument
 
     private int ReadTable(string[] lines, int i, TextAlign[] aligns)
     {
-        RichTextState[] header = Row(lines[i], aligns.Length);
+        RichTextState[] header = Row(Cells(lines[i]), aligns.Length);
         var rows = new List<RichTextState[]>();
         i += 2;
         while (i < lines.Length && !string.IsNullOrWhiteSpace(lines[i]) && lines[i].Contains('|'))
         {
-            rows.Add(Row(lines[i], aligns.Length));
+            List<string> cells = Cells(lines[i]);
+            if (!Fits(cells, aligns.Length))
+                break;
+            rows.Add(Row(cells, aligns.Length));
             i++;
         }
         _parts.Add(MarkdownPart.OfTable(new MarkdownTable(aligns, header, rows)));
         return i;
     }
 
-    private static RichTextState[] Row(string line, int columns)
+    // Whether a row's cells fit the budget, padded or cut to so many columns.
+    private bool Fits(List<string> cells, int columns)
     {
-        List<string> cells = Cells(line);
+        if (_slots + columns > MaxSlots)
+            return false;
+        int written = 0;
+        for (int c = 0; c < columns && c < cells.Count; c++)
+        {
+            if (cells[c].Length > 0)
+                written++;
+        }
+        return _cells + written <= MaxCells;
+    }
+
+    private RichTextState[] Row(List<string> cells, int columns)
+    {
         var row = new RichTextState[columns];
         for (int c = 0; c < columns; c++)
-            row[c] = RichTextState.FromMarkdown(c < cells.Count ? cells[c] : "");
+        {
+            if (c < cells.Count && cells[c].Length > 0)
+            {
+                row[c] = RichTextState.FromMarkdown(cells[c]);
+                _cells++;
+            }
+            else
+            {
+                row[c] = _emptyCell ??= RichTextState.FromMarkdown("");
+            }
+        }
+        _slots += columns;
         return row;
     }
 
-    // A row's cells: split at each pipe that isn't escaped or inside a code span, the outer pipes dropped.
     private static List<string> Cells(string line)
     {
         var cells = new List<string>();

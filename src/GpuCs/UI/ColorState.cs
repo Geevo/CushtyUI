@@ -57,6 +57,8 @@ public sealed class ColorState : IFieldPopup, ICommitField
     /// <summary>Sets the colour; true if it changed. A grey keeps the hue it had.</summary>
     public bool Set(ColorF color)
     {
+        // NaN passes Math.Clamp unchanged: a colour or value with one in it (from a screen reader, say) is refused.
+        if (float.IsNaN(color.R) || float.IsNaN(color.G) || float.IsNaN(color.B) || float.IsNaN(color.A)) return false;
         ColorF before = Color;
         float r = Math.Clamp(color.R, 0, 1), g = Math.Clamp(color.G, 0, 1), b = Math.Clamp(color.B, 0, 1);
         float max = MathF.Max(r, MathF.Max(g, b)), min = MathF.Min(r, MathF.Min(g, b)), d = max - min;
@@ -77,6 +79,7 @@ public sealed class ColorState : IFieldPopup, ICommitField
     // The saturation and brightness square.
     internal bool SetSv(float saturation, float brightness)
     {
+        if (float.IsNaN(saturation) || float.IsNaN(brightness)) return false;
         saturation = Math.Clamp(saturation, 0, 1);
         brightness = Math.Clamp(brightness, 0, 1);
         if (saturation == Saturation && brightness == Brightness) return false;

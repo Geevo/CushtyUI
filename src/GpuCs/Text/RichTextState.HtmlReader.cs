@@ -17,6 +17,9 @@ public sealed partial class RichTextState
 
         private readonly RichTextState _s = s;
         private readonly List<Open> _stack = new();
+        // Where in the stack each name is open, innermost last: an end tag for a name not open, 40,000 of them
+        // after 40,000 open tags, was a walk down the whole stack each.
+        private readonly Dictionary<string, List<int>> _openAt = new(StringComparer.Ordinal);
         private readonly List<RichBlockKind> _lists = new();
         private uint _marks;
         private int _link, _quote, _pre, _skip, _li, _wordLevel, _heading;
@@ -164,6 +167,12 @@ public sealed partial class RichTextState
                 Name = name, Marks = _marks, Link = _link, Lists = _lists.Count, Quote = _quote, Pre = _pre, Skip = _skip,
                 Li = _li, Heading = _heading, WordLevel = _wordLevel, Block = block,
             });
+            if (!_openAt.TryGetValue(name, out List<int>? positions))
+            {
+                positions = new List<int>();
+                _openAt[name] = positions;
+            }
+            positions.Add(_stack.Count - 1);
             switch (name)
             {
                 // A heading at the top level is one; in a list, a quote or code, bold.
@@ -240,29 +249,20 @@ public sealed partial class RichTextState
             }
         }
 
+        private int Innermost(string name) =>
+            _openAt.TryGetValue(name, out List<int>? at) && at.Count > 0 ? at[^1] : -1;
+
         private void CloseImplied(string name, string stopAt1, string stopAt2)
         {
-            for (int k = _stack.Count - 1; k >= 0; k--)
-            {
-                string n = _stack[k].Name;
-                if (n == stopAt1 || n == stopAt2) return;
-                if (n == name)
-                {
-                    PopTo(k);
-                    return;
-                }
-            }
+            int open = Innermost(name);
+            if (open >= 0 && open > Innermost(stopAt1) && open > Innermost(stopAt2)) PopTo(open);
         }
 
         private void Close(string name)
         {
-            for (int k = _stack.Count - 1; k >= 0; k--)
-                if (_stack[k].Name == name)
-                {
-                    PopTo(k);
-                    return;
-                }
-            if (IsBlock(name)) Break(); // a stray end of a block still ends one
+            int open = Innermost(name);
+            if (open >= 0) PopTo(open);
+            else if (IsBlock(name)) Break(); // a stray end of a block still ends one
         }
 
         // Closes the elements from the innermost to stack[k], restoring what each changed.
@@ -281,6 +281,8 @@ public sealed partial class RichTextState
                 _li = o.Li;
                 _heading = o.Heading;
                 _wordLevel = o.WordLevel;
+                List<int> at = _openAt[o.Name];
+                at.RemoveAt(at.Count - 1);
                 _stack.RemoveAt(j);
             }
         }

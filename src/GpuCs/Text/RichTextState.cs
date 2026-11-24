@@ -57,6 +57,10 @@ public sealed partial class RichTextState
     private int _length; // including the final '\n'
 
     private string?[] _links = new string?[8]; // link id - 1
+    // Past LinksSearched a document's links are found by address rather than one by one: 40,000 links of their
+    // own, in 600 KB of Markdown, were 800 million comparisons.
+    private const int LinksSearched = 16;
+    private Dictionary<string, int>? _linkIds;
     private int _linkCount;
 
     private int[] _blockEnd = new int[16]; // index of each block's '\n'
@@ -350,10 +354,27 @@ public sealed partial class RichTextState
 
     private int InternLink(string address)
     {
-        for (int i = 0; i < _linkCount; i++)
-            if (_links[i] == address || string.Equals(_links[i], address, StringComparison.Ordinal)) return i + 1;
+        if (_linkIds != null)
+        {
+            if (_linkIds.TryGetValue(address, out int known)) return known;
+        }
+        else
+        {
+            for (int i = 0; i < _linkCount; i++)
+                if (_links[i] == address || string.Equals(_links[i], address, StringComparison.Ordinal)) return i + 1;
+        }
         if (_linkCount == _links.Length) Array.Resize(ref _links, _linkCount * 2);
         _links[_linkCount++] = address;
+        if (_linkIds != null)
+        {
+            _linkIds[address] = _linkCount;
+        }
+        else if (_linkCount > LinksSearched)
+        {
+            _linkIds = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < _linkCount; i++)
+                _linkIds.TryAdd(_links[i]!, i + 1);
+        }
         return _linkCount;
     }
 

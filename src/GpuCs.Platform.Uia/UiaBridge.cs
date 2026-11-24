@@ -61,7 +61,8 @@ public sealed partial class UiaBridge : IDisposable
         if (root < 0) root = _frameOf(window);
         if (root < 0) return false;
         if (!_active) { _active = true; Refresh(force: true); }
-        _windowOfRoot[root] = window;
+        // Written on the window's thread, read on UI Automation's: under the same lock as the elements.
+        lock (_elements) _windowOfRoot[root] = window;
         result = UiaNative.UiaReturnRawElementProvider(window, wParam, lParam, ElementFor(root, window));
         return true;
     }
@@ -131,7 +132,10 @@ public sealed partial class UiaBridge : IDisposable
     internal Snapshot Current => Volatile.Read(ref _snapshot);
     internal ISemanticActions Actions => _actions;
     internal UiaElement Element(int visualId) => ElementFor(visualId);
-    internal bool WindowOf(int root, out nint window) => _windowOfRoot.TryGetValue(root, out window);
+    internal bool WindowOf(int root, out nint window)
+    {
+        lock (_elements) return _windowOfRoot.TryGetValue(root, out window);
+    }
 
     public void Dispose()
     {

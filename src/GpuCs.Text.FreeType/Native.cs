@@ -134,6 +134,7 @@ internal static unsafe partial class HB
 
     [LibraryImport(Lib)] public static partial nint hb_blob_create(byte* data, uint length, int mode, nint userData, nint destroy);
     [LibraryImport(Lib)] public static partial void hb_blob_destroy(nint blob);
+    [LibraryImport(Lib)] public static partial nint hb_blob_reference(nint blob);
     [LibraryImport(Lib)] public static partial nint hb_face_create(nint blob, uint index);
     [LibraryImport(Lib)] public static partial void hb_face_destroy(nint face);
     [LibraryImport(Lib)] public static partial nint hb_font_create(nint face);

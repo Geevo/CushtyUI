@@ -255,7 +255,9 @@ public sealed class SpellChecker : ISpellChecker
     /// <summary>Adds a word to the dictionary for good (and to <see cref="LearnedWordsFile"/>).</summary>
     public void Learn(string word)
     {
-        if (string.IsNullOrWhiteSpace(word) || !_learned.Add(word)) return;
+        // The file is a word a line, each trimmed as it's read: a word with a line's end in it would come back two.
+        if (string.IsNullOrWhiteSpace(word) || word.AsSpan().IndexOfAnyInRange('\0', '\u001f') >= 0
+            || word.Trim().Length != word.Length || !_learned.Add(word)) return;
         Interlocked.Increment(ref _version);
         if (_learnedFile == null) return;
         string? dir = Path.GetDirectoryName(_learnedFile);

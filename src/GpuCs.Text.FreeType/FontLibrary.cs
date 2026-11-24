@@ -17,7 +17,18 @@ public sealed unsafe class FontLibrary : IDisposable
     private readonly object _gate = new();
 
     internal int Count => Volatile.Read(ref _count);
-    internal FontData this[int index] => Volatile.Read(ref _fonts)[index];
+    // A shaper or rasterizer takes its own reference to a font's blob, so one still drawing after the library is
+    // disposed reads mapped memory; a font asked for after that is an error, not a read of an unmapped file.
+    internal FontData this[int index]
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return Volatile.Read(ref _fonts)[index];
+        }
+    }
+
+    private bool _disposed;
 
     /// <summary>Font file paths in registration order (index = <see cref="FontId"/>).</summary>
     public IEnumerable<string> Paths
@@ -66,11 +77,8 @@ public sealed unsafe class FontLibrary : IDisposable
                     return i;
                 }
             HB.EnsureResolver();
-            int n = System.Text.Encoding.UTF8.GetByteCount(path);
-            byte* name = stackalloc byte[n + 1];
-            System.Text.Encoding.UTF8.GetBytes(path, new Span<byte>(name, n));
-            name[n] = 0;
-            nint blob = HB.hb_blob_create_from_file(name); // memory-mapped where the platform allows
+            byte[] name = NullTerminated(path);
+            nint blob = FromFile(name); // memory-mapped where the platform allows
             uint length;
             byte* data = HB.hb_blob_get_data(blob, &length);
             if (data == null || length == 0)
@@ -203,13 +211,24 @@ public sealed unsafe class FontLibrary : IDisposable
             AddCore(path!, faceIndex, fallback: true, emoji);
     }
 
+    // On the heap: a path is the app's or fontconfig's, of any length, and a stackalloc of it could end the thread.
+    private static byte[] NullTerminated(string path)
+    {
+        byte[] name = new byte[System.Text.Encoding.UTF8.GetByteCount(path) + 1];
+        System.Text.Encoding.UTF8.GetBytes(path, name);
+        return name;
+    }
+
+    private static nint FromFile(byte[] name)
+    {
+        fixed (byte* pointer = name)
+            return HB.hb_blob_create_from_file(pointer);
+    }
+
     private static bool HasDrawableColor(string path, int faceIndex)
     {
-        int n = System.Text.Encoding.UTF8.GetByteCount(path);
-        byte* name = stackalloc byte[n + 1];
-        System.Text.Encoding.UTF8.GetBytes(path, new Span<byte>(name, n));
-        name[n] = 0;
-        nint blob = HB.hb_blob_create_from_file(name);
+        byte[] name = NullTerminated(path);
+        nint blob = FromFile(name);
         nint face = HB.hb_face_create(blob, (uint)faceIndex);
         bool color = (ColorGlyphPainter.Supported && ColorGlyphPainter.FaceHasColor(face))
             || (ColorBitmapsSupported && HBColor.hb_ot_color_has_png(face) != 0);
@@ -362,6 +381,7 @@ public sealed unsafe class FontLibrary : IDisposable
     {
         lock (_gate)
         {
+            _disposed = true;
             for (int i = 0; i < _count; i++) HB.hb_blob_destroy(_fonts[i].Blob);
             _count = 0;
         }
@@ -433,7 +453,7 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
         if (_fonts[i] == 0)
         {
             FontLibrary.FontData data = _library[i];
-            _blobs[i] = HB.hb_blob_create((byte*)data.Data, (uint)data.Length, HB.MemoryModeReadonly, 0, 0);
+            _blobs[i] = HB.hb_blob_reference(data.Blob); // kept mapped until this shaper is disposed
             _faces[i] = HB.hb_face_create(_blobs[i], (uint)data.FaceIndex);
             _fonts[i] = HB.hb_font_create(_faces[i]);
         }
@@ -741,6 +761,9 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
 
     public void LineBreaks(ReadOnlySpan<char> text, Span<byte> breaks)
     {
+        // libunibreak writes text.Length bytes through the pointer, whatever the span's length.
+        if (breaks.Length < text.Length)
+            throw new ArgumentException("Needs a byte for each character of the text.", nameof(breaks));
         if (!_hasBreaks || text.IsEmpty)
             for (int i = 0; i < text.Length; i++) breaks[i] = text[i] == ' ' ? LineBreak.Allow : LineBreak.No;
         else
@@ -819,7 +842,7 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
 {
     private readonly FontLibrary _library;
     private readonly nint _ft;
-    private nint[] _faces = [];
+    private nint[] _faces = [], _blobs = [];
     private float[] _sizes = [];
     private readonly ColorGlyphPainter? _color;
     private byte[] _scaled = new byte[64 * 64 * 4];   // a colour bitmap scaled from its strike
@@ -844,6 +867,7 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
         if (i >= _faces.Length)
         {
             Array.Resize(ref _faces, _library.Count);
+            Array.Resize(ref _blobs, _library.Count);
             Array.Resize(ref _sizes, _library.Count);
             _growths++;
         }
@@ -851,8 +875,11 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
         {
             FontLibrary.FontData data = _library[i];
             FT_FaceRec* f;
-            if (FT.FT_New_Memory_Face(_ft, (byte*)data.Data, new CLong(data.Length), new CLong(data.FaceIndex), &f) != 0) return null;
+            var length = new CLong(data.Length);
+            if (FT.FT_New_Memory_Face(_ft, (byte*)data.Data, length, new CLong(data.FaceIndex), &f) != 0)
+                return null;
             _faces[i] = (nint)f;
+            _blobs[i] = HB.hb_blob_reference(data.Blob); // FreeType reads the mapping: kept until this is disposed
         }
         var face = (FT_FaceRec*)_faces[i];
         if (_sizes[i] != pixelSize)
@@ -966,7 +993,8 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
     public void Dispose()
     {
         foreach (nint f in _faces) if (f != 0) FT.FT_Done_Face((FT_FaceRec*)f);
-        _faces = [];
+        foreach (nint blob in _blobs) if (blob != 0) HB.hb_blob_destroy(blob);
+        _faces = _blobs = [];
         _color?.Dispose();
         FT.FT_Done_FreeType(_ft);
     }

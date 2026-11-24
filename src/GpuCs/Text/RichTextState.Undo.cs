@@ -17,10 +17,11 @@ public sealed partial class RichTextState
         public Coalesce Kind;
     }
 
-    private Edit[] _undo = new Edit[32], _redo = new Edit[32];
+    // Allocated on the first edit: a document of many states, one a table cell, mostly never edited.
+    private Edit[] _undo = [], _redo = [];
     private int _undoCount, _redoCount;
-    private char[] _undoChars = new char[256], _redoChars = new char[256];
-    private uint[] _undoAttrs = new uint[256], _redoAttrs = new uint[256];
+    private char[] _undoChars = [], _redoChars = [];
+    private uint[] _undoAttrs = [], _redoAttrs = [];
     private int _undoUsed, _redoUsed;
     private int _group;
     private Coalesce _coalesce;
@@ -72,7 +73,7 @@ public sealed partial class RichTextState
             }
         }
         if (_undoCount == MaxUndo) DropOldest();
-        if (_undoCount == _undo.Length) Array.Resize(ref _undo, _undoCount * 2);
+        if (_undoCount == _undo.Length) Array.Resize(ref _undo, Math.Max(32, _undoCount * 2));
         EnsureArena(ref _undoChars, ref _undoAttrs, _undoUsed + remove);
         Array.Copy(_text, pos, _undoChars, _undoUsed, remove);
         Array.Copy(_attr, pos, _undoAttrs, _undoUsed, remove);
@@ -98,7 +99,7 @@ public sealed partial class RichTextState
     private static void EnsureArena(ref char[] chars, ref uint[] attrs, int n)
     {
         if (chars.Length >= n) return;
-        int size = Math.Max(n, chars.Length * 2);
+        int size = Math.Max(Math.Max(n, 256), chars.Length * 2);
         Array.Resize(ref chars, size);
         Array.Resize(ref attrs, size);
     }
@@ -122,7 +123,7 @@ public sealed partial class RichTextState
         while (fromCount > 0 && from[fromCount - 1].Group == group)
         {
             Edit e = from[--fromCount];
-            if (toCount == to.Length) Array.Resize(ref to, toCount * 2);
+            if (toCount == to.Length) Array.Resize(ref to, Math.Max(32, toCount * 2));
             EnsureArena(ref toChars, ref toAttrs, toUsed + e.Other);
             Array.Copy(_text, e.Pos, toChars, toUsed, e.Other);
             Array.Copy(_attr, e.Pos, toAttrs, toUsed, e.Other);
