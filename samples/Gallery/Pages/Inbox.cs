@@ -8,7 +8,7 @@ using GpuCs.Text;
 using GpuCs.UI;
 using static Parts;
 
-public sealed partial class GalleryApp
+public sealed partial class InboxPage(GalleryApp app)
 {
     private const int MailCount = 100_000;
     private const int MailRowHeight = 68;
@@ -60,20 +60,21 @@ public sealed partial class GalleryApp
     private static readonly string[] MailFolders = ["Inbox", "Starred", "Archive"];
     private static readonly DateTime MailNow = new(2026, 11, 16, 9, 41, 0);
 
-    private readonly byte[] _mail = new byte[MailCount];
-    private readonly int[] _mailRows = new int[MailCount];
-    private int _mailShown;
-    private int _mailFolder;
-    private int _mailOpen = -1;
-    private int _mailUnreadInbox;
-    private int _mailStarredCount;
-    private int _mailArchivedCount;
-    private int _mailSearchVersion = -1;
-    private bool _mailUnreadOnly;
-    private bool _mailStale = true;
-    private bool _mailReady;
-    private readonly TextEditor _mailSearch = new(48);
-    private readonly KeyState _mailKey = new();
+    private readonly byte[] _flags = new byte[MailCount];
+    private readonly int[] _rows = new int[MailCount];
+    private int _shown;
+    private int _folder;
+    private int _open = -1;
+    private int _unreadInInbox;
+    private int _starredCount;
+    private int _archivedCount;
+    private int _searchVersion = -1;
+    private bool _unreadOnly;
+    private bool _stale = true;
+    private bool _ready;
+    private readonly TextEditor _search = new(48);
+    private readonly KeyState _rowKey = new();
+    private readonly GalleryApp _app = app;
 
     // The names in lower case for the made-up addresses, the accent taken off.
     private static string[] Lower(string[] names)
@@ -86,7 +87,7 @@ public sealed partial class GalleryApp
 
     // A well-mixed number from a message's index (a multiply and two xor-shifts), so the made-up mail looks
     // random but is the same on every run.
-    private static uint MailHash(int index)
+    internal static uint MailHash(int index)
     {
         uint hash = ((uint)index * 2654435761u) + 0x9E3779B9u;
         hash ^= hash >> 15;
@@ -107,12 +108,12 @@ public sealed partial class GalleryApp
     // Newest first: one every seven minutes or so, back from this morning.
     private static DateTime MailTime(int mail) => MailNow.AddMinutes(-((mail * 7) + (int)(MailHash(mail) % 5)));
 
-    private void InitInbox()
+    private void Seed()
     {
-        _mailReady = true;
-        _mailUnreadInbox = 0;
-        _mailStarredCount = 0;
-        _mailArchivedCount = 0;
+        _ready = true;
+        _unreadInInbox = 0;
+        _starredCount = 0;
+        _archivedCount = 0;
         for (int i = 0; i < MailCount; i++)
         {
             uint hash = MailHash(i + 31);
@@ -128,23 +129,23 @@ public sealed partial class GalleryApp
                 flags |= MailUnread;
             if (hash % 41 == 3)
                 flags |= MailStarred;
-            _mail[i] = flags;
+            _flags[i] = flags;
             if ((flags & MailUnread) != 0)
-                _mailUnreadInbox++;
+                _unreadInInbox++;
             if ((flags & MailStarred) != 0)
-                _mailStarredCount++;
+                _starredCount++;
         }
         // It opens on the newest message, read.
-        _mailOpen = 0;
-        SetMail(0, MailUnread, false);
-        _mailStale = true;
+        _open = 0;
+        SetFlag(0, MailUnread, false);
+        _stale = true;
     }
 
-    private bool MailIn(int mail, ReadOnlySpan<char> query)
+    private bool Shows(int mail, ReadOnlySpan<char> query)
     {
-        byte flags = _mail[mail];
+        byte flags = _flags[mail];
         bool archived = (flags & MailArchived) != 0;
-        bool inFolder = _mailFolder switch
+        bool inFolder = _folder switch
         {
             0 => !archived,                      // Inbox
             1 => (flags & MailStarred) != 0,     // Starred, archived or not
@@ -152,7 +153,7 @@ public sealed partial class GalleryApp
         };
         if (!inFolder)
             return false;
-        if (_mailUnreadOnly && (flags & MailUnread) == 0)
+        if (_unreadOnly && (flags & MailUnread) == 0)
             return false;
         if (query.IsEmpty)
             return true;
@@ -163,26 +164,26 @@ public sealed partial class GalleryApp
 
     // The messages the list shows, newest first. Made again when the folder, the filter or the search changes;
     // reading or starring a message leaves it where it is until then.
-    private void MailFilter()
+    private void Filter()
     {
-        if (!_mailStale && _mailSearchVersion == _mailSearch.TextVersion)
+        if (!_stale && _searchVersion == _search.TextVersion)
             return;
-        _mailStale = false;
-        _mailSearchVersion = _mailSearch.TextVersion;
-        ReadOnlySpan<char> query = _mailSearch.Text.Trim();
-        _mailShown = 0;
+        _stale = false;
+        _searchVersion = _search.TextVersion;
+        ReadOnlySpan<char> query = _search.Text.Trim();
+        _shown = 0;
         for (int i = 0; i < MailCount; i++)
         {
-            if (MailIn(i, query))
-                _mailRows[_mailShown++] = i;
+            if (Shows(i, query))
+                _rows[_shown++] = i;
         }
     }
 
-    private void ShowInbox(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
-        if (!_mailReady)
-            InitInbox();
-        MailFilter();
+        if (!_ready)
+            Seed();
+        Filter();
         Theme theme = ui.Theme;
         Header(ui, "SHOWCASE", "Inbox",
             "A mail inbox with 100,000 messages. Only the rows in view exist, so it scrolls at the screen's rate and "
@@ -199,18 +200,18 @@ public sealed partial class GalleryApp
             clip: true,
             shadow: new BoxShadow(0, 1, 2, shadow)))
         {
-            MailSidebar(ui, theme);
+            Sidebar(ui, theme);
             ui.Box(key: 2, role: Role.Decoration, width: 1, fillHeight: true, fill: theme.Border);
-            MailList(ui, theme);
+            MessageList(ui, theme);
             ui.Box(key: 4, role: Role.Decoration, width: 1, fillHeight: true, fill: theme.Border);
-            MailReader(ui, theme);
+            Reader(ui, theme);
         }
     }
 
-    private void MailSidebar(Ui<Command> ui, Theme theme)
+    private void Sidebar(Ui<Command> ui, Theme theme)
     {
         // Where the window is narrow, the folders are their icons, named in a tooltip, to leave the reader room.
-        bool narrow = ui.Below(Wide);
+        bool narrow = ui.Below(GalleryApp.Wide);
         using (ui.Column(
             key: 1,
             role: Role.Group,
@@ -231,7 +232,7 @@ public sealed partial class GalleryApp
                     textColor: theme.MutedText);
             for (int folder = 0; folder < MailFolders.Length; folder++)
             {
-                bool on = folder == _mailFolder;
+                bool on = folder == _folder;
                 ColorF fill = on ? theme.Selection : ColorF.Transparent;
                 ColorF hoverFill = on ? theme.Selection : theme.Hover;
                 using (ui.Row(
@@ -247,7 +248,7 @@ public sealed partial class GalleryApp
                     fill: fill,
                     hoverFill: hoverFill,
                     pressedFill: theme.Pressed,
-                    onClick: new Msg(Act.InboxFolder, folder)).Role(Role.Tab, on))
+                    onClick: PickFolderCommand(folder)).Role(Role.Tab, on))
                 {
                     VectorPath icon = folder switch
                     {
@@ -271,9 +272,9 @@ public sealed partial class GalleryApp
                         fontSize: Look.Small + 0.5f).Bold(on);
                     int count = folder switch
                     {
-                        0 => _mailUnreadInbox,
-                        1 => _mailStarredCount,
-                        _ => _mailArchivedCount,
+                        0 => _unreadInInbox,
+                        1 => _starredCount,
+                        _ => _archivedCount,
                     };
                     if (count > 0)
                     {
@@ -293,9 +294,9 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void MailList(Ui<Command> ui, Theme theme)
+    private void MessageList(Ui<Command> ui, Theme theme)
     {
-        using (ui.Column(key: 3, width: ui.ByWidth(Wide, 300, 410), fillHeight: true))
+        using (ui.Column(key: 3, width: ui.ByWidth(GalleryApp.Wide, 300, 410), fillHeight: true))
         {
             using (ui.Row(
                 key: 1,
@@ -317,24 +318,23 @@ public sealed partial class GalleryApp
                 {
                     ui.Icon(Look.Search, key: 1, role: Role.Decoration, size: 16, textColor: theme.MutedText);
                     ui.TextField(
-                        _mailSearch,
+                        _search,
                         "Search mail",
                         key: "mail-search",
                         label: "Search mail",
                         grow: true,
                         padding: (0, 6),
                         fill: ColorF.Transparent,
-                        border: (0, ColorF.Transparent),
-                        onChange: new Msg(Act.InboxSearch));
+                        border: (0, ColorF.Transparent));
                 }
                 using (ui.Segmented(key: 2, label: "Show"))
                 {
-                    ui.Segment(!_mailUnreadOnly, new Msg(Act.InboxUnreadOnly, 0), "All", key: 1);
-                    ui.Segment(_mailUnreadOnly, new Msg(Act.InboxUnreadOnly, 1), "Unread", key: 2);
+                    ui.Segment(!_unreadOnly, ShowUnreadOnlyCommand(false), "All", key: 1);
+                    ui.Segment(_unreadOnly, ShowUnreadOnlyCommand(true), "Unread", key: 2);
                 }
             }
             ui.Text(
-                $"{_mailShown:N0} shown",
+                $"{_shown:N0} shown",
                 key: 2,
                 padding: (18, 0),
                 fontSize: Look.Caption,
@@ -342,23 +342,23 @@ public sealed partial class GalleryApp
             using (Element<Command> list = ui.Column(
                 key: "mail-list",
                 role: Role.List,
-                label: MailFolders[_mailFolder],
+                label: MailFolders[_folder],
                 fillWidth: true,
                 grow: true,
                 padding: new Edges(8, 6, 8, 8),
                 gap: 2,
-                scrollbars: true).Virtualize(_mailShown, MailRowHeight))
+                scrollbars: true).Virtualize(_shown, MailRowHeight))
             {
                 VirtualWindow rows = list.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
-                    MailRow(ui, row, theme);
+                    MessageRow(ui, row, theme);
             }
-            if (_mailShown == 0)
+            if (_shown == 0)
             {
                 string empty;
-                if (_mailSearch.Length > 0)
+                if (_search.Length > 0)
                     empty = "No message matches.";
-                else if (_mailFolder == 2)
+                else if (_folder == 2)
                     empty = "Nothing archived yet.";
                 else
                     empty = "Nothing here.";
@@ -367,13 +367,13 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void MailRow(Ui<Command> ui, int row, Theme theme)
+    private void MessageRow(Ui<Command> ui, int row, Theme theme)
     {
-        int mail = _mailRows[row];
-        byte flags = _mail[mail];
+        int mail = _rows[row];
+        byte flags = _flags[mail];
         bool unread = (flags & MailUnread) != 0;
         bool starred = (flags & MailStarred) != 0;
-        bool open = mail == _mailOpen;
+        bool open = mail == _open;
         int first = MailFirstOf(mail);
         int last = MailLastOf(mail);
         ColorF tone = Look.Accents[(first + last) % Look.Accents.Length];
@@ -391,10 +391,10 @@ public sealed partial class GalleryApp
             radius: Look.ControlRadius - 2,
             fill: fill,
             hoverFill: hoverFill,
-            onClick: new Msg(Act.InboxOpen, mail))
+            onClick: OpenMessageCommand(mail))
             .Role(Role.Option, open)
             .Description(MailTopics[MailTopicOf(mail)])
-            .OnKey(_mailKey, new Msg(Act.InboxKey, row))
+            .OnKey(_rowKey, RowKeyCommand(row))
             .Focusable())
         {
             ColorF dot = unread ? theme.Accent : ColorF.Transparent;
@@ -421,7 +421,7 @@ public sealed partial class GalleryApp
                         fontSize: Look.Small + 0.5f,
                         ellipsis: true).Bold(unread);
                     ColorF whenColor = theme.Readable(unread ? theme.Accent : theme.MutedText, under);
-                    MailWhen(ui, mail, 2).FontSize(Look.Caption).TextColor(whenColor).Bold(unread);
+                    When(ui, mail, 2).FontSize(Look.Caption).TextColor(whenColor).Bold(unread);
                 }
                 ui.Text(MailTopics[MailTopicOf(mail)], key: 2, fontSize: Look.Small, ellipsis: true).Bold(unread);
                 ui.Text(
@@ -440,7 +440,7 @@ public sealed partial class GalleryApp
                 radius: 8,
                 hoverFill: theme.Hover,
                 pressedFill: theme.Pressed,
-                onClick: new Msg(Act.InboxStar, mail)).Role(Role.Checkbox, starred))
+                onClick: ToggleStarCommand(mail)).Role(Role.Checkbox, starred))
             {
                 ui.Icon(
                     starred ? Look.StarFill : Look.Star,
@@ -454,7 +454,7 @@ public sealed partial class GalleryApp
 
     // When a message came: the time today, Yesterday, the weekday this week, else the day and month, and the year
     // when it isn't this one. Each $"..." is its own ui.Text, so none makes a string.
-    private static Element<Command> MailWhen(Ui<Command> ui, int mail, int key)
+    private static Element<Command> When(Ui<Command> ui, int mail, int key)
     {
         DateTime at = MailTime(mail);
         int days = (MailNow.Date - at.Date).Days;
@@ -472,11 +472,11 @@ public sealed partial class GalleryApp
         return text.Key(key);
     }
 
-    private void MailReader(Ui<Command> ui, Theme theme)
+    private void Reader(Ui<Command> ui, Theme theme)
     {
         using (ui.Column(key: 5, grow: true, fillHeight: true))
         {
-            if (_mailOpen < 0)
+            if (_open < 0)
             {
                 using (ui.Column(key: 1, grow: true, fillWidth: true, center: true, gap: 10))
                 {
@@ -490,8 +490,8 @@ public sealed partial class GalleryApp
                 }
                 return;
             }
-            int mail = _mailOpen;
-            byte flags = _mail[mail];
+            int mail = _open;
+            byte flags = _flags[mail];
             bool starred = (flags & MailStarred) != 0;
             bool archived = (flags & MailArchived) != 0;
             int first = MailFirstOf(mail);
@@ -507,11 +507,11 @@ public sealed partial class GalleryApp
                 alignItems: Align.Center))
             {
                 string archiveName = archived ? "Move to the inbox" : "Archive";
-                IconButton(ui, 1, Look.Archive, archiveName, theme.MutedText, new Msg(Act.InboxArchive, mail));
+                IconButton(ui, 1, Look.Archive, archiveName, theme.MutedText, ArchiveCommand(mail));
                 VectorPath star = starred ? Look.StarFill : Look.Star;
                 ColorF starColor = starred ? theme.Warning : theme.MutedText;
-                IconButton(ui, 2, star, starred ? "Unstar" : "Star", starColor, new Msg(Act.InboxStar, mail));
-                IconButton(ui, 3, Look.Mail, "Mark as unread", theme.MutedText, new Msg(Act.InboxUnread, mail));
+                IconButton(ui, 2, star, starred ? "Unstar" : "Star", starColor, ToggleStarCommand(mail));
+                IconButton(ui, 3, Look.Mail, "Mark as unread", theme.MutedText, MarkUnreadCommand(mail));
                 ui.Spacer(key: 4);
                 ui.Text($"{mail + 1:N0} of {MailCount:N0}", key: 5, fontSize: Look.Caption, textColor: theme.MutedText);
             }
@@ -557,7 +557,7 @@ public sealed partial class GalleryApp
                             fontSize: Look.Small,
                             textColor: theme.MutedText,
                             ellipsis: true);
-                        MailFull(ui, mail, 3).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
+                        FullDate(ui, mail, 3).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                     }
                 }
                 using (ui.Column(key: 3, fillWidth: true, gap: 12))
@@ -574,7 +574,7 @@ public sealed partial class GalleryApp
     }
 
     // The date in full, for the reader.
-    private static Element<Command> MailFull(Ui<Command> ui, int mail, int key)
+    private static Element<Command> FullDate(Ui<Command> ui, int mail, int key)
     {
         DateTime at = MailTime(mail);
         return ui.Text(
@@ -582,131 +582,147 @@ public sealed partial class GalleryApp
             key: key);
     }
 
-    private void SetMail(int mail, byte flag, bool on)
+    private void SetFlag(int mail, byte flag, bool on)
     {
-        byte was = _mail[mail];
+        byte was = _flags[mail];
         byte now = on ? (byte)(was | flag) : (byte)(was & ~flag);
         if (now == was)
             return;
-        _mail[mail] = now;
+        _flags[mail] = now;
         static bool InInbox(byte flags) => (flags & MailArchived) == 0 && (flags & MailUnread) != 0;
-        _mailUnreadInbox += (InInbox(now) ? 1 : 0) - (InInbox(was) ? 1 : 0);
-        _mailStarredCount += ((now & MailStarred) != 0 ? 1 : 0) - ((was & MailStarred) != 0 ? 1 : 0);
-        _mailArchivedCount += ((now & MailArchived) != 0 ? 1 : 0) - ((was & MailArchived) != 0 ? 1 : 0);
+        _unreadInInbox += (InInbox(now) ? 1 : 0) - (InInbox(was) ? 1 : 0);
+        _starredCount += ((now & MailStarred) != 0 ? 1 : 0) - ((was & MailStarred) != 0 ? 1 : 0);
+        _archivedCount += ((now & MailArchived) != 0 ? 1 : 0) - ((was & MailArchived) != 0 ? 1 : 0);
     }
 
     // Takes message i out of the list (archived out of the inbox, or back out of the archive), keeping the rest.
-    private void DropMailRow(int mail)
+    private void DropRow(int mail)
     {
-        int at = Array.IndexOf(_mailRows, mail, 0, _mailShown);
+        int at = Array.IndexOf(_rows, mail, 0, _shown);
         if (at < 0)
             return;
-        Array.Copy(_mailRows, at + 1, _mailRows, at, _mailShown - at - 1);
-        _mailShown--;
+        Array.Copy(_rows, at + 1, _rows, at, _shown - at - 1);
+        _shown--;
         // The next message opens in its place, as mail apps do.
-        _mailOpen = _mailShown == 0 ? -1 : _mailRows[Math.Min(at, _mailShown - 1)];
-        if (_mailOpen >= 0)
-            SetMail(_mailOpen, MailUnread, false);
+        _open = _shown == 0 ? -1 : _rows[Math.Min(at, _shown - 1)];
+        if (_open >= 0)
+            SetFlag(_open, MailUnread, false);
     }
 
-    private void OpenMailRow(int row)
+    private void OpenRow(int row)
     {
-        if (_mailShown == 0)
+        if (_shown == 0)
             return;
-        row = Math.Clamp(row, 0, _mailShown - 1);
-        _mailOpen = _mailRows[row];
-        SetMail(_mailOpen, MailUnread, false);
-        ScrollToRow("mail-list", row);
-        Focus(MailRowKey + row);
+        row = Math.Clamp(row, 0, _shown - 1);
+        _open = _rows[row];
+        SetFlag(_open, MailUnread, false);
+        _app.ScrollListToRow("mail-list", row);
+        _app.FocusKey(MailRowKey + row);
     }
 
-    private void ArchiveMail(int mail)
+    [Command]
+    private void Archive(int mail)
     {
-        bool archived = (_mail[mail] & MailArchived) != 0;
-        SetMail(mail, MailArchived, !archived);
-        if (_mailFolder != 1)
-            DropMailRow(mail);
+        bool archived = (_flags[mail] & MailArchived) != 0;
+        SetFlag(mail, MailArchived, !archived);
+        if (_folder != 1)
+            DropRow(mail);
     }
 
-    private void UpdateInbox(Msg msg)
+    [Command]
+    private void PickFolder(int folder)
     {
-        switch (msg.Action)
-        {
-            case Act.InboxFolder:
-                _mailFolder = msg.Id;
-                _mailOpen = -1;
-                _mailStale = true;
-                break;
-            case Act.InboxUnreadOnly:
-                _mailUnreadOnly = msg.Id == 1;
-                _mailStale = true;
-                break;
-            case Act.InboxSearch:
-                break; // the list filters as it renders
-            case Act.InboxOpen:
-                _mailOpen = msg.Id;
-                SetMail(msg.Id, MailUnread, false);
-                break;
-            case Act.InboxStar:
-                SetMail(msg.Id, MailStarred, (_mail[msg.Id] & MailStarred) == 0);
-                break;
-            case Act.InboxUnread:
-                SetMail(msg.Id, MailUnread, true);
-                _mailOpen = -1;
-                break;
-            case Act.InboxArchive:
-                ArchiveMail(msg.Id);
-                break;
-            case Act.InboxKey:
-                MailKey(msg.Id);
-                break;
-        }
+        _folder = folder;
+        _open = -1;
+        _stale = true;
+    }
+
+    [Command]
+    private void ShowUnreadOnly(bool unreadOnly)
+    {
+        _unreadOnly = unreadOnly;
+        _stale = true;
+    }
+
+    [Command]
+    private void OpenMessage(int mail)
+    {
+        _open = mail;
+        SetFlag(mail, MailUnread, false);
+    }
+
+    [Command]
+    private void ToggleStar(int mail) => SetFlag(mail, MailStarred, (_flags[mail] & MailStarred) == 0);
+
+    [Command]
+    private void MarkUnread(int mail)
+    {
+        SetFlag(mail, MailUnread, true);
+        _open = -1;
     }
 
     // A key pressed on the list's row: the arrows, Home and End move, S stars, U marks unread and E archives.
-    private void MailKey(int row)
+    [Command]
+    private void RowKey(int row)
     {
-        if (row >= _mailShown)
+        if (row >= _shown)
         {
-            _mailKey.Handled = false;
+            _rowKey.Handled = false;
             return;
         }
-        int mail = _mailRows[row];
-        if (_mailKey.Is(Keys.Down))
+        int mail = _rows[row];
+        if (_rowKey.Is(Keys.Down))
         {
-            OpenMailRow(row + 1);
+            OpenRow(row + 1);
         }
-        else if (_mailKey.Is(Keys.Up))
+        else if (_rowKey.Is(Keys.Up))
         {
-            OpenMailRow(row - 1);
+            OpenRow(row - 1);
         }
-        else if (_mailKey.Is(Keys.Home))
+        else if (_rowKey.Is(Keys.Home))
         {
-            OpenMailRow(0);
+            OpenRow(0);
         }
-        else if (_mailKey.Is(Keys.End))
+        else if (_rowKey.Is(Keys.End))
         {
-            OpenMailRow(_mailShown - 1);
+            OpenRow(_shown - 1);
         }
-        else if (_mailKey.Is(Keys.S))
+        else if (_rowKey.Is(Keys.S))
         {
-            SetMail(mail, MailStarred, (_mail[mail] & MailStarred) == 0);
+            SetFlag(mail, MailStarred, (_flags[mail] & MailStarred) == 0);
         }
-        else if (_mailKey.Is(Keys.U))
+        else if (_rowKey.Is(Keys.U))
         {
-            SetMail(mail, MailUnread, true);
-            if (_mailOpen == mail)
-                _mailOpen = -1;
+            SetFlag(mail, MailUnread, true);
+            if (_open == mail)
+                _open = -1;
         }
-        else if (_mailKey.Is(Keys.E))
+        else if (_rowKey.Is(Keys.E))
         {
-            ArchiveMail(mail);
-            if (_mailShown > 0)
-                Focus(MailRowKey + Math.Min(row, _mailShown - 1));
+            Archive(mail);
+            if (_shown > 0)
+                _app.FocusKey(MailRowKey + Math.Min(row, _shown - 1));
         }
         else
         {
-            _mailKey.Handled = false;
+            _rowKey.Handled = false;
         }
+    }
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    private InboxPage? _inboxPage;
+
+    internal void ScrollListToRow(string list, int row) => ScrollToRow(list, row);
+
+    // Files makes its folders' dates from the same hash.
+    private static uint MailHash(int index) => InboxPage.MailHash(index);
+
+    private void ShowInbox(Ui<Command> ui) => (_inboxPage ??= new InboxPage(this)).Render(ui);
+
+    private static void UpdateInbox(Msg msg)
+    {
     }
 }

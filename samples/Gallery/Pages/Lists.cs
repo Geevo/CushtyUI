@@ -8,7 +8,7 @@ using GpuCs.Text;
 using GpuCs.UI;
 using static Parts;
 
-public sealed partial class GalleryApp
+public sealed partial class ListsPage
 {
     private const int PeopleCount = 100_000;
     private const int OrderCount = 100_000;
@@ -44,6 +44,15 @@ public sealed partial class GalleryApp
         ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
     private static readonly string[] Statuses = ["Paid", "Shipped", "Pending", "Refunded"];
+
+    // The cities the Fields page's search offers: where the people live.
+    private static readonly string[] Cities =
+    [
+        "Amsterdam", "Athens", "Barcelona", "Berlin", "Bristol", "Brussels", "Budapest", "Copenhagen", "Dublin",
+        "Edinburgh", "Florence", "Geneva", "Hamburg", "Helsinki", "Krakow", "Lisbon", "London", "Lyon", "Madrid",
+        "Manchester", "Milan", "Munich", "Naples", "Oslo", "Paris", "Porto", "Prague", "Reykjavik", "Riga", "Rome",
+        "Seville", "Stockholm", "Tallinn", "Valencia", "Venice", "Vienna", "Vilnius", "Warsaw", "Zurich",
+    ];
 
     private struct Person
     {
@@ -229,14 +238,14 @@ public sealed partial class GalleryApp
         return root;
     }
 
-    private void InitLists()
+    public ListsPage()
     {
         FilterPeople();
         SortOrders();
         FlattenTree();
     }
 
-    private void ShowLists(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         Header(ui, "COMPONENTS", "Lists and data",
@@ -267,7 +276,7 @@ public sealed partial class GalleryApp
             using (Element<Command> table = ui.Table(
                 _orderTable,
                 OrderCount,
-                new Msg(Act.OrderTable),
+                OrdersChangedCommand,
                 key: 1,
                 label: "Orders"))
             {
@@ -292,7 +301,7 @@ public sealed partial class GalleryApp
                     border: (1, theme.Border),
                     clip: true))
                 {
-                    ui.TreeView(_folders, _treeRows, _treeCount, new Msg(Act.Folders), key: 1, label: "Project");
+                    ui.TreeView(_folders, _treeRows, _treeCount, FoldersChangedCommand, key: 1, label: "Project");
                 }
                 FolderStatus(ui).Key(2).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
             }
@@ -334,7 +343,7 @@ public sealed partial class GalleryApp
                     padding: 0,
                     border: (0, ColorF.Transparent),
                     fill: ColorF.Transparent,
-                    onChange: new Msg(Act.PeopleSearch));
+                    onChange: FilterPeopleCommand);
             }
             ui.Text($"{_shownCount:N0} of {PeopleCount:N0}", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             ui.Spacer(key: 3);
@@ -405,7 +414,7 @@ public sealed partial class GalleryApp
                 radius: Look.ControlRadius - 2,
                 fill: fill,
                 hoverFill: hoverFill,
-                onClick: new Msg(Act.Person, index)).Role(Role.Option, selected))
+                onClick: PickPersonCommand(index)).Role(Role.Option, selected))
             {
                 // An avatar: the initials on a tint of a colour picked from the name.
                 ColorF tone = Look.Accents[(person.First + person.Last) % Look.Accents.Length];
@@ -502,7 +511,7 @@ public sealed partial class GalleryApp
             fill: fill,
             hoverFill: hoverFill,
             border: (borderWidth, border),
-            onClick: new Msg(Act.Tile, tile),
+            onClick: ToggleTileCommand(tile),
             animate: theme.Spring).Role(Role.Checkbox, picked))
         {
             using (ui.Row(key: 1))
@@ -571,44 +580,42 @@ public sealed partial class GalleryApp
         return ui.Text(node.Name);
     }
 
-    private void UpdateLists(Msg msg)
+    // A person clicked again is let go.
+    [Command]
+    private void PickPerson(int person) => _person = _person == person ? -1 : person;
+
+    // The table selects and resizes by itself; a sort puts the orders in the new order.
+    [Command]
+    private void OrdersChanged()
     {
-        switch (msg.Action)
+        if (_orderTable.Action == TableAction.Sort)
+            SortOrders();
+    }
+
+    [Command]
+    private void FoldersChanged()
+    {
+        int row = _folders.Target;
+        if ((uint)row >= (uint)_treeCount)
+            return;
+        Node node = _treeNodes[row];
+        switch (_folders.Action)
         {
-            case Act.PeopleSearch:
-                FilterPeople();
+            case TreeAction.Expand or TreeAction.Collapse:
+                Toggle(node, _folders.Action == TreeAction.Expand);
                 break;
-            case Act.Person:
-                _person = _person == msg.Id ? -1 : msg.Id;
-                break;
-            case Act.OrderTable when _orderTable.Action == TableAction.Sort:
-                SortOrders();
-                break;
-            case Act.Folders:
-                {
-                    int row = _folders.Target;
-                    if ((uint)row >= (uint)_treeCount)
-                        break;
-                    Node node = _treeNodes[row];
-                    switch (_folders.Action)
-                    {
-                        case TreeAction.Expand or TreeAction.Collapse:
-                            Toggle(node, _folders.Action == TreeAction.Expand);
-                            break;
-                        case TreeAction.Activate:
-                            Toggle(node, !node.Open);
-                            break;
-                    }
-                    break;
-                }
-            case Act.Tile:
-                _tiles[msg.Id] = !_tiles[msg.Id];
+            case TreeAction.Activate:
+                Toggle(node, !node.Open);
                 break;
         }
     }
 
+    [Command]
+    private void ToggleTile(int tile) => _tiles[tile] = !_tiles[tile];
+
     // The search keeps people whose name, role or city holds what was typed; the names are checked once each, not
     // once a person.
+    [Command]
     private void FilterPeople()
     {
         ReadOnlySpan<char> query = _peopleSearch.Text.Trim();
@@ -734,5 +741,21 @@ public sealed partial class GalleryApp
         FlattenTree();
         int at = selected == null ? -1 : Array.IndexOf(_treeNodes, selected, 0, _treeCount);
         _folders.Selected = at >= 0 ? at : Array.IndexOf(_treeNodes, folder, 0, _treeCount);
+    }
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    private readonly ListsPage _listsPage = new();
+
+    private void ShowLists(Ui<Command> ui) => _listsPage.Render(ui);
+
+    private static void InitLists()
+    {
+    }
+
+    private static void UpdateLists(Msg msg)
+    {
     }
 }

@@ -9,18 +9,18 @@ using GpuCs.Text;
 using GpuCs.UI;
 using static Parts;
 
-public sealed partial class GalleryApp
+public sealed partial class BoardPage(GalleryApp app)
 {
     // A card is 400 + its id as a drag payload.
-    private const int BoardPayload = 400;
+    private const int CardPayload = 400;
     private const int MaxCards = 24;
     private const int DoingLimit = 3;
     private const int ToDoColumn = 1;
     private const int DoingColumn = 2;
     private const int DoneColumn = 3;
-    private const float BoardCardHeight = 104;
-    private const float BoardCardGap = 8;
-    private const float BoardPad = 8;
+    private const float CardHeight = 104;
+    private const float CardGap = 8;
+    private const float ListPadding = 8;
 
     // A card's element is keyed 100 + its id, and its morph key, shared with the drag preview, is 9500 + its id.
     private const int CardKeyBase = 100;
@@ -96,10 +96,14 @@ public sealed partial class GalleryApp
     private readonly int[] _descDone = new int[MaxCards];
     private static readonly string[] AddLabels =
         ["Add a card to Ideas", "Add a card to To do", "Add a card to Doing", "Add a card to Done"];
-    private readonly TextEditor _boardSearch = new();
+    private readonly TextEditor _search = new();
     private readonly KeyState _cardKey = new();
+    private readonly GalleryApp _app = app;
 
-    private void InitBoard()
+    // The drag in progress, if any: the window's.
+    private DragState Drag => _app.CurrentDrag;
+
+    private void Seed()
     {
         _cards = 0;
         _added = 0;
@@ -130,23 +134,23 @@ public sealed partial class GalleryApp
         _movedCard = -1;
     }
 
-    private void ShowBoard(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
         if (_cards == 0)
-            InitBoard();
+            Seed();
         Theme theme = ui.Theme;
         Header(ui, "SHOWCASE", "Board",
             "A project board on gpu-cs. Drag a card to another column or another place in its own, and the cards "
             + "part to make room. Doing takes three at a time. Search, filter by tag, open a card for its "
             + "checklist, or move the focused card with Alt and the arrows.");
-        BoardToolbar(ui, 2, theme);
+        Toolbar(ui, 2, theme);
         int dragged = DraggedCard();
         using (ui.Row(key: 3, fillWidth: true, gap: 12, alignItems: Align.Stretch))
         {
             for (int column = 0; column < 4; column++)
-                BoardColumn(ui, column, dragged, theme);
+                CardColumn(ui, column, dragged, theme);
         }
-        BoardPreview(ui, theme);
+        CardPreview(ui, theme);
         if (_openCard >= 0)
             CardDialog(ui, theme);
     }
@@ -156,12 +160,12 @@ public sealed partial class GalleryApp
     {
         DragState drag = Drag;
         bool isCard = drag.Active && !drag.External
-            && drag.Payload >= BoardPayload && drag.Payload < BoardPayload + MaxCards;
-        return isCard ? (int)(drag.Payload - BoardPayload) : -1;
+            && drag.Payload >= CardPayload && drag.Payload < CardPayload + MaxCards;
+        return isCard ? (int)(drag.Payload - CardPayload) : -1;
     }
 
     // The search, the tags, and how far along the board is.
-    private void BoardToolbar(Ui<Command> ui, int key, Theme theme)
+    private void Toolbar(Ui<Command> ui, int key, Theme theme)
     {
         using (ui.Row(key: key, fillWidth: true, gap: 14, alignItems: Align.Center, wrapItems: true))
         {
@@ -180,21 +184,20 @@ public sealed partial class GalleryApp
             {
                 ui.Icon(Look.Search, key: 1, role: Role.Decoration, size: 16, textColor: theme.MutedText);
                 ui.TextField(
-                    _boardSearch,
+                    _search,
                     "Search cards",
                     key: "board-search",
                     label: "Search cards",
                     grow: true,
                     padding: (0, 6),
                     fill: ColorF.Transparent,
-                    border: (0, ColorF.Transparent),
-                    onChange: new Msg(Act.BoardSearch));
+                    border: (0, ColorF.Transparent));
             }
             using (ui.Segmented(key: 2, label: "Tag"))
             {
-                ui.Segment(_tagFilter < 0, new Msg(Act.BoardTag, -1), "All", key: 1);
+                ui.Segment(_tagFilter < 0, FilterByTagCommand(-1), "All", key: 1);
                 for (int tag = 0; tag < TagNames.Length; tag++)
-                    ui.Segment(_tagFilter == tag, new Msg(Act.BoardTag, tag), TagNames[tag], key: tag + 2);
+                    ui.Segment(_tagFilter == tag, FilterByTagCommand(tag), TagNames[tag], key: tag + 2);
             }
             ui.Spacer(key: 3);
             int done = _columnCount[DoneColumn];
@@ -237,7 +240,7 @@ public sealed partial class GalleryApp
     {
         if (_tagFilter >= 0 && _cardTag[card] != _tagFilter)
             return false;
-        ReadOnlySpan<char> query = _boardSearch.Text.Trim();
+        ReadOnlySpan<char> query = _search.Text.Trim();
         return query.Length == 0 || _cardTitle[card].AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -270,10 +273,10 @@ public sealed partial class GalleryApp
         return -1;
     }
 
-    private void BoardColumn(Ui<Command> ui, int column, int dragged, Theme theme)
+    private void CardColumn(Ui<Command> ui, int column, int dragged, Theme theme)
     {
         bool refuses = dragged >= 0 && Refuses(column, dragged, _columnCount, _column);
-        var drop = new Msg(Act.BoardDrop, column);
+        Command drop = DropCardCommand(column);
         bool over = dragged >= 0 && !refuses && ui.IsDragOver(drop);
         int shown = ShownIn(column, dragged);
         // The gap: where the card would land while it's over this column, or where it came from while it's over
@@ -334,9 +337,9 @@ public sealed partial class GalleryApp
                 key: 3,
                 fillWidth: true,
                 grow: true,
-                minHeight: BoardCardHeight * 2,
-                padding: BoardPad,
-                gap: BoardCardGap).OnDrop(drop))
+                minHeight: CardHeight * 2,
+                padding: ListPadding,
+                gap: CardGap).OnDrop(drop))
             {
                 // The cards, with the gap before the card at its slot, or after the last.
                 int next = 0;
@@ -345,7 +348,7 @@ public sealed partial class GalleryApp
                     if (slot == gap)
                         ui.DropGap(key: 99, radius: 12);
                     if (next < shown)
-                        BoardCard(ui, _shown[next++], column, theme);
+                        CardButton(ui, _shown[next++], column, theme);
                 }
                 if (shown == 0 && gap < 0)
                 {
@@ -400,7 +403,7 @@ public sealed partial class GalleryApp
                 radius: 8,
                 hoverFill: theme.Hover,
                 pressedFill: theme.Pressed,
-                onClick: new Msg(Act.BoardAdd, column),
+                onClick: AddCardCommand(column),
                 disabled: cannotAdd))
                 ui.Icon(Look.Plus, key: 1, role: Role.Decoration, size: 16, textColor: theme.MutedText);
         }
@@ -410,13 +413,13 @@ public sealed partial class GalleryApp
     {
         for (int column = 0; column < 4; column++)
         {
-            if (!Refuses(column, dragged, _columnCount, _column) && ui.IsDragOver(new Msg(Act.BoardDrop, column)))
+            if (!Refuses(column, dragged, _columnCount, _column) && ui.IsDragOver(DropCardCommand(column)))
                 return true;
         }
         return false;
     }
 
-    private void BoardCard(Ui<Command> ui, int card, int column, Theme theme)
+    private void CardButton(Ui<Command> ui, int card, int column, Theme theme)
     {
         int steps = _cardSteps[card].Length;
         int done = System.Numerics.BitOperations.PopCount((uint)_cardDone[card]);
@@ -427,19 +430,19 @@ public sealed partial class GalleryApp
             role: Role.Button,
             label: _cardTitle[card],
             fillWidth: true,
-            height: BoardCardHeight,
+            height: CardHeight,
             padding: 12,
             gap: 8,
             radius: 12,
             fill: theme.RaisedSurface,
             border: (1, border),
-            onClick: new Msg(Act.BoardOpen, card),
+            onClick: OpenCardCommand(card),
             shadow: new BoxShadow(0, 1, 3, shadow),
             morph: CardMorphBase + card,
             cursor: PointerCursor.Grab)
             .Description(CardDescription(card, column, done, steps))
-            .Draggable(BoardPayload + card)
-            .OnKey(_cardKey, new Msg(Act.BoardKey, card))
+            .Draggable(CardPayload + card)
+            .OnKey(_cardKey, CardKeyCommand(card))
             .Focusable())
             CardFace(ui, card, theme, steps, done);
     }
@@ -498,12 +501,12 @@ public sealed partial class GalleryApp
 
     // The card under the pointer: lifted, a little larger, on a soft shadow. No tilt: it makes the edges and text
     // jagged.
-    private void BoardPreview(Ui<Command> ui, Theme theme)
+    private void CardPreview(Ui<Command> ui, Theme theme)
     {
         DragState drag = Drag;
-        if (!drag.Active || drag.External || drag.Payload < BoardPayload || drag.Payload >= BoardPayload + MaxCards)
+        if (!drag.Active || drag.External || drag.Payload < CardPayload || drag.Payload >= CardPayload + MaxCards)
             return;
-        int card = (int)(drag.Payload - BoardPayload);
+        int card = (int)(drag.Payload - CardPayload);
         int steps = _cardSteps[card].Length;
         int done = System.Numerics.BitOperations.PopCount((uint)_cardDone[card]);
         using (ui.DragPreview(key: 903))
@@ -523,7 +526,7 @@ public sealed partial class GalleryApp
     {
         int card = _openCard;
         int column = ColumnOf(card);
-        using (ui.Dialog(key: 904, width: 460, onDismiss: new Msg(Act.BoardClose)).LabelledBy("gpu-cs.dialog.title"))
+        using (ui.Dialog(key: 904, width: 460, onDismiss: CloseCardCommand).LabelledBy("gpu-cs.dialog.title"))
         {
             ColorF tag = TagColors[_cardTag[card]];
             ColorF tagFill = tag.WithAlpha(theme.IsDark ? 0.22f : 0.12f);
@@ -563,7 +566,7 @@ public sealed partial class GalleryApp
                 for (int step = 0; step < steps.Length; step++)
                 {
                     bool stepDone = (_cardDone[card] & (1 << step)) != 0;
-                    ui.Checkbox(stepDone, new Msg(Act.BoardStep, step), steps[step], key: step + 2);
+                    ui.Checkbox(stepDone, ToggleStepCommand(step), steps[step], key: step + 2);
                 }
                 if (steps.Length == 0)
                     ui.Text("No steps.", key: 20, padding: (4, 2), fontSize: Look.Small, textColor: theme.MutedText);
@@ -575,7 +578,7 @@ public sealed partial class GalleryApp
                     bool refused = other != column && Refuses(other, card, _columnCount, _column);
                     ui.Segment(
                         column == other,
-                        new Msg(Act.BoardMoveTo, other),
+                        MoveOpenCardCommand(other),
                         ColumnNames[other],
                         key: other + 1,
                         grow: true,
@@ -584,58 +587,55 @@ public sealed partial class GalleryApp
             }
             using (ui.Row(key: 7, gap: 8))
             {
-                ui.Button(new Msg(Act.BoardDelete), "Delete", ButtonKind.Destructive, key: 1);
+                ui.Button(DeleteOpenCardCommand, "Delete", ButtonKind.Destructive, key: 1);
                 ui.Spacer(key: 2);
-                ui.Button(new Msg(Act.BoardClose), "Done", ButtonKind.Primary, key: 3, minWidth: 80).Default();
+                ui.Button(CloseCardCommand, "Done", ButtonKind.Primary, key: 3, minWidth: 80).Default();
             }
         }
     }
 
-    private void UpdateBoard(Msg msg)
+    // -1 shows every tag.
+    [Command]
+    private void FilterByTag(int tag) => _tagFilter = tag;
+
+    [Command]
+    private void OpenCard(int card) => _openCard = card;
+
+    [Command]
+    private void CloseCard() => _openCard = -1;
+
+    // A step of the open card's checklist, done or not.
+    [Command]
+    private void ToggleStep(int step)
     {
-        switch (msg.Action)
-        {
-            case Act.BoardSearch:
-                break; // the columns filter as they render
-            case Act.BoardTag:
-                _tagFilter = msg.Id;
-                break;
-            case Act.BoardDrop:
-                DropCard(msg.Id);
-                break;
-            case Act.BoardKey:
-                CardKey(msg.Id);
-                break;
-            case Act.BoardOpen:
-                _openCard = msg.Id;
-                break;
-            case Act.BoardClose:
-                _openCard = -1;
-                break;
-            case Act.BoardStep when _openCard >= 0:
-                _cardDone[_openCard] ^= 1 << msg.Id;
-                break;
-            case Act.BoardMoveTo when _openCard >= 0:
-                if (msg.Id != ColumnOf(_openCard))
-                    MoveCard(_openCard, msg.Id, _columnCount[msg.Id]);
-                break;
-            case Act.BoardDelete when _openCard >= 0:
-                Remove(_openCard);
-                _openCard = -1;
-                break;
-            case Act.BoardAdd when _cards < MaxCards:
-                AddCard(msg.Id);
-                break;
-        }
+        if (_openCard >= 0)
+            _cardDone[_openCard] ^= 1 << step;
+    }
+
+    [Command]
+    private void MoveOpenCard(int column)
+    {
+        if (_openCard >= 0 && column != ColumnOf(_openCard))
+            MoveCard(_openCard, column, _columnCount[column]);
+    }
+
+    [Command]
+    private void DeleteOpenCard()
+    {
+        if (_openCard < 0)
+            return;
+        Remove(_openCard);
+        _openCard = -1;
     }
 
     // The dragged card dropped on column `to`, at the slot the gap showed.
+    [Command]
     private void DropCard(int to)
     {
         DragState drag = Drag;
-        if (drag.Payload < BoardPayload || drag.Payload >= BoardPayload + MaxCards)
+        if (drag.Payload < CardPayload || drag.Payload >= CardPayload + MaxCards)
             return;
-        int card = (int)(drag.Payload - BoardPayload);
+        int card = (int)(drag.Payload - CardPayload);
         if (Refuses(to, card, _columnCount, _column))
             return;
         int shown = ShownIn(to, card);
@@ -654,6 +654,7 @@ public sealed partial class GalleryApp
     }
 
     // Alt and an arrow move the focused card to the next column or along its own; Delete removes it.
+    [Command]
     private void CardKey(int card)
     {
         int column = ColumnOf(card);
@@ -662,12 +663,12 @@ public sealed partial class GalleryApp
         if (_cardKey.Is(Keys.Left, KeyModifiers.Alt) && column > 0)
         {
             MoveCard(card, column - 1, at);
-            Focus(CardKeyBase + card);
+            _app.FocusKey(CardKeyBase + card);
         }
         else if (_cardKey.Is(Keys.Right, KeyModifiers.Alt) && column < 3)
         {
             MoveCard(card, column + 1, at);
-            Focus(CardKeyBase + card);
+            _app.FocusKey(CardKeyBase + card);
         }
         else if (_cardKey.Is(Keys.Up, KeyModifiers.Alt) && at > 0)
         {
@@ -689,8 +690,11 @@ public sealed partial class GalleryApp
         }
     }
 
+    [Command]
     private void AddCard(int column)
     {
+        if (_cards >= MaxCards)
+            return;
         // A new card takes the first free id.
         int id = 0;
         while (id < MaxCards && ColumnOf(id) >= 0)
@@ -741,5 +745,21 @@ public sealed partial class GalleryApp
         _cards--;
         if (_movedCard == card)
             _movedCard = -1;
+    }
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    private BoardPage? _boardPage;
+
+    internal DragState CurrentDrag => Drag;
+
+    internal void FocusKey(int key) => Focus(key);
+
+    private void ShowBoard(Ui<Command> ui) => (_boardPage ??= new BoardPage(this)).Render(ui);
+
+    private static void UpdateBoard(Msg msg)
+    {
     }
 }
