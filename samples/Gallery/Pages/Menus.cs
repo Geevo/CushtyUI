@@ -7,7 +7,7 @@ using GpuCs.Text;
 using GpuCs.UI;
 using static Parts;
 
-public sealed partial class GalleryApp
+public sealed partial class MenusPage
 {
     private static readonly string[] MenuNames = ["File", "Format", "View"];
     private static readonly string[] NoteSizes = ["Small", "Medium", "Large", "Huge"];
@@ -65,8 +65,9 @@ public sealed partial class GalleryApp
     private int _adds;
     private bool _watching;
 
-    private void InitMenus() => ResetFiles();
+    public MenusPage() => ResetFiles();
 
+    [Command]
     private void ResetFiles()
     {
         ReadOnlySpan<string> names =
@@ -88,23 +89,23 @@ public sealed partial class GalleryApp
         _fileStatus = "";
     }
 
-    private void ShowMenus(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Menus and popups",
             "A menu bar with submenus and shortcuts, context menus, popups that open beside what opened them, and "
             + "tooltips. Open them with the mouse or the keyboard: Down opens a menu, the arrows move, Escape closes.");
-        ui.Shortcut(BoldChord.Key, BoldChord.Modifiers, new Msg(Act.NoteBold));
-        ui.Shortcut(ItalicChord.Key, ItalicChord.Modifiers, new Msg(Act.NoteItalic));
-        ui.Shortcut(NewChord.Key, NewChord.Modifiers, new Msg(Act.NoteBlank));
-        ui.Shortcut(UndoChord.Key, UndoChord.Modifiers, new Msg(Act.NoteUndo));
-        ui.Shortcut(CountChord.Key, CountChord.Modifiers, new Msg(Act.NoteCount));
+        ui.Shortcut(BoldChord.Key, BoldChord.Modifiers, ToggleBoldCommand);
+        ui.Shortcut(ItalicChord.Key, ItalicChord.Modifiers, ToggleItalicCommand);
+        ui.Shortcut(NewChord.Key, NewChord.Modifiers, NewNoteCommand);
+        ui.Shortcut(UndoChord.Key, UndoChord.Modifiers, UndoCommand);
+        ui.Shortcut(CountChord.Key, CountChord.Modifiers, ToggleWordCountCommand);
         if (_fileSelected >= 0 && _fileMenu < 0)
         {
-            ui.Shortcut(OpenChord.Key, OpenChord.Modifiers, new Msg(Act.FileOpen, _fileSelected));
-            ui.Shortcut(StarChord.Key, StarChord.Modifiers, new Msg(Act.FileStar, _fileSelected));
+            ui.Shortcut(OpenChord.Key, OpenChord.Modifiers, OpenFileCommand(_fileSelected));
+            ui.Shortcut(StarChord.Key, StarChord.Modifiers, ToggleStarCommand(_fileSelected));
             if (_fileCount < _files.Length)
-                ui.Shortcut(DuplicateChord.Key, DuplicateChord.Modifiers, new Msg(Act.FileDuplicate, _fileSelected));
-            ui.Shortcut(DeleteChord.Key, DeleteChord.Modifiers, new Msg(Act.FileDelete, _fileSelected));
+                ui.Shortcut(DuplicateChord.Key, DuplicateChord.Modifiers, DuplicateFileCommand(_fileSelected));
+            ui.Shortcut(DeleteChord.Key, DeleteChord.Modifiers, DeleteFileCommand(_fileSelected));
         }
         MenuBarCard(ui, 2);
         ContextCard(ui, 3);
@@ -141,7 +142,7 @@ public sealed partial class GalleryApp
                     for (int menu = 0; menu < MenuNames.Length; menu++)
                     {
                         bool open = _menuOpen == menu;
-                        var toggle = new Msg(open ? Act.MenuClose : Act.MenuOpen, menu);
+                        Command toggle = open ? CloseMenuCommand : OpenMenuCommand(menu);
                         using (ui.MenuTitle(open, toggle, MenuNames[menu], key: menu + 1))
                         {
                             if (open)
@@ -166,7 +167,7 @@ public sealed partial class GalleryApp
 
     private void NoteMenu(Ui<Command> ui, int menu)
     {
-        using (ui.Menu(onDismiss: new Msg(Act.MenuClose)))
+        using (ui.Menu(onDismiss: CloseMenuCommand))
         {
             switch (menu)
             {
@@ -185,11 +186,11 @@ public sealed partial class GalleryApp
 
     private void FileMenuItems(Ui<Command> ui)
     {
-        ui.MenuItem(new Msg(Act.NoteBlank), "New note", NewChord, Look.Plus, key: 1);
-        ui.MenuItem(new Msg(Act.NoteRevert), "Revert to the sample", icon: Look.Revert, key: 2, disabled: !_note.Blank);
+        ui.MenuItem(NewNoteCommand, "New note", NewChord, Look.Plus, key: 1);
+        ui.MenuItem(RevertCommand, "Revert to the sample", icon: Look.Revert, key: 2, disabled: !_note.Blank);
         ui.MenuSeparator(key: 3);
         ui.MenuItem(
-            new Msg(Act.NoteUndo),
+            UndoCommand,
             "Undo the last change",
             UndoChord,
             Look.Undo,
@@ -199,17 +200,17 @@ public sealed partial class GalleryApp
 
     private void FormatMenuItems(Ui<Command> ui)
     {
-        ui.MenuCheck(_note.Bold, new Msg(Act.NoteBold), "Bold", BoldChord, Look.Bold, key: 1);
-        ui.MenuCheck(_note.Italic, new Msg(Act.NoteItalic), "Italic", ItalicChord, Look.Italic, key: 2);
+        ui.MenuCheck(_note.Bold, ToggleBoldCommand, "Bold", BoldChord, Look.Bold, key: 1);
+        ui.MenuCheck(_note.Italic, ToggleItalicCommand, "Italic", ItalicChord, Look.Italic, key: 2);
         ui.MenuSeparator(key: 3);
         using (NoteSubMenu(ui, 0, "Size", Look.TextSize).Key(4))
         {
             if (_subOpen == 0)
             {
-                using (ui.Menu(PopupPlacement.Right, onDismiss: new Msg(Act.SubClose)))
+                using (ui.Menu(PopupPlacement.Right, onDismiss: CloseSubMenuCommand))
                 {
                     for (int i = 0; i < NoteSizes.Length; i++)
-                        ui.MenuCheck(_note.Size == i, new Msg(Act.NoteSize, i), NoteSizes[i], key: i + 1);
+                        ui.MenuCheck(_note.Size == i, PickSizeCommand(i), NoteSizes[i], key: i + 1);
                 }
             }
         }
@@ -217,10 +218,10 @@ public sealed partial class GalleryApp
         {
             if (_subOpen == 1)
             {
-                using (ui.Menu(PopupPlacement.Right, onDismiss: new Msg(Act.SubClose)))
+                using (ui.Menu(PopupPlacement.Right, onDismiss: CloseSubMenuCommand))
                 {
                     for (int i = 0; i < NoteAligns.Length; i++)
-                        ui.MenuCheck(_note.Align == i, new Msg(Act.NoteAlign, i), NoteAligns[i], key: i + 1);
+                        ui.MenuCheck(_note.Align == i, PickAlignCommand(i), NoteAligns[i], key: i + 1);
                 }
             }
         }
@@ -232,21 +233,22 @@ public sealed partial class GalleryApp
         {
             if (_subOpen == 2)
             {
-                using (ui.Menu(PopupPlacement.Right, onDismiss: new Msg(Act.SubClose)))
+                using (ui.Menu(PopupPlacement.Right, onDismiss: CloseSubMenuCommand))
                 {
                     for (int i = 0; i < Papers.Length; i++)
-                        ui.MenuCheck(_note.Paper == i, new Msg(Act.NotePaper, i), Papers[i], key: i + 1);
+                        ui.MenuCheck(_note.Paper == i, PickPaperCommand(i), Papers[i], key: i + 1);
                 }
             }
         }
-        ui.MenuCheck(_wordCount, new Msg(Act.NoteCount), "Word count", CountChord, Look.Hash, key: 2);
+        ui.MenuCheck(_wordCount, ToggleWordCountCommand, "Word count", CountChord, Look.Hash, key: 2);
     }
 
     // A submenu's item in the note's menus, opening or closing submenu number `sub`.
     private Element<Command> NoteSubMenu(Ui<Command> ui, int sub, string text, GpuCs.Imaging.VectorPath icon)
     {
         bool open = _subOpen == sub;
-        return ui.SubMenu(open, new Msg(open ? Act.SubClose : Act.SubOpen, sub), text, icon);
+        Command toggle = open ? CloseSubMenuCommand : OpenSubMenuCommand(sub);
+        return ui.SubMenu(open, toggle, text, icon);
     }
 
     private void Note(Ui<Command> ui, int key)
@@ -353,7 +355,7 @@ public sealed partial class GalleryApp
             }
             using (ui.Row(key: 2, gap: 12, alignItems: Align.Center))
             {
-                ui.Button(new Msg(Act.FilesReset), "Put them back", key: 1);
+                ui.Button(ResetFilesCommand, "Put them back", key: 1);
                 ui.Text(
                     _fileStatus.Length == 0 ? "Right-click a folder." : _fileStatus,
                     key: 2,
@@ -383,7 +385,7 @@ public sealed partial class GalleryApp
             fill: fill,
             border: (1, border),
             hoverFill: hoverFill,
-            onClick: new Msg(Act.FileSelect, file)).OnContextMenu(new Msg(Act.FileMenu, file)))
+            onClick: SelectFileCommand(file)).OnContextMenu(OpenFileMenuCommand(file)))
         {
             using (ui.Row(key: 1, fillWidth: true, alignItems: Align.Center))
             {
@@ -412,24 +414,24 @@ public sealed partial class GalleryApp
         using (ui.Menu(
             key: 3,
             label: _files[file],
-            onDismiss: new Msg(Act.FileMenuClose)).At(ui.ContextPoint.X, ui.ContextPoint.Y))
+            onDismiss: CloseFileMenuCommand).At(ui.ContextPoint.X, ui.ContextPoint.Y))
         {
-            ui.MenuItem(new Msg(Act.FileOpen, file), "Open", OpenChord, Look.Open, key: 1);
-            ui.MenuCheck(_fileStar[file], new Msg(Act.FileStar, file), "Starred", StarChord, Look.Star, key: 2);
+            ui.MenuItem(OpenFileCommand(file), "Open", OpenChord, Look.Open, key: 1);
+            ui.MenuCheck(_fileStar[file], ToggleStarCommand(file), "Starred", StarChord, Look.Star, key: 2);
             bool colourOpen = _fileSub == 0;
-            var colourToggle = new Msg(colourOpen ? Act.FileSubClose : Act.FileSubOpen, 0);
+            Command colourToggle = colourOpen ? CloseFileSubMenuCommand : OpenFileSubMenuCommand(0);
             using (ui.SubMenu(colourOpen, colourToggle, "Colour", Look.Palette, key: 3))
             {
                 if (colourOpen)
                 {
-                    using (ui.Menu(PopupPlacement.Right, onDismiss: new Msg(Act.FileSubClose)))
+                    using (ui.Menu(PopupPlacement.Right, onDismiss: CloseFileSubMenuCommand))
                     {
                         for (int colour = 0; colour < ColourNames.Length; colour++)
                         {
                             bool isColour = _fileColour[file] == colour;
                             ui.MenuCheck(
                                 isColour,
-                                new Msg(Act.FileColour, colour),
+                                PickColourCommand(colour),
                                 ColourNames[colour],
                                 key: colour + 1);
                         }
@@ -437,14 +439,14 @@ public sealed partial class GalleryApp
                 }
             }
             ui.MenuItem(
-                new Msg(Act.FileDuplicate, file),
+                DuplicateFileCommand(file),
                 "Duplicate",
                 DuplicateChord,
                 Look.Copy,
                 key: 4,
                 disabled: _fileCount == _files.Length);
             ui.MenuSeparator(key: 5);
-            ui.MenuItem(new Msg(Act.FileDelete, file), "Delete", DeleteChord, Look.Trash, key: 6);
+            ui.MenuItem(DeleteFileCommand(file), "Delete", DeleteChord, Look.Trash, key: 6);
         }
     }
 
@@ -469,7 +471,7 @@ public sealed partial class GalleryApp
                         _ => (2, 1),
                     };
                     bool open = _sidePopup == i;
-                    var toggle = new Msg(open ? Act.SideClose : Act.SideOpen, i);
+                    Command toggle = open ? CloseSideCommand : OpenSideCommand(i);
                     using (ui.Button(toggle, Sides[i], key: i + 1).Cell(column, row).Begin())
                     {
                         if (open)
@@ -480,7 +482,7 @@ public sealed partial class GalleryApp
                                 padding: 14,
                                 gap: 6,
                                 minWidth: 200,
-                                onDismiss: new Msg(Act.SideClose)))
+                                onDismiss: CloseSideCommand))
                             {
                                 ui.Text(Sides[i], key: 1, bold: true);
                                 ui.Text(
@@ -498,6 +500,7 @@ public sealed partial class GalleryApp
             using (ui.Row(key: 2, gap: 12, alignItems: Align.Center))
             {
                 string reminder = _reminder < 0 ? "Remind me" : Reminders[_reminder];
+                Command toggleReminders = _reminderOpen ? CloseRemindersCommand : OpenRemindersCommand;
                 using (ui.Row(
                     key: 1,
                     role: Role.Button,
@@ -509,7 +512,7 @@ public sealed partial class GalleryApp
                     border: (1, theme.FieldBorder),
                     hoverFill: theme.Hover,
                     pressedFill: theme.Pressed,
-                    onClick: new Msg(_reminderOpen ? Act.ReminderClose : Act.ReminderOpen)).Expanded(_reminderOpen))
+                    onClick: toggleReminders).Expanded(_reminderOpen))
                 {
                     ui.Icon(Look.Bolt, key: 1, role: Role.Decoration, size: 16, textColor: theme.AccentText);
                     ui.Text(reminder, key: 2, role: Role.Decoration);
@@ -519,15 +522,15 @@ public sealed partial class GalleryApp
                             key: 3,
                             label: "Remind me",
                             minWidth: 220,
-                            onDismiss: new Msg(Act.ReminderClose)))
+                            onDismiss: CloseRemindersCommand))
                         {
                             for (int i = 0; i < Reminders.Length; i++)
-                                ui.MenuCheck(_reminder == i, new Msg(Act.ReminderPick, i), Reminders[i], key: i + 1);
+                                ui.MenuCheck(_reminder == i, PickReminderCommand(i), Reminders[i], key: i + 1);
                         }
                     }
                 }
                 if (_reminder >= 0)
-                    ui.Button(new Msg(Act.ReminderPick, -1), "Clear", key: 2);
+                    ui.Button(PickReminderCommand(-1), "Clear", key: 2);
             }
         }
     }
@@ -555,11 +558,11 @@ public sealed partial class GalleryApp
                 ColorF boostColor = _boosts > 0 ? theme.Warning : theme.MutedText;
                 ColorF watchColor = _watching ? theme.Accent : theme.MutedText;
                 string watch = _watching ? "Stop watching" : "Watch";
-                IconButton(ui, 1, Look.Heart, "Like", likeColor, new Msg(Act.ToolLike));
-                IconButton(ui, 2, Look.Bolt, "Boost", boostColor, new Msg(Act.ToolBoost));
-                IconButton(ui, 3, Look.Eye, watch, watchColor, new Msg(Act.ToolWatch));
-                IconButton(ui, 4, Look.Plus, "Add to a list", theme.MutedText, new Msg(Act.ToolAdd));
-                IconButton(ui, 5, Look.Mail, "Share by mail: sign in first", theme.MutedText, new Msg(Act.None))
+                IconButton(ui, 1, Look.Heart, "Like", likeColor, LikeCommand);
+                IconButton(ui, 2, Look.Bolt, "Boost", boostColor, BoostCommand);
+                IconButton(ui, 3, Look.Eye, watch, watchColor, ToggleWatchCommand);
+                IconButton(ui, 4, Look.Plus, "Add to a list", theme.MutedText, AddToListCommand);
+                IconButton(ui, 5, Look.Mail, "Share by mail: sign in first", theme.MutedText, default)
                     .Disabled();
             }
             Span<char> buffer = stackalloc char[96];
@@ -583,151 +586,192 @@ public sealed partial class GalleryApp
         _note = next;
     }
 
-    private void UpdateMenus(Msg msg)
+    // Picking anything from the note's menus closes them; opening and closing them doesn't.
+    private void CloseNoteMenus()
     {
-        // Picking anything from the note's menus closes them; opening and closing them doesn't.
-        if (msg.Action is >= Act.NoteBold and <= Act.NoteCount)
-        {
-            _menuOpen = -1;
-            _subOpen = -1;
-        }
-        if (msg.Action is >= Act.FileOpen and <= Act.FileDelete)
-        {
-            _fileMenu = -1;
-            _fileSub = -1;
-        }
-        switch (msg.Action)
-        {
-            case Act.MenuOpen:
-                _menuOpen = msg.Id;
-                _subOpen = -1;
-                break;
-            case Act.MenuClose:
-                _menuOpen = -1;
-                _subOpen = -1;
-                break;
-            case Act.SubOpen:
-                _subOpen = msg.Id;
-                break;
-            case Act.SubClose:
-                _subOpen = -1;
-                break;
-            case Act.NoteBold:
-                ChangeNote(_note with { Bold = !_note.Bold });
-                _lastCommand = _note.Bold ? "Bold on." : "Bold off.";
-                break;
-            case Act.NoteItalic:
-                ChangeNote(_note with { Italic = !_note.Italic });
-                _lastCommand = _note.Italic ? "Italic on." : "Italic off.";
-                break;
-            case Act.NoteSize:
-                ChangeNote(_note with { Size = msg.Id });
-                _lastCommand = $"Size: {NoteSizes[msg.Id]}.";
-                break;
-            case Act.NoteAlign:
-                ChangeNote(_note with { Align = msg.Id });
-                _lastCommand = $"Aligned {NoteAligns[msg.Id].ToLowerInvariant()}.";
-                break;
-            case Act.NotePaper:
-                ChangeNote(_note with { Paper = msg.Id });
-                _lastCommand = $"Paper: {Papers[msg.Id]}.";
-                break;
-            case Act.NoteBlank:
-                ChangeNote(_note with { Blank = true });
-                _lastCommand = "New note.";
-                break;
-            case Act.NoteRevert:
-                ChangeNote(_note with { Blank = false });
-                _lastCommand = "Reverted to the sample.";
-                break;
-            case Act.NoteUndo:
-                if (_noteUndo > 0)
-                {
-                    _note = _noteHistory[--_noteUndo];
-                    _lastCommand = "Undone.";
-                }
-                break;
-            case Act.NoteCount:
-                _wordCount = !_wordCount;
-                _lastCommand = _wordCount ? "Word count shown." : "Word count hidden.";
-                break;
+        _menuOpen = -1;
+        _subOpen = -1;
+    }
 
-            case Act.FileSelect:
-                _fileSelected = msg.Id;
-                _fileMenu = -1;
-                break;
-            case Act.FileMenu:
-                _fileMenu = msg.Id;
-                _fileSub = -1;
-                _fileSelected = msg.Id;
-                break;
-            case Act.FileMenuClose:
-                _fileMenu = -1;
-                _fileSub = -1;
-                break;
-            case Act.FileSubOpen:
-                _fileSub = msg.Id;
-                break;
-            case Act.FileSubClose:
-                _fileSub = -1;
-                break;
-            case Act.FileOpen:
-                _fileStatus = $"Opened {_files[msg.Id]}.";
-                break;
-            case Act.FileStar:
-                _fileStar[msg.Id] = !_fileStar[msg.Id];
-                _fileStatus = _fileStar[msg.Id] ? $"Starred {_files[msg.Id]}." : $"Unstarred {_files[msg.Id]}.";
-                break;
-            case Act.FileColour:
-                if (_fileSelected >= 0)
-                    _fileColour[_fileSelected] = msg.Id;
-                _fileMenu = -1;
-                _fileSub = -1;
-                break;
-            case Act.FileDuplicate:
-                DuplicateFile(msg.Id);
-                break;
-            case Act.FileDelete:
-                DeleteFile(msg.Id);
-                break;
-            case Act.FilesReset:
-                ResetFiles();
-                break;
+    [Command]
+    private void OpenMenu(int menu)
+    {
+        _menuOpen = menu;
+        _subOpen = -1;
+    }
 
-            case Act.SideOpen:
-                _sidePopup = msg.Id;
-                break;
-            case Act.SideClose:
-                _sidePopup = -1;
-                break;
-            case Act.ReminderOpen:
-                _reminderOpen = true;
-                break;
-            case Act.ReminderClose:
-                _reminderOpen = false;
-                break;
-            case Act.ReminderPick:
-                _reminder = msg.Id;
-                _reminderOpen = false;
-                break;
+    [Command]
+    private void CloseMenu() => CloseNoteMenus();
 
-            case Act.ToolLike:
-                _likes++;
-                break;
-            case Act.ToolBoost:
-                _boosts++;
-                break;
-            case Act.ToolWatch:
-                _watching = !_watching;
-                break;
-            case Act.ToolAdd:
-                _adds++;
-                break;
+    [Command]
+    private void OpenSubMenu(int sub) => _subOpen = sub;
+
+    [Command]
+    private void CloseSubMenu() => _subOpen = -1;
+
+    [Command]
+    private void ToggleBold()
+    {
+        CloseNoteMenus();
+        ChangeNote(_note with { Bold = !_note.Bold });
+        _lastCommand = _note.Bold ? "Bold on." : "Bold off.";
+    }
+
+    [Command]
+    private void ToggleItalic()
+    {
+        CloseNoteMenus();
+        ChangeNote(_note with { Italic = !_note.Italic });
+        _lastCommand = _note.Italic ? "Italic on." : "Italic off.";
+    }
+
+    [Command]
+    private void PickSize(int size)
+    {
+        CloseNoteMenus();
+        ChangeNote(_note with { Size = size });
+        _lastCommand = $"Size: {NoteSizes[size]}.";
+    }
+
+    [Command]
+    private void PickAlign(int align)
+    {
+        CloseNoteMenus();
+        ChangeNote(_note with { Align = align });
+        _lastCommand = $"Aligned {NoteAligns[align].ToLowerInvariant()}.";
+    }
+
+    [Command]
+    private void PickPaper(int paper)
+    {
+        CloseNoteMenus();
+        ChangeNote(_note with { Paper = paper });
+        _lastCommand = $"Paper: {Papers[paper]}.";
+    }
+
+    [Command]
+    private void NewNote()
+    {
+        CloseNoteMenus();
+        ChangeNote(_note with { Blank = true });
+        _lastCommand = "New note.";
+    }
+
+    [Command]
+    private void Revert()
+    {
+        CloseNoteMenus();
+        ChangeNote(_note with { Blank = false });
+        _lastCommand = "Reverted to the sample.";
+    }
+
+    [Command]
+    private void Undo()
+    {
+        CloseNoteMenus();
+        if (_noteUndo > 0)
+        {
+            _note = _noteHistory[--_noteUndo];
+            _lastCommand = "Undone.";
         }
     }
 
+    [Command]
+    private void ToggleWordCount()
+    {
+        CloseNoteMenus();
+        _wordCount = !_wordCount;
+        _lastCommand = _wordCount ? "Word count shown." : "Word count hidden.";
+    }
+
+    [Command]
+    private void SelectFile(int file)
+    {
+        _fileSelected = file;
+        _fileMenu = -1;
+    }
+
+    [Command]
+    private void OpenFileMenu(int file)
+    {
+        _fileMenu = file;
+        _fileSub = -1;
+        _fileSelected = file;
+    }
+
+    // Picking anything from a folder's menu closes it, as a press outside it does.
+    [Command]
+    private void CloseFileMenu()
+    {
+        _fileMenu = -1;
+        _fileSub = -1;
+    }
+
+    [Command]
+    private void OpenFileSubMenu(int sub) => _fileSub = sub;
+
+    [Command]
+    private void CloseFileSubMenu() => _fileSub = -1;
+
+    [Command]
+    private void OpenFile(int file)
+    {
+        CloseFileMenu();
+        _fileStatus = $"Opened {_files[file]}.";
+    }
+
+    [Command]
+    private void ToggleStar(int file)
+    {
+        CloseFileMenu();
+        _fileStar[file] = !_fileStar[file];
+        _fileStatus = _fileStar[file] ? $"Starred {_files[file]}." : $"Unstarred {_files[file]}.";
+    }
+
+    [Command]
+    private void PickColour(int colour)
+    {
+        CloseFileMenu();
+        if (_fileSelected >= 0)
+            _fileColour[_fileSelected] = colour;
+    }
+
+    [Command]
+    private void OpenSide(int side) => _sidePopup = side;
+
+    [Command]
+    private void CloseSide() => _sidePopup = -1;
+
+    [Command]
+    private void OpenReminders() => _reminderOpen = true;
+
+    [Command]
+    private void CloseReminders() => _reminderOpen = false;
+
+    // -1 clears the reminder.
+    [Command]
+    private void PickReminder(int reminder)
+    {
+        _reminder = reminder;
+        _reminderOpen = false;
+    }
+
+    [Command]
+    private void Like() => _likes++;
+
+    [Command]
+    private void Boost() => _boosts++;
+
+    [Command]
+    private void ToggleWatch() => _watching = !_watching;
+
+    [Command]
+    private void AddToList() => _adds++;
+
+    [Command]
     private void DuplicateFile(int file)
     {
+        CloseFileMenu();
         if (_fileCount == _files.Length)
             return;
         string name = _files[file] + " copy";
@@ -747,8 +791,10 @@ public sealed partial class GalleryApp
         _fileStatus = $"Made {name}.";
     }
 
+    [Command]
     private void DeleteFile(int file)
     {
+        CloseFileMenu();
         _fileStatus = $"Deleted {_files[file]}.";
         for (int j = file; j < _fileCount - 1; j++)
         {
@@ -759,5 +805,21 @@ public sealed partial class GalleryApp
         _fileCount--;
         _files[_fileCount] = null!;
         _fileSelected = -1;
+    }
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    private readonly MenusPage _menusPage = new();
+
+    private void ShowMenus(Ui<Command> ui) => _menusPage.Render(ui);
+
+    private static void InitMenus()
+    {
+    }
+
+    private static void UpdateMenus(Msg msg)
+    {
     }
 }
