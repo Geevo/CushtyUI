@@ -197,8 +197,8 @@ public sealed partial class GalleryApp : UiApp
                 ui.Button(CopyCodeCommand, "Copy", key: 2);
                 ui.Button(CloseCodeCommand, "Close", ButtonKind.Primary, key: 3).Default();
             }
-            using (ui.Column(key: 2, maxHeight: 560, scroll: ScrollMode.Vertical, scrollbars: true))
-                ui.CodeBlock(_codeText, "cs", style, key: 1);
+            // The block scrolls both ways itself, so its sideways bar is at the foot of what shows, not of the code.
+            ui.CodeBlock(_codeText, "cs", style, key: 2, maxHeight: 560, scroll: ScrollMode.Both);
         }
     }
 

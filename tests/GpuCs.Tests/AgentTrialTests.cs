@@ -462,6 +462,9 @@ public class AgentTrialTests
 
         ElementInfo line = TheLine(host, code);
         await Assert.That(line.LayoutBounds.Width).IsGreaterThanOrEqualTo(line.TextWidth);
+        // And it says so: the block has a scrollbar, which shows only when a line runs past it.
+        await Assert.That(host.Elements.TryInspect(line.Parent, out ElementInfo block)).IsTrue();
+        await Assert.That(block.Layout.Scrollbar).IsGreaterThan(0);
         host.Wheel(150, 50, dx: 200, dy: 0);
         host.Settle();
         await Assert.That(TheLine(host, code).Bounds.X).IsLessThan(line.Bounds.X - 100);

@@ -79,8 +79,8 @@ public sealed partial class Ui<TMsg>
     /// <summary>
     /// <paramref name="code"/> in the style's code font, coloured by <see cref="CodeTokenizer"/> for
     /// <paramref name="language"/> ("ts", "cs", "py"; "" for none), on the code fill; a long line scrolls sideways
-    /// rather than wrapping. A page that wants a header over it (the language, a copy button) puts this in its own
-    /// card with <c>fill</c> and <c>padding</c> set to none.
+    /// rather than wrapping, with a scrollbar that shows when one does. A page that wants a header over it (the
+    /// language, a copy button) puts this in its own card with <c>fill</c> and <c>padding</c> set to none.
     /// </summary>
     private Element<TMsg> CodeBlockCore(string code, string language = "", RichTextStyle style = default, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
@@ -92,6 +92,7 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> root = ColumnCore()
             .FillWidth()
             .Scroll(ScrollMode.Horizontal)
+            .Scrollbars()
             .Fill(style.CodeFill.A > 0 ? style.CodeFill : Theme.Hover)
             .Radius(6)
             .Padding(12, 10)
