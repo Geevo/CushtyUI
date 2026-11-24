@@ -71,6 +71,7 @@ public sealed partial class ButtonsPage(GalleryApp app)
                     ui.Icon(Look.Plus, key: 1, role: Role.Decoration, size: 16, textColor: tintText);
                     ui.Text(ButtonNames[3], key: 2, role: Role.Decoration, textColor: tintText, bold: true);
                 }
+
                 ColorF likeFill = _liked ? theme.Error.WithAlpha(0.14f) : ColorF.Transparent;
                 ColorF heart = _liked ? theme.Error : theme.MutedText;
                 using (ui.Column(
@@ -84,8 +85,11 @@ public sealed partial class ButtonsPage(GalleryApp app)
                     fill: likeFill,
                     hoverFill: theme.Hover,
                     onClick: LikeCommand).Role(Role.Switch, _liked))
+                {
                     ui.Icon(Look.Heart, key: 1, role: Role.Decoration, size: 18, textColor: heart);
+                }
             }
+
             Result(ui, 2, _lastButton < 0 ? "Nothing pressed yet." : null);
         }
 
@@ -105,7 +109,10 @@ public sealed partial class ButtonsPage(GalleryApp app)
             using (ui.RadioGroup(key: 1, gap: 12, label: "Delivery"))
             {
                 for (int i = 0; i < Deliveries.Length; i++)
+                {
                     ui.Radio(_delivery == i, DeliverCommand(i), Deliveries[i], key: i + 1);
+                }
+
                 ui.Radio(false, default, "By drone, disabled", key: 9, disabled: true);
             }
 
@@ -137,8 +144,11 @@ public sealed partial class ButtonsPage(GalleryApp app)
                 using (ui.Segmented(key: 1, label: "Range", alignSelf: Align.Start))
                 {
                     for (int i = 0; i < Ranges.Length; i++)
+                    {
                         ui.Segment(_range == i, PickRangeCommand(i), Ranges[i], key: i + 1);
+                    }
                 }
+
                 Bars(ui, 2);
             }
 
@@ -154,13 +164,20 @@ public sealed partial class ButtonsPage(GalleryApp app)
                     for (int i = 0; i < Toppings.Length; i++)
                     {
                         if (!_toppings[i])
+                        {
                             continue;
+                        }
+
                         ui.Chip(Toppings[i], RemoveToppingCommand(i), key: i + 1);
                         left++;
                     }
+
                     if (left < Toppings.Length)
+                    {
                         ui.Button(PutToppingsBackCommand, "Put them back", key: 20);
+                    }
                 }
+
                 using (ui.Row(key: 2, gap: 8, wrapItems: true))
                 {
                     for (int i = 0; i < Topics.Length; i++)
@@ -184,7 +201,10 @@ public sealed partial class ButtonsPage(GalleryApp app)
                             onClick: ToggleTopicCommand(i)).Role(Role.Checkbox, on))
                         {
                             if (on)
+                            {
                                 ui.Icon(Look.Check, key: 1, role: Role.Decoration, size: 14, textColor: theme.OnAccent);
+                            }
+
                             ui.Text(Topics[i], key: 2, role: Role.Decoration, fontSize: Look.Small, textColor: text);
                         }
                     }

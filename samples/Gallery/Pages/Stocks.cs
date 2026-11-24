@@ -167,7 +167,9 @@ public sealed partial class StocksPage
         for (int i = YearDays - 1; i >= 0; day = day.AddDays(-1))
         {
             if (day.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday)
+            {
                 _tradeDays[i--] = day;
+            }
         }
 
         _history = new float[StockCount][][];
@@ -184,9 +186,13 @@ public sealed partial class StocksPage
                 var history = new float[count];
                 history[count - 1] = StartPrices[stock];
                 for (int i = count - 1; i > 0; i--)
+                {
                     history[i - 1] = history[i] / (1 + drift + (vol * Gauss()));
+                }
+
                 _history[stock][range - 1] = history;
             }
+
             // The year's low and high, from the year's range.
             float low = float.MaxValue;
             float high = float.MinValue;
@@ -195,11 +201,13 @@ public sealed partial class StocksPage
                 low = MathF.Min(low, price);
                 high = MathF.Max(high, price);
             }
+
             _yearLow[stock] = low;
             _yearHigh[stock] = high;
             _day[stock] = new float[DaySlots];
             _spark[stock] = new PlotSeries(DaySlots);
         }
+
         // The day so far: open at 9:30, now a little after one.
         NewDay(StartPrices, 44);
 
@@ -230,14 +238,21 @@ public sealed partial class StocksPage
                 int step = (DaySlots + perDay - 1) / perDay; // bars from one of the range's points to the next
                 history.AsSpan(perDay).CopyTo(history);
                 for (int point = 0; point < perDay - 1; point++)
+                {
                     history[^(perDay - point)] = _day[stock][point * step];
+                }
+
                 history[^1] = Price(stock);
             }
         }
+
         _tradeDays.AsSpan(1).CopyTo(_tradeDays);
         DateTime next = _tradeDays[^2].AddDays(1);
         while (next.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        {
             next = next.AddDays(1);
+        }
+
         _tradeDays[^1] = next;
         Axes();
     }
@@ -248,15 +263,24 @@ public sealed partial class StocksPage
         // Today: each hour from 10:00, at its five-minute bar.
         var day = new (int, string)[6];
         for (int hour = 10; hour <= 15; hour++)
+        {
             day[hour - 10] = (((hour * 60) - OpenMinutes) / 5, $"{hour}:00");
+        }
+
         // Five days: each day's first point, 13 points a day.
         var five = new (int, string)[5];
         for (int i = 0; i < 5; i++)
+        {
             five[i] = (i * 13, i == 4 ? "Today" : _tradeDays[YearDays - 5 + i].ToString("ddd d"));
+        }
+
         // A month: every fifth day from the range's second, 4 points a day.
         var month = new (int, string)[5];
         for (int i = 0; i < 5; i++)
+        {
             month[i] = ((i * 20) + 4, _tradeDays[YearDays - 21 + (i * 5)].ToString("d MMM"));
+        }
+
         _axis = [day, five, month, TradeMonths(126, 1), TradeMonths(0, 2)];
     }
 
@@ -269,11 +293,17 @@ public sealed partial class StocksPage
         for (int i = from + 1; i < YearDays; i++)
         {
             if (_tradeDays[i].Month == month)
+            {
                 continue;
+            }
+
             month = _tradeDays[i].Month;
             if (seen++ % step == 0)
+            {
                 list.Add((i - from, _tradeDays[i].ToString("MMM")));
+            }
         }
+
         return [.. list];
     }
 
@@ -294,10 +324,12 @@ public sealed partial class StocksPage
                 momentum = (0.45f * momentum) + (0.55f * vol * Gauss());
                 day[i] = day[i - 1] * (1 + drift + momentum);
             }
+
             _dayVolume[stock] = DayVolumes[stock] * bars / DaySlots;
             _spark[stock].Slots = DaySlots;
             _spark[stock].Set(day.AsSpan(0, bars));
         }
+
         IndexUpdate();
     }
 
@@ -308,9 +340,13 @@ public sealed partial class StocksPage
         {
             float sum = 0;
             for (int stock = 0; stock < StockCount; stock++)
+            {
                 sum += _day[stock][i] / _prevClose[stock];
+            }
+
             _indexDay[i] = sum / StockCount * 1000;
         }
+
         _index.Slots = DaySlots;
         _index.Set(_indexDay.AsSpan(0, _dayCount));
     }
@@ -323,7 +359,10 @@ public sealed partial class StocksPage
     {
         float high = float.MinValue;
         foreach (float price in _day[stock].AsSpan(0, _dayCount))
+        {
             high = MathF.Max(high, price);
+        }
+
         return high;
     }
 
@@ -331,7 +370,10 @@ public sealed partial class StocksPage
     {
         float low = float.MaxValue;
         foreach (float price in _day[stock].AsSpan(0, _dayCount))
+        {
             low = MathF.Min(low, price);
+        }
+
         return low;
     }
 
@@ -339,14 +381,20 @@ public sealed partial class StocksPage
     private ReadOnlySpan<float> RangeValues(int stock, int range)
     {
         if (range == 0)
+        {
             return _day[stock].AsSpan(0, _dayCount);
+        }
+
         float[] past = _history[stock][range - 1];
         past.CopyTo(_rangeBuf, 0);
         int count = past.Length;
         int perDay = RangePerDay[range];
         int step = (DaySlots + perDay - 1) / perDay; // bars from one of the range's points to the next
         for (int point = 0; point < perDay - 1 && point * step < _dayCount - 1; point++)
+        {
             _rangeBuf[count++] = _day[stock][point * step];
+        }
+
         _rangeBuf[count++] = Price(stock);
         return _rangeBuf.AsSpan(0, count);
     }
@@ -375,11 +423,13 @@ public sealed partial class StocksPage
             low = MathF.Min(low, price);
             high = MathF.Max(high, price);
         }
+
         if (_range == 0)
         {
             low = MathF.Min(low, _prevClose[_stock]);
             high = MathF.Max(high, _prevClose[_stock]);
         }
+
         // Room above and below: an eighth or so of the range, and at least a little for a flat line.
         float pad = MathF.Max((high - low) * 0.12f, high * 0.002f);
         _chartLoTo = low - pad;
@@ -404,19 +454,27 @@ public sealed partial class StocksPage
                     : _chartScratch[before] + ((_chartScratch[before + 1] - _chartScratch[before]) * (at - before));
             }
         }
+
         if (rescale && oldCount != 0 && _chartHi > _chartLo)
         {
             float scale = (_chartHiTo - _chartLoTo) / (_chartHi - _chartLo);
             for (int j = 0; j < count; j++)
+            {
                 _chartShow[j] = _chartLoTo + ((_chartShow[j] - _chartLo) * scale);
+            }
+
             _chartLo = _chartLoTo;
             _chartHi = _chartHiTo;
         }
+
         _chartCount = count;
         _chartSlots = slots;
         _chart.Slots = slots;
         if (!_chartMoving)
+        {
             _chartLast = now;
+        }
+
         _chartMoving = true;
         // What's drawn now matches the points and the range set: nothing has eased yet.
         _chart.Set(_chartShow.AsSpan(0, count));
@@ -432,7 +490,10 @@ public sealed partial class StocksPage
         float snap = (_chartHiTo - _chartLoTo) * 0.0004f; // closer than this, a value takes its target
         bool moving = false;
         for (int j = 0; j < _chartCount; j++)
+        {
             Ease(ref _chartShow[j], _chartTarget[j]);
+        }
+
         Ease(ref _chartLo, _chartLoTo);
         Ease(ref _chartHi, _chartHiTo);
         _chart.Set(_chartShow.AsSpan(0, _chartCount));
@@ -469,10 +530,14 @@ public sealed partial class StocksPage
             Array.Clear(_flash);
             _flashOff = double.PositiveInfinity;
         }
+
         if (now >= _nextTrade)
         {
             if (_nextTrade == 0)
+            {
                 _nextBar = now + SlotSeconds;
+            }
+
             _nextTrade = now + TradeSeconds;
             bool newBar = now >= _nextBar;
             if (newBar)
@@ -484,26 +549,39 @@ public sealed partial class StocksPage
                     CloseDay();
                     Span<float> close = stackalloc float[StockCount];
                     for (int stock = 0; stock < StockCount; stock++)
+                    {
                         close[stock] = Price(stock);
+                    }
+
                     NewDay(close, 1);
                 }
                 else
                 {
                     for (int stock = 0; stock < StockCount; stock++)
+                    {
                         _day[stock][_dayCount] = _day[stock][_dayCount - 1];
+                    }
+
                     _dayCount++;
                 }
             }
+
             Trades();
             for (int stock = 0; stock < StockCount; stock++)
+            {
                 _spark[stock].Set(_day[stock].AsSpan(0, _dayCount));
+            }
+
             IndexUpdate();
             _flashOff = now + 0.45; // how long a price flashes
             FillOrders();
             ChartRetarget(now);
         }
+
         if (_chartMoving)
+        {
             ChartStep(now);
+        }
     }
 
     // Most stocks trade in a second (a normal number under -0.5 one time in three skips one); each that does moves
@@ -514,7 +592,10 @@ public sealed partial class StocksPage
         for (int stock = 0; stock < StockCount; stock++)
         {
             if (Gauss() < -0.5f)
+            {
                 continue;
+            }
+
             float vol = Volatility[stock] / MathF.Sqrt(TicksADay); // a tick's share of the day's swing
             _momentum[stock] = (0.55f * _momentum[stock]) + (0.45f * vol * Gauss());
             float before = Price(stock);
@@ -522,7 +603,10 @@ public sealed partial class StocksPage
             float after = MathF.Max(0.5f, before * (1 + (Drift[stock] / 500) + _momentum[stock]));
             after = MathF.Round(after * 100) / 100;
             if (after == before)
+            {
                 continue;
+            }
+
             _day[stock][_dayCount - 1] = after;
             _flash[stock] = (sbyte)(after > before ? 1 : -1);
             // A bar's share of the day's volume, six trades to a bar, from half to about twice that.
@@ -543,12 +627,20 @@ public sealed partial class StocksPage
             double price = Price(stock);
             bool fills = sell ? price >= _ordLimit[order] : price <= _ordLimit[order];
             if (!fills || !Trade(stock, qty, sell, price))
+            {
                 continue;
+            }
+
             string symbol = Symbols[stock];
             if (sell)
+            {
                 _toasts.Show($"Filled: sold {qty} {symbol} at {price:N2}.", NoticeKind.Success, timeout: 4);
+            }
             else
+            {
                 _toasts.Show($"Filled: bought {qty} {symbol} at {price:N2}.", NoticeKind.Success, timeout: 4);
+            }
+
             RemoveOrder(order);
             order--; // the next order has moved into this place
         }
@@ -563,6 +655,7 @@ public sealed partial class StocksPage
             _ordSell[i] = _ordSell[i + 1];
             _ordLimit[i] = _ordLimit[i + 1];
         }
+
         _openOrders--;
     }
 
@@ -573,20 +666,29 @@ public sealed partial class StocksPage
         if (sell)
         {
             if (qty > _held[stock])
+            {
                 return false;
+            }
+
             _held[stock] -= qty;
             _cash += total;
             if (_held[stock] == 0)
+            {
                 _cost[stock] = 0;
+            }
         }
         else
         {
             if (total > _cash)
+            {
                 return false;
+            }
+
             _cost[stock] = ((_cost[stock] * _held[stock]) + total) / (_held[stock] + qty);
             _held[stock] += qty;
             _cash -= total;
         }
+
         return true;
     }
 
@@ -594,7 +696,10 @@ public sealed partial class StocksPage
     {
         double value = 0;
         for (int stock = 0; stock < StockCount; stock++)
+        {
             value += _held[stock] * (double)Price(stock);
+        }
+
         return value;
     }
 
@@ -602,7 +707,10 @@ public sealed partial class StocksPage
     {
         double change = 0;
         for (int stock = 0; stock < StockCount; stock++)
+        {
             change += _held[stock] * (double)DayChange(stock);
+        }
+
         return change;
     }
 
@@ -632,10 +740,13 @@ public sealed partial class StocksPage
                 }
             }
         }
+
         HoldingsCard(ui, 4, theme);
         RowPreview(ui, theme);
         if (_reviewOrder)
+        {
             ReviewDialog(ui, theme);
+        }
     }
 
     // Portfolio, buying power and the market's clock.
@@ -660,11 +771,13 @@ public sealed partial class StocksPage
                     textColor: UpDown(theme, change),
                     animate: theme.Spring);
             }
+
             using (SummaryTile(ui, 2, theme, "Buying power"))
             {
                 ui.Text($"${_cash:N2}", key: 2, fontSize: 28, bold: true);
                 ui.Text($"{_openOrders} open {orders}", key: 3, fontSize: Look.Small, textColor: theme.MutedText);
             }
+
             using (SummaryTile(ui, 3, theme, "Market"))
             {
                 using (ui.Row(key: 2, gap: 10, alignItems: Align.Center))
@@ -675,8 +788,10 @@ public sealed partial class StocksPage
                         ui.Box(key: 1, size: 14, radius: 7, fill: theme.Success.WithAlpha(0.25f), absolute: (0, 0));
                         ui.Box(key: 2, size: 8, radius: 4, fill: theme.Success, absolute: (3, 3));
                     }
+
                     ui.Text($"Open · {minutes / 60}:{minutes % 60:00}", key: 2, fontSize: 28, bold: true);
                 }
+
                 ui.Text(
                     "Five minutes go by every six seconds",
                     key: 3,
@@ -714,6 +829,7 @@ public sealed partial class StocksPage
                 ui.Text("Watchlist", key: 1, fontSize: Look.Lead, bold: true, grow: true);
                 ui.Text("8 stocks", key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
             }
+
             using (ui.Column(key: 2, role: Role.List, label: "Watchlist", fillWidth: true, gap: 2).OnDrop(DropCommand))
             {
                 // Eight places: the gap where the dragged stock would land, and the others in order around it.
@@ -724,12 +840,17 @@ public sealed partial class StocksPage
                         ui.DropGap(key: 99, radius: 12);
                         continue;
                     }
+
                     if (_watch[at] == dragged)
+                    {
                         at++;
+                    }
+
                     WatchRow(ui, theme, _watch[at], at, false);
                     at++;
                 }
             }
+
             ui.Spacer(key: 3);
             MarketIndex(ui, 4, theme);
         }
@@ -759,6 +880,7 @@ public sealed partial class StocksPage
                     ui.Text("Gallery 8 index", key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
                     ui.Text($"{now:N2}", key: 2, fontSize: Look.Heading, bold: true);
                 }
+
                 ui.Text(
                     $"{arrow} {percent:+0.00;−0.00}%",
                     key: 2,
@@ -768,6 +890,7 @@ public sealed partial class StocksPage
                     textColor: tone,
                     animate: theme.Spring);
             }
+
             ui.Plot(
                 _index,
                 1.75f,
@@ -814,6 +937,7 @@ public sealed partial class StocksPage
                 .OnKey(_rowKey, WatchKeyCommand(at))
                 .Focusable();
         }
+
         // The row opened as it was made, either way; what both have is set here.
         using (row.Height(60).Padding(10, 0).Gap(10).AlignItems(Align.Center).Radius(12).Morph(RowMorph + stock))
         {
@@ -822,6 +946,7 @@ public sealed partial class StocksPage
                 ui.Text(Symbols[stock], key: 1, bold: true);
                 ui.Text(Names[stock], key: 2, fontSize: Look.Caption, textColor: theme.MutedText, ellipsis: true);
             }
+
             ui.Plot(
                 _spark[stock],
                 1.5f,
@@ -865,9 +990,14 @@ public sealed partial class StocksPage
     {
         int stock = DraggedStock();
         if (stock < 0)
+        {
             return;
+        }
+
         using (ui.DragPreview(key: 905))
+        {
             WatchRow(ui, theme, stock, 0, true);
+        }
     }
 
     // The chart: the price, the range, the line with the area under it, the price axis on the right and the times
@@ -910,6 +1040,7 @@ public sealed partial class StocksPage
                             fill: chip);
                         ui.Text(Names[stock], key: 2, fontSize: Look.Lead, bold: true, ellipsis: true);
                     }
+
                     using (ui.Row(key: 2, gap: 12, alignItems: Align.End))
                     {
                         ui.Text($"{shown:N2}", key: 1, fontSize: 40, bold: true);
@@ -922,6 +1053,7 @@ public sealed partial class StocksPage
                             textColor: UpDown(theme, change),
                             animate: theme.Spring);
                     }
+
                     if (hovering)
                     {
                         HoverTime(ui, 3, theme, _hover);
@@ -936,6 +1068,7 @@ public sealed partial class StocksPage
                             textColor: theme.MutedText);
                     }
                 }
+
                 using (ui.Segmented(key: 2, label: "Range"))
                 {
                     for (int range = 0; range < RangeNames.Length; range++)
@@ -987,7 +1120,10 @@ public sealed partial class StocksPage
             {
                 float y = PriceY(price);
                 if (y < 9 || y > height - 9)
+                {
                     continue; // too near the top or the bottom for its label
+                }
+
                 // A label gives way to the hover's or the close's where they would overlap.
                 bool covered = MathF.Abs(y - hoverY) < 20 || MathF.Abs(y - closeY) < 18;
                 ui.Box(
@@ -1006,6 +1142,7 @@ public sealed partial class StocksPage
                     opacity: covered ? 0 : 1,
                     absolute: (plotW + 10, y - 9));
             }
+
             if (_range == 0)
             {
                 // Yesterday's close, dashed.
@@ -1033,6 +1170,7 @@ public sealed partial class StocksPage
                     border: (1, theme.MutedText.WithAlpha(0.6f)),
                     absolute: (plotW + 4, y - 11));
             }
+
             float area = theme.IsDark ? 0.32f : 0.22f;
             ui.Plot(
                 _chart,
@@ -1138,9 +1276,14 @@ public sealed partial class StocksPage
                     int day = YearDays - RangeDays[_range] + (point / perDay);
                     int minutes = OpenMinutes + (point % perDay * (DaySlots + perDay - 1) / perDay * 5);
                     if (day == YearDays - 1)
+                    {
                         text = ui.Text($"Today, {minutes / 60}:{minutes % 60:00}");
+                    }
                     else
+                    {
                         text = ui.Text($"{_tradeDays[day]:ddd d MMM}, {minutes / 60}:{minutes % 60:00}");
+                    }
+
                     break;
                 }
             case 3 or 4 when point < _chartCount - 1:
@@ -1154,6 +1297,7 @@ public sealed partial class StocksPage
                     break;
                 }
         }
+
         text.Key(key).FontSize(Look.Small).TextColor(theme.MutedText);
     }
 
@@ -1161,7 +1305,10 @@ public sealed partial class StocksPage
     private static float NiceStep(float raw)
     {
         if (raw <= 0)
+        {
             return 1;
+        }
+
         float magnitude = MathF.Pow(10, MathF.Floor(MathF.Log10(raw)));
         float fraction = raw / magnitude; // 1 to 10
         int nice = fraction switch
@@ -1195,17 +1342,35 @@ public sealed partial class StocksPage
             using (ui.Grid(key: 2, gap: 10, fillWidth: true, columns: 2))
             {
                 using (Stat(ui, 1, theme, "Open"))
+                {
                     ui.Text($"{DayOpen(stock):N2}", key: 2, bold: true);
+                }
+
                 using (Stat(ui, 2, theme, "Prev close"))
+                {
                     ui.Text($"{_prevClose[stock]:N2}", key: 2, bold: true);
+                }
+
                 using (Stat(ui, 3, theme, "Day high"))
+                {
                     ui.Text($"{DayHigh(stock):N2}", key: 2, bold: true);
+                }
+
                 using (Stat(ui, 4, theme, "Day low"))
+                {
                     ui.Text($"{DayLow(stock):N2}", key: 2, bold: true);
+                }
+
                 using (Stat(ui, 5, theme, "Volume"))
+                {
                     ui.Text($"{_dayVolume[stock]:0.0}M", key: 2, bold: true);
+                }
+
                 using (Stat(ui, 6, theme, "Market cap"))
+                {
                     ui.Text($"{price * BillionsOfShares[stock]:N1}B", key: 2, bold: true);
+                }
+
                 using (Stat(ui, 7, theme, "P/E"))
                 {
                     // No P/E for a company losing money.
@@ -1214,8 +1379,11 @@ public sealed partial class StocksPage
                         : ui.Text("—");
                     ratio.Key(2).Bold();
                 }
+
                 using (Stat(ui, 8, theme, "You hold"))
+                {
                     ui.Text($"{_held[stock]} shares", key: 2, bold: true);
+                }
             }
 
             // The price's place in the year's range, 0 at the low and 1 at the high.
@@ -1234,6 +1402,7 @@ public sealed partial class StocksPage
                     ui.Text("52-week range", key: 1, fontSize: Look.Small, textColor: theme.MutedText, grow: true);
                     ui.Text($"{low:N2} – {high:N2}", key: 2, fontSize: Look.Small);
                 }
+
                 using (ui.Column(key: 2, fillWidth: true, height: 12))
                 {
                     ui.Box(
@@ -1297,6 +1466,7 @@ public sealed partial class StocksPage
                     ui.Segment(_sell, PickSideCommand(true), "Sell", key: 2);
                 }
             }
+
             using (ui.Row(key: 2, fillWidth: true, gap: 12, alignItems: Align.End, wrapItems: true))
             {
                 using (ui.Column(key: 1, gap: 6))
@@ -1304,6 +1474,7 @@ public sealed partial class StocksPage
                     ui.Text("Shares", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
                     ui.NumberField(_orderShares, key: 2, width: 110, label: "Shares");
                 }
+
                 using (ui.Column(key: 2, gap: 6))
                 {
                     ui.Text("Order type", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
@@ -1314,6 +1485,7 @@ public sealed partial class StocksPage
                     }
                 }
             }
+
             if (_limitOrder)
             {
                 using (ui.Column(key: 3, gap: 6))
@@ -1323,28 +1495,41 @@ public sealed partial class StocksPage
                     ui.NumberField(_orderLimit, key: 2, width: 140, label: "Limit price");
                 }
             }
+
             using (ui.Column(key: 4, fillWidth: true, gap: 6, padding: new Edges(0, 4, 0, 0)))
             {
                 using (TicketLine(ui, 1, theme, "Market price"))
+                {
                     ui.Text($"{price:N2}", key: 2, fontSize: Look.Small, bold: true);
+                }
+
                 using (TicketLine(ui, 2, theme, _sell ? "Estimated proceeds" : "Estimated cost"))
+                {
                     ui.Text($"${total:N2}", key: 2, fontSize: Look.Small, bold: true);
+                }
+
                 if (_sell)
                 {
                     using (TicketLine(ui, 3, theme, "You hold"))
+                    {
                         ui.Text($"{_held[stock]} shares", key: 2, fontSize: Look.Small, bold: true);
+                    }
                 }
                 else
                 {
                     using (TicketLine(ui, 3, theme, "Buying power"))
+                    {
                         ui.Text($"${_cash:N2}", key: 2, fontSize: Look.Small, bold: true);
+                    }
                 }
             }
+
             if (!canPlace)
             {
                 string why = _sell ? "You don't hold that many shares." : "That's more than your buying power.";
                 ui.Text(why, key: 5, fontSize: Look.Small, textColor: theme.Error);
             }
+
             string review = _sell ? "Review sale" : "Review purchase";
             ui.Button(
                 ReviewCommand,
@@ -1354,7 +1539,9 @@ public sealed partial class StocksPage
                 fillWidth: true,
                 disabled: !canPlace || qty < 1);
             if (_openOrders > 0)
+            {
                 OpenOrders(ui, theme);
+            }
         }
     }
 
@@ -1411,9 +1598,15 @@ public sealed partial class StocksPage
             using (ui.Column(key: 2, fillWidth: true, gap: 8))
             {
                 using (TicketLine(ui, 1, theme, "Stock"))
+                {
                     ui.Text($"{Symbols[stock]} · {Names[stock]}", key: 2, fontSize: Look.Small, bold: true);
+                }
+
                 using (TicketLine(ui, 2, theme, _sell ? "Sell" : "Buy"))
+                {
                     ui.Text($"{qty} shares", key: 2, fontSize: Look.Small, bold: true);
+                }
+
                 using (TicketLine(ui, 3, theme, "Order"))
                 {
                     Element<Command> order = _limitOrder
@@ -1421,9 +1614,13 @@ public sealed partial class StocksPage
                         : ui.Text($"Market, about {at:N2}");
                     order.Key(2).FontSize(Look.Small).Bold();
                 }
+
                 using (TicketLine(ui, 4, theme, _sell ? "You get about" : "You pay about"))
+                {
                     ui.Text($"${qty * at:N2}", key: 2, fontSize: Look.Small, bold: true);
+                }
             }
+
             string when = _limitOrder
                 ? "It waits until the price gets there, and fills then."
                 : "It fills now, at the price when you place it.";
@@ -1461,12 +1658,16 @@ public sealed partial class StocksPage
                         textAlign: align);
                 }
             }
+
             float selectedAlpha = theme.IsDark ? 0.12f : 0.07f;
             int shown = 0;
             for (int stock = 0; stock < StockCount; stock++)
             {
                 if (_held[stock] == 0)
+                {
                     continue;
+                }
+
                 shown++;
                 double price = Price(stock);
                 double value = _held[stock] * price;
@@ -1495,6 +1696,7 @@ public sealed partial class StocksPage
                             textColor: theme.MutedText,
                             ellipsis: true);
                     }
+
                     HoldingCell(ui, 2, ui.Text($"{_held[stock]}"));
                     HoldingCell(ui, 3, ui.Text($"{_cost[stock]:N2}"));
                     HoldingCell(ui, 4, ui.Text($"{price:N2}"));
@@ -1505,6 +1707,7 @@ public sealed partial class StocksPage
                         .TextColor(UpDown(theme, gain)).Animate(theme.Spring);
                 }
             }
+
             if (shown == 0)
             {
                 ui.Text(
@@ -1524,11 +1727,17 @@ public sealed partial class StocksPage
     private void Select(UiContext ui, int stock)
     {
         if (stock == _stock)
+        {
             return;
+        }
+
         _stock = stock;
         _hover = -1;
         if (!_limitOrder)
+        {
             _orderLimit.Set(Math.Round(Price(_stock), 1));
+        }
+
         ChartRetarget(ui.Now, rescale: true);
     }
 
@@ -1536,7 +1745,10 @@ public sealed partial class StocksPage
     private void PickRange(UiContext ui, int range)
     {
         if (range == _range)
+        {
             return;
+        }
+
         _range = range;
         _hover = -1;
         ChartRetarget(ui.Now);
@@ -1546,7 +1758,9 @@ public sealed partial class StocksPage
     private void ChartResized()
     {
         if (_tree.TryGetLaidOutBounds("stocks.chart", out RectF chart))
+        {
             _chartW = chart.Width;
+        }
     }
 
     [Command]
@@ -1562,7 +1776,10 @@ public sealed partial class StocksPage
     private void Drop()
     {
         if (_drag.Slot < 0)
+        {
             return;
+        }
+
         int dragged = (int)(_drag.Payload - RowPayload);
         Reorder.Move(_watch.AsSpan(), Array.IndexOf(_watch, dragged), _drag.Slot);
     }
@@ -1575,7 +1792,9 @@ public sealed partial class StocksPage
     {
         _limitOrder = limit;
         if (_limitOrder)
+        {
             _orderLimit.Set(Math.Round(Price(_stock), 1));
+        }
     }
 
     [Command]
@@ -1589,16 +1808,23 @@ public sealed partial class StocksPage
     {
         _reviewOrder = false;
         if (_limitOrder)
+        {
             PlaceLimitOrder();
+        }
         else
+        {
             PlaceMarketOrder();
+        }
     }
 
     [Command]
     private void CancelOrder(int order)
     {
         if (order >= _openOrders)
+        {
             return;
+        }
+
         string side = _ordSell[order] ? "sell" : "buy";
         string symbol = Symbols[_ordStock[order]];
         _toasts.Show($"Cancelled: {side} {_ordQty[order]} {symbol}.", NoticeKind.Info, timeout: 3);
@@ -1614,6 +1840,7 @@ public sealed partial class StocksPage
             _toasts.Show("Eight orders are open; cancel one first.", NoticeKind.Warning, timeout: 4);
             return;
         }
+
         _ordStock[_openOrders] = stock;
         _ordQty[_openOrders] = qty;
         _ordSell[_openOrders] = _sell;
@@ -1622,9 +1849,14 @@ public sealed partial class StocksPage
         string symbol = Symbols[stock];
         double limit = _orderLimit.Value;
         if (_sell)
+        {
             _toasts.Show($"Order placed: sell {qty} {symbol} at {limit:N2} or more.", NoticeKind.Info, timeout: 4);
+        }
         else
+        {
             _toasts.Show($"Order placed: buy {qty} {symbol} at {limit:N2} or less.", NoticeKind.Info, timeout: 4);
+        }
+
         FillOrders();
     }
 
@@ -1655,14 +1887,20 @@ public sealed partial class StocksPage
     {
         int step = 0;
         if (_rowKey.Is(Keys.Up) || _rowKey.Is(Keys.Up, KeyModifiers.Alt))
+        {
             step = -1;
+        }
         else if (_rowKey.Is(Keys.Down) || _rowKey.Is(Keys.Down, KeyModifiers.Alt))
+        {
             step = 1;
+        }
+
         if (step == 0 || at + step < 0 || at + step >= StockCount)
         {
             _rowKey.Handled = step != 0; // an arrow at either end is still ours; any other key isn't
             return;
         }
+
         int stock = _watch[at];
         if (_rowKey.Modifiers == KeyModifiers.Alt)
         {
@@ -1678,6 +1916,7 @@ public sealed partial class StocksPage
                 ChartRetarget(ui.Now, rescale: true);
             }
         }
+
         _tree.FocusKeyed(RowKeys[stock], ui.Now);
     }
 }

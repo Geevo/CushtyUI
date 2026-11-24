@@ -115,13 +115,21 @@ public sealed partial class TextPage
                         onClick: PressLinkCommand).Underline();
                     ui.Span(", all on shared baselines.");
                 }
+
                 Element<Command> clicks;
                 if (_linkClicks == 0)
+                {
                     clicks = ui.Text("The link hasn't been pressed.");
+                }
                 else if (_linkClicks == 1)
+                {
                     clicks = ui.Text("The link was pressed once.");
+                }
                 else
+                {
                     clicks = ui.Text($"The link was pressed {_linkClicks} times.");
+                }
+
                 clicks.Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
@@ -133,6 +141,7 @@ public sealed partial class TextPage
                 ui.Slider(_textWidth, key: 1, width: 320, label: "Width");
                 ui.Text($"{_textWidth.Value:0} px wide", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
+
             ColorF boxFill = theme.Accent.WithAlpha(theme.IsDark ? 0.08f : 0.05f);
             using (ui.Column(
                 key: 2,
@@ -141,7 +150,9 @@ public sealed partial class TextPage
                 radius: Look.ControlRadius,
                 fill: boxFill,
                 border: (1, theme.Accent.WithAlpha(0.35f))))
+            {
                 ui.Text(Flowing, key: 1, wrap: true, lineHeight: 1.5f);
+            }
         }
 
         using (ui.Grid(key: 5, gap: 16, columns: 2))

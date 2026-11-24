@@ -96,6 +96,7 @@ public sealed partial class LayoutPage(GalleryApp app)
             GrowCard(ui, 1);
             GridCard(ui, 2);
         }
+
         WrapCard(ui, 4);
         SplitCard(ui, 5);
         using (ui.Grid(key: 6, gap: 16, columns: 2))
@@ -103,6 +104,7 @@ public sealed partial class LayoutPage(GalleryApp app)
             ScrollCard(ui, 1);
             PlaceCard(ui, 2);
         }
+
         using (ui.Grid(key: 7, gap: 16, columns: 2))
         {
             TabsCard(ui, 1);
@@ -123,18 +125,27 @@ public sealed partial class LayoutPage(GalleryApp app)
                 using (ui.Segmented(key: 1, label: "Direction"))
                 {
                     for (int i = 0; i < Directions.Length; i++)
+                    {
                         ui.Segment(_direction == i, PickDirectionCommand(i), Directions[i], key: i + 1);
+                    }
                 }
+
                 using (ui.Segmented(key: 2, label: "Justify"))
                 {
                     for (int i = 0; i < Justifies.Length; i++)
+                    {
                         ui.Segment(_justify == i, PickJustifyCommand(i), Justifies[i], key: i + 1);
+                    }
                 }
+
                 using (ui.Segmented(key: 3, label: "Align"))
                 {
                     for (int i = 0; i < Aligns.Length; i++)
+                    {
                         ui.Segment(_align == i, PickAlignCommand(i), Aligns[i], key: i + 1);
+                    }
                 }
+
                 using (ui.Row(key: 4, gap: 10, alignItems: Align.Center))
                 {
                     ui.Text("Gap", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
@@ -183,11 +194,18 @@ public sealed partial class LayoutPage(GalleryApp app)
                         // Stretched, a box keeps only its length along the axis and fills the stage across it.
                         float height = row ? sizes[i].H : sizes[i].H * 0.5f;
                         if (!stretch)
+                        {
                             box.Size(sizes[i].W, height);
+                        }
                         else if (row)
+                        {
                             box.Width(sizes[i].W);
+                        }
                         else
+                        {
                             box.Height(height);
+                        }
+
                         ui.Text(Digits.AsSpan(i, 1), key: 1, bold: true, textColor: theme.OnAccent);
                     }
                 }
@@ -240,6 +258,7 @@ public sealed partial class LayoutPage(GalleryApp app)
                             textColor: theme.Text);
                     }
                 }
+
                 using (ui.Column(
                     key: 9,
                     role: Role.Decoration,
@@ -248,8 +267,11 @@ public sealed partial class LayoutPage(GalleryApp app)
                     center: true,
                     radius: 10,
                     border: (1, theme.FieldBorder)))
+                {
                     ui.Text("72 px", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
+                }
             }
+
             using (ui.Row(key: 2, gap: 8, alignItems: Align.Center))
             {
                 bool even = _grow[0] == 1 && _grow[1] == 1 && _grow[2] == 1;
@@ -275,8 +297,11 @@ public sealed partial class LayoutPage(GalleryApp app)
             using (ui.Segmented(key: 1, label: "Grid layout", alignSelf: Align.Start))
             {
                 for (int i = 0; i < GridPresets.Length; i++)
+                {
                     ui.Segment(_gridPreset == i, PickGridCommand(i), GridPresets[i], key: i + 1);
+                }
             }
+
             (int Column, int Row, int ColumnSpan, int RowSpan)[] cells = GridCells[_gridPreset];
             ColorF firstFill = theme.Accent.WithAlpha(theme.IsDark ? 0.30f : 0.16f);
             using (ui.Grid(
@@ -304,9 +329,14 @@ public sealed partial class LayoutPage(GalleryApp app)
                     {
                         // A column below zero leaves the tile for the grid to place.
                         if (column < 0)
+                        {
                             tile.CellSpan(columnSpan, rowSpan);
+                        }
                         else
+                        {
                             tile.Cell(column, row, columnSpan, rowSpan);
+                        }
+
                         ui.Text(
                             GridTileNames[i],
                             key: 1,
@@ -345,6 +375,7 @@ public sealed partial class LayoutPage(GalleryApp app)
                     fontSize: Look.Small,
                     textColor: theme.MutedText);
             }
+
             using (ui.Row(
                 key: 2,
                 role: Role.Group,
@@ -446,6 +477,7 @@ public sealed partial class LayoutPage(GalleryApp app)
                     }
                 }
             }
+
             using (ui.Row(
                 key: 2,
                 role: Role.Group,
@@ -471,11 +503,13 @@ public sealed partial class LayoutPage(GalleryApp app)
                         padding: 12,
                         justify: Justify.End,
                         radius: 12).LinearGradient(from, to, angle))
+                    {
                         ui.Text(
                             Look.AccentNames[i % Look.AccentNames.Length],
                             key: 1,
                             bold: true,
                             textColor: ColorF.White);
+                    }
                 }
             }
         }
@@ -526,6 +560,7 @@ public sealed partial class LayoutPage(GalleryApp app)
                             absolute: ((column * 46) - 1.5f, (row * 44) - 1.5f));
                     }
                 }
+
                 using (ui.Column(
                     key: 1,
                     role: Role.Decoration,
@@ -535,7 +570,10 @@ public sealed partial class LayoutPage(GalleryApp app)
                     absolute: (PlaceX, PlaceY))
                     .LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135)
                     .Shadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)))
+                {
                     ui.Icon(Look.Move, key: 1, size: 22, textColor: theme.OnAccent);
+                }
+
                 // An avatar with its badge pinned over the corner.
                 using (ui.Column(
                     key: 2,
@@ -551,7 +589,10 @@ public sealed partial class LayoutPage(GalleryApp app)
                         radius: 28,
                         fill: theme.RaisedSurface,
                         border: (1, theme.Border)))
+                    {
                         ui.Text("AL", key: 1, bold: true, textColor: theme.MutedText);
+                    }
+
                     using (ui.Column(
                         key: 2,
                         size: 22,
@@ -560,9 +601,12 @@ public sealed partial class LayoutPage(GalleryApp app)
                         fill: theme.ErrorFill,
                         border: (2, theme.Surface),
                         absolute: (38, -4)))
+                    {
                         ui.Text("3", key: 1, fontSize: Look.Caption, bold: true, textColor: ColorF.White);
+                    }
                 }
             }
+
             using (ui.Grid(
                 key: 2,
                 alignItems: Align.Center).Columns(Track.Px(20), Track.Fr(1), Track.Px(56)).Gap(10, 8))
@@ -590,10 +634,14 @@ public sealed partial class LayoutPage(GalleryApp app)
                 using (ui.Tabs(key: 1, label: "Project"))
                 {
                     for (int i = 0; i < SectionTabs.Length; i++)
+                    {
                         ui.Tab(_tab == i, PickTabCommand(i), SectionTabs[i], key: i + 1);
+                    }
                 }
+
                 ui.Box(key: 2, role: Role.Decoration, fillWidth: true, height: 1, fill: theme.Border);
             }
+
             // Keyed by the tab, so each tab's panel is an element of its own.
             using (ui.TabPanel(key: 10 + _tab, label: SectionTabs[_tab], gap: 10, minHeight: 120))
             {
@@ -623,6 +671,7 @@ public sealed partial class LayoutPage(GalleryApp app)
                 ui.Checkbox(_proxy, ToggleProxyCommand, "Use a proxy", key: 1);
                 ui.Checkbox(_offline, ToggleOfflineCommand, "Keep a copy for offline use", key: 2);
             }
+
             using (ui.Accordion(key: 2))
             {
                 for (int i = 0; i < Questions.Length; i++)
@@ -653,7 +702,9 @@ public sealed partial class LayoutPage(GalleryApp app)
             radius: 8,
             fill: StageFill(theme),
             border: (1, theme.Border)))
+        {
             ui.Text(code, key: 1, fontSize: Look.Small, textColor: theme.AccentText).Selectable();
+        }
     }
 
     [Command]
@@ -677,9 +728,14 @@ public sealed partial class LayoutPage(GalleryApp app)
     private void MeasureRoom()
     {
         if (_app.Tree.TryGetLaidOutBounds("layout.stage", out RectF stage))
+        {
             _stageWidth = stage.Width;
+        }
+
         if (_app.Tree.TryGetLaidOutBounds("layout.wrap.room", out RectF room))
+        {
             _wrapRoom = room.Width;
+        }
     }
 
     [Command]

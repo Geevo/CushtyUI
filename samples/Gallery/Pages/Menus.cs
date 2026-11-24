@@ -85,6 +85,7 @@ public sealed partial class MenusPage
             };
             _fileStar[i] = i == 0;
         }
+
         _fileSelected = -1;
         _fileStatus = "";
     }
@@ -104,9 +105,13 @@ public sealed partial class MenusPage
             ui.Shortcut(OpenChord.Key, OpenChord.Modifiers, OpenFileCommand(_fileSelected));
             ui.Shortcut(StarChord.Key, StarChord.Modifiers, ToggleStarCommand(_fileSelected));
             if (_fileCount < _files.Length)
+            {
                 ui.Shortcut(DuplicateChord.Key, DuplicateChord.Modifiers, DuplicateFileCommand(_fileSelected));
+            }
+
             ui.Shortcut(DeleteChord.Key, DeleteChord.Modifiers, DeleteFileCommand(_fileSelected));
         }
+
         MenuBarCard(ui, 2);
         ContextCard(ui, 3);
         using (ui.Grid(key: 4, gap: 16, columns: 2))
@@ -146,12 +151,16 @@ public sealed partial class MenusPage
                         using (ui.MenuTitle(open, toggle, MenuNames[menu], key: menu + 1))
                         {
                             if (open)
+                            {
                                 NoteMenu(ui, menu);
+                            }
                         }
                     }
                 }
+
                 Note(ui, 2);
             }
+
             using (ui.Row(key: 2, gap: 8, alignItems: Align.Center, wrapItems: true))
             {
                 bool picked = _lastCommand.Length > 0;
@@ -210,10 +219,13 @@ public sealed partial class MenusPage
                 using (ui.Menu(PopupPlacement.Right, onDismiss: CloseSubMenuCommand))
                 {
                     for (int i = 0; i < NoteSizes.Length; i++)
+                    {
                         ui.MenuCheck(_note.Size == i, PickSizeCommand(i), NoteSizes[i], key: i + 1);
+                    }
                 }
             }
         }
+
         using (NoteSubMenu(ui, 1, "Align", Look.Align).Key(5))
         {
             if (_subOpen == 1)
@@ -221,7 +233,9 @@ public sealed partial class MenusPage
                 using (ui.Menu(PopupPlacement.Right, onDismiss: CloseSubMenuCommand))
                 {
                     for (int i = 0; i < NoteAligns.Length; i++)
+                    {
                         ui.MenuCheck(_note.Align == i, PickAlignCommand(i), NoteAligns[i], key: i + 1);
+                    }
                 }
             }
         }
@@ -236,10 +250,13 @@ public sealed partial class MenusPage
                 using (ui.Menu(PopupPlacement.Right, onDismiss: CloseSubMenuCommand))
                 {
                     for (int i = 0; i < Papers.Length; i++)
+                    {
                         ui.MenuCheck(_note.Paper == i, PickPaperCommand(i), Papers[i], key: i + 1);
+                    }
                 }
             }
         }
+
         ui.MenuCheck(_wordCount, ToggleWordCountCommand, "Word count", CountChord, Look.Hash, key: 2);
     }
 
@@ -301,10 +318,16 @@ public sealed partial class MenusPage
                     wrap: true,
                     lineHeight: 1.5f);
                 if (_note.Bold)
+                {
                     body.Bold();
+                }
+
                 if (_note.Italic)
+                {
                     body.Italic();
+                }
             }
+
             ui.Spacer(key: 4);
             if (_wordCount)
             {
@@ -329,9 +352,13 @@ public sealed partial class MenusPage
         {
             bool isWordChar = !char.IsWhiteSpace(character);
             if (isWordChar && !inWord)
+            {
                 count++;
+            }
+
             inWord = isWordChar;
         }
+
         return count;
     }
 
@@ -351,8 +378,11 @@ public sealed partial class MenusPage
                 animate: theme.Spring).WrapItems(balance: true))
             {
                 for (int i = 0; i < _fileCount; i++)
+                {
                     FileTile(ui, i);
+                }
             }
+
             using (ui.Row(key: 2, gap: 12, alignItems: Align.Center))
             {
                 ui.Button(ResetFilesCommand, "Put them back", key: 1);
@@ -392,8 +422,11 @@ public sealed partial class MenusPage
                 ui.Icon(Look.Folder, key: 1, role: Role.Decoration, size: 28, textColor: tint);
                 ui.Spacer(key: 2);
                 if (_fileStar[file])
+                {
                     ui.Icon(Look.Star, key: 3, role: Role.Decoration, size: 16, textColor: theme.AccentText);
+                }
             }
+
             ui.Text(
                 _files[file],
                 key: 2,
@@ -403,7 +436,9 @@ public sealed partial class MenusPage
                 bold: true,
                 ellipsis: true);
             if (_fileMenu == file)
+            {
                 FileMenu(ui, file);
+            }
         }
     }
 
@@ -438,6 +473,7 @@ public sealed partial class MenusPage
                     }
                 }
             }
+
             ui.MenuItem(
                 DuplicateFileCommand(file),
                 "Duplicate",
@@ -497,6 +533,7 @@ public sealed partial class MenusPage
                     }
                 }
             }
+
             using (ui.Row(key: 2, gap: 12, alignItems: Align.Center))
             {
                 string reminder = _reminder < 0 ? "Remind me" : Reminders[_reminder];
@@ -525,12 +562,17 @@ public sealed partial class MenusPage
                             onDismiss: CloseRemindersCommand))
                         {
                             for (int i = 0; i < Reminders.Length; i++)
+                            {
                                 ui.MenuCheck(_reminder == i, PickReminderCommand(i), Reminders[i], key: i + 1);
+                            }
                         }
                     }
                 }
+
                 if (_reminder >= 0)
+                {
                     ui.Button(PickReminderCommand(-1), "Clear", key: 2);
+                }
             }
         }
     }
@@ -565,6 +607,7 @@ public sealed partial class MenusPage
                 IconButton(ui, 5, Look.Mail, "Share by mail: sign in first", theme.MutedText, default)
                     .Disabled();
             }
+
             Span<char> buffer = stackalloc char[96];
             string watching = _watching ? "Watching." : "Not watching.";
             ReadOnlySpan<char> counts = Format(buffer,
@@ -576,12 +619,16 @@ public sealed partial class MenusPage
     private void ChangeNote(NoteLook next)
     {
         if (next == _note)
+        {
             return;
+        }
+
         if (_noteUndo == _noteHistory.Length)
         {
             Array.Copy(_noteHistory, 1, _noteHistory, 0, _noteHistory.Length - 1);
             _noteUndo--;
         }
+
         _noteHistory[_noteUndo++] = _note;
         _note = next;
     }
@@ -733,7 +780,9 @@ public sealed partial class MenusPage
     {
         CloseFileMenu();
         if (_fileSelected >= 0)
+        {
             _fileColour[_fileSelected] = colour;
+        }
     }
 
     [Command]
@@ -773,16 +822,23 @@ public sealed partial class MenusPage
     {
         CloseFileMenu();
         if (_fileCount == _files.Length)
+        {
             return;
+        }
+
         string name = _files[file] + " copy";
         for (int number = 2; Array.IndexOf(_files, name, 0, _fileCount) >= 0; number++)
+        {
             name = $"{_files[file]} copy {number}";
+        }
+
         for (int j = _fileCount; j > file + 1; j--)
         {
             _files[j] = _files[j - 1];
             _fileColour[j] = _fileColour[j - 1];
             _fileStar[j] = _fileStar[j - 1];
         }
+
         _files[file + 1] = name;
         _fileColour[file + 1] = _fileColour[file];
         _fileStar[file + 1] = false;
@@ -802,6 +858,7 @@ public sealed partial class MenusPage
             _fileColour[j] = _fileColour[j + 1];
             _fileStar[j] = _fileStar[j + 1];
         }
+
         _fileCount--;
         _files[_fileCount] = null!;
         _fileSelected = -1;

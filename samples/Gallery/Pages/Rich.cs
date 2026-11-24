@@ -134,7 +134,9 @@ public sealed partial class RichPage
         }
 
         if (_toolbar.LinkOpen)
+        {
             _toolbar.LinkDialog(ui);
+        }
     }
 
     private void EditorCard(Ui<Command> ui)
@@ -149,12 +151,17 @@ public sealed partial class RichPage
                 using (ui.Row(key: 1, grow: true))
                 {
                     if (_view == 0)
+                    {
                         _toolbar.Render(ui);
+                    }
                 }
+
                 using (ui.Segmented(key: 2, label: "Show"))
                 {
                     for (int i = 0; i < Views.Length; i++)
+                    {
                         ui.Segment(_view == i, ShowViewCommand(i), Views[i], key: i);
+                    }
                 }
             }
 
@@ -191,7 +198,9 @@ public sealed partial class RichPage
                         lineHeight: 1.5f,
                         fontSize: Look.Small);
                     if (GalleryFonts.Code is { } mono)
+                    {
                         text.Font(mono);
+                    }
                 }
             }
 
@@ -227,8 +236,11 @@ public sealed partial class RichPage
             using (ui.Segmented(key: 1, label: "Copied from"))
             {
                 for (int i = 0; i < Snippets.Length; i++)
+                {
                     ui.Segment(_snippet == i, PasteFromCommand(i), Snippets[i].Name, key: i);
+                }
             }
+
             using (ui.Grid(key: 2, gap: 16, columns: 2))
             {
                 using (ui.Column(key: 1, gap: 8))
@@ -252,9 +264,12 @@ public sealed partial class RichPage
                             lineHeight: 1.5f,
                             textColor: theme.MutedText);
                         if (GalleryFonts.Code is { } mono)
+                        {
                             raw.Font(mono);
+                        }
                     }
                 }
+
                 using (ui.Column(key: 2, gap: 8))
                 {
                     ui.Text("In the editor", key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
@@ -309,9 +324,13 @@ public sealed partial class RichPage
         _snippet = snippet;
         _pasted.SetText("");
         if (Snippets[snippet].Markdown)
+        {
             _pasted.PasteMarkdown(Snippets[snippet].Html);
+        }
         else
+        {
             _pasted.PasteHtml(Snippets[snippet].Html);
+        }
     }
 
     [Command]
@@ -367,10 +386,14 @@ public static class GalleryFonts
                 break;
             }
         }
+
         foreach (string pattern in SerifFiles)
         {
             if (!File.Exists(string.Format(pattern, "Regular")))
+            {
                 continue;
+            }
+
             Serif = fonts.Add(string.Format(pattern, "Regular"));
             SerifBold = Face(fonts, pattern, "Bold") ?? Serif;
             SerifItalic = Face(fonts, pattern, "Italic") ?? Serif;

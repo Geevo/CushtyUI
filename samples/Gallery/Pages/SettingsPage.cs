@@ -73,7 +73,9 @@ public sealed partial class SettingsPage
             {
                 SelectedSection(ui);
                 if (HasChanges)
+                {
                     SaveBar(ui);
+                }
             }
         }
     }
@@ -155,13 +157,24 @@ public sealed partial class SettingsPage
         using (SettingsGroup(ui, "Profile", "How the studio sees you, in chat, on boards and on files."))
         {
             using (LabelledField(ui, "Name"))
+            {
                 ui.TextField(_fullName, label: "Name", maxWidth: 420, fillWidth: true);
+            }
+
             using (LabelledField(ui, "Email", "Sign-in and the weekly digest go here."))
+            {
                 ui.TextField(_email, label: "Email", maxWidth: 420, fillWidth: true);
+            }
+
             using (LabelledField(ui, "Role"))
+            {
                 ui.TextField(_jobRole, label: "Role", maxWidth: 420, fillWidth: true);
+            }
+
             using (LabelledField(ui, "Colour", "Your avatar's, and your cursor's in shared files."))
+            {
                 ui.ColorField(_avatarColour, label: "Colour", width: 170);
+            }
         }
     }
 
@@ -180,6 +193,7 @@ public sealed partial class SettingsPage
                     maxWidth: 420,
                     fillWidth: true);
             }
+
             using (LabelledField(ui, "Confirm"))
             {
                 ui.PasswordField(
@@ -189,6 +203,7 @@ public sealed partial class SettingsPage
                     maxWidth: 420,
                     fillWidth: true);
             }
+
             PasswordStatus(ui);
         }
     }
@@ -221,12 +236,20 @@ public sealed partial class SettingsPage
             using (ui.Row(gap: 24, wrap: true))
             {
                 using (LabelledField(ui, "Items per page"))
+                {
                     ui.NumberField(_itemsPerPage, label: "Items per page", width: 130);
+                }
+
                 using (LabelledField(ui, "Text size"))
+                {
                     ui.NumberField(_textSize, label: "Text size", width: 130);
+                }
             }
+
             using (LabelledField(ui, "Holiday from", HolidayHint))
+            {
                 ui.DateField(_holidayFrom, label: "Holiday from", width: 190);
+            }
         }
     }
 
@@ -255,16 +278,20 @@ public sealed partial class SettingsPage
                             fontSize: Look.Caption,
                             textColor: theme.MutedText);
                     }
+
                     ui.Switch(_notificationsOn[i], ToggleNotificationCommand(i), label: NotificationNames[i]);
                 }
             }
         }
+
         using (SettingsGroup(ui, "Email digest", "A summary of what you missed."))
         {
             using (ui.Segmented(label: "Email digest", alignSelf: Align.Start))
             {
                 for (int i = 0; i < DigestFrequencies.Length; i++)
+                {
                     ui.Segment(_digestFrequency == i, SetDigestFrequencyCommand(i), DigestFrequencies[i], key: i);
+                }
             }
         }
     }
@@ -280,6 +307,7 @@ public sealed partial class SettingsPage
             ui.Text(heading, fontSize: Look.Heading, bold: true);
             ui.Text(description, fontSize: Look.Small, textColor: ui.Theme.MutedText, wrap: true, lineHeight: 1.4f);
         }
+
         return group;
     }
 
@@ -289,7 +317,10 @@ public sealed partial class SettingsPage
         Element<Command> field = ui.Column(key: label, fillWidth: true, gap: 6);
         ui.Text(label, fontSize: Look.Small, bold: true, role: Role.Decoration);
         if (hint.Length > 0)
+        {
             ui.Text(hint, fontSize: Look.Caption, textColor: ui.Theme.MutedText, wrap: true);
+        }
+
         return field;
     }
 
@@ -307,7 +338,10 @@ public sealed partial class SettingsPage
         using (ui.Row(gap: 10, padding: new Edges(8, 4, 8, 16), alignItems: Align.Center))
         {
             using (ui.Column(role: Role.Decoration, size: Size, center: true, radius: Size / 2, fill: fill))
+            {
                 ui.Text(initials, fontSize: Size * 0.36f, bold: true, textColor: Avatars.TextColorOn(fill));
+            }
+
             using (ui.Column(grow: true, gap: 1))
             {
                 ui.Text(name, fontSize: Look.Small, bold: true, ellipsis: true);
@@ -353,7 +387,10 @@ public sealed partial class SettingsPage
     private void Save()
     {
         if (PasswordsDiffer)
+        {
             return;
+        }
+
         bool passwordChanged = _newPassword.Text.Length > 0;
         _savedSettings = CurrentSettings();
         _newPassword.SetText("");
@@ -424,7 +461,10 @@ internal static class Avatars
     {
         const int MostSteps = 12;
         for (int i = 0; i < MostSteps && TextColorOn(fill).Contrast(fill) < 4.5f; i++)
+        {
             fill = fill.Mix(ColorF.Black, 0.06f);
+        }
+
         return fill;
     }
 
@@ -434,10 +474,16 @@ internal static class Avatars
         name = name.Trim();
         int count = 0;
         if (name.Length > 0)
+        {
             letters[count++] = char.ToUpperInvariant(name[0]);
+        }
+
         int space = name.LastIndexOf(' ');
         if (space >= 0 && space + 1 < name.Length)
+        {
             letters[count++] = char.ToUpperInvariant(name[space + 1]);
+        }
+
         return letters.AsSpan(0, count);
     }
 }

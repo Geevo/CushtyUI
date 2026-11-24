@@ -175,7 +175,10 @@ public sealed partial class EditorPage
     public void Render(Ui<Command> ui)
     {
         if (!_ready)
+        {
             Init();
+        }
+
         Theme theme = ui.Theme;
         Header(ui, "SHOWCASE", "Editor",
             "A writing app on the rich editor. Open and save real files as Markdown, HTML or plain text, or drop " +
@@ -222,18 +225,22 @@ public sealed partial class EditorPage
                 else
                 {
                     using (ui.Column(key: 7, fillWidth: true, grow: true))
+                    {
                         Paper(ui, theme, doc);
+                    }
                 }
             }
             else
             {
                 NoDocument(ui, theme);
             }
+
             if (_statusBar)
             {
                 ui.Box(key: 8, fillWidth: true, height: 1, fill: theme.Border, role: Role.Decoration);
                 StatusBar(ui, theme);
             }
+
             if (over)
             {
                 ColorF veil = theme.Surface.WithAlpha(0.88f);
@@ -256,13 +263,25 @@ public sealed partial class EditorPage
 
         TabPreview(ui, theme);
         if (_context && Current != null)
+        {
             ContextMenu(ui);
+        }
+
         if (_toolbar.LinkOpen)
+        {
             _toolbar.LinkDialog(ui);
+        }
+
         if (HasDocument(_closing))
+        {
             SaveChangesDialog(ui, theme);
+        }
+
         if (_keysOpen)
+        {
             KeysDialog(ui, theme);
+        }
+
         if (_aboutOpen)
         {
             ui.MessageBox("About Editor",
@@ -305,7 +324,9 @@ public sealed partial class EditorPage
                 using (ui.MenuTitle(open, click, Menus[menu], key: menu + 1))
                 {
                     if (open)
+                    {
                         Menu(ui, menu);
+                    }
                 }
             }
         }
@@ -361,6 +382,7 @@ public sealed partial class EditorPage
                 }
             }
         }
+
         ui.MenuSeparator(key: 7);
         ui.MenuItem(
             CloseCommand(-1),
@@ -448,10 +470,13 @@ public sealed partial class EditorPage
                 {
                     int style = StyleOf(state);
                     for (int i = 0; i < Styles.Length; i++)
+                    {
                         ui.MenuCheck(style == i, SetStyleCommand(i), Styles[i].Label, key: i + 1);
+                    }
                 }
             }
         }
+
         ui.MenuSeparator(key: 8);
         string linkLabel = state.LinkAt(state.Caret) != null ? "Edit link…" : "Link…";
         ui.MenuItem(
@@ -521,12 +546,18 @@ public sealed partial class EditorPage
     {
         DragState drag = _app.Drag;
         if (!drag.Active || drag.External || drag.Payload < TabPayload)
+        {
             return null;
+        }
+
         foreach (Document doc in _documents)
         {
             if (doc.Id == drag.Payload - TabPayload)
+            {
                 return doc;
+            }
         }
+
         return null;
     }
 
@@ -556,11 +587,18 @@ public sealed partial class EditorPage
                     ui.DropGap(key: -2);
                     gap = -1;
                 }
+
                 if (i == _documents.Count)
+                {
                     break;
+                }
+
                 Document doc = _documents[i];
                 if (doc == dragged)
+                {
                     continue;
+                }
+
                 shown++;
                 bool selected = i == _tab;
                 ColorF fill = selected ? theme.Background : ColorF.Transparent;
@@ -587,6 +625,7 @@ public sealed partial class EditorPage
                     TabFace(ui, theme, doc, i, selected);
                 }
             }
+
             using (ui.Column(
                 key: -1,
                 role: Role.Button,
@@ -627,9 +666,13 @@ public sealed partial class EditorPage
         {
             // A dot while the document has unsaved changes, else a cross: a plus turned 45 degrees.
             if (dirty)
+            {
                 ui.Box(key: 1, size: 8, radius: 4, fill: theme.Accent, role: Role.Decoration);
+            }
             else
+            {
                 ui.Icon(Look.Plus, key: 2, size: 14, textColor: theme.MutedText, role: Role.Decoration).Rotate(45);
+            }
         }
     }
 
@@ -637,7 +680,10 @@ public sealed partial class EditorPage
     private void TabPreview(Ui<Command> ui, Theme theme)
     {
         if (DraggedTab() is not { } doc)
+        {
             return;
+        }
+
         int tab = _documents.IndexOf(doc);
         DragState drag = _app.Drag;
         using (ui.DragPreview(key: 907))
@@ -681,8 +727,12 @@ public sealed partial class EditorPage
                     fillWidth: true,
                     disabled: noDocument);
             }
+
             using (ui.Row(key: 2, grow: true))
+            {
                 _toolbar.Render(ui);
+            }
+
             IconButton(ui, 3, Look.Search, "Find (Ctrl+F)", findColor, FindCommand).Disabled(noDocument);
         }
     }
@@ -705,7 +755,10 @@ public sealed partial class EditorPage
             fill: tint))
         {
             if (!_findOpen)
+            {
                 return;
+            }
+
             RichTextState state = CurrentState;
             bool nothingFound = _find.Text.Length > 0 && state.MatchCount == 0;
             ColorF fieldBorder = nothingFound ? theme.Error : theme.FieldBorder;
@@ -736,18 +789,26 @@ public sealed partial class EditorPage
             int current = state.CurrentMatch;
             int matches = state.MatchCount;
             if (_find.Text.Length == 0)
+            {
                 ui.Text("", key: 2, width: 110);
+            }
             else if (matches == 0)
+            {
                 ui.Text("No matches", key: 3, width: 110, fontSize: Look.Small, textColor: theme.Error);
+            }
             else if (current >= 0)
+            {
                 ui.Text(
                     $"{current + 1} of {matches}",
                     key: 4,
                     width: 110,
                     fontSize: Look.Small,
                     textColor: theme.MutedText);
+            }
             else
+            {
                 ui.Text($"{matches} matches", key: 5, width: 110, fontSize: Look.Small, textColor: theme.MutedText);
+            }
 
             bool none = matches == 0;
             IconButton(ui, 6, Look.Up, "Previous match (Shift+Enter)", theme.Text, FindPreviousCommand)
@@ -774,6 +835,7 @@ public sealed partial class EditorPage
             {
                 ui.Text("Aa", key: 1, fontSize: Look.Small, bold: true, textColor: caseText, role: Role.Decoration);
             }
+
             ui.Box(key: 9, grow: true);
             IconButton(ui, 10, Look.Plus, "Close (Escape)", theme.MutedText, CloseFindCommand).Rotate(45);
         }
@@ -788,7 +850,10 @@ public sealed partial class EditorPage
         int caretBlock = state.BlockOf(state.Caret);
         int current = -1;
         for (int i = 0; i < _headCount && _heads[i] <= caretBlock; i++)
+        {
             current = i;
+        }
+
         ColorF tint = theme.IsDark ? new ColorF(1, 1, 1, 0.02f) : new ColorF(0, 0, 0, 0.015f);
         using (ui.Column(key: 1, fill: tint))
         {
@@ -854,6 +919,7 @@ public sealed partial class EditorPage
                             textColor: textColor).Bold(top || selected);
                     }
                 }
+
                 if (_headCount == 0)
                 {
                     ui.Text(
@@ -929,19 +995,33 @@ public sealed partial class EditorPage
                 ui.Text("Ready", key: 1, fontSize: Look.Caption, textColor: theme.MutedText);
                 return;
             }
+
             RichTextState state = doc.State;
             if (doc.CountedAt != state.TextVersion)
+            {
                 CountWords(doc);
+            }
+
             RichBlock block = state.BlockAt(state.Caret);
             string kind = RichToolbar.BlockNames[(int)block.Kind];
             if (block.IsList)
+            {
                 ui.Text($"{kind}, level {block.Level + 1}", key: 1, fontSize: Look.Caption, textColor: theme.MutedText);
+            }
             else
+            {
                 ui.Text(kind, key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
+            }
+
             if (doc.Words == 1)
+            {
                 ui.Text("1 word", key: 3, fontSize: Look.Caption, textColor: theme.MutedText);
+            }
             else
+            {
                 ui.Text($"{doc.Words:N0} words", key: 4, fontSize: Look.Caption, textColor: theme.MutedText);
+            }
+
             ui.Text($"{doc.Chars:N0} characters", key: 5, fontSize: Look.Caption, textColor: theme.MutedText);
             ui.Box(key: 6, grow: true);
             ui.Text(
@@ -992,9 +1072,15 @@ public sealed partial class EditorPage
             if (_misspelling is { } misspelling)
             {
                 for (int i = 0; i < misspelling.Suggestions.Length && i < MaxSuggestions; i++)
+                {
                     ui.MenuItem(SuggestCommand(i), misspelling.Suggestions[i], key: 20 + i, bold: true);
+                }
+
                 if (misspelling.Suggestions.Length == 0)
+                {
                     ui.MenuItem(CloseContextMenuCommand, "No suggestions", key: 19, disabled: true);
+                }
+
                 ui.MenuItem(
                     LearnCommand,
                     ui.Format($"Add “{misspelling.Word}” to the dictionary"),
@@ -1002,6 +1088,7 @@ public sealed partial class EditorPage
                 ui.MenuItem(IgnoreCommand, "Ignore", key: 31);
                 ui.MenuSeparator(key: 32);
             }
+
             ui.MenuItem(
                 CutCommand,
                 "Cut",
@@ -1079,6 +1166,7 @@ public sealed partial class EditorPage
                     }
                 }
             }
+
             using (ui.Row(key: 3))
             {
                 ui.Box(key: 1, grow: true);
@@ -1098,16 +1186,25 @@ public sealed partial class EditorPage
     {
         RichTextState state = doc.State;
         if (_headsDocument == doc && _headsOf == state.TextVersion)
+        {
             return;
+        }
+
         _headsDocument = doc;
         _headsOf = state.TextVersion;
         _headCount = 0;
         for (int block = 0; block < state.BlockCount; block++)
         {
             if (!state.Block(block).IsHeading)
+            {
                 continue;
+            }
+
             if (_headCount == _heads.Length)
+            {
                 Array.Resize(ref _heads, _heads.Length * 2);
+            }
+
             _heads[_headCount++] = block;
         }
     }
@@ -1126,14 +1223,19 @@ public sealed partial class EditorPage
                 inWord = false;
                 continue;
             }
+
             chars++;
             // An apostrophe inside a word (don't, it’s) keeps it one word.
             bool apostrophe = character is '\'' or '’';
             bool wordCharacter = char.IsLetterOrDigit(character) || (apostrophe && inWord);
             if (wordCharacter && !inWord)
+            {
                 words++;
+            }
+
             inWord = wordCharacter;
         }
+
         doc.Words = words;
         doc.Chars = chars;
         doc.CountedAt = doc.State.TextVersion;
@@ -1142,17 +1244,25 @@ public sealed partial class EditorPage
     private void FocusPaper()
     {
         if (Current is { } doc)
+        {
             _app.Focus(doc.Key);
+        }
     }
 
     private void SwitchTo(int at)
     {
         if (!HasDocument(at) || at == _tab)
+        {
             return;
+        }
+
         CurrentState.ClearFind();
         _tab = at;
         if (_findOpen)
+        {
             RunFind();
+        }
+
         FocusPaper();
     }
 
@@ -1169,12 +1279,18 @@ public sealed partial class EditorPage
     private void AddTab(Document doc)
     {
         if (HasDocument(_tab))
+        {
             _documents[_tab].State.ClearFind();
+        }
+
         int at = Math.Clamp(_tab + 1, 0, _documents.Count);
         _documents.Insert(at, doc);
         _tab = at;
         if (_findOpen)
+        {
             RunFind();
+        }
+
         FocusPaper();
     }
 
@@ -1197,6 +1313,7 @@ public sealed partial class EditorPage
                 return;
             }
         }
+
         string fileName = System.IO.Path.GetFileName(path);
         string text;
         try
@@ -1207,6 +1324,7 @@ public sealed partial class EditorPage
                 _app.Toasts.Show($"{info.Name} is too big to open here.", NoticeKind.Error);
                 return;
             }
+
             text = File.ReadAllText(path);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -1214,11 +1332,13 @@ public sealed partial class EditorPage
             _app.Toasts.Show($"Couldn't open {fileName}: {error.Message}", NoticeKind.Error);
             return;
         }
+
         if (text.AsSpan().Contains('\0'))
         {
             _app.Toasts.Show($"{fileName} isn't text.", NoticeKind.Error);
             return;
         }
+
         RichTextState state = FormatOf(path) switch
         {
             Markdown => RichTextState.FromMarkdown(text),
@@ -1231,6 +1351,7 @@ public sealed partial class EditorPage
             _documents.RemoveAt(_tab);
             _tab--;
         }
+
         var opened = new Document("", null, state);
         SetPath(opened, path);
         AddTab(opened);
@@ -1276,6 +1397,7 @@ public sealed partial class EditorPage
             _app.Toasts.Show($"Couldn't save {System.IO.Path.GetFileName(path)}: {error.Message}", NoticeKind.Error);
             return false;
         }
+
         if (asDocument)
         {
             // Saving again to the same file only turns the status dot green, as in any editor.
@@ -1283,12 +1405,15 @@ public sealed partial class EditorPage
             SetPath(doc, path);
             doc.Saved = doc.State.TextVersion;
             if (moved)
+            {
                 _app.Toasts.Show($"Saved {doc.Name}", NoticeKind.Success, timeout: 3);
+            }
         }
         else
         {
             _app.Toasts.Show($"Exported {System.IO.Path.GetFileName(path)}", NoticeKind.Success, timeout: 3);
         }
+
         return true;
     }
 
@@ -1305,7 +1430,9 @@ public sealed partial class EditorPage
             ? System.IO.Path.GetDirectoryName(doc.Path)!
             : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         if (!Directory.Exists(folder))
+        {
             folder = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        }
 
         // An export offers its one format; a save offers the document's own first, then the other two.
         var filters = new FileFilter[exporting ? 1 : 3];
@@ -1316,9 +1443,12 @@ public sealed partial class EditorPage
             for (int other = 0; other < 3; other++)
             {
                 if (other != format)
+                {
                     filters[next++] = Filters[other];
+                }
             }
         }
+
         var dialog = new FileDialog
         {
             Kind = FileDialogKind.Save,
@@ -1337,25 +1467,43 @@ public sealed partial class EditorPage
             AskPath(ui, at, -1);
             return;
         }
+
         if (SaveTo(doc, doc.Path, true, FormatOf(doc.Path)) && _closeAfterSave)
+        {
             CloseNow(at);
+        }
     }
 
     private void CloseNow(int tab)
     {
         _closeAfterSave = false;
         if (!HasDocument(tab))
+        {
             return;
+        }
+
         bool current = tab == _tab;
         if (current)
+        {
             CurrentState.ClearFind();
+        }
+
         _documents.RemoveAt(tab);
         if (_tab > tab || _tab >= _documents.Count)
+        {
             _tab = Math.Max(0, _tab - 1);
+        }
+
         if (current && _findOpen && _documents.Count > 0)
+        {
             CurrentState.Find(_find.Text, _findCase);
+        }
+
         if (_documents.Count == 0)
+        {
             _findOpen = false;
+        }
+
         FocusPaper();
     }
 
@@ -1418,9 +1566,14 @@ public sealed partial class EditorPage
         CloseMenus();
         FileDialogResult answer = _app.FileDialogAnswer;
         foreach (string path in answer.Paths)
+        {
             OpenFile(path);
+        }
+
         if (answer.Error is { } openError)
+        {
             _app.Toasts.Show("The dialog couldn't open: " + openError, NoticeKind.Error);
+        }
     }
 
     [Command]
@@ -1431,7 +1584,9 @@ public sealed partial class EditorPage
         for (int i = 0; i < drag.Files.Count; i++)
         {
             if (File.Exists(drag.Files[i]))
+            {
                 OpenFile(drag.Files[i]);
+            }
         }
     }
 
@@ -1440,7 +1595,9 @@ public sealed partial class EditorPage
     {
         CloseMenus();
         if (Current != null)
+        {
             SaveTab(ui, _tab);
+        }
     }
 
     [Command]
@@ -1448,7 +1605,9 @@ public sealed partial class EditorPage
     {
         CloseMenus();
         if (Current != null)
+        {
             AskPath(ui, _tab, -1);
+        }
     }
 
     [Command]
@@ -1456,7 +1615,9 @@ public sealed partial class EditorPage
     {
         CloseMenus();
         if (Current != null)
+        {
             AskPath(ui, _tab, format);
+        }
     }
 
     // A save dialog's answer: the document saved there, or exported.
@@ -1468,23 +1629,34 @@ public sealed partial class EditorPage
         int at = _saving;
         _saving = -1;
         if (answer.Error is { } saveError)
+        {
             _app.Toasts.Show("The dialog couldn't open: " + saveError, NoticeKind.Error);
+        }
+
         if (answer.Path is not { } path || !HasDocument(at))
         {
             _closeAfterSave = false;
             return;
         }
+
         // No extension typed: the format the dialog had chosen, else the document's own.
         bool exporting = _export >= 0;
         int format = exporting ? _export : FormatOf(_documents[at].Name);
         if (!System.IO.Path.HasExtension(path))
+        {
             path += Extensions[format];
+        }
         else
+        {
             format = FormatOf(path);
+        }
+
         // An export is written in the format asked for, whatever the name typed.
         int written = exporting ? _export : format;
         if (SaveTo(_documents[at], path, !exporting, written) && _closeAfterSave)
+        {
             CloseNow(at);
+        }
     }
 
     // Closes a tab, the open one for -1, asking first if it has changes not saved.
@@ -1494,11 +1666,18 @@ public sealed partial class EditorPage
         CloseMenus();
         int closing = tab < 0 ? _tab : tab;
         if (!HasDocument(closing))
+        {
             return;
+        }
+
         if (_documents[closing].Dirty)
+        {
             _closing = closing;
+        }
         else
+        {
             CloseNow(closing);
+        }
     }
 
     [Command]
@@ -1509,7 +1688,9 @@ public sealed partial class EditorPage
         _closing = -1;
         _closeAfterSave = true;
         if (HasDocument(tab))
+        {
             SaveTab(ui, tab);
+        }
     }
 
     [Command]
@@ -1540,7 +1721,9 @@ public sealed partial class EditorPage
         CloseMenus();
         int slot = _app.Drag.Slot;
         if (DraggedTab() is { } dragged && slot >= 0)
+        {
             MoveTab(dragged, slot);
+        }
     }
 
     // Moves the open tab a place left (-1) or right (1).
@@ -1549,7 +1732,9 @@ public sealed partial class EditorPage
     {
         CloseMenus();
         if (Current is { } current)
+        {
             MoveTab(current, Math.Clamp(_tab + step, 0, _documents.Count - 1));
+        }
     }
 
     // Round the tabs, from the last to the first and back.
@@ -1558,7 +1743,9 @@ public sealed partial class EditorPage
     {
         CloseMenus();
         if (_documents.Count > 1)
+        {
             SwitchTo((_tab + step + _documents.Count) % _documents.Count);
+        }
     }
 
     // From the Format menu, the style's index; from the style list, -1 and the list's choice.
@@ -1567,12 +1754,20 @@ public sealed partial class EditorPage
     {
         CloseMenus();
         if (Current == null)
+        {
             return;
+        }
+
         int chosen = style < 0 ? _style.Selected : style;
         if (chosen >= 0 && chosen < StyleKinds.Length)
+        {
             CurrentState.SetBlock(new RichBlock(StyleKinds[chosen], 0));
+        }
+
         if (style < 0)
+        {
             FocusPaper();
+        }
     }
 
     [Command]
@@ -1580,7 +1775,10 @@ public sealed partial class EditorPage
     {
         CloseMenus();
         if (Current == null)
+        {
             return;
+        }
+
         CurrentState.SelectAll();
         FocusPaper();
     }
@@ -1595,14 +1793,23 @@ public sealed partial class EditorPage
     {
         CloseMenus();
         if (Current == null)
+        {
             return;
+        }
+
         _context = false;
         RichTextState state = CurrentState;
         if (!state.HasSelection)
+        {
             return;
+        }
+
         ui.TextInput?.SetClipboard(state.SelectedText(), state.SelectedHtml());
         if (cut)
+        {
             state.DeleteBackward();
+        }
+
         FocusPaper();
     }
 
@@ -1611,10 +1818,16 @@ public sealed partial class EditorPage
     {
         CloseMenus();
         if (Current == null)
+        {
             return;
+        }
+
         _context = false;
         if (ui.TextInput is not { } input)
+        {
             return;
+        }
+
         // HTML when the clipboard has it, to keep the marks; else its plain text.
         int htmlLength = input.GetClipboardHtml(ref _clip);
         if (htmlLength > 0)
@@ -1626,6 +1839,7 @@ public sealed partial class EditorPage
             int textLength = input.GetClipboardText(ref _clip);
             CurrentState.Paste(_clip.AsSpan(0, textLength));
         }
+
         FocusPaper();
     }
 
@@ -1635,7 +1849,10 @@ public sealed partial class EditorPage
     {
         CloseMenus();
         if (Current == null)
+        {
             return;
+        }
+
         RichTextState state = CurrentState;
         int start = state.SelectionStart;
         int end = state.SelectionEnd;
@@ -1643,7 +1860,10 @@ public sealed partial class EditorPage
             && (end - start) <= 60
             && state.BlockOf(start) == state.BlockOf(end);
         if (shortOneLine)
+        {
             _find.SetText(state.Text[start..end]);
+        }
+
         _findOpen = true;
         RunFind();
         _find.SelectAll();
@@ -1685,13 +1905,21 @@ public sealed partial class EditorPage
     {
         CloseMenus();
         if (_findKey.Is(Keys.Enter) || _findKey.Is(Keys.KeypadEnter))
+        {
             CurrentState.FindNext();
+        }
         else if (_findKey.Is(Keys.Enter, KeyModifiers.Shift))
+        {
             CurrentState.FindPrevious();
+        }
         else if (_findKey.Is(Keys.Escape))
+        {
             CloseFind();
+        }
         else
+        {
             _findKey.Handled = false;
+        }
     }
 
     // The selection stays on the match, as in a browser, and the page takes the focus to carry on there.
@@ -1710,7 +1938,10 @@ public sealed partial class EditorPage
     {
         CloseMenus();
         if (Current is not { } doc)
+        {
             return;
+        }
+
         RichTextState state = doc.State;
         for (int block = 0; block < state.BlockCount; block++)
         {
@@ -1758,7 +1989,10 @@ public sealed partial class EditorPage
     {
         CloseMenus();
         if (Current == null)
+        {
             return;
+        }
+
         _context = true;
         _misspelling = CurrentState.SpellingAt(CurrentState.Caret);
     }

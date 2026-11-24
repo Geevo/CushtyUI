@@ -269,7 +269,10 @@ public sealed partial class RmmPage
             device.MemHist.SetRange(0, 100);
             bool online = device.State == DeviceState.Online;
             if (online)
+            {
                 device.Since = -(1 + NextRandom() * 20) * 86400; // up for one to 21 days
+            }
+
             for (int sample = 0; sample < HistorySeconds; sample++)
             {
                 Sample(device, sample);
@@ -289,14 +292,20 @@ public sealed partial class RmmPage
         {
             Device device = _devices[i];
             if (i != Till && device.State == DeviceState.Online)
+            {
                 Note(i, LogKind.BackupDone, 4 + device.DiskGb * device.DiskUsed / 40, -(7 * 3600 - i * 61));
+            }
         }
+
         // This morning's patch scans, three hours ago.
         for (int i = 0; i < _devices.Length; i++)
         {
             if (_devices[i].State == DeviceState.Online)
+            {
                 Note(i, LogKind.Scan, _devices[i].Patches, -(3 * 3600 + i * 97));
+            }
         }
+
         _selected = ImagingServer;
         Rebuild();
     }
@@ -307,9 +316,14 @@ public sealed partial class RmmPage
     {
         float target = device.CpuBase;
         if (device.Spiky && second % 90 is >= 62 and < 76)
+        {
             target = 97;
+        }
         else if (NextRandom() < 0.03f)
+        {
             target += 30;
+        }
+
         float pull = device.Spiky ? 0.45f : 0.3f; // how much of the way to the target it goes each second
         float noise = device.Spiky ? 1.5f : 2.5f;
         device.Cpu = Math.Clamp(device.Cpu + (target - device.Cpu) * pull + Gauss() * noise, 1, 100);
@@ -322,9 +336,15 @@ public sealed partial class RmmPage
     public void Tick(double now)
     {
         if (now < _nextSecond)
+        {
             return;
+        }
+
         if (_start < 0)
+        {
             _start = now;
+        }
+
         _clock = now - _start;
         _nextSecond = now + 1;
         int second = (int)_clock;
@@ -337,13 +357,19 @@ public sealed partial class RmmPage
                 Sample(device, second);
                 Watch(i);
             }
+
             device.CpuHist.Add(device.State == DeviceState.Online ? device.Cpu : float.NaN);
             device.MemHist.Add(device.State == DeviceState.Online ? device.Mem : float.NaN);
             if (_clock >= device.JobEnd && device.JobEnd > 0)
+            {
                 changed |= AdvanceJob(i);
+            }
         }
+
         if (changed)
+        {
             Rebuild();
+        }
     }
 
     // Raises the processor alert after five seconds pinned, and clears it once the load is back down.
@@ -353,7 +379,9 @@ public sealed partial class RmmPage
         if (device.Cpu > 90)
         {
             if (++device.Hot == 5 && OpenAlert(index, AlertKind.Cpu) < 0)
+            {
                 Raise(index, AlertKind.Cpu, true, device.Cpu, _clock);
+            }
         }
         else if (device.Cpu < 70)
         {
@@ -379,11 +407,17 @@ public sealed partial class RmmPage
             Note(index, woke ? LogKind.Woke : LogKind.Back, 0, _clock);
             ClearAlert(index, AlertKind.Offline);
             if (woke)
+            {
                 _toasts.Show($"{device.Name} is awake.", NoticeKind.Success, timeout: 4);
+            }
             else
+            {
                 _toasts.Show($"{device.Name} restarted and is back online.", NoticeKind.Success, timeout: 4);
+            }
+
             return true;
         }
+
         if (device.Updating)
         {
             device.Patches--;
@@ -392,6 +426,7 @@ public sealed partial class RmmPage
                 device.JobEnd = _clock + 0.5 + NextRandom() * 1.2; // one or two seconds each
                 return false;
             }
+
             device.Updating = false;
             device.NeedsReboot = IsWindows(device);
             Note(index, LogKind.UpdatesDone, device.PatchesStart, _clock);
@@ -406,8 +441,10 @@ public sealed partial class RmmPage
                 _toasts.Show($"{device.Name}: {device.PatchesStart} updates installed.",
                     NoticeKind.Success, timeout: 5);
             }
+
             return true;
         }
+
         if (device.Script >= 0)
         {
             int script = device.Script;
@@ -421,17 +458,22 @@ public sealed partial class RmmPage
                     result = freed * device.DiskGb;
                     device.DiskUsed -= freed;
                     if (device.DiskUsed < 0.9f)
+                    {
                         ClearAlert(index, AlertKind.Disk);
+                    }
+
                     break;
                 case ScriptBackup:
                     result = 6 + device.DiskGb * device.DiskUsed / 40; // GB backed up
                     ClearAlert(index, AlertKind.Backup);
                     break;
             }
+
             Note(index, LogKind.Script, script * ScriptStride + result, _clock);
             _toasts.Show($"{Scripts[script]} finished on {device.Name}.", NoticeKind.Success, timeout: 3);
             return true;
         }
+
         return false;
     }
 
@@ -441,16 +483,23 @@ public sealed partial class RmmPage
         for (int i = 0; i < _alertCount; i++)
         {
             if (_alertDevice[i] != device || _alertKind[i] != kind)
+            {
                 continue;
+            }
+
             _alertCleared[i] = false;
             _alertAt[i] = at;
             _alertArg[i] = arg;
             _alertRepeats[i]++;
             SortAlerts();
             if (_filter == ShowAlerts)
+            {
                 Rebuild();
+            }
+
             return;
         }
+
         int kept = Math.Min(_alertCount, AlertMax - 1);
         // Newest first: the older ones move down one, and the oldest goes when the feed is full.
         for (int i = kept; i > 0; i--)
@@ -464,6 +513,7 @@ public sealed partial class RmmPage
             _alertArg[i] = _alertArg[i - 1];
             _alertRepeats[i] = _alertRepeats[i - 1];
         }
+
         _alertId[0] = _alertNextId++;
         _alertDevice[0] = device;
         _alertKind[0] = kind;
@@ -475,7 +525,9 @@ public sealed partial class RmmPage
         _alertCount = kept + 1;
         SortAlerts(); // the seeded ones arrive out of order
         if (_filter == ShowAlerts)
+        {
             Rebuild();
+        }
     }
 
     // Newest first, by insertion sort: the feed is short and nearly in order.
@@ -484,7 +536,9 @@ public sealed partial class RmmPage
         for (int i = 1; i < _alertCount; i++)
         {
             for (int j = i; j > 0 && _alertAt[j] > _alertAt[j - 1]; j--)
+            {
                 SwapAlerts(j, j - 1);
+            }
         }
     }
 
@@ -509,8 +563,11 @@ public sealed partial class RmmPage
         for (int i = 0; i < _alertCount; i++)
         {
             if (_alertDevice[i] == device && _alertKind[i] == kind && !_alertCleared[i])
+            {
                 return i;
+            }
         }
+
         return -1;
     }
 
@@ -518,10 +575,15 @@ public sealed partial class RmmPage
     {
         int alert = OpenAlert(device, kind);
         if (alert < 0)
+        {
             return;
+        }
+
         _alertCleared[alert] = true;
         if (_filter == ShowAlerts)
+        {
             Rebuild();
+        }
     }
 
     [Command]
@@ -530,15 +592,24 @@ public sealed partial class RmmPage
         for (int i = 0; i < _alertCount; i++)
         {
             if (_alertId[i] != id)
+            {
                 continue;
+            }
+
             // Moved to the end, the rest keeping their order, and dropped.
             for (int j = i; j < _alertCount - 1; j++)
+            {
                 SwapAlerts(j, j + 1);
+            }
+
             _alertCount--;
             break;
         }
+
         if (_filter == ShowAlerts)
+        {
             Rebuild();
+        }
     }
 
     private bool HasAlert(int device)
@@ -546,8 +617,11 @@ public sealed partial class RmmPage
         for (int i = 0; i < _alertCount; i++)
         {
             if (_alertDevice[i] == device && !_alertCleared[i])
+            {
                 return true;
+            }
         }
+
         return false;
     }
 
@@ -557,8 +631,11 @@ public sealed partial class RmmPage
         for (int i = 0; i < _alertCount; i++)
         {
             if (!_alertCleared[i] && _alertCritical[i] == critical)
+            {
                 count++;
+            }
         }
+
         return count;
     }
 
@@ -589,17 +666,26 @@ public sealed partial class RmmPage
                 _ => true,
             };
             if (pass && query.Length > 0)
+            {
                 pass = Matches(device, query);
+            }
+
             if (pass)
+            {
                 _rows[count++] = i;
+            }
         }
+
         _rowCount = count;
         // Insertion sort: there are 24 at most, and no delegate to allocate.
         for (int i = 1; i < count; i++)
         {
             for (int j = i; j > 0 && Compare(_rows[j], _rows[j - 1]) < 0; j--)
+            {
                 (_rows[j], _rows[j - 1]) = (_rows[j - 1], _rows[j]);
+            }
         }
+
         _table.Reset(count);
         int row = Array.IndexOf(_rows, _selected, 0, count);
         if (row >= 0)
@@ -633,7 +719,10 @@ public sealed partial class RmmPage
             _ => 0,
         };
         if (order == 0)
+        {
             order = string.CompareOrdinal(first.Name, second.Name);
+        }
+
         return _table.SortDescending ? -order : order;
     }
 
@@ -648,14 +737,24 @@ public sealed partial class RmmPage
     private static ReadOnlySpan<char> Ago(Span<char> buffer, double seconds)
     {
         if (seconds < 60)
+        {
             return "just now";
+        }
+
         int length;
         if (seconds < 3600)
+        {
             buffer.TryWrite($"{(int)(seconds / 60)} min ago", out length);
+        }
         else if (seconds < 86400)
+        {
             buffer.TryWrite($"{(int)(seconds / 3600)} h ago", out length);
+        }
         else
+        {
             buffer.TryWrite($"{(int)(seconds / 86400)} d ago", out length);
+        }
+
         return buffer[..length];
     }
 
@@ -674,12 +773,18 @@ public sealed partial class RmmPage
     {
         Device device = _devices[index];
         if (device.State != DeviceState.Online)
+        {
             return device.State == DeviceState.Offline ? theme.MutedText.WithAlpha(0.6f) : theme.Accent;
+        }
+
         for (int i = 0; i < _alertCount; i++)
         {
             if (_alertDevice[i] == index && !_alertCleared[i] && _alertCritical[i])
+            {
                 return theme.Error;
+            }
         }
+
         return HasAlert(index) ? theme.Warning : theme.Success;
     }
 
@@ -698,6 +803,7 @@ public sealed partial class RmmPage
             Detail(ui, 1, theme);
             AlertsCard(ui, 2, theme);
         }
+
         if (_confirmRestart)
         {
             Span<char> title = stackalloc char[48];
@@ -722,7 +828,10 @@ public sealed partial class RmmPage
         {
             Device device = devices[i];
             if (device.State == DeviceState.Online)
+            {
                 online++;
+            }
+
             if (device.Patches == 0)
             {
                 patched++;
@@ -732,18 +841,29 @@ public sealed partial class RmmPage
                 waiting += device.Patches;
                 behind++;
             }
+
             if (OpenAlert(i, AlertKind.Backup) < 0)
+            {
                 backups++;
+            }
         }
+
         int critical = AlertsOpen(true);
         int warnings = AlertsOpen(false);
         ColorF alertsColour;
         if (critical > 0)
+        {
             alertsColour = theme.Error;
+        }
         else if (warnings > 0)
+        {
             alertsColour = theme.Warning;
+        }
         else
+        {
             alertsColour = theme.Success;
+        }
+
         using (ui.Grid(key: key, fillWidth: true, gap: 20, columns: ui.ByWidth(GalleryApp.Wide, 2, 4)))
         {
             using (SummaryTile(ui, 1, theme, "Devices"))
@@ -756,6 +876,7 @@ public sealed partial class RmmPage
                     fontSize: Look.Small,
                     textColor: theme.MutedText);
             }
+
             using (SummaryTile(ui, 2, theme, "Alerts"))
             {
                 ui.Text(
@@ -772,6 +893,7 @@ public sealed partial class RmmPage
                     fontSize: Look.Small,
                     textColor: theme.MutedText);
             }
+
             using (SummaryTile(ui, 3, theme, "Patching"))
             {
                 ui.Text($"{patched * 100 / devices.Length}%", key: 2, fontSize: 28, bold: true);
@@ -795,6 +917,7 @@ public sealed partial class RmmPage
                         textColor: theme.MutedText);
                 }
             }
+
             using (SummaryTile(ui, 4, theme, "Backups"))
             {
                 ui.Text($"{backups} of {devices.Length}", key: 2, fontSize: 28, bold: true);
@@ -821,8 +944,11 @@ public sealed partial class RmmPage
                 using (ui.Segmented(key: 3, label: "Show"))
                 {
                     for (int i = 0; i < Filters.Length; i++)
+                    {
                         ui.Segment(_filter == i, PickFilterCommand(i), Filters[i], key: i + 1);
+                    }
                 }
+
                 using (ui.Row(
                     key: 4,
                     width: 230,
@@ -847,6 +973,7 @@ public sealed partial class RmmPage
                         onChange: SearchChangedCommand);
                 }
             }
+
             ui.Box(key: 2, fillWidth: true, height: 1, fill: theme.Border, role: Role.Decoration);
             using (ui.Column(key: 3, fillWidth: true, grow: true, fill: theme.Background))
             {
@@ -859,8 +986,11 @@ public sealed partial class RmmPage
                 {
                     VirtualWindow rows = table.RowsOnScreen;
                     for (int row = rows.First; row < rows.End; row++)
+                    {
                         DeviceRow(ui, theme, row);
+                    }
                 }
+
                 if (_rowCount == 0)
                 {
                     ui.Text(
@@ -889,6 +1019,7 @@ public sealed partial class RmmPage
                 ui.Box(key: 1, size: 8, radius: 4, fill: Dot(theme, index), role: Role.Decoration);
                 ui.Text(device.Name, key: 2, bold: true, ellipsis: true, grow: true);
             }
+
             ui.Text(Clients[device.Client], key: 2, textColor: muted);
             ui.Text(OperatingSystems[device.Os], key: 3, textColor: muted);
             if (online)
@@ -905,7 +1036,10 @@ public sealed partial class RmmPage
                         fill: theme.Track,
                         clip: true,
                         role: Role.Decoration))
+                    {
                         ui.Box(key: 1, width: barWidth, height: 6, radius: 3, fill: LoadColour(theme, device.Cpu));
+                    }
+
                     ui.Text($"{device.Cpu:0}%", key: 2);
                 }
             }
@@ -913,16 +1047,27 @@ public sealed partial class RmmPage
             {
                 ui.Text("—", key: 4, textColor: muted);
             }
+
             if (online)
+            {
                 ui.Text($"{device.Mem:0}%", key: 5);
+            }
             else
+            {
                 ui.Text("—", key: 5, textColor: muted);
+            }
+
             ColorF diskColour = device.DiskUsed >= 0.9f ? theme.Error : theme.Text;
             ui.Text($"{device.DiskUsed * 100:0}%", key: 6, textColor: diskColour);
             if (device.Patches == 0)
+            {
                 ui.Text("None", key: 7, textColor: muted);
+            }
             else
+            {
                 ui.Text($"{device.Patches}", key: 7, textColor: theme.Warning, bold: true);
+            }
+
             switch (device.State)
             {
                 case DeviceState.Online:
@@ -969,6 +1114,7 @@ public sealed partial class RmmPage
                 Chart(ui, 1, theme, device.CpuHist, "Processor", "Processor, the last minute", cpuNow);
                 Chart(ui, 2, theme, device.MemHist, "Memory", "Memory, the last minute", memNow);
             }
+
             using (ui.Row(key: 6, fillWidth: true, gap: 24, alignItems: Align.Start))
             {
                 using (ui.Column(key: 1, share: true, gap: 12))
@@ -976,8 +1122,11 @@ public sealed partial class RmmPage
                     ui.Text("Disks", key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
                     Volume(ui, 2, theme, "C:", device.DiskUsed, device.DiskGb);
                     if (device.Disk2Gb > 0)
+                    {
                         Volume(ui, 3, theme, "D:", device.Disk2Used, device.Disk2Gb);
+                    }
                 }
+
                 Activity(ui, 2, theme);
             }
         }
@@ -1000,7 +1149,10 @@ public sealed partial class RmmPage
                 center: true,
                 radius: 12,
                 fill: theme.Accent.WithAlpha(0.14f)))
+            {
                 ui.Icon(icon, key: 1, size: 22, textColor: theme.AccentText);
+            }
+
             using (ui.Column(key: 2, gap: 3, grow: true))
             {
                 ui.Text(device.Name, key: 1, fontSize: Look.Lead + 2, bold: true);
@@ -1011,6 +1163,7 @@ public sealed partial class RmmPage
                     fontSize: Look.Small,
                     textColor: theme.MutedText);
             }
+
             StatePill(ui, 3, theme, device);
         }
     }
@@ -1034,6 +1187,7 @@ public sealed partial class RmmPage
             {
                 ui.Button(AskRestartCommand, "Restart", key: 2, disabled: !online || busy);
             }
+
             Command menuClick = _scriptMenu ? CloseScriptMenuCommand : OpenScriptMenuCommand;
             using (ui.Row(
                 key: 3,
@@ -1069,6 +1223,7 @@ public sealed partial class RmmPage
                     }
                 }
             }
+
             if (device.Patches > 0 && !device.Updating)
             {
                 Span<char> buffer = stackalloc char[32];
@@ -1077,6 +1232,7 @@ public sealed partial class RmmPage
                     : Format(buffer, $"Install {device.Patches} updates");
                 ui.Button(InstallUpdatesCommand, install, ButtonKind.Primary, key: 4, disabled: !online || busy);
             }
+
             if (device.NeedsReboot)
             {
                 using (ui.Row(
@@ -1103,28 +1259,50 @@ public sealed partial class RmmPage
         using (Element<Command> facts = ui.Grid(key: key, fillWidth: true, gap: 16))
         {
             if (ui.Below(FactsInARow))
+            {
                 facts.Columns(Track.Fr(1), Track.Fr(1));
+            }
             else
+            {
                 facts.Columns(Track.Fr(1.6f), Track.Fr(1.1f), Track.Fr(1), Track.Fr(1.1f));
+            }
+
             using (Fact(ui, 1, theme, "Operating system"))
+            {
                 ui.Text(OperatingSystems[device.Os], key: 2, wrap: true);
+            }
+
             using (Fact(ui, 2, theme, "IP address"))
+            {
                 ui.Text(device.Ip, key: 2);
+            }
+
             using (Fact(ui, 3, theme, online ? "Up for" : "Offline for"))
             {
                 bool settled = device.State is DeviceState.Online or DeviceState.Offline;
                 double seconds = settled ? _clock - device.Since : 0;
                 if (device.State is DeviceState.Restarting or DeviceState.Waking)
+                {
                     ui.Text("Starting up", key: 2);
+                }
                 else if (seconds < 3600)
+                {
                     ui.Text($"{(int)(seconds / 60)} min", key: 2);
+                }
                 else if (seconds < 86400)
+                {
                     ui.Text($"{(int)(seconds / 3600)} h {(int)(seconds % 3600 / 60)} min", key: 2);
+                }
                 else
+                {
                     ui.Text($"{(int)(seconds / 86400)} d {(int)(seconds % 86400 / 3600)} h", key: 2);
+                }
             }
+
             using (Fact(ui, 4, theme, "Hardware"))
+            {
                 ui.Text($"{Kinds[device.Kind]}, {device.RamGb:0} GB", key: 2);
+            }
         }
     }
 
@@ -1148,9 +1326,15 @@ public sealed partial class RmmPage
                 {
                     int slot = ((_logNext - back) % LogMax + LogMax) % LogMax;
                     if (_logId[slot] == 0 || _logNext - back < 0)
+                    {
                         break;
+                    }
+
                     if (_logDevice[slot] != _selected)
+                    {
                         continue;
+                    }
+
                     LogLine(ui, theme, slot);
                     shown++;
                 }
@@ -1193,7 +1377,10 @@ public sealed partial class RmmPage
     {
         bool waiting = device.State is DeviceState.Restarting or DeviceState.Waking;
         if (!waiting && !device.Updating && device.Script < 0)
+        {
             return;
+        }
+
         using (ui.Column(
             key: key,
             fillWidth: true,
@@ -1226,6 +1413,7 @@ public sealed partial class RmmPage
                     ui.Text($"Running {Scripts[device.Script]}…", key: 2, fontSize: Look.Small);
                 }
             }
+
             if (device.Updating)
             {
                 float done = (device.PatchesStart - device.Patches) / (float)device.PatchesStart;
@@ -1251,10 +1439,15 @@ public sealed partial class RmmPage
             {
                 ui.Text(name, key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText, grow: true);
                 if (float.IsNaN(now))
+                {
                     ui.Text("No data", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+                }
                 else
+                {
                     ui.Text($"{now:0}%", key: 2, bold: true, textColor: theme.Readable(tone), animate: theme.Spring);
+                }
             }
+
             using (ui.Column(key: 2, fillWidth: true, height: 96, clip: true).Snap())
             {
                 // Grid lines at 75, 50 and 25%.
@@ -1268,6 +1461,7 @@ public sealed partial class RmmPage
                         fill: theme.Border.WithAlpha(0.6f),
                         absolute: (0, 24 * i));
                 }
+
                 float areaAlpha = theme.IsDark ? 0.3f : 0.2f;
                 ui.Plot(
                     series,
@@ -1281,6 +1475,7 @@ public sealed partial class RmmPage
                     animate: theme.Spring,
                     absolute: (0, 0));
             }
+
             using (ui.Row(key: 3, fillWidth: true))
             {
                 ui.Text("60 s ago", key: 1, fontSize: Look.Caption, textColor: theme.MutedText, grow: true);
@@ -1319,6 +1514,7 @@ public sealed partial class RmmPage
                         textColor: theme.MutedText);
                 }
             }
+
             using (ui.Row(
                 key: 2,
                 role: Role.Decoration,
@@ -1344,7 +1540,10 @@ public sealed partial class RmmPage
             bool good = kind is LogKind.Back or LogKind.Woke or LogKind.UpdatesDone;
             ColorF dot = good ? theme.Success : theme.Border;
             using (ui.Column(key: 1, width: 6, height: 18, center: true, role: Role.Decoration))
+            {
                 ui.Box(key: 1, size: 6, radius: 3, fill: dot);
+            }
+
             using (ui.Column(key: 2, grow: true, gap: 2))
             {
                 switch (kind)
@@ -1399,8 +1598,10 @@ public sealed partial class RmmPage
                                 ui.Text($"{Scripts[script]}: done", key: 1, fontSize: Look.Small, wrap: true);
                                 break;
                         }
+
                         break;
                 }
+
                 ui.Text(
                     Ago(buffer, _clock - _logAt[slot]),
                     key: 2,
@@ -1432,8 +1633,11 @@ public sealed partial class RmmPage
                 for (int i = 0; i < _alertCount; i++)
                 {
                     if (!_alertCleared[i])
+                    {
                         open++;
+                    }
                 }
+
                 ColorF errorTint = theme.Error.WithAlpha(0.16f);
                 ColorF badgeFill = open == 0 ? theme.Track : errorTint;
                 ColorF badgeInk = open == 0 ? theme.MutedText : theme.Readable(theme.Error, errorTint);
@@ -1451,6 +1655,7 @@ public sealed partial class RmmPage
                 ui.Spacer(key: 3);
                 ui.Button(AcknowledgeAllCommand, "Acknowledge all", key: 4, disabled: _alertCount == 0);
             }
+
             using (ui.Column(
                 key: 2,
                 role: Role.List,
@@ -1463,7 +1668,10 @@ public sealed partial class RmmPage
                 animate: theme.Spring))
             {
                 for (int i = 0; i < _alertCount; i++)
+                {
                     AlertRow(ui, theme, i);
+                }
+
                 if (_alertCount == 0)
                 {
                     using (ui.Column(key: 1, fillWidth: true, padding: (0, 40), gap: 8, alignItems: Align.Center))
@@ -1484,11 +1692,18 @@ public sealed partial class RmmPage
         bool cleared = _alertCleared[alert];
         ColorF colour;
         if (cleared)
+        {
             colour = theme.Success;
+        }
         else if (_alertCritical[alert])
+        {
             colour = theme.Error;
+        }
         else
+        {
             colour = theme.Warning;
+        }
+
         bool selected = index == _selected;
         ColorF fill = selected ? theme.Selection : ColorF.Transparent;
         ColorF hover = selected ? theme.Selection : theme.Hover;
@@ -1531,6 +1746,7 @@ public sealed partial class RmmPage
                         ui.Text($"Antivirus definitions {arg:0} days old", key: 1, bold: true, wrap: true);
                         break;
                 }
+
                 ui.Text(
                     $"{device.Name} · {Ago(buffer, _clock - _alertAt[alert])}",
                     key: 2,
@@ -1545,12 +1761,18 @@ public sealed partial class RmmPage
                     // Each its own ui.Text: an interpolation inside a ?: is made into a string first, every render.
                     Element<Command> again;
                     if (_alertRepeats[alert] == 1)
+                    {
                         again = ui.Text("Back again");
+                    }
                     else
+                    {
                         again = ui.Text($"Back again, {_alertRepeats[alert] + 1} times now");
+                    }
+
                     again.Key(3).FontSize(Look.Caption).Bold().TextColor(colour);
                 }
             }
+
             IconButton(ui, 3, Look.Check, "Acknowledge", theme.MutedText, AcknowledgeCommand(_alertId[alert]));
         }
     }
@@ -1566,7 +1788,10 @@ public sealed partial class RmmPage
     private void SearchChanged()
     {
         if (_searchVersion == _search.TextVersion)
+        {
             return;
+        }
+
         _searchVersion = _search.TextVersion;
         Rebuild();
     }
@@ -1582,7 +1807,10 @@ public sealed partial class RmmPage
             case TableAction.Select or TableAction.Activate:
                 int row = _table.FocusRow;
                 if (row < 0 || row >= _rowCount)
+                {
                     break;
+                }
+
                 // One device at a time: the panel below shows it.
                 _table.ClearSelection();
                 _table.Select(row);
@@ -1591,6 +1819,7 @@ public sealed partial class RmmPage
                     _selected = _rows[row];
                     _scriptMenu = false;
                 }
+
                 break;
         }
     }
@@ -1608,6 +1837,7 @@ public sealed partial class RmmPage
             _search.SetText("");
             _searchVersion = _search.TextVersion;
         }
+
         Rebuild();
         _scrollToRow("rm-table", Array.IndexOf(_rows, _selected, 0, _rowCount));
     }
@@ -1617,7 +1847,9 @@ public sealed partial class RmmPage
     {
         _alertCount = 0;
         if (_filter == ShowAlerts)
+        {
             Rebuild();
+        }
     }
 
     [Command]
@@ -1632,7 +1864,10 @@ public sealed partial class RmmPage
         _confirmRestart = false;
         Device device = _devices[_selected];
         if (device.State != DeviceState.Online)
+        {
             return;
+        }
+
         device.State = DeviceState.Restarting;
         device.JobEnd = _clock + 9;
         device.Hot = 0;
@@ -1646,7 +1881,10 @@ public sealed partial class RmmPage
     {
         Device device = _devices[_selected];
         if (device.State != DeviceState.Offline || device.Kind == Laptop)
+        {
             return;
+        }
+
         device.State = DeviceState.Waking;
         device.JobEnd = _clock + 7;
         Note(_selected, LogKind.WakeAsked, 0, _clock);
@@ -1665,7 +1903,10 @@ public sealed partial class RmmPage
         _scriptMenu = false;
         Device device = _devices[_selected];
         if (device.State != DeviceState.Online || device.Updating || device.Script >= 0)
+        {
             return;
+        }
+
         device.Script = script;
         device.JobEnd = _clock + ScriptSeconds[script];
     }
@@ -1675,7 +1916,10 @@ public sealed partial class RmmPage
     {
         Device device = _devices[_selected];
         if (device.State != DeviceState.Online || device.Patches == 0 || device.Updating || device.Script >= 0)
+        {
             return;
+        }
+
         device.Updating = true;
         device.PatchesStart = device.Patches;
         device.JobEnd = _clock + 1.6;

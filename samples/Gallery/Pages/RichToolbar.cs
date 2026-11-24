@@ -64,7 +64,9 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
         bool mixed = state == RichMarkState.Mixed;
         Element<Command> tool = Tool(ui, key, icon, name, ToggleMarkCommand(mark), on, mixed);
         if (mixed)
+        {
             tool.Checked(null);
+        }
     }
 
     // A block's button, lit when the caret's block is that kind.
@@ -94,6 +96,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
             fill = ColorF.Transparent;
             iconColor = theme.Text;
         }
+
         using (Element<Command> button = ui.Column(
             key: key,
             role: Role.Button,
@@ -115,7 +118,9 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
     private static void ToolGap(Ui<Command> ui, int key)
     {
         using (ui.Column(key: key, role: Role.Decoration, padding: (6, 0)))
+        {
             ui.Box(key: 1, width: 1, height: 20, fill: ui.Theme.Border);
+        }
     }
 
     public void LinkDialog(Ui<Command> ui)
@@ -126,11 +131,18 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
             || document.LinkAt(document.SelectionStart) != null;
         string explanation;
         if (editing)
+        {
             explanation = "The whole link changes, wherever the caret is in it.";
+        }
         else if (document.HasSelection)
+        {
             explanation = "The selected text links to this address.";
+        }
         else
+        {
             explanation = "The address goes in at the caret, as a link.";
+        }
+
         using (ui.Dialog(key: 901, onDismiss: CancelLinkCommand).LabelledBy("gpu-cs.dialog.title"))
         {
             ui.DialogTitle(editing ? "Edit the link" : "Add a link");
@@ -140,7 +152,10 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
             using (ui.Row(key: 5, gap: 8))
             {
                 if (editing)
+                {
                     ui.Button(RemoveLinkCommand, "Remove", key: 1, minWidth: 80);
+                }
+
                 ui.Box(key: 2, grow: true);
                 ui.Button(CancelLinkCommand, "Cancel", key: 3, minWidth: 80);
                 ui.Button(
@@ -185,6 +200,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
             _app.Toasts.Show($"Would open {address}", NoticeKind.Info);
             return;
         }
+
         OpenLink();
     }
 

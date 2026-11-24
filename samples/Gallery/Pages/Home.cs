@@ -66,10 +66,13 @@ public sealed partial class HomePage(GalleryApp app)
                         textColor: ui.Theme.MutedText);
                 }
             }
+
             using (ui.Grid(key: 2, gap: 16, columns: 3))
             {
                 for (int i = 0; i < Features.Length; i++)
+                {
                     FeatureCard(ui, i, Features[i]);
+                }
             }
         }
     }
@@ -135,6 +138,7 @@ public sealed partial class HomePage(GalleryApp app)
                     ui.Icon(Look.Sparkle, key: 1, role: Role.Decoration, size: 13, textColor: white);
                     ui.Text("The gpu-cs gallery", key: 2, fontSize: Look.Caption, bold: true, textColor: white);
                 }
+
                 ui.Text(
                     "Every pixel,\non the GPU.",
                     key: 2,
@@ -185,15 +189,20 @@ public sealed partial class HomePage(GalleryApp app)
                         center: true,
                         radius: 12,
                         fill: white.WithAlpha(0.22f)))
+                    {
                         ui.Icon(Look.Bolt, key: 1, size: 20, textColor: white);
+                    }
+
                     using (ui.Column(key: 2, grow: true, gap: 2))
                     {
                         ui.Text("Boost", key: 1, bold: true, textColor: white);
                         string state = _heroOn ? "On, at full speed" : "Off";
                         ui.Text(state, key: 2, fontSize: Look.Caption, textColor: white.WithAlpha(0.9f));
                     }
+
                     ui.Switch(_heroOn, BoostCommand, key: 3, label: "Boost");
                 }
+
                 using (ui.Column(key: 2, gap: 10))
                 {
                     using (ui.Row(key: 1))
@@ -201,8 +210,10 @@ public sealed partial class HomePage(GalleryApp app)
                         ui.Text("Level", key: 1, grow: true, fontSize: Look.Small, textColor: white.WithAlpha(0.92f));
                         ui.Text($"{_heroLevel.Value:0}%", key: 2, fontSize: Look.Small, bold: true, textColor: white);
                     }
+
                     ui.Slider(_heroLevel, key: 2, fillWidth: true, label: "Level");
                 }
+
                 ui.Progress((float)(_heroLevel.Value / 100), key: 3, fillWidth: true, label: "Level shown as progress");
             }
         }
@@ -235,7 +246,9 @@ public sealed partial class HomePage(GalleryApp app)
         {
             ui.Text(label, key: 1, role: Role.Decoration, bold: true, textColor: text);
             if (icon != null)
+            {
                 ui.Icon(icon, key: 2, role: Role.Decoration, size: 16, textColor: text);
+            }
         }
     }
 
@@ -263,7 +276,10 @@ public sealed partial class HomePage(GalleryApp app)
             border: (1, theme.Border));
         ColorF iconFill = theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f);
         using (ui.Column(key: 100, role: Role.Decoration, size: 32, center: true, radius: 9, fill: iconFill))
+        {
             ui.Icon(icon, key: 1, size: 17, textColor: theme.AccentText);
+        }
+
         return tile;
     }
 
@@ -358,10 +374,14 @@ public sealed partial class HomePage(GalleryApp app)
                     size: 40,
                     center: true,
                     radius: 12).LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135))
+                {
                     ui.Icon(feature.Icon, key: 1, size: 20, textColor: theme.OnAccent);
+                }
+
                 ui.Spacer(key: 2);
                 ui.Icon(Look.Arrow, key: 3, role: Role.Decoration, size: 16, textColor: theme.MutedText);
             }
+
             ui.Text(feature.Title, key: 2, padding: new Edges(0, 6, 0, 0), fontSize: Look.Lead, bold: true);
             ui.Text(
                 feature.Text,

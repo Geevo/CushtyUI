@@ -71,12 +71,14 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             BannerCard(ui, 1);
             ToastCard(ui, 2);
         }
+
         ProgressCard(ui, 4);
         using (ui.Grid(key: 5, gap: 16, columns: 2))
         {
             FileDialogCard(ui, 1);
             WindowCard(ui, 2);
         }
+
         OpenDialog(ui);
     }
 
@@ -100,7 +102,10 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             {
                 ColorF iconFill = theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f);
                 using (ui.Column(key: 1, role: Role.Decoration, size: 40, center: true, radius: 10, fill: iconFill))
+                {
                     ui.Icon(Look.Doc, key: 1, size: 20, textColor: theme.AccentText);
+                }
+
                 using (ui.Column(key: 2, grow: true, gap: 2))
                 {
                     string title = _docName;
@@ -112,9 +117,11 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                         titleColor = theme.MutedText;
                         state = "Deleted. Bring it back to try again.";
                     }
+
                     ui.Text(title, key: 1, bold: true, textColor: titleColor);
                     ui.Text(state, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
                 }
+
                 if (_docGone)
                 {
                     ui.Button(RestoreDocumentCommand, "Bring it back", key: 3);
@@ -129,8 +136,10 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                         disabled: !_docEdited);
                     ui.Button(ShowDialogCommand(DeleteDialog), "Delete", ButtonKind.Destructive, key: 5);
                 }
+
                 ui.Button(ShowDialogCommand(AboutDialog), "About", key: 6);
             }
+
             bool answered = _dialogStatus.Length > 0;
             Status(ui, 2, answered ? _dialogStatus : "No dialog answered yet.", answered);
         }
@@ -186,7 +195,10 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                 fillWidth: true);
             bool empty = _rename.Text.Trim().Length == 0;
             if (empty)
+            {
                 ui.Text("The name can't be empty.", key: 4, fontSize: Look.Small, textColor: theme.Error);
+            }
+
             using (ui.Row(key: 5, gap: 8, justify: Justify.End))
             {
                 ui.Button(CancelDialogCommand, "Cancel", key: 1, minWidth: 80);
@@ -211,7 +223,10 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             using (ui.Column(key: 1, fillWidth: true, gap: 10))
             {
                 if (!_bannerShut[0])
+                {
                     UpdateBanner(ui);
+                }
+
                 if (!_bannerShut[1])
                 {
                     using (ui.Banner(
@@ -223,8 +238,12 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                         ui.Button(BannerActionCommand(1), "Free up space", key: 5);
                     }
                 }
+
                 if (!_bannerShut[2])
+                {
                     SyncBanner(ui);
+                }
+
                 if (!_bannerShut[3])
                 {
                     ui.Banner(
@@ -233,11 +252,17 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                         key: 4);
                 }
             }
+
             bool any = false;
             for (int i = 0; i < _bannerShut.Length; i++)
+            {
                 any |= _bannerShut[i];
+            }
+
             if (any || _update != 0 || _retry != 0)
+            {
                 ui.Button(ResetBannersCommand, "Bring them back", key: 2);
+            }
         }
     }
 
@@ -250,14 +275,19 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             ui.Banner(NoticeKind.Success, "You're up to date.", close, key: 1);
             return;
         }
+
         bool restarting = _update == 1;
         string text = restarting ? "Restarting..." : "A new version is ready.";
         using (ui.Banner(NoticeKind.Info, text, close, key: 1).Begin())
         {
             if (restarting)
+            {
                 ui.Spinner(key: 5, size: 18, label: "Restarting");
+            }
             else
+            {
                 ui.Button(BannerActionCommand(0), "Restart", key: 5);
+            }
         }
     }
 
@@ -270,14 +300,19 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             ui.Banner(NoticeKind.Success, "All 3 files synced.", close, key: 3);
             return;
         }
+
         bool retrying = _retry == 1;
         string text = retrying ? "Trying again..." : "3 files didn't sync.";
         using (ui.Banner(NoticeKind.Error, text, close, key: 3).Begin())
         {
             if (retrying)
+            {
                 ui.Spinner(key: 5, size: 18, label: "Trying again");
+            }
             else
+            {
                 ui.Button(BannerActionCommand(2), "Retry", key: 5);
+            }
         }
     }
 
@@ -295,6 +330,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                 ui.Button(OfflineToastCommand, "Send offline", key: 3);
                 ui.Button(BurstToastsCommand, "Five at once", key: 4);
             }
+
             Span<char> buffer = stackalloc char[64];
             ui.Text(
                 Format(buffer, $"{_archived} archived. {toasts.Count} toasts held; three show at once."),
@@ -339,6 +375,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                     : Format(buffer, $"{_upload * UploadMb:0.0} of {UploadMb:0.0} MB");
                 ui.Text(sent, key: 3, fontSize: Look.Small, textColor: theme.MutedText);
             }
+
             ui.Progress(_upload, key: 2, fillWidth: true, label: "Upload");
             using (ui.Row(key: 3, gap: 8))
             {
@@ -350,9 +387,14 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                 {
                     string label = "Upload";
                     if (_uploading)
+                    {
                         label = "Pause";
+                    }
                     else if (_upload > 0)
+                    {
                         label = "Resume";
+                    }
+
                     ButtonKind kind = _uploading ? ButtonKind.Standard : ButtonKind.Primary;
                     ui.Button(RunUploadCommand, label, kind, key: 1);
                     ui.Button(ResetUploadCommand, "Cancel", key: 2, disabled: _upload == 0);
@@ -374,9 +416,14 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             using (ui.Row(key: 1, fillWidth: true, gap: 10, alignItems: Align.Center))
             {
                 if (_syncing)
+                {
                     ui.Spinner(key: 1, size: 18, label: "Syncing");
+                }
                 else
+                {
                     ui.Icon(Look.Check, key: 1, size: 18, textColor: theme.Success, role: Role.Decoration);
+                }
+
                 ui.Text("Mail", key: 2, grow: true, bold: true);
                 ui.Text(
                     _syncing ? "Syncing..." : _syncStatus,
@@ -384,12 +431,20 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                     fontSize: Look.Small,
                     textColor: theme.MutedText);
             }
+
             if (_syncing)
+            {
                 ui.Progress(key: 2, fillWidth: true, label: "Sync");
+            }
             else
+            {
                 ui.Box(key: 3, fillWidth: true, height: 6, radius: 3, fill: theme.Track, role: Role.Decoration);
+            }
+
             using (ui.Row(key: 4, gap: 8))
+            {
                 ui.Button(RunSyncCommand, _syncing ? "Stop" : "Sync now", key: 1);
+            }
         }
     }
 
@@ -406,6 +461,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                 ui.Button(PickFileCommand(FileDialogKind.Save), "Save as", key: 2);
                 ui.Button(PickFileCommand(FileDialogKind.Folder), "Pick a folder", key: 3);
             }
+
             using (ui.Column(
                 key: 2,
                 fillWidth: true,
@@ -428,6 +484,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                         ui.Text(_picked[i], key: 2, fontSize: Look.Small, grow: true, ellipsis: true);
                     }
                 }
+
                 if (_picked.Length > shown)
                 {
                     Span<char> buffer = stackalloc char[32];
@@ -454,6 +511,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                 ui.Button(TogglePaletteCommand, paletteOpen ? "Close the palette" : "Open a palette", key: 1);
                 ui.Button(OpenExportCommand, "Export...", ButtonKind.Primary, key: 2, disabled: exportOpen);
             }
+
             string palette = paletteOpen
                 ? "The palette is open: pick an accent there."
                 : "The palette changes this window's accent.";
@@ -493,19 +551,26 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                 _uploadNext = now + UploadTick;
             }
         }
+
         if (now >= _syncEnd)
         {
             _syncing = false;
             _syncEnd = double.PositiveInfinity;
             _syncStatus = "Synced just now. 12 new.";
         }
+
         if (now >= _bannerDue)
         {
             _bannerDue = double.PositiveInfinity;
             if (_update == 1)
+            {
                 _update = 2;
+            }
+
             if (_retry == 1)
+            {
                 _retry = 2;
+            }
         }
     }
 
@@ -539,12 +604,16 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
     {
         ReadOnlySpan<char> name = _rename.Text.Trim();
         if (name.Length == 0)
+        {
             return;
+        }
+
         if (!name.SequenceEqual(_docName))
         {
             _docName = name.ToString();
             _docEdited = true;
         }
+
         _dialogStatus = "Renamed it.";
         _dialog = NoDialog;
     }
@@ -640,7 +709,10 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
     {
         bool undo = toasts.Event == ToastEvent.Action && toasts.Target == _undoId;
         if (undo)
+        {
             _archived--;
+        }
+
         _toastLog = toasts.Event switch
         {
             ToastEvent.Action when undo => "Undo pressed: the conversation is back.",
@@ -675,7 +747,9 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
         _syncing = !_syncing;
         _syncEnd = _syncing ? ui.Now + 2.5 : double.PositiveInfinity;
         if (!_syncing)
+        {
             _syncStatus = "Stopped. Nothing new.";
+        }
     }
 
     // ---- File dialogs and windows ----
@@ -766,9 +840,15 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
     private string PickTitle(FileDialogResult answer)
     {
         if (answer.Error != null)
+        {
             return "The dialog couldn't open: " + answer.Error;
+        }
+
         if (answer.Cancelled)
+        {
             return "Cancelled.";
+        }
+
         switch (_pickKind)
         {
             case FileDialogKind.Open:
@@ -793,9 +873,14 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
     internal void ThemeWindows(Theme theme)
     {
         if (_palette is { IsOpen: true, App: PaletteApp palette })
+        {
             palette.Theme = theme;
+        }
+
         if (_export is { IsOpen: true, App: ExportApp export })
+        {
             export.Theme = theme;
+        }
     }
 }
 
@@ -874,8 +959,11 @@ internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : UiApp<Wi
         using (ui.RadioGroup(key: 3, gap: 6, label: "Format"))
         {
             for (int i = 0; i < Formats.Length; i++)
+            {
                 ui.Radio(_format == i, new WinMsg(PickFormat, i), Formats[i], key: i + 1);
+            }
         }
+
         ui.Checkbox(_images, new WinMsg(ToggleImages), "Include images", key: 4);
         ui.Spacer(key: 5);
         using (ui.Row(key: 6, gap: 8, justify: Justify.End))
@@ -883,6 +971,7 @@ internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : UiApp<Wi
             ui.Button(new WinMsg(CancelExport), "Cancel", key: 1, minWidth: 80);
             ui.Button(new WinMsg(ConfirmExport), "Export", ButtonKind.Primary, key: 2, minWidth: 80).Default();
         }
+
         ui.Shortcut(Keys.Escape, KeyModifiers.None, new WinMsg(CancelExport));
     }
 

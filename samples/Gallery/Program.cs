@@ -26,8 +26,12 @@ if (args.Length > 0 && args[0] is "--check" or "--shot")
         Console.Error.WriteLine(DevTools.NotInThisBuild);
         return 2;
     }
+
     if (args[0] == "--check")
+    {
         return GalleryShot.Check(fonts);
+    }
+
     if (args.Length > 1)
     {
         float scale = Array.IndexOf(args, "2x") > 1 ? 2 : 1;
@@ -77,6 +81,7 @@ public static class GalleryShot
                 Console.WriteLine($"wrote {path}");
             }
         }
+
         return 0;
     }
 

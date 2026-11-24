@@ -24,12 +24,13 @@ dotnet_sort_system_directives_first = true
 csharp_using_directive_placement = outside_namespace:suggestion
 csharp_style_namespace_declarations = file_scoped:suggestion
 
-# Braces on their own lines; an if, else, for, foreach or while whose body is more than one line has braces.
+# Braces on their own lines; every if, else, for, foreach or while body has braces, and a blank line follows a block.
 csharp_new_line_before_open_brace = all
 csharp_new_line_before_else = true
 csharp_new_line_before_catch = true
 csharp_new_line_before_finally = true
-csharp_prefer_braces = when_multiline:suggestion
+csharp_prefer_braces = true:suggestion
+dotnet_style_allow_statement_immediately_after_block_experimental = false:suggestion
 csharp_prefer_simple_using_statement = false:suggestion
 
 # Types: spelled out for built-in types, var where the type is plain from the right-hand side.
@@ -146,6 +147,12 @@ dotnet_diagnostic.IDE0022.severity = none
 dotnet_diagnostic.IDE0160.severity = none
 dotnet_diagnostic.IDE0010.severity = none
 dotnet_diagnostic.IDE0072.severity = none
+# Every body has braces, one line or more: code behind shows these files, and a loop's body without them reads as
+# running on into the line after it.
+csharp_prefer_braces = true:warning
+# And a blank line after a block before the next statement, so where the block ends shows.
+dotnet_style_allow_statement_immediately_after_block_experimental = false:warning
+dotnet_diagnostic.IDE2003.severity = warning
 # A using block round an element's children shows where the element ends: never a using declaration instead.
 dotnet_diagnostic.IDE0063.severity = none
 dotnet_diagnostic.IDE0161.severity = none

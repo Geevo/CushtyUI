@@ -135,6 +135,7 @@ public sealed partial class FieldsPage
                         ui.Box(key: i + 1, role: Role.Decoration, grow: true, height: 6, radius: 3, fill: fill);
                     }
                 }
+
                 ui.Text(StrengthText[score], key: 3, fontSize: Look.Small, textColor: theme.MutedText);
             }
 
@@ -147,12 +148,14 @@ public sealed partial class FieldsPage
                         FieldLabel(ui, 1, "Quantity");
                         ui.NumberField(_quantity, key: 2, width: 120, label: "Quantity");
                     }
+
                     using (ui.Column(key: 2, gap: 6))
                     {
                         FieldLabel(ui, 1, "Price, £");
                         ui.NumberField(_price, key: 2, width: 140, label: "Price in pounds");
                     }
                 }
+
                 using (ui.Row(key: 2, gap: 8, alignItems: Align.End))
                 {
                     ui.Text("Total", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
@@ -206,6 +209,7 @@ public sealed partial class FieldsPage
                     fontSize: Look.Small,
                     textColor: theme.MutedText);
             }
+
             using (ui.Column(key: 2, gap: 6))
             {
                 FieldLabel(ui, 1, "City");
@@ -220,6 +224,7 @@ public sealed partial class FieldsPage
                 string city = _city.Value.Length == 0 ? "None picked yet." : _city.Value;
                 ui.Text(city, key: 3, fontSize: Look.Small, textColor: theme.MutedText);
             }
+
             using (ui.Column(key: 3, gap: 6))
             {
                 FieldLabel(ui, 1, "Labels");
@@ -253,7 +258,10 @@ public sealed partial class FieldsPage
     private static int Strength(ReadOnlySpan<char> password)
     {
         if (password.Length == 0)
+        {
             return 0;
+        }
+
         bool upper = false;
         bool lower = false;
         bool digit = false;
@@ -261,19 +269,34 @@ public sealed partial class FieldsPage
         foreach (char character in password)
         {
             if (char.IsUpper(character))
+            {
                 upper = true;
+            }
             else if (char.IsLower(character))
+            {
                 lower = true;
+            }
             else if (char.IsDigit(character))
+            {
                 digit = true;
+            }
             else
+            {
                 other = true;
+            }
         }
+
         int kinds = (upper ? 1 : 0) + (lower ? 1 : 0) + (digit ? 1 : 0) + (other ? 1 : 0);
         if (password.Length < 8)
+        {
             return 1;
+        }
+
         if (password.Length < 12 || kinds < 2)
+        {
             return 2;
+        }
+
         return kinds >= 3 && password.Length >= 14 ? 4 : 3;
     }
 
@@ -286,7 +309,9 @@ public sealed partial class FieldsPage
         {
             bool starts = item.AsSpan().StartsWith(text, StringComparison.OrdinalIgnoreCase);
             if (starts && (except == null || !except.Contains(item)))
+            {
                 into.Add(item);
+            }
         }
     }
 
@@ -298,13 +323,17 @@ public sealed partial class FieldsPage
     private void CityChanged()
     {
         if (_city.Event == ComboEvent.Edited)
+        {
             Match(SampleData.Cities, _city.Editor.Text, _cityMatches);
+        }
     }
 
     [Command]
     private void LabelsChanged()
     {
         if (_labels.Event is ComboEvent.Edited or ComboEvent.ChipAdded or ComboEvent.ChipRemoved)
+        {
             Match(Labels, _labels.Editor.Text, _labelMatches, _labels.Chips);
+        }
     }
 }

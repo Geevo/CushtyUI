@@ -81,7 +81,10 @@ public sealed partial class InboxPage(GalleryApp app)
     {
         var lower = new string[names.Length];
         for (int i = 0; i < names.Length; i++)
+        {
             lower[i] = names[i].ToLowerInvariant().Replace('á', 'a');
+        }
+
         return lower;
     }
 
@@ -115,15 +118,27 @@ public sealed partial class InboxPage(GalleryApp app)
                 _ => hash % 40 == 0,     // older: one in forty
             };
             if (unread)
+            {
                 flags |= MailUnread;
+            }
+
             if (hash % 41 == 3)
+            {
                 flags |= MailStarred;
+            }
+
             _flags[i] = flags;
             if ((flags & MailUnread) != 0)
+            {
                 _unreadInInbox++;
+            }
+
             if ((flags & MailStarred) != 0)
+            {
                 _starredCount++;
+            }
         }
+
         // It opens on the newest message, read.
         _open = 0;
         SetFlag(0, MailUnread, false);
@@ -141,11 +156,20 @@ public sealed partial class InboxPage(GalleryApp app)
             _ => archived,                       // Archive
         };
         if (!inFolder)
+        {
             return false;
+        }
+
         if (_unreadOnly && (flags & MailUnread) == 0)
+        {
             return false;
+        }
+
         if (query.IsEmpty)
+        {
             return true;
+        }
+
         return MailFirst[MailFirstOf(mail)].AsSpan().StartsWith(query, StringComparison.OrdinalIgnoreCase)
             || MailLast[MailLastOf(mail)].AsSpan().StartsWith(query, StringComparison.OrdinalIgnoreCase)
             || MailTopics[MailTopicOf(mail)].AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase);
@@ -156,7 +180,10 @@ public sealed partial class InboxPage(GalleryApp app)
     private void Filter()
     {
         if (!_stale && _searchVersion == _search.TextVersion)
+        {
             return;
+        }
+
         _stale = false;
         _searchVersion = _search.TextVersion;
         ReadOnlySpan<char> query = _search.Text.Trim();
@@ -164,14 +191,19 @@ public sealed partial class InboxPage(GalleryApp app)
         for (int i = 0; i < MailCount; i++)
         {
             if (Shows(i, query))
+            {
                 _rows[_shown++] = i;
+            }
         }
     }
 
     public void Render(Ui<Command> ui)
     {
         if (!_ready)
+        {
             Seed();
+        }
+
         Filter();
         Theme theme = ui.Theme;
         Header(ui, "SHOWCASE", "Inbox",
@@ -212,6 +244,7 @@ public sealed partial class InboxPage(GalleryApp app)
             fill: StageFill(theme)))
         {
             if (!narrow)
+            {
                 ui.Text(
                     "Folders",
                     key: 1,
@@ -219,6 +252,8 @@ public sealed partial class InboxPage(GalleryApp app)
                     fontSize: Look.Caption,
                     bold: true,
                     textColor: theme.MutedText);
+            }
+
             for (int folder = 0; folder < MailFolders.Length; folder++)
             {
                 bool on = folder == _folder;
@@ -252,7 +287,10 @@ public sealed partial class InboxPage(GalleryApp app)
                         size: 17,
                         textColor: on ? theme.AccentText : theme.MutedText);
                     if (narrow)
+                    {
                         continue;
+                    }
+
                     ui.Text(
                         MailFolders[folder],
                         key: 2,
@@ -316,12 +354,14 @@ public sealed partial class InboxPage(GalleryApp app)
                         fill: ColorF.Transparent,
                         border: (0, ColorF.Transparent));
                 }
+
                 using (ui.Segmented(key: 2, label: "Show"))
                 {
                     ui.Segment(!_unreadOnly, ShowUnreadOnlyCommand(false), "All", key: 1);
                     ui.Segment(_unreadOnly, ShowUnreadOnlyCommand(true), "Unread", key: 2);
                 }
             }
+
             ui.Text(
                 $"{_shown:N0} shown",
                 key: 2,
@@ -340,17 +380,27 @@ public sealed partial class InboxPage(GalleryApp app)
             {
                 VirtualWindow rows = list.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
+                {
                     MessageRow(ui, row, theme);
+                }
             }
+
             if (_shown == 0)
             {
                 string empty;
                 if (_search.Length > 0)
+                {
                     empty = "No message matches.";
+                }
                 else if (_folder == 2)
+                {
                     empty = "Nothing archived yet.";
+                }
                 else
+                {
                     empty = "Nothing here.";
+                }
+
                 ui.Text(empty, key: 4, padding: (18, 0), fontSize: Look.Small, textColor: theme.MutedText);
             }
         }
@@ -399,6 +449,7 @@ public sealed partial class InboxPage(GalleryApp app)
                     bold: true,
                     textColor: theme.Readable(tone, avatar, under));
             }
+
             using (ui.Column(key: 3, role: Role.Decoration, grow: true, gap: 3))
             {
                 using (ui.Row(key: 1, fillWidth: true, gap: 8, alignItems: Align.Center))
@@ -412,6 +463,7 @@ public sealed partial class InboxPage(GalleryApp app)
                     ColorF whenColor = theme.Readable(unread ? theme.Accent : theme.MutedText, under);
                     When(ui, mail, 2).FontSize(Look.Caption).TextColor(whenColor).Bold(unread);
                 }
+
                 ui.Text(MailTopics[MailTopicOf(mail)], key: 2, fontSize: Look.Small, ellipsis: true).Bold(unread);
                 ui.Text(
                     MailLines[MailLineOf(mail, 0)],
@@ -420,6 +472,7 @@ public sealed partial class InboxPage(GalleryApp app)
                     textColor: theme.Readable(theme.MutedText, under),
                     ellipsis: true);
             }
+
             using (ui.Column(
                 key: 4,
                 label: "Star",
@@ -449,15 +502,26 @@ public sealed partial class InboxPage(GalleryApp app)
         int days = (MailNow.Date - at.Date).Days;
         Element<Command> text;
         if (days == 0)
+        {
             text = ui.Text($"{at.Hour:00}:{at.Minute:00}");
+        }
         else if (days == 1)
+        {
             text = ui.Text("Yesterday");
+        }
         else if (days < 7)
+        {
             text = ui.Text(Weekdays[(int)at.DayOfWeek]);
+        }
         else if (at.Year == MailNow.Year)
+        {
             text = ui.Text($"{at.Day} {MonthNames[at.Month - 1]}");
+        }
         else
+        {
             text = ui.Text($"{at.Day} {MonthNames[at.Month - 1]} {at.Year}");
+        }
+
         return text.Key(key);
     }
 
@@ -477,8 +541,10 @@ public sealed partial class InboxPage(GalleryApp app)
                         textColor: theme.MutedText.WithAlpha(0.6f));
                     ui.Text("Pick a message to read it.", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
                 }
+
                 return;
             }
+
             int mail = _open;
             byte flags = _flags[mail];
             bool starred = (flags & MailStarred) != 0;
@@ -504,6 +570,7 @@ public sealed partial class InboxPage(GalleryApp app)
                 ui.Spacer(key: 4);
                 ui.Text($"{mail + 1:N0} of {MailCount:N0}", key: 5, fontSize: Look.Caption, textColor: theme.MutedText);
             }
+
             ui.Box(key: 3, role: Role.Decoration, fillWidth: true, height: 1, fill: theme.Border);
             using (ui.Column(
                 key: 4,
@@ -537,6 +604,7 @@ public sealed partial class InboxPage(GalleryApp app)
                             bold: true,
                             textColor: theme.Readable(tone, avatar));
                     }
+
                     using (ui.Column(key: 2, share: true, gap: 2))
                     {
                         ui.Text($"{MailFirst[first]} {MailLast[last]}", key: 1, bold: true, ellipsis: true);
@@ -549,13 +617,17 @@ public sealed partial class InboxPage(GalleryApp app)
                         FullDate(ui, mail, 3).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                     }
                 }
+
                 using (ui.Column(key: 3, fillWidth: true, gap: 12))
                 {
                     ui.Text("Hi,", key: 1, lineHeight: 1.5f);
                     // Two to four lines, made from the message's number.
                     int lines = 2 + (int)(SampleData.Hash(mail + 3) % 3);
                     for (int line = 0; line < lines; line++)
+                    {
                         ui.Text(MailLines[MailLineOf(mail, line)], key: line + 2, wrap: true, lineHeight: 1.5f);
+                    }
+
                     ui.Text($"Thanks,\n{MailFirst[first]}", key: 9, wrap: true, lineHeight: 1.5f);
                 }
             }
@@ -576,7 +648,10 @@ public sealed partial class InboxPage(GalleryApp app)
         byte was = _flags[mail];
         byte now = on ? (byte)(was | flag) : (byte)(was & ~flag);
         if (now == was)
+        {
             return;
+        }
+
         _flags[mail] = now;
         static bool InInbox(byte flags) => (flags & MailArchived) == 0 && (flags & MailUnread) != 0;
         _unreadInInbox += (InInbox(now) ? 1 : 0) - (InInbox(was) ? 1 : 0);
@@ -589,19 +664,27 @@ public sealed partial class InboxPage(GalleryApp app)
     {
         int at = Array.IndexOf(_rows, mail, 0, _shown);
         if (at < 0)
+        {
             return;
+        }
+
         Array.Copy(_rows, at + 1, _rows, at, _shown - at - 1);
         _shown--;
         // The next message opens in its place, as mail apps do.
         _open = _shown == 0 ? -1 : _rows[Math.Min(at, _shown - 1)];
         if (_open >= 0)
+        {
             SetFlag(_open, MailUnread, false);
+        }
     }
 
     private void OpenRow(int row)
     {
         if (_shown == 0)
+        {
             return;
+        }
+
         row = Math.Clamp(row, 0, _shown - 1);
         _open = _rows[row];
         SetFlag(_open, MailUnread, false);
@@ -615,7 +698,9 @@ public sealed partial class InboxPage(GalleryApp app)
         bool archived = (_flags[mail] & MailArchived) != 0;
         SetFlag(mail, MailArchived, !archived);
         if (_folder != 1)
+        {
             DropRow(mail);
+        }
     }
 
     [Command]
@@ -659,6 +744,7 @@ public sealed partial class InboxPage(GalleryApp app)
             _rowKey.Handled = false;
             return;
         }
+
         int mail = _rows[row];
         if (_rowKey.Is(Keys.Down))
         {
@@ -684,13 +770,17 @@ public sealed partial class InboxPage(GalleryApp app)
         {
             SetFlag(mail, MailUnread, true);
             if (_open == mail)
+            {
                 _open = -1;
+            }
         }
         else if (_rowKey.Is(Keys.E))
         {
             Archive(mail);
             if (_shown > 0)
+            {
                 _app.Focus(MailRowKey + Math.Min(row, _shown - 1));
+            }
         }
         else
         {

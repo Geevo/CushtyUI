@@ -23,7 +23,10 @@ internal static class CodeBehind
     internal static int SpotOf(string callerFile, int line, string title)
     {
         if (SpotIds.TryGetValue((callerFile, line), out int known))
+        {
             return known;
+        }
+
         lock (Spots)
         {
             return SpotIds.GetOrAdd((callerFile, line), place =>
@@ -41,14 +44,18 @@ internal static class CodeBehind
         get
         {
             lock (Spots)
+            {
                 return Spots.Count;
+            }
         }
     }
 
     internal static Spot SpotFor(int id)
     {
         lock (Spots)
+        {
             return Spots[id];
+        }
     }
 
     /// <summary>What the button that shows a spot's code is called.</summary>
@@ -59,7 +66,10 @@ internal static class CodeBehind
     {
         using Stream? stream = typeof(CodeBehind).Assembly.GetManifestResourceStream("Pages/" + name);
         if (stream == null)
+        {
             return [];
+        }
+
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd().Replace("\r\n", "\n").Split('\n');
     });
@@ -69,9 +79,15 @@ internal static class CodeBehind
     {
         string[] lines = Lines(spot.File);
         if (lines.Length == 0)
+        {
             return "// " + spot.File + " isn't built into this app.";
+        }
+
         if (spot.Line <= 0)
+        {
             return string.Join('\n', lines).TrimEnd() + "\n";
+        }
+
         return CardCode(lines, spot.Line - 1);
     }
 
@@ -96,15 +112,23 @@ internal static class CodeBehind
                 foreach (string name in Names(lines[line]))
                 {
                     if (!seen.Add(name))
+                    {
                         continue;
+                    }
+
                     for (int index = 0; index < members.Count; index++)
                     {
                         Member member = members[index];
                         bool inside = member.First <= start && start <= member.Last;
                         if (member.Name != name || inside)
+                        {
                             continue;
+                        }
+
                         if (used.Add(index))
+                        {
                             pending.Enqueue((member.First, member.Last));
+                        }
                     }
                 }
             }
@@ -117,6 +141,7 @@ internal static class CodeBehind
             code.Append('\n');
             Append(code, lines, members[index].First, members[index].Last);
         }
+
         return code.ToString();
     }
 
@@ -141,17 +166,30 @@ internal static class CodeBehind
         {
             string text = lines[line];
             if (text.Trim().Length == 0)
+            {
                 continue;
+            }
+
             int at = Indent(text);
             if (at > indent)
+            {
                 continue;
+            }
+
             ReadOnlySpan<char> trimmed = text.AsSpan(at);
             if (at == indent && trimmed.StartsWith("using ("))
+            {
                 continue;
+            }
+
             if (at == indent && trimmed.SequenceEqual("{"))
+            {
                 return ClosingBrace(lines, line, indent);
+            }
+
             return line - 1;
         }
+
         return lines.Length - 1;
     }
 
@@ -160,8 +198,11 @@ internal static class CodeBehind
         for (int line = open + 1; line < lines.Length; line++)
         {
             if (Indent(lines[line]) == indent && lines[line].AsSpan(indent).StartsWith("}"))
+            {
                 return line;
+            }
         }
+
         return lines.Length - 1;
     }
 
@@ -178,9 +219,13 @@ internal static class CodeBehind
                 break;
             }
         }
+
         int open = first;
         while (open < lines.Length && lines[open] != "{")
+        {
             open++;
+        }
+
         return (first, ClosingBrace(lines, open, 0));
     }
 
@@ -197,25 +242,35 @@ internal static class CodeBehind
                 above = -1;
                 continue;
             }
+
             ReadOnlySpan<char> trimmed = text.AsSpan(4);
             if (trimmed.StartsWith("//") || trimmed.StartsWith("["))
             {
                 if (above < 0)
+                {
                     above = line;
+                }
+
                 continue;
             }
+
             if (trimmed[0] is '{' or '}' or '#')
             {
                 above = -1;
                 continue;
             }
+
             int end = MemberEnd(lines, line);
             string name = DeclaredName(lines, line, end);
             if (name.Length > 0)
+            {
                 members.Add(new Member(name, above >= 0 ? above : line, end));
+            }
+
             above = -1;
             line = end;
         }
+
         return members;
     }
 
@@ -226,10 +281,16 @@ internal static class CodeBehind
         {
             string text = lines[line];
             if (line > start && text == "    {")
+            {
                 return ClosingBrace(lines, line, 4);
+            }
+
             if (text.EndsWith(';'))
+            {
                 return line;
+            }
         }
+
         return lines.Length - 1;
     }
 
@@ -242,19 +303,30 @@ internal static class CodeBehind
         {
             int at = text.IndexOf(mark, 4);
             if (at >= 0 && at < stop)
+            {
                 stop = at;
+            }
         }
+
         int end = stop;
         while (end > 0 && (char.IsWhiteSpace(text[end - 1]) || text[end - 1] == '>'))
         {
             if (text[end - 1] == '>')
+            {
                 end = text.LastIndexOf('<', end - 1);
+            }
             else
+            {
                 end--;
+            }
         }
+
         int begin = end;
         while (begin > 0 && (char.IsLetterOrDigit(text[begin - 1]) || text[begin - 1] == '_'))
+        {
             begin--;
+        }
+
         return text[begin..end];
     }
 
@@ -269,19 +341,33 @@ internal static class CodeBehind
         {
             char letter = line[at];
             if (letter == '"')
+            {
                 quoted = !quoted;
+            }
+
             if (quoted || !(char.IsLetter(letter) || letter == '_'))
+            {
                 continue;
+            }
+
             int begin = at;
             while (at < length && (char.IsLetterOrDigit(line[at]) || line[at] == '_'))
+            {
                 at++;
+            }
+
             bool member = begin > 0 && line[begin - 1] == '.' && !line.AsSpan(0, begin).EndsWith("this.");
             if (member)
+            {
                 continue;
+            }
+
             string word = line[begin..at];
             yield return word;
             if (word.Length > "Command".Length && word.EndsWith("Command", StringComparison.Ordinal))
+            {
                 yield return word[..^"Command".Length];
+            }
         }
     }
 
@@ -289,7 +375,10 @@ internal static class CodeBehind
     {
         int at = 0;
         while (at < text.Length && text[at] == ' ')
+        {
             at++;
+        }
+
         return at;
     }
 }

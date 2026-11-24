@@ -94,8 +94,11 @@ public sealed partial class MotionPage(GalleryApp app)
             using (ui.Row(key: 1, gap: 16).WrapItems(balance: true))
             {
                 for (int i = 0; i < LaneSprings.Length; i++)
+                {
                     Lane(ui, i);
+                }
             }
+
             ui.Button(SendAllPillsCommand, "Send them all", key: 2, alignSelf: Align.Start);
             using (ui.Row(key: 3, gap: 32, wrapItems: true, alignItems: Align.Center, padding: new Edges(12, 0, 0, 0)))
             {
@@ -116,8 +119,10 @@ public sealed partial class MotionPage(GalleryApp app)
                             .LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135)
                             .Animate(spec);
                     }
+
                     ui.Button(SendBallCommand, "Send it", ButtonKind.Primary, key: 3, alignSelf: Align.Start);
                 }
+
                 using (ui.Column(key: 2, gap: 10))
                 {
                     SpringSlider(ui, 1, "Duration", _springDuration);
@@ -147,7 +152,10 @@ public sealed partial class MotionPage(GalleryApp app)
             using (ui.Column(key: 1, gap: 14, width: 260))
             {
                 using (ui.Row(key: 1, height: 48, alignItems: Align.Center))
+                {
                     SaveButton(ui);
+                }
+
                 ui.Text(
                     "A button becomes its own spinner while it works, then a check. It goes back by itself.",
                     key: 2,
@@ -155,6 +163,7 @@ public sealed partial class MotionPage(GalleryApp app)
                     fontSize: Look.Small,
                     textColor: theme.MutedText);
             }
+
             using (ui.Column(key: 2, gap: 14))
             using (ui.Column(key: 1, width: 380, height: 170))
             {
@@ -181,7 +190,9 @@ public sealed partial class MotionPage(GalleryApp app)
                         absolute: (0, 0),
                         shadow: new BoxShadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)),
                         morph: 7002))
+                    {
                         ui.Icon(Look.Plus, key: 1, size: 24, textColor: theme.OnAccent);
+                    }
                 }
                 else
                 {
@@ -205,6 +216,7 @@ public sealed partial class MotionPage(GalleryApp app)
                             ui.Text("A quick note", key: 1, grow: true, fontSize: Look.Lead, bold: true);
                             ui.Button(TogglePanelCommand, "Close", key: 2);
                         }
+
                         ui.Text(
                             "The round button opened into this panel. Close it and the panel shrinks back into " +
                             "the button, its text fading as it goes.",
@@ -226,7 +238,9 @@ public sealed partial class MotionPage(GalleryApp app)
         if (_save == Saving)
         {
             using (ui.Column(key: 2, size: 44, center: true, radius: 22, fill: theme.Accent, morph: 7001))
+            {
                 ui.Spinner(key: 1, label: "Saving", textColor: theme.OnAccent);
+            }
         }
         else if (_save == Saved)
         {
@@ -268,11 +282,15 @@ public sealed partial class MotionPage(GalleryApp app)
                 using (ui.Segmented(key: 1, label: "Transition"))
                 {
                     for (int i = 0; i < TransitionNames.Length; i++)
+                    {
                         ui.Segment(_transition == i, PickTransitionCommand(i), TransitionNames[i], key: i + 1);
+                    }
                 }
+
                 ui.Button(PreviousSlideCommand, "Previous", key: 2);
                 ui.Button(NextSlideCommand, "Next", ButtonKind.Primary, key: 3);
             }
+
             using (ui.Column(key: 2, width: 644, height: 210, radius: 18, fill: theme.Hover, clip: true))
             {
                 RectF rect = SlideRects[_slide];
@@ -344,13 +362,18 @@ public sealed partial class MotionPage(GalleryApp app)
                         fill: theme.Accent,
                         absolute: (smallX, 55));
                 }
+
                 SpringSlider(ui, 2, "Apart", _apart);
                 SpringSlider(ui, 3, "Blend", _blend);
             }
+
             using (ui.Column(key: 2, gap: 14))
             {
                 using (ui.Column(key: 1, width: 260, height: 220).Liquid(28))
+                {
                     ActionCluster(ui);
+                }
+
                 if (_clusterPicked < 0)
                 {
                     ui.Text(
@@ -405,6 +428,7 @@ public sealed partial class MotionPage(GalleryApp app)
                 {
                     action.Role(Role.Decoration);
                 }
+
                 float iconOpacity = _cluster ? 1 : 0;
                 float iconScale = _cluster ? 1 : 0.4f;
                 ui.Icon(
@@ -416,6 +440,7 @@ public sealed partial class MotionPage(GalleryApp app)
                     animate: theme.Spring).Scale(iconScale);
             }
         }
+
         string name = _cluster ? "Close the actions" : "More actions";
         using (ui.Column(
             key: 4,
@@ -427,12 +452,14 @@ public sealed partial class MotionPage(GalleryApp app)
             fill: theme.Accent,
             onClick: ToggleClusterCommand,
             absolute: (CentreX - 32, CentreY - 32)))
+        {
             ui.Icon(
                 Look.Plus,
                 key: 1,
                 size: 26,
                 textColor: theme.OnAccent,
                 animate: theme.Spring).Rotate(_cluster ? 45 : 0);
+        }
     }
 
     private void Glass(Ui<Command> ui)
@@ -461,6 +488,7 @@ public sealed partial class MotionPage(GalleryApp app)
                         animate: LaneSprings[i],
                         absolute: (x, y));
                 }
+
                 using (ui.Column(
                     key: 10,
                     width: 320,
@@ -479,6 +507,7 @@ public sealed partial class MotionPage(GalleryApp app)
                         textColor: theme.MutedText);
                 }
             }
+
             ui.Button(MoveShapesCommand, "Move the shapes", key: 2, alignSelf: Align.Start);
         }
     }
@@ -501,8 +530,10 @@ public sealed partial class MotionPage(GalleryApp app)
                     ui.Segment(_app.Motion == MotionMode.Full, PickMotionCommand(MotionMode.Full), "Full", key: 1);
                     ui.Segment(_app.Motion == MotionMode.Off, PickMotionCommand(MotionMode.Off), "Off", key: 2);
                 }
+
                 ui.Button(MoveChipsCommand, "Move them", ButtonKind.Primary, key: 3);
             }
+
             using (ui.Column(key: 2, gap: 10))
             {
                 for (int i = 0; i < MoveNames.Length; i++)
@@ -524,13 +555,18 @@ public sealed partial class MotionPage(GalleryApp app)
                                 absolute: (chipX, 4));
                             // The first moves by default, the second snaps, the third has its own spring.
                             if (i == 1)
+                            {
                                 chip.Snap();
+                            }
                             else if (i == 2)
+                            {
                                 chip.Animate(SpringSpec.Bouncy);
+                            }
                         }
                     }
                 }
             }
+
             ui.Text(LessMotionNote(), key: 3, wrap: true, fontSize: Look.Small, textColor: theme.MutedText);
         }
     }
@@ -557,6 +593,7 @@ public sealed partial class MotionPage(GalleryApp app)
                 absolute: (10, pillY)))
             {
             }
+
             ui.Text(LaneNames[lane], key: 2, fontSize: Look.Small, bold: true);
             ui.Text(LaneNotes[lane], key: 3, fontSize: Look.Caption, textColor: theme.MutedText);
         }
@@ -594,7 +631,10 @@ public sealed partial class MotionPage(GalleryApp app)
     public void Tick(double now)
     {
         if (now < _saveDue)
+        {
             return;
+        }
+
         if (_save == Saving)
         {
             _save = Saved;
@@ -615,7 +655,9 @@ public sealed partial class MotionPage(GalleryApp app)
     {
         bool up = !_laneUp[0];
         for (int i = 0; i < _laneUp.Length; i++)
+        {
             _laneUp[i] = up;
+        }
     }
 
     [Command]

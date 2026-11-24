@@ -36,7 +36,10 @@ public sealed class KnobState
     {
         int rounded = (int)Math.Round(Math.Clamp(value, 0, 100));
         if (rounded == Value)
+        {
             return false;
+        }
+
         Value = rounded;
         return true;
     }
@@ -49,9 +52,15 @@ public sealed class KnobState
         protected override bool OnDrag()
         {
             if (Phase == DragPhase.Down)
+            {
                 _start = knob.Value;
+            }
+
             if (Phase != DragPhase.Move)
+            {
                 return Phase == DragPhase.Up; // the release redraws: the cursor goes back
+            }
+
             return knob.Set(_start + (Travel.X - Travel.Y) * 0.5);
         }
     }
@@ -108,19 +117,35 @@ public sealed class RatingState
         {
             int value = rating.Value;
             if (Modifiers != KeyModifiers.None)
+            {
                 return false;
+            }
+
             if (Key is >= '1' and <= '5')
+            {
                 value = Key - '0';
+            }
             else if (Key is GpuCs.Platform.Keys.Right or GpuCs.Platform.Keys.Up)
+            {
                 value = Math.Min(Stars, value + 1);
+            }
             else if (Key is GpuCs.Platform.Keys.Left or GpuCs.Platform.Keys.Down)
+            {
                 value = Math.Max(1, value - 1);
+            }
             else if (Key == GpuCs.Platform.Keys.Home)
+            {
                 value = 1;
+            }
             else if (Key == GpuCs.Platform.Keys.End)
+            {
                 value = Stars;
+            }
             else
+            {
                 return false; // not ours: Tab and the rest go on
+            }
+
             rating.Value = value;
             return true;
         }
@@ -136,8 +161,12 @@ public sealed class RatingState
                 int index = (int)((Point.X - Inset) / (StarSize + Gap));
                 star = Math.Clamp(index + 1, 1, Stars);
             }
+
             if (star == rating.Hovered)
+            {
                 return false;
+            }
+
             rating.Hovered = star;
             return true;
         }
@@ -177,7 +206,10 @@ public sealed partial class CustomPage(GalleryApp gallery)
     {
         var percents = new string[101];
         for (int i = 0; i <= 100; i++)
+        {
             percents[i] = $"{i} %";
+        }
+
         return percents;
     }
 
@@ -214,7 +246,10 @@ public sealed partial class CustomPage(GalleryApp gallery)
             border: (1, theme.Border)))
         {
             for (int i = 0; i < _knobs.Length; i++)
+            {
                 Knob(ui, theme, i);
+            }
+
             ui.Text(
                 "Drag up or right, scroll, or focus one and use the arrows. Locked is disabled: it dims and " +
                 "takes nothing.",
@@ -237,9 +272,14 @@ public sealed partial class CustomPage(GalleryApp gallery)
         bool off = index == 3;
         PointerCursor cursor = PointerCursor.Grab;
         if (off)
+        {
             cursor = PointerCursor.NotAllowed;
+        }
         else if (knob.Drag.Held)
+        {
             cursor = PointerCursor.Grabbing;
+        }
+
         using (ui.Column(key: 1 + index, gap: 10, alignItems: Align.Center, disabled: off))
         {
             using (ui.Column(
@@ -278,6 +318,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                             absolute: (KnobSize / 2 - 1.5f, 1));
                     }
                 }
+
                 // The dial, and the indicator on it that turns. It lifts while it's held.
                 float dial = KnobSize - 2 * KnobInset;
                 float shadowY = knob.Drag.Held ? 6 : 3;
@@ -303,6 +344,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                     ui.Box(key: 1, width: 6, height: 14, radius: 3, fill: theme.Accent, absolute: (dial / 2 - 3, 7));
                 }
             }
+
             using (ui.Column(key: 2, role: Role.Decoration, gap: 1, alignItems: Align.Center))
             {
                 ui.Text(Percents[knob.Value], key: 1, bold: true);
@@ -342,6 +384,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                     fontSize: Look.Small,
                     textColor: theme.MutedText);
             }
+
             using (ui.Column(key: 2, gap: 8))
             {
                 ui.Text("Disabled", key: 1, fontSize: Look.Small, bold: true, textColor: theme.MutedText);
@@ -353,6 +396,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                     fontSize: Look.Small,
                     textColor: theme.MutedText);
             }
+
             using (ui.Column(key: 3, gap: 8))
             {
                 ui.Text("Shown only", key: 1, fontSize: Look.Small, bold: true, textColor: theme.MutedText);
@@ -364,6 +408,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                         ui.Icon(Look.StarFill, key: i, role: Role.Decoration, size: 18, textColor: color);
                     }
                 }
+
                 ui.Text("An image with a name", key: 3, fontSize: Look.Small, textColor: theme.MutedText);
             }
         }
@@ -384,7 +429,10 @@ public sealed partial class CustomPage(GalleryApp gallery)
             radius: 8))
         {
             if (!off)
+            {
                 row.Focusable().OnKey(rating.Keys, default).OnPointerMove(rating.Hover, default);
+            }
+
             for (int i = 1; i <= RatingState.Stars; i++)
             {
                 // An empty star still reads 3:1, as check asks of an icon.
@@ -468,6 +516,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                         fill: gridLine,
                         absolute: (0, line * PadSize / 4));
                 }
+
                 var crosshair = new ColorF(1, 1, 1, 0.75f);
                 ui.Box(
                     key: 30,
@@ -497,6 +546,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                     absolute: (x - puck / 2, y - puck / 2),
                     shadow: new BoxShadow(0, 4, 12, new ColorF(0, 0, 0, 0.35f)));
             }
+
             using (ui.Column(key: 2, gap: 14, width: 300))
             {
                 PadSlider(ui, theme, 1, "Warmth", _padX);
@@ -522,6 +572,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                 ui.Text(name, key: 1, fontSize: Look.Small, bold: true, grow: true);
                 ui.Text(Percents[(int)state.Value], key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
+
             ui.Slider(state, key: 2, fillWidth: true, label: name);
         }
     }
@@ -596,6 +647,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                         animate: theme.Spring,
                         absolute: (16 + star * 13, starY)).Scale(starScale);
                 }
+
                 using (ui.Column(
                     key: 1,
                     role: Role.Decoration,
@@ -618,6 +670,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                         absolute: (craterX, 6));
                 }
             }
+
             ui.Text(_night ? "Night" : "Day", key: 2, bold: true, role: Role.Decoration);
         }
     }
@@ -660,6 +713,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                     animate: theme.Spring,
                     absolute: (10, 23)).Rotate(45).TransformOrigin(0.5f, 0.5f);
             }
+
             using (ui.Column(key: 2, gap: 2, role: Role.Decoration))
             {
                 ui.Text("Alarm", key: 1, bold: true);
@@ -691,9 +745,15 @@ public sealed partial class CustomPage(GalleryApp gallery)
                 ui.Button(LoadCommand(false), "Load tasks", key: 1, disabled: loading);
                 ui.Button(LoadCommand(true), "Load, and fail", key: 2, disabled: loading);
                 if (_loadState is 2 or 3)
+                {
                     ui.Button(ClearLoadCommand, "Clear", key: 3);
+                }
+
                 if (loading)
+                {
                     ui.Spinner(key: 4, label: "Loading");
+                }
+
                 string status = _loadState switch
                 {
                     1 => "Loading on the thread pool…",
@@ -704,6 +764,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                 ColorF statusColor = _loadState == 3 ? theme.Error : theme.MutedText;
                 ui.Text(status, key: 5, fontSize: Look.Small, textColor: statusColor);
             }
+
             if (_loadState == 2 && _fetched != null)
             {
                 using (ui.Column(key: 2, role: Role.List, label: "Fetched tasks", fillWidth: true, gap: 2))
@@ -741,7 +802,10 @@ public sealed partial class CustomPage(GalleryApp gallery)
             {
                 await System.Threading.Tasks.Task.Delay(LoadDelay).ConfigureAwait(false);
                 if (fail)
+                {
                     throw new TimeoutException("The server didn't answer in time.");
+                }
+
                 return Fetched;
             },
             names =>
@@ -768,15 +832,25 @@ public sealed partial class CustomPage(GalleryApp gallery)
         KeyState key = _padKey;
         float step = key.Modifiers == KeyModifiers.Shift ? 10 : 2; // Shift takes bigger steps
         if (key.Is(Keys.Left) || key.Is(Keys.Left, KeyModifiers.Shift))
+        {
             _padX.Value = Math.Max(0, _padX.Value - step);
+        }
         else if (key.Is(Keys.Right) || key.Is(Keys.Right, KeyModifiers.Shift))
+        {
             _padX.Value = Math.Min(100, _padX.Value + step);
+        }
         else if (key.Is(Keys.Up) || key.Is(Keys.Up, KeyModifiers.Shift))
+        {
             _padY.Value = Math.Min(100, _padY.Value + step);
+        }
         else if (key.Is(Keys.Down) || key.Is(Keys.Down, KeyModifiers.Shift))
+        {
             _padY.Value = Math.Max(0, _padY.Value - step);
+        }
         else
+        {
             key.Handled = false;
+        }
     }
 
     [Command]
@@ -784,7 +858,10 @@ public sealed partial class CustomPage(GalleryApp gallery)
     {
         PointerDrag drag = _pad;
         if (drag.Phase == DragPhase.Up)
+        {
             return;
+        }
+
         float travel = PadSize - 2 * PadInset;
         _padX.Value = MathF.Round(Math.Clamp((drag.Point.X - PadInset) / travel, 0, 1) * 100);
         _padY.Value = MathF.Round(Math.Clamp(1 - (drag.Point.Y - PadInset) / travel, 0, 1) * 100);

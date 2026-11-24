@@ -101,7 +101,9 @@ public sealed partial class DrawingPage(GalleryApp app)
                     radius: 14,
                     fill: theme.RaisedSurface,
                     shadow: Dark(ElevationShadows[i], theme)))
+                {
                     ui.Text(Elevations[i], key: 1, fontSize: Look.Small, bold: true);
+                }
             }
 
             BoxShadow liftShadow = Dark(ElevationShadows[_lifted ? 3 : 0], theme);
@@ -137,7 +139,9 @@ public sealed partial class DrawingPage(GalleryApp app)
                 padding: 14,
                 justify: Justify.End,
                 radius: 14).LinearGradient(glowFrom, glowTo, 135).Shadow(0, 12, 28, theme.Accent.WithAlpha(0.45f)))
+            {
                 ui.Text("A coloured glow", key: 1, fontSize: Look.Small, bold: true, textColor: theme.OnAccent);
+            }
 
             using (ui.Column(
                 key: 7,
@@ -147,7 +151,9 @@ public sealed partial class DrawingPage(GalleryApp app)
                 justify: Justify.End,
                 radius: 14,
                 fill: theme.RaisedSurface).Shadow(0, 0, 0, theme.Accent.WithAlpha(0.5f), spread: 4))
+            {
                 ui.Text("Spread, no blur: a ring", key: 1, fontSize: Look.Small, bold: true, wrap: true);
+            }
         }
     }
 
@@ -163,14 +169,23 @@ public sealed partial class DrawingPage(GalleryApp app)
                 ui.Slider(_angle, key: 1, label: "Angle", width: 320);
                 ui.Text($"{_angle.Value:0}°", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
+
             using (ui.Grid(key: 2, gap: 16, columns: 3))
             {
                 using (Swatch(ui, 1).LinearGradient(theme.Accent, partner, _angle.Value))
+                {
                     SwatchLabel(ui, "Linear");
+                }
+
                 using (Swatch(ui, 2).RadialGradient(partner, theme.Accent.WithAlpha(0.15f)))
+                {
                     SwatchLabel(ui, "Radial, to the nearest side");
+                }
+
                 using (Swatch(ui, 3).RadialGradient(theme.Accent, partner.WithAlpha(0.1f), toEdges: true))
+                {
                     SwatchLabel(ui, "Radial, to the corners");
+                }
             }
         }
     }
@@ -185,18 +200,36 @@ public sealed partial class DrawingPage(GalleryApp app)
             using (ui.Row(key: 1, gap: 16).WrapItems(balance: true))
             {
                 using (Edge(ui, 1).Border(1, theme.FieldBorder))
+                {
                     EdgeLabel(ui, "1 px all round");
+                }
+
                 using (Edge(ui, 2).Border(2, theme.Accent).BorderLine(BorderLine.Dashed))
+                {
                     EdgeLabel(ui, "2 px dashed");
+                }
+
                 using (Edge(ui, 3).Border(3, theme.Accent).BorderLine(BorderLine.Dotted))
+                {
                     EdgeLabel(ui, "3 px dotted");
+                }
+
                 using (Edge(ui, 4).Border(new Edges(0, 0, 0, 2), theme.Accent).Radius(0))
+                {
                     EdgeLabel(ui, "Along the bottom");
+                }
+
                 using (Edge(ui, 5).Border(new Edges(4, 0, 0, 0), theme.Accent))
+                {
                     EdgeLabel(ui, "A bar at the start");
+                }
+
                 using (Edge(ui, 6).Border(new Edges(0, 6, 0, 6), partner).Radius(4))
+                {
                     EdgeLabel(ui, "Thick top and bottom");
+                }
             }
+
             using (ui.Row(key: 2, gap: 32, alignItems: Align.Center, wrapItems: true))
             {
                 ColorF cornerFill = theme.Accent.WithAlpha(theme.IsDark ? 0.16f : 0.10f);
@@ -218,10 +251,13 @@ public sealed partial class DrawingPage(GalleryApp app)
                             : ui.Text($"{_corner.Value:0} px");
                         radius.Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
                     }
+
                     using (ui.Segmented(key: 2, label: "Line", alignSelf: Align.Start))
                     {
                         for (int i = 0; i < Lines.Length; i++)
+                        {
                             ui.Segment(_line == i, PickLineCommand(i), Lines[i], key: i + 1);
+                        }
                     }
                 }
             }
@@ -264,6 +300,7 @@ public sealed partial class DrawingPage(GalleryApp app)
                     }
                 }
             }
+
             using (ui.Column(key: 2, gap: 14))
             {
                 VectorPath icon = Icons[_icon].Path;
@@ -280,8 +317,11 @@ public sealed partial class DrawingPage(GalleryApp app)
                         radius: 20)
                         .LinearGradient(theme.Accent, partner, 135)
                         .Shadow(0, 8, 20, theme.Accent.WithAlpha(0.35f)))
+                    {
                         ui.Icon(icon, key: 1, size: 40, textColor: theme.OnAccent);
+                    }
                 }
+
                 ui.Text(
                     "16, 24 and 48 px, then on the accent. Each is drawn at its size, not scaled from a bitmap.",
                     key: 3,
@@ -321,20 +361,27 @@ public sealed partial class DrawingPage(GalleryApp app)
                     fillHeight: true,
                     radius: Look.CardRadius).Fit((ImageFit)_fit);
             }
+
             using (ui.Column(key: 2, gap: 14))
             {
                 using (ui.Segmented(key: 1, label: "Fit", alignSelf: Align.Start))
                 {
                     for (int i = 0; i < Fits.Length; i++)
+                    {
                         ui.Segment(_fit == i, PickFitCommand(i), Fits[i], key: i + 1);
+                    }
                 }
+
                 ui.Text(FitNote(), key: 2, wrap: true, maxWidth: 300, fontSize: Look.Small, textColor: theme.MutedText);
                 using (ui.Row(key: 3, gap: 10))
                 {
                     ui.Button(OpenPictureCommand, "Open a picture…", key: 1);
                     if (_ownPicture != null)
+                    {
                         ui.Button(BackToDrawingCommand, "Back to the drawing", key: 2);
+                    }
                 }
+
                 ColorF noteColor = Picture.State == ImageState.Failed ? theme.Error : theme.MutedText;
                 PictureNote(ui).Key(4).Wrap().MaxWidth(300).FontSize(Look.Small).TextColor(noteColor);
             }
@@ -369,6 +416,7 @@ public sealed partial class DrawingPage(GalleryApp app)
                 ui.Button(FadeCommand, _fade == 0 ? "Fade" : "Unfade", key: 4);
                 ui.Button(ResetTransformCommand, "Reset", key: 5, disabled: untouched);
             }
+
             using (ui.Row(key: 2, height: 240, gap: 16))
             {
                 using (ui.Column(
@@ -402,6 +450,7 @@ public sealed partial class DrawingPage(GalleryApp app)
                     pressed.Key(1).Wrap().FontSize(Look.Small).Bold();
                     ui.Button(PressCommand, "Press me", ButtonKind.Primary, key: 2, alignSelf: Align.Start);
                 }
+
                 using (ui.Column(
                     key: 2,
                     width: 200,
@@ -419,7 +468,10 @@ public sealed partial class DrawingPage(GalleryApp app)
                         size: 72,
                         center: true,
                         radius: 22).LinearGradient(theme.Accent, partner, 135).Spin(6))
+                    {
                         ui.Icon(Look.Sparkle, key: 1, size: 34, textColor: theme.OnAccent);
+                    }
+
                     ui.Text(
                         "Spun by the compositor, so the app isn't woken for it.",
                         key: 2,
@@ -496,14 +548,21 @@ public sealed partial class DrawingPage(GalleryApp app)
     {
         ImageSource picture = Picture;
         if (picture.State == ImageState.Failed)
+        {
             return ui.Text($"It couldn't be read: {picture.Error}");
+        }
+
         if (picture.State != ImageState.Ready)
+        {
             return ui.Text("Decoding…");
+        }
+
         if (_ownPicture == null)
         {
             return ui.Text($"Hills at dusk, painted pixel by pixel in code: "
                 + $"{picture.PixelWidth} × {picture.PixelHeight} px at twice the density.");
         }
+
         return ui.Text($"{_pictureName}, {picture.PixelWidth} × {picture.PixelHeight} px.");
     }
 
@@ -541,7 +600,10 @@ public sealed partial class DrawingPage(GalleryApp app)
     {
         FileDialogResult answer = _app.FileDialogAnswer;
         if (answer.Cancelled || answer.Error != null || answer.Paths.Length == 0)
+        {
             return;
+        }
+
         _ownPicture?.Dispose();
         _ownPicture = ImageSource.Load(answer.Paths[0]);
         _pictureName = Path.GetFileName(answer.Paths[0]);
@@ -636,6 +698,7 @@ public sealed partial class DrawingPage(GalleryApp app)
                 pixels[offset + 3] = 255;
             }
         }
+
         return ImageSource.FromPixels(Width, Height, pixels, density: 2);
     }
 

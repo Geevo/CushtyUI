@@ -57,8 +57,11 @@ public sealed partial class FilesPage
                 for (DiskFolder folder = this; folder.Parent != null; folder = folder.Parent)
                 {
                     if (!folder.Parent.Children.Contains(folder))
+                    {
                         return true;
+                    }
                 }
+
                 return false;
             }
         }
@@ -158,6 +161,7 @@ public sealed partial class FilesPage
                 Array.Resize(ref _treeRows, _treeRows.Length * 2);
                 Array.Resize(ref _treeFolders, _treeFolders.Length * 2);
             }
+
             bool hasChildren = folder.Children.Count > 0;
             _treeRows[_treeCount] =
                 new TreeRow(folder.Name, folder.Depth, hasChildren, folder.Open, Look.Folder, folder.Id);
@@ -166,7 +170,9 @@ public sealed partial class FilesPage
             if (folder.Open)
             {
                 foreach (DiskFolder child in folder.Children)
+                {
                     Add(child);
+                }
             }
         }
     }
@@ -176,23 +182,31 @@ public sealed partial class FilesPage
     private void Go(DiskFolder folder, bool record)
     {
         for (DiskFolder? parent = folder.Parent; parent != null; parent = parent.Parent)
+        {
             parent.Open = true;
+        }
+
         Flatten();
         _tree.Selected = Array.IndexOf(_treeFolders, folder, 0, _treeCount);
         bool visited = _historyCount > 0 && _history[_historyAt] == folder;
         if (record && !visited)
         {
             if (_historyCount > 0)
+            {
                 _historyAt++;
+            }
+
             if (_historyAt == _history.Length)
             {
                 // Full: the oldest visit goes.
                 Array.Copy(_history, 1, _history, 0, _history.Length - 1);
                 _historyAt--;
             }
+
             _history[_historyAt] = folder;
             _historyCount = _historyAt + 1;
         }
+
         _shown = folder;
         _filter.SetText("");
         _filterVersion = _filter.TextVersion;
@@ -203,6 +217,7 @@ public sealed partial class FilesPage
             _sortKeys = new long[most];
             _marks = new bool[most];
         }
+
         Rebuild(keepSelection: false);
     }
 
@@ -225,8 +240,11 @@ public sealed partial class FilesPage
         for (int at = _historyAt + by; at >= 0 && at < _historyCount; at += by)
         {
             if (!_history[at].Gone)
+            {
                 return true;
+            }
         }
+
         return false;
     }
 
@@ -240,10 +258,16 @@ public sealed partial class FilesPage
         if (keepSelection)
         {
             for (int row = 0; row < _count; row++)
+            {
                 _marks[_rows[row]] = _table.IsSelected(row);
+            }
+
             if ((uint)_table.FocusRow < (uint)_count)
+            {
                 focus = _rows[_table.FocusRow];
+            }
         }
+
         ReadOnlySpan<char> query = _filter.Text.Trim();
         Span<char> name = stackalloc char[64];
         int count = 0;
@@ -251,16 +275,23 @@ public sealed partial class FilesPage
         {
             bool deleted = entry >= folders && folder.Deleted != null && folder.Deleted[entry - folders];
             if (deleted)
+            {
                 continue;
+            }
+
             if (query.Length > 0)
             {
                 ReadOnlySpan<char> entryName = EntryName(folder, entry, name);
                 if (entryName.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0)
+                {
                     continue;
+                }
             }
+
             _rows[count] = entry;
             count++;
         }
+
         _count = count;
         Sort();
         _table.Reset(count);
@@ -270,12 +301,19 @@ public sealed partial class FilesPage
             {
                 int entry = _rows[row];
                 if (_marks[entry])
+                {
                     _table.Select(row);
+                }
+
                 if (entry == focus)
+                {
                     _table.FocusRow = row;
+                }
             }
+
             Array.Clear(_marks);
         }
+
         SelectionChanged();
     }
 
@@ -284,7 +322,10 @@ public sealed partial class FilesPage
     {
         int folders = folder.Children.Count;
         if (entry < folders)
+        {
             return folder.Children[entry].Name;
+        }
+
         int file = entry - folders;
         string extension = Extensions[Extension(folder, file)];
         buffer.TryWrite($"{folder.Prefix}-{file + 1:D5}.{extension}", out int written);
@@ -324,12 +365,17 @@ public sealed partial class FilesPage
                     _ => file,
                 };
             }
+
             if (down)
+            {
                 key = AboveEveryKey - 1 - key;
+            }
+
             // Files after folders (bit 60), then the column's key, then the entry, in the low 18 bits.
             long filesAfterFolders = entry < folders ? 0 : 1L << 60;
             _sortKeys[row] = filesAfterFolders | (key << 18) | (uint)entry;
         }
+
         Array.Sort(_sortKeys, _rows, 0, _count);
     }
 
@@ -341,8 +387,11 @@ public sealed partial class FilesPage
         foreach (DiskFolder sibling in folder.Children)
         {
             if (string.Compare(sibling.Name, name, StringComparison.OrdinalIgnoreCase) < 0)
+            {
                 rank++;
+            }
         }
+
         return rank;
     }
 
@@ -350,12 +399,17 @@ public sealed partial class FilesPage
     {
         _selectedBytes = 0;
         if (_table.SelectedCount == 0)
+        {
             return;
+        }
+
         int folders = _shown.Children.Count;
         for (int row = 0; row < _count; row++)
         {
             if (_table.IsSelected(row) && _rows[row] >= folders)
+            {
                 _selectedBytes += Bytes(_shown, _rows[row] - folders);
+            }
         }
     }
 
@@ -366,6 +420,7 @@ public sealed partial class FilesPage
             _filterVersion = _filter.TextVersion;
             Rebuild(keepSelection: true);
         }
+
         Theme theme = ui.Theme;
         Header(ui, "SHOWCASE", "Files",
             "A file browser over a made-up disk. Logs holds 100,000 files, and only the rows in view exist. Click a " +
@@ -392,6 +447,7 @@ public sealed partial class FilesPage
                 grow: true))
             {
                 using (ui.Column(key: 1, padding: 6))
+                {
                     ui.TreeView(
                         _tree,
                         _treeRows,
@@ -399,15 +455,19 @@ public sealed partial class FilesPage
                         TreeChangedCommand,
                         key: 1,
                         label: "Folders");
+                }
+
                 using (ui.Column(key: 2, fill: theme.Background))
                 {
                     FolderTable(ui, theme);
                     ContextMenu(ui);
                 }
             }
+
             ui.Box(key: 4, fillWidth: true, height: 1, fill: theme.Border, role: Role.Decoration);
             StatusBar(ui, theme);
         }
+
         if (_confirm > 0)
         {
             Span<char> buffer = stackalloc char[48];
@@ -436,8 +496,11 @@ public sealed partial class FilesPage
         {
             VirtualWindow rows = table.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
+            {
                 FileRow(ui, theme, row);
+            }
         }
+
         if (_count == 0)
         {
             string empty = _filter.Text.Length > 0 ? "Nothing here matches." : "This folder is empty.";
@@ -490,6 +553,7 @@ public sealed partial class FilesPage
                     fill: ColorF.Transparent,
                     border: (0, ColorF.Transparent));
             }
+
             IconButton(ui, 6, Look.FolderPlus, "New folder", theme.Text, NewFolderCommand);
             IconButton(ui, 7, Look.Trash, "Delete", theme.Text, DeleteCommand)
                 .Disabled(_table.SelectedCount == 0);
@@ -520,6 +584,7 @@ public sealed partial class FilesPage
                 path[depth] = folder;
                 depth++;
             }
+
             // Level 0 is the open folder, the last on the line; each level is a name and a chevron after it.
             for (int level = depth - 1; level >= 0; level--)
             {
@@ -565,11 +630,13 @@ public sealed partial class FilesPage
                     ui.Icon(Look.Folder, key: 1, size: 16, textColor: theme.AccentText, role: Role.Decoration);
                     ui.Text(child.Name, key: 2, ellipsis: true, grow: true);
                 }
+
                 ItemCount(ui, theme, child.Children.Count + child.Files);
                 When(ui, theme, child.MinutesAgo);
                 ui.Text("Folder", key: 4, textColor: theme.MutedText);
                 return;
             }
+
             int file = entry - folders;
             int extension = Extension(folder, file);
             using (ui.Row(key: 1, gap: 8, alignItems: Align.Center))
@@ -581,6 +648,7 @@ public sealed partial class FilesPage
                     ellipsis: true,
                     grow: true);
             }
+
             SizeText(ui, Bytes(folder, file), 2);
             When(ui, theme, FileMinutesAgo(folder, file));
             ui.Text(Kinds[extension], key: 4, textColor: theme.MutedText);
@@ -591,20 +659,33 @@ public sealed partial class FilesPage
     private static Element<Command> SizeText(Ui<Command> ui, long bytes, int key)
     {
         if (bytes < 1024)
+        {
             return ui.Text($"{bytes} B", key: key);
+        }
+
         if (bytes < 1024 * 1024)
+        {
             return ui.Text($"{bytes / 1024.0:0.0} KB", key: key);
+        }
+
         if (bytes < 1024L * 1024 * 1024)
+        {
             return ui.Text($"{bytes / (1024.0 * 1024):0.0} MB", key: key);
+        }
+
         return ui.Text($"{bytes / (1024.0 * 1024 * 1024):0.0} GB", key: key);
     }
 
     private static void ItemCount(Ui<Command> ui, Theme theme, int items)
     {
         if (items == 1)
+        {
             ui.Text("1 item", key: 2, textColor: theme.MutedText);
+        }
         else
+        {
             ui.Text($"{items:N0} items", key: 2, textColor: theme.MutedText);
+        }
     }
 
     private static void When(Ui<Command> ui, Theme theme, int minutesAgo)
@@ -627,7 +708,9 @@ public sealed partial class FilesPage
                     fontSize: Look.Small,
                     textColor: theme.MutedText);
                 if (_selectedBytes > 0)
+                {
                     SizeText(ui, _selectedBytes, 2).FontSize(Look.Small).TextColor(theme.MutedText);
+                }
             }
             else if (_count < folders + files)
             {
@@ -652,7 +735,10 @@ public sealed partial class FilesPage
     private void ContextMenu(Ui<Command> ui)
     {
         if ((uint)_menuRow >= (uint)_count)
+        {
             return;
+        }
+
         int entry = _rows[_menuRow];
         bool folder = entry < _shown.Children.Count && _table.SelectedCount == 1;
         using (ui.Menu(
@@ -702,11 +788,17 @@ public sealed partial class FilesPage
     private void TableKey()
     {
         if (_tableKey.Is(Keys.Delete) && _table.SelectedCount > 0)
+        {
             _confirm = _table.SelectedCount;
+        }
         else if (_tableKey.Is(Keys.Backspace) && _shown.Parent != null)
+        {
             Go(_shown.Parent, true);
+        }
         else
+        {
             _tableKey.Handled = false;
+        }
     }
 
     [Command]
@@ -719,7 +811,9 @@ public sealed partial class FilesPage
     private void Up()
     {
         if (_shown.Parent != null)
+        {
             Go(_shown.Parent, true);
+        }
     }
 
     // The crumb's level is how many folders up from the open one.
@@ -728,9 +822,14 @@ public sealed partial class FilesPage
     {
         DiskFolder folder = _shown;
         for (int up = 0; up < level && folder.Parent != null; up++)
+        {
             folder = folder.Parent;
+        }
+
         if (folder != _shown)
+        {
             Go(folder, true);
+        }
     }
 
     // A right-click on a row: the menu acts on the selection, which becomes that row unless it was already in it.
@@ -743,6 +842,7 @@ public sealed partial class FilesPage
             _table.Select(row);
             SelectionChanged();
         }
+
         _table.FocusRow = row;
         _menuRow = row;
     }
@@ -755,7 +855,9 @@ public sealed partial class FilesPage
     {
         _menuRow = -1;
         if (IsFolderRow(row))
+        {
             Go(_shown.Children[_rows[row]], true);
+        }
     }
 
     [Command]
@@ -771,7 +873,9 @@ public sealed partial class FilesPage
     {
         _menuRow = -1;
         if (_table.SelectedCount > 0)
+        {
             _confirm = _table.SelectedCount;
+        }
     }
 
     [Command]
@@ -795,7 +899,10 @@ public sealed partial class FilesPage
     {
         int row = _tree.Target;
         if ((uint)row >= (uint)_treeCount)
+        {
             return;
+        }
+
         DiskFolder folder = _treeFolders[row];
         switch (_tree.Action)
         {
@@ -821,7 +928,10 @@ public sealed partial class FilesPage
         Flatten();
         _tree.Selected = Array.IndexOf(_treeFolders, _shown, 0, _treeCount);
         if (_rows.Length < _shown.Children.Count + _shown.FileCount)
+        {
             Go(_shown, false);
+        }
+
         _filter.SetText("");
         _filterVersion = _filter.TextVersion;
         Rebuild(keepSelection: false);
@@ -844,18 +954,28 @@ public sealed partial class FilesPage
         for (int row = 0; row < _count; row++)
         {
             if (_table.IsSelected(row))
+            {
                 last = row;
+            }
         }
+
         if (last + 1 < _count)
+        {
             after = _rows[last + 1];
+        }
+
         for (int row = 0; row < _count; row++)
         {
             if (!_table.IsSelected(row) || _rows[row] < folders)
+            {
                 continue;
+            }
+
             folder.Deleted ??= new bool[folder.FileCount];
             folder.Deleted[_rows[row] - folders] = true;
             folder.DeletedCount++;
         }
+
         // Folders last, highest first, so the indices of the rest hold while they go; a file's entry moves down
         // by one for each folder removed.
         int removed = 0;
@@ -863,14 +983,23 @@ public sealed partial class FilesPage
         {
             int row = Array.IndexOf(_rows, entry, 0, _count);
             if (!_table.IsSelected(row))
+            {
                 continue;
+            }
+
             folder.Children.RemoveAt(entry);
             removed++;
             if (after > entry)
+            {
                 after--;
+            }
         }
+
         if (removed > 0)
+        {
             Flatten();
+        }
+
         _tree.Selected = Array.IndexOf(_treeFolders, folder, 0, _treeCount);
         Rebuild(keepSelection: false);
         int next = after < 0 ? _count - 1 : Array.IndexOf(_rows, after, 0, _count);
@@ -880,6 +1009,7 @@ public sealed partial class FilesPage
             _table.Anchor = next;
             _table.FocusRow = next;
         }
+
         SelectionChanged();
     }
 
@@ -889,7 +1019,10 @@ public sealed partial class FilesPage
         folder.Open = open && folder.Children.Count > 0;
         bool inside = false;
         for (DiskFolder? parent = _shown.Parent; parent != null; parent = parent.Parent)
+        {
             inside |= parent == folder;
+        }
+
         if (!folder.Open && inside)
         {
             Go(folder, true);

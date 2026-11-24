@@ -22,6 +22,7 @@ internal static class Parts
                 ui.Text(kind, key: 1, grow: true, fontSize: Look.Caption, bold: true, textColor: theme.AccentText);
                 CodeButton(ui, 2, spot);
             }
+
             ui.Text(title, key: 2, fontSize: Look.Title, bold: true, lineHeight: 1.1f);
             ui.Text(
                 text,
@@ -62,8 +63,10 @@ internal static class Parts
                 ui.Text(title, key: 1, fontSize: Look.Lead, bold: true);
                 ui.Text(text, key: 2, fontSize: Look.Small, textColor: theme.MutedText, wrap: true, lineHeight: 1.4f);
             }
+
             CodeButton(ui, 2, spot);
         }
+
         return card;
     }
 

@@ -349,6 +349,7 @@ public sealed partial class ChatPage
             LoadOlder(channel, HistoryBatch);
             channel.Rows.Reset(channel.Messages.Count);
         }
+
         _channels[0].Unread = 3;
         _channels[3].Unread = 1;
         _channels[5].Unread = 2;
@@ -414,7 +415,10 @@ public sealed partial class ChatPage
             // About one in eight has hearts from up to three others, one in twelve a tick.
             int hearts = 0;
             if (NextRandom() < 0.12f)
+            {
                 hearts = 1 + (int)(NextRandom() * Math.Min(3, channel.Members.Length));
+            }
+
             int checks = NextRandom() < 0.08f ? 1 : 0;
             older[index] = new Message
             {
@@ -427,6 +431,7 @@ public sealed partial class ChatPage
                 Checks = checks,
             };
         }
+
         channel.OldestAt = at;
         // Pages of history left, the last one perhaps short.
         channel.OlderPages = (lines.Length - channel.Back + HistoryBatch - 1) / HistoryBatch;
@@ -440,8 +445,11 @@ public sealed partial class ChatPage
         {
             int who = NextRandom() < 0.15f ? You : channel.Members[(int)(NextRandom() * channel.Members.Length)];
             if (who != lastWho)
+            {
                 return who;
+            }
         }
+
         return channel.Members[0];
     }
 
@@ -451,13 +459,17 @@ public sealed partial class ChatPage
     public void Tick(double now)
     {
         if (_app.CurrentPage != Page.Chat || now < _next)
+        {
             return;
+        }
+
         if (double.IsNaN(_start))
         {
             const double QuarterPastTwo = 14.25 * 3600; // in the afternoon, when the page opens
             _start = now - QuarterPastTwo;
             _liveAt = QuarterPastTwo + 2;
         }
+
         _clock = now - _start;
         _next = now + 0.25;
 
@@ -484,8 +496,11 @@ public sealed partial class ChatPage
             if (_typingReply)
             {
                 for (int i = channel.Messages.Count - 2; i >= 0 && channel.Messages[i].Who == You; i--)
+                {
                     channel.Messages[i].Seen = true;
+                }
             }
+
             _typingIn = -1;
             _liveAt = _clock + 4 + NextRandom() * 6;
         }
@@ -498,12 +513,18 @@ public sealed partial class ChatPage
             int lastWho = channel.Messages.Count > 0 ? channel.Messages[^1].Who : -1;
             _typingWho = channel.Direct ? channel.With : PickSpeaker(channel, lastWho);
             if (_typingWho == You)
+            {
                 _typingWho = channel.Members[0];
+            }
+
             _typingReply = false;
             _typingUntil = _clock + 1.6 + NextRandom() * 2;
         }
+
         if (_flash >= 0 && _clock >= _flashUntil)
+        {
             _flash = -1;
+        }
     }
 
     private void Post(int channelIndex, int who, string text, int replyTo = -1)
@@ -519,11 +540,18 @@ public sealed partial class ChatPage
         });
         channel.Rows.Add();
         if (who == You)
+        {
             return;
+        }
+
         if (channelIndex != _current)
+        {
             channel.Unread++;
+        }
         else if (!channel.Rows.AtEnd)
+        {
             channel.NewBelow++;
+        }
     }
 
     private Message? Find(Channel channel, int id)
@@ -531,8 +559,11 @@ public sealed partial class ChatPage
         foreach (Message message in channel.Messages)
         {
             if (message.Id == id)
+            {
                 return message;
+            }
         }
+
         return null;
     }
 
@@ -541,8 +572,11 @@ public sealed partial class ChatPage
         for (int i = 0; i < channel.Messages.Count; i++)
         {
             if (channel.Messages[i].Id == id)
+            {
                 return i;
+            }
         }
+
         return -1;
     }
 
@@ -592,13 +626,17 @@ public sealed partial class ChatPage
                     size: 30,
                     center: true,
                     radius: 9).LinearGradient(logoFrom, logoTo, 135))
+                {
                     ui.Text("L", key: 1, bold: true, textColor: ColorF.White);
+                }
+
                 using (ui.Column(key: 2, gap: 1))
                 {
                     ui.Text("Lanternfish Studio", key: 1, bold: true);
                     ui.Text("7 people", key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
                 }
             }
+
             ui.Text(
                 "CHANNELS",
                 key: 2,
@@ -607,7 +645,10 @@ public sealed partial class ChatPage
                 bold: true,
                 textColor: theme.MutedText);
             for (int i = 0; i < 4; i++)
+            {
                 Entry(ui, 10 + i, theme, i);
+            }
+
             ui.Text(
                 "DIRECT MESSAGES",
                 key: 3,
@@ -616,7 +657,9 @@ public sealed partial class ChatPage
                 bold: true,
                 textColor: theme.MutedText);
             for (int i = 4; i < _channels.Length; i++)
+            {
                 Entry(ui, 10 + i, theme, i);
+            }
         }
     }
 
@@ -656,6 +699,7 @@ public sealed partial class ChatPage
             {
                 ui.Icon(Look.Hash, key: 1, size: 16, textColor: ink, role: Role.Decoration);
             }
+
             ui.Text(channel.Name, key: 2, grow: true, ellipsis: true, textColor: ink).Bold(unread);
             if (unread)
             {
@@ -712,8 +756,11 @@ public sealed partial class ChatPage
                 {
                     VirtualWindow rows = list.RowsOnScreen;
                     for (int i = rows.First; i < rows.End; i++)
+                    {
                         MessageRow(ui, theme, channel, i);
+                    }
                 }
+
                 if (channel.Loading)
                 {
                     ColorF shadow = new(0, 0, 0, 0.12f);
@@ -732,8 +779,11 @@ public sealed partial class ChatPage
                         ui.Text("Loading earlier messages", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
                     }
                 }
+
                 if (!channel.Rows.AtEnd)
+                {
                     JumpToLatest(ui, 3, theme, channel);
+                }
             }
 
             Composer(ui, 4, theme, channel);
@@ -746,9 +796,14 @@ public sealed partial class ChatPage
         using (ui.Row(key: key, fillWidth: true, height: 60, padding: (20, 0), gap: 12, alignItems: Align.Center))
         {
             if (channel.Direct)
+            {
                 Face(ui, 1, channel.With, 30);
+            }
             else
+            {
                 ui.Icon(Look.Hash, key: 1, size: 20, textColor: theme.MutedText, role: Role.Decoration);
+            }
+
             using (ui.Column(key: 2, grow: true, gap: 2))
             {
                 ui.Text(channel.Name, key: 1, fontSize: Look.Lead, bold: true);
@@ -762,6 +817,7 @@ public sealed partial class ChatPage
                     ui.Text(channel.Topic, key: 2, fontSize: Look.Caption, textColor: theme.MutedText, ellipsis: true);
                 }
             }
+
             if (!channel.Direct)
             {
                 // Up to four faces, each 26 px and overlapping the last by 8.
@@ -770,7 +826,9 @@ public sealed partial class ChatPage
                 using (ui.Column(key: 3, width: stackWidth, height: 26, tooltip: channel.MembersTip))
                 {
                     for (int i = 0; i < faces; i++)
+                    {
                         Face(ui, i + 1, channel.Members[i], 26).Absolute(18 * i, 0).Border(2, theme.Surface);
+                    }
                 }
             }
         }
@@ -831,7 +889,10 @@ public sealed partial class ChatPage
         using (ui.Column(key: message.Id, fillWidth: true))
         {
             if (index == 0 && channel.OlderPages == 0)
+            {
                 StartOfChannel(ui, theme, channel);
+            }
+
             if (newDay)
             {
                 using (ui.Row(
@@ -852,6 +913,7 @@ public sealed partial class ChatPage
                     ui.Box(key: 3, grow: true, height: 1, fill: theme.Border);
                 }
             }
+
             bool lit = message.Id == _flash;
             ColorF flash = theme.Accent.WithAlpha(0.14f);
             ColorF fill = lit ? flash : ColorF.Transparent;
@@ -884,6 +946,7 @@ public sealed partial class ChatPage
                 {
                     Face(ui, 1, message.Who, 36);
                 }
+
                 Body(ui, 2, theme, channel, index, follows, buffer);
                 // On hover: react or reply.
                 ColorF shadow = new(0, 0, 0, 0.1f);
@@ -920,6 +983,7 @@ public sealed partial class ChatPage
                     ui.Text(Time(buffer, message.At), key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
                 }
             }
+
             if (message.ReplyTo >= 0 && Find(channel, message.ReplyTo) is { } quoted)
             {
                 using (ui.Row(
@@ -948,6 +1012,7 @@ public sealed partial class ChatPage
                     }
                 }
             }
+
             ui.Text(message.Text, key: 3, wrap: true, lineHeight: 1.4f, maxWidth: 620).Selectable();
             int hearts = message.Hearts + (message.MyHeart ? 1 : 0);
             int checks = message.Checks + (message.MyCheck ? 1 : 0);
@@ -958,20 +1023,33 @@ public sealed partial class ChatPage
                     Command heart = ToggleHeartCommand(message.Id);
                     Command check = ToggleCheckCommand(message.Id);
                     if (hearts > 0)
+                    {
                         Reaction(ui, 1, theme, Look.Heart, hearts, message.MyHeart, heart);
+                    }
+
                     if (checks > 0)
+                    {
                         Reaction(ui, 2, theme, Look.Check, checks, message.MyCheck, check);
+                    }
                 }
             }
+
             if (message.Who == You && index == channel.Messages.Count - 1)
             {
                 string status;
                 if (!message.Seen)
+                {
                     status = "Sent";
+                }
                 else if (channel.Direct)
+                {
                     status = SeenBy[channel.With];
+                }
                 else
+                {
                     status = "Seen";
+                }
+
                 ui.Text(status, key: 5, fontSize: Look.Caption, textColor: theme.MutedText);
             }
         }
@@ -988,8 +1066,11 @@ public sealed partial class ChatPage
             else
             {
                 using (ui.Column(key: 1, size: 52, radius: 14, fill: theme.Track, center: true, role: Role.Decoration))
+                {
                     ui.Icon(Look.Hash, key: 1, size: 26, textColor: theme.MutedText);
+                }
             }
+
             // Each its own ui.Text($"…"): an interpolation inside a ?: is made into a string first, every render.
             Element<Command> title, about;
             if (channel.Direct)
@@ -1002,6 +1083,7 @@ public sealed partial class ChatPage
                 title = ui.Text($"Welcome to #{channel.Name}");
                 about = ui.Text($"This is the start of #{channel.Name}. {channel.Topic}.");
             }
+
             title.Key(2).FontSize(Look.Heading + 4).Bold();
             about.Key(3).TextColor(theme.MutedText).Wrap();
         }
@@ -1054,7 +1136,9 @@ public sealed partial class ChatPage
             pressedFill: theme.Pressed,
             onClick: click,
             tooltip: tip))
+        {
             ui.Icon(icon, key: 1, size: 15, textColor: theme.MutedText, role: Role.Decoration);
+        }
     }
 
     private void Composer(Ui<Command> ui, int key, Theme theme, Channel channel)
@@ -1078,10 +1162,12 @@ public sealed partial class ChatPage
                                 radius: 3,
                                 fill: theme.MutedText).Bounce(1.1f, 0.8f, dot * 0.15f);
                         }
+
                         ui.Text(Typing[_typingWho], key: 9, fontSize: Look.Caption, textColor: theme.MutedText);
                     }
                 }
             }
+
             using (ui.Column(
                 key: 2,
                 fillWidth: true,
@@ -1116,6 +1202,7 @@ public sealed partial class ChatPage
                         Tool(ui, 4, theme, Look.Plus, "Cancel reply", CancelReplyCommand);
                     }
                 }
+
                 using (ui.Row(key: 2, fillWidth: true, gap: 6, padding: 6, alignItems: Align.End))
                 {
                     ui.TextField(
@@ -1145,7 +1232,9 @@ public sealed partial class ChatPage
                         onClick: SendCommand,
                         tooltip: "Send (Enter)",
                         animate: theme.Spring))
+                    {
                         ui.Icon(Look.Arrow, key: 1, size: 16, textColor: ink, role: Role.Decoration);
+                    }
                 }
             }
         }
@@ -1156,8 +1245,11 @@ public sealed partial class ChatPage
         foreach (char character in editor.Text)
         {
             if (!char.IsWhiteSpace(character))
+            {
                 return false;
+            }
         }
+
         return true;
     }
 
@@ -1172,25 +1264,39 @@ public sealed partial class ChatPage
     private static ReadOnlySpan<char> Day(Span<char> buffer, int day)
     {
         if (day == 0)
+        {
             return "Today";
+        }
+
         if (day == -1)
+        {
             return "Yesterday";
+        }
+
         // Today is a Monday, the 16th of November. A day before today is negative, and so is its remainder.
         int weekday = ((day % 7) + 7) % 7;
         int date = 16 + day;
         bool written;
         int length;
         if (date >= 1)
+        {
             written = buffer.TryWrite($"{Weekdays[weekday]} {date} November", out length);
+        }
         else
+        {
             written = buffer.TryWrite($"{Weekdays[weekday]} {31 + date} October", out length);
+        }
+
         return written ? buffer[..length] : default;
     }
 
     private void SendDraft(Channel channel)
     {
         if (IsBlank(channel.Draft))
+        {
             return;
+        }
+
         string text = channel.Draft.Text.ToString().Trim();
         Post(_current, You, text, _replyTo);
         channel.Draft.SetText("");
@@ -1202,26 +1308,38 @@ public sealed partial class ChatPage
             _typingIn = _current;
             _typingWho = channel.Direct ? channel.With : PickSpeaker(channel, You);
             if (_typingWho == You)
+            {
                 _typingWho = channel.Members[0];
+            }
+
             _typingReply = true;
             _typingUntil = _clock + 1.4 + NextRandom() * 1.5;
             _next = 0;
         }
+
         // Sending from up the history goes to the end to show it.
         if (!channel.Rows.AtEnd)
+        {
             _app.ScrollToRow("chat-list", channel.Messages.Count - 1);
+        }
     }
 
     [Command]
     private void Open(int channel)
     {
         if (channel == _current)
+        {
             return;
+        }
+
         _current = channel;
         _replyTo = -1;
         _channels[_current].Unread = 0;
         if (_channels[_current].Rows.AtEnd)
+        {
             _channels[_current].NewBelow = 0;
+        }
+
         _app.Focus("chat-box");
     }
 
@@ -1231,7 +1349,10 @@ public sealed partial class ChatPage
     {
         Channel channel = _channels[_current];
         if (channel.Rows.AtEnd)
+        {
             channel.NewBelow = 0;
+        }
+
         if (channel.Rows.NearStart && channel.OlderPages > 0 && !channel.Loading)
         {
             channel.Loading = true;
@@ -1252,11 +1373,17 @@ public sealed partial class ChatPage
     {
         Channel channel = _channels[_current];
         if (channel.Keys.Is(Keys.Enter) || channel.Keys.Is(Keys.KeypadEnter))
+        {
             SendDraft(channel);
+        }
         else if (channel.Keys.Is(Keys.Escape) && _replyTo >= 0)
+        {
             _replyTo = -1;
+        }
         else
+        {
             channel.Keys.Handled = false;
+        }
     }
 
     [Command]
@@ -1270,14 +1397,18 @@ public sealed partial class ChatPage
     private void ToggleHeart(int id)
     {
         if (Find(_channels[_current], id) is { } message)
+        {
             message.MyHeart = !message.MyHeart;
+        }
     }
 
     [Command]
     private void ToggleCheck(int id)
     {
         if (Find(_channels[_current], id) is { } message)
+        {
             message.MyCheck = !message.MyCheck;
+        }
     }
 
     [Command]
@@ -1296,7 +1427,10 @@ public sealed partial class ChatPage
     {
         int index = IndexOf(_channels[_current], id);
         if (index < 0)
+        {
             return;
+        }
+
         _app.ScrollToRow("chat-list", index);
         _flash = id;
         _flashUntil = _clock + 1.6;

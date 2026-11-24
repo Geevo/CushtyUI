@@ -120,10 +120,13 @@ public sealed partial class ListsPage
             byName[i] = LastNames[i / FirstNames.Length] + " " + FirstNames[i % FirstNames.Length];
             rank[i] = i;
         }
+
         Array.Sort(byName, rank, StringComparer.Ordinal);
         var place = new int[names];
         for (int i = 0; i < names; i++)
+        {
             place[rank[i]] = i;
+        }
 
         var people = new Person[PeopleCount];
         var keys = new long[PeopleCount];
@@ -142,6 +145,7 @@ public sealed partial class ListsPage
             int nameOrder = (place[(person.Last * FirstNames.Length) + person.First] * 26) + person.Initial;
             keys[i] = ((long)nameOrder << 32) | (uint)i;
         }
+
         Array.Sort(keys, people);
         return people;
     }
@@ -177,6 +181,7 @@ public sealed partial class ListsPage
             order.Status = (byte)status;
             order.Pence = 499 + (int)(Next(ref seed) % 48_000);
         }
+
         return orders;
     }
 
@@ -250,7 +255,9 @@ public sealed partial class ListsPage
             PeopleSearch(ui, theme);
             PeopleList(ui, theme);
             if (_shownCount == 0)
+            {
                 ui.Text("No one by that name.", key: 3, fontSize: Look.Small, textColor: theme.MutedText);
+            }
         }
 
         using (Card(ui, 3, "A table",
@@ -273,8 +280,11 @@ public sealed partial class ListsPage
             {
                 VirtualWindow rows = table.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
+                {
                     OrderItem(ui, row);
+                }
             }
+
             OrderStatus(ui).Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
         }
 
@@ -294,15 +304,20 @@ public sealed partial class ListsPage
                 {
                     ui.TreeView(_folders, _treeRows, _treeCount, FoldersChangedCommand, key: 1, label: "Project");
                 }
+
                 FolderStatus(ui).Key(2).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
             }
+
             using (Card(ui, 2, "A grid", "Tiles that wrap into columns. Click to pick as many as you like."))
             {
                 using (ui.Grid(key: 1, gap: 12, columns: 3))
                 {
                     for (int i = 0; i < _tiles.Length; i++)
+                    {
                         Tile(ui, i);
+                    }
                 }
+
                 TileStatus(ui).Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
@@ -336,6 +351,7 @@ public sealed partial class ListsPage
                     fill: ColorF.Transparent,
                     onChange: FilterPeopleCommand);
             }
+
             ui.Text($"{_shownCount:N0} of {PeopleCount:N0}", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             ui.Spacer(key: 3);
             if (_person >= 0)
@@ -367,12 +383,18 @@ public sealed partial class ListsPage
             // The first letter heading at or after the first row on screen; each row that starts one shows it.
             int letter = 0;
             while (letter < _letterCount && _letters[letter] < rows.First)
+            {
                 letter++;
+            }
+
             for (int row = rows.First; row < rows.End; row++)
             {
                 bool headed = letter < _letterCount && _letters[letter] == row;
                 if (headed)
+                {
                     letter++;
+                }
+
                 PersonItem(ui, row, headed);
             }
         }
@@ -391,8 +413,11 @@ public sealed partial class ListsPage
             if (headed)
             {
                 using (ui.Row(key: 1, height: LetterHeading, padding: (12, 0), alignItems: Align.End))
+                {
                     ui.Text(last.AsSpan(0, 1), key: 1, fontSize: Look.Caption, bold: true, textColor: theme.AccentText);
+                }
             }
+
             ColorF fill = selected ? theme.Selection : ColorF.Transparent;
             ColorF hoverFill = selected ? theme.Selection : theme.Hover;
             using (ui.Row(
@@ -427,6 +452,7 @@ public sealed partial class ListsPage
                         bold: true,
                         textColor: theme.Readable(tone, tint));
                 }
+
                 using (ui.Column(key: 2, grow: true, gap: 2))
                 {
                     char initial = (char)('A' + person.Initial);
@@ -438,6 +464,7 @@ public sealed partial class ListsPage
                         textColor: theme.MutedText,
                         ellipsis: true);
                 }
+
                 int joinedYear = 2015 + (person.Joined / 12);
                 ui.Text(
                     $"Joined {Months[person.Joined % 12]} {joinedYear}",
@@ -469,6 +496,7 @@ public sealed partial class ListsPage
                 ui.Box(key: 1, size: 7, radius: 3.5f, fill: tone, role: Role.Decoration);
                 ui.Text(Statuses[order.Status], key: 2);
             }
+
             // A calendar where every month has 28 days is fine for a demo.
             int month = order.Day / 28;
             int day = (order.Day % 28) + 1;
@@ -490,6 +518,7 @@ public sealed partial class ListsPage
             fill = tone.WithAlpha(theme.IsDark ? 0.3f : 0.16f);
             hoverFill = tone.WithAlpha(theme.IsDark ? 0.36f : 0.22f);
         }
+
         float borderWidth = picked ? 2 : 1;
         ColorF border = picked ? tone : theme.Border;
         int items = (((tile * 37) + 11) % 90) + 4; // a made-up count, 4 to 93, different for each tile
@@ -510,8 +539,11 @@ public sealed partial class ListsPage
                 ui.Icon(TileIcons[tile % TileIcons.Length], key: 1, size: 22, textColor: tone, role: Role.Decoration);
                 ui.Spacer(key: 2);
                 if (picked)
+                {
                     ui.Icon(Look.Check, key: 3, size: 18, textColor: tone, role: Role.Decoration);
+                }
             }
+
             ui.Spacer(key: 2);
             ui.Text(TileNames[tile], key: 3, bold: true, ellipsis: true);
             ui.Text($"{items} items", key: 4, fontSize: Look.Caption, textColor: theme.MutedText);
@@ -534,9 +566,15 @@ public sealed partial class ListsPage
     {
         int count = _orderTable.SelectedCount;
         if (count == 0)
+        {
             return "Nothing selected. Up and Down move; Shift extends; Ctrl+A selects all.";
+        }
+
         if (count == 1)
+        {
             return "1 order selected";
+        }
+
         return $"{count:N0} orders selected";
     }
 
@@ -547,8 +585,11 @@ public sealed partial class ListsPage
         foreach (bool on in _tiles)
         {
             if (on)
+            {
                 count++;
+            }
         }
+
         return count == 0 ? ui.Text("None picked") : ui.Text($"{count} picked");
     }
 
@@ -556,7 +597,10 @@ public sealed partial class ListsPage
     {
         int count = _orderTable.SelectedCount;
         if (count == 0)
+        {
             return ui.Text("Nothing selected. Up and Down move; Shift extends; Ctrl+A selects all.");
+        }
+
         return count == 1 ? ui.Text("1 order selected") : ui.Text($"{count:N0} orders selected");
     }
 
@@ -564,10 +608,16 @@ public sealed partial class ListsPage
     {
         int selected = _folders.Selected;
         if ((uint)selected >= (uint)_treeCount) // none, or past the rows: -1 is a large uint
+        {
             return ui.Text("Nothing selected");
+        }
+
         Node node = _treeNodes[selected];
         if (node.Children.Length > 0)
+        {
             return ui.Text($"{node.Name}: {node.Children.Length} items");
+        }
+
         return ui.Text(node.Name);
     }
 
@@ -580,7 +630,9 @@ public sealed partial class ListsPage
     private void OrdersChanged()
     {
         if (_orderTable.Action == TableAction.Sort)
+        {
             SortOrders();
+        }
     }
 
     [Command]
@@ -588,7 +640,10 @@ public sealed partial class ListsPage
     {
         int row = _folders.Target;
         if ((uint)row >= (uint)_treeCount)
+        {
             return;
+        }
+
         Node node = _treeNodes[row];
         switch (_folders.Action)
         {
@@ -621,12 +676,18 @@ public sealed partial class ListsPage
                 || last.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase)
                 || (longEnough && Joined(first, last, query));
         }
+
         Span<bool> roles = stackalloc bool[Roles.Length];
         for (int i = 0; i < Roles.Length; i++)
+        {
             roles[i] = !all && Roles[i].AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase);
+        }
+
         Span<bool> cities = stackalloc bool[SampleData.Cities.Length];
         for (int i = 0; i < SampleData.Cities.Length; i++)
+        {
             cities[i] = !all && SampleData.Cities[i].AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase);
+        }
 
         _shownCount = 0;
         _letterCount = 0;
@@ -636,13 +697,17 @@ public sealed partial class ListsPage
             ref Person person = ref _people[i];
             bool nameMatches = _nameMatches[(person.Last * FirstNames.Length) + person.First];
             if (!nameMatches && !roles[person.Role] && !cities[person.City])
+            {
                 continue;
+            }
+
             char initial = LastNames[person.Last][0];
             if (initial != letter && _letterCount < _letters.Length)
             {
                 letter = initial;
                 _letters[_letterCount++] = _shownCount;
             }
+
             _shownPeople[_shownCount++] = i;
         }
     }
@@ -664,8 +729,11 @@ public sealed partial class ListsPage
         for (int row = 0; row < OrderCount && selected.Count < _orderTable.SelectedCount; row++)
         {
             if (_orderTable.IsSelected(row))
+            {
                 selected.Add(_orderRows[row]);
+            }
         }
+
         int focus = (uint)_orderTable.FocusRow < OrderCount ? _orderRows[_orderTable.FocusRow] : -1;
 
         int column = _orderTable.SortColumn;
@@ -682,22 +750,37 @@ public sealed partial class ListsPage
                 _ => i,
             };
             if (down)
+            {
                 key = -key;
+            }
+
             _orderKeys[i] = (key << 20) | (uint)i; // ties keep the orders' own order
             _orderRows[i] = i;
         }
+
         Array.Sort(_orderKeys, _orderRows);
 
         if (selected.Count == 0 && focus < 0)
+        {
             return;
+        }
+
         var place = new int[OrderCount];
         for (int row = 0; row < OrderCount; row++)
+        {
             place[_orderRows[row]] = row;
+        }
+
         _orderTable.ClearSelection();
         foreach (int order in selected)
+        {
             _orderTable.Select(place[order]);
+        }
+
         if (focus >= 0)
+        {
             _orderTable.FocusRow = place[focus];
+        }
     }
 
     private void FlattenTree()
@@ -712,13 +795,16 @@ public sealed partial class ListsPage
                 Array.Resize(ref _treeRows, _treeCount * 2);
                 Array.Resize(ref _treeNodes, _treeCount * 2);
             }
+
             _treeNodes[_treeCount] = node;
             bool isFolder = node.Children.Length > 0;
             _treeRows[_treeCount++] = new TreeRow(node.Name, depth, isFolder, node.Open, node.Icon, node.Id);
             if (node.Open)
             {
                 foreach (Node child in node.Children)
+                {
                     Add(child, depth + 1);
+                }
             }
         }
     }

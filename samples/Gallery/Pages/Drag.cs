@@ -142,10 +142,16 @@ public sealed partial class DragPage(DragState drag)
         {
             int dragged = -1;
             if (DraggingIn(TaskPayload, TaskNames.Length))
+            {
                 dragged = (int)(drag.Payload - TaskPayload);
+            }
+
             int gap = -1;
             if (dragged >= 0)
+            {
                 gap = ui.DropSlot(DropTaskCommand, Array.IndexOf(_order, dragged));
+            }
+
             using (ui.Column(
                 key: 1,
                 role: Role.List,
@@ -167,12 +173,17 @@ public sealed partial class DragPage(DragState drag)
                         ui.DropGap(key: 99, radius: 10);
                         continue;
                     }
+
                     if (_order[at] == dragged)
+                    {
                         at++;
+                    }
+
                     TaskRow(ui, theme, at, shown);
                     at++;
                 }
             }
+
             using (ui.Column(key: 2, gap: 10, width: 320))
             {
                 ui.Text(
@@ -193,6 +204,7 @@ public sealed partial class DragPage(DragState drag)
                         fontSize: Look.Small,
                         wrap: true);
                 }
+
                 ui.Button(ResetTasksCommand, "Put them back", key: 3, alignSelf: Align.Start);
             }
         }
@@ -248,10 +260,16 @@ public sealed partial class DragPage(DragState drag)
         for (int i = 0; i < SortFiles.Length; i++)
         {
             if (_fileBucket[i] >= 0)
+            {
                 placed++;
+            }
+
             if (_fileBucket[i] == SortKinds[i])
+            {
                 right++;
+            }
         }
+
         using (Card(ui, key, "Between groups",
             "Drop each file in its group. The group under the drag lights up. A disabled source doesn't drag, and " +
             "a disabled target takes nothing: the contract is locked, and the archive is closed."))
@@ -273,18 +291,27 @@ public sealed partial class DragPage(DragState drag)
                 border: (1, trayBorder)).OnDrop(DropInTrayCommand))
             {
                 if (placed == SortFiles.Length)
+                {
                     ui.Text("Nothing left to sort.", key: 99, fontSize: Look.Small, textColor: theme.MutedText);
+                }
+
                 for (int i = 0; i < SortFiles.Length; i++)
                 {
                     if (_fileBucket[i] < 0)
+                    {
                         FileChip(ui, i, theme);
+                    }
                 }
             }
+
             using (ui.Row(key: 2, gap: 12).WrapItems(balance: true))
             {
                 for (int bucket = 0; bucket < BucketNames.Length; bucket++)
+                {
                     Bucket(ui, theme, bucket);
+                }
             }
+
             using (ui.Row(key: 3, gap: 16, alignItems: Align.Center))
             {
                 if (placed == 0)
@@ -300,6 +327,7 @@ public sealed partial class DragPage(DragState drag)
                         fontSize: Look.Small,
                         textColor: scoreColor);
                 }
+
                 ui.Button(ResetFilesCommand, "Start again", key: 2);
             }
         }
@@ -332,14 +360,19 @@ public sealed partial class DragPage(DragState drag)
                 ui.Icon(BucketIcons[bucket], key: 1, role: Role.Decoration, size: 16, textColor: iconColor);
                 ui.Text(BucketNames[bucket], key: 2, bold: true, grow: true);
                 if (closed)
+                {
                     ui.Text("Closed", key: 3, fontSize: Look.Caption, textColor: theme.MutedText);
+                }
             }
+
             using (ui.Row(key: 2, gap: 6, wrapItems: true))
             {
                 for (int i = 0; i < SortFiles.Length; i++)
                 {
                     if (_fileBucket[i] == bucket)
+                    {
                         FileChip(ui, i, theme);
+                    }
                 }
             }
         }
@@ -369,7 +402,9 @@ public sealed partial class DragPage(DragState drag)
             ui.Icon(BucketIcons[SortKinds[file]], key: 1, size: 14, textColor: theme.MutedText, role: Role.Decoration);
             ui.Text(SortFiles[file], key: 2, fontSize: Look.Small);
             if (locked)
+            {
                 ui.Text("locked", key: 3, fontSize: Look.Caption, textColor: theme.MutedText);
+            }
         }
     }
 
@@ -409,6 +444,7 @@ public sealed partial class DragPage(DragState drag)
                         textColor: theme.MutedText,
                         absolute: (0, BoardHeight / 2 - 10));
                 }
+
                 for (int sticker = 0; sticker < _stickers; sticker++)
                 {
                     int payload = StickerPayload + sticker;
@@ -417,13 +453,17 @@ public sealed partial class DragPage(DragState drag)
                     Sticker(ui, 1 + sticker, _stickerKind[sticker], payload, theme, true, stickerX, stickerY);
                 }
             }
+
             using (ui.Column(key: 2, gap: 14))
             {
                 using (ui.Row(key: 1, gap: 10))
                 {
                     for (int icon = 0; icon < StickerIcons.Length; icon++)
+                    {
                         Sticker(ui, 1 + icon, icon, NewStickerPayload + icon, theme, false, 0, 0);
+                    }
                 }
+
                 Bin(ui, theme);
                 if (_stickers == MaxStickers)
                 {
@@ -441,6 +481,7 @@ public sealed partial class DragPage(DragState drag)
                         fontSize: Look.Small,
                         textColor: theme.MutedText);
                 }
+
                 ui.Button(ClearBoardCommand, "Clear the board", key: 4, alignSelf: Align.Start);
             }
         }
@@ -486,9 +527,14 @@ public sealed partial class DragPage(DragState drag)
             cursor: PointerCursor.Grab).Draggable(payload))
         {
             if (placed)
+            {
                 sticker.Absolute(x, y);
+            }
             else
+            {
                 sticker.Tooltip(StickerNames[kind]);
+            }
+
             ui.Icon(StickerIcons[kind], key: 1, size: 24, textColor: ColorF.White, role: Role.Decoration);
         }
     }
@@ -508,16 +554,25 @@ public sealed partial class DragPage(DragState drag)
                 for (int i = 0; i < SwipeTitles.Length; i++)
                 {
                     if (!_gone[i])
+                    {
                         left++;
+                    }
+
                     SwipeNotice(ui, theme, i);
                 }
             }
+
             using (ui.Row(key: 2, gap: 16, alignItems: Align.Center))
             {
                 if (left == 0)
+                {
                     ui.Text("All clear.", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
+                }
                 else
+                {
                     ui.Text($"{left} left.", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
+                }
+
                 ui.Button(ResetSwipesCommand, "Bring them back", key: 2);
             }
         }
@@ -530,7 +585,10 @@ public sealed partial class DragPage(DragState drag)
         // It fades as it goes, to a fifth at its width away; gone, it's invisible.
         float opacity = 0;
         if (!_gone[notice])
+        {
             opacity = Math.Max(0.2f, 1 - Math.Abs(x) / SwipeWidth);
+        }
+
         var shadow = new ColorF(0, 0, 0, theme.IsDark ? 0.3f : 0.06f);
         PointerCursor cursor = _swipeHeld[notice] ? PointerCursor.Grabbing : PointerCursor.Grab;
         using (ui.Column(key: notice + 1, fillWidth: true, height: slotHeight))
@@ -600,15 +658,26 @@ public sealed partial class DragPage(DragState drag)
             {
                 ui.Icon(Look.Open, key: 1, size: 26, textColor: iconColor, role: Role.Decoration);
                 if (over)
+                {
                     ui.Text("Let go to drop it here.", key: 2, bold: true);
+                }
                 else if (_droppedFiles.Count == 0 && _droppedText is null)
+                {
                     ui.Text("Drop files or text here.", key: 2, bold: true);
+                }
                 else if (_droppedText is not null)
+                {
                     ui.Text("Text dropped:", key: 2, bold: true);
+                }
                 else if (_droppedFiles.Count == 1)
+                {
                     ui.Text("One file dropped:", key: 2, bold: true);
+                }
                 else
+                {
                     ui.Text($"{_droppedFiles.Count} files dropped:", key: 2, bold: true);
+                }
+
                 if (_droppedText is not null)
                 {
                     ui.Text(
@@ -620,6 +689,7 @@ public sealed partial class DragPage(DragState drag)
                         textAlign: TextAlign.Center,
                         wrap: true);
                 }
+
                 for (int i = 0; i < _droppedFiles.Count && i < MaxFilesShown; i++)
                 {
                     ui.Text(
@@ -630,6 +700,7 @@ public sealed partial class DragPage(DragState drag)
                         textColor: theme.MutedText,
                         ellipsis: true);
                 }
+
                 if (_droppedFiles.Count > MaxFilesShown)
                 {
                     ui.Text(
@@ -639,8 +710,11 @@ public sealed partial class DragPage(DragState drag)
                         textColor: theme.MutedText);
                 }
             }
+
             if (_droppedFiles.Count > 0 || _droppedText is not null)
+            {
                 ui.Button(ClearFilesCommand, "Clear", key: 2, alignSelf: Align.Start);
+            }
         }
     }
 
@@ -648,7 +722,10 @@ public sealed partial class DragPage(DragState drag)
     private void DragPreviewFor(Ui<Command> ui)
     {
         if (!drag.Active || drag.External)
+        {
             return;
+        }
+
         Theme theme = ui.Theme;
         long payload = drag.Payload;
         if (PayloadIn(payload, TaskPayload, TaskNames.Length))
@@ -694,9 +771,14 @@ public sealed partial class DragPage(DragState drag)
         {
             int kind;
             if (payload >= StickerPayload)
+            {
                 kind = _stickerKind[(int)(payload - StickerPayload)]; // one on the board: its kind
+            }
             else
+            {
                 kind = (int)(payload - NewStickerPayload); // one from the tray: the tray's order is the kinds'
+            }
+
             using (ui.DragPreview(key: 902))
             using (ui.Column(
                 key: 1,
@@ -717,25 +799,36 @@ public sealed partial class DragPage(DragState drag)
     {
         long payload = drag.Payload;
         if (PayloadIn(payload, TaskPayload, TaskNames.Length))
+        {
             MoveTask((int)(payload - TaskPayload), drag.Slot);
+        }
     }
 
     [Command]
     private void TaskKey(int at)
     {
         if (_taskKey.Is(Keys.Up, KeyModifiers.Alt) && at > 0)
+        {
             MoveTask(_order[at], at - 1);
+        }
         else if (_taskKey.Is(Keys.Down, KeyModifiers.Alt) && at < _order.Length - 1)
+        {
             MoveTask(_order[at], at + 1);
+        }
         else
+        {
             _taskKey.Handled = false;
+        }
     }
 
     [Command]
     private void ResetTasks()
     {
         for (int i = 0; i < _order.Length; i++)
+        {
             _order[i] = i;
+        }
+
         _taskMoved = -1;
     }
 
@@ -744,7 +837,9 @@ public sealed partial class DragPage(DragState drag)
     {
         long payload = drag.Payload;
         if (PayloadIn(payload, FilePayload, SortFiles.Length))
+        {
             _fileBucket[payload - FilePayload] = bucket;
+        }
     }
 
     [Command]
@@ -752,7 +847,9 @@ public sealed partial class DragPage(DragState drag)
     {
         long payload = drag.Payload;
         if (PayloadIn(payload, FilePayload, SortFiles.Length))
+        {
             _fileBucket[payload - FilePayload] = -1;
+        }
     }
 
     [Command]
@@ -784,7 +881,10 @@ public sealed partial class DragPage(DragState drag)
     {
         long payload = drag.Payload;
         if (!PayloadIn(payload, StickerPayload, _stickers))
+        {
             return;
+        }
+
         // The ones after it move down a place, keeping their order.
         for (int sticker = (int)(payload - StickerPayload); sticker < _stickers - 1; sticker++)
         {
@@ -792,6 +892,7 @@ public sealed partial class DragPage(DragState drag)
             _stickerY[sticker] = _stickerY[sticker + 1];
             _stickerKind[sticker] = _stickerKind[sticker + 1];
         }
+
         _stickers--;
     }
 
@@ -803,14 +904,21 @@ public sealed partial class DragPage(DragState drag)
     {
         PointerDrag swipe = _swipe[notice];
         if (_gone[notice])
+        {
             return;
+        }
+
         if (swipe.Phase == DragPhase.Up)
         {
             _swipeHeld[notice] = false;
             if (Math.Abs(swipe.Travel.X) > SwipeDismissAt)
+            {
                 Dismiss(notice, swipe.Travel.X);
+            }
             else
+            {
                 _swipeX[notice] = 0;
+            }
         }
         else
         {
@@ -823,9 +931,13 @@ public sealed partial class DragPage(DragState drag)
     private void SwipeKey(int notice)
     {
         if (_swipeKey.Is(Keys.Delete) || _swipeKey.Is(Keys.Backspace))
+        {
             Dismiss(notice, 1);
+        }
         else
+        {
             _swipeKey.Handled = false;
+        }
     }
 
     [Command]
@@ -845,7 +957,9 @@ public sealed partial class DragPage(DragState drag)
         _droppedFiles.Clear();
         _droppedText = drag.Text;
         for (int i = 0; i < drag.Files.Count; i++)
+        {
             _droppedFiles.Add(drag.Files[i]);
+        }
     }
 
     [Command]
@@ -865,7 +979,10 @@ public sealed partial class DragPage(DragState drag)
     private void MoveTask(int id, int to)
     {
         if (to < 0)
+        {
             return;
+        }
+
         Reorder.Move(_order.AsSpan(), Array.IndexOf(_order, id), to);
         _taskMoved = id;
     }

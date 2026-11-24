@@ -47,13 +47,17 @@ public sealed partial class SpringsPage(GalleryApp app)
             _values[i] = (float)(1 + x);
             high = Math.Max(high, 1 + x);
         }
+
         // The last time in the first 4 s, in steps of 5 ms, that it is still more than 0.5% away.
         for (double time = 0; time < 4; time += 0.005)
         {
             Spring.Evaluate(spec, -1, 0, time, out double x, out _);
             if (Math.Abs(x) > 0.005)
+            {
                 _settle = time + 0.005;
+            }
         }
+
         _overshoot = Math.Max(0, high - 1);
         _curve.Set(_values);
         _curve.SetRange(-0.05f, Math.Max(1.15f, (float)high + 0.05f));
@@ -64,7 +68,10 @@ public sealed partial class SpringsPage(GalleryApp app)
     {
         Theme theme = ui.Theme;
         if (!_curveMade)
+        {
             MakeCurve();
+        }
+
         Header(
             ui,
             "SHOWCASE",
@@ -99,8 +106,11 @@ public sealed partial class SpringsPage(GalleryApp app)
                 using (ui.Segmented(key: 2, label: "Spring", fillWidth: true))
                 {
                     for (int i = 0; i < Presets.Length; i++)
+                    {
                         ui.Segment(_preset == i, PickPresetCommand(i), Presets[i], key: i + 1, grow: true);
+                    }
                 }
+
                 SpecSlider(ui, 3, "Duration", _duration, seconds: true);
                 SpecSlider(ui, 4, "Bounce", _bounce, seconds: false);
 
@@ -136,11 +146,13 @@ public sealed partial class SpringsPage(GalleryApp app)
                         textColor: theme.Accent,
                         animate: theme.Spring);
                 }
+
                 using (ui.Row(key: 6, gap: 24))
                 {
                     Fact(ui, 1, "Settles in", ui.Format($"{_settle:0.00} s"));
                     Fact(ui, 2, "Goes past by", ui.Format($"{_overshoot * 100:0}%"));
                 }
+
                 ui.Text(
                     ui.Format($"new SpringSpec({_duration.Value:0.00}, {_bounce.Value:0.00})"),
                     key: 7,
@@ -174,6 +186,7 @@ public sealed partial class SpringsPage(GalleryApp app)
                             radius: 3,
                             fill: theme.Border).Pin(Align.Center, Align.Center, column * 140, row * 110);
                     }
+
                     // Where it's going.
                     ui.Box(
                         key: 1,
@@ -195,6 +208,7 @@ public sealed partial class SpringsPage(GalleryApp app)
                             fill: fill,
                             animate: slower).Pin(Align.Center, Align.Center, _targetX, _targetY);
                     }
+
                     ui.Box(
                         key: 2,
                         role: Role.Decoration,
@@ -251,6 +265,7 @@ public sealed partial class SpringsPage(GalleryApp app)
                     : ui.Format($"{state.Value:0.00}");
                 ui.Text(value, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
+
             ui.Slider(state, TuneCommand, key: 2, fillWidth: true, label: label);
         }
     }
@@ -274,6 +289,7 @@ public sealed partial class SpringsPage(GalleryApp app)
             _duration.Value = (float)PresetSpecs[preset].Duration;
             _bounce.Value = (float)PresetSpecs[preset].Bounce;
         }
+
         MakeCurve();
     }
 
@@ -289,10 +305,15 @@ public sealed partial class SpringsPage(GalleryApp app)
     private void MovePuck()
     {
         if (_drag.Phase == DragPhase.Up)
+        {
             return;
+        }
+
         Vector2Clamp(_drag.Point, _drag.Size, out _targetX, out _targetY);
         if (_drag.Phase == DragPhase.Down)
+        {
             _sends++;
+        }
     }
 
     // The target from the stage's centre, kept 32 px inside its edges.

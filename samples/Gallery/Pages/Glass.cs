@@ -91,7 +91,9 @@ public sealed partial class GlassPage(GalleryApp app)
                     using (ui.Tabs(tabLook, key: 2, label: "Sections", grow: true))
                     {
                         for (int i = 0; i < Tabs.Length; i++)
+                        {
                             ui.Tab(i == _tab, PickTabCommand(i), Tabs[i], key: i + 1);
+                        }
                     }
                 }
 
@@ -122,8 +124,11 @@ public sealed partial class GlassPage(GalleryApp app)
             using (ui.Segmented(key: 3, label: "Look", fillWidth: true))
             {
                 for (int i = 0; i < Looks.Length; i++)
+                {
                     ui.Segment(i == _look, PickLookCommand(i), Looks[i], key: i + 1, share: true);
+                }
             }
+
             using (ui.Segmented(key: 7, label: "Tabs", fillWidth: true))
             {
                 for (int i = 0; i < TabLooks.Length; i++)
@@ -132,6 +137,7 @@ public sealed partial class GlassPage(GalleryApp app)
                     ui.Segment(selected, PickTabLookCommand(i), TabLooks[i], key: i + 1, share: true);
                 }
             }
+
             LookSlider(ui, 4, "Blur", _blur);
             LookSlider(ui, 5, "Bend", _bend);
             ui.Button(
@@ -205,12 +211,15 @@ public sealed partial class GlassPage(GalleryApp app)
                 .Glass(look)
                 .Morph("gallery-player")
                 .OnClick(TogglePlayerCommand))
+            {
                 ui.Icon(
                     _playing ? PauseIcon : PlayIcon,
                     key: 1,
                     role: Role.Decoration,
                     size: 24,
                     textColor: theme.Text);
+            }
+
             return;
         }
 
@@ -245,6 +254,7 @@ public sealed partial class GlassPage(GalleryApp app)
                     pressedFill: theme.Pressed,
                     onClick: TogglePlayerCommand);
             }
+
             ui.Text("Glass Hours", key: 2, fontSize: Look.Heading + 6, bold: true);
             ui.Text("The Refractions", key: 3, textColor: theme.MutedText);
             ui.Progress(0.42f, key: 4, label: "Position");
@@ -270,7 +280,10 @@ public sealed partial class GlassPage(GalleryApp app)
             .Liquid(30))
         {
             if (!_solid)
+            {
                 cluster.Glass(look);
+            }
+
             ColorF buttonFill = _solid ? theme.RaisedSurface : look.Tint;
             for (int i = 0; i < ClusterNames.Length; i++)
             {
@@ -293,8 +306,11 @@ public sealed partial class GlassPage(GalleryApp app)
                     onClick: NotifyCommand(ClusterNote[i] + 1),
                     disabled: !_cluster,
                     absolute: (x, y)))
+                {
                     ui.Icon(ClusterIcons[i], key: 1, role: Role.Decoration, size: 20, textColor: theme.Text);
+                }
             }
+
             string name = _cluster ? "Close" : "More";
             ColorF mainFill = _solid ? theme.Accent : look.Tint;
             ColorF mainText = _solid ? theme.OnAccent : theme.Text;
@@ -309,7 +325,9 @@ public sealed partial class GlassPage(GalleryApp app)
                 fill: mainFill,
                 onClick: ToggleClusterCommand,
                 absolute: (CentreX - 32, CentreY - 32)))
+            {
                 ui.Text(_cluster ? "×" : "+", key: 1, role: Role.Decoration, fontSize: 26, textColor: mainText);
+            }
         }
     }
 
@@ -336,6 +354,7 @@ public sealed partial class GlassPage(GalleryApp app)
             Disc(ui, 3, 700, 1020, 280, new ColorF(0.40f, 0.90f, 0.35f));
             Disc(ui, 4, 1100, 1060, 220, new ColorF(0.95f, 0.25f, 0.55f));
         }
+
         using (ui.Column(
             key: 2,
             role: Role.Decoration,
@@ -399,7 +418,9 @@ public sealed partial class GlassPage(GalleryApp app)
         int note = asked > 0 ? asked - 1 : _nextNote % Notes.Length;
         _notes.Add((serial * Notes.Length) + note);
         if (_notes.Count > 4)
+        {
             _notes.RemoveAt(0);
+        }
     }
 
     [Command]

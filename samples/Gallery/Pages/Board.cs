@@ -130,6 +130,7 @@ public sealed partial class BoardPage(GalleryApp app)
             _column[column][_columnCount[column]++] = i;
             _cards++;
         }
+
         _openCard = -1;
         _movedCard = -1;
     }
@@ -137,7 +138,10 @@ public sealed partial class BoardPage(GalleryApp app)
     public void Render(Ui<Command> ui)
     {
         if (_cards == 0)
+        {
             Seed();
+        }
+
         Theme theme = ui.Theme;
         Header(ui, "SHOWCASE", "Board",
             "A project board on gpu-cs. Drag a card to another column or another place in its own, and the cards "
@@ -148,11 +152,16 @@ public sealed partial class BoardPage(GalleryApp app)
         using (ui.Row(key: 3, fillWidth: true, gap: 12, alignItems: Align.Stretch))
         {
             for (int column = 0; column < 4; column++)
+            {
                 CardColumn(ui, column, dragged, theme);
+            }
         }
+
         CardPreview(ui, theme);
         if (_openCard >= 0)
+        {
             CardDialog(ui, theme);
+        }
     }
 
     // The card being dragged within the window, or -1 when no card is.
@@ -193,12 +202,16 @@ public sealed partial class BoardPage(GalleryApp app)
                     fill: ColorF.Transparent,
                     border: (0, ColorF.Transparent));
             }
+
             using (ui.Segmented(key: 2, label: "Tag"))
             {
                 ui.Segment(_tagFilter < 0, FilterByTagCommand(-1), "All", key: 1);
                 for (int tag = 0; tag < TagNames.Length; tag++)
+                {
                     ui.Segment(_tagFilter == tag, FilterByTagCommand(tag), TagNames[tag], key: tag + 2);
+                }
             }
+
             ui.Spacer(key: 3);
             int done = _columnCount[DoneColumn];
             using (ui.Column(key: 4, width: 180, gap: 6))
@@ -206,11 +219,14 @@ public sealed partial class BoardPage(GalleryApp app)
                 ui.Text($"{done} of {_cards} done", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
                 ui.Progress(_cards == 0 ? 0 : (float)done / _cards, key: 2, label: "Cards done", fillWidth: true);
             }
+
             // Who is on the board: 30 px faces, each 24 px along, so they overlap.
             using (ui.Column(key: 5, role: Role.Decoration, width: 30 + (24 * (People.Length - 1)), height: 30))
             {
                 for (int person = 0; person < People.Length; person++)
+                {
                     Face(ui, person + 1, person, 30, theme).Absolute(24 * person, 0).Border(2, theme.Surface);
+                }
             }
         }
     }
@@ -239,7 +255,10 @@ public sealed partial class BoardPage(GalleryApp app)
     private bool Passes(int card)
     {
         if (_tagFilter >= 0 && _cardTag[card] != _tagFilter)
+        {
             return false;
+        }
+
         ReadOnlySpan<char> query = _search.Text.Trim();
         return query.Length == 0 || _cardTitle[card].AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase);
     }
@@ -252,8 +271,11 @@ public sealed partial class BoardPage(GalleryApp app)
         {
             int card = _column[column][i];
             if (card != dragged && Passes(card))
+            {
                 _shown[count++] = card;
+            }
         }
+
         return count;
     }
 
@@ -268,8 +290,11 @@ public sealed partial class BoardPage(GalleryApp app)
         for (int column = 0; column < 4; column++)
         {
             if (Array.IndexOf(_column[column], card, 0, _columnCount[column]) >= 0)
+            {
                 return column;
+            }
         }
+
         return -1;
     }
 
@@ -292,7 +317,9 @@ public sealed partial class BoardPage(GalleryApp app)
             for (int i = 0; i < _columnCount[column] && _column[column][i] != dragged; i++)
             {
                 if (Passes(_column[column][i]))
+                {
                     gap++;
+                }
             }
         }
 
@@ -306,11 +333,18 @@ public sealed partial class BoardPage(GalleryApp app)
         ColorF fill = over ? theme.Accent.WithAlpha(theme.IsDark ? 0.10f : 0.06f) : StageFill(theme);
         ColorF border;
         if (refuses)
+        {
             border = theme.Error.WithAlpha(0.6f);
+        }
         else if (over)
+        {
             border = theme.Accent.WithAlpha(0.5f);
+        }
         else
+        {
             border = theme.Border;
+        }
+
         using (ui.Column(
             key: column + 1,
             role: Role.Group,
@@ -332,6 +366,7 @@ public sealed partial class BoardPage(GalleryApp app)
                     fontSize: Look.Caption,
                     textColor: theme.Error);
             }
+
             // The list is the drop target.
             using (ui.Column(
                 key: 3,
@@ -346,10 +381,16 @@ public sealed partial class BoardPage(GalleryApp app)
                 for (int slot = 0; slot <= shown; slot++)
                 {
                     if (slot == gap)
+                    {
                         ui.DropGap(key: 99, radius: 12);
+                    }
+
                     if (next < shown)
+                    {
                         CardButton(ui, _shown[next++], column, theme);
+                    }
                 }
+
                 if (shown == 0 && gap < 0)
                 {
                     string empty = _columnCount[column] == 0 ? "Nothing here yet." : "No card matches.";
@@ -390,6 +431,7 @@ public sealed partial class BoardPage(GalleryApp app)
                     fontSize: Look.Caption,
                     textColor: countText);
             }
+
             ui.Spacer(key: 4);
             bool doingFull = column == DoingColumn && _columnCount[column] >= DoingLimit;
             bool cannotAdd = doingFull || _cards >= MaxCards;
@@ -405,7 +447,9 @@ public sealed partial class BoardPage(GalleryApp app)
                 pressedFill: theme.Pressed,
                 onClick: AddCardCommand(column),
                 disabled: cannotAdd))
+            {
                 ui.Icon(Look.Plus, key: 1, role: Role.Decoration, size: 16, textColor: theme.MutedText);
+            }
         }
     }
 
@@ -414,8 +458,11 @@ public sealed partial class BoardPage(GalleryApp app)
         for (int column = 0; column < 4; column++)
         {
             if (!Refuses(column, dragged, _columnCount, _column) && ui.IsDragOver(DropCardCommand(column)))
+            {
                 return true;
+            }
         }
+
         return false;
     }
 
@@ -444,7 +491,9 @@ public sealed partial class BoardPage(GalleryApp app)
             .Draggable(CardPayload + card)
             .OnKey(_cardKey, CardKeyCommand(card))
             .Focusable())
+        {
             CardFace(ui, card, theme, steps, done);
+        }
     }
 
     // What a screen reader hears after the title, made again only when the column or the checklist changes.
@@ -459,6 +508,7 @@ public sealed partial class BoardPage(GalleryApp app)
             _descColumn[card] = column;
             _descDone[card] = done;
         }
+
         return _cardDesc[card]!;
     }
 
@@ -505,7 +555,10 @@ public sealed partial class BoardPage(GalleryApp app)
     {
         DragState drag = Drag;
         if (!drag.Active || drag.External || drag.Payload < CardPayload || drag.Payload >= CardPayload + MaxCards)
+        {
             return;
+        }
+
         int card = (int)(drag.Payload - CardPayload);
         int steps = _cardSteps[card].Length;
         int done = System.Numerics.BitOperations.PopCount((uint)_cardDone[card]);
@@ -518,7 +571,9 @@ public sealed partial class BoardPage(GalleryApp app)
             gap: 8,
             radius: 12,
             fill: theme.RaisedSurface).Lifted().Morph(CardMorphBase + card))
+        {
             CardFace(ui, card, theme, steps, done);
+        }
     }
 
     // A card opened: what it is, who has it, its checklist, and where it is.
@@ -543,6 +598,7 @@ public sealed partial class BoardPage(GalleryApp app)
                     fill: tagFill);
                 ui.Text($"in {ColumnNames[column]}", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
+
             ui.DialogTitle(_cardTitle[card]);
             ui.Text(_cardAbout[card], key: 3, wrap: true, textColor: theme.MutedText, lineHeight: 1.4f);
             using (ui.Row(key: 4, gap: 10, alignItems: Align.Center))
@@ -553,6 +609,7 @@ public sealed partial class BoardPage(GalleryApp app)
                 ui.Icon(Look.Clock, key: 4, role: Role.Decoration, size: 15, textColor: theme.MutedText);
                 ui.Text($"Due {DueText(_cardDue[card])}", key: 5, fontSize: Look.Small);
             }
+
             string[] steps = _cardSteps[card];
             using (ui.Column(key: 5, role: Role.Group, label: "Checklist", gap: 2))
             {
@@ -568,9 +625,13 @@ public sealed partial class BoardPage(GalleryApp app)
                     bool stepDone = (_cardDone[card] & (1 << step)) != 0;
                     ui.Checkbox(stepDone, ToggleStepCommand(step), steps[step], key: step + 2);
                 }
+
                 if (steps.Length == 0)
+                {
                     ui.Text("No steps.", key: 20, padding: (4, 2), fontSize: Look.Small, textColor: theme.MutedText);
+                }
             }
+
             using (ui.Segmented(key: 6, label: "Column", fillWidth: true))
             {
                 for (int other = 0; other < 4; other++)
@@ -585,6 +646,7 @@ public sealed partial class BoardPage(GalleryApp app)
                         disabled: refused);
                 }
             }
+
             using (ui.Row(key: 7, gap: 8))
             {
                 ui.Button(DeleteOpenCardCommand, "Delete", ButtonKind.Destructive, key: 1);
@@ -609,21 +671,28 @@ public sealed partial class BoardPage(GalleryApp app)
     private void ToggleStep(int step)
     {
         if (_openCard >= 0)
+        {
             _cardDone[_openCard] ^= 1 << step;
+        }
     }
 
     [Command]
     private void MoveOpenCard(int column)
     {
         if (_openCard >= 0 && column != ColumnOf(_openCard))
+        {
             MoveCard(_openCard, column, _columnCount[column]);
+        }
     }
 
     [Command]
     private void DeleteOpenCard()
     {
         if (_openCard < 0)
+        {
             return;
+        }
+
         Remove(_openCard);
         _openCard = -1;
     }
@@ -634,10 +703,16 @@ public sealed partial class BoardPage(GalleryApp app)
     {
         DragState drag = Drag;
         if (drag.Payload < CardPayload || drag.Payload >= CardPayload + MaxCards)
+        {
             return;
+        }
+
         int card = (int)(drag.Payload - CardPayload);
         if (Refuses(to, card, _columnCount, _column))
+        {
             return;
+        }
+
         int shown = ShownIn(to, card);
         int slot = Math.Clamp(drag.Slot, 0, shown);
         // Before the card shown at the slot, or after the last one shown.
@@ -645,11 +720,18 @@ public sealed partial class BoardPage(GalleryApp app)
         Take(card);
         int at;
         if (before >= 0)
+        {
             at = Array.IndexOf(_column[to], before, 0, _columnCount[to]);
+        }
         else if (shown > 0)
+        {
             at = Array.IndexOf(_column[to], _shown[shown - 1], 0, _columnCount[to]) + 1;
+        }
         else
+        {
             at = _columnCount[to];
+        }
+
         Put(card, to, at);
     }
 
@@ -694,13 +776,22 @@ public sealed partial class BoardPage(GalleryApp app)
     private void AddCard(int column)
     {
         if (_cards >= MaxCards)
+        {
             return;
+        }
+
         // A new card takes the first free id.
         int id = 0;
         while (id < MaxCards && ColumnOf(id) >= 0)
+        {
             id++;
+        }
+
         if (id == MaxCards || Refuses(column, id, _columnCount, _column))
+        {
             return;
+        }
+
         _added++;
         _cardTitle[id] = _added == 1 ? "New card" : $"New card {_added}";
         _cardAbout[id] = "Added just now. Open it to see it, or drag it where it belongs.";
@@ -718,7 +809,10 @@ public sealed partial class BoardPage(GalleryApp app)
     private void MoveCard(int card, int to, int at)
     {
         if (Refuses(to, card, _columnCount, _column))
+        {
             return;
+        }
+
         Take(card);
         Put(card, to, Math.Min(at, _columnCount[to]));
     }
@@ -744,6 +838,8 @@ public sealed partial class BoardPage(GalleryApp app)
         Take(card);
         _cards--;
         if (_movedCard == card)
+        {
             _movedCard = -1;
+        }
     }
 }

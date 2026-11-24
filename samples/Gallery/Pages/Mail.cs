@@ -94,7 +94,10 @@ public sealed partial class MailPage(GalleryApp app)
     {
         Theme theme = ui.Theme;
         if (!_ready)
+        {
             Init();
+        }
+
         Header(ui, "SHOWCASE", "Mail",
             "A composer. People go in as chips, with suggestions from the contacts; the toolbar formats the body " +
             "without taking the caret; right click a word for the spellchecker's suggestions. Send shows the HTML " +
@@ -115,9 +118,12 @@ public sealed partial class MailPage(GalleryApp app)
         {
             ui.Text("New message", key: 1, fontSize: Look.Heading, bold: true);
             if (_outside.Length > 0)
+            {
                 ui.Banner(NoticeKind.Warning, _outside, key: 2, transition: Transition.Fade());
+            }
 
             using (Field(ui, 3, "To"))
+            {
                 ui.ChipField(
                     _to,
                     _toMatches,
@@ -126,9 +132,12 @@ public sealed partial class MailPage(GalleryApp app)
                     key: 2,
                     share: true,
                     label: "To");
+            }
+
             using (ui.Expander(_copies, ToggleCopiesCommand, "Cc and Bcc", key: 4))
             {
                 using (Field(ui, 1, "Cc"))
+                {
                     ui.ChipField(
                         _copyTo,
                         _copyToMatches,
@@ -136,7 +145,10 @@ public sealed partial class MailPage(GalleryApp app)
                         key: 2,
                         share: true,
                         label: "Cc");
+                }
+
                 using (Field(ui, 2, "Bcc"))
+                {
                     ui.ChipField(
                         _blindCopyTo,
                         _blindCopyToMatches,
@@ -144,7 +156,9 @@ public sealed partial class MailPage(GalleryApp app)
                         key: 2,
                         share: true,
                         label: "Bcc");
+                }
             }
+
             using (Field(ui, 5, "Subject"))
             {
                 ui.TextField(
@@ -182,12 +196,21 @@ public sealed partial class MailPage(GalleryApp app)
                     disabled: _to.Chips.Count == 0);
             }
         }
+
         if (_context)
+        {
             ContextMenu(ui);
+        }
+
         if (_linkOpen)
+        {
             LinkDialog(ui);
+        }
+
         if (_sentHtml != null)
+        {
             SentDialog(ui);
+        }
     }
 
     private RichTextStyle Style(Theme theme)
@@ -207,6 +230,7 @@ public sealed partial class MailPage(GalleryApp app)
         {
             style = style with { Regular = mono, Bold = mono, Italic = mono, BoldItalic = mono };
         }
+
         style.Size = Look.Body + SizeSteps[_size];
         style.Color = _colour == 0 ? default : ColourValues[_colour];
         return style;
@@ -244,13 +268,18 @@ public sealed partial class MailPage(GalleryApp app)
         using (MenuButton(ui, 1, 1, Families[_family], "Font"))
         {
             if (_menu != 1)
+            {
                 return;
+            }
+
             using (ui.Menu(onDismiss: CloseMenuCommand))
             {
                 for (int i = 0; i < Families.Length; i++)
                 {
                     if (FamilyAvailable(i))
+                    {
                         ui.MenuCheck(_family == i, SetFamilyCommand(i), Families[i], key: i);
+                    }
                 }
             }
         }
@@ -272,11 +301,16 @@ public sealed partial class MailPage(GalleryApp app)
         using (MenuButton(ui, 2, 2, Sizes[_size], "Size"))
         {
             if (_menu != 2)
+            {
                 return;
+            }
+
             using (ui.Menu(onDismiss: CloseMenuCommand))
             {
                 for (int i = 0; i < Sizes.Length; i++)
+                {
                     ui.MenuCheck(_size == i, SetSizeCommand(i), Sizes[i], key: i);
+                }
             }
         }
     }
@@ -286,11 +320,16 @@ public sealed partial class MailPage(GalleryApp app)
         using (MenuButton(ui, 3, 3, null, "Colour"))
         {
             if (_menu != 3)
+            {
                 return;
+            }
+
             using (ui.Menu(onDismiss: CloseMenuCommand))
             {
                 for (int i = 0; i < Colours.Length; i++)
+                {
                     ui.MenuCheck(_colour == i, SetColourCommand(i), Colours[i], key: i);
+                }
             }
         }
     }
@@ -301,13 +340,19 @@ public sealed partial class MailPage(GalleryApp app)
         using (MenuButton(ui, 4, 4, "Spelling", "Spelling"))
         {
             if (_menu != 4)
+            {
                 return;
+            }
+
             using (ui.Menu(onDismiss: CloseMenuCommand))
             {
                 ui.MenuCheck(_checkSpelling, ToggleSpellingCommand, "Check spelling", key: 1);
                 ui.MenuSeparator(key: 2);
                 if (_languages.Length == 0)
+                {
                     _languages = SpellChecker.Available();
+                }
+
                 SpellChecker checker = _app.GallerySpelling();
                 const int MaxLanguages = 12;
                 for (int i = 0; i < _languages.Length && i < MaxLanguages; i++)
@@ -351,6 +396,7 @@ public sealed partial class MailPage(GalleryApp app)
             ColorF swatch = _colour == 0 ? theme.Text : ColourValues[_colour];
             ui.Box(key: 1, role: Role.Decoration, size: 14, radius: 7, fill: swatch);
         }
+
         ui.Icon(Chevron, key: 2, size: 14, textColor: theme.MutedText, role: Role.Decoration);
         return drop;
     }
@@ -360,7 +406,9 @@ public sealed partial class MailPage(GalleryApp app)
         RichMarkState state = _body.MarkState(mark);
         Element<Command> tool = Tool(ui, key, ToggleMarkCommand(mark), glyph, name, state == RichMarkState.On, mark);
         if (state == RichMarkState.Mixed)
+        {
             tool.Checked(null);
+        }
     }
 
     private void BlockTool(
@@ -393,13 +441,22 @@ public sealed partial class MailPage(GalleryApp app)
         {
             Element<Command> span = ui.Span(glyph);
             if (look == RichMark.Bold)
+            {
                 span.Bold();
+            }
             else if (look == RichMark.Italic)
+            {
                 span.Italic();
+            }
             else if (look == RichMark.Underline)
+            {
                 span.Underline();
+            }
             else if (look == RichMark.Strikethrough)
+            {
                 span.Strikethrough();
+            }
+
             return tool;
         }
     }
@@ -407,7 +464,9 @@ public sealed partial class MailPage(GalleryApp app)
     private static void ToolGap(Ui<Command> ui, int key)
     {
         using (ui.Column(key: key, padding: (6, 0), role: Role.Decoration))
+        {
             ui.Box(key: 1, width: 1, height: 20, fill: ui.Theme.Border);
+        }
     }
 
     private static Element<Command> Field(Ui<Command> ui, int key, string label)
@@ -426,13 +485,20 @@ public sealed partial class MailPage(GalleryApp app)
                 // The word's suggestions first, as desktops put them, then learning or ignoring it.
                 string[] suggestions = misspelling.Suggestions;
                 for (int i = 0; i < suggestions.Length; i++)
+                {
                     ui.MenuItem(SuggestCommand(i), suggestions[i], key: 20 + i, bold: true);
+                }
+
                 if (suggestions.Length == 0)
+                {
                     ui.MenuItem(CloseContextMenuCommand, "No suggestions", key: 19, disabled: true);
+                }
+
                 ui.MenuItem(LearnCommand, ui.Format($"Add “{misspelling.Word}” to dictionary"), key: 30);
                 ui.MenuItem(IgnoreCommand, "Ignore", key: 31);
                 ui.MenuSeparator(key: 32);
             }
+
             bool selected = _contextOnSubject ? _subject.HasSelection : _body.HasSelection;
             ui.MenuItem(
                 CutCommand,
@@ -448,7 +514,10 @@ public sealed partial class MailPage(GalleryApp app)
                 disabled: !selected);
             ui.MenuItem(PasteCommand, "Paste", new KeyChord('v', KeyModifiers.Ctrl), key: 3);
             if (_contextOnSubject)
+            {
                 return;
+            }
+
             ui.MenuSeparator(key: 4);
             bool bold = _body.MarkState(RichMark.Bold) == RichMarkState.On;
             bool italic = _body.MarkState(RichMark.Italic) == RichMarkState.On;
@@ -478,7 +547,10 @@ public sealed partial class MailPage(GalleryApp app)
             using (ui.Row(key: 4, gap: 8, justify: Justify.End))
             {
                 if (editing)
+                {
                     ui.Button(RemoveLinkCommand, "Remove link", ButtonKind.Destructive, key: 1);
+                }
+
                 ui.Button(CancelLinkCommand, "Cancel", key: 2);
                 ui.Button(SaveLinkCommand, "OK", ButtonKind.Primary, key: 3, minWidth: 80).Default();
             }
@@ -509,7 +581,9 @@ public sealed partial class MailPage(GalleryApp app)
                 fontSize: Look.Small,
                 wrap: true).Selectable();
             using (ui.Row(key: 6, gap: 8, justify: Justify.End))
+            {
                 ui.Button(CloseSentCommand, "Close", ButtonKind.Primary, key: 1, minWidth: 80).Default();
+            }
         }
     }
 
@@ -534,6 +608,7 @@ public sealed partial class MailPage(GalleryApp app)
             FilterAll();
             return;
         }
+
         _sent = new Draft(
             [.. _to.Chips],
             [.. _copyTo.Chips],
@@ -573,6 +648,7 @@ public sealed partial class MailPage(GalleryApp app)
             _status = "Not sent: back to the draft.";
             _sent = null;
         }
+
         FilterAll();
     }
 
@@ -655,6 +731,7 @@ public sealed partial class MailPage(GalleryApp app)
             FilterAll();
             return;
         }
+
         OpenLink();
     }
 
@@ -706,9 +783,14 @@ public sealed partial class MailPage(GalleryApp app)
         _context = true;
         _contextOnSubject = onSubject;
         if (onSubject)
+        {
             _misspelling = _subject.SpellingAt(_subject.Caret);
+        }
         else
+        {
             _misspelling = _body.SpellingAt(_body.Caret);
+        }
+
         FilterAll();
     }
 
@@ -723,12 +805,20 @@ public sealed partial class MailPage(GalleryApp app)
     private void Suggest(int suggestion)
     {
         if (_misspelling is not { } misspelling || suggestion >= misspelling.Suggestions.Length)
+        {
             return;
+        }
+
         string replacement = misspelling.Suggestions[suggestion];
         if (_contextOnSubject)
+        {
             _subject.ReplaceSpelling(misspelling, replacement);
+        }
         else
+        {
             _body.ReplaceSpelling(misspelling, replacement);
+        }
+
         _context = false;
         FilterAll();
     }
@@ -737,7 +827,10 @@ public sealed partial class MailPage(GalleryApp app)
     private void Learn()
     {
         if (_misspelling is not { } misspelling)
+        {
             return;
+        }
+
         _app.GallerySpelling().Learn(misspelling.Word);
         _context = false;
         FilterAll();
@@ -747,7 +840,10 @@ public sealed partial class MailPage(GalleryApp app)
     private void Ignore()
     {
         if (_misspelling is not { } misspelling)
+        {
             return;
+        }
+
         _app.GallerySpelling().Ignore(misspelling.Word);
         _context = false;
         FilterAll();
@@ -766,16 +862,23 @@ public sealed partial class MailPage(GalleryApp app)
     private void ToggleLanguage(int language)
     {
         if (language >= _languages.Length)
+        {
             return;
+        }
+
         SpellChecker checker = _app.GallerySpelling();
         var list = new List<string>(checker.Languages);
         if (!list.Remove(_languages[language]))
+        {
             list.Add(_languages[language]);
+        }
+
         if (list.Count > 0) // keep one
         {
             checker.Languages = [.. list];
             _menu = 0;
         }
+
         FilterAll();
     }
 
@@ -794,15 +897,20 @@ public sealed partial class MailPage(GalleryApp app)
             {
                 ui.TextInput?.SetClipboardText(_subject.SelectedText);
                 if (cut)
+                {
                     _subject.DeleteBackward();
+                }
             }
         }
         else if (_body.HasSelection)
         {
             ui.TextInput?.SetClipboard(_body.SelectedText(), _body.SelectedHtml());
             if (cut)
+            {
                 _body.DeleteBackward();
+            }
         }
+
         FilterAll();
     }
 
@@ -813,10 +921,15 @@ public sealed partial class MailPage(GalleryApp app)
         if (ui.TextInput is { } input)
         {
             if (_contextOnSubject)
+            {
                 PasteIntoSubject(input);
+            }
             else
+            {
                 PasteIntoBody(input);
+            }
         }
+
         FilterAll();
     }
 
@@ -835,6 +948,7 @@ public sealed partial class MailPage(GalleryApp app)
             _body.PasteHtml(new string(_clip, 0, htmlLength));
             return;
         }
+
         int textLength = input.GetClipboardText(ref _clip);
         _body.Paste(_clip.AsSpan(0, textLength));
     }
@@ -873,12 +987,17 @@ public sealed partial class MailPage(GalleryApp app)
                 || _copyTo.Chips.Contains(name)
                 || _blindCopyTo.Chips.Contains(name);
             if (onMessage)
+            {
                 continue;
+            }
+
             bool matches = typed.IsEmpty
                 || name.AsSpan().Contains(typed, StringComparison.OrdinalIgnoreCase)
                 || address.AsSpan().Contains(typed, StringComparison.OrdinalIgnoreCase);
             if (matches)
+            {
                 into.Add(name);
+            }
         }
     }
 
@@ -892,12 +1011,19 @@ public sealed partial class MailPage(GalleryApp app)
             foreach (string chip in field.Chips)
             {
                 if (AddressOf(chip).EndsWith("@" + Domain, StringComparison.OrdinalIgnoreCase))
+                {
                     continue;
+                }
+
                 if (count == 0)
+                {
                     first = chip;
+                }
+
                 count++;
             }
         }
+
         return count switch
         {
             0 => "",
@@ -911,8 +1037,11 @@ public sealed partial class MailPage(GalleryApp app)
         foreach ((string name, string address) in Contacts)
         {
             if (name == chip)
+            {
                 return address;
+            }
         }
+
         return chip; // typed: the chip is the address
     }
 }

@@ -57,6 +57,7 @@ public sealed partial class NotesApp : UiApp
                     ui.Button(RemoveCommand(id), "Remove", ButtonKind.Link, key: 2);
                 }
             }
+
             ui.Button(AddCommand, "Add note", ButtonKind.Primary, key: 3, alignSelf: Align.Start); // not column-wide
         }
     }

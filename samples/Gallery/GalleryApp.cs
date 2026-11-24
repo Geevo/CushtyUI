@@ -115,7 +115,10 @@ public sealed partial class GalleryApp : UiApp
         ui.Shortcut('k', KeyModifiers.Ctrl, FocusSearchCommand);
         Glow(ui);
         if (ui.CustomFrame)
+        {
             TitleBar(ui);
+        }
+
         using (ui.Row(key: 10, grow: true, fillWidth: true))
         {
             Sidebar(ui);
@@ -138,8 +141,12 @@ public sealed partial class GalleryApp : UiApp
                 ShowPage(ui);
             }
         }
+
         if (_code >= 0)
+        {
             CodeDialog(ui);
+        }
+
         ui.Toasts(_toasts, ToastChangedCommand);
     }
 
@@ -194,9 +201,11 @@ public sealed partial class GalleryApp : UiApp
                         : ui.Format($"Pages/{spot.File}, the whole page");
                     ui.Text(where, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
                 }
+
                 ui.Button(CopyCodeCommand, "Copy", key: 2);
                 ui.Button(CloseCodeCommand, "Close", ButtonKind.Primary, key: 3).Default();
             }
+
             // The block scrolls both ways itself, so its sideways bar is at the foot of what shows, not of the code.
             ui.CodeBlock(_codeText, "cs", style, key: 2, maxHeight: 560, scroll: ScrollMode.Both);
         }
@@ -362,7 +371,10 @@ public sealed partial class GalleryApp : UiApp
                     radius: 11)
                     .LinearGradient(theme.Accent, Look.Partner(_accent), 135)
                     .Shadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)))
+                {
                     ui.Icon(Look.Sparkle, key: 1, size: 20, textColor: theme.OnAccent);
+                }
+
                 using (ui.Column(key: 2, gap: 1))
                 {
                     ui.Text("gpu-cs", key: 1, fontSize: Look.Lead, bold: true);
@@ -417,7 +429,10 @@ public sealed partial class GalleryApp : UiApp
                 {
                     Entry entry = Pages[i];
                     if (query.Length > 0 && !entry.Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
+                    {
                         continue;
+                    }
+
                     if (entry.Group != group)
                     {
                         group = entry.Group;
@@ -430,16 +445,20 @@ public sealed partial class GalleryApp : UiApp
                             bold: true,
                             textColor: theme.MutedText);
                     }
+
                     NavItem(ui, i, entry);
                     shown++;
                 }
+
                 if (shown == 0)
+                {
                     ui.Text(
                         "No page matches.",
                         key: 999,
                         fontSize: Look.Small,
                         textColor: theme.MutedText,
                         padding: (10, 8));
+                }
             }
 
             // Look: light, dark or system, and the accent.
@@ -452,13 +471,19 @@ public sealed partial class GalleryApp : UiApp
                 using (ui.Segmented(key: 1, label: "Appearance"))
                 {
                     for (int i = 0; i < Modes.Length; i++)
+                    {
                         ui.Segment(_mode == i, PickModeCommand(i), Modes[i], key: i + 1, grow: true);
+                    }
                 }
+
                 using (ui.Segmented(key: 3, label: "Page transition"))
                 {
                     for (int i = 0; i < Motions.Length; i++)
+                    {
                         ui.Segment(_motion == i, PickMotionCommand(i), Motions[i], key: i + 1, grow: true);
+                    }
                 }
+
                 using (ui.Row(key: 2, role: Role.RadioGroup, label: "Accent", gap: 8, alignItems: Align.Center))
                 {
                     for (int accent = 0; accent < Look.Accents.Length; accent++)
@@ -475,7 +500,9 @@ public sealed partial class GalleryApp : UiApp
                             radius: 13,
                             border: (2, ring),
                             onClick: PickAccentCommand(accent)).Role(Role.RadioButton, on))
+                        {
                             ui.Box(key: 1, role: Role.Decoration, size: 18, radius: 9, fill: Look.Accents[accent]);
+                        }
                     }
                 }
             }
@@ -532,9 +559,13 @@ public sealed partial class GalleryApp : UiApp
         else if (_searchKey.Is(Keys.Escape))
         {
             if (_search.Text.Length > 0)
+            {
                 _search.SetText("");
+            }
             else
+            {
                 Tree.Focus(-1, ui.Now);
+            }
         }
         else
         {
@@ -546,7 +577,10 @@ public sealed partial class GalleryApp : UiApp
     internal void Go(Page page)
     {
         if (page == _page)
+        {
             return;
+        }
+
         _from = _page;
         _page = page;
     }
@@ -576,9 +610,13 @@ public sealed partial class GalleryApp : UiApp
         {
             _editorChecker = new SpellChecker();
             if (LoadDictionaries)
+            {
                 _ = _editorChecker.LoadAsync();
+            }
+
             Spelling = _editorChecker;
         }
+
         return _editorChecker;
     }
 
@@ -624,15 +662,30 @@ public sealed partial class GalleryApp : UiApp
     {
         double next = double.PositiveInfinity;
         if (_dialogs != null)
+        {
             next = Math.Min(next, _dialogs.NextTick());
+        }
+
         if (_motionPage != null)
+        {
             next = Math.Min(next, _motionPage.SaveDue);
+        }
+
         if (_chat != null)
+        {
             next = Math.Min(next, _chat.NextTick());
+        }
+
         if (_page == Page.Stocks && _stocks != null)
+        {
             next = Math.Min(next, _stocks.NextTick());
+        }
+
         if (_page == Page.Rmm && _rmm != null)
+        {
             next = Math.Min(next, _rmm.NextTick());
+        }
+
         return next;
     }
 
@@ -640,9 +693,15 @@ public sealed partial class GalleryApp : UiApp
     {
         double now = ui.Now;
         if (_page == Page.Stocks)
+        {
             _stocks?.Tick(now);
+        }
+
         if (_page == Page.Rmm)
+        {
             _rmm?.Tick(now);
+        }
+
         _chat?.Tick(now);
         _dialogs?.Tick(now);
         _motionPage?.Tick(now);
