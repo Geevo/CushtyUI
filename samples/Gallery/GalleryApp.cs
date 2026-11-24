@@ -552,6 +552,8 @@ public sealed partial class GalleryApp : UiApp
         }
     }
 
+    private SpellChecker? _editorChecker;
+
     internal SpellChecker GallerySpelling()
     {
         if (_editorChecker == null)
