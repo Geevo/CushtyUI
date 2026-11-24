@@ -9,7 +9,7 @@ using GpuCs.Text;
 using GpuCs.UI;
 using static Parts;
 
-public sealed partial class GalleryApp
+public sealed partial class DrawingPage(GalleryApp app)
 {
     private static readonly string[] Elevations = ["Flat", "Raised", "Floating", "Lifted"];
     private static readonly BoxShadow[] ElevationShadows =
@@ -49,6 +49,7 @@ public sealed partial class GalleryApp
         ("Sparkle, filled", Look.Sparkle), ("Ring, even-odd", Ring), ("Badge, built in code", Badge),
     ];
 
+    private readonly GalleryApp _app = app;
     private bool _lifted;
     private readonly SliderState _angle = new(0, 360, 135, step: 1);
     private readonly SliderState _corner = new(0, 60, 18, step: 1);
@@ -66,9 +67,9 @@ public sealed partial class GalleryApp
 
     private ImageSource Picture => _ownPicture ?? (_picture ??= PaintHills());
 
-    private void ShowDrawing(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
-        ColorF partner = Look.Partner(_accent);
+        ColorF partner = Look.Partner(_app.Accent);
         Header(ui, "COMPONENTS", "Drawing",
             "Shadows, gradients, borders, corners, icons and images, all drawn on the GPU. Each one animates with "
             + "the element's spring, so a change of shadow, corner or turn moves rather than jumps.");
@@ -116,7 +117,7 @@ public sealed partial class GalleryApp
                 fill: theme.RaisedSurface,
                 shadow: liftShadow,
                 animate: theme.Spring,
-                onClick: new Msg(Act.DrawLift)).Role(Role.Switch, _lifted).Translate(0, lift))
+                onClick: ToggleLiftCommand).Role(Role.Switch, _lifted).Translate(0, lift))
             {
                 ui.Icon(Look.Bolt, key: 1, role: Role.Decoration, size: 18, textColor: theme.AccentText);
                 ui.Text(
@@ -159,7 +160,7 @@ public sealed partial class GalleryApp
         {
             using (ui.Row(key: 1, gap: 16, alignItems: Align.Center))
             {
-                ui.Slider(_angle, new Msg(Act.DrawAngle), key: 1, label: "Angle", width: 320);
+                ui.Slider(_angle, key: 1, label: "Angle", width: 320);
                 ui.Text($"{_angle.Value:0}°", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
             using (ui.Grid(key: 2, gap: 16, columns: 3))
@@ -211,7 +212,7 @@ public sealed partial class GalleryApp
                 {
                     using (ui.Row(key: 1, gap: 16, alignItems: Align.Center))
                     {
-                        ui.Slider(_corner, new Msg(Act.DrawCorner), key: 1, label: "Corner radius", width: 240);
+                        ui.Slider(_corner, key: 1, label: "Corner radius", width: 240);
                         Element<Command> radius = _corner.Value >= 60
                             ? ui.Text("60 px: a circle")
                             : ui.Text($"{_corner.Value:0} px");
@@ -220,7 +221,7 @@ public sealed partial class GalleryApp
                     using (ui.Segmented(key: 2, label: "Line", alignSelf: Align.Start))
                     {
                         for (int i = 0; i < Lines.Length; i++)
-                            ui.Segment(_line == i, new Msg(Act.DrawLine, i), Lines[i], key: i + 1);
+                            ui.Segment(_line == i, PickLineCommand(i), Lines[i], key: i + 1);
                     }
                 }
             }
@@ -252,7 +253,7 @@ public sealed partial class GalleryApp
                         radius: Look.ControlRadius,
                         fill: fill,
                         hoverFill: hoverFill,
-                        onClick: new Msg(Act.DrawIcon, i)).Role(Role.RadioButton, on))
+                        onClick: PickIconCommand(i)).Role(Role.RadioButton, on))
                     {
                         ui.Icon(
                             Icons[i].Path,
@@ -325,14 +326,14 @@ public sealed partial class GalleryApp
                 using (ui.Segmented(key: 1, label: "Fit", alignSelf: Align.Start))
                 {
                     for (int i = 0; i < Fits.Length; i++)
-                        ui.Segment(_fit == i, new Msg(Act.DrawFit, i), Fits[i], key: i + 1);
+                        ui.Segment(_fit == i, PickFitCommand(i), Fits[i], key: i + 1);
                 }
                 ui.Text(FitNote(), key: 2, wrap: true, maxWidth: 300, fontSize: Look.Small, textColor: theme.MutedText);
                 using (ui.Row(key: 3, gap: 10))
                 {
-                    ui.Button(new Msg(Act.DrawPick), "Open a picture…", key: 1);
+                    ui.Button(OpenPictureCommand, "Open a picture…", key: 1);
                     if (_ownPicture != null)
-                        ui.Button(new Msg(Act.DrawOwnClear), "Back to the drawing", key: 2);
+                        ui.Button(BackToDrawingCommand, "Back to the drawing", key: 2);
                 }
                 ColorF noteColor = Picture.State == ImageState.Failed ? theme.Error : theme.MutedText;
                 PictureNote(ui).Key(4).Wrap().MaxWidth(300).FontSize(Look.Small).TextColor(noteColor);
@@ -362,11 +363,11 @@ public sealed partial class GalleryApp
                     _ => "Back to the middle",
                 };
                 bool untouched = _turns == 0 && _scaleStep == 0 && _nudge == 0 && _fade == 0;
-                ui.Button(new Msg(Act.DrawTurn), "Turn 30°", key: 1);
-                ui.Button(new Msg(Act.DrawGrow), grow, key: 2);
-                ui.Button(new Msg(Act.DrawNudge), nudge, key: 3);
-                ui.Button(new Msg(Act.DrawFade), _fade == 0 ? "Fade" : "Unfade", key: 4);
-                ui.Button(new Msg(Act.DrawTransformReset), "Reset", key: 5, disabled: untouched);
+                ui.Button(TurnCommand, "Turn 30°", key: 1);
+                ui.Button(GrowCommand, grow, key: 2);
+                ui.Button(NudgeCommand, nudge, key: 3);
+                ui.Button(FadeCommand, _fade == 0 ? "Fade" : "Unfade", key: 4);
+                ui.Button(ResetTransformCommand, "Reset", key: 5, disabled: untouched);
             }
             using (ui.Row(key: 2, height: 240, gap: 16))
             {
@@ -377,7 +378,7 @@ public sealed partial class GalleryApp
                     center: true,
                     radius: Look.ControlRadius,
                     fill: theme.Hover,
-                    clip: true).OnDoubleClick(new Msg(Act.DrawTransformReset)))
+                    clip: true).OnDoubleClick(ResetTransformCommand))
                 using (ui.Column(
                     key: 1,
                     width: 220,
@@ -399,7 +400,7 @@ public sealed partial class GalleryApp
                         _ => ui.Text($"Pressed {_presses} times."),
                     };
                     pressed.Key(1).Wrap().FontSize(Look.Small).Bold();
-                    ui.Button(new Msg(Act.DrawPress), "Press me", ButtonKind.Primary, key: 2, alignSelf: Align.Start);
+                    ui.Button(PressCommand, "Press me", ButtonKind.Primary, key: 2, alignSelf: Align.Start);
                 }
                 using (ui.Column(
                     key: 2,
@@ -511,67 +512,72 @@ public sealed partial class GalleryApp
     // Made once for each radius and kept, so a render builds no string.
     private string CornerLabel(int radius) => _cornerLabels[radius] ??= $"A box with {radius} px corners";
 
-    private void UpdateDrawing(UiContext ctx, Msg msg)
+    [Command]
+    private void ToggleLift() => _lifted = !_lifted;
+
+    [Command]
+    private void PickLine(int line) => _line = line;
+
+    [Command]
+    private void PickIcon(int icon) => _icon = icon;
+
+    [Command]
+    private void PickFit(int fit) => _fit = fit;
+
+    [Command]
+    private void OpenPicture(UiContext ui)
     {
-        switch (msg.Action)
+        var dialog = new FileDialog
         {
-            case Act.DrawLift:
-                _lifted = !_lifted;
-                break;
-            case Act.DrawLine:
-                _line = msg.Id;
-                break;
-            case Act.DrawIcon:
-                _icon = msg.Id;
-                break;
-            case Act.DrawFit:
-                _fit = msg.Id;
-                break;
-            case Act.DrawPick:
-                var dialog = new FileDialog
-                {
-                    Kind = FileDialogKind.Open,
-                    Title = "Open a picture",
-                    Filters = PictureFilters,
-                };
-                ShowFileDialog(ctx, dialog, new Msg(Act.DrawPicked));
-                break;
-            case Act.DrawPicked:
-                FileDialogResult answer = FileDialogAnswer;
-                if (answer.Cancelled || answer.Error != null || answer.Paths.Length == 0)
-                    break;
-                _ownPicture?.Dispose();
-                _ownPicture = ImageSource.Load(answer.Paths[0]);
-                _pictureName = Path.GetFileName(answer.Paths[0]);
-                break;
-            case Act.DrawOwnClear:
-                _ownPicture?.Dispose();
-                _ownPicture = null;
-                _pictureName = null;
-                break;
-            case Act.DrawTurn:
-                _turns++;
-                break;
-            case Act.DrawGrow:
-                _scaleStep = (_scaleStep + 1) % 3;
-                break;
-            case Act.DrawNudge:
-                _nudge = (_nudge + 1) % 3;
-                break;
-            case Act.DrawFade:
-                _fade = 1 - _fade;
-                break;
-            case Act.DrawTransformReset:
-                _turns = 0;
-                _scaleStep = 0;
-                _nudge = 0;
-                _fade = 0;
-                break;
-            case Act.DrawPress:
-                _presses++;
-                break;
-        }
+            Kind = FileDialogKind.Open,
+            Title = "Open a picture",
+            Filters = PictureFilters,
+        };
+        _app.ShowFileDialog(ui, dialog, PictureOpenedCommand);
     }
+
+    [Command]
+    private void PictureOpened()
+    {
+        FileDialogResult answer = _app.FileDialogAnswer;
+        if (answer.Cancelled || answer.Error != null || answer.Paths.Length == 0)
+            return;
+        _ownPicture?.Dispose();
+        _ownPicture = ImageSource.Load(answer.Paths[0]);
+        _pictureName = Path.GetFileName(answer.Paths[0]);
+    }
+
+    [Command]
+    private void BackToDrawing()
+    {
+        _ownPicture?.Dispose();
+        _ownPicture = null;
+        _pictureName = null;
+    }
+
+    [Command]
+    private void Turn() => _turns++;
+
+    [Command]
+    private void Grow() => _scaleStep = (_scaleStep + 1) % 3;
+
+    [Command]
+    private void Nudge() => _nudge = (_nudge + 1) % 3;
+
+    [Command]
+    private void Fade() => _fade = 1 - _fade;
+
+    [Command]
+    private void ResetTransform()
+    {
+        _turns = 0;
+        _scaleStep = 0;
+        _nudge = 0;
+        _fade = 0;
+    }
+
+    [Command]
+    private void Press() => _presses++;
 
     // Hills at dusk, painted into pixels: a sky, a low sun with a glow, three ridges, each a gradient, and stars.
     private static ImageSource PaintHills()
@@ -659,4 +665,22 @@ public sealed partial class GalleryApp
             under.Item1 + ((over.Item1 - under.Item1) * alpha),
             under.Item2 + ((over.Item2 - under.Item2) * alpha),
             under.Item3 + ((over.Item3 - under.Item3) * alpha));
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    private DrawingPage? _drawingPage;
+
+    // The app's file dialog, for a page to open one and read its answer in the command it sends.
+    internal new void ShowFileDialog(UiContext ui, FileDialog dialog, Command onAnswer) =>
+        base.ShowFileDialog(ui, dialog, onAnswer);
+
+    internal new FileDialogResult FileDialogAnswer => base.FileDialogAnswer;
+
+    private void ShowDrawing(Ui<Command> ui) => (_drawingPage ??= new(this)).Render(ui);
+
+    private static void UpdateDrawing(UiContext ctx, Msg msg)
+    {
+    }
 }

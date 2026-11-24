@@ -99,9 +99,9 @@ public sealed partial class GalleryApp : UiApp
     public const int Width = 1320;
     public const int Height = 860;
 
-    private readonly record struct Entry(Page Page, string Name, string Group, VectorPath Icon);
+    internal readonly record struct Entry(Page Page, string Name, string Group, VectorPath Icon);
 
-    private static readonly Entry[] Pages =
+    internal static readonly Entry[] Pages =
     [
         new(Page.Home, "Home", "", Look.Home),
         new(Page.Text, "Text", "Components", Look.TextIcon),
@@ -527,7 +527,7 @@ public sealed partial class GalleryApp : UiApp
         }
     }
 
-    private void Go(Page page)
+    internal void Go(Page page)
     {
         if (page == _page)
             return;
