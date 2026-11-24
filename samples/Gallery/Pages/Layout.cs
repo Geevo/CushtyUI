@@ -6,7 +6,7 @@ using GpuCs;
 using GpuCs.UI;
 using static Parts;
 
-public sealed partial class GalleryApp
+public sealed partial class LayoutPage(GalleryApp app)
 {
     private static readonly string[] Directions = ["Row", "Column"];
     private static readonly string[] Justifies = ["Start", "Center", "End", "Between", "Around"];
@@ -60,10 +60,11 @@ public sealed partial class GalleryApp
             + "and slide back as it shuts.",
     ];
 
-    private int _flexDirection;
+    private readonly GalleryApp _app = app;
+    private int _direction;
     private int _justify;
     private int _align = 2;
-    private readonly SliderState _flexGap = new(0, 40, 12, step: 1);
+    private readonly SliderState _gap = new(0, 40, 12, step: 1);
     private readonly SliderState _wrapWidth = new(220, 920, 560, step: 1);
     private readonly int[] _grow = [1, 2, 1];
     private int _gridPreset;
@@ -73,7 +74,7 @@ public sealed partial class GalleryApp
     private readonly SliderState _placeY = new(0, 100, 25, step: 1);
     private float _stageWidth = 400;
     private float _wrapRoom = 900;
-    private int _sectionTab;
+    private int _tab;
 
     private float WrapShown => MathF.Min(_wrapWidth.Value, _wrapRoom);
     // The sliders go from 0 to 100 percent of the room the 56 px box has to move in the stage, 220 px tall.
@@ -84,7 +85,7 @@ public sealed partial class GalleryApp
     private bool _offline;
     private int _openQuestion = 0;
 
-    private void ShowLayout(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Layout",
             "Rows and columns that space, align, grow and wrap their children, the grid, splitters, scrolling, "
@@ -122,25 +123,25 @@ public sealed partial class GalleryApp
                 using (ui.Segmented(key: 1, label: "Direction"))
                 {
                     for (int i = 0; i < Directions.Length; i++)
-                        ui.Segment(_flexDirection == i, new Msg(Act.FlexDirection, i), Directions[i], key: i + 1);
+                        ui.Segment(_direction == i, PickDirectionCommand(i), Directions[i], key: i + 1);
                 }
                 using (ui.Segmented(key: 2, label: "Justify"))
                 {
                     for (int i = 0; i < Justifies.Length; i++)
-                        ui.Segment(_justify == i, new Msg(Act.FlexJustify, i), Justifies[i], key: i + 1);
+                        ui.Segment(_justify == i, PickJustifyCommand(i), Justifies[i], key: i + 1);
                 }
                 using (ui.Segmented(key: 3, label: "Align"))
                 {
                     for (int i = 0; i < Aligns.Length; i++)
-                        ui.Segment(_align == i, new Msg(Act.FlexAlign, i), Aligns[i], key: i + 1);
+                        ui.Segment(_align == i, PickAlignCommand(i), Aligns[i], key: i + 1);
                 }
                 using (ui.Row(key: 4, gap: 10, alignItems: Align.Center))
                 {
                     ui.Text("Gap", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
-                    ui.Slider(_flexGap, new Msg(Act.FlexGap), key: 2, label: "Gap", width: 140);
+                    ui.Slider(_gap, key: 2, label: "Gap", width: 140);
                     Span<char> buffer = stackalloc char[16];
                     ui.Text(
-                        Format(buffer, $"{_flexGap.Value:0} px"),
+                        Format(buffer, $"{_gap.Value:0} px"),
                         key: 3,
                         width: 40,
                         fontSize: Look.Small,
@@ -148,9 +149,9 @@ public sealed partial class GalleryApp
                 }
             }
 
-            bool row = _flexDirection == 0;
+            bool row = _direction == 0;
             bool stretch = _align == 0;
-            ColorF partner = Look.Partner(_accent);
+            ColorF partner = Look.Partner(_app.Accent);
             using (ui.Column(
                 key: 2,
                 role: Role.Group,
@@ -158,7 +159,7 @@ public sealed partial class GalleryApp
                 fillWidth: true,
                 height: row ? 260 : 300,
                 padding: 16,
-                gap: _flexGap.Value,
+                gap: _gap.Value,
                 alignItems: (Align)_align,
                 justify: (Justify)_justify,
                 radius: Look.ControlRadius,
@@ -194,8 +195,8 @@ public sealed partial class GalleryApp
 
             Span<char> code = stackalloc char[128];
             ReadOnlySpan<char> call = Format(code,
-                $"ui.{Directions[_flexDirection]}().Justify(Justify.{JustifyNames[_justify]})"
-                + $".AlignItems(Align.{AlignNames[_align]}).Gap({_flexGap.Value:0})");
+                $"ui.{Directions[_direction]}().Justify(Justify.{JustifyNames[_justify]})"
+                + $".AlignItems(Align.{AlignNames[_align]}).Gap({_gap.Value:0})");
             Code(ui, 3, call);
         }
     }
@@ -228,7 +229,7 @@ public sealed partial class GalleryApp
                         fill: theme.Accent.WithAlpha(alpha),
                         hoverFill: theme.Accent.WithAlpha(hoverAlpha),
                         pressedFill: theme.Accent.WithAlpha(0.40f),
-                        onClick: new Msg(Act.GrowWeight, i)).Grow(weight))
+                        onClick: CycleWeightCommand(i)).Grow(weight))
                     {
                         ui.Text(
                             text,
@@ -252,7 +253,7 @@ public sealed partial class GalleryApp
             using (ui.Row(key: 2, gap: 8, alignItems: Align.Center))
             {
                 bool even = _grow[0] == 1 && _grow[1] == 1 && _grow[2] == 1;
-                ui.Button(new Msg(Act.GrowReset), "Even them out", key: 1, disabled: even);
+                ui.Button(EvenWeightsCommand, "Even them out", key: 1, disabled: even);
                 ui.Text(
                     "Weights go 1, 2, 3, then back to 1.",
                     key: 2,
@@ -274,7 +275,7 @@ public sealed partial class GalleryApp
             using (ui.Segmented(key: 1, label: "Grid layout", alignSelf: Align.Start))
             {
                 for (int i = 0; i < GridPresets.Length; i++)
-                    ui.Segment(_gridPreset == i, new Msg(Act.GridPreset, i), GridPresets[i], key: i + 1);
+                    ui.Segment(_gridPreset == i, PickGridCommand(i), GridPresets[i], key: i + 1);
             }
             (int Column, int Row, int ColumnSpan, int RowSpan)[] cells = GridCells[_gridPreset];
             ColorF firstFill = theme.Accent.WithAlpha(theme.IsDark ? 0.30f : 0.16f);
@@ -291,7 +292,7 @@ public sealed partial class GalleryApp
                     // A tile of three cells or more has room for its value in the heading size.
                     bool big = columnSpan * rowSpan >= 3;
                     ColorF fill = i == 0 ? firstFill : StageFill(theme);
-                    float sides = ui.ByWidth(Wide, 6, 10);
+                    float sides = ui.ByWidth(GalleryApp.Wide, 6, 10);
                     using (Element<Command> tile = ui.Column(
                         key: i + 1,
                         role: Role.Decoration,
@@ -311,7 +312,7 @@ public sealed partial class GalleryApp
                             key: 1,
                             fontSize: Look.Caption,
                             textColor: theme.Readable(theme.MutedText, fill));
-                        float valueSize = big && !ui.Below(Wide) ? Look.Heading : Look.Body;
+                        float valueSize = big && !ui.Below(GalleryApp.Wide) ? Look.Heading : Look.Body;
                         ui.Text(TileValues[i], key: 2, fontSize: valueSize, bold: true);
                     }
                 }
@@ -334,9 +335,9 @@ public sealed partial class GalleryApp
                 key: "layout.wrap.room",
                 fillWidth: true,
                 gap: 16,
-                alignItems: Align.Center).OnResize(new Msg(Act.LayoutRoom)))
+                alignItems: Align.Center).OnResize(MeasureRoomCommand))
             {
-                ui.Slider(_wrapWidth, new Msg(Act.WrapWidth), key: 1, label: "Width", width: 320);
+                ui.Slider(_wrapWidth, key: 1, label: "Width", width: 320);
                 Span<char> buffer = stackalloc char[24];
                 ui.Text(
                     Format(buffer, $"{WrapShown:0} px wide"),
@@ -385,16 +386,12 @@ public sealed partial class GalleryApp
                 radius: Look.ControlRadius,
                 border: (1, theme.Border),
                 clip: true))
-            using (ui.Split(_splitSide, new Msg(Act.Split), key: 1, label: "Sidebar and content"))
+            using (ui.Split(_splitSide, key: 1, label: "Sidebar and content"))
             {
                 ColorF sidebarFill = theme.Accent.WithAlpha(theme.IsDark ? 0.10f : 0.06f);
                 Pane(ui, 1, "Sidebar", Shown(_splitSide), "wide", sidebarFill);
                 using (ui.Column(key: 2, grow: true, fillHeight: true))
-                using (ui.Split(
-                    _splitStack,
-                    new Msg(Act.Split),
-                    key: 1,
-                    label: "Top and bottom").Direction(Axis.Column))
+                using (ui.Split(_splitStack, key: 1, label: "Top and bottom").Direction(Axis.Column))
                 {
                     Pane(ui, 1, "Top", Shown(_splitStack), "tall", StageFill(theme));
                     Pane(ui, 2, "Bottom", -1, "", theme.Surface);
@@ -513,7 +510,7 @@ public sealed partial class GalleryApp
                 radius: Look.ControlRadius,
                 fill: StageFill(theme),
                 border: (1, theme.Border),
-                clip: true).OnResize(new Msg(Act.LayoutRoom)))
+                clip: true).OnResize(MeasureRoomCommand))
             {
                 // A dotted grid, so the position reads: a 3 px dot every 46 px across and 44 px down.
                 for (int row = 1; row < 5; row++)
@@ -536,7 +533,7 @@ public sealed partial class GalleryApp
                     center: true,
                     radius: 14,
                     absolute: (PlaceX, PlaceY))
-                    .LinearGradient(theme.Accent, Look.Partner(_accent), 135)
+                    .LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135)
                     .Shadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)))
                     ui.Icon(Look.Move, key: 1, size: 22, textColor: theme.OnAccent);
                 // An avatar with its badge pinned over the corner.
@@ -572,10 +569,10 @@ public sealed partial class GalleryApp
             {
                 Span<char> buffer = stackalloc char[16];
                 ui.Text("x", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
-                ui.Slider(_placeX, new Msg(Act.Place), key: 2, label: "x", fillWidth: true);
+                ui.Slider(_placeX, key: 2, label: "x", fillWidth: true);
                 ui.Text(Format(buffer, $"{PlaceX:0} px"), key: 3, fontSize: Look.Small, textColor: theme.MutedText);
                 ui.Text("y", key: 4, fontSize: Look.Small, textColor: theme.MutedText);
-                ui.Slider(_placeY, new Msg(Act.Place), key: 5, label: "y", fillWidth: true);
+                ui.Slider(_placeY, key: 5, label: "y", fillWidth: true);
                 ui.Text(Format(buffer, $"{PlaceY:0} px"), key: 6, fontSize: Look.Small, textColor: theme.MutedText);
             }
         }
@@ -593,16 +590,16 @@ public sealed partial class GalleryApp
                 using (ui.Tabs(key: 1, label: "Project"))
                 {
                     for (int i = 0; i < SectionTabs.Length; i++)
-                        ui.Tab(_sectionTab == i, new Msg(Act.SectionTab, i), SectionTabs[i], key: i + 1);
+                        ui.Tab(_tab == i, PickTabCommand(i), SectionTabs[i], key: i + 1);
                 }
                 ui.Box(key: 2, role: Role.Decoration, fillWidth: true, height: 1, fill: theme.Border);
             }
             // Keyed by the tab, so each tab's panel is an element of its own.
-            using (ui.TabPanel(key: 10 + _sectionTab, label: SectionTabs[_sectionTab], gap: 10, minHeight: 120))
+            using (ui.TabPanel(key: 10 + _tab, label: SectionTabs[_tab], gap: 10, minHeight: 120))
             {
-                ui.Text(SectionTabs[_sectionTab], key: 1, fontSize: Look.Heading, bold: true);
+                ui.Text(SectionTabs[_tab], key: 1, fontSize: Look.Heading, bold: true);
                 ui.Text(
-                    TabTexts[_sectionTab],
+                    TabTexts[_tab],
                     key: 2,
                     wrap: true,
                     lineHeight: 1.45f,
@@ -621,16 +618,16 @@ public sealed partial class GalleryApp
             + "and what follows slides to make room."))
         using (ui.Column(key: 1, gap: 14, animate: theme.Spring))
         {
-            using (ui.Expander(_advanced, new Msg(Act.Expand), "Advanced settings", key: 1))
+            using (ui.Expander(_advanced, ToggleAdvancedCommand, "Advanced settings", key: 1))
             {
-                ui.Checkbox(_proxy, new Msg(Act.LayoutCheck, 0), "Use a proxy", key: 1);
-                ui.Checkbox(_offline, new Msg(Act.LayoutCheck, 1), "Keep a copy for offline use", key: 2);
+                ui.Checkbox(_proxy, ToggleProxyCommand, "Use a proxy", key: 1);
+                ui.Checkbox(_offline, ToggleOfflineCommand, "Keep a copy for offline use", key: 2);
             }
             using (ui.Accordion(key: 2))
             {
                 for (int i = 0; i < Questions.Length; i++)
                 {
-                    using (ui.Expander(_openQuestion == i, new Msg(Act.Question, i), Questions[i], key: i + 1))
+                    using (ui.Expander(_openQuestion == i, OpenQuestionCommand(i), Questions[i], key: i + 1))
                     {
                         ui.Text(
                             Answers[i],
@@ -659,49 +656,63 @@ public sealed partial class GalleryApp
             ui.Text(code, key: 1, fontSize: Look.Small, textColor: theme.AccentText).Selectable();
     }
 
-    private void UpdateLayout(Msg msg)
+    [Command]
+    private void PickDirection(int direction) => _direction = direction;
+
+    [Command]
+    private void PickJustify(int justify) => _justify = justify;
+
+    [Command]
+    private void PickAlign(int align) => _align = align;
+
+    // 1, 2, 3, then back to 1.
+    [Command]
+    private void CycleWeight(int box) => _grow[box] = (_grow[box] % 3) + 1;
+
+    [Command]
+    private void EvenWeights() => Array.Fill(_grow, 1);
+
+    // The stage or the wrapping row changed size: read their widths as laid out.
+    [Command]
+    private void MeasureRoom()
     {
-        switch (msg.Action)
-        {
-            case Act.FlexDirection:
-                _flexDirection = msg.Id;
-                break;
-            case Act.FlexJustify:
-                _justify = msg.Id;
-                break;
-            case Act.FlexAlign:
-                _align = msg.Id;
-                break;
-            case Act.GrowWeight:
-                _grow[msg.Id] = (_grow[msg.Id] % 3) + 1; // 1, 2, 3, then back to 1
-                break;
-            case Act.GrowReset:
-                Array.Fill(_grow, 1);
-                break;
-            case Act.LayoutRoom:
-                if (Tree.TryGetLaidOutBounds("layout.stage", out RectF stage))
-                    _stageWidth = stage.Width;
-                if (Tree.TryGetLaidOutBounds("layout.wrap.room", out RectF room))
-                    _wrapRoom = room.Width;
-                break;
-            case Act.GridPreset:
-                _gridPreset = msg.Id;
-                break;
-            case Act.SectionTab:
-                _sectionTab = msg.Id;
-                break;
-            case Act.Expand:
-                _advanced = !_advanced;
-                break;
-            case Act.Question:
-                _openQuestion = _openQuestion == msg.Id ? -1 : msg.Id;
-                break;
-            case Act.LayoutCheck when msg.Id == 0:
-                _proxy = !_proxy;
-                break;
-            case Act.LayoutCheck:
-                _offline = !_offline;
-                break;
-        }
+        if (_app.Tree.TryGetLaidOutBounds("layout.stage", out RectF stage))
+            _stageWidth = stage.Width;
+        if (_app.Tree.TryGetLaidOutBounds("layout.wrap.room", out RectF room))
+            _wrapRoom = room.Width;
+    }
+
+    [Command]
+    private void PickGrid(int preset) => _gridPreset = preset;
+
+    [Command]
+    private void PickTab(int tab) => _tab = tab;
+
+    [Command]
+    private void ToggleAdvanced() => _advanced = !_advanced;
+
+    // Opening a question closes the last; opening it again closes it.
+    [Command]
+    private void OpenQuestion(int question) => _openQuestion = _openQuestion == question ? -1 : question;
+
+    [Command]
+    private void ToggleProxy() => _proxy = !_proxy;
+
+    [Command]
+    private void ToggleOffline() => _offline = !_offline;
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    private LayoutPage? _layoutPage;
+
+    // The window's element tree, for a page to read where its elements were laid out.
+    internal new ElementTree<Command> Tree => base.Tree;
+
+    private void ShowLayout(Ui<Command> ui) => (_layoutPage ??= new(this)).Render(ui);
+
+    private static void UpdateLayout(Msg msg)
+    {
     }
 }

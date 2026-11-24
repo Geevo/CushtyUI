@@ -6,8 +6,9 @@ using GpuCs.Imaging;
 using GpuCs.UI;
 using static Parts;
 
-public sealed partial class GalleryApp
+public sealed partial class HomePage(GalleryApp app)
 {
+    private readonly GalleryApp _app = app;
     private readonly SliderState _heroLevel = new(0, 100, 68, step: 1);
     private bool _heroOn = true;
 
@@ -47,7 +48,7 @@ public sealed partial class GalleryApp
             Page.Drawing),
     ];
 
-    private void ShowHome(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
         Hero(ui);
         Numbers(ui);
@@ -77,10 +78,10 @@ public sealed partial class GalleryApp
     {
         Theme theme = ui.Theme;
         ColorF white = new(1, 1, 1);
-        Axis direction = ui.ByWidth(Wide, Axis.Column, Axis.Row);
-        Align align = ui.ByWidth(Wide, Align.Start, Align.Center);
+        Axis direction = ui.ByWidth(GalleryApp.Wide, Axis.Column, Axis.Row);
+        Align align = ui.ByWidth(GalleryApp.Wide, Align.Start, Align.Center);
         ColorF from = theme.Accent.ReadableOn(white, 7f);
-        ColorF to = Look.Partner(_accent).ReadableOn(white, 7f);
+        ColorF to = Look.Partner(_app.Accent).ReadableOn(white, 7f);
         ColorF shadow = theme.Accent.WithAlpha(theme.IsDark ? 0.30f : 0.28f);
         using (ui.Column(
             key: 2,
@@ -153,14 +154,13 @@ public sealed partial class GalleryApp
                 using (ui.Row(key: 4, gap: 12, padding: new Edges(0, 8, 0, 0)))
                 {
                     ColorF darkAccent = theme.Accent.Mix(new ColorF(0, 0, 0), 0.15f);
-                    PillButton(
-                        ui, 1, "Explore components", Look.Arrow, new Msg(Act.Go, (int)Page.Text), white, darkAccent);
+                    PillButton(ui, 1, "Explore components", Look.Arrow, GoCommand(Page.Text), white, darkAccent);
                     PillButton(
                         ui,
                         2,
                         "Showcase apps",
                         null,
-                        new Msg(Act.Go, (int)Page.Board),
+                        GoCommand(Page.Board),
                         white.WithAlpha(0.16f),
                         white,
                         white.WithAlpha(0.35f));
@@ -192,7 +192,7 @@ public sealed partial class GalleryApp
                         string state = _heroOn ? "On, at full speed" : "Off";
                         ui.Text(state, key: 2, fontSize: Look.Caption, textColor: white.WithAlpha(0.9f));
                     }
-                    ui.Switch(_heroOn, new Msg(Act.HeroSwitch), key: 3, label: "Boost");
+                    ui.Switch(_heroOn, BoostCommand, key: 3, label: "Boost");
                 }
                 using (ui.Column(key: 2, gap: 10))
                 {
@@ -201,7 +201,7 @@ public sealed partial class GalleryApp
                         ui.Text("Level", key: 1, grow: true, fontSize: Look.Small, textColor: white.WithAlpha(0.92f));
                         ui.Text($"{_heroLevel.Value:0}%", key: 2, fontSize: Look.Small, bold: true, textColor: white);
                     }
-                    ui.Slider(_heroLevel, new Msg(Act.HeroSlider), key: 2, fillWidth: true, label: "Level");
+                    ui.Slider(_heroLevel, key: 2, fillWidth: true, label: "Level");
                 }
                 ui.Progress((float)(_heroLevel.Value / 100), key: 3, fillWidth: true, label: "Level shown as progress");
             }
@@ -213,7 +213,7 @@ public sealed partial class GalleryApp
         int key,
         string label,
         VectorPath? icon,
-        Msg click,
+        Command click,
         ColorF fill,
         ColorF text,
         ColorF border = default)
@@ -242,9 +242,9 @@ public sealed partial class GalleryApp
     // The app's own numbers, read from its stats as it runs: nothing here is made up.
     private void Numbers(Ui<Command> ui)
     {
-        using (ui.Grid(key: 3, gap: 16, columns: ui.ByWidth(Wide, 2, 4)))
+        using (ui.Grid(key: 3, gap: 16, columns: ui.ByWidth(GalleryApp.Wide, 2, 4)))
         {
-            Number(ui, 1, Pages.Length - 1, "pages to explore", Look.Layout);
+            Number(ui, 1, GalleryApp.Pages.Length - 1, "pages to explore", Look.Layout);
             NumberRenders(ui);
             NumberLastRender(ui);
             NumberBytes(ui);
@@ -280,7 +280,12 @@ public sealed partial class GalleryApp
     {
         using (Tile(ui, 2, Look.Wave))
         {
-            ui.Text($"{RenderStats.RenderCount + 1}", key: 1, fontSize: 28, bold: true, padding: new Edges(0, 8, 0, 0));
+            ui.Text(
+                $"{_app.RenderStats.RenderCount + 1}",
+                key: 1,
+                fontSize: 28,
+                bold: true,
+                padding: new Edges(0, 8, 0, 0));
             ui.Text(
                 "renders so far, this one too",
                 key: 2,
@@ -295,7 +300,7 @@ public sealed partial class GalleryApp
         using (Tile(ui, 3, Look.Bolt))
         {
             ui.Text(
-                $"{RenderStats.LastUpdateMs:0.00} ms",
+                $"{_app.RenderStats.LastUpdateMs:0.00} ms",
                 key: 1,
                 fontSize: 28,
                 bold: true,
@@ -314,7 +319,7 @@ public sealed partial class GalleryApp
         using (Tile(ui, 4, Look.Chip))
         {
             ui.Text(
-                $"{RenderStats.LastUpdateAllocatedBytes:N0} B",
+                $"{_app.RenderStats.LastUpdateAllocatedBytes:N0} B",
                 key: 1,
                 padding: new Edges(0, 8, 0, 0),
                 fontSize: 28,
@@ -343,7 +348,7 @@ public sealed partial class GalleryApp
             border: (1, theme.Border),
             hoverFill: hoverFill,
             pressedFill: theme.RaisedSurface,
-            onClick: new Msg(Act.Go, (int)feature.Page)))
+            onClick: GoCommand(feature.Page)))
         {
             using (ui.Row(key: 1, alignItems: Align.Center))
             {
@@ -352,7 +357,7 @@ public sealed partial class GalleryApp
                     role: Role.Decoration,
                     size: 40,
                     center: true,
-                    radius: 12).LinearGradient(theme.Accent, Look.Partner(_accent), 135))
+                    radius: 12).LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135))
                     ui.Icon(feature.Icon, key: 1, size: 20, textColor: theme.OnAccent);
                 ui.Spacer(key: 2);
                 ui.Icon(Look.Arrow, key: 3, role: Role.Decoration, size: 16, textColor: theme.MutedText);
@@ -368,13 +373,21 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void UpdateHome(Msg msg)
+    [Command]
+    private void Go(Page page) => _app.Go(page);
+
+    [Command]
+    private void Boost() => _heroOn = !_heroOn;
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    private HomePage? _homePage;
+
+    private void ShowHome(Ui<Command> ui) => (_homePage ??= new(this)).Render(ui);
+
+    private static void UpdateHome(Msg msg)
     {
-        switch (msg.Action)
-        {
-            case Act.HeroSwitch:
-                _heroOn = !_heroOn;
-                break;
-        }
     }
 }

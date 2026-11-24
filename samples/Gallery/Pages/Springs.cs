@@ -9,41 +9,42 @@ using GpuCs.Text;
 using GpuCs.UI;
 using static Parts;
 
-public sealed partial class GalleryApp
+public sealed partial class SpringsPage(GalleryApp app)
 {
-    private static readonly string[] LabPresets = ["Smooth", "Snappy", "Bouncy", "Your own"];
-    private static readonly SpringSpec[] LabPresetSpecs = [SpringSpec.Smooth, SpringSpec.Snappy, SpringSpec.Bouncy];
-    private const int LabCurvePoints = 120;
-    private const int LabTrail = 4;
-    private const int LabTiles = 6;
-    private const double LabCurveSeconds = 1.5;
+    private static readonly string[] Presets = ["Smooth", "Snappy", "Bouncy", "Your own"];
+    private static readonly SpringSpec[] PresetSpecs = [SpringSpec.Smooth, SpringSpec.Snappy, SpringSpec.Bouncy];
+    private const int CurvePoints = 120;
+    private const int Trail = 4;
+    private const int Tiles = 6;
+    private const double CurveSeconds = 1.5;
 
-    private int _labPreset = 2;
-    private readonly SliderState _labDuration = new(0.1f, 1.5f, (float)SpringSpec.Bouncy.Duration, step: 0.05f);
-    private readonly SliderState _labBounce = new(-0.8f, 0.8f, (float)SpringSpec.Bouncy.Bounce, step: 0.05f);
-    private readonly PlotSeries _labCurve = new(LabCurvePoints);
-    private readonly float[] _labValues = new float[LabCurvePoints];
-    private readonly PointerDrag _labDrag = new();
+    private readonly GalleryApp _app = app;
+    private int _preset = 2;
+    private readonly SliderState _duration = new(0.1f, 1.5f, (float)SpringSpec.Bouncy.Duration, step: 0.05f);
+    private readonly SliderState _bounce = new(-0.8f, 0.8f, (float)SpringSpec.Bouncy.Bounce, step: 0.05f);
+    private readonly PlotSeries _curve = new(CurvePoints);
+    private readonly float[] _values = new float[CurvePoints];
+    private readonly PointerDrag _drag = new();
     // The puck's target from the stage's centre.
-    private float _labX;
-    private float _labY;
-    private int _labSends;
-    private double _labSettle;
-    private double _labOvershoot;
-    private bool _labCurveMade;
+    private float _targetX;
+    private float _targetY;
+    private int _sends;
+    private double _settle;
+    private double _overshoot;
+    private bool _curveMade;
 
-    private SpringSpec LabSpec => new(_labDuration.Value, _labBounce.Value);
+    private SpringSpec Spec => new(_duration.Value, _bounce.Value);
 
     // The path from 0 to 1 over a second and a half, how long it takes to stay within 0.5% and how far past it goes.
-    private void LabMakeCurve()
+    private void MakeCurve()
     {
-        SpringSpec spec = LabSpec;
+        SpringSpec spec = Spec;
         double high = 0;
-        _labSettle = 0;
-        for (int i = 0; i < LabCurvePoints; i++)
+        _settle = 0;
+        for (int i = 0; i < CurvePoints; i++)
         {
-            Spring.Evaluate(spec, -1, 0, LabCurveSeconds * i / (LabCurvePoints - 1), out double x, out _);
-            _labValues[i] = (float)(1 + x);
+            Spring.Evaluate(spec, -1, 0, CurveSeconds * i / (CurvePoints - 1), out double x, out _);
+            _values[i] = (float)(1 + x);
             high = Math.Max(high, 1 + x);
         }
         // The last time in the first 4 s, in steps of 5 ms, that it is still more than 0.5% away.
@@ -51,19 +52,19 @@ public sealed partial class GalleryApp
         {
             Spring.Evaluate(spec, -1, 0, time, out double x, out _);
             if (Math.Abs(x) > 0.005)
-                _labSettle = time + 0.005;
+                _settle = time + 0.005;
         }
-        _labOvershoot = Math.Max(0, high - 1);
-        _labCurve.Set(_labValues);
-        _labCurve.SetRange(-0.05f, Math.Max(1.15f, (float)high + 0.05f));
-        _labCurveMade = true;
+        _overshoot = Math.Max(0, high - 1);
+        _curve.Set(_values);
+        _curve.SetRange(-0.05f, Math.Max(1.15f, (float)high + 0.05f));
+        _curveMade = true;
     }
 
-    private void ShowSprings(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
-        if (!_labCurveMade)
-            LabMakeCurve();
+        if (!_curveMade)
+            MakeCurve();
         Header(
             ui,
             "SHOWCASE",
@@ -72,8 +73,8 @@ public sealed partial class GalleryApp
             "puck there, or hold and drag and it chases the pointer; click again before it lands and it turns " +
             "without a jolt.");
 
-        SpringSpec spec = LabSpec;
-        bool narrow = ui.Below(Wide);
+        SpringSpec spec = Spec;
+        bool narrow = ui.Below(GalleryApp.Wide);
         ColorF cardShadow = new(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
         using (ui.Row(
             key: 2,
@@ -97,11 +98,11 @@ public sealed partial class GalleryApp
                 ui.Text("The spring", key: 1, fontSize: Look.Lead, bold: true);
                 using (ui.Segmented(key: 2, label: "Spring", fillWidth: true))
                 {
-                    for (int i = 0; i < LabPresets.Length; i++)
-                        ui.Segment(_labPreset == i, new Msg(Act.LabPreset, i), LabPresets[i], key: i + 1, grow: true);
+                    for (int i = 0; i < Presets.Length; i++)
+                        ui.Segment(_preset == i, PickPresetCommand(i), Presets[i], key: i + 1, grow: true);
                 }
-                LabSlider(ui, 3, "Duration", _labDuration, seconds: true);
-                LabSlider(ui, 4, "Bounce", _labBounce, seconds: false);
+                SpecSlider(ui, 3, "Duration", _duration, seconds: true);
+                SpecSlider(ui, 4, "Bounce", _bounce, seconds: false);
 
                 // Its path: from where it was (0) to where it's going (1) over a second and a half.
                 using (ui.Column(
@@ -115,7 +116,7 @@ public sealed partial class GalleryApp
                     clip: true))
                 {
                     // A line at the target, 1, on the 130 px plot under the 12 px padding.
-                    float top = _labCurve.YOf(1);
+                    float top = _curve.YOf(1);
                     ui.Box(
                         key: 1,
                         role: Role.Decoration,
@@ -125,7 +126,7 @@ public sealed partial class GalleryApp
                         absolute: (0, 12 + ((1 - top) * 130)));
                     float fillAlpha = theme.IsDark ? 0.28f : 0.18f;
                     ui.Plot(
-                        _labCurve,
+                        _curve,
                         2.25f,
                         fillAlpha,
                         key: 2,
@@ -137,11 +138,11 @@ public sealed partial class GalleryApp
                 }
                 using (ui.Row(key: 6, gap: 24))
                 {
-                    LabFact(ui, 1, "Settles in", ui.Format($"{_labSettle:0.00} s"));
-                    LabFact(ui, 2, "Goes past by", ui.Format($"{_labOvershoot * 100:0}%"));
+                    Fact(ui, 1, "Settles in", ui.Format($"{_settle:0.00} s"));
+                    Fact(ui, 2, "Goes past by", ui.Format($"{_overshoot * 100:0}%"));
                 }
                 ui.Text(
-                    ui.Format($"new SpringSpec({_labDuration.Value:0.00}, {_labBounce.Value:0.00})"),
+                    ui.Format($"new SpringSpec({_duration.Value:0.00}, {_bounce.Value:0.00})"),
                     key: 7,
                     fontSize: Look.Small,
                     textColor: theme.MutedText,
@@ -159,7 +160,7 @@ public sealed partial class GalleryApp
                     label: "Stage: click or drag to send the puck",
                     grow: true,
                     fillWidth: true,
-                    clip: true).OnDrag(_labDrag, new Msg(Act.LabStage)))
+                    clip: true).OnDrag(_drag, MovePuckCommand))
                 {
                     // A three by three grid of dots round the centre, to see the motion against.
                     for (int i = 0; i < 9; i++)
@@ -179,12 +180,12 @@ public sealed partial class GalleryApp
                         role: Role.Decoration,
                         size: 64,
                         radius: 32,
-                        border: (2, theme.Accent.WithAlpha(0.45f))).Pin(Align.Center, Align.Center, _labX, _labY);
+                        border: (2, theme.Accent.WithAlpha(0.45f))).Pin(Align.Center, Align.Center, _targetX, _targetY);
                     // The trail, each smaller, fainter and on a slower spring than the one before.
-                    for (int i = LabTrail; i >= 1; i--)
+                    for (int i = Trail; i >= 1; i--)
                     {
                         float size = 40 - (i * 6);
-                        ColorF fill = Look.Partner(_accent).WithAlpha(0.55f - (i * 0.1f));
+                        ColorF fill = Look.Partner(_app.Accent).WithAlpha(0.55f - (i * 0.1f));
                         SpringSpec slower = new(spec.Duration * (1 + (0.35 * i)), spec.Bounce);
                         ui.Box(
                             key: 10 + i,
@@ -192,19 +193,19 @@ public sealed partial class GalleryApp
                             size: size,
                             radius: size / 2,
                             fill: fill,
-                            animate: slower).Pin(Align.Center, Align.Center, _labX, _labY);
+                            animate: slower).Pin(Align.Center, Align.Center, _targetX, _targetY);
                     }
                     ui.Box(
                         key: 2,
                         role: Role.Decoration,
                         size: 48,
                         radius: 24)
-                        .Pin(Align.Center, Align.Center, _labX, _labY)
-                        .LinearGradient(theme.Accent, Look.Partner(_accent), 135)
+                        .Pin(Align.Center, Align.Center, _targetX, _targetY)
+                        .LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135)
                         .Shadow(0, 6, 18, theme.Accent.WithAlpha(0.4f))
                         .Animate(spec);
                     ui.Text(
-                        ui.Format($"{_labSends} sent"),
+                        ui.Format($"{_sends} sent"),
                         key: 3,
                         role: Role.Decoration,
                         fontSize: Look.Small,
@@ -221,7 +222,7 @@ public sealed partial class GalleryApp
                     border: (new Edges(0, 1, 0, 0), theme.Border)))
                 {
                     ui.Text("Hover", key: 1, width: 52, fontSize: Look.Small, textColor: theme.MutedText);
-                    for (int i = 0; i < LabTiles; i++)
+                    for (int i = 0; i < Tiles; i++)
                     {
                         ui.Box(
                             key: 10 + i,
@@ -237,7 +238,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private static void LabSlider(Ui<Command> ui, int key, string label, SliderState state, bool seconds)
+    private void SpecSlider(Ui<Command> ui, int key, string label, SliderState state, bool seconds)
     {
         Theme theme = ui.Theme;
         using (ui.Column(key: key, gap: 6, fillWidth: true))
@@ -250,11 +251,11 @@ public sealed partial class GalleryApp
                     : ui.Format($"{state.Value:0.00}");
                 ui.Text(value, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
-            ui.Slider(state, new Msg(Act.LabSlide), key: 2, fillWidth: true, label: label);
+            ui.Slider(state, TuneCommand, key: 2, fillWidth: true, label: label);
         }
     }
 
-    private static void LabFact(Ui<Command> ui, int key, string name, ReadOnlySpan<char> value)
+    private static void Fact(Ui<Command> ui, int key, string name, ReadOnlySpan<char> value)
     {
         Theme theme = ui.Theme;
         using (ui.Column(key: key, gap: 2))
@@ -264,31 +265,34 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void UpdateSprings(Msg msg)
+    [Command]
+    private void PickPreset(int preset)
     {
-        switch (msg.Action)
+        _preset = preset;
+        if (preset < PresetSpecs.Length)
         {
-            case Act.LabPreset:
-                _labPreset = msg.Id;
-                if (msg.Id < LabPresetSpecs.Length)
-                {
-                    _labDuration.Value = (float)LabPresetSpecs[msg.Id].Duration;
-                    _labBounce.Value = (float)LabPresetSpecs[msg.Id].Bounce;
-                }
-                LabMakeCurve();
-                break;
-            case Act.LabSlide:
-                _labPreset = LabPresets.Length - 1;
-                LabMakeCurve();
-                break;
-            case Act.LabStage:
-                if (_labDrag.Phase == DragPhase.Up)
-                    break;
-                Vector2Clamp(_labDrag.Point, _labDrag.Size, out _labX, out _labY);
-                if (_labDrag.Phase == DragPhase.Down)
-                    _labSends++;
-                break;
+            _duration.Value = (float)PresetSpecs[preset].Duration;
+            _bounce.Value = (float)PresetSpecs[preset].Bounce;
         }
+        MakeCurve();
+    }
+
+    // A slider moved: the spring is the user's own now.
+    [Command]
+    private void Tune()
+    {
+        _preset = Presets.Length - 1;
+        MakeCurve();
+    }
+
+    [Command]
+    private void MovePuck()
+    {
+        if (_drag.Phase == DragPhase.Up)
+            return;
+        Vector2Clamp(_drag.Point, _drag.Size, out _targetX, out _targetY);
+        if (_drag.Phase == DragPhase.Down)
+            _sends++;
     }
 
     // The target from the stage's centre, kept 32 px inside its edges.
@@ -297,5 +301,17 @@ public sealed partial class GalleryApp
     {
         x = Math.Clamp(point.X, 32, Math.Max(32, size.X - 32)) - (size.X / 2);
         y = Math.Clamp(point.Y, 32, Math.Max(32, size.Y - 32)) - (size.Y / 2);
+    }
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    private SpringsPage? _springsPage;
+
+    private void ShowSprings(Ui<Command> ui) => (_springsPage ??= new(this)).Render(ui);
+
+    private static void UpdateSprings(Msg msg)
+    {
     }
 }
