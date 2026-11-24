@@ -138,7 +138,68 @@ public sealed partial class GalleryApp : UiApp
                 ShowPage(ui);
             }
         }
+        if (_code >= 0)
+            CodeDialog(ui);
         ui.Toasts(_toasts, ToastChangedCommand);
+    }
+
+    // The example whose code is open over the page, -1 for none, and that code.
+    private int _code = -1;
+    private string _codeText = "";
+
+    private static readonly Action<GalleryApp, UiContext, int> ShowCodeHandler =
+        static (app, ui, spot) => app.ShowCode(spot);
+
+    /// <summary>Opens the code of an example: a card's or page header's button, which knows its place but not the
+    /// app it is in.</summary>
+    internal static Command ShowCodeCommandFor(int spot) => Command.ForApp(ShowCodeHandler, spot);
+
+    private void ShowCode(int spot)
+    {
+        _code = spot;
+        _codeText = CodeBehind.CodeOf(CodeBehind.SpotFor(spot));
+    }
+
+    [Command]
+    private void CloseCode() => _code = -1;
+
+    [Command]
+    private void CopyCode(UiContext ui)
+    {
+        ui.TextInput?.SetClipboardText(_codeText);
+        _toasts.Show("Copied the code.", NoticeKind.Success, timeout: 2);
+    }
+
+    // The code of an example, as the app was built from it: where it is, then the code, which scrolls.
+    private void CodeDialog(Ui<Command> ui)
+    {
+        Theme theme = ui.Theme;
+        CodeBehind.Spot spot = CodeBehind.SpotFor(_code);
+        RichTextStyle style = GalleryFonts.Code is FontId mono ? new RichTextStyle { Code = mono } : default;
+        using (ui.Dialog(
+            key: 950,
+            label: spot.Label,
+            onDismiss: CloseCodeCommand,
+            width: ui.ByWidth(Wide, 760, 920),
+            maxWidth: 920,
+            gap: 14))
+        {
+            using (ui.Row(key: 1, gap: 12, alignItems: Align.Center))
+            {
+                using (ui.Column(key: 1, grow: true, gap: 2))
+                {
+                    ui.DialogTitle(spot.Title);
+                    ReadOnlySpan<char> where = spot.Line > 0
+                        ? ui.Format($"Pages/{spot.File}, from line {spot.Line}")
+                        : ui.Format($"Pages/{spot.File}, the whole page");
+                    ui.Text(where, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+                }
+                ui.Button(CopyCodeCommand, "Copy", key: 2);
+                ui.Button(CloseCodeCommand, "Close", ButtonKind.Primary, key: 3).Default();
+            }
+            using (ui.Column(key: 2, maxHeight: 560, scroll: ScrollMode.Vertical, scrollbars: true))
+                ui.CodeBlock(_codeText, "cs", style, key: 1);
+        }
     }
 
     private void ShowPage(Ui<Command> ui)

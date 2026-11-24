@@ -399,7 +399,10 @@ public class GalleryTests
         await Assert.That(Checked(4)).IsTrue();
         host.Key('2');
         await Assert.That(Checked(2)).IsTrue();
-        host.Key(Keys.Tab); // not the stars' key: Tab moves on, past the disabled stars
+        // Not the stars' key: Tab moves on past the disabled stars, to the next card's code button and the pad.
+        host.Key(Keys.Tab);
+        await Assert.That(FocusedName(host)).IsEqualTo("The code of A pad for two values");
+        host.Key(Keys.Tab);
         await Assert.That(FocusedName(host)).IsEqualTo("Mix pad");
         // Hover lights the stars up to the pointer and says so under them, and leaving puts them back.
         group = host.Find("Your rating", Role.RadioGroup);
@@ -487,5 +490,62 @@ public class GalleryTests
         await Assert.That(host.Find("Bass", Role.Slider).Number).IsEqualTo(40.0);
         await Assert.That(Star(host, 2).Is(SemanticState.Checked)).IsTrue();
         await Allocations.AssertNone(bytes);
+    }
+    // ---- Code behind -----------------------------------------------------------------------------------------------
+
+    // Each card's button shows the statement that made the card, read from the page's file as it was built, and the
+    // page's members it uses; a page header's shows the whole file.
+    [Test]
+    public async Task EveryCardShowsTheCodeThatMadeIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        foreach (Page page in AllPages())
+        {
+            using HeadlessHost host = Open(App(page), fonts);
+            host.Settle();
+        }
+        int cards = 0;
+        for (int id = 0; id < CodeBehind.SpotCount; id++)
+        {
+            CodeBehind.Spot spot = CodeBehind.SpotFor(id);
+            string code = CodeBehind.CodeOf(spot);
+            string[] file = CodeBehind.Lines(spot.File);
+            await Assert.That(file.Length).IsGreaterThan(0).Because(spot.File + " is built into the app");
+            if (spot.Line == 0)
+            {
+                await Assert.That(code).IsEqualTo(string.Join('\n', file).TrimEnd() + "\n");
+                continue;
+            }
+            cards++;
+            string where = $"{spot.File}:{spot.Line} ({spot.Title})";
+            await Assert.That(code.StartsWith("using (Card(", StringComparison.Ordinal)).IsTrue().Because(where);
+            await Assert.That(code.Count(c => c == '{')).IsEqualTo(code.Count(c => c == '}')).Because(where);
+        }
+        await Assert.That(cards).IsGreaterThanOrEqualTo(70);
+    }
+
+    [Test]
+    public async Task ACardsCodeHasTheMembersItUses()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(App(Page.Text), fonts);
+        host.Settle();
+        host.Click("The code of Rich paragraphs", Role.Button);
+        host.Settle();
+        await Assert.That(host.Find("The code of Rich paragraphs", Role.Dialog).Name).IsNotEmpty();
+
+        host.Click("Copy", Role.Button);
+        host.Settle();
+        string code = host.TextInput.Clipboard;
+        await Assert.That(code).StartsWith("using (Card(");
+        await Assert.That(code).Contains("onClick: PressLinkCommand");
+        await Assert.That(code).Contains("private void PressLink() => _linkClicks++;");
+        await Assert.That(code).Contains("private int _linkClicks;");
+        await Assert.That(code).DoesNotContain("public void Render(");
+
+        host.Click("Close", Role.Button);
+        host.Settle();
+        await Assert.That(host.Semantics().Any(n => n.Role == Role.Dialog)).IsFalse();
+        await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
     }
 }

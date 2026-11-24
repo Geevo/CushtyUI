@@ -24,6 +24,8 @@
     <Compile Include="..\..\samples\Gallery\Look.cs" Link="Gallery\Look.cs" />
     <Compile Include="..\..\samples\Gallery\Parts.cs" Link="Gallery\Parts.cs" />
     <Compile Include="..\..\samples\Gallery\SampleData.cs" Link="Gallery\SampleData.cs" />
+    <Compile Include="..\..\samples\Gallery\CodeBehind.cs" Link="Gallery\CodeBehind.cs" />
+    <EmbeddedResource Include="..\..\samples\Gallery\Pages\*.cs" LogicalName="Pages/%(Filename)%(Extension)" Link="Gallery\Pages\%(Filename)%(Extension)" />
     <Compile Include="..\..\samples\Gallery\Pages\*.cs" Link="Gallery\Pages\%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>

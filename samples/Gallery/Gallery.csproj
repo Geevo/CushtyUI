@@ -12,4 +12,8 @@
     <!-- Inter (OFL; see Fonts/Inter-LICENSE.txt). -->
     <None Include="Fonts/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" LinkBase="Fonts" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The pages' code, built in as compiled, for each example's code behind (CodeBehind.cs). -->
+    <EmbeddedResource Include="Pages/*.cs" LogicalName="Pages/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

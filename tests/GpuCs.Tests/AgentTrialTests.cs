@@ -444,4 +444,36 @@ public class AgentTrialTests
         await Assert.That(log).Contains("> click \"Sned\"\nerror: ");
         await Assert.That(log).EndsWith("> click \"Save\"\nok\n".ReplaceLineEndings());
     }
+    // A code block's long line scrolls sideways: the line is laid out as wide as it is, not cut at the block's edge
+    // (the Gallery's code dialog found it, check reporting text-fit on every card with a long line).
+    [Test]
+    public async Task ACodeBlocksLongLineScrollsRatherThanBeingCut()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        const string code = "int total = first + second + third + fourth + fifth + sixth + seventh + eighth;";
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Padding(20);
+            ui.CodeBlock(code, "cs", key: 1);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 120, Fonts = fonts });
+        host.Settle();
+        await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
+
+        ElementInfo line = TheLine(host, code);
+        await Assert.That(line.LayoutBounds.Width).IsGreaterThanOrEqualTo(line.TextWidth);
+        host.Wheel(150, 50, dx: 200, dy: 0);
+        host.Settle();
+        await Assert.That(TheLine(host, code).Bounds.X).IsLessThan(line.Bounds.X - 100);
+    }
+
+    private static ElementInfo TheLine(HeadlessHost host, string text)
+    {
+        for (int id = 0; id < 10_000; id++)
+        {
+            if (host.Elements.TryInspect(id, out ElementInfo info) && info.Text == text)
+                return info;
+        }
+        throw new InvalidOperationException("No element holds " + text);
+    }
 }

@@ -1,19 +1,27 @@
 // What the Gallery's pages share: a page's header, a card, a stage's fill, a row of icon buttons and a summary
 // tile. Each page file reads them with `using static Parts;`.
 
+using System.Runtime.CompilerServices;
 using GpuCs;
 using GpuCs.Desktop;
 using GpuCs.UI;
 
 internal static class Parts
 {
-    /// <summary>The top of a page: what kind of page, its name and what it shows.</summary>
-    internal static void Header(Ui<Command> ui, string kind, string title, string text)
+    /// <summary>The top of a page: what kind of page, its name and what it shows, and a button that shows the
+    /// page's code.</summary>
+    internal static void Header(
+        Ui<Command> ui, string kind, string title, string text, [CallerFilePath] string file = "")
     {
         Theme theme = ui.Theme;
+        int spot = CodeBehind.SpotOf(file, 0, title);
         using (ui.Column(key: 1, gap: 10))
         {
-            ui.Text(kind, key: 1, fontSize: Look.Caption, bold: true, textColor: theme.AccentText);
+            using (ui.Row(key: 4, gap: 12, alignItems: Align.Center))
+            {
+                ui.Text(kind, key: 1, grow: true, fontSize: Look.Caption, bold: true, textColor: theme.AccentText);
+                CodeButton(ui, 2, spot);
+            }
             ui.Text(title, key: 2, fontSize: Look.Title, bold: true, lineHeight: 1.1f);
             ui.Text(
                 text,
@@ -26,10 +34,18 @@ internal static class Parts
         }
     }
 
-    /// <summary>A card on a page: a title, a line on what it is for, then its stage.</summary>
-    internal static Element<Command> Card(Ui<Command> ui, int key, string title, string text)
+    /// <summary>A card on a page: a title, a line on what it is for and a button that shows its code, then its
+    /// stage. The code is found by the line that calls this.</summary>
+    internal static Element<Command> Card(
+        Ui<Command> ui,
+        int key,
+        string title,
+        string text,
+        [CallerFilePath] string file = "",
+        [CallerLineNumber] int line = 0)
     {
         Theme theme = ui.Theme;
+        int spot = CodeBehind.SpotOf(file, line, title);
         ColorF shadow = new(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
         Element<Command> card = ui.Column(
             key: key,
@@ -39,12 +55,24 @@ internal static class Parts
             fill: theme.Surface,
             border: (1, theme.Border),
             shadow: new BoxShadow(0, 1, 2, shadow));
-        using (ui.Column(key: 100, gap: 4))
+        using (ui.Row(key: 100, gap: 12, alignItems: Align.Start))
         {
-            ui.Text(title, key: 1, fontSize: Look.Lead, bold: true);
-            ui.Text(text, key: 2, fontSize: Look.Small, textColor: theme.MutedText, wrap: true, lineHeight: 1.4f);
+            using (ui.Column(key: 1, grow: true, gap: 4))
+            {
+                ui.Text(title, key: 1, fontSize: Look.Lead, bold: true);
+                ui.Text(text, key: 2, fontSize: Look.Small, textColor: theme.MutedText, wrap: true, lineHeight: 1.4f);
+            }
+            CodeButton(ui, 2, spot);
         }
         return card;
+    }
+
+    // The button that opens an example's code over the page.
+    private static void CodeButton(Ui<Command> ui, int key, int spot)
+    {
+        Theme theme = ui.Theme;
+        string label = CodeBehind.LabelOf(spot);
+        IconButton(ui, key, Look.CodeMark, label, theme.MutedText, GalleryApp.ShowCodeCommandFor(spot));
     }
 
     // A faint wash for a stage, lighter in dark mode and darker in light.

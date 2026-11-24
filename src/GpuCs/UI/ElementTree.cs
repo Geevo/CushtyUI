@@ -1906,7 +1906,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             Length crossLength = row ? cl.Height : cl.Width;
             Align align = cl.AlignSelf ?? l.AlignItems;
             bool stretch = crossLength.Kind == SizeKind.Fill || (crossLength.Kind == SizeKind.Auto && align == Align.Stretch);
-            float crossSize = stretch ? innerCross : (row ? child.Measured.Y : child.Measured.X);
+            float measuredCross = row ? child.Measured.Y : child.Measured.X;
+            float crossSize = stretch ? innerCross : measuredCross;
+            // In a box that scrolls across, a child stretched by default is at least as wide as its content (a code
+            // block's long line), so the box scrolls to the end of it rather than cutting it off.
+            bool scrollsCross = (l.Scroll & (row ? ScrollMode.Vertical : ScrollMode.Horizontal)) != 0;
+            if (stretch && scrollsCross && crossLength.Kind == SizeKind.Auto)
+                crossSize = MathF.Max(crossSize, measuredCross);
             // Wrapping text not stretched across a column fits the column instead of overflowing it, as does a
             // child placing itself (AlignSelf) with its size from its content.
             if (!stretch && (WrapsAlong(c, !row) || cl.AlignSelf.HasValue && crossLength.Kind == SizeKind.Auto)
