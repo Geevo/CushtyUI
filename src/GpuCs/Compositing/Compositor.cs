@@ -762,7 +762,14 @@ public sealed class Compositor
                 if (_indexById.TryGetValue(cmd.VisualId, out int ri)) Reveal(ref _visuals[ri], cmd.Value, time);
                 break;
             case CommandKind.ScrollBy:
-                if (_indexById.TryGetValue(cmd.VisualId, out int si)) ScrollChain(si, cmd.Value.X, cmd.Value.Y, time);
+                if (_indexById.TryGetValue(cmd.VisualId, out int si) && cmd.Value.Z != 0)
+                {
+                    ScrollWithin(si, cmd.Value.X, cmd.Value.Y, time);
+                }
+                else if (_indexById.TryGetValue(cmd.VisualId, out si))
+                {
+                    ScrollChain(si, cmd.Value.X, cmd.Value.Y, time);
+                }
                 break;
             case CommandKind.ScrollTo:
                 if (_indexById.TryGetValue(cmd.VisualId, out int ti2)) ScrollTo(ref _visuals[ti2], cmd.Value, time);
@@ -1457,6 +1464,25 @@ public sealed class Compositor
         if (rx != 0 || ry != 0) ScrollBy(ref _visuals[index], (float)rx, (float)ry, time);
     }
 
+    private void ScrollWithin(int index, float dx, float dy, double time)
+    {
+        ref Visual v = ref _visuals[index];
+        if (!v.Scrollable || v.Overscrolled)
+        {
+            return;
+        }
+
+        double rx = dx;
+        double ry = dy;
+        bool moved = Consume(ref v, 0, ref rx, time);
+        moved |= Consume(ref v, 1, ref ry, time);
+        if (moved)
+        {
+            v.Live = true;
+            v.LastScrollInput = time;
+        }
+    }
+
     /// <summary>Nearest scrollable ancestor (through the clip chain), or -1.</summary>
     private int ScrollParent(int index)
     {
@@ -1908,17 +1934,19 @@ public sealed class Compositor
         LastLiquidGroups = 0;
         LastLayers = 0;
         _groupDepth = 0;
+        _barDepth = 0;
         for (int i = 0; i < _count; i++)
         {
             ref Frame f = ref _frame[i];
             ref Visual v = ref _visuals[i];
-            while (_groupDepth > 0 && _groups[_groupDepth - 1].End <= i) EndGroup(scene);
+            CloseBefore(scene, i);
             // An element with an opacity of its own is drawn with what is under it as one group, faded once (CSS's
             // opacity): its fill doesn't show through its text, nor one child through another.
             if (v.BaseOpacity < 1 && f.Opacity > 0) BeginGroup(scene, i);
             if (!f.Visible) { culled++; continue; }
             float opacity = f.Opacity / GroupAlpha;
             if (opacity <= 0) continue;
+            if (v.ScrollbarSize > 0 && v.Scrollable) PushBar(i);
             if (v.Xf != 0 && _xforms[v.Xf - 1].Loop != LoopKind.None && !_xforms[v.Xf - 1].SpinHeld) _loopsDrawn = true;
             scene.CurrentTransform = f.World;
             scene.CurrentClipRadii = f.ClipRadii;
@@ -2020,30 +2048,7 @@ public sealed class Compositor
             if (v.Id == _caretVisual) EmitCaret(scene, ref f, opacity, scale, time);
             f.Rect = box;
         }
-        while (_groupDepth > 0) EndGroup(scene);
-        // Scrollbars go over all content. (Drawn last rather than after each container's subtree: a
-        // popup over a scroll container would sit under its bar; good enough until there are layers.)
-        for (int i = 0; i < _count; i++)
-        {
-            ref Visual v = ref _visuals[i];
-            if (v.ScrollbarSize <= 0 || !v.Scrollable || !_frame[i].Visible || _frame[i].Opacity <= 0) continue;
-            ref Frame f = ref _frame[i];
-            scene.CurrentTransform = f.World;
-            scene.CurrentClipRadii = f.ClipRadii;
-            for (int axis = 0; axis < 2; axis++)
-            {
-                if (!Scrollbars.Thumb(f.Rect, v.ScrollExtent, v.ScrollbarSize, axis, axis == 0 ? v.BaseScrollX : v.BaseScrollY, out RectF thumb)) continue;
-                ref QuadPrimitive q = ref scene.AddQuad();
-                q.Bounds = new Vector4(thumb.X, thumb.Y, thumb.Width, thumb.Height);
-                q.CornerRadii = new Vector4(v.ScrollbarSize * 0.5f);
-                q.Background = (v.ScrollbarDragging ? ScrollbarActiveColor : ScrollbarColor).ToVector4();
-                q.BorderColor = default;
-                q.BorderWidth = 0;
-                q.Opacity = f.Opacity;
-                q.Clip = ToVector(f.Clip);
-                q.Kind = QuadPrimitive.KindRect;
-            }
-        }
+        CloseBefore(scene, _count);
         scene.CurrentTransform = 0;
         scene.CurrentClipRadii = default;
         if (Inset > 0) EmitInnerOutline(scene, scale);
@@ -2054,6 +2059,7 @@ public sealed class Compositor
 
     private struct Group
     {
+        public int Start;     // the group's own visual
         public int End;       // the first visual after the group's own and its descendants'
         public int Token;     // from Scene.BeginLayer
         public float Alpha;   // its whole opacity, its ancestors' included
@@ -2070,15 +2076,94 @@ public sealed class Compositor
 
     private void BeginGroup(global::GpuCs.Scene.Scene scene, int g)
     {
-        // Its descendants follow it in paint order: each is placed under it or under one of them, which come before it.
-        int end = g + 1;
-        while (end < _count && _visuals[end].ClipIndex >= g) end++;
         if (_groupDepth == _groups.Length)
         {
             Array.Resize(ref _groups, _groups.Length * 2);
             CapacityGrowths++;
         }
-        _groups[_groupDepth++] = new Group { End = end, Token = scene.BeginLayer(), Alpha = _frame[g].Opacity };
+        _groups[_groupDepth++] = new Group { Start = g, End = SubtreeEnd(g), Token = scene.BeginLayer(), Alpha = _frame[g].Opacity };
+    }
+
+    // The first visual after g's descendants. They follow it in paint order: each is placed under it or under one of
+    // them, which come before it.
+    private int SubtreeEnd(int g)
+    {
+        int end = g + 1;
+        while (end < _count && _visuals[end].ClipIndex >= g) end++;
+        return end;
+    }
+
+    // Scrollbars waiting to be drawn: a container's bar goes over its own contents, drawn when they end, and under
+    // whatever comes after it (a dialog over a list doesn't show the list's bar through it).
+    private (int Start, int End)[] _bars = new (int, int)[8];
+    private int _barDepth;
+
+    private void PushBar(int container)
+    {
+        if (_barDepth == _bars.Length)
+        {
+            Array.Resize(ref _bars, _bars.Length * 2);
+            CapacityGrowths++;
+        }
+        _bars[_barDepth++] = (container, SubtreeEnd(container));
+    }
+
+    // Before visual `next` draws: the bars and groups that end before it, innermost first. A popup placed in a
+    // scroll container but not clipped to it draws over the container's bar, which is drawn before it.
+    private void CloseBefore(global::GpuCs.Scene.Scene scene, int next)
+    {
+        bool popup = next < _count && _visuals[next].Unclipped;
+        while (true)
+        {
+            int groupStart = _groupDepth > 0 ? _groups[_groupDepth - 1].Start : -1;
+            bool groupEnds = _groupDepth > 0 && _groups[_groupDepth - 1].End <= next;
+            bool barInside = _barDepth > 0 && _bars[_barDepth - 1].Start >= groupStart;
+            bool barEnds = barInside && (_bars[_barDepth - 1].End <= next || popup);
+            if (barEnds)
+            {
+                EmitBar(scene, _bars[--_barDepth].Start);
+            }
+            else if (groupEnds && !barInside)
+            {
+                EndGroup(scene);
+            }
+            else if (groupEnds)
+            {
+                // A bar opened inside the group and ending with it: drawn before the group closes.
+                EmitBar(scene, _bars[--_barDepth].Start);
+            }
+            else
+            {
+                break;
+            }
+        }
+    }
+
+    private void EmitBar(global::GpuCs.Scene.Scene scene, int i)
+    {
+        ref Visual v = ref _visuals[i];
+        ref Frame f = ref _frame[i];
+        scene.CurrentTransform = f.World;
+        scene.CurrentClipRadii = f.ClipRadii;
+        for (int axis = 0; axis < 2; axis++)
+        {
+            double offset = axis == 0 ? v.BaseScrollX : v.BaseScrollY;
+            if (!Scrollbars.Thumb(f.Rect, v.ScrollExtent, v.ScrollbarSize, axis, offset, out RectF thumb))
+            {
+                continue;
+            }
+
+            ref QuadPrimitive q = ref scene.AddQuad();
+            q.Bounds = new Vector4(thumb.X, thumb.Y, thumb.Width, thumb.Height);
+            q.CornerRadii = new Vector4(v.ScrollbarSize * 0.5f);
+            q.Background = (v.ScrollbarDragging ? ScrollbarActiveColor : ScrollbarColor).ToVector4();
+            q.BorderColor = default;
+            q.BorderWidth = 0;
+            q.GlyphScale = 0;
+            q.Opacity = f.Opacity / GroupAlpha;
+            q.Clip = ToVector(f.Clip);
+            q.Kind = QuadPrimitive.KindRect;
+        }
     }
 
     private void EndGroup(global::GpuCs.Scene.Scene scene)

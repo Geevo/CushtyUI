@@ -65,4 +65,69 @@ public class AxisDragTests
         await Assert.That(app.Drops).IsEqualTo(1);
         await Assert.That(app.Drag.Active).IsFalse();
     }
+
+    // A list of twelve rows in a page that scrolls, the dragged row left out of the list while it's held, as the
+    // Gallery's Reorder card does.
+    private sealed class ListInPageApp : UiApp<SubMsg>
+    {
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            using (ui.Column(key: 1, fillWidth: true, fillHeight: true, scroll: ScrollMode.Vertical, padding: 80))
+            {
+                using (ui.Column(key: 1, label: "List", width: 300, height: 200, scroll: ScrollMode.Vertical))
+                using (ui.Column(key: 1, fillWidth: true).OnDrop(new SubMsg(1)))
+                {
+                    for (int row = 0; row < 12; row++)
+                    {
+                        if (ui.Drag.Active && ui.Drag.Payload == row)
+                        {
+                            continue;
+                        }
+
+                        ui.Box(key: 10 + row, label: RowNames[row], fillWidth: true, height: 40)
+                            .Draggable(row, DragAxis.Vertical);
+                    }
+                }
+
+                ui.Box(key: 2, width: 300, height: 1000);
+            }
+        }
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+        }
+    }
+
+    private static readonly string[] RowNames = Enumerable.Range(0, 12).Select(row => "Row " + row).ToArray();
+
+    [Test]
+    public async Task ADragHeldAtAListsEdgeScrollsOnlyTheListAndCanScrollItBack()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ListInPageApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 500, Fonts = fonts });
+        host.Settle();
+        RectF list = host.Find("List").Bounds;
+        RectF first = host.Find("Row 0").Bounds;
+        float x = first.X + 20;
+
+        // Held at the list's bottom edge until it can go no further: the list is at its end, the page where it was.
+        host.PointerDown(x, first.Y + 20);
+        host.PointerMove(x, first.Y + 30);
+        host.PointerMove(x, list.Bottom - 2);
+        host.Advance(2);
+        await Assert.That(host.Find("List").Bounds.Y).IsEqualTo(list.Y);
+        await Assert.That(host.Find("Row 11").Bounds.Bottom).IsEqualTo(list.Bottom).Within(1f);
+
+        // The page scrolled 60 px under the drag (a wheel beside the list): held at the list's top edge where it is
+        // now, the list scrolls back to its first row.
+        host.Wheel(list.Right + 100, list.Y + 50, 0, 60);
+        host.Advance(1);
+        RectF moved = host.Find("List").Bounds;
+        await Assert.That(moved.Y).IsLessThan(list.Y - 30);
+        host.PointerMove(x, moved.Y + 2);
+        host.Advance(3);
+        await Assert.That(host.Find("Row 1").Bounds.Y).IsEqualTo(moved.Y).Within(1f);
+        host.PointerUp(x, moved.Y + 2);
+    }
 }

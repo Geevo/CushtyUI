@@ -305,6 +305,11 @@ public struct CompositorCommand
     public static CompositorCommand Scroll(int id, float dx, float dy, double time) =>
         new() { Kind = CommandKind.ScrollBy, VisualId = id, Value = new(dx, dy, 0, 0), Time = time };
 
+    /// <summary>Scrolls only this container, within its range: what is left at its end isn't passed to the ones
+    /// around it, nor pulled past the edge (a drag held at a list's edge).</summary>
+    public static CompositorCommand ScrollWithin(int id, float dx, float dy, double time) =>
+        new() { Kind = CommandKind.ScrollBy, VisualId = id, Value = new(dx, dy, 1, 0), Time = time };
+
     public static CompositorCommand Reveal(int id, RectF contentRect, double time) =>
         new() { Kind = CommandKind.ScrollIntoView, VisualId = id, Value = new(contentRect.X, contentRect.Y, contentRect.Width, contentRect.Height), Time = time };
 

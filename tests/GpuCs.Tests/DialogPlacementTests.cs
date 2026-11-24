@@ -122,4 +122,57 @@ public class DialogPlacementTests
         host.Settle();
         await Assert.That(host.Check().Count(problem => problem.Code == "small-target")).IsEqualTo(0);
     }
+
+    internal sealed class ListUnderApp : UiApp<PaletteMsg>
+    {
+        protected override void Render(Ui<PaletteMsg> ui)
+        {
+            // A list with a bar, 300 px wide in a 400 px window, and a dialog over all of it but the window's edges.
+            using (ui.Column(key: 1, width: 300, height: 300, scroll: ScrollMode.Vertical, scrollbars: true))
+            {
+                ui.Box(key: 1, fillWidth: true, height: 3000, fill: new ColorF(0, 0, 0));
+            }
+
+            using (ui.Dialog(key: 2, label: "Code", width: 360, height: 380, padding: 0).DialogTop(10))
+            {
+                ui.Text("Over the list", key: 1);
+            }
+        }
+
+        protected override void Update(UiContext ui, PaletteMsg message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task AListsScrollbarDoesntShowThroughADialogOverIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new ListUnderApp(),
+            new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
+        host.Settle();
+        RectF card = host.Find("Code", Role.Dialog).Bounds;
+        await Assert.That(card.X).IsLessThan(250f);
+        await Assert.That(card.Y).IsLessThan(15f);
+        RgbaImage shot = host.Capture();
+
+        // The list's bar is at its right edge, x 285 to 300, from its top: under the card, all of that is the card's
+        // own fill, as it is further left.
+        int differing = 0;
+        for (int y = 20; y < 40; y++)
+        {
+            ReadOnlySpan<byte> plain = shot.Pixel(250, y);
+            for (int x = 285; x < 300; x++)
+            {
+                ReadOnlySpan<byte> pixel = shot.Pixel(x, y);
+                if (Math.Abs(pixel[0] - plain[0]) + Math.Abs(pixel[1] - plain[1]) + Math.Abs(pixel[2] - plain[2]) > 6)
+                {
+                    differing++;
+                }
+            }
+        }
+
+        await Assert.That(differing).IsEqualTo(0);
+    }
 }

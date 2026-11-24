@@ -16,7 +16,9 @@ public sealed partial class ElementTree<TMsg>
 
     private int _dragCandidate = -1;   // Draggable node pressed on, not yet moved far enough
     private Vector2 _dragStart;
-    private Vector2 _dragMin, _dragMax; // an axis drag: where the pointer is held (min == max on the locked axis)
+    private int _dragParent = -1;      // an axis drag: what the source was in when pressed, which it is kept inside
+    private Vector2 _dragLine;         // an axis drag: the press, whose line the pointer is held to
+    private float _dragLead, _dragTrail; // an axis drag: from the source's leading edge to the press, and on to its end
     private bool _dragging, _external;
     private int _dragTarget = -1;
     private int _autoScroll = -1;      // vertical scroll container the drag was last over
@@ -87,24 +89,11 @@ public sealed partial class ElementTree<TMsg>
         d.Payload = _nodes[c].Payload;
         d.Axis = _nodes[c].DragAxis;
         Vector2 start = _dragStart;
-        if (d.Axis != DragAxis.Both)
-        {
-            // Held to the line through the press, and the source kept inside its parent: the pointer may go
-            // from Grab past the parent's left (top) edge to the source's width less Grab past its right (bottom).
-            int parent = _nodes[c].Parent;
-            RectF pr = parent >= 0 ? _nodes[parent].Rect : r;
-            if (parent >= 0 && Snapshot != null && Snapshot.TryGetBounds(parent + 1, out RectF pp)) pr = pp;
-            if (d.Axis == DragAxis.Horizontal)
-            {
-                _dragMin = new Vector2(pr.X + start.X - r.X, start.Y);
-                _dragMax = new Vector2(MathF.Max(_dragMin.X, pr.Right - (r.Right - start.X)), start.Y);
-            }
-            else
-            {
-                _dragMin = new Vector2(start.X, pr.Y + start.Y - r.Y);
-                _dragMax = new Vector2(start.X, MathF.Max(_dragMin.Y, pr.Bottom - (r.Bottom - start.Y)));
-            }
-        }
+        _dragParent = _nodes[c].Parent;
+        _dragLine = start;
+        bool across = d.Axis == DragAxis.Horizontal;
+        _dragLead = across ? start.X - r.X : start.Y - r.Y;
+        _dragTrail = across ? r.Right - start.X : r.Bottom - start.Y;
         d.Point = Held(x, y);
         if (Snapshot != null && Snapshot.TryMapToLocal(c + 1, start.X, start.Y, out Vector2 local)) start = local;
         d.Grab = new Vector2(start.X - r.X, start.Y - r.Y);
@@ -144,9 +133,63 @@ public sealed partial class ElementTree<TMsg>
         return slot;
     }
 
-    // The pointer as the drag sees it: on its line, for an axis drag.
-    private Vector2 Held(float x, float y) =>
-        DragInfo.Axis == DragAxis.Both ? new Vector2(x, y) : Vector2.Clamp(new Vector2(x, y), _dragMin, _dragMax);
+    // The pointer as the drag sees it. An axis drag is held to the line through the press, and the source kept inside
+    // its parent, where the parent is now: a page scrolled under the drag moves the bounds with it. A parent that
+    // runs on past a scroller's edge (the rows of a list scrolled part way) stops at that edge, which the pointer
+    // may reach, to scroll the list on.
+    private Vector2 Held(float x, float y)
+    {
+        DragAxis axis = DragInfo.Axis;
+        if (axis == DragAxis.Both)
+        {
+            return new Vector2(x, y);
+        }
+
+        bool across = axis == DragAxis.Horizontal;
+        float along = across ? x : y;
+        // The source itself leaves its parent while it's dragged (the rows close up), so the parent is the one it
+        // was pressed in.
+        int parent = _dragParent >= 0 && _nodes[_dragParent].Alive ? _dragParent : -1;
+        if (parent >= 0)
+        {
+            (float first, float last) = SpanOf(parent, across);
+            float least = first + _dragLead;
+            float most = MathF.Max(least, last - _dragTrail);
+            ScrollMode scrolls = across ? ScrollMode.Horizontal : ScrollMode.Vertical;
+            for (int n = parent; n >= 0; n = _nodes[n].Parent)
+            {
+                if ((_nodes[n].Layout.Scroll & scrolls) == 0)
+                {
+                    continue;
+                }
+
+                (float edge, float end) = SpanOf(n, across);
+                least = MathF.Max(least, edge);
+                most = MathF.Max(least, MathF.Min(most, end));
+                break;
+            }
+
+            along = Math.Clamp(along, least, most);
+        }
+        else
+        {
+            along = across ? _dragLine.X : _dragLine.Y;
+        }
+
+        return across ? new Vector2(along, _dragLine.Y) : new Vector2(_dragLine.X, along);
+    }
+
+    // Where a node is now on one axis, as presented: its leading and trailing edges.
+    private (float First, float Last) SpanOf(int node, bool across)
+    {
+        RectF bounds = _nodes[node].Rect;
+        if (Snapshot != null && Snapshot.TryGetBounds(node + 1, out RectF presented))
+        {
+            bounds = presented;
+        }
+
+        return across ? (bounds.X, bounds.Right) : (bounds.Y, bounds.Bottom);
+    }
 
     /// <summary>Files or text are being dragged in from another app (the first drop event of a drag).</summary>
     public void ExternalDragBegin()
@@ -295,7 +338,8 @@ public sealed partial class ElementTree<TMsg>
         float max = _nodes[n].HasSentExtent ? _nodes[n].SentExtent.Y - _nodes[n].Rect.Height : 0;
         if (depth < 0 ? offset.Y <= 0.5f : offset.Y >= max - 0.5f) return false;
         _now = now;
-        Send(CompositorCommand.Scroll(n + 1, 0, depth * AutoScrollSpeed * dt, now));
+        // Only this container moves: at its end the rest of a step doesn't go on to the page around it.
+        Send(CompositorCommand.ScrollWithin(n + 1, 0, depth * AutoScrollSpeed * dt, now));
         return true;
     }
 
