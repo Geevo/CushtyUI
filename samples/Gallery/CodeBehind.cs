@@ -27,6 +27,13 @@ internal static class CodeBehind
             return known;
         }
 
+        return AddSpot(callerFile, line, title);
+    }
+
+    // Apart from SpotOf, as its lambda captures the title: C# makes the captured variables' object as the method
+    // holding them starts, so in SpotOf every render of every card would allocate it.
+    private static int AddSpot(string callerFile, int line, string title)
+    {
         lock (Spots)
         {
             return SpotIds.GetOrAdd((callerFile, line), place =>

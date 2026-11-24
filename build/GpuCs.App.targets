@@ -150,6 +150,51 @@
     <NativeLibrary Include="$(GpuCsNativeDir)libpng16.a" />
     <NativeLibrary Include="$(GpuCsNativeDir)libz.a" />
   </ItemGroup>
+  <!-- Linux, NativeAOT: the executable runs on glibc 2.34 and later whatever glibc built it (glibc-floor.c says how),
+       and the build fails if it wouldn't. GpuCsGlibcFloor=none leaves the build machine's versions in. -->
+  <PropertyGroup>
+    <GpuCsGlibcFloor Condition="'$(GpuCsGlibcFloor)' == ''">2.34</GpuCsGlibcFloor>
+  </PropertyGroup>
+  <ItemGroup>
+    <GpuCsGlibcWrapped Include="cosh;sinh;acosf;acoshf;asinf;atan2f;atanhf;coshf;j0f;j1f;jnf;lgammaf;lgammaf_r;log10f" />
+    <GpuCsGlibcWrapped Include="remainderf;remainder;sinhf;sqrtf;tgammaf;y0f;y1f;ynf;exp10;fmod;fmodf;hypot;hypotf" />
+  </ItemGroup>
+  <!-- The runtime identifier is the SDK's to fill in after this file is read, so it is looked at as the build runs. -->
+  <Target Name="GpuCsGlibcDecide" BeforeTargets="SetupOSSpecificProps">
+    <PropertyGroup>
+      <GpuCsGlibc Condition="'$(PublishAot)' == 'true' and '$(GpuCsGlibcFloor)' != 'none' and $(RuntimeIdentifier.StartsWith('linux-')) and !$(RuntimeIdentifier.StartsWith('linux-musl')) and !$(RuntimeIdentifier.StartsWith('linux-bionic'))">true</GpuCsGlibc>
+      <GpuCsGlibcObject>$(IntermediateOutputPath)glibc-floor.o</GpuCsGlibcObject>
+    </PropertyGroup>
+  </Target>
+  <Target Name="GpuCsGlibcFloorShim" AfterTargets="GpuCsGlibcDecide" BeforeTargets="SetupOSSpecificProps"
+          Condition="'$(GpuCsGlibc)' == 'true'"
+          Inputs="$(MSBuildThisFileDirectory)glibc-floor.c" Outputs="$(GpuCsGlibcObject)">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="&quot;$(CppCompilerAndLinker)&quot; -c -O2 -fPIC -ffunction-sections &quot;$(MSBuildThisFileDirectory)glibc-floor.c&quot; -o &quot;$(GpuCsGlibcObject)&quot;" />
+  </Target>
+  <Target Name="GpuCsGlibcFloorLink" AfterTargets="GpuCsGlibcFloorShim" BeforeTargets="SetupOSSpecificProps"
+          Condition="'$(GpuCsGlibc)' == 'true'">
+    <ItemGroup>
+      <NativeLibrary Include="$(GpuCsGlibcObject)" />
+      <LinkerArg Include="@(GpuCsGlibcWrapped->'-Wl,--wrap=%(Identity)')" />
+    </ItemGroup>
+  </Target>
+  <!-- objdump lists the versions the executable asks for; one past the floor names its function. Without binutils
+       there is nothing to read them with, and the build says so. -->
+  <Target Name="GpuCsGlibcCheck" AfterTargets="LinkNative" Condition="'$(GpuCsGlibc)' == 'true'">
+    <PropertyGroup>
+      <_GpuCsGlibcFloorMinor>$(GpuCsGlibcFloor.Substring(2))</_GpuCsGlibcFloorMinor>
+    </PropertyGroup>
+    <Exec Command="command -v objdump &gt;/dev/null || { echo no-objdump; exit 0; }; objdump -T &quot;$(NativeBinary)&quot; | awk -v floor=$(_GpuCsGlibcFloorMinor) 'match($0, /GLIBC_2\.[0-9]+/) { v = substr($0, RSTART + 8, RLENGTH - 8); if (v + 0 &gt; floor + 0) print $NF &quot; (GLIBC_2.&quot; v &quot;)&quot; }' | sort -u"
+          ConsoleToMSBuild="true" StandardOutputImportance="low">
+      <Output TaskParameter="ConsoleOutput" ItemName="_GpuCsGlibcPast" />
+    </Exec>
+    <Warning Code="GPUCS101" Condition="'@(_GpuCsGlibcPast)' == 'no-objdump'"
+             Text="objdump isn't installed, so the glibc versions $(TargetName) asks for weren't checked against $(GpuCsGlibcFloor)." />
+    <Error Code="GPUCS102" Condition="'@(_GpuCsGlibcPast)' != '' and '@(_GpuCsGlibcPast)' != 'no-objdump'"
+           Text="$(TargetName) asks glibc for versions past $(GpuCsGlibcFloor), so it wouldn't start on an older Linux: @(_GpuCsGlibcPast, ', '). Add them to gpu-cs's build/glibc-floor.c and GpuCsGlibcWrapped in GpuCs.App.targets, or set GpuCsGlibcFloor." />
+  </Target>
+
   <!-- Windows: the same libraries as static .lib files, with the C runtime linked into the executable too (StaticallyLinked),
        so it imports only Windows' own DLLs and needs no redistributable. SDL's Windows backend needs the system import libraries. -->
   <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true' and $([MSBuild]::IsOSPlatform('Windows'))">
