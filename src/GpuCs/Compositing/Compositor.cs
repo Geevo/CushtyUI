@@ -1966,11 +1966,21 @@ public sealed class Compositor
             // An element with an opacity of its own is drawn with what is under it as one group, faded once (CSS's
             // opacity): its fill doesn't show through its text, nor one child through another.
             if (v.BaseOpacity < 1 && f.Opacity > 0) BeginGroup(scene, i);
+            // A loop keeps frames coming while it shows. A sweep's light rests outside its block between crossings,
+            // not drawn, and comes back: it keeps them coming while what clips it shows. Any other loop moves where
+            // it is, so one culled is out of sight (scrolled off) and asks for none.
+            bool looping = v.Xf != 0 && _xforms[v.Xf - 1].Loop != LoopKind.None && !_xforms[v.Xf - 1].SpinHeld;
+            bool sweeping = looping && _xforms[v.Xf - 1].Loop == LoopKind.Sweep;
+            if (sweeping && !f.Visible && v.ClipIndex >= 0 && _frame[v.ClipIndex].Visible && f.Opacity > 0)
+            {
+                _loopsDrawn = true;
+            }
+
             if (!f.Visible) { culled++; continue; }
             float opacity = f.Opacity / GroupAlpha;
             if (opacity <= 0) continue;
             if (v.ScrollbarSize > 0 && v.Scrollable) PushBar(i);
-            if (v.Xf != 0 && _xforms[v.Xf - 1].Loop != LoopKind.None && !_xforms[v.Xf - 1].SpinHeld) _loopsDrawn = true;
+            if (looping) _loopsDrawn = true;
             scene.CurrentTransform = f.World;
             scene.CurrentClipRadii = f.ClipRadii;
             ref Channels t = ref _tracks[v.T];

@@ -75,6 +75,29 @@ public class SkeletonTests
         await Assert.That(profile.State.HasFlag(SemanticState.Busy)).IsTrue();
     }
 
+    // The light rests off its block between crossings, where it isn't drawn; the compositor must still ask for
+    // frames then, or the sweep stops until something else draws. Capture draws regardless, so step frames.
+    [Test]
+    public async Task TheSweepKeepsAskingForFramesWhileItsLightIsOffTheBlock()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(new AvatarApp(), new HeadlessOptions { Width = WindowWidth, Height = 200, Fonts = fonts });
+        host.Settle();
+        double cycle = (WindowWidth + 280.0) / Compositor.SweepSpeed + Ui<SubMsg>.SkeletonRest;
+        int frames = (int)Math.Ceiling(2 * cycle * 60);
+        int stopped = 0;
+        for (int frame = 0; frame < frames; frame++)
+        {
+            host.Advance(1.0 / 60);
+            if (!host.Compositor.IsLooping)
+            {
+                stopped++;
+            }
+        }
+
+        await Assert.That(stopped).IsEqualTo(0);
+    }
+
     private sealed class FarDownApp : UiApp<SubMsg>
     {
         protected override void Render(Ui<SubMsg> ui)
