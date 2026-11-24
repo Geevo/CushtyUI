@@ -684,13 +684,13 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
     private void PickFile(UiContext ui, FileDialogKind kind)
     {
         _pickKind = kind;
-        gallery.OpenFileDialog(ui, MakeFileDialog(_pickKind), FilePickedCommand);
+        gallery.ShowFileDialog(ui, MakeFileDialog(_pickKind), FilePickedCommand);
     }
 
     [Command]
     private void FilePicked()
     {
-        FileDialogResult answer = gallery.FileAnswer;
+        FileDialogResult answer = gallery.FileDialogAnswer;
         _picked = answer.Paths;
         _pickTitle = PickTitle(answer);
     }
@@ -796,62 +796,6 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             palette.Theme = theme;
         if (_export is { IsOpen: true, App: ExportApp export })
             export.Theme = theme;
-    }
-}
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    // The stack of toasts in the window's corner, which the shell draws and every page can add to.
-    private readonly ToastState _toasts = new(3);
-    private DialogsPage? _dialogsPage;
-
-    private DialogsPage DialogsPage => _dialogsPage ??= new DialogsPage(this, _toasts);
-
-    private void ShowDialogs(Ui<Command> ui) => DialogsPage.Render(ui);
-
-    // The shell's toasts report to the page: the Undo of its archive and its line of what closed.
-    private void UpdateDialogs(UiContext ctx, Msg msg)
-    {
-        if (msg.Action == Act.ToastChanged)
-            DialogsPage.ToastChanged();
-    }
-
-    // A page's file dialog: its answer comes as the command, which reads FileAnswer.
-    internal void OpenFileDialog(UiContext ui, FileDialog dialog, Command onAnswer) =>
-        ShowFileDialog(ui, dialog, onAnswer);
-
-    internal FileDialogResult FileAnswer => FileDialogAnswer;
-
-    // The palette window picks the accent, as the sidebar's swatches do.
-    [Command]
-    internal void PickAccent(int accent)
-    {
-        _accent = accent;
-        Theme = Look.Make(_mode, _accent);
-        ThemeWindows();
-    }
-
-    // Keeps the other windows in this window's look when its mode or accent changes.
-    private void ThemeWindows() => DialogsPage.ThemeWindows(Theme);
-
-    // The soonest of every page's timers: the window sleeps until then.
-    protected override double NextTick(UiContext ui)
-    {
-        double next = Math.Min(DialogsPage.NextTick(), _saveDue);
-        double pages = Math.Min(Math.Min(StocksNextTick(), RmmNextTick()), ChatNextTick());
-        return Math.Min(next, pages);
-    }
-
-    protected override void OnTick(UiContext ui)
-    {
-        double now = ui.Now;
-        StocksTick(now);
-        RmmTick(now);
-        ChatTick(now);
-        DialogsPage.Tick(now);
-        MotionTick(now);
-        Invalidate();
     }
 }
 

@@ -1681,24 +1681,3 @@ public sealed partial class StocksPage
         _tree.FocusKeyed(RowKeys[stock], ui.Now);
     }
 }
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private StocksPage? _stocksPage;
-
-    private void ShowStocks(Ui<Command> ui) => (_stocksPage ??= new(_toasts, Tree, Drag)).Render(ui);
-
-    private static void UpdateStocks(UiContext ctx, Msg msg)
-    {
-    }
-
-    private double StocksNextTick() =>
-        _page == Page.Stocks && _stocksPage != null ? _stocksPage.NextTick() : double.PositiveInfinity;
-
-    private void StocksTick(double now)
-    {
-        if (_page == Page.Stocks)
-            _stocksPage?.Tick(now);
-    }
-}

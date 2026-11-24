@@ -1682,24 +1682,3 @@ public sealed partial class RmmPage
         Note(_selected, LogKind.UpdatesStarted, device.Patches, _clock);
     }
 }
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private RmmPage? _rmmPage;
-
-    private void ShowRmm(Ui<Command> ui) => (_rmmPage ??= new(_toasts, ScrollToRow)).Render(ui);
-
-    private static void UpdateRmm(UiContext ctx, Msg msg)
-    {
-    }
-
-    private double RmmNextTick() =>
-        _page == Page.Rmm && _rmmPage != null ? _rmmPage.NextTick() : double.PositiveInfinity;
-
-    private void RmmTick(double now)
-    {
-        if (_page == Page.Rmm)
-            _rmmPage?.Tick(now);
-    }
-}

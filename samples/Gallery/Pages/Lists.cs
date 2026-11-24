@@ -45,18 +45,9 @@ public sealed partial class ListsPage
 
     private static readonly string[] Statuses = ["Paid", "Shipped", "Pending", "Refunded"];
 
-    // The cities the Fields page's search offers: where the people live.
-    private static readonly string[] Cities =
-    [
-        "Amsterdam", "Athens", "Barcelona", "Berlin", "Bristol", "Brussels", "Budapest", "Copenhagen", "Dublin",
-        "Edinburgh", "Florence", "Geneva", "Hamburg", "Helsinki", "Krakow", "Lisbon", "London", "Lyon", "Madrid",
-        "Manchester", "Milan", "Munich", "Naples", "Oslo", "Paris", "Porto", "Prague", "Reykjavik", "Riga", "Rome",
-        "Seville", "Stockholm", "Tallinn", "Valencia", "Venice", "Vienna", "Vilnius", "Warsaw", "Zurich",
-    ];
-
     private struct Person
     {
-        // Indexes into FirstNames, LastNames, the alphabet (the middle initial), Roles and Cities.
+        // Indexes into FirstNames, LastNames, the alphabet (the middle initial), Roles and SampleData.Cities.
         public byte First;
         public byte Last;
         public byte Initial;
@@ -144,7 +135,7 @@ public sealed partial class ListsPage
             person.Last = (byte)(Next(ref seed) % LastNames.Length);
             person.Initial = (byte)(Next(ref seed) % 26);
             person.Role = (byte)(Next(ref seed) % Roles.Length);
-            person.City = (byte)(Next(ref seed) % Cities.Length);
+            person.City = (byte)(Next(ref seed) % SampleData.Cities.Length);
             person.Joined = (int)(Next(ref seed) % 143); // up to Nov 2026
             // Sorted by the name's place, then the initial, in the high half; the person's own index in the low half
             // keeps the sort stable.
@@ -441,7 +432,7 @@ public sealed partial class ListsPage
                     char initial = (char)('A' + person.Initial);
                     ui.Text($"{first} {initial}. {last}", key: 1, bold: true, ellipsis: true);
                     ui.Text(
-                        $"{Roles[person.Role]} · {Cities[person.City]}",
+                        $"{Roles[person.Role]} · {SampleData.Cities[person.City]}",
                         key: 2,
                         fontSize: Look.Small,
                         textColor: theme.MutedText,
@@ -633,9 +624,9 @@ public sealed partial class ListsPage
         Span<bool> roles = stackalloc bool[Roles.Length];
         for (int i = 0; i < Roles.Length; i++)
             roles[i] = !all && Roles[i].AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase);
-        Span<bool> cities = stackalloc bool[Cities.Length];
-        for (int i = 0; i < Cities.Length; i++)
-            cities[i] = !all && Cities[i].AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase);
+        Span<bool> cities = stackalloc bool[SampleData.Cities.Length];
+        for (int i = 0; i < SampleData.Cities.Length; i++)
+            cities[i] = !all && SampleData.Cities[i].AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase);
 
         _shownCount = 0;
         _letterCount = 0;
@@ -741,21 +732,5 @@ public sealed partial class ListsPage
         FlattenTree();
         int at = selected == null ? -1 : Array.IndexOf(_treeNodes, selected, 0, _treeCount);
         _folders.Selected = at >= 0 ? at : Array.IndexOf(_treeNodes, folder, 0, _treeCount);
-    }
-}
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private readonly ListsPage _listsPage = new();
-
-    private void ShowLists(Ui<Command> ui) => _listsPage.Render(ui);
-
-    private static void InitLists()
-    {
-    }
-
-    private static void UpdateLists(Msg msg)
-    {
     }
 }

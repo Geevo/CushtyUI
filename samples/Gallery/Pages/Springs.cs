@@ -303,15 +303,3 @@ public sealed partial class SpringsPage(GalleryApp app)
         y = Math.Clamp(point.Y, 32, Math.Max(32, size.Y - 32)) - (size.Y / 2);
     }
 }
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private SpringsPage? _springsPage;
-
-    private void ShowSprings(Ui<Command> ui) => (_springsPage ??= new(this)).Render(ui);
-
-    private static void UpdateSprings(Msg msg)
-    {
-    }
-}

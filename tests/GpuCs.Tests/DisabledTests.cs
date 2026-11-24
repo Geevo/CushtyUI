@@ -15,7 +15,6 @@ internal sealed class DisabledApp : UiApp<SMsg>
     public readonly SliderState Volume = new(0, 10, 5, step: 1);
     public readonly TextEditor Name = new("Ada");
 
-    public new ElementTree<SMsg> Tree => base.Tree;
 
     public void Set(bool saveOff, bool groupOff)
     {

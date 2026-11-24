@@ -870,15 +870,3 @@ public sealed partial class DragPage(DragState drag)
         _taskMoved = id;
     }
 }
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private DragPage? _dragPage;
-
-    private void ShowDrag(Ui<Command> ui) => (_dragPage ??= new DragPage(Drag)).Render(ui);
-
-    private static void UpdateDrag(Msg msg)
-    {
-    }
-}

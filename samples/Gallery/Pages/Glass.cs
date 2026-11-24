@@ -405,15 +405,3 @@ public sealed partial class GlassPage(GalleryApp app)
     [Command]
     private void Dismiss(int id) => _notes.Remove(id);
 }
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private GlassPage? _glassPage;
-
-    private void ShowGlass(Ui<Command> ui) => (_glassPage ??= new(this)).Render(ui);
-
-    private static void UpdateGlass(Msg msg)
-    {
-    }
-}

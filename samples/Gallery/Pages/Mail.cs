@@ -916,27 +916,3 @@ public sealed partial class MailPage(GalleryApp app)
         return chip; // typed: the chip is the address
     }
 }
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private MailPage? _mailPage;
-    private MailPage MailPage => _mailPage ??= new MailPage(this);
-
-    // What the tests drive.
-    public ChipState MailTo => MailPage.To;
-    public ChipState MailCc => MailPage.Cc;
-    public TextEditor MailSubject => MailPage.Subject;
-    public RichTextState MailBody => MailPage.Body;
-    public bool MailLinkOpen => MailPage.LinkOpen;
-    public string? MailSentHtml => MailPage.SentHtml;
-
-    private void ShowMail(Ui<Command> ui) => MailPage.Render(ui);
-
-    // The Undo on the sent message's toast comes through the shell's toasts.
-    private void UpdateMail(UiContext ctx, Msg msg)
-    {
-        if (msg.Action == Act.ToastChanged)
-            _mailPage?.ToastChanged();
-    }
-}

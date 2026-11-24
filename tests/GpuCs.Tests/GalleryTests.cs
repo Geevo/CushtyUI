@@ -129,7 +129,7 @@ public class GalleryTests
         host.Type("x");
         host.Settle();
         await Assert.That(FocusedName(host)).IsEqualTo("Message");
-        await Assert.That(app.MailBody.ToHtml()).IsEqualTo("<ol><li>plain <b>bold</b> x</li></ol>");
+        await Assert.That(app.Mail.Body.ToHtml()).IsEqualTo("<ol><li>plain <b>bold</b> x</li></ol>");
         await Assert.That(host.Find("Numbered list", Role.Button).Is(SemanticState.Checked)).IsTrue();
         await Assert.That(host.Find("Bold", Role.Button).Is(SemanticState.Checked)).IsFalse();
     }
@@ -155,7 +155,7 @@ public class GalleryTests
         host.Settle();
         await Assert.That(FocusedName(host)).IsEqualTo("Message");
         host.Type(" there");
-        await Assert.That(app.MailBody.ToPlainText()).IsEqualTo("Hello there");
+        await Assert.That(app.Mail.Body.ToPlainText()).IsEqualTo("Hello there");
     }
 
     [Test]
@@ -169,25 +169,25 @@ public class GalleryTests
         for (int i = 0; i < 9; i++) host.Key(Keys.Left, KeyModifiers.Shift);
         host.Click("Link", Role.Button);
         host.Settle();
-        await Assert.That(app.MailLinkOpen).IsTrue();
+        await Assert.That(app.Mail.LinkOpen).IsTrue();
         await Assert.That(FocusedName(host)).IsEqualTo("Address");
         host.Key('a', KeyModifiers.Ctrl);
         host.Type("https://example.org/notes");
         host.Key(Keys.Enter);
         host.Settle();
-        await Assert.That(app.MailLinkOpen).IsFalse();
+        await Assert.That(app.Mail.LinkOpen).IsFalse();
         await Assert.That(FocusedName(host)).IsEqualTo("Message");
-        await Assert.That(app.MailBody.ToHtml()).IsEqualTo("<p>see <a href=\"https://example.org/notes\">the notes</a></p>");
+        await Assert.That(app.Mail.Body.ToHtml()).IsEqualTo("<p>see <a href=\"https://example.org/notes\">the notes</a></p>");
 
         // Ctrl+K on the link edits it: the dialog shows its address and can remove it.
         host.Key(Keys.Left);
         host.Key('k', KeyModifiers.Ctrl);
         host.Settle();
-        await Assert.That(app.MailLinkOpen).IsTrue();
+        await Assert.That(app.Mail.LinkOpen).IsTrue();
         await Assert.That(host.Find("Address", Role.TextField).Value).IsEqualTo("https://example.org/notes");
         host.Click("Remove link", Role.Button);
         host.Settle();
-        await Assert.That(app.MailBody.ToHtml()).IsEqualTo("<p>see the notes</p>");
+        await Assert.That(app.Mail.Body.ToHtml()).IsEqualTo("<p>see the notes</p>");
     }
 
     [Test]
@@ -202,19 +202,19 @@ public class GalleryTests
         host.Type("two");
         for (int i = 0; i < 3; i++) host.Key(Keys.Left, KeyModifiers.Shift);
         host.ContextClick("Message", Role.TextField);
-        await Assert.That(app.MailBody.HasSelection).IsTrue();
+        await Assert.That(app.Mail.Body.HasSelection).IsTrue();
         host.Click("Cut", Role.MenuItem);
         host.Settle();
-        await Assert.That(app.MailBody.ToPlainText()).IsEqualTo("one ");
+        await Assert.That(app.Mail.Body.ToPlainText()).IsEqualTo("one ");
         await Assert.That(host.TextInput.ClipboardHtml).IsEqualTo("<p><b>two</b></p>");
         await Assert.That(FocusedName(host)).IsEqualTo("Message");
         host.Key(Keys.Home);
         // A right press puts the caret where it was pressed, as desktops do: the middle of the body is after the text.
         host.ContextClick("Message", Role.TextField);
-        await Assert.That(app.MailBody.Caret).IsEqualTo(4);
+        await Assert.That(app.Mail.Body.Caret).IsEqualTo(4);
         host.Click("Paste", Role.MenuItem);
         host.Settle();
-        await Assert.That(app.MailBody.ToHtml()).IsEqualTo("<p>one <b>two</b></p>");
+        await Assert.That(app.Mail.Body.ToHtml()).IsEqualTo("<p>one <b>two</b></p>");
     }
 
     [Test]
@@ -231,7 +231,7 @@ public class GalleryTests
         await Assert.That(host.Compositor.DecorationCount(subject)).IsEqualTo(1);
         host.ContextClick("Subject", Role.TextField);
         await Assert.That(host.Find("Cut", Role.MenuItem)).IsNotNull();
-        await Assert.That(app.MailSubject.SelectionEnd - app.MailSubject.SelectionStart).IsEqualTo(6);
+        await Assert.That(app.Mail.Subject.SelectionEnd - app.Mail.Subject.SelectionStart).IsEqualTo(6);
         await Assert.That(host.Compositor.DecorationCount(subject)).IsEqualTo(1);
         host.Key(Keys.Escape);
         host.Settle();
@@ -297,25 +297,25 @@ public class GalleryTests
         host.Key(Keys.Down);
         host.Key(Keys.Enter);
         host.Settle();
-        await Assert.That(string.Join("|", app.MailTo.Chips)).IsEqualTo("Pat Partner");
+        await Assert.That(string.Join("|", app.Mail.To.Chips)).IsEqualTo("Pat Partner");
         await Assert.That(host.Find("Pat Partner is outside example.org. Check before sending.", Role.Status)).IsNotNull();
         host.Focus("Message", Role.TextField);
         Compose(host);
-        string html = app.MailBody.ToHtml();
+        string html = app.Mail.Body.ToHtml();
         await Assert.That(html).IsEqualTo("<p>Hi all,</p><p>Here is where the launch stands. <b>Pat</b>, could you check the <i>dates</i> with your team?</p>"
             + "<ul><li>Print run booked</li><li>Slides with <u>Dee</u></li><li>Still to confirm the venue</li></ul><p>Thanks,<br>Robin</p>");
         host.Click("Send", Role.Button);
         host.Settle();
-        await Assert.That(app.MailSentHtml).IsEqualTo(html);
+        await Assert.That(app.Mail.SentHtml).IsEqualTo(html);
         await Assert.That(host.Find("Message sent", Role.Dialog).Name).IsEqualTo("Message sent");
-        await Assert.That(app.MailBody.IsEmpty).IsTrue();
-        await Assert.That(app.MailTo.Chips.Count).IsEqualTo(0);
+        await Assert.That(app.Mail.Body.IsEmpty).IsTrue();
+        await Assert.That(app.Mail.To.Chips.Count).IsEqualTo(0);
         host.Key(Keys.Escape);
         host.Settle();
         host.Click("Undo", Role.Button);
         host.Settle();
-        await Assert.That(app.MailBody.ToHtml()).IsEqualTo(html);
-        await Assert.That(string.Join("|", app.MailTo.Chips)).IsEqualTo("Pat Partner");
+        await Assert.That(app.Mail.Body.ToHtml()).IsEqualTo(html);
+        await Assert.That(string.Join("|", app.Mail.To.Chips)).IsEqualTo("Pat Partner");
     }
 
     // ---- Make your own: controls built from the input hooks --------------------------------------------------------
@@ -405,10 +405,10 @@ public class GalleryTests
         group = host.Find("Your rating", Role.RadioGroup);
         host.PointerMove(group.Bounds.X + RatingState.Inset + 3.5f * (RatingState.StarSize + RatingState.Gap), Centre(group).Y);
         host.Settle();
-        await Assert.That(app.RatingHovered).IsEqualTo(4);
+        await Assert.That(app.Custom.RatingHovered).IsEqualTo(4);
         host.PointerMove(4, 4);
         host.Settle();
-        await Assert.That(app.RatingHovered).IsEqualTo(0);
+        await Assert.That(app.Custom.RatingHovered).IsEqualTo(0);
     }
 
     [Test]
@@ -416,7 +416,7 @@ public class GalleryTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         GalleryApp app = App(Page.Custom);
-        app.LoadDelay = 300; // long enough that the click returns before the answer, even on a busy machine
+        app.Custom.LoadDelay = 300; // long enough that the click returns before the answer, even on a busy machine
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         Show(host, "Load tasks", Role.Button);

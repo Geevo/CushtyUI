@@ -20,7 +20,6 @@ internal sealed class MenuApp : UiApp<MMsg>
     public bool SaveOff;
     public readonly TextEditor Search = new("hello");
 
-    public new ElementTree<MMsg> Tree => base.Tree;
 
     public void SetSaveOff(bool off)
     {

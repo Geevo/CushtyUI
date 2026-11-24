@@ -283,15 +283,3 @@ public sealed partial class ButtonsPage(GalleryApp app)
     [Command]
     private void PutToppingsBack() => Array.Fill(_toppings, true);
 }
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private ButtonsPage? _buttonsPage;
-
-    private void ShowButtons(Ui<Command> ui) => (_buttonsPage ??= new ButtonsPage(this)).Render(ui);
-
-    private static void UpdateButtons(Msg msg)
-    {
-    }
-}

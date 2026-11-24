@@ -14,7 +14,6 @@ public class ReorderTests
     private sealed class TabsApp : UiApp<SubMsg>
     {
         public readonly List<int> Order = [0, 1, 2];
-        public new DragState Drag => base.Drag;
 
         protected override void Render(Ui<SubMsg> ui)
         {

@@ -807,19 +807,3 @@ public sealed partial class MenusPage
         _fileSelected = -1;
     }
 }
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private readonly MenusPage _menusPage = new();
-
-    private void ShowMenus(Ui<Command> ui) => _menusPage.Render(ui);
-
-    private static void InitMenus()
-    {
-    }
-
-    private static void UpdateMenus(Msg msg)
-    {
-    }
-}

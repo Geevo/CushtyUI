@@ -379,15 +379,3 @@ public sealed partial class HomePage(GalleryApp app)
     [Command]
     private void Boost() => _heroOn = !_heroOn;
 }
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private HomePage? _homePage;
-
-    private void ShowHome(Ui<Command> ui) => (_homePage ??= new(this)).Render(ui);
-
-    private static void UpdateHome(Msg msg)
-    {
-    }
-}

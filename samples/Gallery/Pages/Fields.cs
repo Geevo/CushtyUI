@@ -9,14 +9,6 @@ using static Parts;
 
 public sealed partial class FieldsPage
 {
-    internal static readonly string[] Cities =
-    [
-        "Amsterdam", "Athens", "Barcelona", "Berlin", "Bristol", "Brussels", "Budapest", "Copenhagen", "Dublin",
-        "Edinburgh", "Florence", "Geneva", "Hamburg", "Helsinki", "Krakow", "Lisbon", "London", "Lyon", "Madrid",
-        "Manchester", "Milan", "Munich", "Naples", "Oslo", "Paris", "Porto", "Prague", "Reykjavik", "Riga", "Rome",
-        "Seville", "Stockholm", "Tallinn", "Valencia", "Venice", "Vienna", "Vilnius", "Warsaw", "Zurich",
-    ];
-
     internal static readonly string[] Labels =
         ["design", "bug", "docs", "motion", "speed", "text", "glass", "keyboard", "screen reader"];
 
@@ -44,13 +36,13 @@ public sealed partial class FieldsPage
     private readonly ColorState _colour = new(ColorF.FromRgb(0x18B6F5));
     private readonly SelectState _plan = new(1);
     private readonly ComboState _city = new();
-    private readonly List<string> _cityMatches = new(Cities.Length);
+    private readonly List<string> _cityMatches = new(SampleData.Cities.Length);
     private readonly ChipState _labels = MakeLabels();
     private readonly List<string> _labelMatches = new(Labels.Length);
 
     public FieldsPage()
     {
-        Match(Cities, "", _cityMatches);
+        Match(SampleData.Cities, "", _cityMatches);
         Match(Labels, "", _labelMatches, _labels.Chips);
     }
 
@@ -306,7 +298,7 @@ public sealed partial class FieldsPage
     private void CityChanged()
     {
         if (_city.Event == ComboEvent.Edited)
-            Match(Cities, _city.Editor.Text, _cityMatches);
+            Match(SampleData.Cities, _city.Editor.Text, _cityMatches);
     }
 
     [Command]
@@ -315,27 +307,4 @@ public sealed partial class FieldsPage
         if (_labels.Event is ComboEvent.Edited or ComboEvent.ChipAdded or ComboEvent.ChipRemoved)
             Match(Labels, _labels.Editor.Text, _labelMatches, _labels.Chips);
     }
-}
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private readonly FieldsPage _fieldsPage = new();
-
-    private void ShowFields(Ui<Command> ui) => _fieldsPage.Render(ui);
-
-    private static void UpdateFields(Msg msg)
-    {
-    }
-
-    // GalleryApp's constructor still fills the suggestions FieldsPage now fills in its own; these take them until
-    // those two lines go.
-    private static string[] Cities => FieldsPage.Cities;
-    private static string[] Labels => FieldsPage.Labels;
-    private readonly List<string> _cityMatches = [];
-    private readonly List<string> _labelMatches = [];
-    private readonly ChipState _labels = new();
-
-    private static void Match(string[] all, ReadOnlySpan<char> text, List<string> into, List<string>? except = null) =>
-        FieldsPage.Match(all, text, into, except);
 }

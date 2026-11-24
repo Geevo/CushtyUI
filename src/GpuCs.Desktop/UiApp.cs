@@ -44,10 +44,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     private double _tooltipDue = double.PositiveInfinity, _tooltipHiddenAt = double.NegativeInfinity;
 
     /// <summary>The drag in progress, if any: read it in <see cref="Render"/> and while <see cref="Update"/> handles a drop.</summary>
-    protected DragState Drag => _ui.Drag;
+    public DragState Drag => _ui.Drag;
 
     /// <summary>The retained tree (available from <see cref="Started"/> on).</summary>
-    protected ElementTree<TMsg> Tree => _tree ?? throw new InvalidOperationException("The app has not started.");
+    public ElementTree<TMsg> Tree => _tree ?? throw new InvalidOperationException("The app has not started.");
 
     public override ISemanticTree? SemanticTree => _tree;
 
@@ -83,7 +83,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     protected virtual void OnTick(UiContext ui) { }
 
     /// <summary>Requests a re-render after the current event batch.</summary>
-    protected void Invalidate() => _invalid = true;
+    public void Invalidate() => _invalid = true;
 
     /// <summary>
     /// The window's theme: <see cref="GpuCs.UI.Theme.Dark"/> (the default), <see cref="GpuCs.UI.Theme.Light"/>,
@@ -248,10 +248,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     /// Shows a native file dialog over this window. When the user answers (or cancels), <paramref name="onAnswer"/>
     /// is delivered to <see cref="Update"/> with the answer in <see cref="FileDialogAnswer"/>.
     /// </summary>
-    protected void ShowFileDialog(UiContext ui, FileDialog dialog, TMsg onAnswer) => _dialogs.Add((ui.ShowFileDialog(dialog), onAnswer));
+    public void ShowFileDialog(UiContext ui, FileDialog dialog, TMsg onAnswer) => _dialogs.Add((ui.ShowFileDialog(dialog), onAnswer));
 
     /// <summary>The file dialog answer being delivered: read it while <see cref="Update"/> handles the dialog's message.</summary>
-    protected FileDialogResult FileDialogAnswer => _dialogResult ?? throw new InvalidOperationException("No file dialog answer is being delivered.");
+    public FileDialogResult FileDialogAnswer => _dialogResult ?? throw new InvalidOperationException("No file dialog answer is being delivered.");
 
     public sealed override void OnFileDialog(UiContext ui, FileDialogResult result)
     {
@@ -1058,30 +1058,30 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
     /// <summary>The modifier keys held at the press, release, key or wheel that sent the message <see cref="Update"/>
     /// is handling: Ctrl or Shift on a row's <c>OnClick</c> to add to a selection or extend it.</summary>
-    protected KeyModifiers Modifiers => _eventModifiers;
+    public KeyModifiers Modifiers => _eventModifiers;
 
     // Focus and reveal requests from Update, run once the render that may add their element is laid out.
     private readonly List<(byte Kind, string Key, int Row)> _requests = [];
 
     /// <summary>Focuses the element keyed <paramref name="key"/> (the first one) once this update's render is laid
     /// out, so it can be an element the render adds: "/" focusing the search box, a dialog's first field.</summary>
-    protected void Focus(string key) { _requests.Add((0, key, 0)); Invalidate(); }
+    public void Focus(string key) { _requests.Add((0, key, 0)); Invalidate(); }
 
     /// <summary>Focuses the element with this int key (the first one) once this update's render is laid out: a card
     /// a key just moved to another column, which makes it a new element there.</summary>
-    protected void Focus(int key) { _requests.Add((4, "", key)); Invalidate(); }
+    public void Focus(int key) { _requests.Add((4, "", key)); Invalidate(); }
 
     /// <summary>Selects all the text in the <c>Selectable()</c> element keyed <paramref name="key"/>, after this
     /// update's render: a context menu's Select all.</summary>
-    protected void SelectAllText(string key) { _requests.Add((3, key, 0)); Invalidate(); }
+    public void SelectAllText(string key) { _requests.Add((3, key, 0)); Invalidate(); }
 
     /// <summary>Scrolls the element keyed <paramref name="key"/> into view in its scroller, after this update's render.</summary>
-    protected void ScrollIntoView(string key) { _requests.Add((1, key, 0)); Invalidate(); }
+    public void ScrollIntoView(string key) { _requests.Add((1, key, 0)); Invalidate(); }
 
     /// <summary>Scrolls row <paramref name="row"/> of the <c>Virtualize</c> list keyed <paramref name="listKey"/>
     /// into view, after this update's render; the row needn't be realised (a key moving the selection past the
     /// rows on screen).</summary>
-    protected void ScrollToRow(string listKey, int row) { _requests.Add((2, listKey, row)); Invalidate(); }
+    public void ScrollToRow(string listKey, int row) { _requests.Add((2, listKey, row)); Invalidate(); }
 
     // A focus whose element isn't there yet because a ScrollToRow beside it has only started scrolling its row in:
     // tried again after each render until the scroll realises the row, for up to a second. End in a long list,
@@ -1135,10 +1135,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     /// An element's rectangle in the window as last presented, found by its key (the first with that key). For
     /// placing a popup or a drop line from <see cref="Update"/>. Empty if no element has the key.
     /// </summary>
-    protected RectF BoundsOf(string key) => Tree.TryGetBounds(key, out RectF r) ? r : default;
+    public RectF BoundsOf(string key) => Tree.TryGetBounds(key, out RectF r) ? r : default;
 
     /// <inheritdoc cref="BoundsOf(string)"/>
-    protected RectF BoundsOf(int key) => Tree.TryGetBounds(key, out RectF r) ? r : default;
+    public RectF BoundsOf(int key) => Tree.TryGetBounds(key, out RectF r) ? r : default;
 
     bool ISemanticActions.SetText(int visualId, string text)
     {

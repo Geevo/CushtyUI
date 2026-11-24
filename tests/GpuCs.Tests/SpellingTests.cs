@@ -472,8 +472,8 @@ public class SpellingTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new GalleryApp(Page.Mail, dark ? 1 : 0) { Checker = Prose() };
-        app.MailTo.Chips.Add("Ann Archer");
-        app.MailTo.Chips.Add("Bob Baker");
+        app.Mail.To.Chips.Add("Ann Archer");
+        app.Mail.To.Chips.Add("Bob Baker");
         using HeadlessHost host = GalleryTests.Open(app, fonts, scale);
         host.Settle();
         host.TypeInto("Subject", "Plans for the lauch");

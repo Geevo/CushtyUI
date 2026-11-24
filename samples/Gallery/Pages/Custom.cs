@@ -813,27 +813,3 @@ public sealed partial class CustomPage(GalleryApp gallery)
         _loadError = null;
     }
 }
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private CustomPage? _customPage;
-
-    private CustomPage CustomPage => _customPage ??= new CustomPage(this);
-
-    /// <summary>How long the pretend fetch takes, in ms (the probe uses less).</summary>
-    public int LoadDelay
-    {
-        get => CustomPage.LoadDelay;
-        set => CustomPage.LoadDelay = value;
-    }
-
-    /// <summary>The star under the pointer, 0 for none.</summary>
-    public int RatingHovered => CustomPage.RatingHovered;
-
-    private void ShowCustom(Ui<Command> ui) => CustomPage.Render(ui);
-
-    private static void UpdateCustom(Msg msg)
-    {
-    }
-}

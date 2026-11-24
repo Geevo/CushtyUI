@@ -701,18 +701,3 @@ public sealed partial class LayoutPage(GalleryApp app)
     [Command]
     private void ToggleOffline() => _offline = !_offline;
 }
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private LayoutPage? _layoutPage;
-
-    // The window's element tree, for a page to read where its elements were laid out.
-    internal new ElementTree<Command> Tree => base.Tree;
-
-    private void ShowLayout(Ui<Command> ui) => (_layoutPage ??= new(this)).Render(ui);
-
-    private static void UpdateLayout(Msg msg)
-    {
-    }
-}

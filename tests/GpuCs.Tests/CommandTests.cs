@@ -99,6 +99,48 @@ internal sealed class AsyncCommandApp : UiApp
     }
 }
 
+/// <summary>
+/// A page in a class of its own, as a large app's pages are: it isn't a <see cref="UiApp"/>, so it reaches the window
+/// through the app it's given, focusing a field it has just shown and reading where an element was laid out.
+/// </summary>
+internal sealed class InvitePage(UiApp app)
+{
+    private static readonly Action<InvitePage> s_inviteCommand = static page => page.Invite();
+
+    private readonly TextEditor _email = new();
+    private bool _inviting;
+    public RectF InviteBounds;
+
+    private Command InviteCommand => Command.Of(this, s_inviteCommand);
+
+    private void Invite()
+    {
+        _inviting = true;
+        app.Focus("email");
+        InviteBounds = app.BoundsOf("invite");
+    }
+
+    public void Render(Ui<Command> ui)
+    {
+        ui.Button(InviteCommand, "Invite").Key("invite");
+        if (_inviting)
+            ui.TextField(_email).Key("email").Label("Email");
+    }
+}
+
+internal sealed class InviteApp : UiApp
+{
+    public readonly InvitePage Page;
+
+    public InviteApp() => Page = new InvitePage(this);
+
+    protected override void Render(Ui<Command> ui)
+    {
+        ui.Root.Padding(16).Gap(8);
+        Page.Render(ui);
+    }
+}
+
 public class CommandTests
 {
     private static HeadlessHost Open(UiApp app, FontLibrary fonts) =>
@@ -229,5 +271,20 @@ public class CommandTests
         await Assert.That(app.Error).IsTrue();
         await Assert.That(host.Find("Check", Role.Button).VisualId).IsEqualTo(check);
         await Assert.That(host.Find("Save", Role.Button).VisualId).IsEqualTo(save);
+    }
+
+    // UiApp kept Focus, BoundsOf, Tree, Drag, ScrollToRow and the file dialog protected, so a page of its own had the
+    // app forward each: the Gallery's pages had grown a dozen forwarders under as many names.
+    [Test]
+    public async Task APageOfItsOwnReachesTheWindowThroughItsApp()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new InviteApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Click("Invite", Role.Button);
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Email");
+        await Assert.That(app.Page.InviteBounds.Width).IsGreaterThan(0);
     }
 }

@@ -21,7 +21,7 @@ public sealed partial class MotionPage(GalleryApp app)
         "0.80 s, bounce −0.4",
         "0.60 s, bounce 0.6",
     ];
-    internal static readonly ColorF[] LaneColors =
+    private static readonly ColorF[] LaneColors =
     [
         ColorF.FromRgb(0x4F8CFF),
         ColorF.FromRgb(0x2BB894),
@@ -676,26 +676,4 @@ public sealed partial class MotionPage(GalleryApp app)
 
     [Command]
     private void MoveChips() => _moved = !_moved;
-}
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private MotionPage? _motionPage;
-
-    // Drag and drop's notices take their colours from the lanes.
-    internal static ColorF[] LaneColors => MotionPage.LaneColors;
-
-    // Named as the field it was, which the shell's timer in Dialogs.cs reads.
-#pragma warning disable IDE1006
-    private double _saveDue => _motionPage?.SaveDue ?? double.PositiveInfinity;
-#pragma warning restore IDE1006
-
-    private void ShowMotion(Ui<Command> ui) => (_motionPage ??= new(this)).Render(ui);
-
-    private void MotionTick(double now) => _motionPage?.Tick(now);
-
-    private static void UpdateMotion(UiContext ctx, Msg msg)
-    {
-    }
 }

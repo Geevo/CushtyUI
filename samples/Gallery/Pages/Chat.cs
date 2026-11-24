@@ -1209,7 +1209,7 @@ public sealed partial class ChatPage
         }
         // Sending from up the history goes to the end to show it.
         if (!channel.Rows.AtEnd)
-            _app.ChatScrollToRow("chat-list", channel.Messages.Count - 1);
+            _app.ScrollToRow("chat-list", channel.Messages.Count - 1);
     }
 
     [Command]
@@ -1222,7 +1222,7 @@ public sealed partial class ChatPage
         _channels[_current].Unread = 0;
         if (_channels[_current].Rows.AtEnd)
             _channels[_current].NewBelow = 0;
-        _app.ChatFocus("chat-box");
+        _app.Focus("chat-box");
     }
 
     // The list scrolled to its end or near its start: what came in is read, and older history starts to load.
@@ -1244,7 +1244,7 @@ public sealed partial class ChatPage
     {
         Channel channel = _channels[_current];
         channel.NewBelow = 0;
-        _app.ChatScrollToRow("chat-list", channel.Messages.Count - 1);
+        _app.ScrollToRow("chat-list", channel.Messages.Count - 1);
     }
 
     [Command]
@@ -1263,7 +1263,7 @@ public sealed partial class ChatPage
     private void Send()
     {
         SendDraft(_channels[_current]);
-        _app.ChatFocus("chat-box");
+        _app.Focus("chat-box");
     }
 
     [Command]
@@ -1284,7 +1284,7 @@ public sealed partial class ChatPage
     private void Reply(int id)
     {
         _replyTo = id;
-        _app.ChatFocus("chat-box");
+        _app.Focus("chat-box");
     }
 
     [Command]
@@ -1297,28 +1297,8 @@ public sealed partial class ChatPage
         int index = IndexOf(_channels[_current], id);
         if (index < 0)
             return;
-        _app.ChatScrollToRow("chat-list", index);
+        _app.ScrollToRow("chat-list", index);
         _flash = id;
         _flashUntil = _clock + 1.6;
     }
-}
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private ChatPage? _chatPage;
-
-    private void ShowChat(Ui<Command> ui) => (_chatPage ??= new ChatPage(this)).Render(ui);
-
-    private static void UpdateChat(UiContext ctx, Msg msg)
-    {
-    }
-
-    private double ChatNextTick() => _chatPage?.NextTick() ?? double.PositiveInfinity;
-
-    private void ChatTick(double now) => _chatPage?.Tick(now);
-
-    internal void ChatFocus(string key) => Focus(key);
-
-    internal void ChatScrollToRow(string listKey, int row) => ScrollToRow(listKey, row);
 }

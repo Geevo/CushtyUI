@@ -16,84 +16,6 @@ public enum Page : byte
     Board, Inbox, Files, Editor, Stocks, Rmm, Chat, Mail, Settings, Glass, Springs,
 }
 
-public enum Act : ushort
-{
-    None, Go, Mode, Accent, Motion, Search, FocusSearch, SearchKey,
-    Click, Like, Check, Radio, Switch, Segment, RemoveChip, ResetChips,
-    HeroSwitch, HeroSlider,
-    TextWidth, Link,
-    Field, Reveal, City, Labels,
-    PeopleSearch, Person, OrderTable, Folders, Tile,
-    FlexDirection, FlexJustify, FlexAlign, FlexGap, GrowWeight, GrowReset, GridPreset, WrapWidth, Split, Place,
-    SectionTab, Expand, Question, LayoutCheck, LayoutRoom,
-    MenuOpen, MenuClose, SubOpen, SubClose,
-    NoteBold, NoteItalic, NoteSize, NoteAlign, NotePaper, NoteBlank, NoteRevert, NoteUndo, NoteCount,
-    FileSelect, FileMenu, FileMenuClose, FileSubOpen, FileSubClose,
-    FileOpen, FileStar, FileColour, FileDuplicate, FileDelete, FilesReset,
-    SideOpen, SideClose, ReminderOpen, ReminderClose, ReminderPick,
-    ToolLike, ToolBoost, ToolWatch, ToolAdd,
-    DialogOpen, DialogCancel, RenameEdit, RenameSave, DeleteYes, DiscardYes, DocRestore,
-    BannerClose, BannerAction, BannersReset,
-    ToastSave, ToastArchive, ToastFail, ToastBurst, ToastChanged,
-    UploadRun, UploadReset, SyncRun, PickFile, FilePicked,
-    PaletteOpen, ExportOpen, Exported, WindowClosed,
-    RichChanged, RichNote, RichMark, RichBlock, RichIndent, RichOutdent, RichClear, RichUndo, RichRedo, RichView,
-    RichPaste, RichReset,
-    RichLinkKey, RichLinkOpen, RichLinkSave, RichLinkRemove, RichLinkCancel,
-    DrawLift, DrawAngle, DrawCorner, DrawLine, DrawIcon, DrawFit, DrawPick, DrawPicked, DrawOwnClear,
-    DrawTurn, DrawGrow, DrawNudge, DrawFade, DrawTransformReset, DrawPress,
-    MotionPill, MotionAllPills, MotionSend, MotionSlide, MotionSave, MotionSaveReset, MotionPanel, MotionKind,
-    MotionNext, MotionPrev, MotionCluster, MotionClusterPick,
-    MotionGlass, MotionReduce, MotionMode, MotionMove,
-    DragListDrop, DragRowKey, DragListReset, DragBucket, DragTray, DragSortReset, DragBoard, DragBin, DragBoardClear,
-    DragSwipe, DragSwipeKey, DragSwipeReset, DragFiles, DragFilesClear,
-    CustomKnob, CustomRate, CustomStarKey, CustomStarHover, CustomPad, CustomPadKey, CustomPadX, CustomPadY, CustomSky,
-    CustomAlarm, CustomLoad, CustomLoaded,
-    CustomLoadFailed, CustomLoadClear,
-    BoardSearch, BoardTag, BoardDrop, BoardKey, BoardOpen, BoardClose, BoardStep, BoardMoveTo, BoardDelete, BoardAdd,
-    InboxFolder, InboxUnreadOnly, InboxSearch, InboxOpen, InboxStar, InboxUnread, InboxArchive, InboxKey,
-    BrowserTree, BrowserTable, BrowserSplit, BrowserBack, BrowserForward, BrowserUp, BrowserCrumb, BrowserFilter,
-    BrowserNewFolder, BrowserDelete, BrowserDeleteYes,
-    BrowserDeleteNo,
-    BrowserMenu, BrowserMenuClose, BrowserOpen, BrowserSelectAll, BrowserKey,
-    EditorMenu, EditorMenuClose, EditorSub, EditorSubClose, EditorChanged, EditorSplit, EditorNew, EditorOpen,
-    EditorOpened, EditorDrop, EditorSave, EditorSaveAs,
-    EditorExport, EditorSaved,
-    EditorClose, EditorCloseSave, EditorCloseDiscard, EditorCloseCancel, EditorTab, EditorTabStep, EditorTabDrop,
-    EditorTabMove, EditorStyle, EditorSelectAll,
-    EditorCut, EditorCopy, EditorPaste,
-    EditorFind, EditorFindText, EditorFindCase, EditorFindNext, EditorFindPrev, EditorFindKey, EditorFindClose,
-    EditorOutlineGo, EditorOutlineToggle,
-    EditorStatusToggle,
-    EditorZoom, EditorZoomTo, EditorContext, EditorContextClose, EditorSuggest, EditorLearn, EditorIgnore, EditorKeys,
-    EditorAbout, EditorDialogClose,
-    StockSelect, StockRange, StockResize, StockHover, StockDrop, StockKey, StockSide, StockType, StockShares,
-    StockLimit, StockReview, StockReviewClose,
-    StockPlace, StockCancelOrder,
-    ChatOpen, ChatEdges, ChatLatest, ChatKey, ChatSend, ChatDraft, ChatHeart, ChatCheck, ChatReply, ChatReplyCancel,
-    ChatQuote,
-    GlassTab, GlassTabLook, GlassLook, GlassSolid, GlassPlayer, GlassCluster, GlassPlay, GlassNotify, GlassDismiss,
-    LabPreset, LabSlide, LabStage,
-    ComposeTo, ComposeCc, ComposeBcc, ComposeCopies, ComposeSend, ComposeDiscard, ComposeSentClose, ComposeBody,
-    ComposeMenu, ComposeMenuClose, ComposeFamily, ComposeSize,
-    ComposeColour,
-    ComposeMark, ComposeBlock, ComposeClear, ComposeLink, ComposeLinkOk, ComposeLinkRemove, ComposeLinkCancel,
-    ComposeContext, ComposeContextClose, ComposeCut, ComposeCopy,
-    ComposePaste,
-    ComposeSuggestion, ComposeLearn, ComposeIgnore, ComposeSpelling, ComposeLanguage,
-    FleetFilter, FleetSearch, FleetTable, FleetAlertOpen, FleetAck, FleetAckAll, FleetRestart, FleetRestartYes,
-    FleetRestartNo, FleetWake, FleetMenu,
-    FleetMenuClose, FleetScript, FleetUpdates,
-}
-
-// The pages that aren't classes of their own yet still send these, each a command that calls Handle.
-public readonly record struct Msg(Act Action, int Id = 0)
-{
-    private static readonly Action<GalleryApp, UiContext, Msg> HandleMsg = static (app, ui, msg) => app.Handle(ui, msg);
-
-    public static implicit operator Command(Msg msg) => Command.ForApp(HandleMsg, msg);
-}
-
 public sealed partial class GalleryApp : UiApp
 {
     public const int Width = 1320;
@@ -139,31 +61,58 @@ public sealed partial class GalleryApp : UiApp
     private int _motion = 1;
     private readonly TextEditor _search = new();
     private readonly KeyState _searchKey = new();
-    private double _now;
-    private readonly SettingsPage _settings;
+
+    // The stack of toasts in the window's corner, which the shell draws and every page can add to.
+    private readonly ToastState _toasts = new(3);
+
+    // Each page is made the first time it's shown, and keeps its state from then on.
+    private HomePage? _home;
+    private TextPage? _text;
+    private ButtonsPage? _buttons;
+    private FieldsPage? _fields;
+    private RichPage? _rich;
+    private ListsPage? _lists;
+    private LayoutPage? _layout;
+    private MenusPage? _menus;
+    private DialogsPage? _dialogs;
+    private DrawingPage? _drawing;
+    private MotionPage? _motionPage;
+    private DragPage? _drag;
+    private CustomPage? _custom;
+    private BoardPage? _board;
+    private InboxPage? _inbox;
+    private FilesPage? _files;
+    private EditorPage? _editor;
+    private StocksPage? _stocks;
+    private RmmPage? _rmm;
+    private ChatPage? _chat;
+    private MailPage? _mail;
+    private SettingsPage? _settings;
+    private GlassPage? _glass;
+    private SpringsPage? _springs;
 
     public GalleryApp(Page page = Page.Home, int mode = 2, int accent = 0, int motion = 1)
     {
-        _settings = new SettingsPage(_toasts);
         _page = page;
         _motion = motion;
         _mode = mode;
         _accent = accent;
         Theme = Look.Make(_mode, _accent);
-        Match(Cities, "", _cityMatches);
-        Match(Labels, "", _labelMatches, _labels.Chips);
-        InitLists();
-        InitMenus();
     }
 
     public Page CurrentPage => _page;
     public int Accent => _accent;
+    internal ToastState Toasts => _toasts;
+
+    // What the tests drive on the pages that have them.
+    internal CustomPage Custom => _custom ??= new CustomPage(this);
+    internal MailPage Mail => _mail ??= new MailPage(this);
 
     protected override void Render(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         ui.Root.Fill(theme.Background);
-        ui.Shortcut('k', KeyModifiers.Ctrl, new Msg(Act.FocusSearch));
+        ui.Shortcut('k', KeyModifiers.Ctrl, FocusSearchCommand);
         Glow(ui);
         if (ui.CustomFrame)
             TitleBar(ui);
@@ -186,84 +135,89 @@ public sealed partial class GalleryApp : UiApp
                 morph: 1))
             using (ui.Column(key: 1, fillWidth: true, maxWidth: 1060, gap: 28))
             {
-                switch (_page)
-                {
-                    case Page.Home:
-                        ShowHome(ui);
-                        break;
-                    case Page.Text:
-                        ShowText(ui);
-                        break;
-                    case Page.Buttons:
-                        ShowButtons(ui);
-                        break;
-                    case Page.Fields:
-                        ShowFields(ui);
-                        break;
-                    case Page.Rich:
-                        ShowRich(ui);
-                        break;
-                    case Page.Lists:
-                        ShowLists(ui);
-                        break;
-                    case Page.Layout:
-                        ShowLayout(ui);
-                        break;
-                    case Page.Menus:
-                        ShowMenus(ui);
-                        break;
-                    case Page.Dialogs:
-                        ShowDialogs(ui);
-                        break;
-                    case Page.Drawing:
-                        ShowDrawing(ui);
-                        break;
-                    case Page.Motion:
-                        ShowMotion(ui);
-                        break;
-                    case Page.Drag:
-                        ShowDrag(ui);
-                        break;
-                    case Page.Custom:
-                        ShowCustom(ui);
-                        break;
-                    case Page.Board:
-                        ShowBoard(ui);
-                        break;
-                    case Page.Inbox:
-                        ShowInbox(ui);
-                        break;
-                    case Page.Files:
-                        ShowFiles(ui);
-                        break;
-                    case Page.Editor:
-                        ShowEditor(ui);
-                        break;
-                    case Page.Stocks:
-                        ShowStocks(ui);
-                        break;
-                    case Page.Rmm:
-                        ShowRmm(ui);
-                        break;
-                    case Page.Chat:
-                        ShowChat(ui);
-                        break;
-                    case Page.Mail:
-                        ShowMail(ui);
-                        break;
-                    case Page.Settings:
-                        _settings.Render(ui);
-                        break;
-                    case Page.Glass:
-                        ShowGlass(ui);
-                        break;
-                    case Page.Springs:
-                        ShowSprings(ui);
-                        break;
-                }
+                ShowPage(ui);
             }
         }
-        ui.Toasts(_toasts, new Msg(Act.ToastChanged));
+        ui.Toasts(_toasts, ToastChangedCommand);
+    }
+
+    private void ShowPage(Ui<Command> ui)
+    {
+        switch (_page)
+        {
+            case Page.Home:
+                (_home ??= new HomePage(this)).Render(ui);
+                break;
+            case Page.Text:
+                (_text ??= new TextPage()).Render(ui);
+                break;
+            case Page.Buttons:
+                (_buttons ??= new ButtonsPage(this)).Render(ui);
+                break;
+            case Page.Fields:
+                (_fields ??= new FieldsPage()).Render(ui);
+                break;
+            case Page.Rich:
+                (_rich ??= new RichPage(this)).Render(ui);
+                break;
+            case Page.Lists:
+                (_lists ??= new ListsPage()).Render(ui);
+                break;
+            case Page.Layout:
+                (_layout ??= new LayoutPage(this)).Render(ui);
+                break;
+            case Page.Menus:
+                (_menus ??= new MenusPage()).Render(ui);
+                break;
+            case Page.Dialogs:
+                Dialogs.Render(ui);
+                break;
+            case Page.Drawing:
+                (_drawing ??= new DrawingPage(this)).Render(ui);
+                break;
+            case Page.Motion:
+                (_motionPage ??= new MotionPage(this)).Render(ui);
+                break;
+            case Page.Drag:
+                (_drag ??= new DragPage(Drag)).Render(ui);
+                break;
+            case Page.Custom:
+                Custom.Render(ui);
+                break;
+            case Page.Board:
+                (_board ??= new BoardPage(this)).Render(ui);
+                break;
+            case Page.Inbox:
+                (_inbox ??= new InboxPage(this)).Render(ui);
+                break;
+            case Page.Files:
+                (_files ??= new FilesPage(this)).Render(ui);
+                break;
+            case Page.Editor:
+                (_editor ??= new EditorPage(this)).Render(ui);
+                break;
+            case Page.Stocks:
+                (_stocks ??= new StocksPage(_toasts, Tree, Drag)).Render(ui);
+                break;
+            case Page.Rmm:
+                (_rmm ??= new RmmPage(_toasts, ScrollToRow)).Render(ui);
+                break;
+            case Page.Chat:
+                (_chat ??= new ChatPage(this)).Render(ui);
+                break;
+            case Page.Mail:
+                Mail.Render(ui);
+                break;
+            case Page.Settings:
+                (_settings ??= new SettingsPage(_toasts)).Render(ui);
+                break;
+            case Page.Glass:
+                (_glass ??= new GlassPage(this)).Render(ui);
+                break;
+            case Page.Springs:
+                (_springs ??= new SpringsPage(this)).Render(ui);
+                break;
+        }
     }
 
     // Down the sidebar the new page comes up from below; back up it, down from above.
@@ -377,8 +331,7 @@ public sealed partial class GalleryApp : UiApp
                     grow: true,
                     padding: (0, 6),
                     fill: ColorF.Transparent,
-                    border: (0, ColorF.Transparent),
-                    onChange: new Msg(Act.Search)).OnKey(_searchKey, new Msg(Act.SearchKey));
+                    border: (0, ColorF.Transparent)).OnKey(_searchKey, SearchKeyCommand);
                 if (_search.Text.Length == 0)
                 {
                     ui.Text(
@@ -438,12 +391,12 @@ public sealed partial class GalleryApp : UiApp
                 using (ui.Segmented(key: 1, label: "Appearance"))
                 {
                     for (int i = 0; i < Modes.Length; i++)
-                        ui.Segment(_mode == i, new Msg(Act.Mode, i), Modes[i], key: i + 1, grow: true);
+                        ui.Segment(_mode == i, PickModeCommand(i), Modes[i], key: i + 1, grow: true);
                 }
                 using (ui.Segmented(key: 3, label: "Page transition"))
                 {
                     for (int i = 0; i < Motions.Length; i++)
-                        ui.Segment(_motion == i, new Msg(Act.Motion, i), Motions[i], key: i + 1, grow: true);
+                        ui.Segment(_motion == i, PickMotionCommand(i), Motions[i], key: i + 1, grow: true);
                 }
                 using (ui.Row(key: 2, role: Role.RadioGroup, label: "Accent", gap: 8, alignItems: Align.Center))
                 {
@@ -460,7 +413,7 @@ public sealed partial class GalleryApp : UiApp
                             center: true,
                             radius: 13,
                             border: (2, ring),
-                            onClick: new Msg(Act.Accent, accent)).Role(Role.RadioButton, on))
+                            onClick: PickAccentCommand(accent)).Role(Role.RadioButton, on))
                             ui.Box(key: 1, role: Role.Decoration, size: 18, radius: 9, fill: Look.Accents[accent]);
                     }
                 }
@@ -486,7 +439,7 @@ public sealed partial class GalleryApp : UiApp
             fill: fill,
             hoverFill: hoverFill,
             pressedFill: theme.Pressed,
-            onClick: new Msg(Act.Go, (int)entry.Page)).Role(Role.Tab, selected))
+            onClick: GoCommand(entry.Page)).Role(Role.Tab, selected))
         {
             ui.Icon(entry.Icon, key: 1, role: Role.Decoration, size: 18, textColor: iconColor);
             ui.Text(
@@ -499,7 +452,8 @@ public sealed partial class GalleryApp : UiApp
     }
 
     // Enter opens the first page that matches; Escape clears the search, or leaves the field when it is empty.
-    private void SearchKey()
+    [Command]
+    private void SearchKey(UiContext ui)
     {
         if (_searchKey.Is(Keys.Enter) || _searchKey.Is(Keys.KeypadEnter))
         {
@@ -519,7 +473,7 @@ public sealed partial class GalleryApp : UiApp
             if (_search.Text.Length > 0)
                 _search.SetText("");
             else
-                Tree.Focus(-1, _now);
+                Tree.Focus(-1, ui.Now);
         }
         else
         {
@@ -527,6 +481,7 @@ public sealed partial class GalleryApp : UiApp
         }
     }
 
+    [Command]
     internal void Go(Page page)
     {
         if (page == _page)
@@ -567,60 +522,69 @@ public sealed partial class GalleryApp : UiApp
     }
 
 
-    internal void Handle(UiContext ctx, Msg msg)
+    [Command]
+    private void PickMotion(int motion) => _motion = motion;
+
+    [Command]
+    private void PickMode(int mode)
     {
-        switch (msg.Action)
-        {
-            case Act.Go:
-                Go((Page)msg.Id);
-                break;
-            case Act.Motion:
-                _motion = msg.Id;
-                break;
-            case Act.Mode:
-                _mode = msg.Id;
-                Theme = Look.Make(_mode, _accent);
-                ThemeWindows();
-                break;
-            case Act.Accent:
-                _accent = msg.Id;
-                Theme = Look.Make(_mode, _accent);
-                ThemeWindows();
-                break;
-            case Act.Search:
-                break; // the sidebar filters as it renders
-            case Act.FocusSearch:
-                Tree.FocusKeyed("search", ctx.Now);
-                break;
-            case Act.SearchKey:
-                _now = ctx.Now;
-                SearchKey();
-                break;
-            default:
-                UpdateButtons(msg);
-                UpdateHome(msg);
-                UpdateText(msg);
-                UpdateFields(msg);
-                UpdateRich(msg);
-                UpdateLists(msg);
-                UpdateLayout(msg);
-                UpdateMenus(msg);
-                UpdateDialogs(ctx, msg);
-                UpdateDrawing(ctx, msg);
-                UpdateMotion(ctx, msg);
-                UpdateDrag(msg);
-                UpdateCustom(msg);
-                UpdateBoard(msg);
-                UpdateInbox(msg);
-                UpdateFiles(msg);
-                UpdateEditor(ctx, msg);
-                UpdateStocks(ctx, msg);
-                UpdateRmm(ctx, msg);
-                UpdateChat(ctx, msg);
-                UpdateMail(ctx, msg);
-                UpdateGlass(msg);
-                UpdateSprings(msg);
-                break;
-        }
+        _mode = mode;
+        Theme = Look.Make(_mode, _accent);
+        ThemeWindows();
+    }
+
+    // The sidebar's swatches and the palette window pick the accent.
+    [Command]
+    internal void PickAccent(int accent)
+    {
+        _accent = accent;
+        Theme = Look.Make(_mode, _accent);
+        ThemeWindows();
+    }
+
+    // Keeps the windows Dialogs opened in this window's look when its mode or accent changes.
+    private void ThemeWindows() => _dialogs?.ThemeWindows(Theme);
+
+    [Command]
+    private void FocusSearch(UiContext ui) => Tree.FocusKeyed("search", ui.Now);
+
+    // A toast closed or its action was pressed: the pages whose toasts have an Undo, or count what closed, hear it.
+    [Command]
+    private void ToastChanged()
+    {
+        _dialogs?.ToastChanged();
+        _mail?.ToastChanged();
+    }
+
+    private DialogsPage Dialogs => _dialogs ??= new DialogsPage(this, _toasts);
+
+    // The soonest of the pages' timers: the window sleeps until then. Stocks and RMM move only while shown.
+    protected override double NextTick(UiContext ui)
+    {
+        double next = double.PositiveInfinity;
+        if (_dialogs != null)
+            next = Math.Min(next, _dialogs.NextTick());
+        if (_motionPage != null)
+            next = Math.Min(next, _motionPage.SaveDue);
+        if (_chat != null)
+            next = Math.Min(next, _chat.NextTick());
+        if (_page == Page.Stocks && _stocks != null)
+            next = Math.Min(next, _stocks.NextTick());
+        if (_page == Page.Rmm && _rmm != null)
+            next = Math.Min(next, _rmm.NextTick());
+        return next;
+    }
+
+    protected override void OnTick(UiContext ui)
+    {
+        double now = ui.Now;
+        if (_page == Page.Stocks)
+            _stocks?.Tick(now);
+        if (_page == Page.Rmm)
+            _rmm?.Tick(now);
+        _chat?.Tick(now);
+        _dialogs?.Tick(now);
+        _motionPage?.Tick(now);
+        Invalidate();
     }
 }

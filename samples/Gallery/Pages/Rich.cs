@@ -322,20 +322,6 @@ public sealed partial class RichPage
     }
 }
 
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private RichPage? _richPage;
-
-    private RichPage RichPage => _richPage ??= new RichPage(this);
-
-    private void ShowRich(Ui<Command> ui) => RichPage.Render(ui);
-
-    private static void UpdateRich(Msg msg)
-    {
-    }
-}
-
 /// <summary>
 /// A monospace face for code, from the system's fonts (null when it has none: code is set in the UI font).
 /// </summary>

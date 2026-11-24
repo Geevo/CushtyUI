@@ -101,7 +101,7 @@ public sealed partial class BoardPage(GalleryApp app)
     private readonly GalleryApp _app = app;
 
     // The drag in progress, if any: the window's.
-    private DragState Drag => _app.CurrentDrag;
+    private DragState Drag => _app.Drag;
 
     private void Seed()
     {
@@ -663,12 +663,12 @@ public sealed partial class BoardPage(GalleryApp app)
         if (_cardKey.Is(Keys.Left, KeyModifiers.Alt) && column > 0)
         {
             MoveCard(card, column - 1, at);
-            _app.FocusKey(CardKeyBase + card);
+            _app.Focus(CardKeyBase + card);
         }
         else if (_cardKey.Is(Keys.Right, KeyModifiers.Alt) && column < 3)
         {
             MoveCard(card, column + 1, at);
-            _app.FocusKey(CardKeyBase + card);
+            _app.Focus(CardKeyBase + card);
         }
         else if (_cardKey.Is(Keys.Up, KeyModifiers.Alt) && at > 0)
         {
@@ -745,21 +745,5 @@ public sealed partial class BoardPage(GalleryApp app)
         _cards--;
         if (_movedCard == card)
             _movedCard = -1;
-    }
-}
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private BoardPage? _boardPage;
-
-    internal DragState CurrentDrag => Drag;
-
-    internal void FocusKey(int key) => Focus(key);
-
-    private void ShowBoard(Ui<Command> ui) => (_boardPage ??= new BoardPage(this)).Render(ui);
-
-    private static void UpdateBoard(Msg msg)
-    {
     }
 }

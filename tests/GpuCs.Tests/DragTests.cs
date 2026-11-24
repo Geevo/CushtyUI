@@ -24,8 +24,6 @@ internal sealed class DragApp : UiApp<DMsg>
     public int RendersDragging, OverRow = -1, OverRowList = -1, OverList = -1;
     public bool OverFiles;
 
-    public new ElementTree<DMsg> Tree => base.Tree;
-    public new DragState Drag => base.Drag;
 
     public void SetArchiveOff(bool off)
     {
@@ -372,7 +370,6 @@ public class DragTests
     /// <summary>A card with two lines of text and a dot, lifted a little larger as it drags.</summary>
     private sealed class CardDragApp : UiApp<DMsg>
     {
-        public new ElementTree<DMsg> Tree => base.Tree;
 
         protected override void Update(UiContext ctx, DMsg msg) { }
 

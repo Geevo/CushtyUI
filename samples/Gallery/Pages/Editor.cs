@@ -519,7 +519,7 @@ public sealed partial class EditorPage
     // The open document dragged by its tab, or null.
     private Document? DraggedTab()
     {
-        DragState drag = _app.WindowDrag;
+        DragState drag = _app.Drag;
         if (!drag.Active || drag.External || drag.Payload < TabPayload)
             return null;
         foreach (Document doc in _documents)
@@ -639,7 +639,7 @@ public sealed partial class EditorPage
         if (DraggedTab() is not { } doc)
             return;
         int tab = _documents.IndexOf(doc);
-        DragState drag = _app.WindowDrag;
+        DragState drag = _app.Drag;
         using (ui.DragPreview(key: 907))
         using (ui.Row(
             key: 1,
@@ -1142,7 +1142,7 @@ public sealed partial class EditorPage
     private void FocusPaper()
     {
         if (Current is { } doc)
-            _app.FocusOn(doc.Key);
+            _app.Focus(doc.Key);
     }
 
     private void SwitchTo(int at)
@@ -1326,7 +1326,7 @@ public sealed partial class EditorPage
             Location = System.IO.Path.Combine(folder, name),
             Filters = filters,
         };
-        _app.AskForFile(ui, dialog, SavedCommand);
+        _app.ShowFileDialog(ui, dialog, SavedCommand);
     }
 
     private void SaveTab(UiContext ui, int at)
@@ -1409,14 +1409,14 @@ public sealed partial class EditorPage
             AllowMany = true,
             Filters = Filters,
         };
-        _app.AskForFile(ui, dialog, OpenedCommand);
+        _app.ShowFileDialog(ui, dialog, OpenedCommand);
     }
 
     [Command]
     private void Opened()
     {
         CloseMenus();
-        FileDialogResult answer = _app.FileAnswer;
+        FileDialogResult answer = _app.FileDialogAnswer;
         foreach (string path in answer.Paths)
             OpenFile(path);
         if (answer.Error is { } openError)
@@ -1427,7 +1427,7 @@ public sealed partial class EditorPage
     private void Drop()
     {
         CloseMenus();
-        DragState drag = _app.WindowDrag;
+        DragState drag = _app.Drag;
         for (int i = 0; i < drag.Files.Count; i++)
         {
             if (File.Exists(drag.Files[i]))
@@ -1464,7 +1464,7 @@ public sealed partial class EditorPage
     private void Saved()
     {
         CloseMenus();
-        FileDialogResult answer = _app.FileAnswer;
+        FileDialogResult answer = _app.FileDialogAnswer;
         int at = _saving;
         _saving = -1;
         if (answer.Error is { } saveError)
@@ -1538,7 +1538,7 @@ public sealed partial class EditorPage
     private void DropTab()
     {
         CloseMenus();
-        int slot = _app.WindowDrag.Slot;
+        int slot = _app.Drag.Slot;
         if (DraggedTab() is { } dragged && slot >= 0)
             MoveTab(dragged, slot);
     }
@@ -1647,7 +1647,7 @@ public sealed partial class EditorPage
         _findOpen = true;
         RunFind();
         _find.SelectAll();
-        _app.FocusOn("ed-find");
+        _app.Focus("ed-find");
     }
 
     [Command]
@@ -1717,8 +1717,8 @@ public sealed partial class EditorPage
             if (state.BlockId(block) == blockId)
             {
                 state.MoveTo(state.BlockStart(block));
-                _app.WindowTree.ScrollRichToBlock(doc.Key, block, ui.Now);
-                _app.FocusOn(doc.Key);
+                _app.Tree.ScrollRichToBlock(doc.Key, block, ui.Now);
+                _app.Focus(doc.Key);
                 return;
             }
         }
@@ -1863,32 +1863,4 @@ public sealed partial class EditorPage
         CloseMenus();
         _toolbar.Redo();
     }
-}
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private EditorPage? _editorPage;
-
-    private EditorPage EditorPage => _editorPage ??= new EditorPage(this);
-
-    private void ShowEditor(Ui<Command> ui) => EditorPage.Render(ui);
-
-    private static void UpdateEditor(UiContext ctx, Msg msg)
-    {
-    }
-
-    // What the pages need of UiApp's protected members and of the shell's toasts, until GalleryApp.cs has them.
-    internal ToastState Toasts => _toasts;
-
-    internal DragState WindowDrag => Drag;
-
-    internal ElementTree<Command> WindowTree => Tree;
-
-    internal FileDialogResult FileAnswer => FileDialogAnswer;
-
-    internal void FocusOn(string key) => Focus(key);
-
-    internal void AskForFile(UiContext ui, FileDialog dialog, Command onAnswer) =>
-        ShowFileDialog(ui, dialog, onAnswer);
 }

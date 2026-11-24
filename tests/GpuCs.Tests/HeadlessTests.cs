@@ -13,7 +13,6 @@ internal sealed class SceneApp(Action<Ui<Msg>> render, Action<Msg>? update = nul
 {
     protected override void Render(Ui<Msg> ui) => render(ui);
     protected override void Update(UiContext ui, Msg message) => update?.Invoke(message);
-    public new ElementTree<Msg> Tree => base.Tree;
     public void Rerender() => Invalidate();
 }
 

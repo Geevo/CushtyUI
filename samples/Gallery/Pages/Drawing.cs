@@ -666,21 +666,3 @@ public sealed partial class DrawingPage(GalleryApp app)
             under.Item2 + ((over.Item2 - under.Item2) * alpha),
             under.Item3 + ((over.Item3 - under.Item3) * alpha));
 }
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private DrawingPage? _drawingPage;
-
-    // The app's file dialog, for a page to open one and read its answer in the command it sends.
-    internal new void ShowFileDialog(UiContext ui, FileDialog dialog, Command onAnswer) =>
-        base.ShowFileDialog(ui, dialog, onAnswer);
-
-    internal new FileDialogResult FileDialogAnswer => base.FileDialogAnswer;
-
-    private void ShowDrawing(Ui<Command> ui) => (_drawingPage ??= new(this)).Render(ui);
-
-    private static void UpdateDrawing(UiContext ctx, Msg msg)
-    {
-    }
-}

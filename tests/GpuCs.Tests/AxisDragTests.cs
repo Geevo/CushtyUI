@@ -12,7 +12,6 @@ public class AxisDragTests
     private sealed class StripApp : UiApp<SubMsg>
     {
         public int Drops;
-        public new DragState Drag => base.Drag;
 
         protected override void Render(Ui<SubMsg> ui)
         {

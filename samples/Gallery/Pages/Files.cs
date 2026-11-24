@@ -38,7 +38,7 @@ public sealed partial class FilesPage
         public int Depth => Parent == null ? 0 : Parent.Depth + 1;
         public int Files => FileCount - DeletedCount;
         // Changed some time in the last 300 days.
-        public int MinutesAgo => (int)(Mix(Seed) % (MinutesPerDay * 300));
+        public int MinutesAgo => (int)(SampleData.Hash(Seed) % (MinutesPerDay * 300));
 
         public DiskFolder Add(string name, int files = 0)
         {
@@ -127,19 +127,8 @@ public sealed partial class FilesPage
         return root;
     }
 
-    // A well-mixed number from an index (a multiply and two xor-shifts), so the made-up disk looks random but is the
-    // same on every run.
-    private static uint Mix(int index)
-    {
-        uint hash = ((uint)index * 2654435761u) + 0x9E3779B9u;
-        hash ^= hash >> 15;
-        hash *= 0x2C1B3C6Du;
-        hash ^= hash >> 12;
-        return hash;
-    }
-
     // A file's made-up facts, from its folder's seed and its number. The prime keeps folders' files apart.
-    private static uint Hash(DiskFolder folder, int file) => Mix((folder.Seed * 1_000_003) + file);
+    private static uint Hash(DiskFolder folder, int file) => SampleData.Hash((folder.Seed * 1_000_003) + file);
 
     private static int Extension(DiskFolder folder, int file) => (int)(Hash(folder, file) % 6);
 
@@ -789,7 +778,7 @@ public sealed partial class FilesPage
     private void CancelDelete()
     {
         _confirm = 0;
-        _app.FilesFocus("fb-table");
+        _app.Focus("fb-table");
     }
 
     [Command]
@@ -797,7 +786,7 @@ public sealed partial class FilesPage
     {
         _confirm = 0;
         DeleteSelected();
-        _app.FilesFocus("fb-table");
+        _app.Focus("fb-table");
     }
 
     // A folder in the tree selected, opened or closed.
@@ -841,7 +830,7 @@ public sealed partial class FilesPage
         _table.Anchor = row;
         _table.FocusRow = row;
         SelectionChanged();
-        _app.FilesScrollToRow("fb-table", row);
+        _app.ScrollToRow("fb-table", row);
     }
 
     // Deletes the selected rows: files are marked gone, folders leave their parent. The row after the last one
@@ -911,20 +900,4 @@ public sealed partial class FilesPage
             _tree.Selected = Array.IndexOf(_treeFolders, _shown, 0, _treeCount);
         }
     }
-}
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private FilesPage? _filesPage;
-
-    private void ShowFiles(Ui<Command> ui) => (_filesPage ??= new FilesPage(this)).Render(ui);
-
-    private static void UpdateFiles(Msg msg)
-    {
-    }
-
-    internal void FilesFocus(string key) => Focus(key);
-
-    internal void FilesScrollToRow(string listKey, int row) => ScrollToRow(listKey, row);
 }

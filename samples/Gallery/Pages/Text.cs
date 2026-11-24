@@ -219,15 +219,3 @@ public sealed partial class TextPage
     [Command]
     private void PressLink() => _linkClicks++;
 }
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private readonly TextPage _textPage = new();
-
-    private void ShowText(Ui<Command> ui) => _textPage.Render(ui);
-
-    private static void UpdateText(Msg msg)
-    {
-    }
-}

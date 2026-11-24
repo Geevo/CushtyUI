@@ -85,28 +85,17 @@ public sealed partial class InboxPage(GalleryApp app)
         return lower;
     }
 
-    // A well-mixed number from a message's index (a multiply and two xor-shifts), so the made-up mail looks
-    // random but is the same on every run.
-    internal static uint MailHash(int index)
-    {
-        uint hash = ((uint)index * 2654435761u) + 0x9E3779B9u;
-        hash ^= hash >> 15;
-        hash *= 0x2C1B3C6Du;
-        hash ^= hash >> 12;
-        return hash;
-    }
-
     // Each part of a message picks from its list with the hash, the first and last names from different bits of
     // it, the topic and the lines from the hash of the index moved on by a prime, so they vary apart from the name.
-    private static int MailFirstOf(int mail) => (int)(MailHash(mail) % (uint)MailFirst.Length);
-    private static int MailLastOf(int mail) => (int)(MailHash(mail) / 16 % (uint)MailLast.Length);
-    private static int MailTopicOf(int mail) => (int)(MailHash(mail + 7_919) % (uint)MailTopics.Length);
+    private static int MailFirstOf(int mail) => (int)(SampleData.Hash(mail) % (uint)MailFirst.Length);
+    private static int MailLastOf(int mail) => (int)(SampleData.Hash(mail) / 16 % (uint)MailLast.Length);
+    private static int MailTopicOf(int mail) => (int)(SampleData.Hash(mail + 7_919) % (uint)MailTopics.Length);
 
     private static int MailLineOf(int mail, int line) =>
-        (int)((MailHash(mail + (104_729 * (line + 1))) >> 4) % (uint)MailLines.Length);
+        (int)((SampleData.Hash(mail + (104_729 * (line + 1))) >> 4) % (uint)MailLines.Length);
 
     // Newest first: one every seven minutes or so, back from this morning.
-    private static DateTime MailTime(int mail) => MailNow.AddMinutes(-((mail * 7) + (int)(MailHash(mail) % 5)));
+    private static DateTime MailTime(int mail) => MailNow.AddMinutes(-((mail * 7) + (int)(SampleData.Hash(mail) % 5)));
 
     private void Seed()
     {
@@ -116,7 +105,7 @@ public sealed partial class InboxPage(GalleryApp app)
         _archivedCount = 0;
         for (int i = 0; i < MailCount; i++)
         {
-            uint hash = MailHash(i + 31);
+            uint hash = SampleData.Hash(i + 31);
             // The newest are mostly unread, the old ones rarely; one in forty-one is starred.
             byte flags = 0;
             bool unread = i switch
@@ -564,7 +553,7 @@ public sealed partial class InboxPage(GalleryApp app)
                 {
                     ui.Text("Hi,", key: 1, lineHeight: 1.5f);
                     // Two to four lines, made from the message's number.
-                    int lines = 2 + (int)(MailHash(mail + 3) % 3);
+                    int lines = 2 + (int)(SampleData.Hash(mail + 3) % 3);
                     for (int line = 0; line < lines; line++)
                         ui.Text(MailLines[MailLineOf(mail, line)], key: line + 2, wrap: true, lineHeight: 1.5f);
                     ui.Text($"Thanks,\n{MailFirst[first]}", key: 9, wrap: true, lineHeight: 1.5f);
@@ -616,8 +605,8 @@ public sealed partial class InboxPage(GalleryApp app)
         row = Math.Clamp(row, 0, _shown - 1);
         _open = _rows[row];
         SetFlag(_open, MailUnread, false);
-        _app.ScrollListToRow("mail-list", row);
-        _app.FocusKey(MailRowKey + row);
+        _app.ScrollToRow("mail-list", row);
+        _app.Focus(MailRowKey + row);
     }
 
     [Command]
@@ -701,28 +690,11 @@ public sealed partial class InboxPage(GalleryApp app)
         {
             Archive(mail);
             if (_shown > 0)
-                _app.FocusKey(MailRowKey + Math.Min(row, _shown - 1));
+                _app.Focus(MailRowKey + Math.Min(row, _shown - 1));
         }
         else
         {
             _rowKey.Handled = false;
         }
-    }
-}
-
-// Until every page is a class of its own, the shell reaches this one through these.
-public sealed partial class GalleryApp
-{
-    private InboxPage? _inboxPage;
-
-    internal void ScrollListToRow(string list, int row) => ScrollToRow(list, row);
-
-    // Files makes its folders' dates from the same hash.
-    private static uint MailHash(int index) => InboxPage.MailHash(index);
-
-    private void ShowInbox(Ui<Command> ui) => (_inboxPage ??= new InboxPage(this)).Render(ui);
-
-    private static void UpdateInbox(Msg msg)
-    {
     }
 }

@@ -37,7 +37,6 @@ internal sealed class RadioApp : UiApp<Pick>
         Picks++;
     }
 
-    public new ElementTree<Pick> Tree => base.Tree;
 }
 
 /// <summary>A select of 30 countries ("Chile" disabled, "Canada" with a second line, "Austria" with an icon) between two buttons.</summary>
