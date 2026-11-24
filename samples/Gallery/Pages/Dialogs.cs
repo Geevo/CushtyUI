@@ -5,6 +5,7 @@ using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -59,7 +60,7 @@ public sealed partial class GalleryApp
     private static readonly FileFilter[] ImageFilters = [new("Images", "png;jpg;jpeg;webp"), new("Every file", "*")];
     private static readonly FileFilter[] TextFilters = [new("Text", "txt;md")];
 
-    private void DialogsPage(Ui<Command> ui)
+    private void ShowDialogs(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Dialogs and notices",
             "Dialogs that hold the keyboard until they're answered, banners and toasts that tell without taking the " +

@@ -9,6 +9,7 @@ using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -675,7 +676,7 @@ public sealed partial class GalleryApp
         return FleetHasAlert(index) ? theme.Warning : theme.Success;
     }
 
-    private void RmmPage(Ui<Command> ui)
+    private void ShowRmm(Ui<Command> ui)
     {
         if (_fleetDevices == null)
             FleetInit();

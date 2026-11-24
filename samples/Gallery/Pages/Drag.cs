@@ -8,6 +8,7 @@ using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -94,7 +95,7 @@ public sealed partial class GalleryApp
     private readonly List<string> _droppedFiles = new(16);
     private string? _droppedText;
 
-    private void DragPage(Ui<Command> ui)
+    private void ShowDrag(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Drag and drop",
             "Draggable makes a source that carries a number of your choosing, and OnDrop a target. The app is told " +

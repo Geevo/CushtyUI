@@ -4,6 +4,7 @@
 
 using GpuCs;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -83,7 +84,7 @@ public sealed partial class GalleryApp
     private bool _offline;
     private int _openQuestion = 0;
 
-    private void LayoutPage(Ui<Command> ui)
+    private void ShowLayout(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Layout",
             "Rows and columns that space, align, grow and wrap their children, the grid, splitters, scrolling, "
@@ -656,20 +657,6 @@ public sealed partial class GalleryApp
             fill: StageFill(theme),
             border: (1, theme.Border)))
             ui.Text(code, key: 1, fontSize: Look.Small, textColor: theme.AccentText).Selectable();
-    }
-
-    // A faint wash for a stage, lighter in dark mode and darker in light.
-    private static ColorF StageFill(Theme theme) =>
-        theme.IsDark ? new ColorF(1, 1, 1, 0.03f) : new ColorF(0, 0, 0, 0.025f);
-
-    // Formats into a buffer on the caller's stack, so a label that changes as a slider moves allocates nothing.
-    // Text that doesn't fit is cut to the buffer.
-    private static ReadOnlySpan<char> Format(
-        Span<char> buffer,
-        [System.Runtime.CompilerServices.InterpolatedStringHandlerArgument(nameof(buffer))]
-        ref MemoryExtensions.TryWriteInterpolatedStringHandler text)
-    {
-        return MemoryExtensions.TryWrite(buffer, ref text, out int written) ? buffer[..written] : buffer;
     }
 
     private void UpdateLayout(Msg msg)

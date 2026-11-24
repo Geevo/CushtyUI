@@ -4,8 +4,9 @@
 using GpuCs;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
-public sealed partial class GalleryApp
+public sealed partial class TextPage
 {
     private readonly record struct TypeStep(string Name, float Size, bool Bold);
 
@@ -39,7 +40,7 @@ public sealed partial class GalleryApp
     private readonly SliderState _textWidth = new(200, 620, 420, step: 1);
     private int _linkClicks;
 
-    private void TextPage(Ui<Command> ui)
+    public void Render(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         Header(
@@ -111,7 +112,7 @@ public sealed partial class GalleryApp
                     ui.Span(
                         "a link that you can press",
                         textColor: theme.AccentText,
-                        onClick: new Msg(Act.Link)).Underline();
+                        onClick: PressLinkCommand).Underline();
                     ui.Span(", all on shared baselines.");
                 }
                 Element<Command> clicks;
@@ -129,7 +130,7 @@ public sealed partial class GalleryApp
         {
             using (ui.Row(key: 1, gap: 16, alignItems: Align.Center))
             {
-                ui.Slider(_textWidth, new Msg(Act.TextWidth), key: 1, width: 320, label: "Width");
+                ui.Slider(_textWidth, key: 1, width: 320, label: "Width");
                 ui.Text($"{_textWidth.Value:0} px wide", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
             ColorF boxFill = theme.Accent.WithAlpha(theme.IsDark ? 0.08f : 0.05f);
@@ -215,9 +216,18 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void UpdateText(Msg msg)
+    [Command]
+    private void PressLink() => _linkClicks++;
+}
+
+// Until every page is a class of its own, the shell reaches this one through these.
+public sealed partial class GalleryApp
+{
+    private readonly TextPage _textPage = new();
+
+    private void ShowText(Ui<Command> ui) => _textPage.Render(ui);
+
+    private static void UpdateText(Msg msg)
     {
-        if (msg.Action == Act.Link)
-            _linkClicks++;
     }
 }

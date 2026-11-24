@@ -7,6 +7,7 @@ using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -65,7 +66,7 @@ public sealed partial class GalleryApp
 
     private ImageSource Picture => _ownPicture ?? (_picture ??= PaintHills());
 
-    private void DrawingPage(Ui<Command> ui)
+    private void ShowDrawing(Ui<Command> ui)
     {
         ColorF partner = Look.Partner(_accent);
         Header(ui, "COMPONENTS", "Drawing",

@@ -6,6 +6,7 @@ using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -59,7 +60,7 @@ public sealed partial class GalleryApp
     private bool _glassShift;
     private bool _moved;
 
-    private void MotionPage(Ui<Command> ui)
+    private void ShowMotion(Ui<Command> ui)
     {
         Header(
             ui,

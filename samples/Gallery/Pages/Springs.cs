@@ -7,6 +7,7 @@ using GpuCs;
 using GpuCs.Motion;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -58,7 +59,7 @@ public sealed partial class GalleryApp
         _labCurveMade = true;
     }
 
-    private void SpringsPage(Ui<Command> ui)
+    private void ShowSprings(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         if (!_labCurveMade)

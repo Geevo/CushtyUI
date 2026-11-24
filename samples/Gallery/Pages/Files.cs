@@ -7,6 +7,7 @@ using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -358,7 +359,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void FilesPage(Ui<Command> ui)
+    private void ShowFiles(Ui<Command> ui)
     {
         if (!_browserReady)
             InitFiles();

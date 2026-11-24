@@ -7,6 +7,7 @@ using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public enum Page : byte
 {
@@ -188,76 +189,76 @@ public sealed partial class GalleryApp : UiApp
                 switch (_page)
                 {
                     case Page.Home:
-                        HomePage(ui);
+                        ShowHome(ui);
                         break;
                     case Page.Text:
-                        TextPage(ui);
+                        ShowText(ui);
                         break;
                     case Page.Buttons:
-                        ButtonsPage(ui);
+                        ShowButtons(ui);
                         break;
                     case Page.Fields:
-                        FieldsPage(ui);
+                        ShowFields(ui);
                         break;
                     case Page.Rich:
-                        RichPage(ui);
+                        ShowRich(ui);
                         break;
                     case Page.Lists:
-                        ListsPage(ui);
+                        ShowLists(ui);
                         break;
                     case Page.Layout:
-                        LayoutPage(ui);
+                        ShowLayout(ui);
                         break;
                     case Page.Menus:
-                        MenusPage(ui);
+                        ShowMenus(ui);
                         break;
                     case Page.Dialogs:
-                        DialogsPage(ui);
+                        ShowDialogs(ui);
                         break;
                     case Page.Drawing:
-                        DrawingPage(ui);
+                        ShowDrawing(ui);
                         break;
                     case Page.Motion:
-                        MotionPage(ui);
+                        ShowMotion(ui);
                         break;
                     case Page.Drag:
-                        DragPage(ui);
+                        ShowDrag(ui);
                         break;
                     case Page.Custom:
-                        CustomPage(ui);
+                        ShowCustom(ui);
                         break;
                     case Page.Board:
-                        BoardPage(ui);
+                        ShowBoard(ui);
                         break;
                     case Page.Inbox:
-                        InboxPage(ui);
+                        ShowInbox(ui);
                         break;
                     case Page.Files:
-                        FilesPage(ui);
+                        ShowFiles(ui);
                         break;
                     case Page.Editor:
-                        EditorPage(ui);
+                        ShowEditor(ui);
                         break;
                     case Page.Stocks:
-                        StocksPage(ui);
+                        ShowStocks(ui);
                         break;
                     case Page.Rmm:
-                        RmmPage(ui);
+                        ShowRmm(ui);
                         break;
                     case Page.Chat:
-                        ChatPage(ui);
+                        ShowChat(ui);
                         break;
                     case Page.Mail:
-                        MailPage(ui);
+                        ShowMail(ui);
                         break;
                     case Page.Settings:
                         _settings.Render(ui);
                         break;
                     case Page.Glass:
-                        GlassPage(ui);
+                        ShowGlass(ui);
                         break;
                     case Page.Springs:
-                        SpringsPage(ui);
+                        ShowSprings(ui);
                         break;
                 }
             }
@@ -534,45 +535,35 @@ public sealed partial class GalleryApp : UiApp
         _page = page;
     }
 
-    /// <summary>The top of a page: what kind of page, its name and what it shows.</summary>
-    internal static void Header(Ui<Command> ui, string kind, string title, string text)
+    // The app's spellchecker, shared by Editor and Mail: the system's dictionaries, loaded off the app thread on first
+    // use; until then every word counts as right.
+    /// <summary>Whether spelling loads the system's dictionaries; tests and goldens turn it off, so every word is right
+    /// on every machine.</summary>
+    public bool LoadDictionaries { get; init; } = true;
+
+    /// <summary>A spellchecker of the caller's own for Editor and Mail, in place of the system's
+    /// dictionaries.</summary>
+    public SpellChecker? Checker
     {
-        Theme theme = ui.Theme;
-        using (ui.Column(key: 1, gap: 10))
+        init
         {
-            ui.Text(kind, key: 1, fontSize: Look.Caption, bold: true, textColor: theme.AccentText);
-            ui.Text(title, key: 2, fontSize: Look.Title, bold: true, lineHeight: 1.1f);
-            ui.Text(
-                text,
-                key: 3,
-                fontSize: Look.Lead,
-                textColor: theme.MutedText,
-                wrap: true,
-                maxWidth: 680,
-                lineHeight: 1.45f);
+            _editorChecker = value;
+            Spelling = value;
         }
     }
 
-    /// <summary>A card on a page: a title, a line on what it is for, then its stage.</summary>
-    private static Element<Command> Card(Ui<Command> ui, int key, string title, string text)
+    internal SpellChecker GallerySpelling()
     {
-        Theme theme = ui.Theme;
-        ColorF shadow = new(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
-        Element<Command> card = ui.Column(
-            key: key,
-            gap: 18,
-            padding: 24,
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border),
-            shadow: new BoxShadow(0, 1, 2, shadow));
-        using (ui.Column(key: 100, gap: 4))
+        if (_editorChecker == null)
         {
-            ui.Text(title, key: 1, fontSize: Look.Lead, bold: true);
-            ui.Text(text, key: 2, fontSize: Look.Small, textColor: theme.MutedText, wrap: true, lineHeight: 1.4f);
+            _editorChecker = new SpellChecker();
+            if (LoadDictionaries)
+                _ = _editorChecker.LoadAsync();
+            Spelling = _editorChecker;
         }
-        return card;
+        return _editorChecker;
     }
+
 
     internal void Handle(UiContext ctx, Msg msg)
     {

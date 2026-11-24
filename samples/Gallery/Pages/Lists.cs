@@ -6,6 +6,7 @@ using GpuCs;
 using GpuCs.Imaging;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -235,7 +236,7 @@ public sealed partial class GalleryApp
         FlattenTree();
     }
 
-    private void ListsPage(Ui<Command> ui)
+    private void ShowLists(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         Header(ui, "COMPONENTS", "Lists and data",

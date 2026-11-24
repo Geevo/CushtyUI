@@ -22,6 +22,7 @@
   <ItemGroup>
     <Compile Include="..\..\samples\Gallery\GalleryApp.cs" Link="Gallery\GalleryApp.cs" />
     <Compile Include="..\..\samples\Gallery\Look.cs" Link="Gallery\Look.cs" />
+    <Compile Include="..\..\samples\Gallery\Parts.cs" Link="Gallery\Parts.cs" />
     <Compile Include="..\..\samples\Gallery\Pages\*.cs" Link="Gallery\Pages\%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>

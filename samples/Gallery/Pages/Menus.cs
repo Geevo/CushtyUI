@@ -5,6 +5,7 @@ using GpuCs;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -87,7 +88,7 @@ public sealed partial class GalleryApp
         _fileStatus = "";
     }
 
-    private void MenusPage(Ui<Command> ui)
+    private void ShowMenus(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Menus and popups",
             "A menu bar with submenus and shortcuts, context menus, popups that open beside what opened them, and "
@@ -566,27 +567,6 @@ public sealed partial class GalleryApp
             ReadOnlySpan<char> counts = Format(buffer,
                 $"{_likes} likes, {_boosts} boosts, {_adds} added to lists. {watching}");
             ui.Text(counts, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
-        }
-    }
-
-    private static Element<Command> IconButton(
-        Ui<Command> ui, int key, GpuCs.Imaging.VectorPath icon, string tip, ColorF colour, Msg click)
-    {
-        Theme theme = ui.Theme;
-        using (Element<Command> button = ui.Column(
-            key: key,
-            role: Role.Button,
-            label: tip,
-            tooltip: tip,
-            size: 36,
-            center: true,
-            radius: 8,
-            hoverFill: theme.Hover,
-            pressedFill: theme.Pressed,
-            onClick: click))
-        {
-            ui.Icon(icon, key: 1, role: Role.Decoration, size: 18, textColor: colour);
-            return button;
         }
     }
 

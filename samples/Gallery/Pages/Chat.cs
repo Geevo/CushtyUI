@@ -8,6 +8,7 @@ using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -542,7 +543,7 @@ public sealed partial class GalleryApp
         return -1;
     }
 
-    private void ChatPage(Ui<Command> ui)
+    private void ShowChat(Ui<Command> ui)
     {
         if (_chatChannels == null)
             ChatInit();

@@ -4,6 +4,7 @@
 using GpuCs;
 using GpuCs.Imaging;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -46,7 +47,7 @@ public sealed partial class GalleryApp
             Page.Drawing),
     ];
 
-    private void HomePage(Ui<Command> ui)
+    private void ShowHome(Ui<Command> ui)
     {
         Hero(ui);
         Numbers(ui);

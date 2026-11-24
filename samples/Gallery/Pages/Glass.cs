@@ -8,6 +8,7 @@ using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -46,7 +47,7 @@ public sealed partial class GalleryApp
         _ => theme,
     };
 
-    private void GlassPage(Ui<Command> ui)
+    private void ShowGlass(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         Header(

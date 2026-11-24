@@ -3,6 +3,7 @@
 
 using GpuCs;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -27,7 +28,7 @@ public sealed partial class GalleryApp
     private readonly bool[] _toppings = [true, true, true, true, true];
     private readonly bool[] _topics = [true, false, true, false, false];
 
-    private void ButtonsPage(Ui<Command> ui)
+    private void ShowButtons(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         Header(

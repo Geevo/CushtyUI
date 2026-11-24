@@ -6,6 +6,7 @@ using GpuCs;
 using GpuCs.Imaging;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -83,7 +84,7 @@ public sealed partial class GalleryApp
 
     private RichTextStyle RichStyle(Theme theme) => new() { Code = GalleryFonts.Code, Size = Look.Body };
 
-    private void RichPage(Ui<Command> ui)
+    private void ShowRich(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Rich editor",
             "Marks, lists, quotes, code and links, edited in place. It reads and writes HTML and Markdown, pastes "

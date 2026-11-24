@@ -8,6 +8,7 @@ using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -155,35 +156,6 @@ public sealed partial class GalleryApp
 
     private bool EditorHasDoc(int at) => at >= 0 && at < _editorDocs.Count;
 
-    // The app's spellchecker, shared by Editor and Mail: the system's dictionaries, loaded off the app thread on first
-    // use; until then every word counts as right.
-    /// <summary>Whether spelling loads the system's dictionaries; tests and goldens turn it off, so every word is right
-    /// on every machine.</summary>
-    public bool LoadDictionaries { get; init; } = true;
-
-    /// <summary>A spellchecker of the caller's own for Editor and Mail, in place of the system's
-    /// dictionaries.</summary>
-    public SpellChecker? Checker
-    {
-        init
-        {
-            _editorChecker = value;
-            Spelling = value;
-        }
-    }
-
-    private SpellChecker GallerySpelling()
-    {
-        if (_editorChecker == null)
-        {
-            _editorChecker = new SpellChecker();
-            if (LoadDictionaries)
-                _ = _editorChecker.LoadAsync();
-            Spelling = _editorChecker;
-        }
-        return _editorChecker;
-    }
-
     private void InitEditor()
     {
         _editorReady = true;
@@ -193,7 +165,7 @@ public sealed partial class GalleryApp
         GallerySpelling();
     }
 
-    private void EditorPage(Ui<Command> ui)
+    private void ShowEditor(Ui<Command> ui)
     {
         if (!_editorReady)
             InitEditor();

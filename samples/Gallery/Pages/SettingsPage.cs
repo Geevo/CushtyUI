@@ -8,6 +8,7 @@ using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class SettingsPage
 {
@@ -58,7 +59,7 @@ public sealed partial class SettingsPage
 
     public void Render(Ui<Command> ui)
     {
-        GalleryApp.Header(
+        Header(
             ui,
             "SHOWCASE",
             "Settings",

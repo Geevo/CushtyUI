@@ -6,6 +6,7 @@ using GpuCs;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -177,7 +178,7 @@ public sealed partial class GalleryApp
         }
     }
 
-    private void InboxPage(Ui<Command> ui)
+    private void ShowInbox(Ui<Command> ui)
     {
         if (!_mailReady)
             InitInbox();

@@ -8,6 +8,7 @@ using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -605,7 +606,7 @@ public sealed partial class GalleryApp
 
     private static ColorF UpDown(Theme theme, double change) => change >= 0 ? theme.Success : theme.Error;
 
-    private void StocksPage(Ui<Command> ui)
+    private void ShowStocks(Ui<Command> ui)
     {
         if (_stockHist == null)
             InitStocks();
@@ -684,23 +685,6 @@ public sealed partial class GalleryApp
                     textColor: theme.MutedText);
             }
         }
-    }
-
-    private static Element<Command> SummaryTile(Ui<Command> ui, int key, Theme theme, string title)
-    {
-        // A grid cell each (Stocks three across, RMM four or two): the tile fills it.
-        Element<Command> tile = ui.Column(
-            key: key,
-            role: Role.Group,
-            label: title,
-            fillWidth: true,
-            gap: 6,
-            padding: (20, 18),
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border));
-        ui.Text(title, key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
-        return tile;
     }
 
     // The stock dragged by its watchlist row, or -1.

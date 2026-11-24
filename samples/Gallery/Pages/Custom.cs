@@ -9,6 +9,7 @@ using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 /// <summary>A knob turning from 0 to 100: dragged, wheeled or stepped. Its logic lives with its state.</summary>
 public sealed class KnobState
@@ -182,7 +183,7 @@ public sealed partial class GalleryApp
         return percents;
     }
 
-    private void CustomPage(Ui<Command> ui)
+    private void ShowCustom(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Make your own",
             "Controls gpu-cs doesn't ship, made from boxes and five input hooks: OnDrag, OnStep, OnWheel, OnKey " +

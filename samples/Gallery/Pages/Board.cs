@@ -7,6 +7,7 @@ using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -129,7 +130,7 @@ public sealed partial class GalleryApp
         _movedCard = -1;
     }
 
-    private void BoardPage(Ui<Command> ui)
+    private void ShowBoard(Ui<Command> ui)
     {
         if (_cards == 0)
             InitBoard();

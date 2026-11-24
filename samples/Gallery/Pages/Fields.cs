@@ -5,6 +5,7 @@ using System.Globalization;
 using GpuCs;
 using GpuCs.Text;
 using GpuCs.UI;
+using static Parts;
 
 public sealed partial class GalleryApp
 {
@@ -63,7 +64,7 @@ public sealed partial class GalleryApp
         return labels;
     }
 
-    private void FieldsPage(Ui<Command> ui)
+    private void ShowFields(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
         Header(
