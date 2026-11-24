@@ -74,10 +74,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = BoxCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -145,10 +146,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = RowCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -216,10 +218,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ColumnCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -288,10 +291,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = CardCore(direction, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -360,10 +364,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TabsCore(look, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -431,10 +436,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TabPanelCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -503,10 +509,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ActionBarCore(edge, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -574,10 +581,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SegmentedCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -645,10 +653,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TextCore(text, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -716,10 +725,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TextCore(text, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -787,10 +797,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TextCore(ref text, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -858,10 +869,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TextCore(provider, ref text, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -929,10 +941,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = IconCore(path, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -999,10 +1012,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ButtonCore(click, label, kind, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -1069,10 +1083,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ButtonCore(click, icon, label, kind, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -1139,10 +1154,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TabCore(selected, select, label, icon, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -1209,10 +1225,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SegmentCore(selected, select, label, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -1280,10 +1297,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SwitchCore(on, toggle, text, style, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -1351,10 +1369,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TextFieldCore(editor, placeholder, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -1422,10 +1441,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = PasswordFieldCore(editor, placeholder, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -1493,10 +1513,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = PasswordFieldCore(editor, placeholder, revealed, toggleReveal, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -1564,10 +1585,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = NumberFieldCore(state, changed, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -1635,10 +1657,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = DateFieldCore(state, changed, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -1706,10 +1729,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ColorFieldCore(state, changed, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -1777,10 +1801,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = GridCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -1848,10 +1873,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ParagraphCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -1919,10 +1945,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SpanCore(text, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -1990,10 +2017,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SpanCore(text, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -2061,10 +2089,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SpanCore(ref text, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -2132,10 +2161,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SpacerCore(weight, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -2203,10 +2233,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ImageCore(source, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -2274,10 +2305,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = PlotCore(series, lineWidth, area, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -2345,10 +2377,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ProgressCore(fraction, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -2415,10 +2448,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ProgressCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -2485,10 +2519,82 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SpinnerCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+        return e;
+    }
+
+    /// <inheritdoc cref="SkeletonCore(string, int, string)"/>
+    public Element<TMsg> Skeleton(
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool shrink = false,
+        Edges? padding = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        PinPosition? pin = null,
+        ColorF? fill = null,
+        GradientFill? gradient = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        bool showOnHover = false,
+        bool hideOnHover = false,
+        bool? focusRing = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        bool scrollbars = false,
+        bool stickToEnd = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        FontId? font = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        float? lineHeight = null,
+        float? letterSpacing = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        TMsg? onDoubleClick = null,
+        (PointerDrag Drag, TMsg Moved)? onDrag = null,
+        PointerCursor? cursor = null,
+        bool windowDrag = false,
+        bool disabled = false,
+        bool busy = false,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> e = SkeletonCore(callerFile, callerLine, callerMember);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -2556,10 +2662,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = BadgeCore(text, kind, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -2627,10 +2734,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = BannerCore(kind, text, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -2698,10 +2806,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = BannerCore(kind, text, close, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -2768,10 +2877,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = CheckboxCore(isChecked, toggle, label, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -2839,10 +2949,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = RadioGroupCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -2909,10 +3020,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = RadioCore(selected, select, label, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -2980,10 +3092,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SliderCore(state, changed, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -3051,10 +3164,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SelectCore(state, options, changed, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -3122,10 +3236,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ComboBoxCore(state, suggestions, changed, placeholder, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -3192,10 +3307,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ChipCore(label, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -3262,10 +3378,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ChipCore(label, remove, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -3333,10 +3450,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ChipFieldCore(state, suggestions, changed, placeholder, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -3404,10 +3522,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = RichTextEditorCore(state, changed, style, placeholder, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -3475,10 +3594,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = RichTextEditorCore(state, changed, link, style, placeholder, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -3546,10 +3666,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = RichTextCore(state, style, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -3617,10 +3738,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = MarkdownCore(document, style, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -3688,10 +3810,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = CodeBlockCore(code, language, style, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -3759,10 +3882,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = MarkdownTableCore(table, style, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -3826,10 +3950,11 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TerminalCore(buffer, colors, font, bold, fontSize, cursor, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, null, null, false, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, null, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, null, null, false, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, null, windowDrag, disabled, busy);
         return e;
     }
 
@@ -3897,10 +4022,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TreeViewCore(state, rows, count, changed, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -3969,10 +4095,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TableCore(state, count, changed, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -4042,10 +4169,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TableRowCore(state, row, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -4114,10 +4242,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SplitCore(state, changed, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -4186,10 +4315,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ExpanderCore(open, toggle, title, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -4257,10 +4387,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = AccordionCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -4328,10 +4459,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ToastsCore(state, changed, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -4400,10 +4532,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = PopupCore(placement, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -4471,10 +4604,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ContextMenuCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -4542,10 +4676,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = DialogCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -4613,10 +4748,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = DialogTitleCore(title, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -4684,10 +4820,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = DragPreviewCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -4754,10 +4891,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = DropGapCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -4825,10 +4963,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = MenuBarCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -4896,10 +5035,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = MenuTitleCore(open, toggle, label, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -4968,10 +5108,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = MenuCore(placement, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -5038,10 +5179,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = MenuItemCore(click, label, shortcut, icon, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -5108,10 +5250,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = MenuCheckCore(isChecked, toggle, label, shortcut, icon, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -5178,10 +5321,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = MenuSeparatorCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -5249,10 +5393,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = SubMenuCore(open, toggle, label, icon, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -5320,10 +5465,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = TitleBarCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -5391,10 +5537,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ListBoxCore(callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -5463,10 +5610,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ListItemCore(selected, select, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -5534,10 +5682,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = FieldCore(label, error, hint, callerFile, callerLine, callerMember);
-        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(e);
     }
 
@@ -5605,10 +5754,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = MessageBoxCore(title, text, ok, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -5676,10 +5826,11 @@ public sealed partial class Ui<TMsg>
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> e = ConfirmCore(title, text, confirmLabel, confirm, cancel, kind, callerFile, callerLine, callerMember);
-        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled);
+        Apply(e, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return e;
     }
 
@@ -5745,7 +5896,8 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag,
         PointerCursor? cursor,
         bool windowDrag,
-        bool disabled)
+        bool disabled,
+        bool busy)
     {
         if (key.HasValue)
             e.SetKey(key.Value.Value);
@@ -5869,5 +6021,7 @@ public sealed partial class Ui<TMsg>
             e.WindowDrag();
         if (disabled)
             e.Disabled();
+        if (busy)
+            e.Busy();
     }
 }

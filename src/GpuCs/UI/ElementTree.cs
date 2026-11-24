@@ -198,6 +198,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool Expanded;           // a menu title or submenu item whose menu is open
         public bool IsDefault;          // the button Enter presses in its dialog
         public bool Invalid;            // a field whose value is wrong (Error, Field)
+        public bool Busy;               // what it holds is still loading
         public bool Scrim;              // a dialog's scrim: placed over the whole window
         public bool Modal;              // a dialog: centred in the window; holds the keyboard and the pointer
         public float DialogTop;         // a dialog placed this far from the window's top; 0 in the middle
@@ -767,6 +768,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Expanded = desc.Expanded;
             node.IsDefault = desc.IsDefault;
             node.Invalid = desc.Invalid;
+            node.Busy = desc.Busy;
             // An error that comes under a field already shown is scrolled to: it may be below the window's edge.
             if (node.IsNew && desc.RevealOnAppear && node.Parent >= 0 && _nodes[node.Parent].HasSentRect) _revealNew.Add(n);
             node.Scrim = desc.Scrim;

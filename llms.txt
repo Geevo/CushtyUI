@@ -105,7 +105,7 @@ means the dialog's element (`click "Refund" button`).
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text add
   `.Label("Close")`), `Checkbox Switch Radio RadioGroup
   Segmented Slider Select ComboBox TextField PasswordField NumberField DateField ColorField Chip ChipField Tabs Tab
-  TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress Spinner Accordion
+  TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress Spinner Skeleton Accordion
   Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field Badge(text,
   NoticeKind.Success|Warning|Error|Info|Neutral)`.
 - State and input: a control holds its state in an object you keep in a field. `ui.TextField(editor, "hint")` with

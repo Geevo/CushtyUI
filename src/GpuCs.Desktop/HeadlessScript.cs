@@ -718,15 +718,31 @@ public static class HeadlessScript
         string path = Path.GetFullPath(t[Arg(t, 1)]);
         int frames = Math.Clamp((int)MathF.Round(Num(t[Arg(t, 2)]) * 60), 1, 240);
         float scale = host.Ui.Scale;
+        // An element not wholly in the window is scrolled into view first, as shot does; one that is stays put, so
+        // an animation started with nosettle isn't settled by the scroll.
         RgbaImage first = host.Capture();
+        if (t.Count > 3)
+        {
+            RectF shown = host.Find(t[3], RoleAt(t, 4)).Bounds;
+            bool inside = shown.X >= 0 && shown.Y >= 0
+                && shown.Right * scale <= first.Width && shown.Bottom * scale <= first.Height;
+            if (!inside)
+            {
+                host.ScrollIntoView(host.Find(t[3], RoleAt(t, 4)), pad);
+                first = host.Capture();
+            }
+        }
+
         int x0 = 0, y0 = 0, w = first.Width, h = first.Height;
         if (t.Count > 3)
         {
             RectF b = host.Find(t[3], RoleAt(t, 4)).Bounds;
             x0 = Math.Max(0, (int)((b.X - pad) * scale));
             y0 = Math.Max(0, (int)((b.Y - pad) * scale));
-            w = Math.Min(first.Width - x0, (int)((b.Width + 2 * pad) * scale));
-            h = Math.Min(first.Height - y0, (int)((b.Height + 2 * pad) * scale));
+            x0 = Math.Min(x0, first.Width - 1);
+            y0 = Math.Min(y0, first.Height - 1);
+            w = Math.Clamp((int)((b.Width + 2 * pad) * scale), 1, first.Width - x0);
+            h = Math.Clamp((int)((b.Height + 2 * pad) * scale), 1, first.Height - y0);
         }
         int cols = Math.Max(1, Math.Min(frames, 2400 / Math.Max(1, w + 2))), rows = (frames + cols - 1) / cols;
         var sheet = new RgbaImage(cols * (w + 2), rows * (h + 2));

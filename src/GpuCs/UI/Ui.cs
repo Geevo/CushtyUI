@@ -71,6 +71,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Expanded;           // a menu title or submenu item whose menu is open
     public bool IsDefault;          // Default(): the button Enter presses in its dialog
     public bool Invalid;            // Error(): a field whose value is wrong
+    public bool Busy;               // Busy(): what it holds is still loading
     public bool RevealOnAppear;     // scrolled into view when it comes into a window already shown: a field's error
     public string? FieldLabel, FieldError, FieldHint; // a Field(): what it puts round the app's control as it closes
     public bool Scrim;              // a dialog's scrim: an overlay over the whole window
@@ -1291,6 +1292,39 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         d.Progress = -1;
         return spinner;
     }
+
+    /// <summary>How long a skeleton's light waits between crossings of the window, in seconds.</summary>
+    public const float SkeletonRest = 0.5f;
+
+    /// <summary>
+    /// A block standing in for content still loading: a line of text 14 px tall by default, or with <c>Size</c>
+    /// and <c>Radius</c> a picture or an avatar. A soft light sweeps across every skeleton in the window at
+    /// once, run by the compositor: the app doesn't render while it waits, and the light draws frames only while
+    /// a skeleton is on screen. It is a decoration; name what is loading on what holds it (<c>busy: true</c> on a
+    /// container makes a screen reader say it's loading).
+    /// </summary>
+    private Element<TMsg> SkeletonCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        Element<TMsg> block = BoxCore().Height(14).Radius(6).Fill(Theme.Track).Clip().Role(UI.Role.Decoration);
+        ColorF light = Theme.IsDark ? new ColorF(1, 1, 1, 0.08f) : new ColorF(1, 1, 1, 0.6f);
+        ColorF none = light.WithAlpha(0);
+        using (block.Begin())
+        {
+            Element<TMsg> band = RowCore().Key(1).Absolute(0, 0).Width(SkeletonBand).FillHeight().Role(UI.Role.Decoration);
+            Items[band.Index].Loop = new Vector4((float)GpuCs.Compositing.LoopKind.Sweep, SkeletonRest, 0, 0);
+            using (band.Begin())
+            {
+                BoxCore().Key(1).Grow().FillHeight().Gradient(GradientFill.Linear(none, light, 90));
+                BoxCore().Key(2).Grow().FillHeight().Gradient(GradientFill.Linear(light, none, 90));
+            }
+        }
+
+        return block;
+    }
+
+    // How wide a skeleton's light is, in px.
+    private const float SkeletonBand = 280;
 
     private static readonly GpuCs.Imaging.VectorPath s_chevron =
         GpuCs.Imaging.VectorPath.Parse("M7 10l5 5 5-5").WithStroke(2, GpuCs.Imaging.LineCap.Round, GpuCs.Imaging.LineJoin.Round);
@@ -2791,6 +2825,10 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// Tooltips still show. Reported as disabled in the semantic tree.
     /// </summary>
     public Element<TMsg> Disabled(bool disabled = true) { D.Disabled = disabled; return this; }
+
+    /// <summary>What this element holds is still loading (skeletons stand in for it): a screen reader says so, as
+    /// for <c>aria-busy</c>.</summary>
+    public Element<TMsg> Busy(bool busy = true) { D.Busy = busy; return this; }
 
     /// <summary>For an <see cref="Ui{TMsg}.Image"/>: how the image is fitted into the element's box.</summary>
     public Element<TMsg> Fit(ImageFit fit) { D.Fit = fit; return this; }

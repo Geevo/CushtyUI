@@ -80,6 +80,7 @@ public static class QuietFields
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
         => ui.NumberField(
             state,
@@ -145,6 +146,7 @@ public static class QuietFields
             cursor: cursor,
             windowDrag: windowDrag,
             disabled: disabled,
+            busy: busy,
             callerFile: callerFile,
             callerLine: callerLine,
             callerMember: callerMember);
@@ -213,6 +215,7 @@ public static class QuietFields
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
         => ui.DateField(
             state,
@@ -278,6 +281,7 @@ public static class QuietFields
             cursor: cursor,
             windowDrag: windowDrag,
             disabled: disabled,
+            busy: busy,
             callerFile: callerFile,
             callerLine: callerLine,
             callerMember: callerMember);
@@ -346,6 +350,7 @@ public static class QuietFields
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
         => ui.ColorField(
             state,
@@ -411,6 +416,7 @@ public static class QuietFields
             cursor: cursor,
             windowDrag: windowDrag,
             disabled: disabled,
+            busy: busy,
             callerFile: callerFile,
             callerLine: callerLine,
             callerMember: callerMember);
@@ -479,6 +485,7 @@ public static class QuietFields
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
         => ui.Slider(
             state,
@@ -544,6 +551,7 @@ public static class QuietFields
             cursor: cursor,
             windowDrag: windowDrag,
             disabled: disabled,
+            busy: busy,
             callerFile: callerFile,
             callerLine: callerLine,
             callerMember: callerMember);
@@ -612,6 +620,7 @@ public static class QuietFields
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
         => ui.Select(
             state, options,
@@ -677,6 +686,7 @@ public static class QuietFields
             cursor: cursor,
             windowDrag: windowDrag,
             disabled: disabled,
+            busy: busy,
             callerFile: callerFile,
             callerLine: callerLine,
             callerMember: callerMember);
@@ -746,6 +756,7 @@ public static class QuietFields
         PointerCursor? cursor = null,
         bool windowDrag = false,
         bool disabled = false,
+        bool busy = false,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
         => ui.Split(
             state,
@@ -811,6 +822,7 @@ public static class QuietFields
             cursor: cursor,
             windowDrag: windowDrag,
             disabled: disabled,
+            busy: busy,
             callerFile: callerFile,
             callerLine: callerLine,
             callerMember: callerMember);

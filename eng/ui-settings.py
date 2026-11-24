@@ -75,6 +75,7 @@ SETTINGS = [
     ("cursor", "PointerCursor?", "e.Cursor(cursor.Value)"),
     ("windowDrag", "bool", "e.WindowDrag()"),
     ("disabled", "bool", "e.Disabled()"),
+    ("busy", "bool", "e.Busy()"),
 ]
 
 # An element call: its name, its own parameters (declaration, then how they're passed on), whether it opens, and
@@ -123,6 +124,7 @@ CALLS = [
     ("Progress", "float fraction", "fraction", False),
     ("Progress", "", "", False),
     ("Spinner", "", "", False),
+    ("Skeleton", "", "", False),
     ("Badge", "ReadOnlySpan<char> text, NoticeKind kind = NoticeKind.Info", "text, kind", False),
     ("Banner", "NoticeKind kind, ReadOnlySpan<char> text", "kind, text", False),
     ("Banner", "NoticeKind kind, ReadOnlySpan<char> text, TMsg close", "kind, text, close", False),

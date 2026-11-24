@@ -1483,6 +1483,10 @@ public sealed class Compositor
         }
     }
 
+    /// <summary>How fast a <see cref="LoopKind.Sweep"/> crosses the window, in px a second: the same over a wide
+    /// window as a narrow one, so it passes over what it lights at one pace.</summary>
+    public const float SweepSpeed = 900;
+
     /// <summary>Nearest scrollable ancestor (through the clip chain), or -1.</summary>
     private int ScrollParent(int index)
     {
@@ -1726,7 +1730,14 @@ public sealed class Compositor
             {
                 int outer = world;
                 world = PushWorld(ref v, f.Rect, world, ref clip, time, out singular);
-                if (world != outer) clipRadii = default; // the clip moved into the transform's space: square
+                // The clip moved into the transform's space. Moved only, its rounded corners are where they were;
+                // scaled or turned, it is square.
+                Matrix3x2 m = _worlds[world].M;
+                bool moved = m.M11 == 1 && m.M22 == 1 && m.M12 == 0 && m.M21 == 0;
+                if (world != outer && !moved)
+                {
+                    clipRadii = default;
+                }
             }
             f.World = world;
             f.Clip = clip;
@@ -1814,6 +1825,16 @@ public sealed class Compositor
                 b -= MathF.Floor(b);
                 if (b < 0.4f) ty -= x.LoopSpan * rect.Height * MathF.Sin(b / 0.4f * MathF.PI);
             }
+            else if (x.Loop == LoopKind.Sweep)
+            {
+                // From wholly off the window's left to wholly off its right at SweepSpeed, then LoopPeriod's rest;
+                // where it is depends on the window and the clock, not on the visual's place.
+                float across = ViewportPixelWidth / Scale + rect.Width;
+                double cycle = across / SweepSpeed + x.LoopPeriod;
+                double at = time - Math.Floor(time / cycle) * cycle;
+                float travelled = (float)Math.Min(at * SweepSpeed, across);
+                tx += -rect.Width + travelled - rect.X;
+            }
             else
             {
                 u = u < 0.5f ? 4 * u * u * u : 1 - 4 * (1 - u) * (1 - u) * (1 - u); // ease in and out
@@ -1848,11 +1869,13 @@ public sealed class Compositor
         w.M = local * p.M;
         Matrix3x2.Invert(w.M, out w.Inverse);
         w.Settled = !active && p.Settled;
+        bool moves = sx == 1 && sy == 1 && cos == 1 && sin == 0;
         if (parent == 0)
         {
-            // Everything outside the outermost transform clips in the window, exactly.
+            // Everything outside the outermost transform clips in the window, exactly. One that only moves keeps its
+            // clip too, carried into its space, where it is still exact and its rounded corners can apply.
             w.ScreenClip = clip;
-            clip = RectF.Infinite;
+            clip = moves && clip.Width < RectF.Infinite.Width ? Bounds(localInverse, clip) : RectF.Infinite;
         }
         else
         {

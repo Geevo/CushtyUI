@@ -113,7 +113,16 @@ public enum CommandKind : byte
 /// Looping motions the compositor runs by itself (a spinner turning, an indeterminate progress bar sliding, typing
 /// dots bouncing in turn).
 /// </summary>
-public enum LoopKind : byte { None, Spin, Slide, Bounce }
+public enum LoopKind : byte
+{
+    None,
+    Spin,
+    Slide,
+    Bounce,
+    /// <summary>Across the window from its left edge to its right at a steady pace, then a rest of the period's
+    /// length; at the same place on every visual sweeping at once, so a skeleton's blocks shimmer as one.</summary>
+    Sweep,
+}
 
 /// <summary>Colours the compositor draws itself, set from the window's theme.</summary>
 public enum ChromeColor : byte
