@@ -55,5 +55,9 @@ public class UiContextTests
         host.TextInput.Clipboard = "pasted from another app";
         host.Click("Paste", Role.Button);
         await Assert.That(app.Pasted).IsEqualTo("pasted from another app");
+
+        host.TextInput.Clipboard = "from\r\nWindows\rand an old Mac";
+        host.Click("Paste", Role.Button);
+        await Assert.That(app.Pasted).IsEqualTo("from\nWindows\nand an old Mac");
     }
 }

@@ -6257,6 +6257,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 if (host != null)
                 {
                     int length = host.GetClipboardText(ref _clipboard);
+                    length = TextEditor.NormalizeNewlines(_clipboard.AsSpan(0, length));
                     if (length > 0 && !ChipText(_clipboard.AsSpan(0, length)))
                     {
                         editor.Insert(_clipboard.AsSpan(0, length));

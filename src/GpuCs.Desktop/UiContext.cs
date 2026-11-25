@@ -206,6 +206,7 @@ public sealed class UiContext : ICompositorSink
         }
 
         int length = host.GetClipboardText(ref _clipboard);
+        length = TextEditor.NormalizeNewlines(_clipboard.AsSpan(0, length));
         return new string(_clipboard, 0, length);
     }
 

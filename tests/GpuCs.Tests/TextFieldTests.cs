@@ -221,6 +221,23 @@ public class TextFieldTests
     }
 
     [Test]
+    public async Task PastedCarriageReturnsBecomeLineFeeds()
+    {
+        // Windows' clipboard holds CRLF, which SDL passes on as it is; an old Mac's text holds a lone CR.
+        var multiline = new Harness(new TextEditor("") { Multiline = true });
+        multiline.Click(0);
+        multiline.Host.Text = "one\r\ntwo\rthree";
+        multiline.Key('v', KeyModifiers.Ctrl);
+        await Assert.That(multiline.Editor.Text.ToString()).IsEqualTo("one\ntwo\nthree");
+
+        var single = new Harness(new TextEditor(""));
+        single.Click(0);
+        single.Host.Text = "one\r\ntwo\rthree";
+        single.Key('v', KeyModifiers.Ctrl);
+        await Assert.That(single.Editor.Text.ToString()).IsEqualTo("one two three");
+    }
+
+    [Test]
     public async Task ALongLineScrollsToKeepTheCaretInView()
     {
         var harness = new Harness(new TextEditor(new string('m', 100))); // 700 px of text in a 184 px box

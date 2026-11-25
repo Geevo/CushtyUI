@@ -463,6 +463,33 @@ public sealed class TextEditor(int capacity = 64)
     /// <summary>End of the word after <paramref name="index"/> (skipping spaces first), like Ctrl+Right.</summary>
     public int WordEnd(int index) => WordEnd(_text.AsSpan(0, _length), index);
 
+    /// <summary>
+    /// Turns each CRLF and lone CR in <paramref name="text"/> into LF, in place, and returns the new length:
+    /// Windows' clipboard holds CRLF, which SDL hands on as it is, so a paste would keep a CR on each line.
+    /// </summary>
+    public static int NormalizeNewlines(Span<char> text)
+    {
+        int written = 0;
+        for (int i = 0; i < text.Length; i++)
+        {
+            char character = text[i];
+            if (character == '\r')
+            {
+                bool pair = i + 1 < text.Length && text[i + 1] == '\n';
+                if (pair)
+                {
+                    i++;
+                }
+
+                character = '\n';
+            }
+
+            text[written++] = character;
+        }
+
+        return written;
+    }
+
     // Editing ----------------------------------------------------------------------------------
 
     /// <summary>Types <paramref name="text"/> over the selection. Consecutive typing undoes word by word.</summary>
