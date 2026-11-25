@@ -12,9 +12,23 @@ public sealed partial class ElementTree<TMsg>
 {
     private enum SelectMode : byte { Character, Word, Paragraph }
 
+    // Where an end whose text left the tree stands to the text still in it: a row scrolled off the top is before the
+    // rows still shown. Unknown when nothing it was next to stayed, as after a jump of a screen or more.
+    private enum EndSide : byte { Unknown, Before, After }
+
     private int _selRoot = -1;
     private int _selAnchorNode = -1, _selAnchor, _selFocusNode = -1, _selFocus;
     private bool _selDragging;
+    private Vector2 _selPoint; // where a selection drag's pointer last was, in the window
+    // An end whose text left the tree, a reader's row scrolled away, is -1 and kept as the keys from the root down to
+    // its text (the text's own first) and its character index, and taken up again when text with those keys is back.
+    private long[] _selAnchorKeys = new long[8], _selFocusKeys = new long[8];
+    private int _selAnchorDepth, _selFocusDepth;
+    private EndSide _selAnchorSide, _selFocusSide;
+    // Whether the anchor came first when both ends were last in the tree: which side of what's shown an end that
+    // leaves lies on while the other stays, as a jump of a screen leaves no row in between to say.
+    private bool _selAnchorFirst = true;
+    private EndSide _goneSide; // where what Reconcile is removing stood to what it kept
     private SelectMode _selMode;
     private int _selWordNode = -1, _selWordStart, _selWordEnd; // what a double or triple click selected
     private float _selStickyX = float.NaN;
@@ -25,7 +39,12 @@ public sealed partial class ElementTree<TMsg>
     private char[] _copyChars = new char[256];
 
     /// <summary>A non-empty selection of selectable text.</summary>
-    public bool HasTextSelection => _selRoot >= 0 && !(_selAnchorNode == _selFocusNode && _selAnchor == _selFocus);
+    public bool HasTextSelection =>
+        Ends(out int startNode, out int startIndex, out int endNode, out int endIndex)
+        && !(startNode == endNode && startIndex == endIndex);
+
+    /// <summary>A selection of text is being dragged out with the pointer.</summary>
+    public bool SelectionDragging => _selDragging;
 
     /// <summary>
     /// The selected text (labels and paragraphs on separate lines) into <paramref name="buffer"/>; returns its length.
@@ -37,7 +56,7 @@ public sealed partial class ElementTree<TMsg>
             return 0;
         }
 
-        Ordered(out int startNode, out int startIndex, out int endNode, out int endIndex);
+        Ends(out int startNode, out int startIndex, out int endNode, out int endIndex);
         int length = 0;
         for (int textNode = startNode; textNode >= 0; textNode = NextText(textNode, _selRoot))
         {
@@ -81,7 +100,7 @@ public sealed partial class ElementTree<TMsg>
             return "";
         }
 
-        Ordered(out int startNode, out int startIndex, out int endNode, out int endIndex);
+        Ends(out int startNode, out int startIndex, out int endNode, out int endIndex);
         var html = new System.Text.StringBuilder();
         for (int textNode = startNode; textNode >= 0; textNode = NextText(textNode, _selRoot))
         {
@@ -330,16 +349,165 @@ public sealed partial class ElementTree<TMsg>
         return true;
     }
 
-    private void Ordered(out int startNode, out int startIndex, out int endNode, out int endIndex)
+    // The selection's ends in document order, as far as its text is in the tree: an end whose text left stands at
+    // the first or last text on its side, and two that left to either side take all of it. False when none of the
+    // selection is in the tree.
+    private bool Ends(out int startNode, out int startIndex, out int endNode, out int endIndex)
     {
-        if (Before(_selAnchorNode, _selAnchor, _selFocusNode, _selFocus))
+        (startNode, startIndex, endNode, endIndex) = (-1, 0, -1, 0);
+        if (_selRoot < 0)
         {
-            (startNode, startIndex, endNode, endIndex) = (_selAnchorNode, _selAnchor, _selFocusNode, _selFocus);
+            return false;
         }
-        else
+
+        if (_selAnchorNode >= 0 && _selFocusNode >= 0)
         {
-            (startNode, startIndex, endNode, endIndex) = (_selFocusNode, _selFocus, _selAnchorNode, _selAnchor);
+            _selAnchorFirst = Before(_selAnchorNode, _selAnchor, _selFocusNode, _selFocus);
+            if (_selAnchorFirst)
+            {
+                (startNode, startIndex, endNode, endIndex) = (_selAnchorNode, _selAnchor, _selFocusNode, _selFocus);
+            }
+            else
+            {
+                (startNode, startIndex, endNode, endIndex) = (_selFocusNode, _selFocus, _selAnchorNode, _selAnchor);
+            }
+
+            return true;
         }
+
+        int first = NextText(-1, _selRoot);
+        int last = LastText(_selRoot);
+        if (first < 0)
+        {
+            return false;
+        }
+
+        int lastLength = _texts[last]!.Text.Length;
+        if (_selAnchorNode >= 0 || _selFocusNode >= 0)
+        {
+            bool anchorHere = _selAnchorNode >= 0;
+            int node = anchorHere ? _selAnchorNode : _selFocusNode;
+            int index = anchorHere ? _selAnchor : _selFocus;
+            // The end that's gone lies past what's shown on its side of the one here, as they last stood.
+            bool goneAfter = anchorHere == _selAnchorFirst;
+            if (goneAfter)
+            {
+                (startNode, startIndex, endNode, endIndex) = (node, index, last, lastLength);
+            }
+            else
+            {
+                (startNode, startIndex, endNode, endIndex) = (first, 0, node, index);
+            }
+
+            return true;
+        }
+
+        bool across = (_selAnchorSide, _selFocusSide)
+            is (EndSide.Before, EndSide.After) or (EndSide.After, EndSide.Before);
+        if (!across)
+        {
+            return false;
+        }
+
+        (startNode, startIndex, endNode, endIndex) = (first, 0, last, lastLength);
+        return true;
+    }
+
+    // Before Reconcile removes a child (at index position of the old children from start to end): where it stood to
+    // the children kept, for a selection's end inside it.
+    private void NoteGoneSide(int child, int position, int start, int end)
+    {
+        _goneSide = EndSide.Unknown;
+        if (_selRoot < 0
+            || !((_selAnchorNode >= 0 && IsInside(_selAnchorNode, child))
+                || (_selFocusNode >= 0 && IsInside(_selFocusNode, child))))
+        {
+            return;
+        }
+
+        for (int i = position + 1; i < end; i++)
+        {
+            if (Kept(_scratch[i]))
+            {
+                _goneSide = EndSide.Before;
+                return;
+            }
+        }
+
+        for (int i = start; i < position; i++)
+        {
+            if (Kept(_scratch[i]))
+            {
+                _goneSide = EndSide.After;
+                return;
+            }
+        }
+    }
+
+    private bool Kept(int node) => _nodes[node].Alive && _nodes[node].Generation == _generation;
+
+    // A node going: a selection's end in it is kept by its keys from the selection's root, to come back to.
+    private void LeaveSelectionEnd(int node)
+    {
+        if (node == _selWordNode)
+        {
+            _selWordNode = -1;
+        }
+
+        if (node == _selAnchorNode)
+        {
+            bool focusStays = _selFocusNode >= 0 && _selFocusNode != node;
+            EndSide byOrder = _selAnchorFirst ? EndSide.Before : EndSide.After;
+            _selAnchorDepth = KeysFromRoot(node, ref _selAnchorKeys);
+            _selAnchorSide = focusStays ? byOrder : _goneSide;
+            _selAnchorNode = -1;
+        }
+
+        if (node == _selFocusNode)
+        {
+            bool anchorStays = _selAnchorNode >= 0;
+            EndSide byOrder = _selAnchorFirst ? EndSide.After : EndSide.Before;
+            _selFocusDepth = KeysFromRoot(node, ref _selFocusKeys);
+            _selFocusSide = anchorStays ? byOrder : _goneSide;
+            _selFocusNode = -1;
+        }
+    }
+
+    // The keys from node up to the selection's root, node's first; -1 when it isn't inside the root.
+    private int KeysFromRoot(int node, ref long[] keys)
+    {
+        int depth = 0;
+        for (; node >= 0 && node != _selRoot; node = _nodes[node].Parent)
+        {
+            if (depth == keys.Length)
+            {
+                Array.Resize(ref keys, depth * 2);
+            }
+
+            keys[depth++] = _nodes[node].Key;
+        }
+
+        return node == _selRoot ? depth : -1;
+    }
+
+    // The text the keys lead to from the selection's root, or -1 while it isn't in the tree.
+    private int NodeByKeys(long[] keys, int depth)
+    {
+        if (depth <= 0)
+        {
+            return -1;
+        }
+
+        int node = _selRoot;
+        for (int level = depth - 1; level >= 0; level--)
+        {
+            if (!_byKey.TryGetValue(new NodeKey(node, keys[level]), out node) || !_nodes[node].Alive)
+            {
+                return -1;
+            }
+        }
+
+        return IsSelectableText(node) ? node : -1;
     }
 
     private void ClearTextSelection()
@@ -363,17 +531,45 @@ public sealed partial class ElementTree<TMsg>
             return;
         }
 
-        bool valid = _nodes[_selRoot].Alive && _nodes[_selRoot].Selectable
-            && IsSelectableText(_selAnchorNode) && IsInside(_selAnchorNode, _selRoot)
-            && IsSelectableText(_selFocusNode) && IsInside(_selFocusNode, _selRoot);
-        if (!valid)
+        if (!_nodes[_selRoot].Alive || !_nodes[_selRoot].Selectable)
         {
             ClearTextSelection();
             return;
         }
 
-        _selAnchor = Math.Clamp(_selAnchor, 0, _texts[_selAnchorNode]!.Text.Length);
-        _selFocus = Math.Clamp(_selFocus, 0, _texts[_selFocusNode]!.Text.Length);
+        // An end whose text came back is taken up again.
+        if (_selAnchorNode < 0)
+        {
+            _selAnchorNode = NodeByKeys(_selAnchorKeys, _selAnchorDepth);
+        }
+
+        if (_selFocusNode < 0)
+        {
+            _selFocusNode = NodeByKeys(_selFocusKeys, _selFocusDepth);
+        }
+
+        bool anchorValid = _selAnchorNode < 0
+            ? _selAnchorDepth > 0
+            : IsSelectableText(_selAnchorNode) && IsInside(_selAnchorNode, _selRoot);
+        bool focusValid = _selFocusNode < 0
+            ? _selFocusDepth > 0
+            : IsSelectableText(_selFocusNode) && IsInside(_selFocusNode, _selRoot);
+        if (!anchorValid || !focusValid)
+        {
+            ClearTextSelection();
+            return;
+        }
+
+        if (_selAnchorNode >= 0)
+        {
+            _selAnchor = Math.Clamp(_selAnchor, 0, _texts[_selAnchorNode]!.Text.Length);
+        }
+
+        if (_selFocusNode >= 0)
+        {
+            _selFocus = Math.Clamp(_selFocus, 0, _texts[_selFocusNode]!.Text.Length);
+        }
+
         SyncSelection();
     }
 
@@ -386,9 +582,8 @@ public sealed partial class ElementTree<TMsg>
         }
 
         int count = 0;
-        if (HasTextSelection)
+        if (Ends(out int startNode, out int startIndex, out int endNode, out int endIndex))
         {
-            Ordered(out int startNode, out int startIndex, out int endNode, out int endIndex);
             for (int textNode = startNode; textNode >= 0; textNode = NextText(textNode, _selRoot))
             {
                 int length = _texts[textNode]!.Text.Length;
@@ -683,6 +878,7 @@ public sealed partial class ElementTree<TMsg>
         _selRoot = root;
         _selStickyX = float.NaN;
         _selDragging = true;
+        _selPoint = new Vector2(x, y);
         if (extend)
         {
             _selMode = SelectMode.Character;
@@ -725,6 +921,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
+        _selPoint = new Vector2(x, y);
         int textNode = SelectionHit(_selRoot, x, y, snapshot, out int index);
         if (textNode < 0)
         {
@@ -753,11 +950,102 @@ public sealed partial class ElementTree<TMsg>
         return true;
     }
 
+    /// <summary>
+    /// While a selection is dragged above or below the box its text scrolls in, scrolls that box a step of
+    /// <paramref name="dt"/> seconds, faster the further past its edge the pointer is, and first extends the selection
+    /// to what the last step brought under the pointer. A <c>Scroll()</c> box moves itself; a box that scrolls itself
+    /// is sent its <c>OnWheel</c> message with the step as the wheel's delta, in <paramref name="message"/>. False when
+    /// the pointer is within the box or it can't go further that way: nothing to repeat.
+    /// </summary>
+    public bool SelectionAutoScroll(float dt, double now, out bool deliver, out TMsg message)
+    {
+        deliver = false;
+        message = default;
+        if (!_selDragging || _selRoot < 0 || !_nodes[_selRoot].Alive || Snapshot == null)
+        {
+            return false;
+        }
+
+        _now = now;
+        SelectionPointerMove(_selPoint.X, _selPoint.Y, Snapshot);
+        int scroller = _selRoot;
+        while (scroller >= 0
+            && ((_nodes[scroller].Layout.Scroll | _nodes[scroller].Layout.ScrollsItself) & ScrollMode.Vertical) == 0)
+        {
+            scroller = _nodes[scroller].Parent;
+        }
+
+        if (scroller < 0 || !Snapshot.TryGetBounds(scroller + 1, out RectF bounds))
+        {
+            return false;
+        }
+
+        Snapshot.TryMapToLocal(scroller + 1, _selPoint.X, _selPoint.Y, out Vector2 point);
+        // From a few px inside the edge, full speed a zone's width past it.
+        const float Inside = 4;
+        const float Zone = 32;
+        float depth = 0;
+        if (point.Y < bounds.Y + Inside)
+        {
+            depth = -(bounds.Y + Inside - point.Y) / Zone;
+        }
+        else if (point.Y > bounds.Bottom - Inside)
+        {
+            depth = (point.Y - (bounds.Bottom - Inside)) / Zone;
+        }
+
+        if (depth == 0)
+        {
+            return false;
+        }
+
+        float step = Math.Clamp(depth, -1, 1) * AutoScrollSpeed * dt;
+        if ((_nodes[scroller].Layout.Scroll & ScrollMode.Vertical) != 0)
+        {
+            Snapshot.TryGetScrollOffset(scroller + 1, out Vector2 offset);
+            float max = _nodes[scroller].HasSentExtent
+                ? _nodes[scroller].SentExtent.Y - _nodes[scroller].Rect.Height
+                : 0;
+            if (step < 0 ? offset.Y <= 0.5f : offset.Y >= max - 0.5f)
+            {
+                return false;
+            }
+
+            Send(CompositorCommand.ScrollWithin(scroller + 1, 0, step, now));
+            return true;
+        }
+
+        int handler = HandlerAbove(scroller, InputKind.Wheel);
+        if (handler < 0)
+        {
+            return false;
+        }
+
+        WheelState wheel = _inputs[handler].Wheel!;
+        wheel.Delta = new Vector2(0, step);
+        wheel.Point = LocalPoint(handler, PresentedRect(handler), _selPoint.X, _selPoint.Y);
+        wheel.Modifiers = KeyModifiers.None;
+        if (!wheel.Fire())
+        {
+            return false;
+        }
+
+        deliver = true;
+        message = _inputs[handler].WheelMessage;
+        return true;
+    }
+
     private bool SelectionPointerUp()
     {
         if (!_selDragging)
         {
             return false;
+        }
+
+        // What scrolled under a still pointer since its last move, as auto-scroll does, is taken in.
+        if (Snapshot != null)
+        {
+            SelectionPointerMove(_selPoint.X, _selPoint.Y, Snapshot);
         }
 
         _selDragging = false;
@@ -875,6 +1163,11 @@ public sealed partial class ElementTree<TMsg>
         }
 
         int node = _selFocusNode;
+        if (node < 0)
+        {
+            return EditResult.None; // its text isn't in the tree
+        }
+
         int at = _selFocus;
         TextLayout layout = _texts[node]!;
         ReadOnlySpan<char> text = layout.Text;

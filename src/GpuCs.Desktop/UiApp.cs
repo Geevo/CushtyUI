@@ -40,6 +40,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     // a drag moved, or content scrolled under it: track its target at the next paced flush
     private bool _dragPending;
     private double _autoScrollAt = double.PositiveInfinity, _lastAutoScroll;
+
+    private bool _autoScrolled; // the last step of the timer scrolled something
+
+    internal override bool AutoScrolling => _autoScrolled && !double.IsPositiveInfinity(_autoScrollAt);
     private char[] _dropChars = [];    // a dropped path or text arriving in pieces
     private int _dropLength;
 
@@ -725,7 +729,14 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
                 if (tree.EditorPointerMove(platformEvent.X, platformEvent.Y, ui.Snapshot, ui.Now))
                 {
-                    break; // so does a selection drag
+                    // So does a selection drag, which scrolls what it is in when it goes past its edge.
+                    if (tree.SelectionDragging && double.IsPositiveInfinity(_autoScrollAt))
+                    {
+                        _autoScrollAt = ui.Now;
+                        _lastAutoScroll = ui.Now - (1.0 / 60);
+                    }
+
+                    break;
                 }
 
                 // And an element with OnDrag, paced like the thumb.
@@ -1734,11 +1745,22 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
         if (ui.Now >= _autoScrollAt)
         {
-            // Dragging at a scroll container's edge: scroll a step per frame until the pointer moves away or it
-            // can't go further. What scrolls under the pointer is tracked from the PresentationChanged that follows.
+            // Dragging an item or a selection at a scroll container's edge: scroll a step per frame until the pointer
+            // moves away or it can't go further. What scrolls under the pointer is tracked from the
+            // PresentationChanged that follows; a box that scrolls itself is sent its wheel message.
             float elapsed = (float)Math.Clamp(ui.Now - _lastAutoScroll, 0, 1.0 / 30);
             _lastAutoScroll = ui.Now;
-            _autoScrollAt = Tree.DragAutoScroll(elapsed, ui.Now) ? ui.Now + (1.0 / 60) : double.PositiveInfinity;
+            bool deliver = false;
+            TMsg wheelMessage = default;
+            bool more = Tree.DragActive
+                ? Tree.DragAutoScroll(elapsed, ui.Now)
+                : Tree.SelectionAutoScroll(elapsed, ui.Now, out deliver, out wheelMessage);
+            _autoScrolled = more;
+            _autoScrollAt = more ? ui.Now + (1.0 / 60) : double.PositiveInfinity;
+            if (deliver)
+            {
+                Dispatch(ui, wheelMessage);
+            }
         }
 
         if (ui.Now >= Tree.FieldTimerDue && Tree.FieldTimer(ui.Now, out bool stepped, out TMsg stepMessage) && stepped)

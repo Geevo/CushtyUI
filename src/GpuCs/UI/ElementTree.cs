@@ -1438,6 +1438,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 continue;
             }
 
+            NoteGoneSide(old, i, oldStart, oldEnd);
+
             if (rowMotion && _nodes[old].HasSentRect)
             {
                 // Rows pushed past the window's end go down with the rest; closed rows tuck under the row before them.
@@ -1475,6 +1477,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
         }
 
+        _goneSide = EndSide.Unknown;
         _scratchTop = oldStart;
 
         if (orderChanged)
@@ -1867,6 +1870,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private void RemoveSubtree(int index)
     {
+        if (_selRoot >= 0)
+        {
+            LeaveSelectionEnd(index);
+        }
+
         // A presented popup fades out under ghost ids in the compositor; the removals below then miss.
         if (_nodes[index].Overlay && _nodes[index].HasSentPaint && PopupTransitions)
         {

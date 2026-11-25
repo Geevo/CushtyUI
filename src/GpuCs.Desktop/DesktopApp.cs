@@ -37,6 +37,12 @@ public abstract class DesktopApp
     /// </summary>
     public virtual double NextTimer(UiContext ui) => double.PositiveInfinity;
 
+    /// <summary>
+    /// Whether a drag held at the edge of what scrolls is scrolling it, which goes on until the button is let go:
+    /// a headless script holding a drag settles only until it starts.
+    /// </summary>
+    internal virtual bool AutoScrolling => false;
+
     public virtual void OnTimer(UiContext ui)
     {
     }

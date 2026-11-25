@@ -37,7 +37,8 @@ public static class HeadlessScript
           click <x> <y> [double]        click at a point (logical px)
           menu "name" [role]            right-click an element (opens its context menu)
           drag "from" "to" [hold] [nosettle]  drag one element onto another (the middle of each); with hold the
-                                        button stays down over it, to look at or film the drag, until release
+                                        button stays down over it, to look at or film the drag, until release;
+                                        held at an edge, what it's in scrolls as advance moves the clock
           drag <x0> <y0> <x1> <y1> [hold] [nosettle]  the same between two points (logical px)
           release                       let go of the button where the pointer is
           dragfile "name" [role]        hold a drag from another app over an element, named once the drag has
@@ -247,7 +248,7 @@ public static class HeadlessScript
         bool interactive,
         bool echo = false)
     {
-        host.Settle();
+        host.Settle(untilAutoScroll: true); // a drag held at an edge from the last script scrolls as advance says
         int lineNumber = 0;
         int result = 0;
         while (input.ReadLine() is { } line)
@@ -723,12 +724,16 @@ public static class HeadlessScript
                         host.DragTo(Num(words[1]), Num(words[2]), Num(words[3]), Num(words[4]), release: !hold);
                         if (settle)
                         {
-                            host.Settle();
+                            host.Settle(untilAutoScroll: hold);
                         }
                     }
                     else
                     {
-                        host.Drag(words[Arg(words, 1)], words[Arg(words, 2)], release: !hold, settle: settle);
+                        host.Drag(words[Arg(words, 1)], words[Arg(words, 2)], release: !hold, settle: false);
+                        if (settle)
+                        {
+                            host.Settle(untilAutoScroll: hold);
+                        }
                     }
 
                     break;

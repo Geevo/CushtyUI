@@ -631,9 +631,15 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// decodes and the app's own work have finished: its <c>async void</c> commands and the tasks it gave to
     /// <c>UiApp.Track</c>. With <paramref name="work"/> false the app's work isn't waited for, to see a page while it
     /// loads. Returns the clock time it took; throws if motion is still running, or images or work still pending,
-    /// after <paramref name="maxSeconds"/> (a spring that never settles is a bug worth seeing).
+    /// after <paramref name="maxSeconds"/> (a spring that never settles is a bug worth seeing). With
+    /// <paramref name="untilAutoScroll"/> it stops too when a drag held at an edge starts scrolling what it is in,
+    /// which goes on until the button is let go.
     /// </summary>
-    public double Settle(double maxSeconds = 10, double frameInterval = 1.0 / 60, bool work = true)
+    public double Settle(
+        double maxSeconds = 10,
+        double frameInterval = 1.0 / 60,
+        bool work = true,
+        bool untilAutoScroll = false)
     {
         double start = Now;
         long waited = System.Diagnostics.Stopwatch.GetTimestamp(); // not a Stopwatch: settling allocates nothing
@@ -641,6 +647,11 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Pump();
         while (AnyMoving() || GpuCs.Imaging.ImageSource.Pending > 0 || (work && AppWork() > 0))
         {
+            if (untilAutoScroll && _app.AutoScrolling)
+            {
+                break;
+            }
+
             // Decodes and the app's work run on other threads in real time: wait for them without moving the clock.
             if (!AnyMoving())
             {
