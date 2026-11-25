@@ -626,23 +626,36 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>
     /// Pumps frame by frame until nothing animates, nothing needs drawing and no event is queued (timers such
-    /// as a caret blink or a pending tooltip don't count). Returns the time it took; throws if motion is still
-    /// running after <paramref name="maxSeconds"/> (a spring that never settles is a bug worth seeing).
+    /// as a caret blink or a pending tooltip don't count), and, in real time without moving the clock, until image
+    /// decodes and the app's own work have finished: its <c>async void</c> commands and the tasks it gave to
+    /// <c>UiApp.Track</c>. With <paramref name="work"/> false the app's work isn't waited for, to see a page while it
+    /// loads. Returns the clock time it took; throws if motion is still running, or images or work still pending,
+    /// after <paramref name="maxSeconds"/> (a spring that never settles is a bug worth seeing).
     /// </summary>
-    public double Settle(double maxSeconds = 10, double frameInterval = 1.0 / 60)
+    public double Settle(double maxSeconds = 10, double frameInterval = 1.0 / 60, bool work = true)
     {
         double start = Now;
         long waited = System.Diagnostics.Stopwatch.GetTimestamp(); // not a Stopwatch: settling allocates nothing
+        WaitedForWork = 0;
         Pump();
-        while (AnyMoving() || GpuCs.Imaging.ImageSource.Pending > 0)
+        while (AnyMoving() || GpuCs.Imaging.ImageSource.Pending > 0 || (work && AppWork() > 0))
         {
-            // Decodes run on worker threads in real time: wait for them without moving the clock.
+            // Decodes and the app's work run on other threads in real time: wait for them without moving the clock.
             if (!AnyMoving())
             {
-                if (System.Diagnostics.Stopwatch.GetElapsedTime(waited).TotalSeconds > maxSeconds)
+                double seconds = System.Diagnostics.Stopwatch.GetElapsedTime(waited).TotalSeconds;
+                if (seconds > maxSeconds)
                 {
                     int loading = GpuCs.Imaging.ImageSource.Pending;
-                    throw new TimeoutException($"{loading} image(s) still loading after {maxSeconds} s");
+                    throw new TimeoutException(loading > 0
+                        ? $"{loading} image(s) still loading after {maxSeconds} s"
+                        : $"{AppWork()} piece(s) of the app's work (async commands, tracked tasks) still running "
+                            + $"after {maxSeconds} s");
+                }
+
+                if (work && AppWork() > 0)
+                {
+                    WaitedForWork = seconds;
                 }
 
                 Thread.Sleep(1);
@@ -660,6 +673,20 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         }
 
         return Now - start;
+    }
+
+    /// <summary>The real time the last <see cref="Settle"/> waited for the app's own work, in seconds.</summary>
+    public double WaitedForWork { get; private set; }
+
+    private int AppWork()
+    {
+        int running = 0;
+        foreach (HeadlessHost window in _root._windows)
+        {
+            running += window._app.RunningWork;
+        }
+
+        return running;
     }
 
     private bool AnyMoving()

@@ -54,7 +54,8 @@ public static class HeadlessScript
           scroll "name" [role] <dy>     wheel over an element (positive dy scrolls down)
           expect "name" [role] <check>  fail unless: checked, unchecked, focused, visible, hidden, selected, unselected,
                                         disabled, enabled, invalid, valid, present, gone (no such element), value=TEXT
-          settle [max-seconds]          step frames until nothing moves (done after every input command)
+          settle [max-seconds]          step frames until nothing moves, then wait for image decodes and the app's
+                                        async work (done after every input command)
           advance <seconds>             move the clock forward frame by frame (for tooltips, timers)
           windows                       list the open windows (the active one gets the commands)
           window "title"                send the commands to another window
@@ -607,7 +608,9 @@ public static class HeadlessScript
                 }
             case "settle":
                 double took = host.Settle(words.Count > 1 ? Num(words[1]) : 10);
-                output.WriteLine($"settled after {took:0.###} s");
+                output.WriteLine(host.WaitedForWork > 0
+                    ? $"settled after {took:0.###} s, and {host.WaitedForWork:0.###} s for the app's work"
+                    : $"settled after {took:0.###} s");
                 break;
             case "advance":
                 host.Advance(Num(words[Arg(words, 1)]));

@@ -353,6 +353,30 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
     private AppSynchronizationContext? _sync;
 
+    internal override int RunningWork => _sync?.Running ?? 0;
+
+    /// <summary>
+    /// Counts <paramref name="task"/> as the app's work until it ends, as an <c>async void</c> command is counted
+    /// while it runs: a headless <c>settle</c>, and so a script's next command, waits for it. For work a command
+    /// starts and doesn't await, such as a refresh begun with <c>_ = RefreshAsync()</c>.
+    /// </summary>
+    public void Track(Task task)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        if (_sync is not { } sync || task.IsCompleted)
+        {
+            return;
+        }
+
+        sync.OperationStarted();
+        task.ContinueWith(
+            static (_, state) => ((AppSynchronizationContext)state!).OperationCompleted(),
+            sync,
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
     // A message to Update, with this app's context current while it runs, so an await in a command carries on on
     // this thread. The thread's own is put back after: a headless host runs on its caller's thread (a test's).
     private void Deliver(UiContext ui, TMsg message)

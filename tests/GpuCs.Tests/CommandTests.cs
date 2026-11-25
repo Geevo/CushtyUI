@@ -72,6 +72,62 @@ internal sealed class QuietFieldApp : UiApp
 }
 
 /// <summary>
+/// A page whose commands do work off the app thread, as opening a file or asking a server would: one awaits it in an
+/// <c>async void</c> command, one starts a task it doesn't await and tracks it, one never finishes.
+/// </summary>
+internal sealed class BackgroundWorkApp : UiApp
+{
+    private static readonly Action<BackgroundWorkApp> OpenAction = static app => app.Open();
+    private static readonly Action<BackgroundWorkApp> RefreshAction = static app => app.Refresh();
+    private static readonly Action<BackgroundWorkApp> HangAction = static app => app.Hang();
+
+    public const int WorkMilliseconds = 200;
+    public string Status = "Nothing open";
+
+    private Command OpenCommand => Command.Of(this, OpenAction);
+
+    private Command RefreshCommand => Command.Of(this, RefreshAction);
+
+    private Command HangCommand => Command.Of(this, HangAction);
+
+    private async void Open()
+    {
+        Status = "Opening";
+        Status = await Task.Run(() =>
+        {
+            Thread.Sleep(WorkMilliseconds);
+            return "12 files";
+        });
+    }
+
+    private void Refresh()
+    {
+        Status = "Refreshing";
+        Track(RefreshAsync());
+    }
+
+    private async Task RefreshAsync()
+    {
+        await Task.Delay(WorkMilliseconds);
+        Status = "Refreshed";
+    }
+
+    private async void Hang()
+    {
+        await new TaskCompletionSource().Task;
+    }
+
+    protected override void Render(Ui<Command> ui)
+    {
+        ui.Root.Padding(16).Gap(8);
+        ui.Button(OpenCommand, "Open");
+        ui.Button(RefreshCommand, "Refresh");
+        ui.Button(HangCommand, "Hang");
+        ui.Text(Status);
+    }
+}
+
+/// <summary>
 /// A page whose command awaits: what it loads arrives on another thread, and the code after the await changes the
 /// page, as after loading from a server.
 /// </summary>
@@ -205,6 +261,46 @@ public class CommandTests
         await Assert.That(app.ShownVolume).IsEqualTo(clicked + 1);
     }
 
+
+    // settle, and so each command of a script, waits in real time for the work an app's command started: an async
+    // command still awaiting, and a task the app tracks.
+    [Test]
+    public async Task SettleWaitsForTheAppsOwnWork()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BackgroundWorkApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Click("Open", Role.Button);
+        host.Settle();
+        await Assert.That(app.Status).IsEqualTo("12 files");
+        await Assert.That(host.WaitedForWork).IsGreaterThan(0.1);
+
+        host.Click("Refresh", Role.Button);
+        host.Settle();
+        await Assert.That(app.Status).IsEqualTo("Refreshed");
+
+        // Not waited for, the page shows the work under way.
+        host.Click("Open", Role.Button);
+        host.Settle(work: false);
+        await Assert.That(app.Status).IsEqualTo("Opening");
+        host.Settle();
+        await Assert.That(app.Status).IsEqualTo("12 files");
+
+        // Work that never ends is said, as a spring that never settles is.
+        host.Click("Hang", Role.Button);
+        TimeoutException? hung = null;
+        try
+        {
+            host.Settle(maxSeconds: 0.3);
+        }
+        catch (TimeoutException error)
+        {
+            hung = error;
+        }
+
+        await Assert.That(hung?.Message ?? "").Contains("1 piece(s) of the app's work");
+    }
     [Test]
     public async Task AnAsyncCommandCarriesOnOnTheAppThreadAndTheWindowRendersAgain()
     {
@@ -213,7 +309,7 @@ public class CommandTests
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         host.Click("Load", Role.Button);
-        host.Settle();
+        host.Settle(work: false); // the command waits for this test, so settle mustn't wait for it
         string whileLoading = app.Shown;
 
         // The answer comes on a thread-pool thread, as a network reply would. The host runs on this thread, so it

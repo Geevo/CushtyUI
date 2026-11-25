@@ -74,6 +74,9 @@ public abstract class DesktopApp
     /// </summary>
     internal virtual bool? OwnThemeIsDark => null;
 
+    /// <summary>The app's own work still running (async commands and tracked tasks), which settle waits for.</summary>
+    internal virtual int RunningWork => 0;
+
     /// <summary>
     /// What a request from the app missed: a ScrollIntoView, Focus or ScrollToRow whose key matched nothing, written
     /// to the debug output and printed by the headless script after the command that caused it, rather than

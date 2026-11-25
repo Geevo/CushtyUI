@@ -20,6 +20,23 @@ internal sealed class AppSynchronizationContext(int appThread, Action wake) : Sy
     private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> _queued = new();
     private readonly int _appThread = appThread;
     private readonly Action _wake = wake;
+    private int _running;
+
+    /// <summary>
+    /// The app's work still running: <c>async void</c> commands not yet returned and tasks given to
+    /// <c>UiApp.Track</c>. A headless host's settle waits for them.
+    /// </summary>
+    public int Running => Volatile.Read(ref _running);
+
+    /// <summary>An <c>async void</c> method started under this context (the compiler's builder calls it).</summary>
+    public override void OperationStarted() => Interlocked.Increment(ref _running);
+
+    /// <summary>An <c>async void</c> method returned, or a tracked task ended.</summary>
+    public override void OperationCompleted()
+    {
+        Interlocked.Decrement(ref _running);
+        _wake();
+    }
 
     /// <summary>Queues the rest of an awaiting method for the app thread, waking the window for it.</summary>
     public override void Post(SendOrPostCallback callback, object? state)
