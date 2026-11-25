@@ -6537,8 +6537,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             bool toRight = node.Placement == PopupPlacement.Right
                 ? width <= right || right >= left
                 : !(width <= left || left >= right);
-            width = MathF.Min(width, MathF.Max(0, toRight ? right : left));
-            x = toRight ? anchorRect.Right + gap : anchorRect.X - gap - width;
+            if (width > right && width > left)
+            {
+                // Room on neither side, as a submenu of a menu in a narrow window: laid over the anchor against the
+                // window's edge on the side with more room, whole, rather than cut to the room on that side.
+                x = toRight ? win.Right - Margin - width : win.X + Margin;
+                x = MathF.Max(win.X + Margin, x);
+            }
+            else
+            {
+                width = MathF.Min(width, MathF.Max(0, toRight ? right : left));
+                x = toRight ? anchorRect.Right + gap : anchorRect.X - gap - width;
+            }
+
             y = MathF.Max(win.Y + Margin, MathF.Min(anchorRect.Y, win.Bottom - Margin - height));
         }
 

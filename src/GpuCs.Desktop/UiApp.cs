@@ -20,6 +20,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 {
     private UiContext? _context;
     private readonly Ui<TMsg> _ui = new();
+    private bool _fileDragIn; // a drag from another app is in the window: its OnFileDrag leave is owed
     private ElementTree<TMsg>? _tree;
     private bool _invalid = true;
     // Windows: where the snap layouts show (IWindowControls.SetMaximizeButton), at _maximizeScale
@@ -1086,16 +1087,19 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 CancelElementDrag(ui);
                 break;
             case PlatformEventKind.DropBegin:
+                FileDragEnter(ui, tree);
                 tree.ExternalDragBegin();
                 _dropLength = 0;
                 break;
             case PlatformEventKind.DropPosition:
+                FileDragEnter(ui, tree);
                 tree.ExternalDragBegin();
                 tree.ExternalDragMove(platformEvent.X, platformEvent.Y);
                 _dragPending = true;
                 break;
             case PlatformEventKind.DropFile or PlatformEventKind.DropText:
                 {
+                    FileDragEnter(ui, tree);
                     tree.ExternalDragBegin();
                     ReadOnlySpan<char> piece = PlatformEvent.GetText(in platformEvent);
                     if (_dropChars.Length < _dropLength + piece.Length)
@@ -1134,6 +1138,15 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 if (tree.DragExternal)
                 {
                     Drop(ui);
+                }
+
+                if (_fileDragIn)
+                {
+                    _fileDragIn = false;
+                    if (_ui.HasFileDrag)
+                    {
+                        Dispatch(ui, _ui.FileDragLeave);
+                    }
                 }
 
                 break;
@@ -1391,6 +1404,21 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         }
 
         EndDrag(ui);
+    }
+
+    // A drag from another app arriving: the page's OnFileDrag enter message, once a drag.
+    private void FileDragEnter(UiContext ui, ElementTree<TMsg> tree)
+    {
+        if (_fileDragIn || (tree.DragActive && !tree.DragExternal))
+        {
+            return;
+        }
+
+        _fileDragIn = true;
+        if (_ui.HasFileDrag)
+        {
+            Dispatch(ui, _ui.FileDragEnter);
+        }
     }
 
     private void EndDrag(UiContext ui)
@@ -2281,6 +2309,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         for (int pass = 0; pass < 3; pass++)
         {
             _ui.Reset(ui.Width, ui.Height);
+            _ui.Now = ui.Now;
             long renderBefore = GC.GetAllocatedBytesForCurrentThread();
             Render(_ui);
             RenderStats.AppRenderAllocatedBytes += GC.GetAllocatedBytesForCurrentThread() - renderBefore;
@@ -2326,6 +2355,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         {
             // A row revealed out of the part of a long document laid out: the rows round it are described now.
             _ui.Reset(ui.Width, ui.Height);
+            _ui.Now = ui.Now;
             Render(_ui);
             Tree.Update(_ui, ui.Now, animate);
         }

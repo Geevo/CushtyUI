@@ -517,3 +517,111 @@ public class DragTests
         await Assert.That(worst).IsLessThanOrEqualTo(2);
     }
 }
+
+public enum HintAct : byte { Enter, Leave, Files }
+
+public readonly record struct HintMsg(HintAct Act);
+
+/// <summary>
+/// A page that shows a drop card only while a drag from another app is over the window, as a file manager's
+/// "drop to extract" hint, and notes the clock each render.
+/// </summary>
+internal sealed class DropHintApp : UiApp<HintMsg>
+{
+    public bool Hinting;
+    public double RenderedAt;
+    public readonly List<HintAct> Heard = [];
+
+    protected override void Render(Ui<HintMsg> ui)
+    {
+        RenderedAt = ui.Now;
+        ui.OnFileDrag(new HintMsg(HintAct.Enter), new HintMsg(HintAct.Leave));
+        ui.Root.Padding(16);
+        ui.Text("Archive");
+        if (Hinting)
+        {
+            using (ui.Box().Key("hint").Role(Role.Group).Label("Drop to extract").Size(200, 120)
+                .OnFileDrop(new HintMsg(HintAct.Files)).Begin())
+            {
+                ui.Text("Drop to extract");
+            }
+        }
+    }
+
+    protected override void Update(UiContext ui, HintMsg message)
+    {
+        Heard.Add(message.Act);
+        Hinting = message.Act == HintAct.Enter;
+    }
+}
+
+public class DropHintTests
+{
+    // What the page heard, in order.
+    private static string Heard(DropHintApp app) => string.Join(" ", app.Heard);
+
+    // A drag from another app coming in and going sends the page's OnFileDrag messages: enter as it arrives, leave
+    // when it leaves or after the drop's own message, once a drag each.
+    [Test]
+    public async Task ADragFromAnotherAppSaysWhenItComesAndGoes()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new DropHintApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+        host.DragExternalTo(240, 160);
+        host.DragExternalTo(250, 170);
+        host.Settle();
+        await Assert.That(Heard(app)).IsEqualTo("Enter");
+        await Assert.That(host.Find("Drop to extract", Role.Group)).IsNotNull();
+
+        host.LeaveExternalDrag();
+        host.Settle();
+        await Assert.That(Heard(app)).IsEqualTo("Enter Leave");
+        await Assert.That(app.Hinting).IsFalse();
+
+        app.Heard.Clear();
+        host.DragExternalTo(240, 160);
+        host.Settle();
+        SemanticNode hint = host.Find("Drop to extract", Role.Group);
+        host.DragExternalTo(hint.Bounds.X + 20, hint.Bounds.Y + 20);
+        host.DropHeldFiles("/tmp/a.7z");
+        host.Settle();
+        await Assert.That(Heard(app)).IsEqualTo("Enter Files Leave");
+    }
+
+    // A render reads the window's clock as Update does.
+    [Test]
+    public async Task ARenderReadsTheClock()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new DropHintApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+        host.Advance(2);
+        host.DragExternalTo(240, 160);
+        host.Settle();
+        await Assert.That(app.RenderedAt).IsGreaterThan(1.9);
+    }
+
+    // A script holds a drag from another app over the window, names what the page shows only during it, looks, and
+    // drops on it or takes it away again.
+    [Test]
+    public async Task AScriptHoldsADragFromAnotherAppAndDropsOnWhatItShows()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new DropHintApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader("""
+            dragfile "Drop to extract" group
+            find "Drop to extract"
+            leavedrag
+            dropfile "Drop to extract" "/tmp/a.7z"
+            """), output, interactive: false);
+        await Assert.That(code).IsEqualTo(0).Because(output.ToString());
+        await Assert.That(Heard(app)).IsEqualTo("Enter Leave Enter Files Leave");
+        await Assert.That(host.ExternalDragHeld).IsFalse();
+    }
+}

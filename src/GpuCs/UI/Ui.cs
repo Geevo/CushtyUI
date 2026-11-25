@@ -250,6 +250,27 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <summary>The drag in progress, if any (see <see cref="DragState"/>). The host keeps it current.</summary>
     public DragState Drag { get; } = new();
 
+    /// <summary>
+    /// The window's clock, in seconds, as this render began: <c>UiContext.Now</c> as <c>Update</c> sees it, for what
+    /// a render shows by time (an age, a countdown). Ask for a later render with <c>NextTick</c> as usual.
+    /// </summary>
+    public double Now { get; internal set; }
+
+    internal bool HasFileDrag;
+    internal TMsg FileDragEnter, FileDragLeave;
+
+    /// <summary>
+    /// Messages for a drag from another app (files or text) coming into the window and going: <paramref name="enter"/>
+    /// as it arrives, <paramref name="leave"/> when it leaves or is dropped, after the drop's own message. Described
+    /// each render it should hold, as a window shortcut is; the last description in a render wins.
+    /// </summary>
+    public void OnFileDrag(TMsg enter, TMsg leave)
+    {
+        HasFileDrag = true;
+        FileDragEnter = enter;
+        FileDragLeave = leave;
+    }
+
     internal bool HasDragTarget;
     internal TMsg DragTarget;
 
@@ -394,6 +415,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         CharCount = 0;
         TrackCount = 0;
         ShortcutCount = 0;
+        HasFileDrag = false;
         InputCount = 0;
         _depth = 0;
         int root = Add();

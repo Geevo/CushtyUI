@@ -1132,32 +1132,70 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     public void DropFiles(float x, float y, params string[] paths)
     {
-        BeginExternalDrop(x, y);
-        foreach (string path in paths)
-        {
-            PostDropItem(PlatformEventKind.DropFile, path);
-        }
-
-        Post(new PlatformEvent { Kind = PlatformEventKind.DropComplete, X = x, Y = y });
-        Pump();
+        DragExternalTo(x, y);
+        DropHeldFiles(paths);
     }
 
     /// <summary>Text dragged in from another app and dropped at (x, y), then pumps.</summary>
     public void DropText(float x, float y, string text)
     {
-        BeginExternalDrop(x, y);
-        PostDropItem(PlatformEventKind.DropText, text);
-        Post(new PlatformEvent { Kind = PlatformEventKind.DropComplete, X = x, Y = y });
-        Pump();
+        DragExternalTo(x, y);
+        DropHeldText(text);
     }
 
     /// <summary>The start of a drag from another app, moved over (x, y) (no drop yet): pumps after each step.</summary>
-    public void BeginExternalDrop(float x, float y)
+    public void BeginExternalDrop(float x, float y) => DragExternalTo(x, y);
+
+    /// <summary>True while a drag from another app is held over the window (<see cref="DragExternalTo"/>).</summary>
+    public bool ExternalDragHeld { get; private set; }
+
+    /// <summary>
+    /// A drag from another app held over (x, y): begun there if none is held, moved there if one is; pumps after
+    /// each step. It stays until <see cref="DropHeldFiles"/>, <see cref="DropHeldText"/> or
+    /// <see cref="LeaveExternalDrag"/>, so what the page shows during it can be looked at and named.
+    /// </summary>
+    public void DragExternalTo(float x, float y)
     {
-        Post(new PlatformEvent { Kind = PlatformEventKind.DropBegin });
-        Pump();
+        if (!ExternalDragHeld)
+        {
+            Post(new PlatformEvent { Kind = PlatformEventKind.DropBegin });
+            Pump();
+            ExternalDragHeld = true;
+        }
+
         Post(new PlatformEvent { Kind = PlatformEventKind.DropPosition, X = x, Y = y });
         Pump();
+        _externalAt = new Vector2(x, y);
+    }
+
+    /// <summary>The held drag from another app (<see cref="DragExternalTo"/>) dropped as files where it is.</summary>
+    public void DropHeldFiles(params string[] paths)
+    {
+        foreach (string path in paths)
+        {
+            PostDropItem(PlatformEventKind.DropFile, path);
+        }
+
+        EndExternalDrag();
+    }
+
+    /// <summary>The held drag from another app dropped as text where it is.</summary>
+    public void DropHeldText(string text)
+    {
+        PostDropItem(PlatformEventKind.DropText, text);
+        EndExternalDrag();
+    }
+
+    /// <summary>The held drag from another app taken out of the window again, dropping nothing.</summary>
+    public void LeaveExternalDrag() => EndExternalDrag();
+
+    private Vector2 _externalAt;
+
+    private void EndExternalDrag()
+    {
+        Post(new PlatformEvent { Kind = PlatformEventKind.DropComplete, X = _externalAt.X, Y = _externalAt.Y });
+        Pump();
+        ExternalDragHeld = false;
     }
 
     private void PostDropItem(PlatformEventKind kind, string item)

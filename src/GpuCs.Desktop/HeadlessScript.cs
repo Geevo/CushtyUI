@@ -40,8 +40,12 @@ public static class HeadlessScript
                                         button stays down over it, to look at or film the drag, until release
           drag <x0> <y0> <x1> <y1> [hold] [nosettle]  the same between two points (logical px)
           release                       let go of the button where the pointer is
-          dropfile "name" <path>...     drop files from another app onto an element
-          droptext "name" "text"        drop text from another app onto an element
+          dragfile "name" [role]        hold a drag from another app over an element, named once the drag has
+                                        come in and been drawn (as a drop hint it shows); again to move it
+          dragfile <x> <y>              the same at a point (logical px)
+          dropfile "name" <path>...     drop files from another app onto an element, the held drag if there is one
+          droptext "name" "text"        drop text from another app onto an element, the same way
+          leavedrag                     take the held drag out of the window, dropping nothing
           hover "name" [role]           move the pointer over an element; says the cursor it shows
           move <x> <y>                  move the pointer
           focus "name" [role]           press Tab until the element has focus
@@ -732,25 +736,45 @@ public static class HeadlessScript
                 host.PointerUp(host.Pointer.X, host.Pointer.Y);
                 host.Settle();
                 break;
-            case "dropfile" or "droptext":
+            case "dragfile":
                 {
-                    SemanticNode node = host.Find(words[Arg(words, 1)]);
-                    float x = node.Bounds.X + (node.Bounds.Width / 2);
-                    float y = node.Bounds.Y + (node.Bounds.Height / 2);
-                    if (command == "droptext")
+                    if (words.Count >= 3 && IsNumber(words[1]) && IsNumber(words[2]))
                     {
-                        host.DropText(x, y, words[Arg(words, 2)]);
+                        host.DragExternalTo(Num(words[1]), Num(words[2]));
                     }
                     else
                     {
-                        int count = Math.Max(1, words.Count - 2);
-                        List<string> paths = words.GetRange(2, count).ConvertAll(Path.GetFullPath);
-                        host.DropFiles(x, y, [.. paths]);
+                        DragExternalOnto(host, words[Arg(words, 1)], RoleAt(words, 2));
                     }
 
                     host.Settle();
                     break;
                 }
+            case "dropfile" or "droptext":
+                {
+                    DragExternalOnto(host, words[Arg(words, 1)], Role.None);
+                    if (command == "droptext")
+                    {
+                        host.DropHeldText(words[Arg(words, 2)]);
+                    }
+                    else
+                    {
+                        int count = Math.Max(1, words.Count - 2);
+                        List<string> paths = words.GetRange(2, count).ConvertAll(Path.GetFullPath);
+                        host.DropHeldFiles([.. paths]);
+                    }
+
+                    host.Settle();
+                    break;
+                }
+            case "leavedrag":
+                if (host.ExternalDragHeld)
+                {
+                    host.LeaveExternalDrag();
+                }
+
+                host.Settle();
+                break;
             case "hover":
                 {
                     SemanticNode node = host.Find(words[Arg(words, 1)], RoleAt(words, 2));
@@ -1341,6 +1365,20 @@ public static class HeadlessScript
 
     internal static Role RoleAt(List<string> words, int index) =>
         index < words.Count && Semantics.TryParseRole(words[index], out Role role) ? role : Role.None;
+
+    // A drag from another app moved over the element: one not held yet comes in at the window's middle first and is
+    // drawn, so an element that shows only during a drag (a drop hint) can be named.
+    private static void DragExternalOnto(HeadlessHost host, string name, Role role)
+    {
+        if (!host.ExternalDragHeld)
+        {
+            host.DragExternalTo(host.Ui.Width / 2, host.Ui.Height / 2);
+            host.Settle();
+        }
+
+        SemanticNode node = host.Find(name, role);
+        host.DragExternalTo(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2));
+    }
 
     private static bool IsNumber(string text)
         => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out _);

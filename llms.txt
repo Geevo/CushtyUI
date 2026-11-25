@@ -128,6 +128,9 @@ means the dialog's element (`click "Refund" button`).
 - Menus: `Menu`, `ContextMenu` (at the pointer, moved up to fit) and `SubMenu` hold `MenuItem`, `MenuCheck`,
   `MenuSeparator` and `MenuHeading("Sort by")`, a muted heading over a group, lined up with the items' labels; a
   menu that may outgrow a short window takes `scroll: ScrollMode.Vertical` and is its items' height until it can't be.
+- Drags from other apps: `.OnFileDrop(DropCommand)` on a target, `Drag.Files`/`Drag.Text` in the command;
+  `ui.OnFileDrag(enter: ShowHintCommand, leave: HideHintCommand)` for a hint while one is over the window, and
+  `ui.Now` for anything a render shows by time. Headless: `dragfile "name"` holds one, `dropfile`, `leavedrag`.
 - State and input: a control holds its state in an object you keep in a field. `ui.TextField(editor, "hint")` with
   `editor = new TextEditor()`, `onChange: EditedCommand` after each edit, `editor.Value` to read or set; `ui.Select(new
   SelectState(), SelectOption[] { "Admin", "Viewer" }, RoleChangedCommand)`, `.Selected`; `.OnKey(keyState, KeyCommand)` with `keyState =

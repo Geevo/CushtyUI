@@ -14,10 +14,19 @@ public class AppTargetsTests
     [Test]
     public async Task ANet10AppIsGivenThePatchedILCompiler()
     {
-        (string? compiler, string runtime) = await Evaluate("net10.0");
-        await Assert.That(compiler).IsNotNull();
-        await Assert.That(compiler!).StartsWith("10.0.");
+        (string compiler, string runtime, _) = await Evaluate("net10.0");
+        await Assert.That(compiler).StartsWith("10.0.");
         await Assert.That(runtime).IsEqualTo(compiler);
+    }
+
+    // The patched compiler is the SDK's own pack at another version, not a PackageReference: given one, every
+    // NativeAOT publish warned "Delete explicit 'Microsoft.DotNet.ILCompiler' package reference in your project file",
+    // which the app couldn't do, as the targets added it.
+    [Test]
+    public async Task AnAppIsGivenNoExplicitILCompilerReference()
+    {
+        (_, _, bool explicitReference) = await Evaluate("net10.0");
+        await Assert.That(explicitReference).IsFalse();
     }
 
     // A .NET 11 app keeps its SDK's: given 10.0.15, its NativeAOT publish stopped with "Overriding
@@ -25,9 +34,10 @@ public class AppTargetsTests
     [Test]
     public async Task ANet11AppKeepsItsOwnILCompiler()
     {
-        (string? compiler, string runtime) = await Evaluate("net11.0");
-        await Assert.That(compiler).IsNull();
+        (string compiler, string runtime, bool explicitReference) = await Evaluate("net11.0");
+        await Assert.That(compiler.StartsWith("10.0.", StringComparison.Ordinal)).IsFalse();
         await Assert.That(runtime).IsEqualTo("");
+        await Assert.That(explicitReference).IsFalse();
     }
 
     // NativeAOT folds methods whose bodies are the same into one: 53 KB off the Gallery, 19,578,952 bytes to
@@ -43,28 +53,33 @@ public class AppTargetsTests
             .IsEqualTo(folds);
     }
 
-    // The ILCompiler version the targets reference for a NativeAOT app on the framework, and its runtime pack's.
-    private static async Task<(string? Compiler, string Runtime)> Evaluate(string framework)
+    // The ILCompiler pack's version the SDK will bring for a NativeAOT app on the framework, its runtime pack's, and
+    // whether the app references the ILCompiler package itself.
+    private static async Task<(string Compiler, string Runtime, bool ExplicitReference)> Evaluate(string framework)
     {
         JsonElement result = await EvaluateApp(framework, "",
-            ["-getItem:PackageReference", "-getProperty:RuntimeFrameworkVersion"]);
-        string? compiler = null;
-        foreach (JsonElement package in result.GetProperty("Items").GetProperty("PackageReference").EnumerateArray())
+            ["-getItem:KnownILCompilerPack", "-getItem:PackageReference", "-getProperty:RuntimeFrameworkVersion"]);
+        string compiler = "";
+        foreach (JsonElement pack in result.GetProperty("Items").GetProperty("KnownILCompilerPack").EnumerateArray())
         {
-            if (package.GetProperty("Identity").GetString() != "Microsoft.DotNet.ILCompiler")
+            if (pack.GetProperty("TargetFramework").GetString() == framework)
             {
-                continue;
+                compiler = pack.GetProperty("ILCompilerPackVersion").GetString()!;
             }
+        }
 
-            compiler = package.GetProperty("Version").GetString();
-            if (string.IsNullOrEmpty(compiler))
+        bool explicitReference = false;
+        if (result.GetProperty("Items").TryGetProperty("PackageReference", out JsonElement packages))
+        {
+            foreach (JsonElement package in packages.EnumerateArray())
             {
-                compiler = package.GetProperty("VersionOverride").GetString();
+                explicitReference |= package.GetProperty("Identity").GetString() == "Microsoft.DotNet.ILCompiler"
+                    && package.GetProperty("IsImplicitlyDefined").GetString() != "true";
             }
         }
 
         string runtime = result.GetProperty("Properties").GetProperty("RuntimeFrameworkVersion").GetString()!;
-        return (compiler, runtime);
+        return (compiler, runtime, explicitReference);
     }
 
     // MSBuild's answer to the queries for a NativeAOT app on the framework, with the properties added to its own.
