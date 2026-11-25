@@ -102,6 +102,28 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
     }
 }
 
+// An expander keyed by name, which a button focuses.
+internal sealed class KeyedExpanderApp : UiApp<NoticeMsg>
+{
+    protected override void Render(Ui<NoticeMsg> ui)
+    {
+        ui.Root.Fill(ui.Theme.Background).Padding(24);
+        ui.Button(new NoticeMsg(1), "Go to advanced").Key("go");
+        using (ui.Expander(false, new NoticeMsg(2), "Advanced").Key("advanced").Begin())
+        {
+            ui.Text("Proxy settings.").Key(1);
+        }
+    }
+
+    protected override void Update(UiContext ctx, NoticeMsg msg)
+    {
+        if (msg.Kind == 1)
+        {
+            Focus("advanced");
+        }
+    }
+}
+
 public class NoticesTests
 {
     private static HeadlessHost Open(NoticesApp app, FontLibrary fonts, float scale = 1) =>
@@ -455,5 +477,19 @@ public class NoticesTests
         await Assert.That(app.Advanced).IsFalse();
         await Assert.That(app.ToastEvents.Count).IsGreaterThanOrEqualTo(60);
         await Allocations.AssertNone(bytes);
+    }
+
+    // A key on an expander names the whole control; Focus by that key goes on to its header, the part that takes it.
+    [Test]
+    public async Task FocusFindsAnExpanderByItsKey()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new KeyedExpanderApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Click("Go to advanced", Role.Button);
+        host.Settle();
+        await Assert.That(string.Join("\n", host.TakeNotes())).IsEqualTo("");
+        await Assert.That(host.Find("Advanced", Role.Button).Is(SemanticState.Focused)).IsTrue();
     }
 }

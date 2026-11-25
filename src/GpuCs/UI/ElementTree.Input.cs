@@ -411,6 +411,37 @@ public sealed partial class ElementTree<TMsg>
         return -1;
     }
 
+    // A key on a control that hands back its body to fill (Table, Expander) names the whole control, but what scrolls
+    // and takes the focus is a part inside it: a table's rows, an expander's header. Any other element is itself.
+    private int InnerPart(int node)
+    {
+        if (node < 0)
+        {
+            return node;
+        }
+
+        ControlPart inner = _nodes[node].Part switch
+        {
+            ControlPart.Table => ControlPart.TableBody,
+            ControlPart.Expander => ControlPart.ExpanderHeader,
+            _ => ControlPart.None,
+        };
+        if (inner == ControlPart.None)
+        {
+            return node;
+        }
+
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (_nodes[child].Part == inner)
+            {
+                return child;
+            }
+        }
+
+        return node;
+    }
+
     /// <summary>Focuses the first element with this key, as a click or Tab would (scrolling it into view). False
     /// when there is none, or it doesn't take the focus.</summary>
     public bool FocusKeyed(string key, double now) => FocusNodeOfKey(ElementKeys.Of(key), now);
@@ -422,8 +453,16 @@ public sealed partial class ElementTree<TMsg>
 
     private bool FocusNodeOfKey(long elementKey, double now)
     {
-        int node = NodeOfKey(elementKey);
-        if (node < 0 || !IsFocusable(node))
+        int node = InnerPart(NodeOfKey(elementKey));
+        if (node >= 0 && IsListContainer(node))
+        {
+            // A tree or table takes the focus on its current row; while that row is scrolled off and not realised,
+            // the list holds the focus for it, as it does when a key moves there. Not scrolled: a ScrollToRow
+            // beside this one decides what shows.
+            int row = RowNode(node, CurrentRow(node));
+            node = row >= 0 ? row : node;
+        }
+        else if (node < 0 || !IsFocusable(node))
         {
             return false;
         }
@@ -491,7 +530,7 @@ public sealed partial class ElementTree<TMsg>
     /// <paramref name="row"/> shows, whether or not that row is realised yet.</summary>
     public bool RevealRow(string listKey, int row, double now)
     {
-        int node = NodeOfKey(ElementKeys.Of(listKey));
+        int node = InnerPart(NodeOfKey(ElementKeys.Of(listKey)));
         if (node < 0 || !_nodes[node].Virtual || row < 0 || row >= _nodes[node].VCount)
         {
             return false;

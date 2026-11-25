@@ -72,6 +72,45 @@ internal sealed class TableApp : UiApp<TableMsg>
     }
 }
 
+// A table keyed by name: a button selects its last row, scrolls to it and focuses the table, as a page's type-ahead
+// would.
+internal sealed class KeyedTableApp : UiApp<TableMsg>
+{
+    public const int Rows = 500;
+    public readonly TableState Table = new(new TableColumn("Name", 200), new TableColumn("Size", 100));
+
+    protected override void Render(Ui<TableMsg> ui)
+    {
+        ui.Root.Fill(ui.Theme.Background);
+        ui.Button(new TableMsg(2), "Last").Key("last");
+        using (ChildScope<TableMsg> rows = ui.Table(Table, Rows, new TableMsg(1)).Key("files").Label("Files").Begin())
+        {
+            for (int row = rows.First; row < rows.End; row++)
+            {
+                using (ui.TableRow(Table, row).Begin())
+                {
+                    ui.Text(TableApp.Name(row)).Key(1);
+                    ui.Text(TableApp.Size(row)).Key(2);
+                }
+            }
+        }
+    }
+
+    protected override void Update(UiContext ctx, TableMsg msg)
+    {
+        if (msg.Kind != 2)
+        {
+            return;
+        }
+
+        Table.ClearSelection();
+        Table.Select(Rows - 1);
+        Table.FocusRow = Rows - 1;
+        ScrollToRow("files", Rows - 1);
+        Focus("files");
+    }
+}
+
 public class TableTests
 {
     private static HeadlessHost Open(TableApp app, FontLibrary fonts, float scale = 1) =>
@@ -377,5 +416,28 @@ public class TableTests
         await Assert.That(host.Find("Name", Role.ColumnHeader).Bounds.Width).IsEqualTo(200f);
         await Assert.That(string.Join("\n", host.Check().FindAll(problem => problem.Code is "cut-off" or "off-window")))
             .IsEqualTo("");
+    }
+
+    // A key on a table names the whole control, so ScrollToRow and Focus by that key go on to its rows, which are
+    // the list that scrolls and takes the focus.
+    [Test]
+    public async Task ScrollToRowAndFocusFindATableByItsKey()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new KeyedTableApp();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Fonts = fonts });
+        host.Settle();
+        host.Click("Last", Role.Button);
+        host.Settle();
+        await Assert.That(string.Join("\n", host.TakeNotes())).IsEqualTo("");
+        string last = TableApp.Name(KeyedTableApp.Rows - 1);
+        SemanticNode cell = host.Find(last, Role.TableCell);
+        SemanticNode table = host.Find("Files", Role.Table);
+        await Assert.That(cell.Bounds.Bottom).IsLessThanOrEqualTo(table.Bounds.Bottom);
+        await Assert.That(cell.Bounds.Y).IsGreaterThanOrEqualTo(table.Bounds.Y);
+        SemanticNode focused = host.Semantics().First(node => node.Is(SemanticState.Focused));
+        await Assert.That(focused).IsEqualTo(host.Semantics()[cell.Parent]);
     }
 }
