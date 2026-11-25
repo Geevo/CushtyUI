@@ -407,6 +407,50 @@ public class TextTreeTests
         }
     }
 
+    private static readonly string[] JournalDays =
+        [.. Enumerable.Range(0, 1200).Select(day => $"Day {day}: walked the garden path and counted the stones.\n")];
+
+    // A line a span, coloured each, as highlighted code is: each span is a visual of its own.
+    private static void SpannedJournalPage(Ui<Msg> ui)
+    {
+        ui.Root.Padding(8);
+        using (ui.Column().Key(1).Width(294).Height(400).Scroll().Begin())
+        {
+            using (ui.Paragraph().Key(2).Wrap().Begin())
+            {
+                for (int day = 0; day < JournalDays.Length; day++)
+                {
+                    ColorF color = day % 2 == 0 ? Scenes.Accent : Scenes.Panel;
+                    ui.Span(JournalDays[day], key: day, textColor: color);
+                }
+            }
+        }
+    }
+
+    // The 7-Zip port's preview of a 250 KB highlighted file, 48,917 visuals, took about 8 ms a frame, a row's hover
+    // fading in elsewhere too: a span had its paragraph's bounds, so every span was in its clip and went through the
+    // emitting of its glyphs and boxes. A span is drawn where its pieces are, and those out of sight are culled.
+    [Test]
+    public async Task ASpanOutOfSightIsCulledWhereItsPiecesAre()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new SceneApp(SpannedJournalPage), new HeadlessOptions { Width = 400, Height = 440, Fonts = fonts });
+        host.Settle();
+        int culledAtTop = host.Compositor.LastCulledCount;
+        int glyphsAtTop = host.Compositor.LastGlyphCount;
+        for (int step = 0; step < 40; step++)
+        {
+            host.Wheel(100, 200, 0, 400);
+        }
+
+        host.Settle();
+        await Assert.That(culledAtTop).IsGreaterThan(1100);
+        await Assert.That(host.Compositor.LastCulledCount).IsGreaterThan(1100);
+        await Assert.That(glyphsAtTop).IsBetween(300, 3000);
+        await Assert.That(host.Compositor.LastGlyphCount).IsBetween(300, 3000);
+    }
+
     // A text preview of 256 KB took about 57 ms a frame, a hover elsewhere too: each of its glyphs became a quad,
     // clipped away above and below the scroller. Only the lines in the clip are drawn, scrolled to the middle too.
     [Test]

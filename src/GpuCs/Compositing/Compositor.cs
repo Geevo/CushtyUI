@@ -291,6 +291,9 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         public int GlyphStart, GlyphCount, GlyphFill;
         public int RectStart, RectCount, RectFill;  // text rectangles in _rects (spans, underlines, selection)
         public int BoxRects;            // how many of them are BoxRect: then the box is drawn and hit in those
+        // A span's pieces together, left, top, right and bottom in the visual: it shows where they do, not wherever its
+        // paragraph does, so the spans of a long paragraph out of sight cost a frame nothing.
+        public Vector4 BoxExtent;
         public int Font;
         public float FontSize;
         public int Extra;               // shadow/gradient slot in _extras + 1, 0 = none
@@ -894,6 +897,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                         };
                         if (command.Kind == CommandKind.BoxRect)
                         {
+                            bool firstPiece = rectVisual.BoxRects == 0;
+                            rectVisual.BoxExtent = Extend(rectVisual.BoxExtent, command.Value, firstPiece);
                             rectVisual.BoxRects++;
                             _boxRectLive++;
                         }
@@ -1844,6 +1849,31 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         _glyphLive += count;
     }
 
+    private static Vector4 Extend(Vector4 extent, Vector4 piece, bool first)
+    {
+        var edges = new Vector4(piece.X, piece.Y, piece.X + piece.Z, piece.Y + piece.W);
+        if (first)
+        {
+            return edges;
+        }
+
+        return new Vector4(
+            MathF.Min(extent.X, edges.X), MathF.Min(extent.Y, edges.Y),
+            MathF.Max(extent.Z, edges.Z), MathF.Max(extent.W, edges.W));
+    }
+
+    // Where a span's pieces are, with room for what its glyphs and marks reach past its lines, as EmitGlyphs leaves.
+    private static RectF PiecesOf(ref Visual visual, RectF rect)
+    {
+        float margin = visual.FontSize * 2;
+        Vector4 extent = visual.BoxExtent;
+        return new RectF(
+            rect.X + extent.X - margin,
+            rect.Y + extent.Y - margin,
+            extent.Z - extent.X + (margin * 2),
+            extent.W - extent.Y + (margin * 2));
+    }
+
     private void BeginRects(ref Visual visual, int count)
     {
         _rectLive -= visual.RectCount;
@@ -2424,8 +2454,9 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             frame.World = world;
             frame.Clip = clip;
             frame.ClipRadii = clipRadii;
-            frame.Visible = !singular && frame.Rect.Intersects(clip)
-                && (world == 0 || Bounds(_worlds[world].Matrix, frame.Rect).Intersects(_worlds[world].ScreenClip));
+            RectF shown = visual.BoxRects > 0 ? PiecesOf(ref visual, frame.Rect) : frame.Rect;
+            frame.Visible = !singular && shown.Intersects(clip)
+                && (world == 0 || Bounds(_worlds[world].Matrix, shown).Intersects(_worlds[world].ScreenClip));
             frame.ChildWorld = world;
             frame.Carry = carry;
             frame.ChildCarry = visual.Scrollable ? carry + visual.ScrollCarry : carry;
