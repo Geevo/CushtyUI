@@ -373,6 +373,29 @@ public class LayoutChecksTests
         await Assert.That(host.Find(ReaderApp.Lines[1], Role.Text).Bounds).IsEqualTo(before);
     }
 
+    // A line pinned wholly out of its row, in a column moved up by Translate, isn't drawn, and was inspected where
+    // layout and scrolling put it without the column's move: 150 px below its number, so check found it cut off. A
+    // row drawn through the transform was its visible part, so a line in a row at the view's edge overran it.
+    [Test]
+    public async Task ALineMovedInsideATranslatedColumnIsInspectedWhereItsDrawn()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new MovedReaderApp(),
+            new HeadlessOptions { Width = 400, Height = 320, Fonts = fonts, Render = true });
+        host.Settle();
+        host.Click("Down", Role.Button);
+        host.Settle();
+        host.Click("Right", Role.Button);
+        host.Settle();
+        RectF number = host.Find("9", Role.Text).Bounds;
+        RectF line = host.Find(MovedReaderApp.Lines[8], Role.Text).Bounds;
+        await Assert.That(line.Y).IsEqualTo(number.Y).Because($"number {number}, line {line}");
+        List<ElementProblem> problems = host.Check();
+        await Assert.That(problems.Where(problem => problem.Code == "cut-off")).IsEmpty()
+            .Because(string.Join("\n", problems));
+    }
+
     internal sealed class LinesApp : UiApp<ScrollAndFocusTests.PanelMsg>
     {
         protected override void Render(Ui<ScrollAndFocusTests.PanelMsg> ui)
@@ -441,6 +464,56 @@ public class LayoutChecksTests
 
         protected override void Update(UiContext ui, int message)
         {
+        }
+    }
+}
+
+// A reader that scrolls itself: its rows are a column moved up by Translate, and each line is pinned sideways inside a
+// row that clips it, by as far as the view is scrolled sideways.
+internal sealed partial class MovedReaderApp : UiApp
+{
+    public static readonly string[] Lines =
+    [
+        .. Enumerable.Range(1, 30).Select(line => $"Line {line} " + new string('w', 40)),
+    ];
+
+    private float _shift;
+    private float _left;
+
+    // Into a row, so the rows at the view's top and bottom edges are cut by it.
+    [Command]
+    private void Down() => _shift = 150;
+
+    // Far enough that every line is out of its row to the left, as a long line scrolled to its end leaves the rest.
+    [Command]
+    private void Right() => _left = 2000;
+
+    protected override void Render(Ui<Command> ui)
+    {
+        using (ui.Column(key: 1, gap: 8, padding: 16))
+        {
+            ui.Button(DownCommand, "Down", key: 1);
+            ui.Button(RightCommand, "Right", key: 2);
+            using (ui.Column(key: 3, label: "Reader", width: 300, height: 200, clip: true,
+                scrollsItself: ScrollMode.Both))
+            {
+                using (ui.Column(key: 1).Translate(0, -_shift))
+                {
+                    for (int line = 0; line < Lines.Length; line++)
+                    {
+                        using (ui.Row(key: line, height: 20, fillWidth: true))
+                        {
+                            ui.Text(ui.Format($"{line + 1}"), key: 1, width: 40);
+                            using (ui.Row(key: 2, grow: true, height: 20, clip: true,
+                                scrollsItself: ScrollMode.Horizontal))
+                            {
+                                ui.Text(Lines[line], key: 1, height: 20, shrink: false,
+                                    pin: (Align.Start, Align.Start, -_left, 0));
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

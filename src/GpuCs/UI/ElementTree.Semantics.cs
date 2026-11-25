@@ -710,14 +710,7 @@ public sealed partial class ElementTree<TMsg>
         RectF bounds = node.HasSentRect ? node.SentRect : node.Rect; // laid out (snapped), then scrolled below
         if (Snapshot != null)
         {
-            for (int ancestor = node.Parent; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
-            {
-                if (_nodes[ancestor].Layout.Scroll != ScrollMode.None
-                    && Snapshot.TryGetScrollOffset(ancestor + 1, out System.Numerics.Vector2 offset))
-                {
-                    bounds = new RectF(bounds.X - offset.X, bounds.Y - offset.Y, bounds.Width, bounds.Height);
-                }
-            }
+            bounds = NotDrawnBounds(index, bounds);
         }
 
         float opacity = 0;
