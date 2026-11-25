@@ -2328,7 +2328,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Send(CompositorCommand.Glyph(child + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, _now));
             }
 
-            SendSpanRects(child, runIndex, run, count, lines, box, dy);
+            SendSpanRects(child, runIndex, run, from, to, lines, box, dy);
             span.HasSentText = true;
         }
 
@@ -2344,11 +2344,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     /// <summary>
     /// A span's pieces: on each line, each stretch of consecutive glyphs from its run (right-to-left text inside
-    /// left-to-right text can split it) covering the line's height, plus a line under or through each piece.
+    /// left-to-right text can split it) covering the line's height, plus a line under or through each piece. Only the
+    /// glyphs from the run's first to its last are looked at (<paramref name="from"/> to <paramref name="to"/> in
+    /// _runOrder), from the line holding the first: a highlighted file is thousands of spans, and each looking at every
+    /// glyph made laying it out grow with the square of its length.
     /// </summary>
     private void SendSpanRects(
-        int span, int run, TextRun style, int count, ReadOnlySpan<TextLine> lines, Vector4 box, float dy)
+        int span, int run, TextRun style, int from, int to, ReadOnlySpan<TextLine> lines, Vector4 box, float dy)
     {
+        int first = from < to ? _runOrder[from] : 0;
+        int last = from < to ? _runOrder[to - 1] + 1 : 0;
+        int firstLine = LineHolding(first, lines.Length);
         TextDecoration deco = _nodes[span].Decoration;
         DecorationMetrics metrics = deco != TextDecoration.None
             ? Shaper!.GetDecorationMetrics(style.Font, style.Size)
@@ -2358,9 +2364,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int perPiece = 1 + underlines + strikes;
         // Count first: the compositor reserves the rectangles up front.
         int pieces = 0;
-        for (int lineIndex = 0, i = 0; lineIndex < lines.Length; lineIndex++)
+        for (int lineIndex = firstLine, i = first; lineIndex < lines.Length && i < last; lineIndex++)
         {
-            int end = _lineEnds![lineIndex];
+            int end = Math.Min(_lineEnds![lineIndex], last);
             bool inPiece = false;
             for (; i < end; i++)
             {
@@ -2391,9 +2397,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             boxHeight = font.Ascent + font.Descent + pad.Top + pad.Bottom;
         }
 
-        for (int lineIndex = 0, i = 0; lineIndex < lines.Length; lineIndex++)
+        for (int lineIndex = firstLine, i = first; lineIndex < lines.Length && i < last; lineIndex++)
         {
-            int end = _lineEnds![lineIndex];
+            int end = Math.Min(_lineEnds![lineIndex], last);
             ref readonly TextLine line = ref lines[lineIndex];
             float top = box.Y + dy + line.Top, baseline = box.Y + dy + line.Baseline;
             while (i < end)
@@ -2438,6 +2444,26 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
             }
         }
+    }
+
+    // The line whose placed glyphs include this one: the first whose end is past it.
+    private int LineHolding(int glyph, int lineCount)
+    {
+        int low = 0, high = lineCount;
+        while (low < high)
+        {
+            int middle = (low + high) >>> 1;
+            if (_lineEnds![middle] <= glyph)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        return low;
     }
 
     // A placed glyph of this run that isn't the space a line wrapped at (which hangs past the line's end).

@@ -213,6 +213,47 @@ public class TextTreeTests
         await Assert.That(sink.Compositor.NextDeadline(5)).IsEqualTo(double.PositiveInfinity);
     }
 
+    private static readonly string[] Tokens = ["int ", "count ", "= ", "0;", "\n", "return ", "count", ";\n"];
+
+    private static void HighlightedPage(Ui<Msg> ui, int spans)
+    {
+        ui.Reset(400, 300);
+        using (ui.Paragraph().Key(1).Wrap().Begin())
+        {
+            for (int span = 0; span < spans; span++)
+            {
+                ui.Span(Tokens[span % Tokens.Length]);
+            }
+        }
+    }
+
+    // The 7-Zip port's preview of a highlighted 64 KB source file, a paragraph of a span a token, took 10 s to lay
+    // out: each span's rectangles looked at every glyph of the paragraph. Eight times the spans took 31 times as long
+    // with FakeShaper, 1,392 ms, and now take under 3 times, 86 ms.
+    [Test]
+    [NotInParallel] // timing
+    public async Task AParagraphsLayoutGrowsWithItsSpansNotTheirSquare()
+    {
+        double few = BestLayoutMilliseconds(spans: 2000);
+        double many = BestLayoutMilliseconds(spans: 16000);
+        await Assert.That(many / few).IsLessThan(16);
+    }
+
+    private static double BestLayoutMilliseconds(int spans)
+    {
+        double best = double.MaxValue;
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            var (tree, ui, _) = Make();
+            HighlightedPage(ui, spans);
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            tree.Update(ui, 0);
+            best = Math.Min(best, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        }
+
+        return best;
+    }
+
     private static readonly string Journal = string.Concat(
         Enumerable.Range(0, 1200).Select(day => $"Day {day}: walked the garden path and counted the stones.\n"));
 
