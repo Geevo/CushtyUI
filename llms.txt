@@ -114,8 +114,10 @@ means the dialog's element (`click "Refund" button`).
   `ellipsisAt: EllipsisAt.Start` (or `Middle`). Code and checksums: `font: FontId.Monospace`, the system's, with
   `bold: true` and `italic: true` staying monospace; tabs stop every 8 spaces, or `tabSize: 4`.
   A checkbox's, radio button's or switch's `textColor:` is its label's.
-  Highlighted code, a span a token: `ui.Paragraph(spansVersion: v)` with `v` changing when the spans or their look
-  do, then `if (!ui.SpansKept) { ui.Span(...) }`; a render that keeps them costs them nothing.
+  Highlighted code, a run a token: `_code = new StyledText(text, runs)` when highlighted, each
+  `new StyledRun(start, length, (int)kind)`, then `ui.Paragraph(_code, looks, key: 1, wrap: true)` with
+  `ReadOnlySpan<SpanLook> looks = [new(t.Text), new(t.Accent, Bold: true), ...]` a kind each; the same text costs
+  a render nothing.
 - Controls: `Button(SaveCommand, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Button(BackCommand, Icons.Back, "Orders")`
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text add
   `.Label("Close")`), `Checkbox Switch Radio RadioGroup

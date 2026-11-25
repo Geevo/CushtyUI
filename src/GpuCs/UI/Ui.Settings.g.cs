@@ -2232,10 +2232,9 @@ public sealed partial class Ui<TMsg>
         return Open(element);
     }
 
-    /// <inheritdoc cref="ParagraphCore(long, string, int, string)"/>
+    /// <inheritdoc cref="ParagraphCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> Paragraph(
-        long spansVersion = 0,
         ElementKey? key = null,
         Role? role = null,
         string? label = null,
@@ -2309,7 +2308,7 @@ public sealed partial class Ui<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
     {
-        Element<TMsg> element = ParagraphCore(spansVersion, callerFile, callerLine, callerMember);
+        Element<TMsg> element = ParagraphCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
             maxWidthOfParent, maxHeightOfParent, fillWidth, fillHeight, grow, share, shrink, padding, margin, gap,
@@ -2319,6 +2318,95 @@ public sealed partial class Ui<TMsg>
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
             onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
+    }
+
+    /// <inheritdoc cref="ParagraphCore(StyledText, ReadOnlySpan{SpanLook}, string, int, string)"/>
+    public Element<TMsg> Paragraph(
+        StyledText text,
+        ReadOnlySpan<SpanLook> looks,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        float? maxWidthOfParent = null,
+        float? maxHeightOfParent = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool? shrink = null,
+        Edges? padding = null,
+        Edges? margin = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        PinPosition? pin = null,
+        ColorF? fill = null,
+        GradientFill? gradient = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        bool showOnHover = false,
+        bool hideOnHover = false,
+        bool? focusRing = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        ScrollMode? scrollsItself = null,
+        bool scrollbars = false,
+        bool stickToEnd = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        FontId? font = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
+        int? tabSize = null,
+        float? lineHeight = null,
+        float? letterSpacing = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        TMsg? onDoubleClick = null,
+        (PointerDrag Drag, TMsg Moved)? onDrag = null,
+        PointerCursor? cursor = null,
+        bool windowDrag = false,
+        string? error = null,
+        bool disabled = false,
+        bool busy = false,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = ParagraphCore(text, looks, callerFile, callerLine, callerMember);
+        Apply(
+            element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
+            maxWidthOfParent, maxHeightOfParent, fillWidth, fillHeight, grow, share, shrink, padding, margin, gap,
+            alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill,
+            pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
+            scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
+            ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
+            onDrag, cursor, windowDrag, error, disabled, busy);
+        return StyledSpans(element, text, looks);
     }
 
     /// <inheritdoc cref="SpanCore(string, string, int, string)"/>

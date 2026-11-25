@@ -119,8 +119,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool HasFileDrop;
     public TMsg FileDrop;           // OnFileDrop(): files or text dropped from another app
     public bool IsParagraph;        // Paragraph(): its text is its spans' text, shaped and broken as one
-    public long SpansVersion;       // Paragraph(spansVersion:): the same as last render keeps the spans it has
-    public bool SpansKept;          // and the page was told so (Ui.SpansKept): one given none left them out
+    public long SpansVersion;       // Paragraph(StyledText, looks): the same text and looks as last render, which
+    public bool SpansKept;          // the paragraph keeps the spans of, so none were given
     public bool IsSpan;             // Span(): a styled run of the enclosing paragraph
     public TextDecoration Decoration;
     public int ColumnStart, ColumnCount; // a Grid's column tracks in the pass's track arena
@@ -314,14 +314,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// </summary>
     public Theme Theme { get; internal set; } = Theme.Dark;
 
-    /// <summary>
-    /// Whether the paragraph just opened keeps the spans it has (its <c>spansVersion</c> is the one it took them
-    /// at), so the page needn't give them: <c>if (!ui.SpansKept) { ... ui.Span(...) ... }</c>. Spans given all the
-    /// same are passed over.
-    /// </summary>
-    public bool SpansKept { get; private set; }
-
-    // The spansVersions the tree's paragraphs keep, and the theme they were taken in (ElementTree.Update).
+    // The versions of the StyledTexts, with their looks, that the tree's paragraphs keep the spans of, and the theme
+    // they were taken in (ElementTree.Update).
     internal readonly HashSet<long> KeptSpanVersions = [];
     internal Theme? KeptSpansTheme;
 
@@ -398,7 +392,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Height = height;
         Count = 0;
         CharCount = 0;
-        SpansKept = false;
         TrackCount = 0;
         ShortcutCount = 0;
         InputCount = 0;
@@ -2083,26 +2076,132 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// }
     /// </code>
     /// </example>
-    /// <param name="spansVersion">
-    /// Which spans these are, for a paragraph of thousands (a highlighted file, a span a token): given the same
-    /// nonzero version as the last render, the paragraph keeps the spans it has and doesn't look at the ones given,
-    /// so a render costs nothing for them. Change it whenever a span would change, its text or its look; the theme
-    /// changing, the paragraph's own style or anything it inherits takes the spans again anyway. Give the spans every
-    /// render, or leave them out when <see cref="SpansKept"/> says the paragraph keeps them.
-    /// </param>
     private Element<TMsg> ParagraphCore(
-        long spansVersion = 0, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> element = NewText(CharCount);
         Items[element.Index].IsParagraph = true;
-        Items[element.Index].SpansVersion = spansVersion;
-        SpansKept = spansVersion != 0
-            && ReferenceEquals(Theme, KeptSpansTheme)
-            && KeptSpanVersions.Contains(spansVersion);
-        Items[element.Index].SpansKept = SpansKept;
         return element;
+    }
+
+    /// <summary>
+    /// A paragraph of a <see cref="StyledText"/>, its runs drawn with <paramref name="looks"/>: highlighted code, a
+    /// log. It isn't opened; its spans are the text's. Given the same text and looks as the last render, it keeps the
+    /// spans it has, so a render costs nothing for them however many there are; a new text, a look changed or the
+    /// theme changing takes them again.
+    /// </summary>
+    /// <param name="text">The text and its runs, made when the text or its highlighting changes.</param>
+    /// <param name="looks">How each run looks, by its <see cref="StyledRun.Look"/>, read from the theme.</param>
+    private Element<TMsg> ParagraphCore(
+        StyledText text, ReadOnlySpan<SpanLook> looks, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        Source(callerFile, callerLine, callerMember);
+        Element<TMsg> element = NewText(CharCount);
+        Items[element.Index].IsParagraph = true;
+        return element;
+    }
+
+    // After the paragraph's own settings, which its spans start from: its spans, or none where it keeps them.
+    private Element<TMsg> StyledSpans(Element<TMsg> paragraph, StyledText text, ReadOnlySpan<SpanLook> looks)
+    {
+        long version = StyledVersion(text, looks);
+        bool kept = ReferenceEquals(Theme, KeptSpansTheme) && KeptSpanVersions.Contains(version);
+        Items[paragraph.Index].SpansVersion = version;
+        Items[paragraph.Index].SpansKept = kept;
+        if (kept)
+        {
+            return paragraph;
+        }
+
+        Push(paragraph.Index);
+        ReadOnlySpan<char> chars = text.Text;
+        int at = 0;
+        int key = 0;
+        foreach (StyledRun run in text.Runs)
+        {
+            if (run.Start > at)
+            {
+                PlainSpan(chars[at..run.Start], key++);
+            }
+
+            Element<TMsg> span = PlainSpan(chars.Slice(run.Start, run.Length), key++);
+            if ((uint)run.Look < (uint)looks.Length)
+            {
+                Restyle(span, looks[run.Look]);
+            }
+
+            at = run.Start + run.Length;
+        }
+
+        if (at < chars.Length)
+        {
+            PlainSpan(chars[at..], key);
+        }
+
+        Pop();
+        return paragraph;
+    }
+
+    private Element<TMsg> PlainSpan(ReadOnlySpan<char> text, int key)
+    {
+        int start = CharCount;
+        AppendChars(text);
+        return NewSpan(start).Key(key);
+    }
+
+    private static void Restyle(Element<TMsg> span, SpanLook look)
+    {
+        if (look.TextColor is { } color)
+        {
+            span.TextColor(color);
+        }
+
+        if (look.Bold)
+        {
+            span.Bold();
+        }
+
+        if (look.Italic)
+        {
+            span.Italic();
+        }
+
+        if (look.Underline)
+        {
+            span.Underline();
+        }
+
+        if (look.Strikethrough)
+        {
+            span.Strikethrough();
+        }
+    }
+
+    // The text and its looks as one number, never 0: the same text with the same looks is the same spans.
+    private static long StyledVersion(StyledText text, ReadOnlySpan<SpanLook> looks)
+    {
+        const ulong Prime = 1099511628211;
+        ulong hash = (14695981039346656037 ^ (ulong)text.Id) * Prime;
+        foreach (SpanLook look in looks)
+        {
+            ColorF color = look.TextColor ?? default;
+            uint flags = (look.TextColor.HasValue ? 1u : 0)
+                | (look.Bold ? 2u : 0)
+                | (look.Italic ? 4u : 0)
+                | (look.Underline ? 8u : 0)
+                | (look.Strikethrough ? 16u : 0);
+            hash = (hash ^ BitConverter.SingleToUInt32Bits(color.R)) * Prime;
+            hash = (hash ^ BitConverter.SingleToUInt32Bits(color.G)) * Prime;
+            hash = (hash ^ BitConverter.SingleToUInt32Bits(color.B)) * Prime;
+            hash = (hash ^ BitConverter.SingleToUInt32Bits(color.A)) * Prime;
+            hash = (hash ^ flags) * Prime;
+        }
+
+        return hash == 0 ? 1 : (long)hash;
     }
 
     /// <summary>A styled run of the enclosing <see cref="Paragraph"/>.</summary>

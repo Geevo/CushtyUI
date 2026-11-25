@@ -121,7 +121,9 @@ CALLS = [
     ("DateField", "DateState state, TMsg changed", "state, changed", False),
     ("ColorField", "ColorState state, TMsg changed", "state, changed", False),
     ("Grid", "", "", True),
-    ("Paragraph", "long spansVersion = 0", "spansVersion", True),
+    ("Paragraph", "", "", True),
+    ("Paragraph", "StyledText text, ReadOnlySpan<SpanLook> looks", "text, looks", False,
+     "StyledSpans(element, text, looks)"),
     ("Span", "string text", "text", False),
     ("Span", "ReadOnlySpan<char> text", "text", False),
     ("Span", '[InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text', "ref text", False),
@@ -289,7 +291,7 @@ def main():
     write("public sealed partial class Ui<TMsg>")
     write("{")
     caller = split_parameters(CALLER)
-    for name, declaration, forward, opens in CALLS:
+    for name, declaration, forward, opens, *finish in CALLS:
         own = own_names(declaration)
         settings = [s for s in SETTINGS if s[0] not in own]
         parameters = split_parameters(declaration)
@@ -321,7 +323,10 @@ def main():
             write(core_call)
         write("        Apply(")
         write(packed(apply_args, "            ", ");"))
-        write("        return Open(element);" if opens else "        return element;")
+        if finish:
+            write(f"        return {finish[0]};")
+        else:
+            write("        return Open(element);" if opens else "        return element;")
         write("    }")
         write("")
     write("    private static void Apply(")
@@ -363,7 +368,7 @@ def write_quiet(root):
     w("/// </summary>")
     w("public static class QuietFields")
     w("{")
-    OPENING = {name for name, _, _, opens in CALLS if opens}
+    OPENING = {call[0] for call in CALLS if call[3]}
     for name, declaration, forward in QUIET:
         own = own_names(declaration)
         settings = [s for s in SETTINGS if s[0] not in own]

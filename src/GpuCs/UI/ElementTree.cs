@@ -249,7 +249,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public Vector2 ReportedSize; // the size last sent with OnResize
         public bool HasFileDrop;
         public bool IsParagraph;        // its children are spans: their text is laid out as its own
-        public long KeptSpansVersion;   // a paragraph's spansVersion: at the last render that took its spans
+        public long KeptSpansVersion;   // a StyledText paragraph's text and looks when it last took its spans
         public int KeptChildClip;       // and the clip its spans had then
         // a run of its parent paragraph: gets that paragraph's glyphs for its characters
         public bool IsSpan;
@@ -410,7 +410,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private bool _themeSent;
     private bool _snapPaint, _themeFade, _typed;
     private bool _themeChanged; // this update has a theme other than the last one's
-    // Paragraphs that took their spans at a spansVersion, told to the next render (Ui.SpansKept).
+    // Paragraphs that took their spans of a StyledText, told to the next render (Ui.StyledSpans).
     private readonly HashSet<int> _spanKeepers = [];
     private readonly List<int> _spanKeepersGone = [];
 
@@ -574,7 +574,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         TellKeptSpans(ui);
     }
 
-    // The next render can leave out the spans of a paragraph that keeps them (Ui.SpansKept).
+    // The next render can leave out the spans of a paragraph that keeps them (Ui.StyledSpans).
     private void TellKeptSpans(Ui<TMsg> ui)
     {
         ui.KeptSpanVersions.Clear();
@@ -927,7 +927,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         SpringSpec spring = desc.Animated ? desc.Spring : parentSpring;
         bool rowMotion = false;
         int countChange = 0;
-        // A paragraph whose spans the page says are the ones it had (spansVersion), in the same place in the tree,
+        // A paragraph whose spans are the same StyledText and looks it had, in the same place in the tree,
         // keeps them as they are: a highlighted file is thousands of spans, each costing every render.
         bool keepsSpans = KeepsSpans(index, ref desc, animated, own, spring, disabled, inert, clipAncestor);
         bool spansLeftOut = desc.SpansKept && desc.FirstChild < 0;
@@ -1478,7 +1478,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
     }
 
-    // Whether a paragraph given a spansVersion keeps the spans it has: the version is the one its spans were taken at,
+    // Whether a paragraph of a StyledText keeps the spans it has: the version is the one its spans were taken at,
     // and nothing they take from it or the update has changed, its text style, the theme, what it inherits.
     private bool KeepsSpans(
         int index,
