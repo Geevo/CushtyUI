@@ -135,7 +135,8 @@ means the dialog's element (`click "Refund" button`).
   `[Command] void Invite(UiContext ui)`: `ui.Focus("key")`, `ScrollIntoView("key")` (an
   error that appears under a field), `ScrollToRow("listKey", row)` (a row of a Virtualize list that isn't realised
   yet), `rows.ShowAtTop(row)` (a `ListRows` list: a line at the top, `rows.TopRow` read in render, the
-  `Virtualize(rows, edges, moved)` message as it changes), `BoundsOf`, `PointerIsIn("key")` and
+  `Virtualize(rows, edges, moved)` message as it changes; any number of rows, ten million lines or a hex view's
+  268 million, to the pixel), `BoundsOf`, `PointerIsIn("key")` and
   `FocusIsIn("key")` (a panel closing on a timer stays while used); a key
   is an int or a string, `key: "ing-7-name"` then `ui.Focus("ing-7-name")`. A miss (no element with that key) is
   printed by the headless script as `note:`. `ui.SetClipboardText(text)` and `ui.ClipboardText()` copy and paste;

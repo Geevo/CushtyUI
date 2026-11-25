@@ -128,6 +128,12 @@ public enum CommandKind : byte
     ScrollShift,
     /// <summary>Whether the window has focus (Value.X 1 or 0), for the shadow of a frame of its own.</summary>
     SetWindowActive,
+    /// <summary>
+    /// A scroll container showing part of a longer document (a list of millions of rows laid out from an origin near
+    /// the view): Value = (where its content starts in the document, the document's height; 0 for none), so its
+    /// scrollbar is the whole document's.
+    /// </summary>
+    SetScrollRange,
 }
 
 /// <summary>
@@ -369,6 +375,16 @@ public struct CompositorCommand
             Kind = CommandKind.SetScrollExtent,
             VisualId = id,
             Value = new(contentWidth, contentHeight, scrollbar, stickToEnd ? 1 : 0),
+            Time = time,
+        };
+
+    /// <summary>See <see cref="CommandKind.SetScrollRange"/>.</summary>
+    public static CompositorCommand ScrollRange(int id, double origin, double document, double time) =>
+        new()
+        {
+            Kind = CommandKind.SetScrollRange,
+            VisualId = id,
+            Value = new((float)origin, (float)document, 0, 0),
             Time = time,
         };
 

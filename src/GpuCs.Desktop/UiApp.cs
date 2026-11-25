@@ -1270,6 +1270,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 break;
             case PlatformEventKind.KeyDown
                 when tree.ScrollKey(platformEvent.Key, _pointerInside ? ui.HitTest(_pointerX, _pointerY) : -1, ui.Now):
+                // Home or End in a long document may go out of the rows laid out: they are described anew.
+                _invalid |= tree.VirtualWindowsStale;
                 break;
             case PlatformEventKind.KeyDown:
                 OnKeyDown(ui, in platformEvent);
@@ -2320,6 +2322,14 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         }
 
         RunRequests(ui);
+        for (int pass = 0; pass < 2 && Tree.VirtualWindowsStale; pass++)
+        {
+            // A row revealed out of the part of a long document laid out: the rows round it are described now.
+            _ui.Reset(ui.Width, ui.Height);
+            Render(_ui);
+            Tree.Update(_ui, ui.Now, animate);
+        }
+
         if (DevTools.IsEnabled && _inspector != null)
         {
             Tree.RefreshHighlight();

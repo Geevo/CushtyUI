@@ -309,6 +309,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         public bool Overscrolled;
         public bool ClipText;           // glyphs and decorations are clipped to the visual itself (text fields)
         public Vector2 ScrollExtent;
+        public float ScrollOrigin;      // SetScrollRange: where the content starts in a longer document
+        public float ScrollDocument;    // and the document's height, for the scrollbar; 0 for none
         public float ScrollbarSize;      // overlay scrollbar thickness (0 = none)
         public bool ScrollbarDragging;
         public double LastScrollInput;
@@ -938,6 +940,14 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                     {
                         SnapScrollIntoRange(ref extentVisual);
                     }
+                }
+
+                break;
+            case CommandKind.SetScrollRange:
+                if (_indexById.TryGetValue(command.VisualId, out int rangeIndex))
+                {
+                    _visuals[rangeIndex].ScrollOrigin = command.Value.X;
+                    _visuals[rangeIndex].ScrollDocument = command.Value.Y;
                 }
 
                 break;
@@ -3119,7 +3129,15 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         for (int axis = 0; axis < 2; axis++)
         {
             double offset = axis == 0 ? visual.BaseScrollX : visual.BaseScrollY;
-            if (!Scrollbars.Thumb(frame.Rect, visual.ScrollExtent, visual.ScrollbarSize, axis, offset, out RectF thumb))
+            Vector2 extent = visual.ScrollExtent;
+            if (axis == 1 && visual.ScrollDocument > 0)
+            {
+                // Part of a longer document: the thumb is where the view is in all of it.
+                offset += visual.ScrollOrigin;
+                extent.Y = visual.ScrollDocument;
+            }
+
+            if (!Scrollbars.Thumb(frame.Rect, extent, visual.ScrollbarSize, axis, offset, out RectF thumb))
             {
                 continue;
             }

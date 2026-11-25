@@ -12,21 +12,22 @@ namespace GpuCs.UI;
 /// the bottom and, while it is there, follows rows added at the end.
 /// </para>
 /// </summary>
-public sealed class ListRows
+/// <param name="estimate">A row's height until it is laid out.</param>
+/// <param name="capacity">How many rows are expected, to size the first storage; any number of rows can come.</param>
+public sealed class ListRows(float estimate, int capacity = 64)
 {
-    private float[] _heights;   // measured heights; NaN until measured
-    private float[] _sums;      // Fenwick tree over each row's height (measured or the estimate)
+    // Heights are kept a block of rows at a time, and only for blocks with a row laid out: a reader of ten million
+    // lines or a hex viewer of 268 million rows keeps what it has shown, not a number for every row.
+    private const int BlockShift = 10;
+    private const int BlockSize = 1 << BlockShift;
+    private const int BlockMask = BlockSize - 1;
 
-    /// <summary>Rows taken as <paramref name="estimate"/> logical px tall until each is measured.</summary>
-    public ListRows(float estimate, int capacity = 64)
-    {
-        Estimate = MathF.Max(1, estimate);
-        _heights = new float[Math.Max(4, capacity)];
-        _sums = new float[_heights.Length + 1];
-    }
+    private Block?[] _blocks = new Block?[BlocksFor(Math.Max(1, capacity))];
+    private double[] _blockSums = [1]; // Fenwick tree over each block's measured difference from the estimate
+    private bool _sumsStale = true;
 
     /// <summary>The height a row is taken to be before it is measured.</summary>
-    public float Estimate { get; }
+    public float Estimate { get; } = MathF.Max(1, estimate);
 
     /// <summary>The number of rows.</summary>
     public int Count { get; private set; }
@@ -83,10 +84,10 @@ public sealed class ListRows
     public void Reset(int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
-        EnsureCapacity(count);
+        _blocks = new Block?[BlocksFor(Math.Max(1, count))];
+
         Count = count;
-        _heights.AsSpan(0, count).Fill(float.NaN);
-        Rebuild();
+        _sumsStale = true;
         AnchorRow = -1;
         AnchorWithin = 0;
         AtEnd = true;
@@ -115,17 +116,16 @@ public sealed class ListRows
             return;
         }
 
-        bool grew = EnsureCapacity(Count + count);
-        Array.Copy(_heights, at, _heights, at + count, Count - at);
-        _heights.AsSpan(at, count).Fill(float.NaN);
-        Count += count;
-        if (at == Count - count && !grew)
+        if (at == Count)
         {
-            AddSums(at, count); // at the end: no row moves
+            // At the end no row moves: there are only more blocks.
+            Count += count;
+            Grow(BlocksFor(Count));
+            _sumsStale = true;
         }
         else
         {
-            Rebuild();
+            Move(at, removed: 0, inserted: count);
         }
 
         if (AnchorRow >= at)
@@ -150,9 +150,7 @@ public sealed class ListRows
             return;
         }
 
-        Array.Copy(_heights, at + count, _heights, at, Count - at - count);
-        Count -= count;
-        Rebuild();
+        Move(at, removed: count, inserted: 0);
         if (AnchorRow >= at + count)
         {
             AnchorRow -= count;
@@ -167,25 +165,42 @@ public sealed class ListRows
     }
 
     /// <summary>Row <paramref name="row"/>'s height: measured, or the estimate until then.</summary>
-    public float HeightOf(int row) => (uint)row < (uint)Count && !float.IsNaN(_heights[row]) ? _heights[row] : Estimate;
-
-    /// <summary>Whether row <paramref name="row"/> has been laid out and measured.</summary>
-    public bool IsMeasured(int row) => (uint)row < (uint)Count && !float.IsNaN(_heights[row]);
-
-    /// <summary>The height of the rows before <paramref name="row"/>, gaps not counted.</summary>
-    public float TopOf(int row)
+    public float HeightOf(int row)
     {
-        float sum = 0;
-        for (int i = Math.Clamp(row, 0, Count); i > 0; i -= i & -i)
+        if ((uint)row >= (uint)Count || _blocks[row >> BlockShift] is not { } block)
         {
-            sum += _sums[i];
+            return Estimate;
         }
 
-        return sum;
+        float height = block.Heights[row & BlockMask];
+        return float.IsNaN(height) ? Estimate : height;
+    }
+
+    /// <summary>Whether row <paramref name="row"/> has been laid out and measured.</summary>
+    public bool IsMeasured(int row) =>
+        (uint)row < (uint)Count
+        && _blocks[row >> BlockShift] is { } block
+        && !float.IsNaN(block.Heights[row & BlockMask]);
+
+    /// <summary>
+    /// The height of the rows before <paramref name="row"/>, gaps not counted: a double, as a document of millions of
+    /// rows is further down than a float counts whole pixels.
+    /// </summary>
+    public double TopOf(int row)
+    {
+        row = Math.Clamp(row, 0, Count);
+        int blockIndex = row >> BlockShift;
+        double top = (row * (double)Estimate) + BlocksDifference(blockIndex);
+        if ((row & BlockMask) != 0 && _blocks[blockIndex] is { } block)
+        {
+            top += block.DifferenceBefore(row & BlockMask);
+        }
+
+        return top;
     }
 
     /// <summary>All the rows' height, gaps not counted.</summary>
-    public float Total => TopOf(Count);
+    public double Total => TopOf(Count);
 
     // Measured at layout; true if the height changed.
     internal bool Measure(int row, float height)
@@ -196,18 +211,14 @@ public sealed class ListRows
         }
 
         float old = HeightOf(row);
-        _heights[row] = height;
+        Block block = BlockOf(row);
+        block.Heights[row & BlockMask] = height;
         if (old == height)
         {
             return false;
         }
 
-        float delta = height - old;
-        for (int i = row + 1; i <= Count; i += i & -i)
-        {
-            _sums[i] += delta;
-        }
-
+        AddDifference(row, height - old);
         return true;
     }
 
@@ -215,36 +226,18 @@ public sealed class ListRows
     /// The row at <paramref name="y"/> (from the top of the first row) with <paramref name="gap"/> between rows: the
     /// last row whose top is at or above it.
     /// </summary>
-    public int RowAt(float y, float gap = 0)
+    public int RowAt(double y, double gap = 0)
     {
         if (Count == 0)
         {
             return 0;
         }
 
-        if (gap == 0)
-        {
-            // Fenwick descent: the most rows whose heights add up to no more than y.
-            int position = 0;
-            float rest = y;
-            for (int step = HighestBit(Count); step > 0; step >>= 1)
-            {
-                int next = position + step;
-                if (next <= Count && _sums[next] <= rest)
-                {
-                    position = next;
-                    rest -= _sums[next];
-                }
-            }
-
-            return Math.Min(position, Count - 1);
-        }
-
         int low = 0;
         int high = Count - 1;
         while (low < high)
         {
-            int mid = (low + high + 1) >>> 1;
+            int mid = (int)(((long)low + high + 1) >>> 1);
             if (TopOf(mid) + (mid * gap) <= y)
             {
                 low = mid;
@@ -258,58 +251,146 @@ public sealed class ListRows
         return low;
     }
 
-    private static int HighestBit(int count)
-    {
-        int bit = 1;
-        while (bit * 2 <= count)
-        {
-            bit *= 2;
-        }
+    private static int BlocksFor(int rows) => (int)(((long)rows + BlockMask) >> BlockShift);
 
-        return bit;
+    private void Grow(int blocks)
+    {
+        if (blocks > _blocks.Length)
+        {
+            Array.Resize(ref _blocks, Math.Max(blocks, _blocks.Length * 2));
+        }
     }
 
-    // True if it grew: the sums are new and must be built again.
-    private bool EnsureCapacity(int count)
+    private Block BlockOf(int row)
     {
-        if (count <= _heights.Length)
-        {
-            return false;
-        }
-
-        int size = Math.Max(count, _heights.Length * 2);
-        Array.Resize(ref _heights, size);
-        _sums = new float[size + 1];
-        return true;
+        int blockIndex = row >> BlockShift;
+        return _blocks[blockIndex] ??= new Block();
     }
 
-    private void AddSums(int from, int count)
+    private void AddDifference(int row, float difference)
     {
-        // New rows at the end: each Fenwick node covering them gets its range again.
-        for (int i = from + 1; i <= from + count; i++)
+        int blockIndex = row >> BlockShift;
+        Block block = _blocks[blockIndex]!;
+        block.Add(row & BlockMask, difference);
+        if (_sumsStale)
+        {
+            return;
+        }
+
+        for (int i = blockIndex + 1; i < _blockSums.Length; i += i & -i)
+        {
+            _blockSums[i] += difference;
+        }
+    }
+
+    // The measured difference from the estimate of the blocks before blockIndex.
+    private double BlocksDifference(int blockIndex)
+    {
+        if (_sumsStale)
+        {
+            RebuildSums();
+        }
+
+        double sum = 0;
+        for (int i = Math.Min(blockIndex, _blockSums.Length - 1); i > 0; i -= i & -i)
+        {
+            sum += _blockSums[i];
+        }
+
+        return sum;
+    }
+
+    private void RebuildSums()
+    {
+        int blocks = BlocksFor(Count);
+        if (_blockSums.Length < blocks + 1)
+        {
+            _blockSums = new double[Math.Max(blocks + 1, _blocks.Length + 1)];
+        }
+        else
+        {
+            Array.Clear(_blockSums);
+        }
+
+        for (int i = 1; i < _blockSums.Length; i++)
+        {
+            if (i - 1 < _blocks.Length && _blocks[i - 1] is { } block)
+            {
+                _blockSums[i] += block.Difference;
+            }
+
+            int parent = i + (i & -i);
+            if (parent < _blockSums.Length)
+            {
+                _blockSums[parent] += _blockSums[i];
+            }
+        }
+
+        _sumsStale = false;
+    }
+
+    // Rows from at: removed of them go and inserted new ones come; the measured heights move with their rows.
+    private void Move(int at, int removed, int inserted)
+    {
+        Block?[] old = _blocks;
+        int oldCount = Count;
+        Count = oldCount - removed + inserted;
+        _blocks = new Block?[Math.Max(BlocksFor(Math.Max(1, Count)), old.Length)];
+        for (int blockIndex = 0; blockIndex < old.Length; blockIndex++)
+        {
+            if (old[blockIndex] is not { } block)
+            {
+                continue;
+            }
+
+            int first = blockIndex << BlockShift;
+            for (int within = 0; within < BlockSize && first + within < oldCount; within++)
+            {
+                float height = block.Heights[within];
+                int row = first + within;
+                if (float.IsNaN(height) || (row >= at && row < at + removed))
+                {
+                    continue;
+                }
+
+                int moved = row < at ? row : row - removed + inserted;
+                BlockOf(moved).Heights[moved & BlockMask] = height;
+                _blocks[moved >> BlockShift]!.Add(moved & BlockMask, height - Estimate);
+            }
+        }
+
+        _sumsStale = true;
+    }
+
+    // A block of rows' heights, and a Fenwick tree over each one's difference from the estimate.
+    private sealed class Block
+    {
+        public readonly float[] Heights = new float[BlockSize];
+        private readonly float[] _sums = new float[BlockSize + 1];
+
+        public Block() => Heights.AsSpan().Fill(float.NaN);
+
+        // The whole block's difference from the estimate.
+        public double Difference { get; private set; }
+
+        public void Add(int within, float difference)
+        {
+            Difference += difference;
+            for (int i = within + 1; i <= BlockSize; i += i & -i)
+            {
+                _sums[i] += difference;
+            }
+        }
+
+        public float DifferenceBefore(int within)
         {
             float sum = 0;
-            int low = i - (i & -i);
-            for (int j = low; j < i; j++)
+            for (int i = within; i > 0; i -= i & -i)
             {
-                sum += HeightOf(j);
+                sum += _sums[i];
             }
 
-            _sums[i] = sum;
-        }
-    }
-
-    private void Rebuild()
-    {
-        _sums.AsSpan(0, Count + 1).Clear();
-        for (int i = 1; i <= Count; i++)
-        {
-            _sums[i] += HeightOf(i - 1);
-            int parent = i + (i & -i);
-            if (parent <= Count)
-            {
-                _sums[parent] += _sums[i];
-            }
+            return sum;
         }
     }
 }

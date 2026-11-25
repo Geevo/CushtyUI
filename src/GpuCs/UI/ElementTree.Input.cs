@@ -576,8 +576,19 @@ public sealed partial class ElementTree<TMsg>
     {
         // The first and last rows take the list's padding with them: revealing the newest message of a chat goes to
         // the very end, where the list keeps to the end as messages come, not a padding's width short of it.
-        RectF rect = RowRect(list, row);
         ref Node node = ref _nodes[list];
+        if (node.VRows is { } rows && node.SentDocExtent > 0)
+        {
+            // A row out of the part of a long document laid out is put at the top; the next layout moves the part.
+            double top = DocumentTop(ref node, row) - node.VOrigin;
+            if (top < 0 || top + node.Rect.Height > node.SentExtent.Y)
+            {
+                rows.ShowAtTop(row);
+                return;
+            }
+        }
+
+        RectF rect = RowRect(list, row);
         if (row == 0)
         {
             rect = new RectF(rect.X, 0, rect.Width, rect.Bottom);

@@ -1,3 +1,5 @@
+using System.Numerics;
+using GpuCs.Compositing;
 using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
@@ -48,7 +50,7 @@ public class ListRowsTests
             float top = 0;
             for (int i = 0; i < naive.Count; i++)
             {
-                if (MathF.Abs(rows.TopOf(i) - top) > 0.01f)
+                if (Math.Abs(rows.TopOf(i) - top) > 0.01)
                 {
                     throw new Exception($"step {step}: row {i} top {rows.TopOf(i)}, should be {top}");
                 }
@@ -68,6 +70,158 @@ public class ListRowsTests
 
             await Assert.That(rows.Total).IsEqualTo(top).Within(0.05f);
         }
+    }
+
+    // Ten million rows keep a number only for the rows laid out, and their places to the pixel: a reader of a huge log
+    // or a hex view of gigabytes doesn't hold two floats a row, or lose whole pixels past float's range.
+    [Test]
+    public async Task TenMillionRowsKeepTheirPlacesExactlyInLittleMemory()
+    {
+        const int Count = 10_000_000, Deep = 9_000_000;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var rows = new ListRows(20);
+        rows.Reset(Count);
+        for (int row = Deep; row < Deep + 40; row++)
+        {
+            rows.Measure(row, 47);
+        }
+
+        rows.Measure(3, 21);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(allocated).IsLessThan(1_000_000)
+            .Because("two blocks of a thousand rows are measured, not ten million");
+
+        // Every row above Deep is 20 but row 3, which is 21; the 40 from Deep are 47.
+        double deep = (Deep * 20.0) + 1;
+        await Assert.That(rows.TopOf(Deep)).IsEqualTo(deep);
+        await Assert.That(rows.TopOf(Deep + 1)).IsEqualTo(deep + 47);
+        await Assert.That(rows.TopOf(Deep + 40)).IsEqualTo(deep + (40 * 47));
+        await Assert.That(rows.Total).IsEqualTo((Count * 20.0) + 1 + (40 * 27));
+        await Assert.That(rows.RowAt(deep + 47.5)).IsEqualTo(Deep + 1);
+        await Assert.That(rows.RowAt(deep - 0.5)).IsEqualTo(Deep - 1);
+        await Assert.That(rows.RowAt(rows.TopOf(Deep + 1) + ((Deep + 1) * 2.0) + 0.5, gap: 2)).IsEqualTo(Deep + 1);
+
+        // Rows inserted above take their measured heights with them.
+        rows.Insert(0, 5);
+        await Assert.That(rows.HeightOf(Deep + 5)).IsEqualTo(47f);
+        await Assert.That(rows.TopOf(Deep + 6)).IsEqualTo(deep + 100 + 47);
+        rows.Remove(0, 5);
+        await Assert.That(rows.TopOf(Deep + 1)).IsEqualTo(deep + 47);
+    }
+
+    // A reader of ten million lines.
+    private sealed class HugeReaderApp : UiApp<SubMsg>
+    {
+        public const int Count = 10_000_000;
+        public const float Top = 40, ListHeight = 300;
+        public readonly ListRows Rows = new(20, Count);
+        public int ShownTop;
+
+        public HugeReaderApp() => Rows.Reset(Count);
+
+        public static string Line(int line) => $"Line {line}";
+
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            ui.Root.Fill(new ColorF(0, 0, 0, 1));
+            using (ui.Row().Key(1).Height(Top).Begin())
+            {
+                ui.Box().Key(1).Size(30, 30).OnClick(new SubMsg(1, 9_000_000)).Role(Role.Button).Label("Go deep");
+                ui.Box().Key(2).Size(30, 30).OnClick(new SubMsg(2, 7_500_000)).Role(Role.Button).Label("Reveal");
+            }
+
+            ShownTop = Rows.TopRow;
+            using (var rows = ui.Column().Key("reader")
+                .Width(300).Height(ListHeight).Gap(2).Scrollbars()
+                .Virtualize(Rows, new SubMsg(3)).Begin())
+            {
+                for (int i = rows.First; i < rows.End; i++)
+                {
+                    ui.Text(Line(i)).Key(i);
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+            if (message.Act == 1)
+            {
+                Rows.ShowAtTop(message.Arg);
+            }
+            else if (message.Act == 2)
+            {
+                ScrollToRow("reader", message.Arg);
+            }
+        }
+    }
+
+    // Lines in view, each a whole line below the one before it: none overlap or open a gap, deep in the document.
+    private static async Task LinesFollowEachOther(HeadlessHost host, int from, int count)
+    {
+        for (int line = from + 1; line < from + count; line++)
+        {
+            RectF above = Bounds(host, HugeReaderApp.Line(line - 1));
+            float step = Bounds(host, HugeReaderApp.Line(line)).Y - above.Y;
+            await Assert.That(step).IsEqualTo(above.Height + 2).Within(1f)
+                .Because($"line {line} follows line {line - 1} a line and its gap down");
+        }
+    }
+
+    // A list of ten million lines goes to any of them and lays them out to the pixel; its thumb stands for the whole
+    // document and drags through it, and Home and End go to its ends.
+    [Test]
+    public async Task AListOfTenMillionLinesShowsAnyOfThemToThePixel()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new HugeReaderApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
+        host.Settle();
+        await LinesFollowEachOther(host, 0, 8);
+
+        host.Click("Go deep", Role.Button);
+        host.Settle();
+        await Assert.That(app.ShownTop).IsEqualTo(9_000_000);
+        await Assert.That(Bounds(host, HugeReaderApp.Line(9_000_000)).Y).IsEqualTo(HugeReaderApp.Top).Within(0.25f);
+        await LinesFollowEachOther(host, 9_000_000, 8);
+
+        // Scrolled on from there by the wheel, a line at a time.
+        host.Wheel(100, 200, 0, 66);
+        host.Settle();
+        int top = app.ShownTop;
+        await Assert.That(top).IsGreaterThan(9_000_000);
+        await LinesFollowEachOther(host, top + 1, 6);
+        await Assert.That(host.Check()).IsEmpty();
+
+        // The thumb is as far down its track as the top line is through the document, nine tenths; dragged to the
+        // middle, the middle of the document shows.
+        var list = new RectF(0, HugeReaderApp.Top, 300, HugeReaderApp.ListHeight);
+        var document = new Vector2(300, (float)(app.Rows.Total + ((HugeReaderApp.Count - 1) * 2.0)));
+        Scrollbars.Track(list, document, 6, 1, out RectF track);
+        float travel = track.Height - Scrollbars.MinThumb;
+        float thumbAt = track.Y + (float)((double)app.ShownTop / HugeReaderApp.Count * travel);
+        host.DragTo(track.Center.X, thumbAt + 4, track.Center.X, track.Y + (0.5f * travel) + 4);
+        host.Settle();
+        await Assert.That(app.ShownTop).IsGreaterThan(4_900_000);
+        await Assert.That(app.ShownTop).IsLessThan(5_100_000);
+        await LinesFollowEachOther(host, app.ShownTop + 1, 6);
+
+        host.Key(Keys.End);
+        host.Settle();
+        RectF last = Bounds(host, HugeReaderApp.Line(HugeReaderApp.Count - 1));
+        await Assert.That(last.Bottom).IsEqualTo(HugeReaderApp.Top + HugeReaderApp.ListHeight).Within(1f);
+        await LinesFollowEachOther(host, HugeReaderApp.Count - 8, 8);
+
+        // A row revealed far from the part laid out shows.
+        host.Click("Reveal", Role.Button);
+        host.Settle();
+        await Assert.That(Bounds(host, HugeReaderApp.Line(7_500_000)).Y).IsEqualTo(HugeReaderApp.Top).Within(0.25f);
+        await LinesFollowEachOther(host, 7_500_000, 8);
+
+        host.Key(Keys.Home);
+        host.Settle();
+        await Assert.That(app.ShownTop).IsEqualTo(0);
+        await Assert.That(Bounds(host, HugeReaderApp.Line(0)).Y).IsEqualTo(HugeReaderApp.Top).Within(0.25f);
+        await Assert.That(host.Check()).IsEmpty();
     }
 
     private sealed class ChatApp : UiApp<SubMsg>

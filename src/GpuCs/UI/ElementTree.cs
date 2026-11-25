@@ -161,6 +161,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool HasSharers;         // has SharesHover elements below it that follow its hover and press
         // another ListRows took the list over (another chat): put it back where it was read
         public bool VRowsSwapped;
+        // A list of measured rows taller than BandLength is laid out from an origin near the view, in the document's
+        // pixels: its rows, its extent and the offset the compositor keeps are from there, so they stay where a float
+        // counts whole pixels however long the document is.
+        public double VOrigin;
+        public double SentOrigin, SentDocExtent; // as last sent with SetScrollRange; 0 for none
         public float ScrollY;           // presented scroll offset, from the snapshot
         public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
         public bool Spellcheck;         // a text field or rich editor whose words are checked
@@ -1198,6 +1203,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.Virtual = false;
                 node.VHeaderCount = 0;
                 node.VRows = null;
+                node.VOrigin = 0;
                 MarkDirty(index);
             }
 
@@ -3697,6 +3703,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Rows of a virtual list sit at their index's slot; each is one row tall and fills the width.</summary>
     private void ArrangeRows(int list, RectF inner)
     {
+        if (_nodes[list].VRows != null)
+        {
+            Rebase(list);
+        }
+
         ref Node node = ref _nodes[list];
         float stride = node.VRowHeight + node.Layout.Gap;
         int index = node.VFirst;
@@ -3825,10 +3836,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         ref Node node = ref _nodes[index];
         ListRows rows = node.VRows!;
-        float gap = node.Layout.Gap, y = MathF.Max(0, node.ScrollY - node.Layout.Padding.Top);
-        int anchor = rows.RowAt(y, gap), was = rows.AnchorRow;
+        double y = Math.Max(0, node.VOrigin + node.ScrollY - node.Layout.Padding.Top);
+        int anchor = rows.RowAt(y, node.Layout.Gap), was = rows.AnchorRow;
         rows.AnchorRow = rows.Count == 0 ? -1 : anchor;
-        rows.AnchorWithin = y - (rows.TopOf(anchor) + (anchor * gap));
+        rows.AnchorWithin = (float)(y - DocumentTop(ref node, anchor));
         if (node.HasMoved && rows.AnchorRow != was)
         {
             QueueMessage(_moves[index]);
@@ -3842,9 +3853,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         ref Node node = ref _nodes[index];
         ListRows rows = node.VRows!;
-        float view = node.Rect.Height, max = MathF.Max(0, node.SentExtent.Y - view);
+        float view = node.Rect.Height;
+        // In the whole document: a list laid out from an origin is at its band's end long before the document's.
+        double extent = node.SentDocExtent > 0 ? node.SentDocExtent : node.SentExtent.Y;
+        double offset = node.VOrigin + node.ScrollY, max = Math.Max(0, extent - view);
         // A third of a screen of slack: a list following its end is a little short of it while it springs there.
-        bool atEnd = node.ScrollY >= max - MathF.Max(2, view / 3), nearStart = node.ScrollY <= view;
+        bool atEnd = offset >= max - MathF.Max(2, view / 3), nearStart = offset <= view;
         if (atEnd == rows.AtEnd && nearStart == rows.NearStart)
         {
             return;
@@ -3920,11 +3934,99 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         if (node.VRows is { } rows)
         {
-            return rows.TopOf(row) + (row * node.Layout.Gap);
+            return (float)(DocumentTop(ref node, row) - node.VOrigin);
         }
 
         float top = row * (node.VRowHeight + node.Layout.Gap);
         return node.VHeaderCount == 0 ? top : top + (node.VHeaderHeight * HeadersBefore(ref node, row));
+    }
+
+    /// <summary>
+    /// How tall a part of a list of measured rows is laid out at a time, from <see cref="Node.VOrigin"/>: 2,097,152 px,
+    /// where a float still counts a quarter of a pixel. A list no taller is laid out from 0, as any other.
+    /// </summary>
+    internal const double BandLength = 1 << 21;
+
+    // Row's top in the whole document of a list of measured rows, from its padding edge, gaps counted.
+    private static double DocumentTop(ref Node node, int row) =>
+        node.VRows!.TopOf(row) + ((double)Math.Clamp(row, 0, node.VRows.Count) * node.Layout.Gap);
+
+    // The document's height: every row and the gaps between them, and the padding.
+    private static double DocumentHeight(ref Node node)
+    {
+        int count = Math.Min(node.VRows!.Count, node.VCount);
+        double rows = DocumentTop(ref node, count) - (count > 0 ? node.Layout.Gap : 0);
+        return rows + node.Layout.Padding.Vertical;
+    }
+
+    /// <summary>
+    /// Before a list of measured rows is laid out: where the view will be is kept in the middle half of the band laid
+    /// out, moving the band's origin when it isn't, and the offset with it so nothing in view moves.
+    /// </summary>
+    private void Rebase(int index)
+    {
+        ref Node node = ref _nodes[index];
+        ListRows rows = node.VRows!;
+        int count = Math.Min(rows.Count, node.VCount);
+        double document = DocumentTop(ref node, count);
+        double origin = node.VOrigin;
+        if (document <= BandLength)
+        {
+            origin = 0;
+        }
+        else
+        {
+            double target = ViewTarget(ref node, count, document);
+            const double Step = 64; // whole pixels at any scale, so the shift is exact
+            double last = Math.Ceiling((document - BandLength) / Step) * Step;
+            bool inside = target >= origin + (BandLength / 4) && target <= origin + (3 * BandLength / 4);
+            if (!inside || origin > last)
+            {
+                origin = Math.Clamp(Math.Floor((target - (BandLength / 2)) / Step) * Step, 0, last);
+            }
+        }
+
+        double shift = node.VOrigin - origin;
+        if (shift == 0)
+        {
+            return;
+        }
+
+        node.VOrigin = origin;
+        if (node.HasSentExtent)
+        {
+            Send(CompositorCommand.ScrollShift(index + 1, 0, (float)shift, _now));
+            node.ScrollY += (float)shift;
+            Shifted(index);
+        }
+    }
+
+    // Where in the document the top of the view will be after this layout, as HoldPlace will put it.
+    private static double ViewTarget(ref Node node, int count, double document)
+    {
+        ListRows rows = node.VRows!;
+        if (rows.WantRow >= 0)
+        {
+            return DocumentTop(ref node, Math.Min(rows.WantRow, Math.Max(0, count - 1))) + rows.WantWithin;
+        }
+
+        bool atEnd = node.Layout.StickToEnd && (rows.Fresh || rows.AtEnd);
+        if (atEnd || (node.VRowsSwapped && (uint)rows.AnchorRow >= (uint)count))
+        {
+            return document;
+        }
+
+        if (rows.Fresh)
+        {
+            return 0;
+        }
+
+        if (node.VRowsSwapped || (uint)rows.AnchorRow < (uint)count)
+        {
+            return (uint)rows.AnchorRow < (uint)count ? DocumentTop(ref node, rows.AnchorRow) + rows.AnchorWithin : 0;
+        }
+
+        return node.VOrigin + node.ScrollY - node.Layout.Padding.Top;
     }
 
     /// <summary>Row's height: one row, and its header's room when it has one.</summary>
@@ -3941,9 +4043,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // The first count rows' height with their gaps (each row's gap after it).
     private static float RowsHeight(ref Node node, int count, float stride)
     {
-        if (node.VRows is { } rows)
+        if (node.VRows != null)
         {
-            return rows.TopOf(count) + (count * node.Layout.Gap);
+            // What is laid out: up to the band's end, where the document is longer than the band.
+            return (float)(Math.Min(DocumentTop(ref node, count), node.VOrigin + BandLength) - node.VOrigin);
         }
 
         float headers = node.VHeaderCount == 0 ? 0 : node.VHeaderHeight * HeadersBefore(ref node, count);
@@ -4011,15 +4114,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return default;
         }
 
-        float gap = node.Layout.Gap;
-        float viewport = MathF.Max(rows.Estimate, node.Rect.Height - node.Layout.Padding.Vertical);
-        float total = rows.TopOf(count) + (count * gap);
+        double gap = node.Layout.Gap;
+        double viewport = MathF.Max(rows.Estimate, node.Rect.Height - node.Layout.Padding.Vertical);
+        double total = rows.TopOf(count) + (count * gap);
         int want = Math.Min(rows.WantRow, count - 1);
-        float top = want >= 0
+        double top = want >= 0
             ? rows.TopOf(want) + (want * gap) + rows.WantWithin
-            : node.ScrollY - node.Layout.Padding.Top;
-        float offset = Math.Clamp(top, 0, MathF.Max(0, total - viewport));
-        int at = (int)(offset / viewport);
+            : node.VOrigin + node.ScrollY - node.Layout.Padding.Top;
+        double offset = Math.Clamp(top, 0, Math.Max(0, total - viewport));
+        long at = (long)(offset / viewport);
         int first = at < 1 ? 0 : rows.RowAt((at - 1) * viewport, gap);
         int end = Math.Min(count, rows.RowAt((at + 3) * viewport, gap) + 1);
         return new VirtualWindow(Math.Min(first, end), end);
@@ -4030,8 +4133,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int count = rows.Count;
         // The gap isn't known here; a window of four screens is wide enough without it.
         bool atEnd = rows.AtEnd || (uint)rows.AnchorRow >= (uint)count;
-        float top = atEnd ? rows.Total - viewport : rows.TopOf(rows.AnchorRow);
-        int first = rows.RowAt(MathF.Max(0, top - viewport));
+        double top = atEnd ? rows.Total - viewport : rows.TopOf(rows.AnchorRow);
+        int first = rows.RowAt(Math.Max(0, top - viewport));
         int end = Math.Min(count, rows.RowAt(top + (3 * viewport)) + 1);
         return new VirtualWindow(Math.Min(first, end), end);
     }
@@ -4531,12 +4634,31 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.SentScrollbar = bar;
         node.SentStick = stick;
         Send(CompositorCommand.ScrollExtent(index + 1, extent.X, extent.Y, _now, bar, stick));
+        SyncScrollRange(index);
         // A scrolled box that keeps to its end (a chat's messages, a log) opens at its end, as a list of measured
         // rows does in HoldPlace; from then on the compositor follows the end while it's there.
         if (first && stick && node.VRows == null)
         {
             Jump(index, MathF.Max(0, extent.Y - node.Rect.Height));
         }
+    }
+
+    // A list of measured rows longer than its band tells the compositor where the band starts in the document, and
+    // how long the document is, for its scrollbar.
+    private void SyncScrollRange(int index)
+    {
+        ref Node node = ref _nodes[index];
+        bool banded = node.VRows != null && node.Virtual && DocumentTop(ref node, node.VCount) > BandLength;
+        double document = banded ? SnapToPixels(new RectF(0, 0, 0, (float)DocumentHeight(ref node))).Height : 0;
+        double origin = banded ? node.VOrigin : 0;
+        if (document == node.SentDocExtent && origin == node.SentOrigin)
+        {
+            return;
+        }
+
+        node.SentDocExtent = document;
+        node.SentOrigin = origin;
+        Send(CompositorCommand.ScrollRange(index + 1, origin, document, _now));
     }
 
     // A table's header moves sideways with its body, on the render thread, so the titles stay over their columns.
@@ -5231,10 +5353,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private int _dragScroller = -1, _dragAxis;
     private float _dragGrab;          // pointer position minus the thumb's leading edge at grab time
-    private float _dragOffset, _dragSentOffset; // recorded and last sent drag offsets
+    // Recorded and last sent drag offsets, in the document: a list laid out from an origin takes its own from them.
+    private double _dragOffset, _dragSentOffset;
     private bool _dragPending;        // _dragOffset not sent yet
     private RectF _dragRect;          // the container's presented rect when the drag began
     private Matrix3x2 _dragToLocal = Matrix3x2.Identity; // window to the container's own space (its transforms)
+
+    // What a scroller's bars stand for: its extent, or a list laid out from an origin's whole document.
+    private static Vector2 DocumentExtent(ref Node node) =>
+        node.SentDocExtent > 0 ? new Vector2(node.SentExtent.X, (float)node.SentDocExtent) : node.SentExtent;
 
     /// <summary>True while a scrollbar thumb is held.</summary>
     public bool DraggingScrollbar => _dragScroller >= 0;
@@ -5266,12 +5393,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
             snapshot.TryGetScrollOffset(index + 1, out Vector2 offset);
             snapshot.TryGetToLocal(index + 1, out Matrix3x2 toLocal);
+            Vector2 extent = DocumentExtent(ref node);
             // Each scroller converts the window point itself, through every transform above it.
             var at = Vector2.Transform(new Vector2(x, y), toLocal);
             bool bars = false;
             for (int axis = 1; axis >= 0; axis--)
             {
-                if (!Scrollbars.Track(rect, node.SentExtent, node.Layout.Scrollbar, axis, out RectF track))
+                if (!Scrollbars.Track(rect, extent, node.Layout.Scrollbar, axis, out RectF track))
                 {
                     continue;
                 }
@@ -5287,8 +5415,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
 
                 bool vertical = axis == 1;
-                float scrolled = axis == 0 ? offset.X : offset.Y;
-                Scrollbars.Thumb(rect, node.SentExtent, node.Layout.Scrollbar, axis, scrolled, out RectF thumb);
+                double scrolled = axis == 0 ? offset.X : node.VOrigin + offset.Y;
+                Scrollbars.Thumb(rect, extent, node.Layout.Scrollbar, axis, scrolled, out RectF thumb);
                 float pointer = vertical ? at.Y : at.X;
                 float start = vertical ? thumb.Y : thumb.X;
                 float length = vertical ? thumb.Height : thumb.Width;
@@ -5296,7 +5424,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 {
                     _dragScroller = index;
                     _dragPending = false;
-                    _dragSentOffset = axis == 0 ? offset.X : offset.Y;
+                    _dragSentOffset = scrolled;
                     _dragAxis = axis;
                     _dragGrab = pointer - start;
                     _dragRect = rect;
@@ -5363,8 +5491,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         var at = Vector2.Transform(new Vector2(x, y), _dragToLocal);
         float pointer = (_dragAxis == 1 ? at.Y : at.X) - _dragGrab;
-        float offset = (float)Scrollbars.OffsetForThumb(
-            _dragRect, _nodes[node].SentExtent, _nodes[node].Layout.Scrollbar, _dragAxis, pointer);
+        double offset = Scrollbars.OffsetForThumb(
+            _dragRect, DocumentExtent(ref _nodes[node]), _nodes[node].Layout.Scrollbar, _dragAxis, pointer);
         if (offset == _dragSentOffset)
         {
             return true;
@@ -5378,7 +5506,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // Waiting for the presented offset would show the jump a frame or more before the rows.
         if (_dragAxis == 1 && _nodes[node].Virtual)
         {
-            _nodes[node].ScrollY = offset;
+            _nodes[node].ScrollY = (float)(offset - _nodes[node].VOrigin);
+            if (_nodes[node].SentDocExtent > 0)
+            {
+                // Possibly out of the part laid out: the row there is where the next layout puts the part.
+                Anchor(node);
+            }
         }
 
         return true;
@@ -5399,8 +5532,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _dragPending = false;
         int node = _dragScroller;
         _dragSentOffset = _dragOffset;
-        float offsetX = _dragAxis == 0 ? _dragOffset : float.NaN;
-        float offsetY = _dragAxis == 1 ? _dragOffset : float.NaN;
+        // From the list's origin as it is now, which the rows sent with this may have just moved.
+        float offsetX = _dragAxis == 0 ? (float)_dragOffset : float.NaN;
+        float offsetY = _dragAxis == 1 ? (float)(_dragOffset - _nodes[node].VOrigin) : float.NaN;
         Send(CompositorCommand.ScrollTo(node + 1, offsetX, offsetY, ScrollToMode.Snap, now, dragging: true));
     }
 
@@ -5471,6 +5605,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         ref Node node = ref _nodes[scroller];
+        if (key is Keys.Home or Keys.End && node.VRows is { Count: > 0 } rows && node.SentDocExtent > 0)
+        {
+            // The start or end of a document longer than the part laid out may be out of it: the next layout moves it.
+            bool outside = key == Keys.Home ? node.VOrigin > 0 : node.VOrigin + node.SentExtent.Y < node.SentDocExtent;
+            if (outside)
+            {
+                rows.ShowAtTop(key == Keys.Home ? 0 : rows.Count - 1);
+                return true;
+            }
+        }
+
         float page = MathF.Max(LineStep, node.Rect.Height * PageFraction);
         int id = scroller + 1;
         switch (key)

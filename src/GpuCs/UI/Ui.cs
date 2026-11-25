@@ -2423,7 +2423,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         {
             // Not laid out yet and starting at its end: the rows a window's height or two above the end.
             int from = fresh.RowAt(
-                MathF.Max(
+                Math.Max(
                     0, fresh.TopOf(fresh.Count) + (fresh.Count * desc.Layout.Gap) - (2 * Height)), desc.Layout.Gap);
             desc.VirtualFirst = Math.Min(from, fresh.Count);
             desc.VirtualEnd = fresh.Count;
