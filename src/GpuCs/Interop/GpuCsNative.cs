@@ -14,9 +14,6 @@ public static class GpuCsNative
     /// </summary>
     public static readonly bool Linked = AppContext.TryGetSwitch("GpuCs.NativeLinked", out bool linked) && linked;
 
-    private static nint s_handle;
-    private static int s_tried;
-
     public static string FileName
     {
         get
@@ -30,20 +27,37 @@ public static class GpuCsNative
         }
     }
 
+    private static readonly NativeLibraryFile Library = new(Path.Combine(AppContext.BaseDirectory, FileName));
+
+    /// <summary>
+    /// Loads the library and returns a handle holding its own reference, as a DllImport resolver's must be.
+    /// </summary>
     public static bool TryLoad(out nint handle)
     {
-        if (Volatile.Read(ref s_tried) == 0)
-        {
-            string path = Path.Combine(AppContext.BaseDirectory, FileName);
-            if (File.Exists(path) && NativeLibrary.TryLoad(path, out nint library))
-            {
-                s_handle = library;
-            }
+        return Library.TryLoad(out handle);
+    }
+}
 
-            Volatile.Write(ref s_tried, 1);
+/// <summary>
+/// A native library at one path, loaded with a reference of its own on every call. NativeAOT frees the handle a
+/// DllImport resolver returned when another thread fixed up the same import first, so a handle shared between
+/// calls was closed while still in use: parallel first calls into FreeType unmapped the library and the process
+/// crashed in dlsym, the plain (not statically linked) NativeAOT build at start.
+/// </summary>
+internal sealed class NativeLibraryFile(string path)
+{
+    private int _tried;
+    private bool _exists;
+
+    public bool TryLoad(out nint handle)
+    {
+        if (Volatile.Read(ref _tried) == 0)
+        {
+            _exists = File.Exists(path);
+            Volatile.Write(ref _tried, 1);
         }
 
-        handle = s_handle;
-        return handle != 0;
+        handle = 0;
+        return _exists && NativeLibrary.TryLoad(path, out handle);
     }
 }
