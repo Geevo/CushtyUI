@@ -45,12 +45,17 @@ public sealed class VectorPath
     private static readonly Dictionary<int, VectorPath> ById = [];
     private static readonly Dictionary<(string, RectF, FillRule), VectorPath> Parsed = [];
     private static readonly Dictionary<(int, PathStroke), VectorPath> Stroked = [];
+    private static readonly Dictionary<(Shape, float, float, float, float, float, RectF), VectorPath> Shapes = [];
     private static int s_nextId;
 
     private readonly PathVerb[] _verbs;
     private readonly Vector2[] _points;
+    private readonly IconLayer[] _layers = [];
 
-    internal VectorPath(PathVerb[] verbs, Vector2[] points, RectF viewBox, FillRule fill, PathStroke stroke)
+    private enum Shape : byte { Circle, Rect }
+
+    internal VectorPath(
+        PathVerb[] verbs, Vector2[] points, RectF viewBox, FillRule fill, PathStroke stroke, IconLayer[]? layers = null)
     {
         if (!(viewBox.Width > 0) || !(viewBox.Height > 0))
         {
@@ -59,6 +64,7 @@ public sealed class VectorPath
 
         _verbs = verbs;
         _points = points;
+        _layers = layers ?? [];
         ViewBox = viewBox;
         Fill = fill;
         Stroke = stroke;
@@ -128,6 +134,85 @@ public sealed class VectorPath
         }
     }
 
+    /// <summary>
+    /// The layers of an icon made with <see cref="Layered(float, IconLayer[])"/>, drawn in turn, each over the one
+    /// before; empty for a plain path, which is drawn in the element's text colour.
+    /// </summary>
+    public ReadOnlySpan<IconLayer> Layers => _layers;
+
+    /// <summary>
+    /// An icon of several paths in colours of their own, as an SVG of filled shapes is: a file's sheet, its folded
+    /// corner and a coloured mark, or a folder's back and front in two shades with a gradient. <c>ui.Icon</c> draws it
+    /// as one element, rasterized once per size into the colour atlas as emoji are; the element's text colour no
+    /// longer tints it, but its opacity still fades it. Each layer's path is in the same square view box from (0, 0).
+    /// Make it once, in a field, not in <c>Render</c>: each call registers a new path.
+    /// </summary>
+    public static VectorPath Layered(float viewBoxSize, params IconLayer[] layers) =>
+        Layered(new RectF(0, 0, viewBoxSize, viewBoxSize), layers);
+
+    /// <inheritdoc cref="Layered(float, IconLayer[])"/>
+    public static VectorPath Layered(RectF viewBox, params IconLayer[] layers)
+    {
+        ArgumentNullException.ThrowIfNull(layers);
+        if (layers.Length == 0)
+        {
+            throw new ArgumentException("A layered icon needs at least one layer.", nameof(layers));
+        }
+
+        foreach (IconLayer layer in layers)
+        {
+            ArgumentNullException.ThrowIfNull(layer.Path, nameof(layers));
+            if (layer.Path.ViewBox != viewBox)
+            {
+                throw new ArgumentException(
+                    $"Each layer's path must be in the icon's view box {viewBox}; one is in {layer.Path.ViewBox}.",
+                    nameof(layers));
+            }
+
+            if (layer.Path.Layers.Length > 0)
+            {
+                throw new ArgumentException("A layer is a plain path, not a layered icon.", nameof(layers));
+            }
+        }
+
+        return new VectorPath([], [], viewBox, FillRule.NonZero, default, [.. layers]);
+    }
+
+    /// <summary>
+    /// A circle, as SVG <c>&lt;circle cx cy r&gt;</c>, in a square view box from (0, 0). The same arguments return the
+    /// same path, so it can be called in <c>Render</c>.
+    /// </summary>
+    public static VectorPath Circle(float cx, float cy, float radius, float viewBoxSize = 24) =>
+        Cached(Shape.Circle, cx, cy, radius, 0, 0, new RectF(0, 0, viewBoxSize, viewBoxSize));
+
+    /// <summary>
+    /// A rectangle, its corners rounded by <paramref name="radius"/>, as SVG <c>&lt;rect x y width height rx&gt;</c>, in
+    /// a square view box from (0, 0). The same arguments return the same path, so it can be called in <c>Render</c>.
+    /// </summary>
+    public static VectorPath Rect(
+        float x, float y, float width, float height, float radius = 0, float viewBoxSize = 24) =>
+        Cached(Shape.Rect, x, y, width, height, radius, new RectF(0, 0, viewBoxSize, viewBoxSize));
+
+    private static VectorPath Cached(Shape shape, float a, float b, float c, float d, float e, RectF viewBox)
+    {
+        var key = (shape, a, b, c, d, e, viewBox);
+        lock (RegistryLock)
+        {
+            if (Shapes.TryGetValue(key, out VectorPath? cached))
+            {
+                return cached;
+            }
+        }
+
+        PathBuilder builder = shape == Shape.Circle ? new PathBuilder().Circle(a, b, c)
+            : new PathBuilder().Rect(a, b, c, d, e);
+        VectorPath path = builder.Build(viewBox);
+        lock (RegistryLock)
+        {
+            return Shapes.TryAdd(key, path) ? path : Shapes[key];
+        }
+    }
+
     /// <summary>Parses SVG path data in a square view box from (0, 0) (24 is common for icon sets).</summary>
     public static VectorPath Parse(string data, float viewBoxSize = 24, FillRule fill = FillRule.NonZero) =>
         Parse(data, new RectF(0, 0, viewBoxSize, viewBoxSize), fill);
@@ -187,6 +272,17 @@ public sealed class VectorPath
     {
         get
         {
+            if (_layers.Length > 0)
+            {
+                RectF all = _layers[0].Path.Bounds;
+                foreach (IconLayer layer in _layers.AsSpan(1))
+                {
+                    all = all.Union(layer.Path.Bounds);
+                }
+
+                return all;
+            }
+
             if (_points.Length == 0)
             {
                 return default;
@@ -246,6 +342,19 @@ public sealed class VectorPath
                 .Append(MathF.Round(point.Y, 3).ToString(CultureInfo.InvariantCulture));
     }
 }
+
+/// <summary>
+/// One layer of a layered icon (<see cref="VectorPath.Layered(float, IconLayer[])"/>): a path filled with a colour,
+/// <c>new IconLayer(sheet, paper)</c>, or with a linear gradient across it, <c>new IconLayer(front, gradient: ...)</c>.
+/// </summary>
+public readonly record struct IconLayer(VectorPath Path, ColorF Color = default, IconGradient? Gradient = null);
+
+/// <summary>
+/// A linear gradient across an icon layer, as SVG's <c>&lt;linearGradient&gt;</c> with <c>gradientUnits=
+/// "userSpaceOnUse"</c>: <see cref="From"/> where it is <see cref="Start"/>, <see cref="To"/> where it is
+/// <see cref="End"/>, both in the view box's coordinates, and the colours held beyond them.
+/// </summary>
+public readonly record struct IconGradient(Vector2 From, Vector2 To, ColorF Start, ColorF End);
 
 /// <summary>Builds a <see cref="VectorPath"/> from moves, lines, curves and arcs.</summary>
 public sealed class PathBuilder

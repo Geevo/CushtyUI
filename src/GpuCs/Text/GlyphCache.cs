@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace GpuCs.Text;
 
 /// <summary>
@@ -254,7 +256,11 @@ public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 51
         }
 
         entry = default;
-        if (GpuCs.Imaging.VectorPath.Find(pathId) is { } path && key.Item2 > 0)
+        if (GpuCs.Imaging.VectorPath.Find(pathId) is { Layers.Length: > 0 } icon && key.Item2 > 0)
+        {
+            entry = RasterizeLayers(icon, key.Item2 / 64f);
+        }
+        else if (GpuCs.Imaging.VectorPath.Find(pathId) is { } path && key.Item2 > 0)
         {
             _pathRasterizer ??= new GpuCs.Imaging.PathRasterizer();
             GpuCs.Imaging.PathRasterizer rasterizer = _pathRasterizer;
@@ -291,6 +297,115 @@ public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 51
         }
 
         return entry;
+    }
+
+    private byte[] _layered = [];
+
+    // A layered icon into the colour page: each layer's coverage in its colour or gradient, premultiplied BGRA, drawn
+    // over the layers before it. Rasterized twice, once for the bounds of all and once to paint, as it happens once
+    // per icon and size.
+    private GlyphEntry RasterizeLayers(GpuCs.Imaging.VectorPath icon, float scale)
+    {
+        _pathRasterizer ??= new GpuCs.Imaging.PathRasterizer();
+        GpuCs.Imaging.PathRasterizer rasterizer = _pathRasterizer;
+        int left = int.MaxValue, top = int.MaxValue, right = int.MinValue, bottom = int.MinValue;
+        foreach (GpuCs.Imaging.IconLayer layer in icon.Layers)
+        {
+            if (rasterizer.Rasterize(layer.Path, scale, out int layerLeft, out int layerTop))
+            {
+                left = Math.Min(left, layerLeft);
+                top = Math.Min(top, layerTop);
+                right = Math.Max(right, layerLeft + rasterizer.Width);
+                bottom = Math.Max(bottom, layerTop + rasterizer.Height);
+            }
+        }
+
+        int width = right - left, height = bottom - top;
+        if (width <= 0 || height <= 0)
+        {
+            return default;
+        }
+
+        AtlasPage page = Color ??= new AtlasPage(4, _colorInitialSize, _colorMaxSize);
+        if (!page.CanEverFit(width, height))
+        {
+            Oversized++;
+            return default;
+        }
+
+        if (_layered.Length < width * height * 4)
+        {
+            _layered = new byte[width * height * 4];
+            _lookupGrowths++;
+        }
+
+        Span<byte> pixels = _layered.AsSpan(0, width * height * 4);
+        pixels.Clear();
+        Vector2 origin = new(icon.ViewBox.X, icon.ViewBox.Y);
+        foreach (GpuCs.Imaging.IconLayer layer in icon.Layers)
+        {
+            if (!rasterizer.Rasterize(layer.Path, scale, out int layerLeft, out int layerTop))
+            {
+                continue;
+            }
+
+            for (int row = 0; row < rasterizer.Height; row++)
+            {
+                for (int column = 0; column < rasterizer.Width; column++)
+                {
+                    float coverage = rasterizer.Coverage[(row * rasterizer.Width) + column] / 255f;
+                    if (coverage <= 0)
+                    {
+                        continue;
+                    }
+
+                    // The pixel's centre in the view box, where a gradient is measured.
+                    Vector2 at = (new Vector2(layerLeft + column + 0.5f, layerTop + row + 0.5f) / scale) + origin;
+                    ColorF color = LayerColor(layer, at);
+                    float alpha = color.A * coverage;
+                    int offset = ((((layerTop - top) + row) * width) + (layerLeft - left) + column) * 4;
+                    Span<byte> pixel = pixels.Slice(offset, 4);
+                    float under = 1 - alpha;
+                    pixel[0] = Over(color.B * alpha, pixel[0], under);
+                    pixel[1] = Over(color.G * alpha, pixel[1], under);
+                    pixel[2] = Over(color.R * alpha, pixel[2], under);
+                    pixel[3] = Over(alpha, pixel[3], under);
+                }
+            }
+        }
+
+        if (!page.Allocate(width, height, out int x, out int y))
+        {
+            Clear();
+            if (!page.Allocate(width, height, out x, out y))
+            {
+                throw new InvalidOperationException("Icon did not fit an empty atlas page.");
+            }
+        }
+
+        page.Blit(pixels, width, height, x, y);
+        return new GlyphEntry((ushort)x, (ushort)y, (ushort)width, (ushort)height, (short)left, (short)-top, true);
+
+        static byte Over(float source, byte below, float under) =>
+            (byte)Math.Clamp(MathF.Round((source * 255) + (below * under)), 0, 255);
+    }
+
+    // A layer's colour at a point of the view box: its own, or its gradient's there.
+    private static ColorF LayerColor(GpuCs.Imaging.IconLayer layer, Vector2 at)
+    {
+        if (layer.Gradient is not { } gradient)
+        {
+            return layer.Color;
+        }
+
+        Vector2 along = gradient.To - gradient.From;
+        float length = along.LengthSquared();
+        float position = length > 0 ? Math.Clamp(Vector2.Dot(at - gradient.From, along) / length, 0, 1) : 0;
+        return new ColorF(
+            gradient.Start.R + ((gradient.End.R - gradient.Start.R) * position),
+            gradient.Start.G + ((gradient.End.G - gradient.Start.G) * position),
+            gradient.Start.B + ((gradient.End.B - gradient.Start.B) * position),
+            gradient.Start.A + ((gradient.End.A - gradient.Start.A) * position));
     }
 
     /// <summary>Looks up or rasterizes a glyph. <paramref name="pixelSize"/> is the physical font size.</summary>

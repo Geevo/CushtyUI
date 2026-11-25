@@ -190,6 +190,46 @@ public class VectorPathTests
         await Assert.That(Math.Abs(Area(path, 4) - area) / area).IsLessThan(0.005);
     }
 
+    // An icon of several shapes in colours of their own, as a file-kind icon or an SVG of filled shapes is: one
+    // element, each layer over the one before, a gradient across a layer, and the element's text colour not tinting
+    // it. Circle and Rect give SVG's shapes, the same path for the same arguments.
+    [Test]
+    public async Task ALayeredIconDrawsEachLayerInItsOwnColour()
+    {
+        await Assert.That(VectorPath.Circle(12, 12, 6)).IsSameReferenceAs(VectorPath.Circle(12, 12, 6));
+        await Assert.That(VectorPath.Rect(0, 20, 24, 4)).IsSameReferenceAs(VectorPath.Rect(0, 20, 24, 4));
+        var red = new ColorF(1, 0, 0);
+        var blue = new ColorF(0, 0, 1);
+        var shade = new IconGradient(new Vector2(0, 0), new Vector2(24, 0), new ColorF(0, 1, 0), new ColorF(1, 1, 0));
+        VectorPath icon = VectorPath.Layered(
+            24,
+            new IconLayer(VectorPath.Rect(0, 0, 24, 24, radius: 2), red),
+            new IconLayer(VectorPath.Circle(12, 10, 6), blue),
+            new IconLayer(VectorPath.Rect(0, 20, 24, 4), Gradient: shade));
+        using var host = new HeadlessHost(
+            new SceneApp(ui =>
+            {
+                ui.Root.Fill(ui.Theme.Background);
+                ui.Icon(icon).Key(1).Size(96, 96).Label("Kind").Role(Role.Image).TextColor(ui.Theme.Accent);
+            }),
+            new HeadlessOptions { Width = 200, Height = 200 });
+        host.Settle();
+        RgbaImage shot = host.Capture();
+        RectF box = host.Find("Kind", Role.Image).Bounds;
+        string Probe(float x, float y)
+        {
+            Span<byte> pixel = shot.Pixel((int)(box.X + (x * 4)), (int)(box.Y + (y * 4)));
+            return $"{pixel[0]},{pixel[1]},{pixel[2]}";
+        }
+
+        await Assert.That(Probe(3, 3)).IsEqualTo("255,0,0").Because("the first layer, in its colour");
+        await Assert.That(Probe(12, 10)).IsEqualTo("0,0,255").Because("the circle over it");
+        // Green to yellow from left to right: red rises with x (1.1 of 24 is 12 of 255, 22.9 is 243).
+        await Assert.That(Probe(1, 22)).IsEqualTo("12,255,0").Because("the gradient near its start");
+        await Assert.That(Probe(12, 22)).IsEqualTo("129,255,0").Because("halfway");
+        await Assert.That(Probe(22.9f, 22)).IsEqualTo("243,255,0").Because("near its end");
+    }
+
     [Test]
     public async Task AMiterPastItsLimitBecomesABevel()
     {

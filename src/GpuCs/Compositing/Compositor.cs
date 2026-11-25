@@ -3408,7 +3408,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         quad.Background = color;
         quad.Opacity = opacity;
         quad.Clip = ToVector(clip);
-        quad.Kind = QuadPrimitive.KindGlyph;
+        quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph; // a layered icon's own colours
         scene.CurrentTransform = frame.World;
         return 1;
     }
