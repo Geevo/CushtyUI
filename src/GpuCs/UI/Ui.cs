@@ -15,6 +15,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
 {
     public long Key;
     public bool HasKey;
+    public bool KeepsSelection; // a selected table row or list item: a fill the app gives it is for when it isn't
     public int KeyTo;           // 1 + the element a Key() on this one names: a control's outer element, when it
                                 // hands back its body
     public string? SourceFile;  // the app's line that described it (CallerFilePath), null for a control's inner parts
@@ -956,8 +957,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     /// <summary>
     /// One item of a <see cref="ListBox"/>: a row filled with <see cref="Theme.Selection"/> when
-    /// <paramref name="selected"/>, its text kept readable on it. Clicking it, or moving to it with the arrow keys,
-    /// delivers <paramref name="select"/>. Put its content inside:
+    /// <paramref name="selected"/>, its text kept readable on it; a fill given it is for when it isn't selected.
+    /// Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>. Put its content inside:
     /// <c>using (ui.ListItem(i == sel, new Pick(i), key: id))</c>; it is named by its text, or by <c>Label</c>.
     /// </summary>
     private Element<TMsg> ListItemCore(
@@ -965,9 +966,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        return RowCore().Gap(8).AlignItems(Align.Center).Padding(8, 6).Radius(Theme.Radius)
+        Element<TMsg> item = RowCore().Gap(8).AlignItems(Align.Center).Padding(8, 6).Radius(Theme.Radius)
             .Fill(selected ? Theme.Selection : ColorF.Transparent).HoverFill(selected ? Theme.Selection : Theme.Hover)
             .OnClick(select).Role(Role.Option, selected);
+        Items[item.Index].KeepsSelection = selected;
+        return item;
     }
 
     /// <summary>
@@ -2782,6 +2785,11 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
 
     public Element<TMsg> Fill(ColorF color)
     {
+        if (Desc.KeepsSelection)
+        {
+            return this;
+        }
+
         Desc.Paint.Fill = color;
         return this;
     }
@@ -2965,6 +2973,11 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
 
     public Element<TMsg> HoverFill(ColorF color)
     {
+        if (Desc.KeepsSelection)
+        {
+            return this;
+        }
+
         Desc.Paint.HoverFill = color;
         Desc.Paint.HasHoverFill = true;
         return this;

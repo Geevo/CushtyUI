@@ -283,7 +283,9 @@ public sealed partial class Ui<TMsg>
 
     /// <summary>
     /// One row of a <see cref="Table"/>, inside its <c>Begin()</c>: describe one element per column in it (text, or a
-    /// row of an icon and text); each is given its column's width, padding and alignment, and read as a cell.
+    /// row of an icon and text); each is given its column's width, padding and alignment, and read as a cell. A
+    /// <c>fill:</c> or <c>hoverFill:</c> given it is for when it isn't selected: a selected row keeps
+    /// <see cref="Theme.Selection"/>, so striped rows are <c>fill: row % 2 == 1 ? stripe : null</c>.
     /// </summary>
     [Keyed]
     private Element<TMsg> TableRowCore(
@@ -313,6 +315,7 @@ public sealed partial class Ui<TMsg>
         }
 
         ref ElementDesc<TMsg> desc = ref Items[item.Index];
+        desc.KeepsSelection = selected;
         desc.Part = ControlPart.TableRow;
         desc.Control = state;
         desc.OptionIndex = row;

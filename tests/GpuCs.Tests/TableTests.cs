@@ -111,6 +111,33 @@ internal sealed class KeyedTableApp : UiApp<TableMsg>
     }
 }
 
+// A table whose odd rows are striped with a fill of the page's own.
+internal sealed class StripedTableApp : UiApp<TableMsg>
+{
+    public readonly TableState Table = new(new TableColumn("Name", 200), new TableColumn("Size", 100));
+
+    protected override void Render(Ui<TableMsg> ui)
+    {
+        ui.Root.Fill(ui.Theme.Background);
+        using (ChildScope<TableMsg> rows = ui.Table(Table, 20, new TableMsg(1)).Key("files").Label("Files").Begin())
+        {
+            for (int row = rows.First; row < rows.End; row++)
+            {
+                ColorF? stripe = row % 2 == 1 ? ui.Theme.Accent : null;
+                using (ui.TableRow(Table, row, fill: stripe))
+                {
+                    ui.Text(TableApp.Name(row)).Key(1);
+                    ui.Text(TableApp.Size(row)).Key(2);
+                }
+            }
+        }
+    }
+
+    protected override void Update(UiContext ctx, TableMsg msg)
+    {
+    }
+}
+
 public class TableTests
 {
     private static HeadlessHost Open(TableApp app, FontLibrary fonts, float scale = 1) =>
@@ -439,5 +466,31 @@ public class TableTests
         await Assert.That(cell.Bounds.Y).IsGreaterThanOrEqualTo(table.Bounds.Y);
         SemanticNode focused = host.Semantics().First(node => node.Is(SemanticState.Focused));
         await Assert.That(focused).IsEqualTo(host.Semantics()[cell.Parent]);
+    }
+
+    // A row's own fill, such as a stripe, is for when it isn't selected: a selected striped row shows the selection
+    // as a selected plain one does.
+    [Test]
+    public async Task ASelectedRowKeepsTheSelectionColourOverItsOwnFill()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new StripedTableApp();
+        app.Table.Reset(20);
+        app.Table.Select(0);
+        app.Table.Select(1);
+        using var striped = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Fonts = fonts });
+        striped.Settle();
+        RgbaImage shot = striped.Capture();
+        int Probe(int row)
+        {
+            SemanticNode node = Row(striped, row);
+            Span<byte> pixel = shot.Pixel((int)node.Bounds.Right - 20, (int)node.Bounds.Center.Y);
+            return (pixel[0] << 16) | (pixel[1] << 8) | pixel[2];
+        }
+
+        await Assert.That(Probe(1)).IsEqualTo(Probe(0));
+        await Assert.That(Probe(3)).IsNotEqualTo(Probe(2));
     }
 }
