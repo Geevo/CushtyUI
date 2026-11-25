@@ -78,6 +78,60 @@ public class ElementTreeTests
         await Assert.That(Rect(tree, 2)).IsEqualTo(new RectF(10, 70, 100, 40)); // fixed width wins over stretch
     }
 
+    // Padding on one side: a four-tuple, left, top, right, bottom as Edges takes them, or the side by name.
+    [Test]
+    public async Task PaddingOnOneSideIsAFourTupleOrANamedSide()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(400, 300);
+        using (ui.Column(padding: (0, 8, 0, 0)))
+        {
+            ui.Box().Height(10);
+        }
+
+        using (ui.Column(padding: new Edges(Left: 12)))
+        {
+            ui.Box().Height(10);
+        }
+
+        tree.Update(ui, 0);
+
+        await Assert.That(Rect(tree, 0, 0)).IsEqualTo(new RectF(0, 8, 400, 10));
+        await Assert.That(Rect(tree, 1, 0)).IsEqualTo(new RectF(12, 18, 388, 10));
+    }
+
+    // A margin keeps room round a child in its row or column on top of the gap, and the parent is that much bigger:
+    // 16 more above the middle box of a column and 10 at its left, which it gives up across from its stretch; 20 left,
+    // 4 above and 5 right of a box in a row, the box beside it starting after them and as tall as the row.
+    [Test]
+    public async Task AMarginKeepsRoomRoundAChildInItsRowOrColumn()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(400, 300);
+        using (ui.Column(gap: 8))
+        {
+            ui.Box(height: 10);
+            ui.Box(height: 10, margin: new Edges(Left: 10, Top: 16));
+            ui.Box(height: 10);
+        }
+
+        using (ui.Row())
+        {
+            ui.Box(width: 50, height: 10, margin: (20, 4, 5, 0));
+            ui.Box(grow: true);
+        }
+
+        tree.Update(ui, 0);
+
+        await Assert.That(Rect(tree, 0)).IsEqualTo(new RectF(0, 0, 400, 62));
+        await Assert.That(Rect(tree, 0, 0)).IsEqualTo(new RectF(0, 0, 400, 10));
+        await Assert.That(Rect(tree, 0, 1)).IsEqualTo(new RectF(10, 34, 390, 10));
+        await Assert.That(Rect(tree, 0, 2)).IsEqualTo(new RectF(0, 52, 400, 10));
+        await Assert.That(Rect(tree, 1)).IsEqualTo(new RectF(0, 62, 400, 14));
+        await Assert.That(Rect(tree, 1, 0)).IsEqualTo(new RectF(20, 66, 50, 10));
+        await Assert.That(Rect(tree, 1, 1)).IsEqualTo(new RectF(75, 62, 325, 14));
+    }
+
     [Test]
     public async Task RowDistributesFreeSpaceByGrowWeight()
     {

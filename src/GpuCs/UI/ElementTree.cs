@@ -2474,8 +2474,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 continue;
             }
 
-            main += row ? measured.X : measured.Y;
-            cross = MathF.Max(cross, row ? measured.Y : measured.X);
+            Edges margin = _nodes[child].Layout.Margin;
+            main += row ? measured.X + margin.Horizontal : measured.Y + margin.Vertical;
+            cross = MathF.Max(cross, row ? measured.Y + margin.Vertical : measured.X + margin.Horizontal);
             flow++;
         }
 
@@ -2709,7 +2710,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     continue;
                 }
 
-                need += child.Measured.Y;
+                need += child.Measured.Y + child.Layout.Margin.Vertical;
                 count++;
             }
 
@@ -2732,7 +2733,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             float basis = Basis(childIndex, row, byContent);
-            baseTotal += basis;
+            Edges margin = child.Layout.Margin;
+            baseTotal += basis + (row ? margin.Horizontal : margin.Vertical);
             float weight = GrowWeight(ref child.Layout, row);
             growTotal += weight;
             if (Shrinks(childIndex, weight, row))
@@ -2811,6 +2813,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 continue;
             }
 
+            Edges margin = childLayout.Margin;
+            pos += row ? margin.Left : margin.Top;
             float size = Basis(childIndex, row, byContent);
             bool capped = capping && child.GrowCapped;
             float grow = capped ? 0 : GrowWeight(ref childLayout, row);
@@ -2835,8 +2839,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             Align align = childLayout.AlignSelf ?? layout.AlignItems;
             bool stretch = crossLength.Kind == SizeKind.Fill
                 || (crossLength.Kind == SizeKind.Auto && align == Align.Stretch);
+            // The child's line across is the parent's less its margins there.
+            float crossStart = row ? margin.Top : margin.Left;
+            float lineCross = MathF.Max(0, innerCross - (row ? margin.Vertical : margin.Horizontal));
             float measuredCross = row ? child.Measured.Y : child.Measured.X;
-            float crossSize = stretch ? innerCross : measuredCross;
+            float crossSize = stretch ? lineCross : measuredCross;
             // In a box that scrolls across, a child stretched by default is at least as wide as its content (a code
             // block's long line), so the box scrolls to the end of it rather than cutting it off.
             bool scrollsCross = (layout.Scroll & (row ? ScrollMode.Vertical : ScrollMode.Horizontal)) != 0;
@@ -2851,23 +2858,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     || (childLayout.AlignSelf.HasValue && crossLength.Kind == SizeKind.Auto))
                 && (layout.Scroll & (row ? ScrollMode.Vertical : ScrollMode.Horizontal)) == 0)
             {
-                crossSize = MathF.Min(crossSize, innerCross);
+                crossSize = MathF.Min(crossSize, lineCross);
             }
 
             crossSize = row
                 ? Clamp(crossSize, childLayout.MinHeight, childLayout.MaxHeight)
                 : Clamp(crossSize, childLayout.MinWidth, childLayout.MaxWidth);
-            float crossOffset = align switch
+            float crossOffset = crossStart + align switch
             {
-                Align.Center => (innerCross - crossSize) * 0.5f,
-                Align.End => innerCross - crossSize,
+                Align.Center => (lineCross - crossSize) * 0.5f,
+                Align.End => lineCross - crossSize,
                 _ => 0,
             };
 
             Arrange(childIndex, row
                 ? new RectF(pos, inner.Y + crossOffset, size, crossSize)
                 : new RectF(inner.X + crossOffset, pos, crossSize, size));
-            pos += size + between;
+            pos += size + (row ? margin.Right : margin.Bottom) + between;
         }
 
         int tab = _nodes[index].Roving is Roving.Tabs or Roving.Segments ? PlaceTabIndicator(index, inner) : -1;
@@ -4287,8 +4294,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         float right = node.Rect.X, bottom = node.Rect.Y;
         for (int child = node.FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            right = MathF.Max(right, _nodes[child].Rect.Right);
-            bottom = MathF.Max(bottom, _nodes[child].Rect.Bottom);
+            Edges margin = _nodes[child].Layout.Margin;
+            right = MathF.Max(right, _nodes[child].Rect.Right + margin.Right);
+            bottom = MathF.Max(bottom, _nodes[child].Rect.Bottom + margin.Bottom);
         }
 
         if (_editors[index] != null && _texts[index] is { } text) // a multi-line field: its own text is what scrolls

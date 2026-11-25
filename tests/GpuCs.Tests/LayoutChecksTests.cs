@@ -248,6 +248,70 @@ public class LayoutChecksTests
         await Assert.That(host.Check().Count(problem => problem.Code == "no-padding")).IsEqualTo(0);
     }
 
+    // A notice in a column of at most 440 px, centred in a page that scrolls down, as wide as the one long path in it
+    // that has no place to break: it runs out of both sides of the window, and nothing scrolls sideways to it.
+    internal sealed class NoticeApp : UiApp<int>
+    {
+        public const string Path = @"D:\Backups\2026\November\Projects\HarbourLights\Exports\FinalFinal\"
+            + "PhotographsForTheCatalogue_2026_11_24.tar.zst";
+
+        public int ColumnLine;
+
+        protected override void Render(Ui<int> ui)
+        {
+            using (ui.Column(
+                key: 1,
+                grow: true,
+                fillWidth: true,
+                center: true,
+                padding: 24,
+                scroll: ScrollMode.Vertical))
+            {
+                ColumnLine = LineAfter();
+                using (ui.Column(key: 1, maxWidth: 440, gap: 8, alignItems: Align.Center))
+                {
+                    ui.Text("Open an archive", key: 1, role: Role.Heading, fontSize: 20, bold: true);
+                    using (ui.Row(
+                        key: 2,
+                        role: Role.Alert,
+                        label: "The archive could not be opened",
+                        gap: 10,
+                        padding: (12, 10),
+                        border: (1, ui.Theme.Error)))
+                    {
+                        using (ui.Column(key: 1, gap: 2))
+                        {
+                            ui.Text("The archive could not be opened", key: 1, bold: true);
+                            ui.Text(Path, key: 2, textColor: ui.Theme.MutedText);
+                        }
+                    }
+                }
+            }
+        }
+
+        private static int LineAfter([CallerLineNumber] int line = 0) => line + 1;
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task ARowWiderThanAColumnThatScrollsDownIsCutOff()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NoticeApp { Theme = Theme.Light };
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts, Render = false });
+        host.Settle();
+        List<ElementProblem> problems = host.Check();
+        await Assert.That(problems.Count).IsEqualTo(1).Because(string.Join("\n", problems));
+        await Assert.That(problems[0].Code).IsEqualTo("cut-off");
+        await Assert.That(problems[0].SourceLine).IsEqualTo(app.ColumnLine);
+        await Assert.That(problems[0].ToString()).Contains("by 110 px");
+    }
+
     internal sealed class LinesApp : UiApp<ScrollAndFocusTests.PanelMsg>
     {
         protected override void Render(Ui<ScrollAndFocusTests.PanelMsg> ui)

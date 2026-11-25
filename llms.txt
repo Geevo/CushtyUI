@@ -92,8 +92,10 @@ means the dialog's element (`click "Refund" button`).
 
 ## What there is
 
-- Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Padding(all | h, v | left, top, right, bottom) Size Width
-  Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`;
+- Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Padding(all | h, v | left, top, right, bottom) Margin Size Width
+  Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`
+  (`padding: (0, 8, 0, 0)` or `new Edges(Top: 8)` for one side; `margin: new Edges(Top: 16)` for room above one child
+  of a column, on top of its gap);
   breakpoints `ui.Below(w)`, `ui.ByWidth(w, narrow, wide)`. Side by side when wide, stacked when narrow:
   `ui.Row(gap: 16).Direction(narrow ? Axis.Column : Axis.Row)`, its columns `share: true` (stacked, each keeps
   its height). A value worked out from state goes in a local before the call: `bool stacked = ui.Below(900);` then

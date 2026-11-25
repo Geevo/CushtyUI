@@ -398,4 +398,31 @@ public class SelectionTests
         await Assert.That(text).Contains("Second line");
         await Assert.That(text).DoesNotContain("Above");
     }
+
+    // A context menu's Select all on a text field or a rich-text editor selects its own text, by its key or the key of
+    // a box round it.
+    [Test]
+    public async Task SelectAllKeyedSelectsAFieldsText()
+    {
+        var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
+        var ui = new Ui<Msg>();
+        var name = new TextEditor("Grace Hopper");
+        var notes = new RichTextState("Compilers and COBOL");
+        var path = new TextEditor("/archive/one.7z");
+        ui.Reset(400, 200);
+        ui.TextField(name).Key("name").Width(200).Label("Name");
+        ui.RichTextEditor(notes, Msg.Toggle).Key("notes").Size(200, 60).Label("Notes");
+        using (ui.Row().Key("path-row").Begin())
+        {
+            ui.TextField(path).Key(1).Width(200).Label("Path");
+        }
+
+        tree.Update(ui, 0);
+        await Assert.That(tree.SelectAllKeyed("name")).IsTrue();
+        await Assert.That(name.SelectedText.ToString()).IsEqualTo("Grace Hopper");
+        await Assert.That(tree.SelectAllKeyed("notes")).IsTrue();
+        await Assert.That((notes.SelectionStart, notes.SelectionEnd)).IsEqualTo((0, notes.Length));
+        await Assert.That(tree.SelectAllKeyed("path-row")).IsTrue();
+        await Assert.That(path.SelectedText.ToString()).IsEqualTo("/archive/one.7z");
+    }
 }

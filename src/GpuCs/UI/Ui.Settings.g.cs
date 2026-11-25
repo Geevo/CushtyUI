@@ -30,6 +30,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -82,11 +83,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = BoxCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -110,6 +111,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -162,11 +164,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = RowCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -190,6 +192,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -242,11 +245,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ColumnCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -271,6 +274,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -323,11 +327,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = CardCore(direction, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -352,6 +356,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -404,11 +409,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = TabsCore(look, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -432,6 +437,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -484,11 +490,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = TabPanelCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -513,6 +519,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -565,11 +572,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ActionBarCore(edge, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -593,6 +600,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -645,11 +653,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = SegmentedCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -673,6 +681,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -725,11 +734,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = TextCore(text, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -753,6 +762,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -805,11 +815,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = TextCore(text, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -833,6 +843,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -885,11 +896,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = TextCore(ref text, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -914,6 +925,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -966,11 +978,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = TextCore(provider, ref text, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -994,6 +1006,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -1046,11 +1059,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = IconCore(path, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -1075,6 +1088,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -1127,10 +1141,10 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ButtonCore(click, label, kind, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth,
-            fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns,
-            absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover,
-            hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold,
-            textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
+            fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
+            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
+            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
+            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
             onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
@@ -1157,6 +1171,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -1209,10 +1224,10 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ButtonCore(click, icon, label, kind, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth,
-            fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns,
-            absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover,
-            hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold,
-            textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
+            fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
+            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
+            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
+            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
             onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
@@ -1239,6 +1254,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -1291,10 +1307,10 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = TabCore(selected, select, label, icon, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth,
-            fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns,
-            absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover,
-            hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold,
-            textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
+            fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
+            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
+            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
+            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
             onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
@@ -1320,6 +1336,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -1372,10 +1389,10 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = SegmentCore(selected, select, label, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth,
-            fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns,
-            absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover,
-            hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold,
-            textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
+            fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
+            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
+            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
+            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
             onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
@@ -1403,6 +1420,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -1455,11 +1473,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = SwitchCore(on, toggle, text, style, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -1484,6 +1502,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -1536,11 +1555,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = TextFieldCore(editor, placeholder, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -1565,6 +1584,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -1617,11 +1637,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = PasswordFieldCore(editor, placeholder, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -1648,6 +1668,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -1701,11 +1722,11 @@ public sealed partial class Ui<TMsg>
             editor, placeholder, revealed, toggleReveal, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -1730,6 +1751,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -1782,11 +1804,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = NumberFieldCore(state, changed, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -1811,6 +1833,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -1863,11 +1886,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = DateFieldCore(state, changed, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -1892,6 +1915,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -1944,11 +1968,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ColorFieldCore(state, changed, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -1972,6 +1996,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -2024,11 +2049,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = GridCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -2052,6 +2077,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -2104,11 +2130,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ParagraphCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -2132,6 +2158,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -2184,11 +2211,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = SpanCore(text, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -2212,6 +2239,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -2264,11 +2292,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = SpanCore(text, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -2292,6 +2320,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -2344,11 +2373,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = SpanCore(ref text, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -2372,6 +2401,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -2424,11 +2454,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = SpacerCore(weight, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -2452,6 +2482,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -2504,11 +2535,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ImageCore(source, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -2534,6 +2565,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -2586,11 +2618,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = PlotCore(series, lineWidth, area, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -2614,6 +2646,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -2666,11 +2699,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ProgressCore(fraction, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -2693,6 +2726,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -2745,11 +2779,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ProgressCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -2772,6 +2806,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -2824,11 +2859,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = SpinnerCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -2851,6 +2886,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -2903,11 +2939,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = SkeletonCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -2932,6 +2968,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -2984,11 +3021,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = BadgeCore(text, kind, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -3013,6 +3050,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -3065,11 +3103,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = BannerCore(kind, text, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -3095,6 +3133,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -3147,11 +3186,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = BannerCore(kind, text, close, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -3176,6 +3215,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -3228,10 +3268,10 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = CheckboxCore(isChecked, toggle, label, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth,
-            fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns,
-            absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover,
-            hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold,
-            textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
+            fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
+            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
+            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
+            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
             onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
@@ -3256,6 +3296,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -3308,11 +3349,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = RadioGroupCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -3337,6 +3378,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -3389,10 +3431,10 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = RadioCore(selected, select, label, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth,
-            fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns,
-            absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover,
-            hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold,
-            textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
+            fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
+            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
+            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
+            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
             onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
@@ -3418,6 +3460,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -3470,11 +3513,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = SliderCore(state, changed, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -3500,6 +3543,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -3552,11 +3596,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = SelectCore(state, options, changed, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -3583,6 +3627,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -3636,11 +3681,11 @@ public sealed partial class Ui<TMsg>
             state, suggestions, changed, placeholder, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -3663,6 +3708,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -3715,10 +3761,10 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ChipCore(label, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth,
-            fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns,
-            absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover,
-            hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold,
-            textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
+            fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
+            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
+            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
+            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
             onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
@@ -3743,6 +3789,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -3795,10 +3842,10 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ChipCore(label, remove, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth,
-            fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns,
-            absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover,
-            hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold,
-            textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
+            fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
+            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
+            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
+            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
             onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
@@ -3826,6 +3873,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -3879,11 +3927,11 @@ public sealed partial class Ui<TMsg>
             state, suggestions, changed, placeholder, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -3910,6 +3958,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -3963,11 +4012,11 @@ public sealed partial class Ui<TMsg>
             state, changed, style, placeholder, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -3995,6 +4044,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -4048,11 +4098,11 @@ public sealed partial class Ui<TMsg>
             state, changed, link, style, placeholder, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -4077,6 +4127,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -4129,11 +4180,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = RichTextCore(state, style, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -4158,6 +4209,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -4210,11 +4262,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = MarkdownCore(document, style, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -4240,6 +4292,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -4292,11 +4345,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = CodeBlockCore(code, language, style, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -4321,6 +4374,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -4373,11 +4427,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = MarkdownTableCore(table, style, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -4406,6 +4460,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -4455,11 +4510,11 @@ public sealed partial class Ui<TMsg>
             buffer, colors, font, bold, fontSize, cursor, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, null, null,
-            false, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, null, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            null, null, false, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, null, windowDrag, disabled, busy);
         return element;
     }
 
@@ -4486,6 +4541,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -4538,11 +4594,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = TreeViewCore(state, rows, count, changed, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -4569,6 +4625,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -4621,11 +4678,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = TableCore(state, count, changed, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -4652,6 +4709,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -4704,11 +4762,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = TableRowCore(state, row, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -4734,6 +4792,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -4786,11 +4845,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = SplitCore(state, changed, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -4817,6 +4876,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -4869,11 +4929,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ExpanderCore(open, toggle, title, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -4897,6 +4957,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -4949,11 +5010,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = AccordionCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -4978,6 +5039,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -5030,11 +5092,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ToastsCore(state, changed, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -5059,6 +5121,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -5111,11 +5174,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = PopupCore(placement, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -5139,6 +5202,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -5191,11 +5255,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ContextMenuCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -5219,6 +5283,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -5271,11 +5336,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = DialogCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -5299,6 +5364,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -5351,11 +5417,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = DialogTitleCore(title, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -5379,6 +5445,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -5431,11 +5498,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = DragPreviewCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -5458,6 +5525,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -5510,11 +5578,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = DropGapCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -5538,6 +5606,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -5590,11 +5659,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = MenuBarCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -5620,6 +5689,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -5672,10 +5742,10 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = MenuTitleCore(open, toggle, label, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth,
-            fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns,
-            absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover,
-            hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold,
-            textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
+            fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
+            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
+            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
+            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
             onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
@@ -5701,6 +5771,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -5753,11 +5824,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = MenuCore(placement, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -5783,6 +5854,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -5835,10 +5907,10 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = MenuItemCore(click, label, shortcut, icon, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth,
-            fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns,
-            absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover,
-            hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold,
-            textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
+            fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
+            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
+            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
+            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
             onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
@@ -5866,6 +5938,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -5919,10 +5992,10 @@ public sealed partial class Ui<TMsg>
             isChecked, toggle, label, shortcut, icon, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth,
-            fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns,
-            absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover,
-            hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold,
-            textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
+            fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
+            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
+            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
+            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
             onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
@@ -5946,6 +6019,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -5998,11 +6072,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = MenuSeparatorCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -6029,6 +6103,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -6081,10 +6156,10 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = SubMenuCore(open, toggle, label, icon, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth,
-            fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns,
-            absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover,
-            hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold,
-            textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
+            fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
+            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
+            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
+            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
             onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
@@ -6109,6 +6184,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -6161,11 +6237,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = TitleBarCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -6189,6 +6265,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -6241,11 +6318,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ListBoxCore(callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -6271,6 +6348,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -6323,11 +6401,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ListItemCore(selected, select, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
 
@@ -6353,6 +6431,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -6405,10 +6484,10 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = FieldCore(label, error, hint, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, null, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight, fillWidth,
-            fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems, columns,
-            absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity, showOnHover,
-            hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize, font, bold,
-            textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
+            fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
+            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
+            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
+            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
             onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return Open(element);
     }
@@ -6435,6 +6514,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -6487,11 +6567,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = MessageBoxCore(title, text, ok, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -6520,6 +6600,7 @@ public sealed partial class Ui<TMsg>
         bool share = false,
         bool shrink = false,
         Edges? padding = null,
+        Edges? margin = null,
         float? gap = null,
         Align? alignItems = null,
         Justify? justify = null,
@@ -6573,11 +6654,11 @@ public sealed partial class Ui<TMsg>
             title, text, confirmLabel, confirm, cancel, kind, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            fillWidth, fillHeight, grow, share, shrink, padding, gap, alignItems, justify, alignSelf, center, wrapItems,
-            columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
-            showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
+            wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
+            opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
+            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
         return element;
     }
 
@@ -6600,6 +6681,7 @@ public sealed partial class Ui<TMsg>
         bool share,
         bool shrink,
         Edges? padding,
+        Edges? margin,
         float? gap,
         Align? alignItems,
         Justify? justify,
@@ -6729,6 +6811,11 @@ public sealed partial class Ui<TMsg>
         if (padding.HasValue)
         {
             element.Padding(padding.Value);
+        }
+
+        if (margin.HasValue)
+        {
+            element.Margin(margin.Value);
         }
 
         if (gap.HasValue)

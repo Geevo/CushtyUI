@@ -1840,8 +1840,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         Invalidate();
     }
 
-    /// <summary>Selects all the text in the <c>Selectable()</c> element keyed <paramref name="key"/>, after this
-    /// update's render: a context menu's Select all.</summary>
+    /// <summary>Selects all the text in the text field, rich-text editor or <c>Selectable()</c> element keyed
+    /// <paramref name="key"/>, after this update's render: a context menu's Select all.</summary>
     public void SelectAllText(string key)
     {
         _requests.Add((3, key, 0));
@@ -1944,7 +1944,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 RequestMissed($"ScrollIntoView(\"{key}\"): no element has that key{VirtualHint}");
                 break;
             case 3:
-                RequestMissed($"SelectAllText(\"{key}\"): no text field has that key");
+                RequestMissed(
+                    $"SelectAllText(\"{key}\"): no text field, rich-text editor or Selectable() text has that key");
                 break;
             default:
                 RequestMissed(

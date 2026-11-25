@@ -775,8 +775,46 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
+        // A text field or a rich-text editor, keyed itself or by the field around it: its own text.
+        int edited = EditorIn(node);
+        if (edited >= 0)
+        {
+            if (_editors[edited] is { } editor)
+            {
+                editor.SelectAll();
+                SyncEditor(edited);
+            }
+            else
+            {
+                Rich(edited).SelectAll();
+                _renderRequested = true;
+            }
+
+            return true;
+        }
+
         int root = SelectableRoot(node);
         return root >= 0 && SelectAll(root);
+    }
+
+    // The text field or rich-text editor at node or the first inside it, or -1.
+    private int EditorIn(int node)
+    {
+        if (_editors[node] != null || (_nodes[node].Part == ControlPart.RichText && _controls[node] is RichTextState))
+        {
+            return node;
+        }
+
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            int found = EditorIn(child);
+            if (found >= 0)
+            {
+                return found;
+            }
+        }
+
+        return -1;
     }
 
     private bool SelectAll(int root)

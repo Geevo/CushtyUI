@@ -45,7 +45,7 @@ public sealed class VectorPath
     private static readonly Dictionary<int, VectorPath> ById = [];
     private static readonly Dictionary<(string, RectF, FillRule), VectorPath> Parsed = [];
     private static readonly Dictionary<(int, PathStroke), VectorPath> Stroked = [];
-    private static readonly Dictionary<(Shape, float, float, float, float, float, RectF), VectorPath> Shapes = [];
+    private static readonly Dictionary<(Shape, RectF, float, RectF), VectorPath> Shapes = [];
     private static int s_nextId;
 
     private readonly PathVerb[] _verbs;
@@ -183,19 +183,20 @@ public sealed class VectorPath
     /// same path, so it can be called in <c>Render</c>.
     /// </summary>
     public static VectorPath Circle(float cx, float cy, float radius, float viewBoxSize = 24) =>
-        Cached(Shape.Circle, cx, cy, radius, 0, 0, new RectF(0, 0, viewBoxSize, viewBoxSize));
+        Cached(Shape.Circle, new RectF(cx, cy, radius, 0), 0, new RectF(0, 0, viewBoxSize, viewBoxSize));
 
     /// <summary>
-    /// A rectangle, its corners rounded by <paramref name="radius"/>, as SVG <c>&lt;rect x y width height rx&gt;</c>, in
-    /// a square view box from (0, 0). The same arguments return the same path, so it can be called in <c>Render</c>.
+    /// A rectangle, its corners rounded by <paramref name="radius"/>, as SVG <c>&lt;rect x y width height rx&gt;</c>,
+    /// in a square view box from (0, 0). The same arguments return the same path, so it can be called in <c>Render</c>.
     /// </summary>
     public static VectorPath Rect(
         float x, float y, float width, float height, float radius = 0, float viewBoxSize = 24) =>
-        Cached(Shape.Rect, x, y, width, height, radius, new RectF(0, 0, viewBoxSize, viewBoxSize));
+        Cached(Shape.Rect, new RectF(x, y, width, height), radius, new RectF(0, 0, viewBoxSize, viewBoxSize));
 
-    private static VectorPath Cached(Shape shape, float a, float b, float c, float d, float e, RectF viewBox)
+    // place holds a circle's centre and radius (its width), or a rectangle's place and size.
+    private static VectorPath Cached(Shape shape, RectF place, float radius, RectF viewBox)
     {
-        var key = (shape, a, b, c, d, e, viewBox);
+        var key = (shape, place, radius, viewBox);
         lock (RegistryLock)
         {
             if (Shapes.TryGetValue(key, out VectorPath? cached))
@@ -204,8 +205,9 @@ public sealed class VectorPath
             }
         }
 
-        PathBuilder builder = shape == Shape.Circle ? new PathBuilder().Circle(a, b, c)
-            : new PathBuilder().Rect(a, b, c, d, e);
+        PathBuilder builder = shape == Shape.Circle
+            ? new PathBuilder().Circle(place.X, place.Y, place.Width)
+            : new PathBuilder().Rect(place.X, place.Y, place.Width, place.Height, radius);
         VectorPath path = builder.Build(viewBox);
         lock (RegistryLock)
         {

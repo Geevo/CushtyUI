@@ -84,6 +84,33 @@ public class CommandGeneratorTests
         await Assert.That(messages.Any(message => message.Contains("more than one value"))).IsTrue();
     }
 
+    // C# reports a constant and a method of one name as CS0102 at whichever it meets second, which names the
+    // constant: the command's own error says which two clash and what to name the command instead.
+    [Test]
+    public async Task ACommandSharingItsNameWithAMemberSaysWhich()
+    {
+        const string Clash = """
+            using GpuCs.Desktop;
+            public sealed partial class Page
+            {
+                private const string ListKey = "list";
+                [Command] private void ListKey() { }
+                private int SaveCommand;
+                [Command] private void Save() { }
+            }
+            """;
+        (_, ImmutableArray<Diagnostic> found) = Run(Clash);
+        string[] messages =
+        [
+            .. found
+                .Where(diagnostic => diagnostic.Id == "GPUCS006")
+                .Select(diagnostic => diagnostic.GetMessage()),
+        ];
+        await Assert.That(messages.Length).IsEqualTo(2).Because(string.Join("\n", messages));
+        await Assert.That(messages.Any(message => message.Contains("a constant named ListKey too"))).IsTrue();
+        await Assert.That(messages.Any(message => message.Contains("a field named SaveCommand"))).IsTrue();
+    }
+
     private static (Compilation Compiled, ImmutableArray<Diagnostic> Found) Run(string source)
     {
         string[] platform = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);

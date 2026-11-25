@@ -56,10 +56,20 @@ public readonly record struct Length(SizeKind Kind, float Value)
     };
 }
 
-/// <summary>Insets in logical pixels.</summary>
-public readonly record struct Edges(float Left, float Top, float Right, float Bottom)
+/// <summary>
+/// Insets in logical pixels: <c>padding: 12</c>, <c>padding: (32, 28)</c> for left and right then top and bottom, or
+/// each side, <c>padding: new Edges(Top: 8)</c> or <c>padding: (0, 8, 0, 0)</c> as left, top, right, bottom.
+/// </summary>
+public readonly record struct Edges(float Left = 0, float Top = 0, float Right = 0, float Bottom = 0)
 {
     public static Edges All(float size) => new(size, size, size, size);
+
+    /// <summary>
+    /// Each side, in the order <see cref="Edges"/> takes them: left, top, right, bottom (not CSS's top first), so
+    /// <c>padding: (0, 8, 0, 0)</c> is 8 at the top.
+    /// </summary>
+    public static implicit operator Edges((float Left, float Top, float Right, float Bottom) sides) =>
+        new(sides.Left, sides.Top, sides.Right, sides.Bottom);
 
     /// <summary>The same on every side: <c>padding: 12</c>.</summary>
     public static implicit operator Edges(float all) => All(all);
@@ -97,6 +107,12 @@ public record struct LayoutStyle
     /// <summary>0 = unbounded.</summary>
     public float MaxHeight;
     public Edges Padding;
+    /// <summary>
+    /// Room kept round the element in its row or column, as CSS's margin: the parent counts it in its size and places
+    /// the element inside it, on top of <see cref="Gap"/>. Margins don't collapse into each other, and a grid, a
+    /// wrapping row and a list's rows don't use them (a cell's padding or the gap does there).
+    /// </summary>
+    public Edges Margin;
     public float Gap;
     /// <summary>Weight for taking remaining space along the parent's main axis (0 = don't grow).</summary>
     public float Grow;

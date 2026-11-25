@@ -418,7 +418,7 @@ public static class ElementChecks
                     SiblingsUnder(element.Id, childId, child.Bounds, opacity, ref under, ref under2);
                 }
 
-                RectF childClipBounds = scrolls ? Infinite : childBounds;
+                RectF childClipBounds = scrolls ? ScrollingClip(element.Layout.Scroll, childBounds) : childBounds;
                 RectF childVisible = clips ? Intersect(visible, element.Bounds) : visible;
                 Visit(child, childClip, childClipBounds, childVisible, under, under2, opacity, reported);
             }
@@ -998,6 +998,25 @@ public static class ElementChecks
     }
 
     private static readonly RectF Infinite = new(-1e9f, -1e9f, 2e9f, 2e9f);
+
+    // What a scroller's content can run past: anything along the axis it scrolls, but not across it. A column that
+    // scrolls down cuts off a row wider than it as any box does, since nothing brings that row's ends into view. One
+    // moved by another's scrolling (a table's header following its rows) has no axis of its own and runs free.
+    private static RectF ScrollingClip(ScrollMode scroll, RectF box)
+    {
+        if (scroll == ScrollMode.None)
+        {
+            return Infinite;
+        }
+
+        bool down = (scroll & ScrollMode.Vertical) != 0;
+        bool across = (scroll & ScrollMode.Horizontal) != 0;
+        return new RectF(
+            across ? Infinite.X : box.X,
+            down ? Infinite.Y : box.Y,
+            across ? Infinite.Width : box.Width,
+            down ? Infinite.Height : box.Height);
+    }
 
     // How far the rect reaches past the box on its worst side.
     private static float Over(RectF rect, RectF box) =>

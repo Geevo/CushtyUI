@@ -31,6 +31,7 @@ SETTINGS = [
     ("share", "bool", "element.Share()"),
     ("shrink", "bool", "element.Shrink()"),
     ("padding", "Edges?", "element.Padding(padding.Value)"),
+    ("margin", "Edges?", "element.Margin(margin.Value)"),
     ("gap", "float?", "element.Gap(gap.Value)"),
     ("alignItems", "Align?", "element.AlignItems(alignItems.Value)"),
     ("justify", "Justify?", "element.Justify(justify.Value)"),

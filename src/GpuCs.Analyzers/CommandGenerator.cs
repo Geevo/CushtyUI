@@ -94,6 +94,19 @@ public sealed class CommandGenerator : IIncrementalGenerator
             return "a parameter is ref, in or out";
         }
 
+        // C# says only that the type already has the other one, at whichever it meets second: say which.
+        ISymbol? namesake = type.GetMembers(method.Name).FirstOrDefault(member => member is not IMethodSymbol);
+        if (namesake != null)
+        {
+            return $"{type.Name} has a {Kind(namesake)} named {method.Name} too, and a method can't share its name; "
+                + $"name the command for what it does ({method.Name}Pressed, Open{method.Name})";
+        }
+
+        if (type.GetMembers(method.Name + "Command").FirstOrDefault() is { } taken)
+        {
+            return $"{type.Name} has a {Kind(taken)} named {method.Name}Command, the name the command is given";
+        }
+
         for (INamedTypeSymbol? nested = type; nested != null; nested = nested.ContainingType)
         {
             bool partial = nested.DeclaringSyntaxReferences.Any(
@@ -107,6 +120,17 @@ public sealed class CommandGenerator : IIncrementalGenerator
 
         return "";
     }
+
+    private static string Kind(ISymbol member) => member switch
+    {
+        IFieldSymbol { IsConst: true } => "constant",
+        IFieldSymbol => "field",
+        IPropertySymbol => "property",
+        IEventSymbol => "event",
+        INamedTypeSymbol => "type",
+        IMethodSymbol => "method",
+        _ => "member",
+    };
 
     private static string Accessibility(Accessibility accessibility) => accessibility switch
     {

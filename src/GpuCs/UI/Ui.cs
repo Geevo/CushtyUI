@@ -2645,6 +2645,16 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
         return this;
     }
 
+    /// <summary>
+    /// Room kept round the element in its row or column, on top of the parent's gap: a gap above one child of a column
+    /// without a spacer. See <see cref="LayoutStyle.Margin"/>.
+    /// </summary>
+    public Element<TMsg> Margin(Edges margin)
+    {
+        Desc.Layout.Margin = margin;
+        return this;
+    }
+
     /// <summary>Padding on each side, left first as <see cref="Edges"/> takes them (not CSS's top first).</summary>
     public Element<TMsg> Padding(float left, float top, float right, float bottom)
     {
