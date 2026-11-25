@@ -29,7 +29,7 @@ SETTINGS = [
     ("fillHeight", "bool", "element.FillHeight()"),
     ("grow", "bool", "element.Grow()"),
     ("share", "bool", "element.Share()"),
-    ("shrink", "bool", "element.Shrink()"),
+    ("shrink", "bool?", "element.Shrink(shrink.Value)"),
     ("padding", "Edges?", "element.Padding(padding.Value)"),
     ("margin", "Edges?", "element.Margin(margin.Value)"),
     ("gap", "float?", "element.Gap(gap.Value)"),
@@ -65,6 +65,7 @@ SETTINGS = [
     ("textColor", "ColorF?", "element.TextColor(textColor.Value)"),
     ("wrap", "bool", "element.Wrap()"),
     ("ellipsis", "bool", "element.Ellipsis()"),
+    ("ellipsisAt", "EllipsisAt?", "element.Ellipsis(ellipsisAt.Value)"),
     ("lineHeight", "float?", "element.LineHeight(lineHeight.Value)"),
     ("letterSpacing", "float?", "element.LetterSpacing(letterSpacing.Value)"),
     ("textAlign", "TextAlign?", "element.TextAlign(textAlign.Value)"),
@@ -75,6 +76,7 @@ SETTINGS = [
     ("onDrag", "(PointerDrag Drag, TMsg Moved)?", "element.OnDrag(onDrag.Value.Drag, onDrag.Value.Moved)"),
     ("cursor", "PointerCursor?", "element.Cursor(cursor.Value)"),
     ("windowDrag", "bool", "element.WindowDrag()"),
+    ("error", "string?", "element.Error(error)"),
     ("disabled", "bool", "element.Disabled()"),
     ("busy", "bool", "element.Busy()"),
 ]
@@ -189,7 +191,8 @@ CALLS = [
      "title, text, confirmLabel, confirm, cancel, kind", False),
 ]
 
-# Controls that keep their own value (a NumberState, a SliderState, a SplitState) and so need no command to work: in an app whose
+# Controls that keep their own value (a NumberState, a SliderState, a SplitState, a TableState's sort and
+# selection) and so need no command to work: in an app whose
 # messages are commands they can be given none, `ui.DateField(holiday, label: "Holiday from")`, and the window renders
 # again when they change, as after any command. The default command does nothing, so leaving it out has no other
 # effect. An app with messages of its own still passes one, as its default message may be a real one.
@@ -200,6 +203,7 @@ QUIET = [
     ("Slider", "SliderState state", "state"),
     ("Select", "SelectState state, SelectOption[] options", "state, options"),
     ("Split", "SplitState state", "state"),
+    ("Table", "TableState state, int count", "state, count"),
 ]
 
 CALLER = ('[CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, '

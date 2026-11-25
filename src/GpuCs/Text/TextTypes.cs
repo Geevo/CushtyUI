@@ -11,6 +11,13 @@ public readonly record struct FontId(int Value)
     public static FontId Italic => new(2);
     public static FontId BoldItalic => new(3);
 
+    /// <summary>
+    /// The system's monospace face, registered by <c>FontLibrary.CreateDefault</c> (Noto Sans Mono, Liberation Mono,
+    /// DejaVu Sans Mono, Consolas or Menlo; the regular font where none is found): for code, checksums and columns of
+    /// figures, as CSS's <c>ui-monospace</c>.
+    /// </summary>
+    public static FontId Monospace => new(4);
+
     /// <summary>The italic counterpart of the four default fonts (other fonts are returned unchanged).</summary>
     public FontId WithItalic() => Value switch { 0 => Italic, 1 => BoldItalic, _ => this };
 
@@ -230,6 +237,12 @@ public sealed class NoGlyphs : IGlyphRasterizer
 
 public enum TextAlign : byte { Start, Center, End }
 
+/// <summary>
+/// Where an ellipsised line gives way when it's too long: its end, its start (keeping the end, as CSS's
+/// <c>direction: rtl</c> with <c>text-overflow: ellipsis</c> does for a path) or its middle (keeping both ends).
+/// </summary>
+public enum EllipsisAt : byte { End, Start, Middle }
+
 /// <summary>Layout-affecting text properties (colour lives in <see cref="UI.PaintStyle"/>).</summary>
 public record struct TextStyle
 {
@@ -242,6 +255,11 @@ public record struct TextStyle
     public bool Wrap;
     /// <summary>Truncate lines that don't fit the arranged width with "…".</summary>
     public bool Ellipsis;
+    /// <summary>
+    /// Where an <see cref="Ellipsis"/> cuts a line: at its end, by default, at its start (a path, whose end says
+    /// most) or in its middle.
+    /// </summary>
+    public EllipsisAt EllipsisAt;
     /// <summary>Sit at the top of a taller box instead of in its middle (a multiline text field).</summary>
     public bool Top;
     /// <summary>

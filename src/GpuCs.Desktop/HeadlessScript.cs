@@ -50,7 +50,7 @@ public static class HeadlessScript
         + "x, f5, shift+f10, menu\n"
         + """
           type "text"                   type text into the focused element
-          typeinto "name" "text"        focus a text field, select all, type over it
+          typeinto "name" "text"        focus a text or password field, select all, type
           scroll "name" [role] <dy>     wheel over an element (positive dy scrolls down)
           expect "name" [role] <check>  fail unless: checked, unchecked, focused, visible, hidden, selected, unselected,
                                         disabled, enabled, invalid, valid, present, gone (no such element), value=TEXT

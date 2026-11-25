@@ -187,6 +187,35 @@ public sealed class UiContext : ICompositorSink
     /// </summary>
     public bool OpenUrl(string url) => GpuCs.Platform.Links.CanOpen(url) && UrlOpener is { } open && open(url);
 
+    // Clipboard and host -------------------------------------------------------------------------
+
+    private char[] _clipboard = [];
+
+    /// <summary>
+    /// Puts <paramref name="text"/> on the clipboard, as a Copy command does. Headless, it goes to the host's own
+    /// clipboard (<c>HeadlessHost.TextInput.Clipboard</c>).
+    /// </summary>
+    public void SetClipboardText(ReadOnlySpan<char> text) => TextInput?.SetClipboardText(text);
+
+    /// <summary>The clipboard's plain text, as a Paste command reads it; "" when it holds none.</summary>
+    public string ClipboardText()
+    {
+        if (TextInput is not { } host)
+        {
+            return "";
+        }
+
+        int length = host.GetClipboardText(ref _clipboard);
+        return new string(_clipboard, 0, length);
+    }
+
+    /// <summary>
+    /// True when the app runs without a window on the desktop: under <c>--headless</c>, a <c>HeadlessHost</c> or a
+    /// test. An app checks it before doing what reaches outside its window, such as opening a folder in the file
+    /// manager, which a script shouldn't.
+    /// </summary>
+    public bool IsHeadless { get; internal set; }
+
     /// <summary>Marks subsequent commands as caused by an input event (for latency measurement).</summary>
     internal void BeginInput(long stopwatchTimestamp) => _inputTimestamp = stopwatchTimestamp;
     internal void EndInput() => _inputTimestamp = 0;

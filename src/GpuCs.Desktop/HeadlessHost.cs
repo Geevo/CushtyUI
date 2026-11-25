@@ -255,6 +255,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Ui = new UiContext(_queue, Snapshot, Clock)
         {
             TextInput = TextInput,
+            IsHeadless = true,
             Windows = _root,
             Window = handle,
             FileDialogs = FileDialogs,
@@ -1344,11 +1345,18 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     }
 
     /// <summary>
-    /// Focuses the text field with this name, selects all its text and types <paramref name="text"/> over it.
+    /// Focuses the text or password field with this name, selects all its text and types <paramref name="text"/>
+    /// over it.
     /// </summary>
     public void TypeInto(string name, string text)
     {
-        Focus(name, Role.TextField);
+        bool password = false;
+        foreach (SemanticNode node in Semantics())
+        {
+            password |= node.Role == Role.PasswordText && node.Name == name;
+        }
+
+        Focus(name, password ? Role.PasswordText : Role.TextField);
         Key('a', KeyModifiers.Ctrl);
         Type(text);
     }

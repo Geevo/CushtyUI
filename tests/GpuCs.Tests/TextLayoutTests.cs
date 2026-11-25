@@ -54,6 +54,27 @@ public class TextLayoutTests
         await Assert.That(output[5].X + output[5].Advance).IsLessThanOrEqualTo(30f);
     }
 
+    // A path cut at its end loses the folder's own name: the start can give way instead, or the middle, keeping both
+    // ends. 30 px holds five 5 px glyphs and the ellipsis.
+    [Test]
+    [Arguments(EllipsisAt.End, "abcde…")]
+    [Arguments(EllipsisAt.Start, "…fghij")]
+    [Arguments(EllipsisAt.Middle, "ab…hij")]
+    public async Task AnEllipsisCutsTheEndTheStartOrTheMiddle(EllipsisAt at, string shown)
+    {
+        var layout = new TextLayout();
+        layout.Layout(Shaper, "abcdefghij", Style(ellipsis: true) with { EllipsisAt = at }, 0);
+        var output = new LayoutGlyph[4];
+        int count = layout.Place(Shaper, contentWidth: 30, contentHeight: 10, ref output);
+        LayoutGlyph[] placed = [.. output.Take(count).OrderBy(glyph => glyph.X)];
+        string text = new([.. placed.Select(glyph => (char)glyph.Glyph)]);
+        await Assert.That(text).IsEqualTo(shown);
+        for (int i = 0; i < placed.Length; i++)
+        {
+            await Assert.That(placed[i].X).IsEqualTo(i * 5f).Because($"{text} at {i}");
+        }
+    }
+
     [Test]
     public async Task AlignmentAndVerticalCentring()
     {

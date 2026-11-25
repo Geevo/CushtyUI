@@ -111,4 +111,50 @@ public class ToggleTests
         await Assert.That(sink.Animates).IsGreaterThan(0);
         await Assert.That(sink.Creates).IsEqualTo(0);
     }
+
+    private sealed class WarningApp : UiApp<SwitchMsg>
+    {
+        protected override void Render(Ui<SwitchMsg> ui)
+        {
+            ui.Root.Fill(ColorF.FromRgb(0xffffff));
+            ColorF warning = ColorF.FromRgb(0xff0000);
+            using (ui.Column(key: "column", padding: 20, gap: 8))
+            {
+                ui.Checkbox(true, new SwitchMsg(1), key: "replace", label: "Replace the file", textColor: warning);
+                ui.Radio(true, new SwitchMsg(2), key: "radio", label: "Replace the file", textColor: warning);
+                ui.Switch(true, new SwitchMsg(3), "Replace the file", key: "switch", textColor: warning);
+            }
+        }
+
+        protected override void Update(UiContext ui, SwitchMsg message)
+        {
+        }
+    }
+
+    // "Replace the existing file" drawn in the warning colour: the text colour given a checkbox, radio button or
+    // switch is its label's, which stayed the theme's text colour.
+    [Test]
+    public async Task AToggleControlsTextColourIsItsLabels()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var options = new HeadlessOptions { Width = 260, Height = 160, Fonts = fonts };
+        using var host = new HeadlessHost(new WarningApp(), options);
+        host.Settle();
+        RgbaImage shot = host.Capture();
+        foreach (Role role in new[] { Role.Checkbox, Role.RadioButton, Role.Switch })
+        {
+            RectF bounds = host.Find("Replace the file", role).Bounds;
+            int red = 0;
+            for (int y = (int)bounds.Y; y < (int)bounds.Bottom; y++)
+            {
+                for (int x = (int)bounds.X + 44; x < (int)bounds.Right; x++)
+                {
+                    ReadOnlySpan<byte> pixel = shot.Pixel(x, y);
+                    red += pixel[0] > 180 && pixel[1] < 90 && pixel[2] < 90 ? 1 : 0;
+                }
+            }
+
+            await Assert.That(red).IsGreaterThan(20).Because($"{role}'s label");
+        }
+    }
 }

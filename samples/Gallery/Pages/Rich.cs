@@ -342,23 +342,12 @@ public sealed partial class RichPage
 }
 
 /// <summary>
-/// A monospace face for code, from the system's fonts (null when it has none: code is set in the UI font).
+/// The faces past the UI's own: code is set in the system's monospace face, which the default fonts include (the UI
+/// font where the system has none), and Mail's font menu offers a serif where there is one.
 /// </summary>
 public static class GalleryFonts
 {
-    public static FontId? Code;
-
-    private static readonly string[] Mono =
-    [
-        "/usr/share/fonts/google-noto/NotoSansMono-Regular.ttf",
-        "/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf",
-        "/usr/share/fonts/liberation-mono-fonts/LiberationMono-Regular.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
-        "/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-        "C:/Windows/Fonts/consola.ttf",
-        "/System/Library/Fonts/Menlo.ttc",
-    ];
+    public static FontId? Code = FontId.Monospace;
 
     // A serif for Mail's font menu, where the system has one: regular, bold, italic and bold italic.
     public static FontId? Serif;
@@ -378,15 +367,6 @@ public static class GalleryFonts
 
     public static void Add(GpuCs.Text.FreeType.FontLibrary fonts)
     {
-        foreach (string path in Mono)
-        {
-            if (File.Exists(path))
-            {
-                Code = fonts.Add(path);
-                break;
-            }
-        }
-
         foreach (string pattern in SerifFiles)
         {
             if (!File.Exists(string.Format(pattern, "Regular")))

@@ -2623,7 +2623,10 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Shrink(bool shrink = true)
     {
+        // False is said, not left out: what shrinks by default (an ellipsised or wrapping text, a growing child)
+        // keeps its size.
         Desc.Layout.Shrink = shrink;
+        Desc.Layout.KeepsSize = !shrink;
         return this;
     }
 
@@ -2784,10 +2787,11 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     }
 
     /// <summary>
-    /// Removes the element from flow and pins it to its parent's padding box: <paramref name="x"/> and
-    /// <paramref name="y"/> say where along each axis (<c>Start</c>, <c>Center</c> or <c>End</c>), then
-    /// <paramref name="dx"/> and <paramref name="dy"/> move it from there. A "jump to latest" button over the bottom of
-    /// a list is <c>Pin(Align.Center, Align.End, 0, -14)</c>. It stays pinned as the parent changes size.
+    /// Removes the element from flow and pins it inside its parent's padding (its content box): <paramref name="x"/>
+    /// and <paramref name="y"/> say where along each axis (<c>Start</c>, <c>Center</c> or <c>End</c>), then
+    /// <paramref name="dx"/> and <paramref name="dy"/> move it from there, a negative one back into the padding. A
+    /// "jump to latest" button over the bottom of a list is <c>Pin(Align.Center, Align.End, 0, -14)</c>. It stays
+    /// pinned as the parent changes size.
     /// </summary>
     public Element<TMsg> Pin(Align x, Align y, float dx = 0, float dy = 0)
     {
@@ -3358,6 +3362,14 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> TextColor(ColorF color)
     {
         Desc.Paint.TextColor = color;
+        // A checkbox, radio button or switch is a row of its mark and its label: the colour is the label's. Set as the
+        // control is made, its label, when it has one, is the last of its four elements.
+        bool toggle = Desc.Role is GpuCs.UI.Role.Checkbox or GpuCs.UI.Role.RadioButton or GpuCs.UI.Role.Switch;
+        if (toggle && _ui.Count == Index + 4)
+        {
+            _ui.Items[Index + 3].Paint.TextColor = color;
+        }
+
         return this;
     }
 
@@ -3391,6 +3403,17 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> Ellipsis(bool ellipsis = true)
     {
         Desc.Text.Ellipsis = ellipsis;
+        return this;
+    }
+
+    /// <summary>
+    /// Truncates lines that don't fit with "…" at <paramref name="at"/>: a path keeps its end with
+    /// <see cref="EllipsisAt.Start"/>, as CSS's <c>direction: rtl</c> with <c>text-overflow: ellipsis</c>.
+    /// </summary>
+    public Element<TMsg> Ellipsis(EllipsisAt at)
+    {
+        Desc.Text.Ellipsis = true;
+        Desc.Text.EllipsisAt = at;
         return this;
     }
 
@@ -3451,8 +3474,11 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// typed.</summary>
     public Element<TMsg> OnChange(TMsg message)
     {
-        Desc.Change = message;
-        Desc.HasChange = true;
+        // A password field is a box round its text: the text is what is edited, so it takes the message.
+        int edited = Desc.Part == ControlPart.PasswordBox ? Index + 1 : Index;
+        ref ElementDesc<TMsg> desc = ref _ui.Items[edited];
+        desc.Change = message;
+        desc.HasChange = true;
         return this;
     }
 
@@ -3478,7 +3504,8 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     }
 
     /// <summary>
-    /// Marks a field's value as wrong: its border turns <see cref="Theme.Error"/>, a screen reader hears it as invalid
+    /// Marks a field's value as wrong: its border turns <see cref="Theme.Error"/>, and its focus ring too while it has
+    /// the focus, a screen reader hears it as invalid
     /// with <paramref name="message"/> as its description, and <c>check</c> and <c>find</c> say invalid. Null clears
     /// it.
     /// <see cref="Ui{TMsg}.Field"/> does this and shows the message under the field.
@@ -3497,6 +3524,14 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
         if (message.Length > 0)
         {
             desc.Description = message;
+        }
+
+        // A password field draws the border round its text, which is what a screen reader meets: the text says it.
+        if (desc.Part == ControlPart.PasswordBox)
+        {
+            ref ElementDesc<TMsg> text = ref _ui.Items[Index + 1];
+            text.Invalid = true;
+            text.Description = desc.Description;
         }
 
         return this;

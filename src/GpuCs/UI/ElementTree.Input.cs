@@ -455,6 +455,7 @@ public sealed partial class ElementTree<TMsg>
         {
             ControlPart.Table => ControlPart.TableBody,
             ControlPart.Expander => ControlPart.ExpanderHeader,
+            ControlPart.PasswordBox or ControlPart.NumberField => ControlPart.FieldText,
             _ => ControlPart.None,
         };
         if (inner == ControlPart.None)

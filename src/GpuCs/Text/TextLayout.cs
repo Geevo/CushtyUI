@@ -1029,6 +1029,7 @@ public sealed class TextLayout
             TextLine line = _lines[lineIndex];
             int count = line.Count;
             float width = line.Width;
+            bool ellipsisOnLeft = false;
             bool ellipsis = false;
             int skip = 0;
             float shift = 0;
@@ -1036,36 +1037,35 @@ public sealed class TextLayout
             {
                 EnsureEllipsis(shaper);
                 float limit = contentWidth - _ellipsisAdvance;
-                if (!line.Rtl)
+                if (Style.EllipsisAt == EllipsisAt.Middle)
                 {
-                    count = 0;
-                    while (count < line.Count
-                        && _glyphs[line.Start + count].X + _glyphs[line.Start + count].Advance <= limit)
+                    written = PlaceCutInTheMiddle(line, limit, contentWidth, dy, output, written);
+                    if (lineEnds != null)
                     {
-                        count++;
+                        lineEnds[lineIndex] = written;
                     }
 
-                    float keptWidth = count > 0
-                        ? _glyphs[line.Start + count - 1].X + _glyphs[line.Start + count - 1].Advance
-                        : 0;
+                    continue;
+                }
+
+                // The end of a left-to-right line is on the right, so cutting it keeps the left; cutting the start,
+                // or the end of a right-to-left line, keeps the right.
+                bool keepsLeft = line.Rtl == (Style.EllipsisAt == EllipsisAt.Start);
+                if (keepsLeft)
+                {
+                    count = KeptFromLeft(line, limit, out float keptWidth);
                     width = keptWidth + _ellipsisAdvance;
                 }
                 else
                 {
-                    // Right to left: keep the right end (where the text starts) and put "…" on the left.
-                    float cut = width - limit;
-                    while (skip < line.Count && _glyphs[line.Start + skip].X < cut)
-                    {
-                        skip++;
-                    }
-
+                    skip = SkippedFromLeft(line, width - limit, out float keptFrom);
                     count = line.Count - skip;
-                    float keptFrom = count > 0 ? _glyphs[line.Start + skip].X : width;
                     shift = _ellipsisAdvance - keptFrom;
                     width = width - keptFrom + _ellipsisAdvance;
                 }
 
                 ellipsis = true;
+                ellipsisOnLeft = !keepsLeft;
             }
 
             float dx = AlignOffset(line, width, contentWidth);
@@ -1079,16 +1079,8 @@ public sealed class TextLayout
 
             if (ellipsis && _ellipsisGlyph != 0)
             {
-                float y = line.Count > 0 ? _glyphs[line.Start].Y : 0;
-                output[written++] = new LayoutGlyph
-                {
-                    Glyph = _ellipsisGlyph,
-                    Cluster = -1,
-                    X = line.Rtl ? dx : dx + width - _ellipsisAdvance,
-                    Y = y + dy,
-                    Advance = _ellipsisAdvance,
-                    Level = line.Rtl ? (byte)1 : (byte)0
-                };
+                float x = ellipsisOnLeft ? dx : dx + width - _ellipsisAdvance;
+                output[written++] = EllipsisGlyph(line, x, dy);
             }
 
             if (lineEnds != null)
@@ -1099,6 +1091,77 @@ public sealed class TextLayout
 
         return written;
     }
+
+    // How many glyphs from the line's left end fit in limit, and how wide they are.
+    private int KeptFromLeft(TextLine line, float limit, out float keptWidth)
+    {
+        int count = 0;
+        while (count < line.Count && _glyphs[line.Start + count].X + _glyphs[line.Start + count].Advance <= limit)
+        {
+            count++;
+        }
+
+        keptWidth = count > 0 ? _glyphs[line.Start + count - 1].X + _glyphs[line.Start + count - 1].Advance : 0;
+        return count;
+    }
+
+    // How many glyphs from the line's left end start before cut, and where the first kept one starts.
+    private int SkippedFromLeft(TextLine line, float cut, out float keptFrom)
+    {
+        int skip = 0;
+        while (skip < line.Count && _glyphs[line.Start + skip].X < cut)
+        {
+            skip++;
+        }
+
+        keptFrom = skip < line.Count ? _glyphs[line.Start + skip].X : line.Width;
+        return skip;
+    }
+
+    // Keeps the line's two ends, half the room each, with "…" between them: the left end's glyphs, the ellipsis, then
+    // the right end's moved up against it.
+    private int PlaceCutInTheMiddle(TextLine line, float limit, float contentWidth, float dy, LayoutGlyph[] output,
+        int written)
+    {
+        int left = KeptFromLeft(line, limit * 0.5f, out float leftWidth);
+        int skip = SkippedFromLeft(line, line.Width - (limit - leftWidth), out float keptFrom);
+        skip = Math.Max(skip, left);
+        float width = leftWidth + _ellipsisAdvance + line.Width - keptFrom;
+        float dx = AlignOffset(line, width, contentWidth);
+        for (int i = 0; i < left; i++)
+        {
+            LayoutGlyph glyph = _glyphs[line.Start + i];
+            glyph.X += dx;
+            glyph.Y += dy;
+            output[written++] = glyph;
+        }
+
+        if (_ellipsisGlyph != 0)
+        {
+            output[written++] = EllipsisGlyph(line, dx + leftWidth, dy);
+        }
+
+        float shift = leftWidth + _ellipsisAdvance - keptFrom;
+        for (int i = skip; i < line.Count; i++)
+        {
+            LayoutGlyph glyph = _glyphs[line.Start + i];
+            glyph.X += dx + shift;
+            glyph.Y += dy;
+            output[written++] = glyph;
+        }
+
+        return written;
+    }
+
+    private LayoutGlyph EllipsisGlyph(TextLine line, float x, float dy) => new()
+    {
+        Glyph = _ellipsisGlyph,
+        Cluster = -1,
+        X = x,
+        Y = (line.Count > 0 ? _glyphs[line.Start].Y : 0) + dy,
+        Advance = _ellipsisAdvance,
+        Level = line.Rtl ? (byte)1 : (byte)0,
+    };
 
     private void EnsureEllipsis(ITextShaper shaper)
     {

@@ -54,6 +54,33 @@ public class LayoutTests
         await Assert.That(tree.LayoutRect(tree.FindChild(row, 2)).X).IsEqualTo(150); // the box stays in the row
     }
 
+    // A source row: a file's name, whole, then the folder it came from, which gives way. Both ellipsise, and both
+    // shrank in proportion to their size, squeezing the name to "d…" beside a long folder; shrink: false keeps it.
+    [Test]
+    public async Task AnEllipsisedTextThatMustNotShrinkKeepsItsSize()
+    {
+        var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
+        var ui = new Ui<Msg>();
+        ui.Reset(400, 100);
+        using (ui.Row().Key(1).Begin())
+        {
+            ui.Text("Quarterly figures.xlsx").Key(1);
+        }
+
+        using (ui.Row().Key(2).Width(200).Begin())
+        {
+            ui.Text("Quarterly figures.xlsx").Key(1).Ellipsis().Shrink(false);
+            ui.Text(new string('x', 100)).Key(2).Ellipsis();
+        }
+
+        tree.Update(ui, 0);
+        float whole = tree.LayoutRect(tree.FindChild(tree.FindChild(ElementTree<Msg>.RootVisualId, 1), 1)).Width;
+        int row = tree.FindChild(ElementTree<Msg>.RootVisualId, 2);
+        await Assert.That(tree.LayoutRect(tree.FindChild(row, 1)).Width).IsEqualTo(whole);
+        RectF folder = tree.LayoutRect(tree.FindChild(row, 2));
+        await Assert.That((folder.X, folder.Width)).IsEqualTo((whole, 200 - whole)).Because("the folder has the rest");
+    }
+
     // ---- Placing one child: AlignSelf -----------------------------------------------------------------------------
 
     [Test]

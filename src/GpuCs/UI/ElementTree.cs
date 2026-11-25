@@ -4019,6 +4019,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private bool Shrinks(int child, float grow, bool row)
     {
         ref Node node = ref _nodes[child];
+        if (node.Layout.KeepsSize)
+        {
+            return false;
+        }
+
         if (node.Layout.Shrink || ShrinksAlong(child, row))
         {
             return true;
@@ -4509,8 +4514,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.HasSentRect = true;
     }
 
-    // An absolute child's place in its parent's padding box: pinned to a side or the middle of each axis, then moved by
-    // its offset.
+    // An absolute child's place inside its parent's padding (inner, the content box, not CSS's padding box): pinned to
+    // a side or the middle of each axis, then moved by its offset, which may reach back into the padding.
     private static RectF AbsoluteRect(ref Node child, RectF inner)
     {
         ref LayoutStyle childLayout = ref child.Layout;
@@ -4565,7 +4570,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         BorderLine line = paint.BorderLine;
         if (index == RingOwner(_focused) && !_quietFocus && !IsListContainer(index) && !node.NoFocusRing)
         {
-            borderColor = _theme.FocusRing;
+            // A field whose value is wrong keeps saying so while it has the focus, as it often does then: the ring is
+            // the error's colour.
+            bool invalid = node.Invalid || _nodes[_focused].Invalid;
+            borderColor = invalid ? _theme.Error : _theme.FocusRing;
             borderWidth = MathF.Max(2, borderWidth);
             sides = default; // the ring goes all the way round, solid
             line = BorderLine.Solid;

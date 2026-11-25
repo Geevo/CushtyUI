@@ -55,7 +55,7 @@ internal static class Headless
         fonts.Add(Path.Combine(FontDir, "NotoSans-SemiBold.ttf"));
         fonts.Add(Path.Combine(FontDir, "NotoSans-Italic.ttf"));
         fonts.Add(Path.Combine(FontDir, "NotoSans-SemiBoldItalic.ttf"));
-        fonts.Add(Path.Combine(FontDir, "NotoSansMono-Regular.ttf")); // id 4: code in rich text
+        fonts.Add(Path.Combine(FontDir, "NotoSansMono-Regular.ttf")); // id 4: FontId.Monospace
         fonts.AddFallback(Path.Combine(FontDir, "NotoSansHebrew.ttf"));
         fonts.AddFallback(Path.Combine(FontDir, "NotoEmoji-Regular.ttf"), emoji: true); // ✔ and monochrome emoji
         fonts.DiscoverFallbacks = false;

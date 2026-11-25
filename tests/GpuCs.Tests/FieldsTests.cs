@@ -583,3 +583,93 @@ public class FieldsTests
         await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
     }
 }
+
+// A password field that appears in an open dialog and is focused by its key, with a change message on each edit.
+internal sealed class AskPasswordApp : UiApp<FieldsMsg>
+{
+    public readonly TextEditor Password = new();
+    public int Changes;
+    public bool Wrong;
+
+    protected override void Render(Ui<FieldsMsg> ui)
+    {
+        ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(12);
+        ui.Button(new FieldsMsg(1), "Ask", key: "ask");
+        string? error = Wrong ? "Wrong password" : null;
+        ui.PasswordField(
+            Password, key: "password", label: "Password",
+            width: 220,
+            error: error, onChange: new FieldsMsg(2));
+    }
+
+    protected override void Update(UiContext ui, FieldsMsg message)
+    {
+        if (message.Kind == 1)
+        {
+            Focus("password");
+        }
+        else
+        {
+            Changes++;
+        }
+    }
+}
+
+public class PasswordFieldTests
+{
+    // Focus(key) on a password field focuses its text, its onChange comes with each edit, and the headless click and
+    // typeinto reach it as they do a text field.
+    [Test]
+    public async Task APasswordFieldIsFocusedByItsKeyAndSaysWhenItChanges()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new AskPasswordApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
+        host.Settle();
+        host.Click("Ask", Role.Button);
+        host.Settle();
+        await Assert.That(host.Find("Password", Role.PasswordText).Is(SemanticState.Focused)).IsTrue();
+
+        host.Type("ab"); // one input event
+        host.Key(Keys.Backspace);
+        host.Settle();
+        await Assert.That(app.Changes).IsEqualTo(2);
+
+        host.Click("Ask", Role.Button);
+        host.Key(Keys.Tab, KeyModifiers.Shift);
+        host.Click("Password");
+        host.Settle();
+        await Assert.That(host.Find("Password", Role.PasswordText).Is(SemanticState.Focused)).IsTrue();
+
+        host.TypeInto("Password", "xyz");
+        host.Settle();
+        await Assert.That(app.Password.Text.ToString()).IsEqualTo("xyz");
+    }
+
+    // A wrong password keeps the field red while it has the focus, which it does then, as the dialog's only field: the
+    // focus ring was the accent, and only the line under it said what was wrong.
+    [Test]
+    public async Task AFocusedFieldWhoseValueIsWrongHasARingInTheErrorColour()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new AskPasswordApp { Wrong = true };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 160, Fonts = fonts });
+        host.Settle();
+        host.Key(Keys.Tab);
+        host.Key(Keys.Tab);
+        host.Settle();
+        SemanticNode field = host.Find("Password", Role.PasswordText);
+        await Assert.That(field.Is(SemanticState.Focused)).IsTrue();
+        await Assert.That(field.Is(SemanticState.Invalid)).IsTrue();
+        RectF box = app.BoundsOf("password");
+        ReadOnlySpan<byte> edge = host.Capture().Pixel((int)box.X, (int)(box.Y + box.Height / 2));
+        ColorF error = app.Theme.Error;
+        int[] edgeColour = [edge[0], edge[1], edge[2]];
+        int[] errorColour = [(int)(error.R * 255), (int)(error.G * 255), (int)(error.B * 255)];
+        for (int channel = 0; channel < 3; channel++)
+        {
+            await Assert.That(Math.Abs(edgeColour[channel] - errorColour[channel])).IsLessThan(40)
+                .Because($"the ring's left edge is {string.Join(",", edgeColour)}");
+        }
+    }
+}

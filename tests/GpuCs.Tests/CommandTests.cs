@@ -72,6 +72,32 @@ internal sealed class QuietFieldApp : UiApp
 }
 
 /// <summary>
+/// A report of checksums: a table for its rows and columns, which keeps its own selection and sort, given no command.
+/// </summary>
+internal sealed class QuietTableApp : UiApp
+{
+    public readonly TableState Checksums = new(new TableColumn("File", 160), new TableColumn("CRC32", 100));
+    public int ShownSelected;
+
+    protected override void Render(Ui<Command> ui)
+    {
+        ShownSelected = Checksums.SelectedCount;
+        using (Element<Command> table = ui.Table(Checksums, 20, key: "checksums", label: "Checksums", grow: true))
+        {
+            VirtualWindow rows = table.RowsOnScreen;
+            for (int row = rows.First; row < rows.End; row++)
+            {
+                using (ui.TableRow(Checksums, row))
+                {
+                    ui.Text($"file {row}.txt", key: 1);
+                    ui.Text("1c291ca3", key: 2);
+                }
+            }
+        }
+    }
+}
+
+/// <summary>
 /// A page whose commands do work off the app thread, as opening a file or asking a server would: one awaits it in an
 /// <c>async void</c> command, one starts a task it doesn't await and tracks it, one never finishes.
 /// </summary>
@@ -275,6 +301,21 @@ public class CommandTests
         await Assert.That(app.ItemsPerPage.Value).IsEqualTo(30);
         await Assert.That(app.Renders).IsGreaterThan(rendersBefore);
         await Assert.That(app.ShownItemsPerPage).IsEqualTo(30);
+    }
+
+    // A table had to be given a command the page kept nothing from, which couldn't be static and so needed CA1822
+    // silenced: given none, it still selects and the window renders again.
+    [Test]
+    public async Task ATableGivenNoCommandSelectsAndRendersAgain()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new QuietTableApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Click("file 3.txt");
+        host.Settle();
+        await Assert.That(app.Checksums.IsSelected(3)).IsTrue();
+        await Assert.That(app.ShownSelected).IsEqualTo(1);
     }
 
     [Test]

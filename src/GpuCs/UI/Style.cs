@@ -126,6 +126,11 @@ public record struct LayoutStyle
     /// its min size, as CSS's flex-shrink does: a fixed <c>Width()</c> is then where it starts, not what it must be.
     /// </summary>
     public bool Shrink;
+    /// <summary>
+    /// Never gives way along the parent's main axis, as CSS's <c>flex-shrink: 0</c>: set by <c>shrink: false</c>, it
+    /// keeps an ellipsised or wrapping text, or a growing child, at its size where it would shrink by default.
+    /// </summary>
+    public bool KeepsSize;
     public Axis Direction;
     public Align AlignItems;
     /// <summary>This child's own cross-axis placement, over its parent's <see cref="AlignItems"/> (null: the parent's).
@@ -415,9 +420,11 @@ public readonly record struct Outline(Edges Widths, ColorF Color)
 }
 
 /// <summary>
-/// Where a pinned element sits in its parent's padding box, <c>pin: (Align.End, Align.Start)</c>, then moved by
-/// <see cref="Dx"/> and <see cref="Dy"/>: <c>pin: (Align.Center, Align.End, 0, -14)</c> is a "jump to latest" button
-/// over the bottom of a list.
+/// Where a pinned element sits inside its parent's padding (its content box, not CSS's padding box),
+/// <c>pin: (Align.End, Align.Start)</c>, then moved by <see cref="Dx"/> and <see cref="Dy"/>:
+/// <c>pin: (Align.Center, Align.End, 0, -14)</c> is a "jump to latest" button over the bottom of a list. A negative
+/// offset reaches back into the padding: a row padded 40 on the left draws a guide line 10 from its edge with
+/// <c>pin: (Align.Start, Align.Start, -30, 0)</c>.
 /// </summary>
 public readonly record struct PinPosition(Align X, Align Y, float Dx = 0, float Dy = 0)
 {

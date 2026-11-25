@@ -80,7 +80,8 @@ management); every element call takes any setting as a named argument
 (`key: padding: gap: grow: share: fill: border: (1, colour) radius: fontSize: bold: textColor: onClick: label:`),
 and the chained form `ui.Row().Gap(8)` still works for anything without one. A `[Command]` method in a partial
 class becomes `AddCommand`, or `RemoveCommand(id)` for one taking a value; the window renders again after each.
-A field given no command (`ui.DateField(_from, label: "From")`) keeps its own value and re-renders as it changes.
+A field given no command (`ui.DateField(_from, label: "From")`) keeps its own value and re-renders as it changes;
+so does a table (`ui.Table(state, count, key: "files")`), which keeps its selection and sort.
 
 `dotnet run -- --headless -c "size 900 600; check; sweep; shot a.png"` checks it; AGENTS.md has the loop and a session
 kept open (`tail -f cmds.txt | dotnet run --no-build -- --headless > out.log`, 0.1 s a command, not 5 to 8 s a run).
@@ -99,11 +100,14 @@ means the dialog's element (`click "Refund" button`).
   breakpoints `ui.Below(w)`, `ui.ByWidth(w, narrow, wide)`. Side by side when wide, stacked when narrow:
   `ui.Row(gap: 16).Direction(narrow ? Axis.Column : Axis.Row)`, its columns `share: true` (stacked, each keeps
   its height). A value worked out from state goes in a local before the call: `bool stacked = ui.Below(900);` then
-  `ui.Column(fillWidth: stacked, share: !stacked)`. Over its parent, out of flow: `pin: (Align.End, Align.Start)`,
-  or moved from there, `pin: (Align.Center, Align.End, 0, -14)`.
+  `ui.Column(fillWidth: stacked, share: !stacked)`. What shrinks by default (an ellipsised or wrapping text, a growing
+  child) keeps its size with `shrink: false`. Over its parent, out of flow: `pin: (Align.End, Align.Start)`,
+  or moved from there, `pin: (Align.Center, Align.End, 0, -14)`. Both count from inside the parent's padding.
 - Gradients: `gradient: GradientFill.Linear(from, to, 90)` (`Radial`, `Stripes`).
 - Look: `Fill Border(1, theme.Border) Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
-  Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another.
+  Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another. A path keeps its end with
+  `ellipsisAt: EllipsisAt.Start` (or `Middle`). Code and checksums: `font: FontId.Monospace`, the system's.
+  A checkbox's, radio button's or switch's `textColor:` is its label's.
 - Controls: `Button(SaveCommand, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Button(BackCommand, Icons.Back, "Orders")`
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text add
   `.Label("Close")`), `Checkbox Switch Radio RadioGroup
@@ -122,7 +126,9 @@ means the dialog's element (`click "Refund" button`).
   error that appears under a field), `ScrollToRow("listKey", row)` (a row of a Virtualize list that isn't realised
   yet), `BoundsOf`, `PointerIsIn("key")` and `FocusIsIn("key")` (a panel closing on a timer stays while used); a key
   is an int or a string, `key: "ing-7-name"` then `ui.Focus("ing-7-name")`. A miss (no element with that key) is
-  printed by the headless script as `note:`.
+  printed by the headless script as `note:`. `ui.SetClipboardText(text)` and `ui.ClipboardText()` copy and paste;
+  `ui.IsHeadless` is true under `--headless` and in tests (don't open a file manager then). `error: "Wrong password"`
+  on a field turns its border, and its focus ring, red and marks it invalid.
 - Files and popups: `ShowFileDialog(ui, new FileDialog { Kind = FileDialogKind.Open, AllowMany = true },
   OpenedCommand)`, then `FileDialogAnswer.Paths` in that command (empty if cancelled; headless `dialog a.txt b.txt`
   answers it). `using (ui.Popup(PopupPlacement.AboveEnd, onDismiss: CloseCommand))` inside the button it opens from

@@ -119,8 +119,10 @@ public sealed unsafe class FontLibrary : IDisposable
 
     /// <summary>
     /// Registers a regular (id 0), bold (id 1), italic (id 2) and bold italic (id 3) UI sans-serif from well-known
-    /// system locations (a missing italic is the upright font). <c>GPUCS_FONT</c>, <c>GPUCS_FONT_BOLD</c>,
-    /// <c>GPUCS_FONT_ITALIC</c> and <c>GPUCS_FONT_BOLD_ITALIC</c> override them. Returns null if none is found.
+    /// system locations (a missing italic is the upright font), and a monospace face (id 4,
+    /// <see cref="FontId.Monospace"/>; the regular where there is none). <c>GPUCS_FONT</c>, <c>GPUCS_FONT_BOLD</c>,
+    /// <c>GPUCS_FONT_ITALIC</c>, <c>GPUCS_FONT_BOLD_ITALIC</c> and <c>GPUCS_FONT_MONO</c> override them. Returns null
+    /// if none is found.
     /// Characters these fonts lack are drawn with fallback fonts found on demand (fontconfig on Linux,
     /// a list of well-known fonts elsewhere); <c>GPUCS_FONT_FALLBACK=0</c> turns that off.
     /// </summary>
@@ -144,11 +146,13 @@ public sealed unsafe class FontLibrary : IDisposable
         string boldItalic = Pick("GPUCS_FONT_BOLD_ITALIC", app?.BoldItalic)
             ?? FirstExisting(BoldItalicCandidates)
             ?? bold;
+        string monospace = Pick("GPUCS_FONT_MONO", app?.Monospace) ?? FirstExisting(MonospaceCandidates) ?? regular;
         var library = new FontLibrary();
         library.Add(regular);
         library.Add(bold);
         library.Add(italic);
         library.Add(boldItalic);
+        library.Add(monospace);
         library.DiscoverFallbacks = Environment.GetEnvironmentVariable("GPUCS_FONT_FALLBACK") != "0";
         return library;
     }
@@ -435,6 +439,19 @@ public sealed unsafe class FontLibrary : IDisposable
         @"C:\Windows\Fonts\seguisbi.ttf",
         "/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf",
         "/Library/Fonts/Arial Bold Italic.ttf",
+    ];
+
+    private static readonly string[] MonospaceCandidates =
+    [
+        "/usr/share/fonts/google-noto/NotoSansMono-Regular.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf",
+        "/usr/share/fonts/noto/NotoSansMono-Regular.ttf",
+        "/usr/share/fonts/liberation-mono-fonts/LiberationMono-Regular.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+        "/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        @"C:\Windows\Fonts\consola.ttf",
+        "/System/Library/Fonts/Menlo.ttc",
     ];
 
     // COLR emoji fonts, used where fontconfig is not available and cairo is (unverified paths).
@@ -1438,7 +1455,7 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
     }
 }
 
-/// <summary>The files of an app's own UI faces (<see cref="FontLibrary.CreateDefault(UiFontFiles?)"/>): ids 0 to 3.
+/// <summary>The files of an app's own UI faces (<see cref="FontLibrary.CreateDefault(UiFontFiles?)"/>): ids 0 to 4.
 /// The bold may be any heavier weight (a semibold, say): it is what <c>Bold()</c> draws.</summary>
 public sealed record UiFontFiles
 {
@@ -1446,4 +1463,7 @@ public sealed record UiFontFiles
     public string? Bold { get; init; }
     public string? Italic { get; init; }
     public string? BoldItalic { get; init; }
+
+    /// <summary>The monospace face, id 4 (<see cref="FontId.Monospace"/>).</summary>
+    public string? Monospace { get; init; }
 }

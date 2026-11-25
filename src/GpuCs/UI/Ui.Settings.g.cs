@@ -28,7 +28,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -64,6 +64,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -74,6 +75,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -86,8 +88,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -109,7 +111,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -145,6 +147,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -155,6 +158,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -167,8 +171,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -190,7 +194,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -226,6 +230,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -236,6 +241,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -248,8 +254,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -272,7 +278,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -308,6 +314,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -318,6 +325,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -330,8 +338,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -354,7 +362,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -390,6 +398,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -400,6 +409,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -412,8 +422,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -435,7 +445,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -471,6 +481,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -481,6 +492,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -493,8 +505,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -517,7 +529,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -553,6 +565,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -563,6 +576,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -575,8 +589,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -598,7 +612,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -634,6 +648,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -644,6 +659,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -656,8 +672,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -679,7 +695,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -715,6 +731,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -725,6 +742,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -737,8 +755,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -760,7 +778,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -796,6 +814,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -806,6 +825,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -818,8 +838,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -841,7 +861,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -877,6 +897,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -887,6 +908,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -899,8 +921,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -923,7 +945,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -959,6 +981,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -969,6 +992,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -981,8 +1005,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1004,7 +1028,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -1040,6 +1064,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -1050,6 +1075,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -1062,8 +1088,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1086,7 +1112,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -1122,6 +1148,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -1132,6 +1159,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -1144,8 +1172,8 @@ public sealed partial class Ui<TMsg>
             fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
             columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
             showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1169,7 +1197,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -1205,6 +1233,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -1215,6 +1244,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -1227,8 +1257,8 @@ public sealed partial class Ui<TMsg>
             fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
             columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
             showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1252,7 +1282,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -1288,6 +1318,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -1298,6 +1329,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -1310,8 +1342,8 @@ public sealed partial class Ui<TMsg>
             fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
             columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
             showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1334,7 +1366,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -1370,6 +1402,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -1380,6 +1413,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -1392,8 +1426,8 @@ public sealed partial class Ui<TMsg>
             fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
             columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
             showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1418,7 +1452,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -1454,6 +1488,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -1464,6 +1499,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -1476,8 +1512,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1500,7 +1536,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -1536,6 +1572,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -1546,6 +1583,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -1558,8 +1596,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1582,7 +1620,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -1618,6 +1656,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -1628,6 +1667,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -1640,8 +1680,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1666,7 +1706,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -1702,6 +1742,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -1712,6 +1753,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -1725,8 +1767,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1749,7 +1791,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -1785,6 +1827,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -1795,6 +1838,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -1807,8 +1851,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1831,7 +1875,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -1867,6 +1911,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -1877,6 +1922,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -1889,8 +1935,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1913,7 +1959,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -1949,6 +1995,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -1959,6 +2006,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -1971,8 +2019,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1994,7 +2042,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -2030,6 +2078,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -2040,6 +2089,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -2052,8 +2102,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -2075,7 +2125,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -2111,6 +2161,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -2121,6 +2172,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -2133,8 +2185,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -2156,7 +2208,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -2192,6 +2244,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -2202,6 +2255,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -2214,8 +2268,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2237,7 +2291,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -2273,6 +2327,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -2283,6 +2338,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -2295,8 +2351,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2318,7 +2374,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -2354,6 +2410,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -2364,6 +2421,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -2376,8 +2434,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2399,7 +2457,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -2435,6 +2493,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -2445,6 +2504,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -2457,8 +2517,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2480,7 +2540,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -2516,6 +2576,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -2526,6 +2587,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -2538,8 +2600,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2563,7 +2625,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -2599,6 +2661,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -2609,6 +2672,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -2621,8 +2685,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2644,7 +2708,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -2680,6 +2744,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -2690,6 +2755,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -2702,8 +2768,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2724,7 +2790,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -2760,6 +2826,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -2770,6 +2837,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -2782,8 +2850,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2804,7 +2872,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -2840,6 +2908,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -2850,6 +2919,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -2862,8 +2932,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2884,7 +2954,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -2920,6 +2990,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -2930,6 +3001,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -2942,8 +3014,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2966,7 +3038,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -3002,6 +3074,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -3012,6 +3085,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -3024,8 +3098,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3048,7 +3122,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -3084,6 +3158,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -3094,6 +3169,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -3106,8 +3182,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3131,7 +3207,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -3167,6 +3243,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -3177,6 +3254,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -3189,8 +3267,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3213,7 +3291,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -3249,6 +3327,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -3259,6 +3338,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -3271,8 +3351,8 @@ public sealed partial class Ui<TMsg>
             fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
             columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
             showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3294,7 +3374,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -3330,6 +3410,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -3340,6 +3421,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -3352,8 +3434,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -3376,7 +3458,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -3412,6 +3494,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -3422,6 +3505,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -3434,8 +3518,8 @@ public sealed partial class Ui<TMsg>
             fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
             columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
             showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3458,7 +3542,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -3494,6 +3578,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -3504,6 +3589,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -3516,8 +3602,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3541,7 +3627,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -3577,6 +3663,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -3587,6 +3674,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -3599,8 +3687,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3625,7 +3713,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -3661,6 +3749,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -3671,6 +3760,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -3684,8 +3774,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3706,7 +3796,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -3742,6 +3832,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -3752,6 +3843,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -3764,8 +3856,8 @@ public sealed partial class Ui<TMsg>
             fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
             columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
             showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3787,7 +3879,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -3823,6 +3915,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -3833,6 +3926,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -3845,8 +3939,8 @@ public sealed partial class Ui<TMsg>
             fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
             columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
             showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3871,7 +3965,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -3907,6 +4001,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -3917,6 +4012,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -3930,8 +4026,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3956,7 +4052,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -3992,6 +4088,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -4002,6 +4099,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -4015,8 +4113,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4042,7 +4140,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -4078,6 +4176,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -4088,6 +4187,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -4101,8 +4201,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4125,7 +4225,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -4161,6 +4261,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -4171,6 +4272,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -4183,8 +4285,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4207,7 +4309,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -4243,6 +4345,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -4253,6 +4356,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -4265,8 +4369,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4290,7 +4394,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -4326,6 +4430,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -4336,6 +4441,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -4348,8 +4454,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4372,7 +4478,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -4408,6 +4514,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -4418,6 +4525,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -4430,8 +4538,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4458,7 +4566,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -4491,6 +4599,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -4500,6 +4609,7 @@ public sealed partial class Ui<TMsg>
         TMsg? onDoubleClick = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -4513,8 +4623,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            null, null, false, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, null, windowDrag, disabled, busy);
+            null, null, false, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, null, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4539,7 +4649,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -4575,6 +4685,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -4585,6 +4696,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -4597,8 +4709,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4623,7 +4735,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -4659,6 +4771,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -4669,6 +4782,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -4681,8 +4795,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -4707,7 +4821,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -4743,6 +4857,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -4753,6 +4868,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -4765,8 +4881,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -4790,7 +4906,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -4826,6 +4942,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -4836,6 +4953,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -4848,8 +4966,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -4874,7 +4992,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -4910,6 +5028,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -4920,6 +5039,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -4932,8 +5052,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -4955,7 +5075,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -4991,6 +5111,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -5001,6 +5122,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -5013,8 +5135,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5037,7 +5159,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -5073,6 +5195,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -5083,6 +5206,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -5095,8 +5219,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -5119,7 +5243,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -5155,6 +5279,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -5165,6 +5290,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -5177,8 +5303,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5200,7 +5326,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -5236,6 +5362,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -5246,6 +5373,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -5258,8 +5386,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5281,7 +5409,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -5317,6 +5445,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -5327,6 +5456,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -5339,8 +5469,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5362,7 +5492,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -5398,6 +5528,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -5408,6 +5539,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -5420,8 +5552,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -5443,7 +5575,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -5479,6 +5611,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -5489,6 +5622,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -5501,8 +5635,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5523,7 +5657,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -5559,6 +5693,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -5569,6 +5704,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -5581,8 +5717,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -5604,7 +5740,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -5640,6 +5776,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -5650,6 +5787,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -5662,8 +5800,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5687,7 +5825,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -5723,6 +5861,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -5733,6 +5872,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -5745,8 +5885,8 @@ public sealed partial class Ui<TMsg>
             fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
             columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
             showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5769,7 +5909,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -5805,6 +5945,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -5815,6 +5956,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -5827,8 +5969,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5852,7 +5994,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -5888,6 +6030,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -5898,6 +6041,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -5910,8 +6054,8 @@ public sealed partial class Ui<TMsg>
             fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
             columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
             showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -5936,7 +6080,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -5972,6 +6116,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -5982,6 +6127,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -5995,8 +6141,8 @@ public sealed partial class Ui<TMsg>
             fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
             columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
             showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -6017,7 +6163,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -6053,6 +6199,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -6063,6 +6210,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -6075,8 +6223,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -6101,7 +6249,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -6137,6 +6285,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -6147,6 +6296,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -6159,8 +6309,8 @@ public sealed partial class Ui<TMsg>
             fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
             columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
             showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -6182,7 +6332,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -6218,6 +6368,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -6228,6 +6379,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -6240,8 +6392,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -6263,7 +6415,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -6299,6 +6451,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -6309,6 +6462,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -6321,8 +6475,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -6346,7 +6500,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -6382,6 +6536,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -6392,6 +6547,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -6404,8 +6560,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -6429,7 +6585,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -6465,6 +6621,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -6487,8 +6644,8 @@ public sealed partial class Ui<TMsg>
             fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center, wrapItems,
             columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip, opacity,
             showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate, fontSize,
-            font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss,
-            onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick, onChange,
+            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, null, disabled, busy);
         return Open(element);
     }
 
@@ -6512,7 +6669,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -6548,6 +6705,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -6558,6 +6716,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -6570,8 +6729,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -6598,7 +6757,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight = false,
         bool grow = false,
         bool share = false,
-        bool shrink = false,
+        bool? shrink = null,
         Edges? padding = null,
         Edges? margin = null,
         float? gap = null,
@@ -6634,6 +6793,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor = null,
         bool wrap = false,
         bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
         float? lineHeight = null,
         float? letterSpacing = null,
         TextAlign? textAlign = null,
@@ -6644,6 +6804,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
         bool windowDrag = false,
+        string? error = null,
         bool disabled = false,
         bool busy = false,
         [CallerFilePath] string callerFile = "",
@@ -6657,8 +6818,8 @@ public sealed partial class Ui<TMsg>
             fillWidth, fillHeight, grow, share, shrink, padding, margin, gap, alignItems, justify, alignSelf, center,
             wrapItems, columns, absolute, pin, fill, gradient, hoverFill, pressedFill, radius, border, shadow, clip,
             opacity, showOnHover, hideOnHover, focusRing, morph, scroll, scrollbars, stickToEnd, transition, animate,
-            fontSize, font, bold, textColor, wrap, ellipsis, lineHeight, letterSpacing, textAlign, onClick, onChange,
-            onDismiss, onDoubleClick, onDrag, cursor, windowDrag, disabled, busy);
+            fontSize, font, bold, textColor, wrap, ellipsis, ellipsisAt, lineHeight, letterSpacing, textAlign, onClick,
+            onChange, onDismiss, onDoubleClick, onDrag, cursor, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -6679,7 +6840,7 @@ public sealed partial class Ui<TMsg>
         bool fillHeight,
         bool grow,
         bool share,
-        bool shrink,
+        bool? shrink,
         Edges? padding,
         Edges? margin,
         float? gap,
@@ -6715,6 +6876,7 @@ public sealed partial class Ui<TMsg>
         ColorF? textColor,
         bool wrap,
         bool ellipsis,
+        EllipsisAt? ellipsisAt,
         float? lineHeight,
         float? letterSpacing,
         TextAlign? textAlign,
@@ -6725,6 +6887,7 @@ public sealed partial class Ui<TMsg>
         (PointerDrag Drag, TMsg Moved)? onDrag,
         PointerCursor? cursor,
         bool windowDrag,
+        string? error,
         bool disabled,
         bool busy)
     {
@@ -6803,9 +6966,9 @@ public sealed partial class Ui<TMsg>
             element.Share();
         }
 
-        if (shrink)
+        if (shrink.HasValue)
         {
-            element.Shrink();
+            element.Shrink(shrink.Value);
         }
 
         if (padding.HasValue)
@@ -6983,6 +7146,11 @@ public sealed partial class Ui<TMsg>
             element.Ellipsis();
         }
 
+        if (ellipsisAt.HasValue)
+        {
+            element.Ellipsis(ellipsisAt.Value);
+        }
+
         if (lineHeight.HasValue)
         {
             element.LineHeight(lineHeight.Value);
@@ -7031,6 +7199,11 @@ public sealed partial class Ui<TMsg>
         if (windowDrag)
         {
             element.WindowDrag();
+        }
+
+        if (error != null)
+        {
+            element.Error(error);
         }
 
         if (disabled)
