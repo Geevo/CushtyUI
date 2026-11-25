@@ -138,6 +138,41 @@ internal sealed class StripedTableApp : UiApp<TableMsg>
     }
 }
 
+// Six columns wider than the window, some with minimums near their widths, as a file search's are.
+internal sealed class NarrowTableApp : UiApp<TableMsg>
+{
+    public const int Width = 560;
+    public readonly TableState Table = new(
+        new TableColumn("Name", 300, 120),
+        new TableColumn("Location", 220, 64),
+        new TableColumn("Size", 96, 60),
+        new TableColumn("Packed", 96, 60),
+        new TableColumn("Modified", 168, 90),
+        new TableColumn("Type", 160, 70));
+
+    protected override void Render(Ui<TableMsg> ui)
+    {
+        ui.Root.Fill(ui.Theme.Background);
+        using (ChildScope<TableMsg> rows = ui.Table(Table, 3, new TableMsg(1)).Key("found").Label("Found").Begin())
+        {
+            for (int row = rows.First; row < rows.End; row++)
+            {
+                using (ui.TableRow(Table, row))
+                {
+                    for (int column = 0; column < 6; column++)
+                    {
+                        ui.Text("x").Key(column);
+                    }
+                }
+            }
+        }
+    }
+
+    protected override void Update(UiContext ctx, TableMsg msg)
+    {
+    }
+}
+
 public class TableTests
 {
     private static HeadlessHost Open(TableApp app, FontLibrary fonts, float scale = 1) =>
@@ -492,5 +527,31 @@ public class TableTests
 
         await Assert.That(Probe(1)).IsEqualTo(Probe(0));
         await Assert.That(Probe(3)).IsNotEqualTo(Probe(2));
+    }
+
+    // Columns that reach their MinWidth keep it and the others give what they couldn't, so the row fits the table.
+    [Test]
+    public async Task ColumnsAtTheirMinimumLeaveTheRestOfTheShortfallToTheOthers()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NarrowTableApp();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = NarrowTableApp.Width, Height = 300, Fonts = fonts });
+        host.Settle();
+        SemanticNode table = host.Find("Found", Role.Table);
+        string[] headers = ["Name", "Location", "Size", "Packed", "Modified", "Type"];
+        float total = 0;
+        foreach (string header in headers)
+        {
+            total += host.Find(header, Role.ColumnHeader).Bounds.Width;
+        }
+
+        await Assert.That(host.Find("Type", Role.ColumnHeader).Bounds.Right).IsLessThanOrEqualTo(table.Bounds.Right);
+        await Assert.That(total).IsEqualTo(NarrowTableApp.Width - 8f).Within(1f);
+        await Assert.That(host.Find("Size", Role.ColumnHeader).Bounds.Width).IsEqualTo(60f);
+        await Assert.That(host.Find("Name", Role.ColumnHeader).Bounds.Width).IsGreaterThan(120f);
+        await Assert.That(string.Join("\n", host.Check().FindAll(problem => problem.Code is "cut-off")))
+            .IsEqualTo("");
     }
 }

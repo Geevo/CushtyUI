@@ -2752,7 +2752,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         float free = innerMain - baseTotal;
         // Overflow along a scrolling axis scrolls; otherwise growable children give the space back.
         bool scrollsMain = (layout.Scroll & (row ? ScrollMode.Horizontal : ScrollMode.Vertical)) != 0;
-        float shrink = !scrollsMain && free < 0 && shrinkTotal > 0 ? MathF.Min(1, -free / shrinkTotal) : 0;
+        float shrink = !scrollsMain && free < 0 && shrinkTotal > 0
+            ? ShrinkFactor(index, row, -free, shrinkTotal, byContent)
+            : 0;
 
         // A growing child that reaches its max size keeps it, and the others share what it couldn't take, as in CSS.
         bool capping = growTotal > 0 && free > 0;
@@ -3949,6 +3951,47 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // proportion to their size. Growable text that does neither keeps its width, as a CSS flex item never shrinks below
     // its content: shrunk, it drew under the value beside it ("Estimated cost" over "$1,831.70"), where kept, it runs
     // past the line, which a clip or ElementChecks' text-fit shows.
+    // How far shrinking children give way, as a share of their size, to take up a deficit along the main axis. One
+    // that reaches its min size keeps it, and the others give what it couldn't, as in CSS: a table's columns at their
+    // MinWidth leave the rest of the shortfall to the columns that can still give.
+    private float ShrinkFactor(int parent, bool row, float deficit, float shrinkTotal, bool byContent)
+    {
+        float factor = MathF.Min(1, deficit / shrinkTotal);
+        for (int pass = 0; pass < 64 && factor < 1; pass++)
+        {
+            float pinnedGive = 0, freeBasis = 0;
+            for (int child = _nodes[parent].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+            {
+                ref Node node = ref _nodes[child];
+                if (node.Layout.Absolute || node.IsSpan || !Shrinks(child, GrowWeight(ref node.Layout, row), row))
+                {
+                    continue;
+                }
+
+                float basis = Basis(child, row, byContent);
+                float least = row ? node.Layout.MinWidth : node.Layout.MinHeight;
+                if (basis * (1 - factor) < least)
+                {
+                    pinnedGive += MathF.Max(0, basis - least);
+                }
+                else
+                {
+                    freeBasis += basis;
+                }
+            }
+
+            float next = freeBasis > 0 ? MathF.Min(1, (deficit - pinnedGive) / freeBasis) : factor;
+            if (next <= factor + 1e-6f)
+            {
+                break;
+            }
+
+            factor = next;
+        }
+
+        return factor;
+    }
+
     private bool Shrinks(int child, float grow, bool row)
     {
         ref Node node = ref _nodes[child];
