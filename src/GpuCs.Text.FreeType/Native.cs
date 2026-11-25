@@ -68,6 +68,12 @@ internal struct FT_Vector
     public CLong X, Y;
 }
 
+// A 2x2 transform in 16.16 fixed point, applied to a glyph's outline as it loads.
+internal struct FT_Matrix
+{
+    public CLong XX, XY, YX, YY;
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct HarfBuzzGlyphInfo
 {
@@ -136,7 +142,7 @@ internal static unsafe partial class FT
         FT_FaceRec* face, CLong width, CLong height, uint horizontalResolution, uint verticalResolution);
 
     [LibraryImport(Lib)]
-    public static partial void FT_Set_Transform(FT_FaceRec* face, nint matrix, FT_Vector* delta);
+    public static partial void FT_Set_Transform(FT_FaceRec* face, FT_Matrix* matrix, FT_Vector* delta);
 
     [LibraryImport(Lib)]
     public static partial int FT_Load_Glyph(FT_FaceRec* face, uint glyphIndex, int loadFlags);

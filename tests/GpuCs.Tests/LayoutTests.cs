@@ -81,6 +81,25 @@ public class LayoutTests
         await Assert.That((folder.X, folder.Width)).IsEqualTo((whole, 200 - whole)).Because("the folder has the rest");
     }
 
+    // A minWidth below what a child's content gives it lets the child shrink to it in a row short of room, as CSS's
+    // min-width: 0 does a flex item: a growing field with a placeholder kept its text's width and ran past the row.
+    [Test]
+    public async Task AMinWidthBelowTheContentLetsAChildShrink()
+    {
+        var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
+        var ui = new Ui<Msg>();
+        ui.Reset(400, 100);
+        using (ui.Row().Key(1).Width(200).Begin())
+        {
+            ui.Box().Key(1).Size(120, 10);
+            ui.TextField(new TextEditor(), "Find a path longer than the row").Key(2).Grow().MinWidth(0);
+        }
+
+        tree.Update(ui, 0);
+        int row = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        await Assert.That(tree.LayoutRect(tree.FindChild(row, 2)).Width).IsEqualTo(80f);
+    }
+
     // ---- Placing one child: AlignSelf -----------------------------------------------------------------------------
 
     [Test]

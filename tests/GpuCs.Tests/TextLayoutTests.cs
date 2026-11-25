@@ -75,6 +75,25 @@ public class TextLayoutTests
         }
     }
 
+    // A tab was the font's missing glyph, one box wide: a Makefile read "□cargo build". It reaches the next stop,
+    // tabSize spaces apart (8 unless set), drawn as a space. A space is 5 px here.
+    [Test]
+    [Arguments("a\tb", 4, 20f)]
+    [Arguments("abcd\tb", 4, 40f)]
+    [Arguments("abc\tb", 4, 20f)]
+    [Arguments("a\tb", 0, 40f)]
+    public async Task ATabReachesTheNextStop(string text, int tabSize, float lastX)
+    {
+        var layout = new TextLayout();
+        layout.Layout(Shaper, text, Style() with { TabSize = (byte)tabSize }, 0);
+        var output = new LayoutGlyph[8];
+        int count = layout.Place(Shaper, contentWidth: 200, contentHeight: 10, ref output);
+        LayoutGlyph last = output[count - 1];
+        await Assert.That((char)last.Glyph).IsEqualTo('b');
+        await Assert.That(last.X).IsEqualTo(lastX);
+        await Assert.That((char)output[text.IndexOf('\t')].Glyph).IsEqualTo(' ');
+    }
+
     [Test]
     public async Task AlignmentAndVerticalCentring()
     {

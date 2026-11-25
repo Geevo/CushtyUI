@@ -534,7 +534,11 @@ fn shade(in: VsOut) -> vec4f {
             }
 
             var t: f32;
-            if (q.params.w > 2.5) {
+            if (q.params.w < -0.1) {
+                // Checker: squares of the two colours in turn, counted from the rect's top left.
+                let cell = floor((p + half_size) / (-q.params.w * s));
+                t = select(0.0, 1.0, abs((cell.x + cell.y) % 2.0) > 0.5);
+            } else if (q.params.w > 2.5) {
                 // Stripes: bands of the two colours in turn along the angle, counted from the rect's start edge.
                 let dir = vec2f(sin(q.params.x), -cos(q.params.x));
                 let from_start = dot(p, dir) + abs(half_size.x * dir.x) + abs(half_size.y * dir.y);

@@ -52,6 +52,30 @@ public sealed class ListRows
     internal float AnchorWithin;
     // Set until the list is first laid out: then it starts at its end if it sticks to its end.
     internal bool Fresh = true;
+    // ShowAtTop's row and how far into it, until the list is next laid out; -1 for none.
+    internal int WantRow = -1;
+    internal float WantWithin;
+
+    /// <summary>
+    /// The row at the top of the view, as last presented or as <see cref="ShowAtTop"/> asked: a reader's "Line 1,234".
+    /// Read it in render; the list's <c>moved</c> message comes when it changes.
+    /// </summary>
+    public int TopRow => WantRow >= 0 ? WantRow : Math.Max(0, AnchorRow);
+
+    /// <summary>How far into <see cref="TopRow"/> the view starts, in logical px.</summary>
+    public float TopWithin => WantRow >= 0 ? WantWithin : AnchorWithin;
+
+    /// <summary>
+    /// Puts <paramref name="row"/> at the top of the view, <paramref name="within"/> px into it, when the list is next
+    /// laid out: go to a line with three of context above it by asking for the line three before. Near the end the
+    /// list stops at its end, as a scroller does. Call it from a command.
+    /// </summary>
+    public void ShowAtTop(int row, float within = 0)
+    {
+        WantRow = Math.Max(0, row);
+        WantWithin = MathF.Max(0, within);
+        AtEnd = false;
+    }
 
     /// <summary>
     /// Forgets every row and its height and starts again with <paramref name="count"/> rows (another chat).
@@ -68,6 +92,7 @@ public sealed class ListRows
         AtEnd = true;
         NearStart = false;
         Fresh = true;
+        WantRow = -1;
         Version++;
     }
 

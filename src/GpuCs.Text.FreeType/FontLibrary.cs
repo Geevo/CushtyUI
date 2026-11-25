@@ -12,7 +12,7 @@ public sealed unsafe class FontLibrary : IDisposable
 {
     internal readonly record struct FontData(
         nint Blob, nint Data, int Length, int FaceIndex, string Path, bool Fallback, bool Emoji = false,
-        bool NoLigatures = false);
+        bool NoLigatures = false, bool Oblique = false);
 
     private FontData[] _fonts = new FontData[8];
     private int _count;
@@ -51,10 +51,11 @@ public sealed unsafe class FontLibrary : IDisposable
     /// Registers a font an app names directly (regular, bold, ...). <paramref name="ligatures"/> false shapes it with
     /// the font's ligatures and contextual alternates off, as a code editor shows <c>&lt;=</c> and <c>=&gt;</c> as
     /// typed in a programming font that joins them (JetBrains Mono, Fira Code); the same file added both ways is two
-    /// fonts.
+    /// fonts. <paramref name="oblique"/> slants it as an italic would lean, for a family with no italic of its own
+    /// (Noto Sans Mono): the same file added both ways is two fonts.
     /// </summary>
-    public FontId Add(string path, int faceIndex = 0, bool ligatures = true) =>
-        AddCore(path, faceIndex, fallback: false, noLigatures: !ligatures) is int id and >= 0
+    public FontId Add(string path, int faceIndex = 0, bool ligatures = true, bool oblique = false) =>
+        AddCore(path, faceIndex, fallback: false, noLigatures: !ligatures, oblique: oblique) is int id and >= 0
             ? new FontId(id)
             : throw new FileNotFoundException("Font not found or empty.", path);
 
@@ -72,13 +73,24 @@ public sealed unsafe class FontLibrary : IDisposable
     /// </summary>
     public static bool ColorBitmapsSupported { get; } = Environment.GetEnvironmentVariable("GPUCS_COLOR_EMOJI") != "0";
 
-    private int AddCore(string path, int faceIndex, bool fallback, bool emoji = false, bool noLigatures = false)
+    private int AddCore(
+        string path,
+        int faceIndex,
+        bool fallback,
+        bool emoji = false,
+        bool noLigatures = false,
+        bool oblique = false,
+        bool reuse = true)
     {
         lock (_gate)
         {
-            for (int i = 0; i < _count; i++)
+            for (int i = 0; reuse && i < _count; i++)
             {
-                if (_fonts[i].Path == path && _fonts[i].FaceIndex == faceIndex && _fonts[i].NoLigatures == noLigatures)
+                bool same = _fonts[i].Path == path
+                    && _fonts[i].FaceIndex == faceIndex
+                    && _fonts[i].NoLigatures == noLigatures
+                    && _fonts[i].Oblique == oblique;
+                if (same)
                 {
                     // Only the shaper (the thread calling this) reads Emoji; the other fields are unchanged.
                     if (emoji && !_fonts[i].Emoji)
@@ -111,7 +123,8 @@ public sealed unsafe class FontLibrary : IDisposable
                 Volatile.Write(ref _fonts, grown);
             }
 
-            _fonts[_count] = new FontData(blob, (nint)data, (int)length, faceIndex, path, fallback, emoji, noLigatures);
+            _fonts[_count] = new FontData(
+                blob, (nint)data, (int)length, faceIndex, path, fallback, emoji, noLigatures, oblique);
             Volatile.Write(ref _count, _count + 1);
             return _count - 1;
         }
@@ -152,9 +165,59 @@ public sealed unsafe class FontLibrary : IDisposable
         library.Add(bold);
         library.Add(italic);
         library.Add(boldItalic);
-        library.Add(monospace);
+        library.AddMonospace(monospace);
         library.DiscoverFallbacks = Environment.GetEnvironmentVariable("GPUCS_FONT_FALLBACK") != "0";
         return library;
+    }
+
+    /// <summary>
+    /// Registers a monospace family as ids 4 to 7 (<see cref="FontId.Monospace"/>, <see cref="FontId.MonospaceBold"/>,
+    /// <see cref="FontId.MonospaceItalic"/>, <see cref="FontId.MonospaceBoldItalic"/>) from its regular file, finding
+    /// the others beside it by their usual names (Regular to Bold, Italic and BoldItalic; DejaVu's Oblique; Consolas'
+    /// consolab, consolai and consolaz). A family with no bold is upright regular for bold, and one with no italic is
+    /// its upright faces leaned, as a browser synthesizes them. Call it after the four UI faces, so the ids line up.
+    /// </summary>
+    public void AddMonospace(string regular)
+    {
+        string bold = FirstExisting(MonospaceStyle(regular, "Bold")) ?? regular;
+        string? italic = FirstExisting(MonospaceStyle(regular, "Italic"));
+        string? boldItalic = FirstExisting(MonospaceStyle(regular, "BoldItalic"));
+        // Each face takes its own id, a file used twice too, so ids 4 to 7 are the family's whatever it has.
+        AddFace(regular, oblique: false);
+        AddFace(bold, oblique: false);
+        AddFace(italic ?? regular, oblique: italic == null);
+        AddFace(boldItalic ?? bold, oblique: boldItalic == null);
+    }
+
+    private void AddFace(string path, bool oblique)
+    {
+        if (AddCore(path, faceIndex: 0, fallback: false, oblique: oblique, reuse: false) < 0)
+        {
+            throw new FileNotFoundException("Font not found or empty.", path);
+        }
+    }
+
+    // Where a family keeps a style beside its regular file: Noto and Liberation name it after a dash, DejaVu Sans
+    // Mono's regular has no suffix and leans as Oblique, and Consolas adds a letter.
+    private static string[] MonospaceStyle(string regular, string style)
+    {
+        string folder = Path.GetDirectoryName(regular) ?? "";
+        string name = Path.GetFileNameWithoutExtension(regular);
+        string extension = Path.GetExtension(regular);
+        string dejaVu = style.Replace("Italic", "Oblique", StringComparison.Ordinal);
+        string consolas = style switch
+        {
+            "Bold" => "b",
+            "Italic" => "i",
+            _ => "z",
+        };
+        string stem = name.EndsWith("-Regular", StringComparison.Ordinal) ? name[..^"-Regular".Length] : name;
+        return
+        [
+            Path.Combine(folder, $"{stem}-{style}{extension}"),
+            Path.Combine(folder, $"{stem}-{dejaVu}{extension}"),
+            Path.Combine(folder, $"{name}{consolas}{extension}"),
+        ];
     }
 
     private static string? Pick(string variable, string? app) =>
@@ -1200,6 +1263,9 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
     private float[] _rowSums = new float[64 * 4];      // horizontal pass of the box filter, one source row
     private int _growths;
 
+    // An oblique face leans its outlines by 0.2 of their height, about 11 degrees, as browsers synthesize an italic.
+    private const int ObliqueSlant = 0x3333;
+
     public int Growths => _growths + (_color?.Growths ?? 0);
 
     internal FreeTypeRasterizer(FontLibrary library)
@@ -1275,7 +1341,15 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
         }
 
         var delta = new FT_Vector { X = new CLong((nint)MathF.Round(subpixelX * 64)), Y = new CLong(0) };
-        FT.FT_Set_Transform(face, 0, &delta);
+        bool oblique = (uint)font.Value < (uint)_library.Count && _library[font.Value].Oblique;
+        var slant = new FT_Matrix
+        {
+            XX = new CLong(0x10000),
+            XY = new CLong(ObliqueSlant),
+            YX = new CLong(0),
+            YY = new CLong(0x10000),
+        };
+        FT.FT_Set_Transform(face, oblique ? &slant : null, &delta);
         if (FT.FT_Load_Glyph(face, glyph, FT.LoadRender | FT.LoadTargetLight) != 0)
         {
             return false;
@@ -1330,7 +1404,7 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
         // The next outline glyph must set its size again.
         _sizes[(uint)font.Value < (uint)_library.Count ? font.Value : 0] = -1;
         var zero = new FT_Vector();
-        FT.FT_Set_Transform(face, 0, &zero);
+        FT.FT_Set_Transform(face, null, &zero);
         if (FT.FT_Load_Glyph(face, glyph, FT.LoadRender | FT.LoadColor) != 0)
         {
             return false;

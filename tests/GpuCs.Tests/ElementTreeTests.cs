@@ -132,6 +132,49 @@ public class ElementTreeTests
         await Assert.That(Rect(tree, 1, 1)).IsEqualTo(new RectF(75, 62, 325, 14));
     }
 
+    // A child's max can be a share of its parent's content box, as CSS's max-height: 55%: the share holds where the
+    // parent places it, and the smaller of it and a max in pixels wins.
+    [Test]
+    public async Task AMaxCanBeAShareOfTheParent()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(400, 500);
+        using (ui.Row(height: 200))
+        {
+            using (ui.Column(grow: true, padding: 10))
+            {
+                using (ui.Column(maxHeightOfParent: 0.5f, scroll: ScrollMode.Vertical))
+                {
+                    ui.Box(height: 600);
+                }
+            }
+
+            ui.Box(width: 300, maxWidthOfParent: 0.25f, maxWidth: 90, height: 10);
+            ui.Box(width: 300, maxWidthOfParent: 0.25f, height: 10);
+        }
+
+        tree.Update(ui, 0);
+
+        await Assert.That(Rect(tree, 0, 0, 0).Height).IsEqualTo(90f);
+        await Assert.That(Rect(tree, 0, 1).Width).IsEqualTo(90f);
+        await Assert.That(Rect(tree, 0, 2).Width).IsEqualTo(100f);
+    }
+
+    // A select's height: is the height drawn, where its own 30 px minimum won; a minHeight: given with it still holds.
+    [Test]
+    public async Task ASelectsHeightWinsOverItsOwnMinimum()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(400, 300);
+        SelectOption[] options = ["One", "Two"];
+        ui.Select(new SelectState(0), options, Msg.None, height: 22, key: 1, label: "Low");
+        ui.Select(new SelectState(0), options, Msg.None, height: 22, minHeight: 26, key: 2, label: "Held");
+        tree.Update(ui, 0);
+
+        await Assert.That(Rect(tree, 0).Height).IsEqualTo(22f);
+        await Assert.That(Rect(tree, 1).Height).IsEqualTo(26f);
+    }
+
     // A list that scrolls and shrinks, under a header in a column with only a max height, as CSS's flex: its base
     // size is its content's, so it is as tall as its rows until the column reaches its max, and only then shrinks.
     [Test]

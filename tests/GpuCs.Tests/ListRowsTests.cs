@@ -225,6 +225,97 @@ public class ListRowsTests
         throw new Exception("No message in view.");
     }
 
+    // A reader of wrapped lines, which says the line at the top and goes to a line with context above it.
+    private sealed class ReaderApp : UiApp<SubMsg>
+    {
+        public const float Top = 40, ListHeight = 300;
+        public readonly string[] Lines =
+        [
+            .. Enumerable.Range(0, 500).Select(line => line % 4 == 0
+                ? $"Line {line}: a long line that wraps onto a second and a third line in a view this narrow, as text "
+                    + "set without breaks does"
+                : $"Line {line}"),
+        ];
+        public readonly ListRows Rows = new(20);
+        public int Moves, ShownTop;
+
+        public ReaderApp() => Rows.Reset(Lines.Length);
+
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            ui.Root.Fill(new ColorF(0, 0, 0, 1));
+            using (ui.Row().Key(1).Height(Top).Begin())
+            {
+                ui.Box().Key(1).Size(30, 30).OnClick(new SubMsg(1, 250)).Role(Role.Button).Label("Go to 250");
+                ui.Box().Key(2).Size(30, 30).OnClick(new SubMsg(1, 499)).Role(Role.Button).Label("Go to the end");
+            }
+
+            ShownTop = Rows.TopRow;
+            using (var rows = ui.Column().Key("reader")
+                .Width(300).Height(ListHeight)
+                .Virtualize(Rows, new SubMsg(2), new SubMsg(3)).Begin())
+            {
+                for (int i = rows.First; i < rows.End; i++)
+                {
+                    ui.Text(Lines[i]).Key(i).Wrap();
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+            switch (message.Act)
+            {
+                case 1:
+                    Rows.ShowAtTop(message.Arg - 3); // three lines of context above it
+                    break;
+                case 3:
+                    Moves++;
+                    break;
+            }
+        }
+    }
+
+    // A list of measured rows says which row is at its top, in render and with a message as it changes, and a command
+    // can put a row there.
+    [Test]
+    public async Task AListSaysWhichRowIsAtItsTopAndCanBeToldOne()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ReaderApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
+        host.Settle();
+        await Assert.That(app.ShownTop).IsEqualTo(0);
+
+        var go = host.Find("Go to 250", Role.Button).Bounds.Center;
+        host.Click(go.X, go.Y);
+        host.Settle();
+        await Assert.That(Bounds(host, app.Lines[247]).Y).IsEqualTo(ReaderApp.Top).Within(0.5f);
+        await Assert.That(Bounds(host, app.Lines[249]).Y - Bounds(host, app.Lines[248]).Y).IsGreaterThan(40f)
+            .Because("line 248 wraps, and the list measures it");
+        await Assert.That((app.Rows.TopRow, app.Rows.TopWithin)).IsEqualTo((247, 0f));
+        await Assert.That(app.ShownTop).IsEqualTo(247);
+
+        // Scrolled by the wheel: the page hears the top row change and reads the new one in render.
+        int moves = app.Moves;
+        host.Wheel(100, 200, 0, 90);
+        host.Settle();
+        await Assert.That(app.Moves).IsGreaterThan(moves);
+        await Assert.That(app.ShownTop).IsGreaterThan(247);
+        await Assert.That(app.ShownTop).IsEqualTo(app.Rows.TopRow);
+        // The next row starts where the top one, begun TopWithin above the list, ends.
+        float next = ReaderApp.Top - app.Rows.TopWithin + app.Rows.HeightOf(app.ShownTop);
+        await Assert.That(app.Rows.TopWithin).IsGreaterThan(0f);
+        await Assert.That(Bounds(host, app.Lines[app.ShownTop + 1]).Y).IsEqualTo(next).Within(0.5f);
+
+        // Near the end the list stops at its end.
+        var end = host.Find("Go to the end", Role.Button).Bounds.Center;
+        host.Click(end.X, end.Y);
+        host.Settle();
+        await Assert.That(Bounds(host, app.Lines[^1]).Bottom).IsEqualTo(ReaderApp.Top + ReaderApp.ListHeight)
+            .Within(1f);
+    }
+
     // Two chats on one list: each keeps its own place.
     private sealed class TwoChatsApp : UiApp<SubMsg>
     {

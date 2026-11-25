@@ -245,6 +245,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public long Payload;
         public bool HasDrop;
         public bool HasResize;
+        public bool HasMoved;           // a list of measured rows that says when its top row changes
         public Vector2 ReportedSize; // the size last sent with OnResize
         public bool HasFileDrop;
         public bool IsParagraph;        // its children are spans: their text is laid out as its own
@@ -370,6 +371,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TMsg[] _changes = new TMsg[256];
     private TMsg[] _drops = new TMsg[256];
     private TMsg[] _resizes = new TMsg[256];
+    private TMsg[] _moves = new TMsg[256];
     private TMsg[] _fileDrops = new TMsg[256];
     private string?[] _tooltips = new string?[256];
     private SelectState?[] _selects = new SelectState?[256];
@@ -1029,6 +1031,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _drops[index] = desc.Drop;
             node.HasResize = desc.HasResize;
             _resizes[index] = desc.Resize;
+            node.HasMoved = desc.HasMoved;
+            _moves[index] = desc.Moved;
             node.HasFileDrop = desc.HasFileDrop;
             _fileDrops[index] = desc.FileDrop;
             SyncImage(index, ref desc);
@@ -1127,7 +1131,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     || node.VRowHeight != desc.RowHeight
                     || node.VFirst != desc.VirtualFirst
                     || !ReferenceEquals(node.VRows, rows)
-                    || (rows != null && rows.Version != node.VRowsVersion))
+                    || (rows != null && (rows.Version != node.VRowsVersion || rows.WantRow >= 0)))
                 {
                     MarkDirty(index);
                 }
@@ -1522,6 +1526,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Array.Resize(ref _changes, index * 2);
                 Array.Resize(ref _drops, index * 2);
                 Array.Resize(ref _resizes, index * 2);
+                Array.Resize(ref _moves, index * 2);
                 Array.Resize(ref _fileDrops, index * 2);
                 Array.Resize(ref _tooltips, index * 2);
                 Array.Resize(ref _inputs, index * 2);
@@ -2531,7 +2536,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             shrinksDown = !parentIsRow;
         }
 
-        if ((layout.Scroll & ScrollMode.Horizontal) != 0 && layout.MaxWidth <= 0 && !shrinksAcross)
+        // A max, in pixels or as a share of the parent, bounds a scroller, which is then its content's size up to it.
+        if ((layout.Scroll & ScrollMode.Horizontal) != 0
+            && layout.MaxWidth <= 0
+            && layout.MaxWidthOfParent <= 0
+            && !shrinksAcross)
         {
             contentW = 0;
         }
@@ -2539,6 +2548,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // A multi-line field scrolls its own text, but grows with it until something bounds its height.
         if ((layout.Scroll & ScrollMode.Vertical) != 0
             && layout.MaxHeight <= 0
+            && layout.MaxHeightOfParent <= 0
             && !node.Modal
             && !shrinksDown
             && _editors[index] == null)
@@ -2849,8 +2859,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             size = row
-                ? Clamp(size, childLayout.MinWidth, childLayout.MaxWidth)
-                : Clamp(size, childLayout.MinHeight, childLayout.MaxHeight);
+                ? Clamp(size, childLayout.MinWidth, MaxAlong(childIndex, width: true))
+                : Clamp(size, childLayout.MinHeight, MaxAlong(childIndex, width: false));
 
             Length crossLength = row ? childLayout.Height : childLayout.Width;
             Align align = childLayout.AlignSelf ?? layout.AlignItems;
@@ -2879,8 +2889,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             crossSize = row
-                ? Clamp(crossSize, childLayout.MinHeight, childLayout.MaxHeight)
-                : Clamp(crossSize, childLayout.MinWidth, childLayout.MaxWidth);
+                ? Clamp(crossSize, childLayout.MinHeight, MaxAlong(childIndex, width: false))
+                : Clamp(crossSize, childLayout.MinWidth, MaxAlong(childIndex, width: true));
             float crossOffset = crossStart + align switch
             {
                 Align.Center => (lineCross - crossSize) * 0.5f,
@@ -2923,7 +2933,30 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return main.Value;
         }
 
-        return row ? child.Measured.X : child.Measured.Y;
+        float measured = row ? child.Measured.X : child.Measured.Y;
+        float max = MaxAlong(childIndex, width: row);
+        return max > 0 ? MathF.Min(measured, max) : measured;
+    }
+
+    // A child's max width or height: its own, or a share of its parent's content box (maxHeightOfParent: 0.55f, CSS's
+    // max-height: 55%), whichever is less, 0 for none. The parent's box is known only once it's placed, so a share
+    // holds where the parent arranges the child, not in what the child measures.
+    private float MaxAlong(int childIndex, bool width)
+    {
+        ref Node child = ref _nodes[childIndex];
+        float max = width ? child.Layout.MaxWidth : child.Layout.MaxHeight;
+        float share = width ? child.Layout.MaxWidthOfParent : child.Layout.MaxHeightOfParent;
+        if (share <= 0 || child.Parent < 0)
+        {
+            return max;
+        }
+
+        ref Node parent = ref _nodes[child.Parent];
+        float inner = width
+            ? parent.Rect.Width - parent.Layout.Padding.Horizontal
+            : parent.Rect.Height - parent.Layout.Padding.Vertical;
+        float ofParent = MathF.Max(0, inner) * share;
+        return max > 0 ? MathF.Min(max, ofParent) : MathF.Max(ofParent, 0.01f);
     }
 
     // Marks the growing children whose share would take them past their max size, which then take only that, and
@@ -2949,7 +2982,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
 
                 float grow = GrowWeight(ref child.Layout, row);
-                float max = row ? child.Layout.MaxWidth : child.Layout.MaxHeight;
+                float max = MaxAlong(childIndex, width: row);
                 float min = row ? child.Layout.MinWidth : child.Layout.MinHeight;
                 if (grow <= 0)
                 {
@@ -3495,15 +3528,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         float avail = row ? inner.Width : inner.Height;
         float size = divider >= 0 ? Ui<TMsg>.DividerSize : 0;
-        float max = MathF.Max(state.MinFirst, avail - size - state.MinSecond);
-        float pos = MathF.Round(Math.Clamp(state.Position, state.MinFirst, max));
+        float pos = state.Place(avail - size);
         if (second < 0 && divider < 0)
         {
             pos = avail;
+            state.Shown = pos;
         }
 
-        state.Shown = pos;
-        state.Max = max;
         float rest = MathF.Max(0, avail - pos - size);
         if (row)
         {
@@ -3590,6 +3621,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         ref Node node = ref _nodes[index];
         ListRows rows = node.VRows!;
         float max = MathF.Max(0, node.SentExtent.Y - node.Rect.Height);
+        if (rows.WantRow >= 0)
+        {
+            // ShowAtTop: the row asked for at the top, as far into it as asked, or as near as the end allows.
+            int asked = Math.Min(rows.WantRow, Math.Max(0, rows.Count - 1));
+            rows.Fresh = false;
+            node.VRowsSwapped = false;
+            rows.AnchorRow = rows.Count == 0 ? -1 : asked;
+            rows.AnchorWithin = rows.WantWithin;
+            rows.WantRow = -1;
+            Jump(index, MathF.Min(max, node.Layout.Padding.Top + RowTop(ref node, asked) + rows.AnchorWithin));
+            Edges(index);
+            return;
+        }
+
         if (rows.Fresh)
         {
             // Shown for the first time: at its end if it sticks to it, else at its start, wherever the list's last rows
@@ -3661,9 +3706,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         ref Node node = ref _nodes[index];
         ListRows rows = node.VRows!;
         float gap = node.Layout.Gap, y = MathF.Max(0, node.ScrollY - node.Layout.Padding.Top);
-        int anchor = rows.RowAt(y, gap);
+        int anchor = rows.RowAt(y, gap), was = rows.AnchorRow;
         rows.AnchorRow = rows.Count == 0 ? -1 : anchor;
         rows.AnchorWithin = y - (rows.TopOf(anchor) + (anchor * gap));
+        if (node.HasMoved && rows.AnchorRow != was)
+        {
+            QueueMessage(_moves[index]);
+        }
+
         Edges(index);
     }
 
@@ -3844,7 +3894,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         float gap = node.Layout.Gap;
         float viewport = MathF.Max(rows.Estimate, node.Rect.Height - node.Layout.Padding.Vertical);
         float total = rows.TopOf(count) + (count * gap);
-        float offset = Math.Clamp(node.ScrollY - node.Layout.Padding.Top, 0, MathF.Max(0, total - viewport));
+        int want = Math.Min(rows.WantRow, count - 1);
+        float top = want >= 0
+            ? rows.TopOf(want) + (want * gap) + rows.WantWithin
+            : node.ScrollY - node.Layout.Padding.Top;
+        float offset = Math.Clamp(top, 0, MathF.Max(0, total - viewport));
         int at = (int)(offset / viewport);
         int first = at < 1 ? 0 : rows.RowAt((at - 1) * viewport, gap);
         int end = Math.Min(count, rows.RowAt((at + 3) * viewport, gap) + 1);
@@ -3957,7 +4011,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             node.ScrollY = offset.Y;
-            if (node.VRows != null && node.HasRect && !node.VRows.Fresh)
+            if (node.VRows != null && node.HasRect && !node.VRows.Fresh && node.VRows.WantRow < 0)
             {
                 Anchor(index);
             }
@@ -4025,6 +4079,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         if (node.Layout.Shrink || ShrinksAlong(child, row))
+        {
+            return true;
+        }
+
+        // A min given below the content's size says how far it may give way, as CSS's min-width: 0.
+        bool minGiven = row ? node.Layout.MinWidthGiven : node.Layout.MinHeightGiven;
+        float min = row ? node.Layout.MinWidth : node.Layout.MinHeight;
+        if (minGiven && min < (row ? node.Measured.X : node.Measured.Y) - 0.01f)
         {
             return true;
         }

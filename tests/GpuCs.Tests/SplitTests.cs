@@ -11,7 +11,7 @@ public readonly record struct SplitMsg(int Kind);
 internal sealed class SplitApp : UiApp<SplitMsg>
 {
     public const int Width = 640, Height = 400;
-    public readonly SplitState Split = new(200, 120, 160);
+    public SplitState Split = new(200, 120, 160);
     public readonly SplitState Stack = new(150, 60, 60);
     public bool Column;
     public int Moves;
@@ -187,5 +187,30 @@ public class SplitTests
         host.Settle();
         await Assert.That(Divider(host).Bounds.X).IsEqualTo(480 - Ui<SplitMsg>.DividerSize - 160f);
         await Assert.That(app.Split.Position).IsEqualTo(420f);
+    }
+
+    // A preview pane beside a list is 320 px, dragged between 220 and 900, and keeps its size as the window grows,
+    // the list taking the rest: Position sized only the first pane, which grew with the window, and had no maximum.
+    [Test]
+    public async Task ASplitCanSizeItsSecondPaneAndKeepEachUnderItsMaximum()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SplitApp();
+        app.Split = new SplitState(
+            position: 320, minFirst: 120, minSecond: 220, maxSecond: 400, sized: SplitPane.Second);
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        float divider = Ui<SplitMsg>.DividerSize;
+        await Assert.That(Divider(host).Bounds.X).IsEqualTo(SplitApp.Width - divider - 320);
+        host.Resize(900, SplitApp.Height);
+        await Assert.That(Divider(host).Bounds.X).IsEqualTo(900 - divider - 320);
+        float y = Divider(host).Bounds.Y + 50;
+        host.PointerDown(Divider(host).Bounds.X + 2, y);
+        host.PointerMove(10, y); // the second pane would pass its maximum
+        host.PointerUp(10, y);
+        host.Settle();
+        await Assert.That(app.Split.Position).IsEqualTo(400f);
+        await Assert.That(Divider(host).Bounds.X).IsEqualTo(900 - divider - 400);
+        await Assert.That(Divider(host).Value).IsEqualTo($"{900 - divider - 400}");
     }
 }

@@ -312,6 +312,67 @@ public class LayoutChecksTests
         await Assert.That(problems[0].ToString()).Contains("by 110 px");
     }
 
+    // A reader scrolls by line itself: its rows are moved up by how far into the top line the view is, and an
+    // unwrapped line runs past the view's right edge. Clipped, check called both cut off; said to scroll itself,
+    // nothing is, and keys and the wheel its handlers leave don't move the rows natively.
+    internal sealed class ReaderApp : UiApp<Msg>
+    {
+        public static readonly string[] Lines =
+        [
+            .. Enumerable.Range(1, 8).Select(line => $"Line {line} " + new string('w', 60)),
+        ];
+
+        public bool ScrollsItself { get; init; }
+
+        protected override void Render(Ui<Msg> ui)
+        {
+            ScrollMode axes = ScrollsItself ? ScrollMode.Both : ScrollMode.None;
+            using (ui.Column(key: 1, label: "Reader", width: 300, height: 100, clip: true, scrollsItself: axes)
+                .Focusable())
+            {
+                using (ui.Column(key: 1).Translate(0, -7))
+                {
+                    for (int line = 0; line < Lines.Length; line++)
+                    {
+                        ui.Text(Lines[line], key: line, height: 20, shrink: false);
+                    }
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, Msg message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task ABoxThatScrollsItselfIsntCutOffOrScrolledNatively()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var clipped = new HeadlessHost(
+            new ReaderApp(),
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        clipped.Settle();
+        int cut = clipped.Check().Count(problem => problem.Code == "cut-off");
+        await Assert.That(cut).IsGreaterThan(0).Because("a box that only clips cuts its rows off");
+
+        using var host = new HeadlessHost(
+            new ReaderApp { ScrollsItself = true },
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        List<ElementProblem> problems = host.Check();
+        await Assert.That(problems.Where(problem => problem.Code == "cut-off")).IsEmpty()
+            .Because(string.Join("\n", problems));
+
+        RectF before = host.Find(ReaderApp.Lines[1], Role.Text).Bounds;
+        host.Focus("Reader");
+        host.Key(Keys.End, KeyModifiers.Ctrl);
+        host.Key(Keys.PageDown);
+        host.Wheel(100, 50, 0, 120);
+        host.Settle();
+        await Assert.That(host.Find(ReaderApp.Lines[1], Role.Text).Bounds).IsEqualTo(before);
+    }
+
     internal sealed class LinesApp : UiApp<ScrollAndFocusTests.PanelMsg>
     {
         protected override void Render(Ui<ScrollAndFocusTests.PanelMsg> ui)

@@ -6,21 +6,39 @@ namespace GpuCs.UI;
 /// </summary>
 public sealed class SplitState
 {
-    public SplitState(float position = 240, float minFirst = 80, float minSecond = 80)
+    /// <summary>
+    /// <paramref name="position"/> is the size of the pane <paramref name="sized"/> names: the first by default, or
+    /// the second, which then keeps its size as the window changes while the first takes the rest (a preview pane
+    /// beside a list). Each pane stays between its minimum and its maximum (none by default); where they can't both
+    /// hold, the minimums win.
+    /// </summary>
+    public SplitState(
+        float position = 240,
+        float minFirst = 80,
+        float minSecond = 80,
+        float maxFirst = float.PositiveInfinity,
+        float maxSecond = float.PositiveInfinity,
+        SplitPane sized = SplitPane.First)
     {
         Position = position;
         MinFirst = MathF.Max(0, minFirst);
         MinSecond = MathF.Max(0, minSecond);
+        MaxFirst = MathF.Max(MinFirst, maxFirst);
+        MaxSecond = MathF.Max(MinSecond, maxSecond);
+        Sized = sized;
         DividerDrag = new Drag(this);
         DividerSteps = new Keys(this);
     }
 
     /// <summary>
-    /// The first pane's size along the split, in logical px, as the user (or the app) last set it. Layout keeps it
-    /// between the minimums, so a window too small for it shows <see cref="Shown"/> instead and the size comes back
-    /// when the window grows.
+    /// The size along the split, in logical px, of the pane <see cref="Sized"/> names, as the user (or the app) last
+    /// set it. Layout keeps it between the minimums and maximums, so a window too small for it shows less and the
+    /// size comes back when the window grows.
     /// </summary>
     public float Position { get; set; }
+
+    /// <summary>Which pane <see cref="Position"/> sizes; the other takes the rest.</summary>
+    public SplitPane Sized { get; }
 
     /// <summary>The first pane's smallest size.</summary>
     public float MinFirst { get; }
@@ -28,11 +46,23 @@ public sealed class SplitState
     /// <summary>The second pane's smallest size.</summary>
     public float MinSecond { get; }
 
-    /// <summary>The first pane's size as last laid out.</summary>
+    /// <summary>The first pane's largest size.</summary>
+    public float MaxFirst { get; }
+
+    /// <summary>The second pane's largest size.</summary>
+    public float MaxSecond { get; }
+
+    /// <summary>The first pane's size as last laid out: where the divider is.</summary>
     public float Shown { get; internal set; }
 
-    /// <summary>The largest <see cref="Shown"/> the last layout allowed (the second pane at its minimum).</summary>
+    /// <summary>The smallest <see cref="Shown"/> the last layout allowed.</summary>
+    public float Min { get; internal set; }
+
+    /// <summary>The largest <see cref="Shown"/> the last layout allowed.</summary>
     public float Max { get; internal set; }
+
+    // The room the two panes share in the last layout, the divider left out.
+    internal float Room;
 
     /// <summary>
     /// The divider's pointer handling, for <c>OnDrag</c>: the divider stays under the point where it was taken.
@@ -43,6 +73,19 @@ public sealed class SplitState
     /// The divider's keys, for <c>OnStep</c>: 10 px per arrow (Shift: 1 px), Home and End to the ends.
     /// </summary>
     public StepState DividerSteps { get; }
+
+    // Where the divider goes for this layout: the first pane's size, between what both panes' limits allow.
+    internal float Place(float room)
+    {
+        Room = room;
+        float low = MathF.Max(MinFirst, room - MaxSecond);
+        float high = MathF.Max(low, MathF.Min(MaxFirst, room - MinSecond));
+        Min = low;
+        Max = high;
+        float first = Sized == SplitPane.First ? Position : room - Position;
+        Shown = MathF.Round(Math.Clamp(first, low, high));
+        return Shown;
+    }
 
     internal bool Row = true; // the split runs left to right (set by the builder)
 
@@ -74,7 +117,7 @@ public sealed class SplitState
             float position;
             if (ToStart)
             {
-                position = split.MinFirst;
+                position = split.Min;
             }
             else if (ToEnd)
             {
@@ -93,17 +136,28 @@ public sealed class SplitState
         }
     }
 
-    /// <summary>Moves the divider (clamped to what the last layout allows); returns true if it moved.</summary>
+    /// <summary>
+    /// Moves the divider to make the first pane <paramref name="position"/> long (clamped to what the last layout
+    /// allows), keeping <see cref="Position"/> as the size of the pane it names; returns true if it moved.
+    /// </summary>
     public bool Set(float position)
     {
-        float clamped = Math.Clamp(MathF.Round(position), MinFirst, MathF.Max(MinFirst, Max));
-        if (clamped == Shown && clamped == Position)
+        float clamped = Math.Clamp(MathF.Round(position), Min, MathF.Max(Min, Max));
+        float size = Sized == SplitPane.First ? clamped : Room - clamped;
+        if (clamped == Shown && size == Position)
         {
             return false;
         }
 
-        Position = clamped;
+        Position = size;
         Shown = clamped;
         return true;
     }
+}
+
+/// <summary>Which pane of a split <see cref="SplitState.Position"/> sizes.</summary>
+public enum SplitPane : byte
+{
+    First,
+    Second,
 }

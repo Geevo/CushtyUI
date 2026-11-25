@@ -266,6 +266,7 @@ public sealed class TextLayout
         FontMetrics metrics = shaper.GetMetrics(Style.Font, Style.Size);
         _shapedCount = _paragraphCount = 0;
         MaxContentWidth = 0;
+        _tabFont = -1;
         _slotFont[0] = Style.Font.Value;
         _slotSize[0] = Style.Size;
         _slotAscent[0] = metrics.Ascent;
@@ -438,6 +439,7 @@ public sealed class TextLayout
         }
 
         int first = _shapedCount;
+        bool tabs = !rtl && all[start..end].Contains('\t');
         // Letter spacing goes after a character's last glyph, so a base and its marks stay together; each glyph's
         // pen moves by the spacing of the characters before it.
         // A run's padding goes before its first glyph and after its last, in the same way.
@@ -454,6 +456,12 @@ public sealed class TextLayout
             glyph.OffsetX += padStart;
             glyph.Advance += padStart;
             spacingBefore += padStart;
+            if (tabs && all[start + glyph.Cluster] == '\t')
+            {
+                float stretch = TabStop(shaper, Math.Max(run, 0), ref glyph);
+                spacingBefore += stretch;
+            }
+
             bool endsCharacter = i + 1 == count || scratch[i + 1].Cluster != glyph.Cluster;
             if (endsCharacter)
             {
@@ -488,6 +496,39 @@ public sealed class TextLayout
             Rtl = rtl
         };
     }
+
+    // A tab reaches the next stop, a multiple of TabSize spaces of its run's font from the paragraph's start, as CSS's
+    // tab-size (a stop closer than half a space is skipped), and is drawn as a space rather than the font's missing
+    // glyph. Returns how much further it reaches than the shaper placed it.
+    private float TabStop(ITextShaper shaper, int run, ref ShapedGlyph glyph)
+    {
+        FontId font = RunFont(run);
+        float size = RunSize(run);
+        if (_tabFont != font.Value || _tabSize != size)
+        {
+            shaper.Shape(" ", font, size, ref _tabScratch);
+            _tabFont = font.Value;
+            _tabSize = size;
+            _tabSpace = _tabScratch[0];
+        }
+
+        int spaces = Style.TabSize > 0 ? Style.TabSize : DefaultTabSize;
+        float stop = spaces * _tabSpace.Advance;
+        float pen = glyph.X - glyph.OffsetX;
+        float next = (MathF.Floor((pen + (_tabSpace.Advance * 0.5f)) / stop) + 1) * stop;
+        float stretch = next - pen - glyph.Advance;
+        glyph.Glyph = _tabSpace.Glyph;
+        glyph.OffsetX = 0;
+        glyph.X = pen;
+        glyph.Advance = next - pen;
+        return stretch;
+    }
+
+    private const int DefaultTabSize = 8;
+    private ShapedGlyph[] _tabScratch = new ShapedGlyph[4];
+    private ShapedGlyph _tabSpace;
+    private int _tabFont = -1;
+    private float _tabSize;
 
     private float Pen(int glyph) => _shaped[glyph].X - _shaped[glyph].OffsetX;
 

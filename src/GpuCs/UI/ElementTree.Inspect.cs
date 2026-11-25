@@ -562,7 +562,9 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         }
         // A table's header moves sideways with a body that scrolls both ways, so what runs past it scrolls into view
         // too.
-        if (node.Layout.Scroll != ScrollMode.None || node.Part == ControlPart.TableHeader && node.SentScrollFollow != 0)
+        if (node.Layout.Scroll != ScrollMode.None
+            || node.Layout.ScrollsItself != ScrollMode.None
+            || (node.Part == ControlPart.TableHeader && node.SentScrollFollow != 0))
         {
             flags |= ElementFlags.Scrolls;
         }

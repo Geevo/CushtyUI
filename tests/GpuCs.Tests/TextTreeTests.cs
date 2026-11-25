@@ -213,6 +213,45 @@ public class TextTreeTests
         await Assert.That(sink.Compositor.NextDeadline(5)).IsEqualTo(double.PositiveInfinity);
     }
 
+    private static readonly string Journal = string.Concat(
+        Enumerable.Range(0, 1200).Select(day => $"Day {day}: walked the garden path and counted the stones.\n"));
+
+    private static void JournalPage(Ui<Msg> ui)
+    {
+        ui.Root.Padding(8);
+        using (ui.Column().Key(1).Width(294).Height(400).Scroll().Begin())
+        {
+            using (ui.Paragraph().Key(2).Wrap().Begin())
+            {
+                ui.Span(Journal);
+            }
+        }
+    }
+
+    // A text preview of 256 KB took about 57 ms a frame, a hover elsewhere too: each of its glyphs became a quad,
+    // clipped away above and below the scroller. Only the lines in the clip are drawn, scrolled to the middle too.
+    [Test]
+    public async Task ALongParagraphDrawsOnlyTheLinesInItsClip()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new SceneApp(JournalPage), new HeadlessOptions { Width = 400, Height = 440, Fonts = fonts });
+        host.Settle();
+        int top = host.Compositor.LastGlyphCount;
+        RgbaImage before = host.Capture();
+        for (int step = 0; step < 40; step++)
+        {
+            host.Wheel(100, 200, 0, 400);
+        }
+
+        host.Settle();
+        int middle = host.Compositor.LastGlyphCount;
+        RgbaImage after = host.Capture();
+        await Assert.That(ImageDiff.Compare(before, after, tolerance: 2).PixelsOverTolerance).IsGreaterThan(1000);
+        await Assert.That(top).IsBetween(300, 3000);
+        await Assert.That(middle).IsBetween(300, 3000);
+    }
+
     [Test]
     public async Task CompositorEmitsGlyphQuadsFromTheAtlas()
     {

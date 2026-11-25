@@ -106,6 +106,13 @@ public record struct LayoutStyle
     public float MaxWidth;
     /// <summary>0 = unbounded.</summary>
     public float MaxHeight;
+    /// <summary>
+    /// The most of its parent's content width the element takes, 0.55 for CSS's max-width: 55%; 0 = unbounded. With
+    /// <see cref="MaxWidth"/> too, the smaller holds. It holds where a row or column places the element.
+    /// </summary>
+    public float MaxWidthOfParent;
+    /// <summary>The most of its parent's content height the element takes, as <see cref="MaxWidthOfParent"/>.</summary>
+    public float MaxHeightOfParent;
     public Edges Padding;
     /// <summary>
     /// Room kept round the element in its row or column, as CSS's margin: the parent counts it in its size and places
@@ -131,6 +138,13 @@ public record struct LayoutStyle
     /// keeps an ellipsised or wrapping text, or a growing child, at its size where it would shrink by default.
     /// </summary>
     public bool KeepsSize;
+    /// <summary>
+    /// A min width or height was given, which lets the element shrink to it along its row or column, as CSS's
+    /// min-width: 0 lets a flex item shrink below its content.
+    /// </summary>
+    public bool MinWidthGiven;
+    /// <summary>See <see cref="MinWidthGiven"/>.</summary>
+    public bool MinHeightGiven;
     public Axis Direction;
     public Align AlignItems;
     /// <summary>This child's own cross-axis placement, over its parent's <see cref="AlignItems"/> (null: the parent's).
@@ -150,6 +164,12 @@ public record struct LayoutStyle
     public bool Clip;
     /// <summary>Scroll axes; content along them doesn't size the element. Implies <see cref="Clip"/>.</summary>
     public ScrollMode Scroll;
+    /// <summary>
+    /// The axes along which the app moves the content itself (a reader scrolling by line, its rows translated): the
+    /// element clips, check treats its content as a scroller's, and nothing scrolls it natively, by wheel, keys or
+    /// bar. Set by <c>ScrollsItself()</c>.
+    /// </summary>
+    public ScrollMode ScrollsItself;
     /// <summary>
     /// Overlay scrollbar thickness on overflowing scroll axes (0 = none). Drawn and moved by the compositor.
     /// </summary>
@@ -199,7 +219,7 @@ public readonly record struct BoxShadow(float OffsetX, float OffsetY, float Blur
 /// <summary>A fill's gradient. <see cref="Radial"/> reaches its outer colour at the corners, <see
 /// cref="RadialToEdges"/> at the edges (an ellipse touching each side), so a round element fades out with no
 /// rim.</summary>
-public enum GradientKind : byte { None, Linear, Radial, RadialToEdges, Stripes }
+public enum GradientKind : byte { None, Linear, Radial, RadialToEdges, Stripes, Checker }
 
 /// <summary>
 /// How a <c>ui.Button</c> looks: on the raised surface, in the accent colour, in the error colour, or as a link (accent
@@ -390,7 +410,7 @@ public record struct PaintStyle
     public ColorF GradientTo;
     /// <summary>Linear gradients: degrees, 0 = towards the top, clockwise (CSS); 180 runs top to bottom.</summary>
     public float GradientAngle;
-    /// <summary>Stripes: how wide each band is, in logical px.</summary>
+    /// <summary>Stripes: how wide each band is, in logical px; a checker: how wide each square is.</summary>
     public float StripeWidth;
     /// <summary>Drawn transform (see <see cref="Transform2D"/>); identity by default.</summary>
     public Transform2D Transform;
@@ -456,6 +476,14 @@ public readonly record struct GradientFill(
     /// <summary>Bands <paramref name="width"/> px wide in turn along the angle.</summary>
     public static GradientFill Stripes(ColorF first, ColorF second, float width, float angleDegrees = 180) =>
         new(GradientKind.Stripes, first, second, angleDegrees, width);
+
+    /// <summary>
+    /// Squares <paramref name="size"/> px wide in the two colours in turn from the top left, as behind a transparent
+    /// image so its clear parts show as clear: <c>GradientFill.Checker(theme.Hover, ColorF.Transparent, 8)</c>, CSS's
+    /// <c>repeating-conic-gradient(ghost 0 25%, transparent 0 50%) 0 0 / 16px 16px</c>.
+    /// </summary>
+    public static GradientFill Checker(ColorF first, ColorF second, float size = 8) =>
+        new(GradientKind.Checker, first, second, 0, size);
 }
 
 /// <summary>An element's key, <c>key: row.Id</c> or <c>key: "header"</c>: which one it is among its siblings.</summary>

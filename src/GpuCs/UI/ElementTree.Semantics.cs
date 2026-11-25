@@ -524,7 +524,7 @@ public sealed partial class ElementTree<TMsg>
         else if (node.Part == ControlPart.Divider && _controls[index] is SplitState split)
         {
             value = split.Shown.ToString("0", CultureInfo.InvariantCulture);
-            min = split.MinFirst;
+            min = split.Min;
             max = split.Max;
             step = 10;
         }

@@ -268,7 +268,8 @@ public static class ElementChecks
                             element,
                             "cut-off",
                             $"is cut off by {ElementInspection.Describe(in box)}{At(box)} by {over:0} px.",
-                            "make the box big enough, let it scroll (Scroll()), or let the content shrink or wrap."));
+                            "make the box big enough, let it scroll (Scroll(), or ScrollsItself() where the page "
+                                + "moves its content), or let the content shrink or wrap."));
                     }
                 }
             }
@@ -418,7 +419,8 @@ public static class ElementChecks
                     SiblingsUnder(element.Id, childId, child.Bounds, opacity, ref under, ref under2);
                 }
 
-                RectF childClipBounds = scrolls ? ScrollingClip(element.Layout.Scroll, childBounds) : childBounds;
+                ScrollMode axes = element.Layout.Scroll | element.Layout.ScrollsItself;
+                RectF childClipBounds = scrolls ? ScrollingClip(axes, childBounds) : childBounds;
                 RectF childVisible = clips ? Intersect(visible, element.Bounds) : visible;
                 Visit(child, childClip, childClipBounds, childVisible, under, under2, opacity, reported);
             }

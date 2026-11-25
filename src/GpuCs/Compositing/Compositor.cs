@@ -2868,6 +2868,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                     UI.GradientKind.RadialToEdges => 2,
                     // Stripes: 3 and up, the band's width in logical px above 2.
                     UI.GradientKind.Stripes => 2 + MathF.Max(extra.StripeWidth, 0.25f),
+                    // A checker: below 0, the square's width in logical px.
+                    UI.GradientKind.Checker => -MathF.Max(extra.StripeWidth, 0.25f),
                     _ => 0,
                 };
                 quad.Opacity = opacity;
@@ -3475,8 +3477,17 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             (glide, gliding) = (glide + carried, true);
         }
 
-        foreach (ref readonly GlyphRef glyph in run)
+        RectF clipRect = visual.ClipText ? frame.ChildClip : frame.Clip;
+        int first = FirstInClip(run, frame.Rect.Y, clipRect.Y - (visual.FontSize * 2));
+        float last = clipRect.Y + clipRect.Height + (visual.FontSize * 2) - frame.Rect.Y;
+        foreach (ref readonly GlyphRef glyph in run[first..])
         {
+            // Lines go down the run: past the clip's foot, the rest is out of sight too.
+            if (glyph.Y > last)
+            {
+                break;
+            }
+
             // Pen position in physical px: integer pixel + subpixel bin horizontally, whole-pixel baseline.
             float px = ((frame.Rect.X + glyph.X) * scale) - glide.X;
             float baseline = PixelSnap.Round(((frame.Rect.Y + glyph.Y) * scale) - glide.Y);
@@ -3509,6 +3520,29 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         }
 
         return emitted;
+    }
+
+    // The first glyph whose baseline is at or below top, in a run whose lines go down: a long paragraph scrolled far
+    // draws from the lines in its clip rather than turning each of its glyphs above into a quad clipped away. A mark
+    // sits off its baseline by less than the margin the caller leaves.
+    private static int FirstInClip(ReadOnlySpan<GlyphRef> run, float originY, float top)
+    {
+        int low = 0;
+        int high = run.Length;
+        while (low < high)
+        {
+            int middle = (low + high) >>> 1;
+            if (originY + run[middle].Y < top)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        return low;
     }
 
     /// <summary>

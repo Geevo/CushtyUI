@@ -114,6 +114,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public TMsg Drop;               // OnDrop(): an in-app drag released over it
     public bool HasResize;
     public TMsg Resize;             // OnResize(): its laid-out size changed
+    public bool HasMoved;
+    public TMsg Moved;              // Virtualize(rows, edges, moved): the row at the top of its view changed
     public bool HasFileDrop;
     public TMsg FileDrop;           // OnFileDrop(): files or text dropped from another app
     public bool IsParagraph;        // Paragraph(): its text is its spans' text, shaped and broken as one
@@ -1791,8 +1793,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <summary>
     /// Two panes side by side (or, with <c>.Direction(Axis.Column)</c>, one above the other) and a divider between
     /// them that the user drags, or focuses and moves with the arrow keys (Shift: 1 px), Home and End. Describe the
-    /// two panes inside it; the divider is added between them. The first pane is <see cref="SplitState.Position"/>
-    /// long, the second takes the rest; neither goes below its minimum. Moving the divider sets the position and
+    /// two panes inside it; the divider is added between them. The pane <see cref="SplitState.Sized"/> names (the
+    /// first unless the state says the second) is <see cref="SplitState.Position"/> long, the other takes the rest;
+    /// each stays between its minimum and maximum. Moving the divider sets the position and
     /// delivers <paramref name="changed"/>, at most once per presented frame. Fills its parent.
     /// </summary>
     /// <example><code>
@@ -2538,15 +2541,33 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
 
     // Layout ---------------------------------------------------------------------------------
 
+    /// <summary>
+    /// The element's width. A fixed width below a control's own minimum (a select's or a field's) lowers it, so the
+    /// width asked for is the one drawn; a minWidth given with it still holds.
+    /// </summary>
     public Element<TMsg> Width(Length width)
     {
         Desc.Layout.Width = width;
+        if (width.Kind == SizeKind.Fixed && Desc.Layout.MinWidth > width.Value)
+        {
+            Desc.Layout.MinWidth = width.Value;
+        }
+
         return this;
     }
 
+    /// <summary>
+    /// The element's height. A fixed height below a control's own minimum (a select's 30 px) lowers it, so the
+    /// height asked for is the one drawn; a minHeight given with it still holds.
+    /// </summary>
     public Element<TMsg> Height(Length height)
     {
         Desc.Layout.Height = height;
+        if (height.Kind == SizeKind.Fixed && Desc.Layout.MinHeight > height.Value)
+        {
+            Desc.Layout.MinHeight = height.Value;
+        }
+
         return this;
     }
 
@@ -2557,15 +2578,22 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
         return this;
     }
 
+    /// <summary>
+    /// The element's least width. Below the width its content gives it, it also lets the element shrink to it in a
+    /// row short of room, as CSS's min-width: 0 does a flex item, without shrink: true.
+    /// </summary>
     public Element<TMsg> MinWidth(float width)
     {
         Desc.Layout.MinWidth = width;
+        Desc.Layout.MinWidthGiven = true;
         return this;
     }
 
+    /// <summary>The element's least height, which it may shrink to in a column short of room, as MinWidth.</summary>
     public Element<TMsg> MinHeight(float height)
     {
         Desc.Layout.MinHeight = height;
+        Desc.Layout.MinHeightGiven = true;
         return this;
     }
 
@@ -2578,6 +2606,20 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> MaxHeight(float height)
     {
         Desc.Layout.MaxHeight = height;
+        return this;
+    }
+
+    /// <summary>The most of its parent's content width this takes, 0.55 for CSS's max-width: 55%.</summary>
+    public Element<TMsg> MaxWidthOfParent(float share)
+    {
+        Desc.Layout.MaxWidthOfParent = share;
+        return this;
+    }
+
+    /// <summary>The most of its parent's content height this takes, 0.55 for CSS's max-height: 55%.</summary>
+    public Element<TMsg> MaxHeightOfParent(float share)
+    {
+        Desc.Layout.MaxHeightOfParent = share;
         return this;
     }
 
@@ -3197,6 +3239,18 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     }
 
     /// <summary>
+    /// Says the app scrolls this box's content itself along <paramref name="axes"/>, as a reader moving its rows by
+    /// line with its own OnWheel and OnKey: the box clips, check doesn't call what runs past it along them cut off, and
+    /// nothing scrolls it natively, so a key its OnKey leaves isn't scrolled by a scroll area of its own.
+    /// </summary>
+    public Element<TMsg> ScrollsItself(ScrollMode axes = ScrollMode.Vertical)
+    {
+        Desc.Layout.ScrollsItself = axes;
+        Desc.Layout.Clip = axes != ScrollMode.None || Desc.Layout.Clip;
+        return this;
+    }
+
+    /// <summary>
     /// Shows overlay scrollbars on the axes whose content overflows. The compositor draws the thumb
     /// from the presented offset every frame; dragging it, or clicking the track to page, needs no re-render.
     /// </summary>
@@ -3254,6 +3308,20 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
         ref ElementDesc<TMsg> desc = ref Desc;
         desc.Control = rows;
         desc.Change = edges;
+        return this;
+    }
+
+    /// <summary>
+    /// As <see cref="Virtualize(ListRows, TMsg)"/>, and <paramref name="moved"/> comes when the row at the top of the
+    /// view (<see cref="ListRows.TopRow"/>) changes as it scrolls: a reader's "Line 1,234 of 5,196", a hex viewer's
+    /// offset. <see cref="ListRows.ShowAtTop"/> puts a row there from a command.
+    /// </summary>
+    public Element<TMsg> Virtualize(ListRows rows, TMsg edges, TMsg moved)
+    {
+        Virtualize(rows, edges);
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.HasMoved = true;
+        desc.Moved = moved;
         return this;
     }
 
@@ -3414,6 +3482,16 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     {
         Desc.Text.Ellipsis = true;
         Desc.Text.EllipsisAt = at;
+        return this;
+    }
+
+    /// <summary>
+    /// How many spaces apart a tab's stops are, as CSS's <c>tab-size</c> (8 unless set): code and a text viewer often
+    /// want 4.
+    /// </summary>
+    public Element<TMsg> TabSize(int spaces)
+    {
+        Desc.Text.TabSize = (byte)Math.Clamp(spaces, 1, 255);
         return this;
     }
 

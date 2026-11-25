@@ -18,11 +18,40 @@ public readonly record struct FontId(int Value)
     /// </summary>
     public static FontId Monospace => new(4);
 
-    /// <summary>The italic counterpart of the four default fonts (other fonts are returned unchanged).</summary>
-    public FontId WithItalic() => Value switch { 0 => Italic, 1 => BoldItalic, _ => this };
+    /// <summary>
+    /// The monospace family's bold, registered by <c>FontLibrary.CreateDefault</c> (its regular where it has none).
+    /// </summary>
+    public static FontId MonospaceBold => new(5);
 
-    /// <summary>The bold counterpart of the four default fonts (other fonts become <see cref="Bold"/>).</summary>
-    public FontId WithBold() => Value is 2 or 3 ? BoldItalic : Bold;
+    /// <summary>The monospace family's italic (its regular leaned where it has none, as Noto Sans Mono).</summary>
+    public static FontId MonospaceItalic => new(6);
+
+    public static FontId MonospaceBoldItalic => new(7);
+
+    /// <summary>
+    /// The italic counterpart of the default fonts, keeping the family: the UI's or the monospace one (other fonts
+    /// are returned unchanged).
+    /// </summary>
+    public FontId WithItalic() => Value switch
+    {
+        0 => Italic,
+        1 => BoldItalic,
+        4 => MonospaceItalic,
+        5 => MonospaceBoldItalic,
+        _ => this,
+    };
+
+    /// <summary>
+    /// The bold counterpart of the default fonts, keeping the family: the UI's or the monospace one (other fonts become
+    /// <see cref="Bold"/>).
+    /// </summary>
+    public FontId WithBold() => Value switch
+    {
+        2 or 3 => BoldItalic,
+        4 or 5 => MonospaceBold,
+        6 or 7 => MonospaceBoldItalic,
+        _ => Bold,
+    };
 }
 
 /// <summary>
@@ -267,4 +296,9 @@ public record struct TextStyle
     /// (-0.75 at 30 px), positive spaces out small capitals. The last character keeps its spacing too, as in a browser.
     /// </summary>
     public float LetterSpacing;
+    /// <summary>
+    /// How many spaces apart a tab's stops are, as CSS's <c>tab-size</c>: a tab reaches the next stop from its
+    /// paragraph's start. 0 is 8, CSS's default; code and a text viewer often want 4.
+    /// </summary>
+    public byte TabSize;
 }

@@ -376,6 +376,38 @@ public class EffectsTests
         await Assert.That(twos).IsEqualTo("rrbbrrbb");
     }
 
+    // A checker behind a transparent image: squares of a colour and of clear in turn from the top left, the clear
+    // ones showing what's under them.
+    [Test]
+    public async Task ACheckerAlternatesSquaresAcrossAndDown()
+    {
+        var red = new ColorF(1, 0, 0);
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Padding(10).Fill(ColorF.White);
+            ui.Box(width: 16, height: 16, gradient: GradientFill.Checker(red, ColorF.Transparent, 4));
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 60, Height = 60 });
+        host.Settle();
+        RgbaImage shot = host.Capture();
+
+        string Squares(int y) => new([.. Enumerable.Range(0, 4).Select(square => Colour(shot, 12 + (square * 4), y))]);
+        await Assert.That(Squares(12)).IsEqualTo("rwrw");
+        await Assert.That(Squares(16)).IsEqualTo("wrwr");
+        await Assert.That(Squares(20)).IsEqualTo("rwrw");
+    }
+
+    private static char Colour(RgbaImage shot, int x, int y)
+    {
+        Span<byte> pixel = shot.Pixel(x, y);
+        return (pixel[0], pixel[1]) switch
+        {
+            ( > 200, < 60) => 'r',
+            ( > 200, > 200) => 'w',
+            _ => '?',
+        };
+    }
+
     private static string Bands(RgbaImage shot, int x, int top, int count)
     {
         var bands = new char[count];

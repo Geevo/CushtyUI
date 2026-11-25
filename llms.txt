@@ -103,10 +103,16 @@ means the dialog's element (`click "Refund" button`).
   `ui.Column(fillWidth: stacked, share: !stacked)`. What shrinks by default (an ellipsised or wrapping text, a growing
   child) keeps its size with `shrink: false`. Over its parent, out of flow: `pin: (Align.End, Align.Start)`,
   or moved from there, `pin: (Align.Center, Align.End, 0, -14)`. Both count from inside the parent's padding.
-- Gradients: `gradient: GradientFill.Linear(from, to, 90)` (`Radial`, `Stripes`).
+  A share of the parent: `maxHeightOfParent: 0.55f` (CSS's `max-height: 55%`). A `minWidth: 0` lets a child shrink
+  below its content, as in CSS. A fixed `height:` below a control's own minimum (a select's 30) wins. A split sizes
+  either pane with a max for each: `new SplitState(320, sized: SplitPane.Second, maxSecond: 400)`. A box whose
+  content the page moves itself (a reader by line): `scrollsItself: ScrollMode.Both`, clipped, not cut-off to check.
+- Gradients: `gradient: GradientFill.Linear(from, to, 90)` (`Radial`, `Stripes`, and `Checker(colour,
+  ColorF.Transparent, 8)` behind a transparent image).
 - Look: `Fill Border(1, theme.Border) Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
   Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another. A path keeps its end with
-  `ellipsisAt: EllipsisAt.Start` (or `Middle`). Code and checksums: `font: FontId.Monospace`, the system's.
+  `ellipsisAt: EllipsisAt.Start` (or `Middle`). Code and checksums: `font: FontId.Monospace`, the system's, with
+  `bold: true` and `italic: true` staying monospace; tabs stop every 8 spaces, or `tabSize: 4`.
   A checkbox's, radio button's or switch's `textColor:` is its label's.
 - Controls: `Button(SaveCommand, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Button(BackCommand, Icons.Back, "Orders")`
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text add
@@ -124,7 +130,9 @@ means the dialog's element (`click "Refund" button`).
   of your own that takes the focus: `.Focusable()`. From a command taking the context,
   `[Command] void Invite(UiContext ui)`: `ui.Focus("key")`, `ScrollIntoView("key")` (an
   error that appears under a field), `ScrollToRow("listKey", row)` (a row of a Virtualize list that isn't realised
-  yet), `BoundsOf`, `PointerIsIn("key")` and `FocusIsIn("key")` (a panel closing on a timer stays while used); a key
+  yet), `rows.ShowAtTop(row)` (a `ListRows` list: a line at the top, `rows.TopRow` read in render, the
+  `Virtualize(rows, edges, moved)` message as it changes), `BoundsOf`, `PointerIsIn("key")` and
+  `FocusIsIn("key")` (a panel closing on a timer stays while used); a key
   is an int or a string, `key: "ing-7-name"` then `ui.Focus("ing-7-name")`. A miss (no element with that key) is
   printed by the headless script as `note:`. `ui.SetClipboardText(text)` and `ui.ClipboardText()` copy and paste;
   `ui.IsHeadless` is true under `--headless` and in tests (don't open a file manager then). `error: "Wrong password"`
