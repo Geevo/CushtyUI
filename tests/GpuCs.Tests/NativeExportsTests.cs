@@ -14,10 +14,16 @@ public class NativeExportsTests
     public async Task DawnExportsOnlyTheWebGpuApi()
     {
         if (!OperatingSystem.IsLinux())
-            return;
+        {
+            Skip.Test("the shared Dawn library checked is Linux's");
+        }
+
         string library = Path.Combine(AppContext.BaseDirectory, "webgpu_dawn.so");
         if (!File.Exists(library))
-            return; // a NativeAOT build links Dawn in
+        {
+            Skip.Test("no shared Dawn library: a NativeAOT build links Dawn in");
+        }
+
         List<string> exported = ExportedSymbols(File.ReadAllBytes(library));
         List<string> others = exported.FindAll(name => !name.StartsWith("wgpu", StringComparison.Ordinal));
         await Assert.That(exported.Count).IsGreaterThan(0);
@@ -34,10 +40,16 @@ public class NativeExportsTests
     public async Task DawnIsBuiltForSize()
     {
         if (!OperatingSystem.IsLinux())
-            return;
+        {
+            Skip.Test("the shared Dawn library checked is Linux's");
+        }
+
         string library = Path.Combine(AppContext.BaseDirectory, "webgpu_dawn.so");
         if (!File.Exists(library))
-            return; // a NativeAOT build links Dawn in
+        {
+            Skip.Test("no shared Dawn library: a NativeAOT build links Dawn in");
+        }
+
         byte[] elf = File.ReadAllBytes(library);
         long unwindTables = SectionSize(elf, ".eh_frame") + SectionSize(elf, ".eh_frame_hdr");
         const long MostUnwindTables = 128 * 1024;

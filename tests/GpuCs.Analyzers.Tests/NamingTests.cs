@@ -128,7 +128,10 @@ public class NamingTests
         while (root != null && !File.Exists(Path.Combine(root, "GpuCs.slnx")))
             root = Path.GetDirectoryName(root);
         if (root == null)
-            yield break;
+        {
+            Skip.Test("not run from the repository");
+        }
+
 
         foreach (string folder in Rewritten)
         {

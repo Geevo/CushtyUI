@@ -3,7 +3,7 @@ using GpuCs.Text.FreeType;
 
 namespace GpuCs.Tests;
 
-/// <summary>Real HarfBuzz + FreeType. Skipped (passes trivially) when no system font is found.</summary>
+/// <summary>Real HarfBuzz + FreeType on the bundled fonts, so it runs on any machine.</summary>
 public class FreeTypeSmokeTests
 {
     private static (bool, int, int) Rasterize(FreeTypeRasterizer raster, uint glyph)
@@ -16,8 +16,7 @@ public class FreeTypeSmokeTests
     [NotInParallel] // allocation counters: a GC triggered by a parallel test skews the per-thread count
     public async Task ShapesRasterisesAndReshapesWithoutAllocating()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) { Console.WriteLine("No system fonts found; skipping."); return; }
+        using FontLibrary fonts = Headless.BundledFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         using FreeTypeRasterizer raster = fonts.CreateRasterizer();
 
@@ -53,8 +52,7 @@ public class FreeTypeSmokeTests
     {
         // The render loop calls an allocating frame steady state unless a growth counter moved. A fallback font
         // registered after the first frame grows the rasterizer's per-font tables when its first glyph is drawn.
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) { Console.WriteLine("No system fonts found; skipping."); return; }
+        using FontLibrary fonts = Headless.BundledFonts();
         fonts.DiscoverFallbacks = false;
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         using FreeTypeRasterizer raster = fonts.CreateRasterizer();

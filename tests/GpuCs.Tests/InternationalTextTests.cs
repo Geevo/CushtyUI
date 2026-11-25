@@ -28,8 +28,8 @@ public class InternationalTextTests
     [Test]
     public async Task CharactersTheUiFontLacksAreDrawnWithAFallbackFont()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) return;
+        using FontLibrary fonts = Headless.SystemFonts();
+        Headless.SkipUnlessDrawn(fonts, "日本 ✓", "CJK and symbol font");
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         using FreeTypeRasterizer raster = fonts.CreateRasterizer();
 
@@ -51,8 +51,7 @@ public class InternationalTextTests
     [Test]
     public async Task HebrewInsideEnglishIsReversedForDisplay()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) return;
+        using FontLibrary fonts = Headless.SystemFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         var layout = new TextLayout();
         layout.Layout(shaper, "abc אבג def", Style(), 0);
@@ -65,8 +64,8 @@ public class InternationalTextTests
     [Test]
     public async Task ARightToLeftParagraphAlignsRightAndPutsItsStartOnTheRight()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) return;
+        using FontLibrary fonts = Headless.SystemFonts();
+        Headless.SkipUnlessDrawn(fonts, "مرحبا بالعالم", "Arabic font");
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         var layout = new TextLayout();
         layout.Layout(shaper, "مرحبا بالعالم", Style(), 0); // "hello world", Arabic
@@ -93,8 +92,7 @@ public class InternationalTextTests
     [Test]
     public async Task NumbersInsideRightToLeftTextStayLeftToRight()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) return;
+        using FontLibrary fonts = Headless.SystemFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         var layout = new TextLayout();
         layout.Layout(shaper, "שנה 2026", Style(), 0); // "year 2026"
@@ -106,10 +104,14 @@ public class InternationalTextTests
     [Test]
     public async Task CjkWrapsBetweenIdeographsAndLatinWrapsAfterHyphens()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) return;
+        using FontLibrary fonts = Headless.SystemFonts();
+        Headless.SkipUnlessDrawn(fonts, "日本語のテキストを折り返す", "CJK font");
         using HarfBuzzShaper shaper = fonts.CreateShaper();
-        if (!shaper.SupportsLineBreaking) return;
+        if (!shaper.SupportsLineBreaking)
+        {
+            Skip.Test("this build has no line breaking");
+        }
+
         var layout = new TextLayout();
         layout.Layout(shaper, "日本語のテキストを折り返す", Style(wrap: true), 16 * 4.5f);
         // 13 ideographs/kana at 16 px each, 4 to a 72 px line; UAX #14 allows a break between any two here.
@@ -127,10 +129,13 @@ public class InternationalTextTests
     [Test]
     public async Task ThaiWrapsBetweenDictionaryWords()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) return;
+        using FontLibrary fonts = Headless.SystemFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
-        if (!shaper.SupportsThaiBreaking) return;
+        if (!shaper.SupportsThaiBreaking)
+        {
+            Skip.Test("this build has no Thai breaking");
+        }
+
         const string text = "ภาษาไทยเขียนติดกัน"; // "Thai is written joined up": ภาษา|ไทย|เขียน|ติด|กัน
         var breaks = new byte[text.Length];
         shaper.LineBreaks(text, breaks);
@@ -154,8 +159,12 @@ public class InternationalTextTests
     [Arguments("ພາສາລາວ ខ្ញុំទៅផ្សារ", "4,8,13,15")] // a space between runs still breaks // a space between runs breaks as usual
     public async Task DictionaryScriptsWrapBetweenWords(string text, string expected)
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null || !HarfBuzzShaper.SupportsDictionaryBreaking) return;
+        using FontLibrary fonts = Headless.SystemFonts();
+        if (!HarfBuzzShaper.SupportsDictionaryBreaking)
+        {
+            Skip.Test("this build has no dictionary line breaking");
+        }
+
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         var breaks = new byte[text.Length];
         shaper.LineBreaks(text, breaks);
@@ -177,8 +186,12 @@ public class InternationalTextTests
     [Test]
     public async Task ColourBitmapEmojiComeFromTheNearestStrikeScaledToSize()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null || !FontLibrary.ColorBitmapsSupported) return;
+        using FontLibrary fonts = Headless.SystemFonts();
+        if (!FontLibrary.ColorBitmapsSupported)
+        {
+            Skip.Test("this build draws no colour bitmap fonts");
+        }
+
         fonts.DiscoverFallbacks = false;
         await Assert.That(fonts.AddFallback(CbdtFont, emoji: true)).IsTrue();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
@@ -228,8 +241,12 @@ public class InternationalTextTests
     [Test]
     public async Task ColourBitmapGlyphsGoToTheColourAtlasPage()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null || !FontLibrary.ColorBitmapsSupported) return;
+        using FontLibrary fonts = Headless.SystemFonts();
+        if (!FontLibrary.ColorBitmapsSupported)
+        {
+            Skip.Test("this build draws no colour bitmap fonts");
+        }
+
         fonts.DiscoverFallbacks = false;
         fonts.AddFallback(CbdtFont, emoji: true);
         using HarfBuzzShaper shaper = fonts.CreateShaper();
@@ -246,8 +263,7 @@ public class InternationalTextTests
     [Test]
     public async Task NaturalLineHeightFitsTheTallestFontOnEachLine()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) return;
+        using FontLibrary fonts = Headless.SystemFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         var latin = new TextLayout();
         var mixed = new TextLayout();
@@ -256,7 +272,11 @@ public class InternationalTextTests
         FontMetrics m = shaper.GetMetrics(FontId.Regular, 16);
         await Assert.That(latin.LineHeight).IsEqualTo(m.LineHeight).Within(0.01f);
         await Assert.That(latin.Lines[0].Height).IsEqualTo(m.LineHeight).Within(0.01f);
-        if (GlyphIds.Font(mixed.Glyphs[^1].Glyph, FontId.Regular) == FontId.Regular) return; // no CJK font installed
+        if (GlyphIds.Font(mixed.Glyphs[^1].Glyph, FontId.Regular) == FontId.Regular)
+        {
+            Skip.Test("no CJK font installed");
+        }
+
         await Assert.That(mixed.Lines[0].Height).IsGreaterThan(latin.Lines[0].Height); // the CJK font is taller
         await Assert.That(mixed.Height).IsEqualTo(mixed.Lines[0].Height);
         await Assert.That(mixed.Glyphs[0].Y).IsGreaterThanOrEqualTo(latin.Glyphs[0].Y); // baseline moved down to fit it
@@ -294,15 +314,22 @@ public class InternationalTextTests
     [Test]
     public async Task EmojiSequencesAndFlagsAreOneGlyphFromAnEmojiFont()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) return;
+        using FontLibrary fonts = Headless.SystemFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         using FreeTypeRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[16];
         int n = shaper.Shape("👨‍👩‍👧‍👦", FontId.Regular, 16, ref glyphs); // man ZWJ woman ZWJ girl ZWJ boy
-        if (GlyphIds.Font(glyphs[0].Glyph, FontId.Regular) == FontId.Regular) return; // no emoji font installed
+        if (GlyphIds.Font(glyphs[0].Glyph, FontId.Regular) == FontId.Regular)
+        {
+            Skip.Test("no emoji font installed");
+        }
+
         string emojiFont = fonts.Paths.ElementAt(GlyphIds.Font(glyphs[0].Glyph, FontId.Regular).Value);
-        if (!emojiFont.Contains("Emoji", StringComparison.OrdinalIgnoreCase)) return; // only a symbol font: sequences can't join
+        if (!emojiFont.Contains("Emoji", StringComparison.OrdinalIgnoreCase))
+        {
+            Skip.Test("only a symbol font, in which sequences can't join");
+        }
+
         await Assert.That(n).IsEqualTo(1);
         await Assert.That(RasterWidth(raster, GlyphIds.Font(glyphs[0].Glyph, FontId.Regular), GlyphIds.Glyph(glyphs[0].Glyph))).IsGreaterThan(8);
         n = shaper.Shape("🇯🇵", FontId.Regular, 16, ref glyphs);
@@ -312,15 +339,22 @@ public class InternationalTextTests
     [Test]
     public async Task EmojiArePaintedInColourFromACOLRFont()
     {
-        if (!FontLibrary.ColorGlyphsSupported) return; // no cairo
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) return;
+        if (!FontLibrary.ColorGlyphsSupported)
+        {
+            Skip.Test("this build draws no COLR glyphs (no cairo)");
+        }
+
+        using FontLibrary fonts = Headless.SystemFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         using FreeTypeRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[16];
         int n = shaper.Shape("\U0001F600", FontId.Regular, 32, ref glyphs); // grinning face
         FontId font = GlyphIds.Font(glyphs[0].Glyph, FontId.Regular);
-        if (!fonts.Paths.ElementAt(font.Value).Contains("COLR", StringComparison.OrdinalIgnoreCase)) return; // no COLR emoji font
+        if (!fonts.Paths.ElementAt(font.Value).Contains("COLR", StringComparison.OrdinalIgnoreCase))
+        {
+            Skip.Test("no COLR emoji font installed");
+        }
+
         await Assert.That(n).IsEqualTo(1);
         var (ok, color, width, height, top, opaque, yellow, premultiplied) = Inspect(raster, font, GlyphIds.Glyph(glyphs[0].Glyph));
         await Assert.That(ok && color && premultiplied).IsTrue();
@@ -354,14 +388,17 @@ public class InternationalTextTests
     [Test]
     public async Task SpacesAndSymbolsNextToEmojiStayInTextFonts()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) return;
+        using FontLibrary fonts = Headless.SystemFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[32];
         // The emoji is seen first, so the emoji font is registered before any symbol font.
         int n = shaper.Shape("\U0001F600 \u2714 \u2764\uFE0F", FontId.Regular, 16, ref glyphs); // 😀 ✔ ❤️
         FontId emoji = GlyphIds.Font(glyphs[0].Glyph, FontId.Regular);
-        if (emoji == FontId.Regular || !fonts.Paths.ElementAt(emoji.Value).Contains("Emoji", StringComparison.OrdinalIgnoreCase)) return;
+        if (emoji == FontId.Regular || !fonts.Paths.ElementAt(emoji.Value).Contains("Emoji", StringComparison.OrdinalIgnoreCase))
+        {
+            Skip.Test("no emoji font installed");
+        }
+
         var spaceOnly = new ShapedGlyph[4];
         shaper.Shape(" ", FontId.Regular, 16, ref spaceOnly);
         await Assert.That(n).IsEqualTo(5); // 😀, space, ✔, space, ❤️ (the selector joins its base)
@@ -378,8 +415,7 @@ public class InternationalTextTests
     [Test]
     public async Task ArabicBrokenMidWordKeepsItsJoinedForms()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) return;
+        using FontLibrary fonts = Headless.SystemFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         const string word = "بببببببببببب"; // one long word of joining letters
         var whole = new ShapedGlyph[32];
@@ -402,8 +438,8 @@ public class InternationalTextTests
     [Test]
     public async Task EllipsisKeepsTheStartOfRightToLeftText()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) return;
+        using FontLibrary fonts = Headless.SystemFonts();
+        Headless.SkipUnlessDrawn(fonts, "שלום עולם ומה שלומך היום", "Hebrew font");
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         var layout = new TextLayout();
         layout.Layout(shaper, "שלום עולם ומה שלומך היום", Style(ellipsis: true), 0);
@@ -427,8 +463,7 @@ public class InternationalTextTests
     [NotInParallel] // allocation counters
     public async Task MixedScriptLayoutAllocatesNothingOnceWarm()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) return;
+        using FontLibrary fonts = Headless.SystemFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         var layout = new TextLayout();
         string a = "Inbox: שלום עולם 2026 — 日本語のテキスト ✓ مرحبا", b = "Inbox: مرحبا 2027 — 折り返す ✓ שלום עולם";

@@ -16,12 +16,7 @@ public class NativeBoundaryTests
     [Test]
     public async Task NothingReadsAFontAfterItsLibraryIsDisposed()
     {
-        FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null)
-        {
-            Console.WriteLine("No system fonts found; skipping.");
-            return;
-        }
+        FontLibrary fonts = Headless.BundledFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         using FreeTypeRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[64];
@@ -44,8 +39,7 @@ public class NativeBoundaryTests
     [Test]
     public async Task LineBreaksNeedAByteForEachCharacter()
     {
-        using FontLibrary? fonts = FontLibrary.CreateDefault();
-        if (fonts is null) return;
+        using FontLibrary fonts = Headless.BundledFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
 
         await Assert.That(() => shaper.LineBreaks("a long line of words", new byte[4])).Throws<ArgumentException>();

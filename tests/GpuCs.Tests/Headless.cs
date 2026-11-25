@@ -10,6 +10,36 @@ internal static class Headless
 {
     private static string FontDir => Path.Combine(AppContext.BaseDirectory, "Fonts");
 
+    /// <summary>
+    /// The system's fonts, for a test of what an app gets from the desktop (fallbacks for scripts the UI font lacks,
+    /// emoji): the test is skipped, not passed, on a machine with none.
+    /// </summary>
+    public static FontLibrary SystemFonts()
+    {
+        FontLibrary? fonts = FontLibrary.CreateDefault();
+        if (fonts is null)
+        {
+            Skip.Test("no system fonts found");
+        }
+
+        return fonts!;
+    }
+
+    /// <summary>Skips the test when the fonts installed can't draw <paramref name="text"/>, naming what's missing.</summary>
+    public static void SkipUnlessDrawn(FontLibrary fonts, string text, string needed)
+    {
+        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        var glyphs = new ShapedGlyph[64];
+        int count = shaper.Shape(text, FontId.Regular, 16, ref glyphs);
+        for (int i = 0; i < count; i++)
+        {
+            if (GlyphIds.Glyph(glyphs[i].Glyph) == 0)
+            {
+                Skip.Test($"no {needed} installed");
+            }
+        }
+    }
+
     /// <summary>Noto Sans Regular (id 0), SemiBold (id 1), Italic (2), SemiBold Italic (3) and Noto Sans Mono (4), with Noto Sans Hebrew and Noto Emoji as the only fallbacks, from the test project: goldens don't move with system fonts.</summary>
     public static FontLibrary BundledFonts()
     {
