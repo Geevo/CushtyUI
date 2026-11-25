@@ -186,10 +186,11 @@ public class SpellingTests
         if (path == null || !Path.GetFileName(path).StartsWith(language, StringComparison.Ordinal)) Skip.Test($"no {language} dictionary installed");
         HunspellDictionary d = HunspellDictionary.Load(path + ".aff", path + ".dic");
         bool us = language == "en_US";
-        // libhunspell 1.7 with Fedora's hunspell-en dictionaries
+        // What libhunspell says with any English dictionary of that language; words where dictionaries differ
+        // (iPhone, e-mail, happinesses) are left out, and so is the order of the suggestions after the first.
         string expected = "the:1 The:1 THE:1 recieve:0 receive:1 colour:" + (us ? 0 : 1) + " color:" + (us ? 1 : 0)
-            + " Paris:1 paris:0 PARIS:1 don't:1 dont:0 unhappiness:1 happinesses:" + (us ? 0 : 1) + " reorganization:1 runnning:0"
-            + " walked:1 walkd:0 mother-in-law:1 e-mail:1 iPhone:" + (us ? 1 : 0) + " NASA:1 nasa:0 it's:1 its':0 Teh:0 wher:0 venu:0"
+            + " Paris:1 paris:0 PARIS:1 don't:1 dont:0 unhappiness:1 reorganization:1 runnning:0"
+            + " walked:1 walkd:0 NASA:1 nasa:0 it's:1 its':0 Teh:0 wher:0 venu:0"
             + " ofice:0 lauch:0 definately:0 accommodate:1 seperate:0 occurrence:1 Wednesday:1 wednesday:0 I'm:1 im:0";
         var actual = new StringBuilder();
         foreach (string pair in expected.Split(' '))
@@ -197,15 +198,14 @@ public class SpellingTests
             string word = pair[..pair.LastIndexOf(':')];
             actual.Append(actual.Length > 0 ? " " : "").Append(word).Append(':').Append(d.Check(word) ? 1 : 0);
         }
+
         await Assert.That(actual.ToString()).IsEqualTo(expected);
-        if (!us) return;
-        string Of(string w) => string.Join(",", d.Suggest(w, 15));
-        await Assert.That(Of("recieve")).IsEqualTo("receive,relieve,reverie");
-        await Assert.That(Of("seperate")).StartsWith("separate,desperate,temperate,exasperate,"); // the fifth is an n-gram tie: serrate there, perpetrate here
-        await Assert.That(Of("definately")).IsEqualTo("definitely,effeminately,definitively,indefinably");
-        await Assert.That(Of("lauch")).IsEqualTo("launch,larch,latch,laugh");
-        await Assert.That(Of("ofice")).IsEqualTo("office,of ice,of-ice,orifice");
-        await Assert.That(Of("fone")).IsEqualTo("phone");
+        string First(string word) => d.Suggest(word, 15).FirstOrDefault() ?? "";
+        await Assert.That(First("recieve")).IsEqualTo("receive");
+        await Assert.That(First("seperate")).IsEqualTo("separate");
+        await Assert.That(First("definately")).IsEqualTo("definitely");
+        await Assert.That(First("lauch")).IsEqualTo("launch");
+        await Assert.That(First("ofice")).IsEqualTo("office");
     }
 
     [Test]

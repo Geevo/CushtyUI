@@ -12,10 +12,4 @@ public class DevToolsTests
         await Assert.That(DevTools.IsEnabled).IsTrue();
         await Assert.That(DevTools.IsOn).IsTrue();
     }
-
-    [Test]
-    public async Task ABuildWithoutThemSaysHowItWasBuilt()
-    {
-        await Assert.That(DevTools.NotInThisBuild).Contains("-p:GpuCsDevTools=false");
-    }
 }

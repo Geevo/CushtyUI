@@ -82,32 +82,32 @@ public class ContentLimitsTests
 
     // Shapes that made a reader walk the rest of the line for each part of it, with what they took before: each
     // reads in tens of milliseconds now.
-    private static readonly (string Name, string Markdown)[] SlowShapes =
+    private static readonly (string Name, Func<int, string> Markdown)[] SlowShapes =
     [
-        ("links left open, 8.4 s", Repeat("[a](", 40_000)),
-        ("emphasis runs, 5.1 s", new string('*', 80_000) + "x" + new string('*', 80_000)),
-        ("nested emphasis, 10.1 s", Repeat("*a ", 40_000) + Repeat("a* ", 40_000)),
-        ("emphasis of two kinds, 7.6 s", Repeat("*a ", 60_000) + Repeat("a_ ", 60_000)),
-        ("backtick runs, 5.1 s", string.Concat(Enumerable.Range(1, 3000).Select(n => new string('`', n) + "a"))),
-        ("titles left open, 10.9 s", Repeat("[](a (", 80_000)),
-        ("nested images, 1.7 s", Repeat("![", 40_000) + Repeat("](x)", 40_000)),
-        ("brackets before links, 2.7 s", Repeat("[", 40_000) + Repeat("[a](u)", 40_000)),
-        ("distinct links, 3.0 s", string.Concat(Enumerable.Range(0, 40_000).Select(n => $"[a](u{n}) "))),
-        ("angles, 7.2 s", new string('<', 400_000) + ">"),
-        ("angles with text, 4.4 s", Repeat("<x ", 200_000) + ">"),
-        ("bare address parentheses, 6.7 s", "http://a.b" + new string(')', 400_000)),
-        ("bare addresses in one run, 6.2 s", Repeat("(http://a", 40_000)),
+        ("links left open, 8.4 s", n => Repeat("[a](", n)),
+        ("emphasis runs, 5.1 s", n => new string('*', 2 * n) + "x" + new string('*', 2 * n)),
+        ("nested emphasis, 10.1 s", n => Repeat("*a ", n) + Repeat("a* ", n)),
+        ("emphasis of two kinds, 7.6 s", n => Repeat("*a ", n * 3 / 2) + Repeat("a_ ", n * 3 / 2)),
+        ("backtick runs, 5.1 s",
+            n => string.Concat(Enumerable.Range(1, Backticks(n)).Select(run => new string('`', run) + "a"))),
+        ("titles left open, 10.9 s", n => Repeat("[](a (", 2 * n)),
+        ("nested images, 1.7 s", n => Repeat("![", n) + Repeat("](x)", n)),
+        ("brackets before links, 2.7 s", n => Repeat("[", n) + Repeat("[a](u)", n)),
+        ("distinct links, 3.0 s", n => string.Concat(Enumerable.Range(0, n).Select(link => $"[a](u{link}) "))),
+        ("angles, 7.2 s", n => new string('<', 10 * n) + ">"),
+        ("angles with text, 4.4 s", n => Repeat("<x ", 5 * n) + ">"),
+        ("bare address parentheses, 6.7 s", n => "http://a.b" + new string(')', 10 * n)),
+        ("bare addresses in one run, 6.2 s", n => Repeat("(http://a", n)),
     ];
 
     [Test]
     public async Task MarkdownReadsInProportionToItsLength()
     {
         RichTextState.FromMarkdown("*a* [b](c) `d` <e> http://f.g");
-        foreach ((string name, string markdown) in SlowShapes)
+        foreach ((string name, Func<int, string> markdown) in SlowShapes)
         {
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            RichTextState.FromMarkdown(markdown);
-            await Assert.That(watch.ElapsedMilliseconds).IsLessThan(1500).Because(name);
+            (bool linear, string seen) = Linear(markdown, text => RichTextState.FromMarkdown(text));
+            await Assert.That(linear).IsTrue().Because($"{name}: {seen}");
         }
     }
 
@@ -115,17 +115,48 @@ public class ContentLimitsTests
     [Test]
     public async Task HtmlReadsInProportionToItsLength()
     {
-        (string Name, string Html)[] shapes =
+        (string Name, Func<int, string> Html)[] shapes =
         [
-            ("end tags of elements not open, 3.7 s", Repeat("<b>", 40_000) + Repeat("</x>", 40_000)),
-            ("paragraphs a division stops, 3.2 s", "<p><div>" + Repeat("<b>", 40_000) + Repeat("<p></p>", 40_000)),
+            ("end tags of elements not open, 3.7 s", n => Repeat("<b>", n) + Repeat("</x>", n)),
+            ("paragraphs a division stops, 3.2 s", n => "<p><div>" + Repeat("<b>", n) + Repeat("<p></p>", n)),
         ];
         RichTextState.FromHtml("<p><b>a</b></p>");
-        foreach ((string name, string html) in shapes)
+        foreach ((string name, Func<int, string> html) in shapes)
         {
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            RichTextState.FromHtml(html);
-            await Assert.That(watch.ElapsedMilliseconds).IsLessThan(1500).Because(name);
+            (bool linear, string seen) = Linear(html, text => RichTextState.FromHtml(text));
+            await Assert.That(linear).IsTrue().Because($"{name}: {seen}");
         }
     }
+
+    // A shape at full size (n = 40,000) and a quarter of it, each read the fastest of three times. A reader in
+    // proportion to the length takes as long a character at either; one that walks the rest of the line for each
+    // part takes four times as long a character at full size. Under 100 ms at full size is fast whatever the shape:
+    // the quadratic readers took seconds, and a clock's noise is a large part of a few milliseconds.
+    private static (bool Linear, string Seen) Linear(Func<int, string> shape, Action<string> read)
+    {
+        const int Full = 40_000;
+        string small = shape(Full / 4);
+        string large = shape(Full);
+        double smallMs = Fastest(small, read);
+        double largeMs = Fastest(large, read);
+        double perCharacterGrowth = largeMs / large.Length / (smallMs / small.Length);
+        string seen = $"{small.Length:N0} characters in {smallMs:0.0} ms, {large.Length:N0} in {largeMs:0.0} ms";
+        return (largeMs < 100 || perCharacterGrowth < 2.5, seen);
+    }
+
+    private static double Fastest(string text, Action<string> read)
+    {
+        double fastest = double.MaxValue;
+        for (int run = 0; run < 3; run++)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            read(text);
+            fastest = Math.Min(fastest, watch.Elapsed.TotalMilliseconds);
+        }
+
+        return fastest;
+    }
+
+    // Backtick runs of 1 to count: the text grows with the square of the count, so a quarter the length is half.
+    private static int Backticks(int n) => (int)(3000 * Math.Sqrt(n / 40_000.0));
 }

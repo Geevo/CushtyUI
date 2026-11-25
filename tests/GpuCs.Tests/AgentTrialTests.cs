@@ -248,6 +248,8 @@ public class AgentTrialTests
         await Assert.That(renders).IsGreaterThan(1);
         await Assert.That(host.Elements.TryInspect(host.Find("Remove Theo", Role.Button).VisualId - 1, out ElementInfo after)).IsTrue();
         await Assert.That(after.Label).IsEqualTo("Remove Theo");
+        // The same string, not an equal one: what proves nothing was made, under the JIT too, where allocations
+        // aren't counted.
         await Assert.That(ReferenceEquals(before.Label, after.Label)).IsTrue();
     }
 
@@ -333,56 +335,107 @@ public class AgentTrialTests
 
     private static int LineHere([System.Runtime.CompilerServices.CallerLineNumber] int line = 0) => line;
 
-    // The trials wanted the tree of an unnamed card they wrote. tree :line gives what that line made; the run's first
-    // line says the theme, which an agent otherwise guessed from a screenshot; shot refuses a path that isn't a PNG;
-    // alloc gives its caveats once a run.
-    [Test]
-    public async Task ScriptSmallFixes()
+    // Two cards, each made by the same line in a loop; the window's smallest is 300x200.
+    private static HeadlessHost TwoCards(FontLibrary fonts, out int line)
     {
-        using FontLibrary fonts = Headless.BundledFonts();
-        int line = 0;
+        int madeAt = 0;
         var app = new SceneApp(ui =>
         {
             using (ui.Column().Key(1).Padding(20).Gap(8).Begin())
+            {
                 for (int i = 0; i < 2; i++)
                 {
-                    line = LineHere(); using (ui.Column().Key(i + 1).Padding(8).Begin())
+                    madeAt = LineHere() + 1; // the line below
+                    using (ui.Column().Key(i + 1).Padding(8).Begin())
+                    {
                         ui.Text($"Card {i}").Key(1);
+                    }
                 }
+            }
         }) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, MinWidth = 300, MinHeight = 200, Fonts = fonts, Render = false });
-        host.Settle();
-        await Assert.That(host.ThemeDescription).IsEqualTo("dark (the app's own)");
-        // An app following the system, with the system's preference unknown as headless starts, draws dark and says so.
-        bool drawnDark = false;
-        var follows = new SceneApp(ui => { drawnDark = ui.Theme.IsDark; ui.Text("Hi").Key(1); }) { Theme = Theme.System };
-        using (var fh = new HeadlessHost(follows, new HeadlessOptions { Width = 200, Height = 100, Fonts = fonts, Render = false }))
+        var options = new HeadlessOptions
         {
-            fh.Settle();
-            await Assert.That(fh.ThemeDescription).IsEqualTo("dark (follows the system)");
-            await Assert.That(drawnDark).IsTrue();
+            Width = 400, Height = 300, MinWidth = 300, MinHeight = 200, Fonts = fonts, Render = false,
+        };
+        var host = new HeadlessHost(app, options);
+        host.Settle();
+        line = madeAt;
+        return host;
+    }
+
+    private static string Run(HeadlessHost host, string script)
+    {
+        var output = new StringWriter();
+        HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
+        return output.ToString();
+    }
+
+    // A run says which theme it draws, which an agent otherwise guessed from a screenshot: an app's own, or, for one
+    // following the system with the system's preference unknown as headless starts, dark.
+    [Test]
+    public async Task TheRunSaysWhichThemeItDraws()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using (HeadlessHost host = TwoCards(fonts, out _))
+        {
+            await Assert.That(host.ThemeDescription).IsEqualTo("dark (the app's own)");
         }
 
-        string Run(string script)
+        bool drawnDark = false;
+        var follows = new SceneApp(ui =>
         {
-            var output = new StringWriter();
-            HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
-            return output.ToString();
-        }
-        string tree = Run($"tree :{line}\n");
-        Console.WriteLine(tree);
+            drawnDark = ui.Theme.IsDark;
+            ui.Text("Hi").Key(1);
+        }) { Theme = Theme.System };
+        var options = new HeadlessOptions { Width = 200, Height = 100, Fonts = fonts, Render = false };
+        using var following = new HeadlessHost(follows, options);
+        following.Settle();
+        await Assert.That(following.ThemeDescription).IsEqualTo("dark (follows the system)");
+        await Assert.That(drawnDark).IsTrue();
+    }
+
+    // The trials wanted the tree of an unnamed card they wrote: tree :line gives what that line made, each time the
+    // line ran, and says so when the line made nothing.
+    [Test]
+    public async Task TreeOfALineGivesWhatItMade()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = TwoCards(fonts, out int line);
+        string tree = Run(host, $"tree :{line}\n");
         await Assert.That(tree).Contains("-- 1 of 2");
         await Assert.That(tree).Contains("Card 1");
-        await Assert.That(Run($"tree AgentTrialTests.cs:{line}\n")).Contains("Card 0");
-        await Assert.That(Run("tree :1\n")).Contains("Nothing on the page was made at :1");
+        await Assert.That(Run(host, $"tree AgentTrialTests.cs:{line}\n")).Contains("Card 0");
+        await Assert.That(Run(host, "tree :1\n")).Contains("Nothing on the page was made at :1");
+    }
 
-        // The trial checked the Gallery at 800x600, under its 1000x640 smallest, and fixed what no one would see.
-        await Assert.That(Run("size 200 200\n")).Contains("smaller than the window can be (300x200");
-        await Assert.That(Run("size 400 300\n")).DoesNotContain("smaller");
-        await Assert.That(Run("shot page\n")).Contains("give a path ending .png");
+    // A trial checked the Gallery at 800x600, under its 1000x640 smallest, and fixed what no one would see: size
+    // refuses a size under the window's smallest. And shot refuses a path that isn't a PNG.
+    [Test]
+    public async Task SizeAndShotRefuseWhatTheWindowCantDo()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = TwoCards(fonts, out _);
+        await Assert.That(Run(host, "size 200 200\n")).Contains("smaller than the window can be (300x200");
+        await Assert.That(Run(host, "size 400 300\n")).DoesNotContain("smaller");
+        await Assert.That(Run(host, "shot page\n")).Contains("give a path ending .png");
+    }
 
-        string alloc = Run("alloc click \"Card 0\"\nalloc click \"Card 0\"\n");
-        await Assert.That(alloc.Split("run it once before").Length).IsLessThanOrEqualTo(2);
+    // alloc says to run a command once before measuring it, once a run, not each time.
+    [Test]
+    public async Task AllocGivesItsCaveatOnce()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            ui.Box().Key(1).Size(80, 32).OnClick(Msg.None).Role(Role.Button).Label("Again");
+            ui.Text(DateTime.Now.Ticks.ToString()).Key(2); // a string made each render
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
+        host.Settle();
+        string alloc = Run(host, "alloc click \"Again\"\nalloc click \"Again\"\n");
+        await Assert.That(alloc).DoesNotContain("allocated 0 B");
+        int said = alloc.Split("run it once before").Length - 1;
+        await Assert.That(said).IsEqualTo(1);
     }
 
     // A fourth trial's shot "Ingredients" group found nothing: its cards were unnamed columns titled by bold text. A card

@@ -16,6 +16,7 @@ public class DawnInstanceTests
     // process: a window closing (its instance freed later by the GC) crashed the windows still open, or the next to
     // open. So instances are never destroyed; a closed window's is the next window's.
     [Test]
+    [NotInParallel] // counts the instances made: another test's renderer would be counted too
     public async Task AClosedRenderersDawnInstanceIsTheNextOnesNotDestroyed()
     {
         int before = WebGpuRenderer.DawnInstanceCount;
@@ -25,7 +26,7 @@ public class DawnInstanceTests
             host.Settle();
             await Assert.That(host.RendererDescription).IsNotEqualTo("none");
         }
-        // Other tests open hosts at the same time, so a few more may be made; one per renderer would be 30.
-        await Assert.That(WebGpuRenderer.DawnInstanceCount - before).IsLessThan(30);
+        // One made for the first renderer if no closed one's was waiting, none after: one per renderer would be 30.
+        await Assert.That(WebGpuRenderer.DawnInstanceCount - before).IsLessThanOrEqualTo(1);
     }
 }

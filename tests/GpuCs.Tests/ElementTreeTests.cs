@@ -499,7 +499,9 @@ public class ElementTreeTests
     }
 
     [Test]
-    public async Task BoundsSnapToDevicePixels()
+    // Layout doesn't round to device pixels: a third of 100 px stays a third at scale 2. Only text, icons and scroll
+    // offsets land on whole pixels, where the compositor places them.
+    public async Task LayoutKeepsBoundsThatFallBetweenDevicePixels()
     {
         var (tree, ui, _) = Make();
         tree.PixelScale = 2;
@@ -511,6 +513,6 @@ public class ElementTreeTests
             ui.Box().Grow();
         }
         tree.Update(ui, 0);
-        await Assert.That(Rect(tree, 0, 1).X).IsEqualTo(100f / 3); // layout keeps exact values
+        await Assert.That(Rect(tree, 0, 1).X).IsEqualTo(100f / 3);
     }
 }

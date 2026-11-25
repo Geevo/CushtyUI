@@ -52,14 +52,32 @@ public class MotionTests
         using HeadlessHost host = GalleryTests.Open(app, fonts);
         host.Settle();
         await Assert.That(host.Compositor.Background).IsEqualTo(Theme.Light.Background);
+        float fieldLight = FillIn(host, "Subject", Role.TextField);
         app.Theme = Theme.Dark;
         host.Advance(0.1);
         ColorF mid = host.Compositor.Background;
         await Assert.That(mid.R).IsLessThan(Theme.Light.Background.R).And.IsGreaterThan(Theme.Dark.Background.R);
-        await Assert.That(host.Compositor.DescribeActive(host.Now)).Contains(".4="); // element fills fade too
+        float fieldMid = FillIn(host, "Subject", Role.TextField);
         host.Settle();
         await Assert.That(host.Compositor.Background).IsEqualTo(Theme.Dark.Background);
         await Assert.That(host.Compositor.IsAnimating).IsFalse();
+        float fieldDark = FillIn(host, "Subject", Role.TextField);
+
+        // An element's fill is as far through its fade as the window's background, not before it or after.
+        float backgroundGone = (Theme.Light.Background.R - mid.R) / (Theme.Light.Background.R - Theme.Dark.Background.R);
+        float fieldGone = (fieldLight - fieldMid) / (fieldLight - fieldDark);
+        string seen = $"background {backgroundGone:0.00} of the way, the field {fieldGone:0.00}";
+        await Assert.That(fieldGone).IsGreaterThan(0.1f).Because(seen);
+        await Assert.That(Math.Abs(fieldGone - backgroundGone)).IsLessThan(0.15f).Because(seen);
+    }
+
+    // The red of the pixel just inside an element's bottom-right corner, from 0 to 1.
+    private static float FillIn(HeadlessHost host, string name, Role role)
+    {
+        RectF bounds = Presented(host, name, role);
+        float scale = host.Compositor.Scale;
+        Span<byte> pixel = host.Capture().Pixel((int)((bounds.Right - 6) * scale), (int)((bounds.Bottom - 6) * scale));
+        return pixel[0] / 255f;
     }
 
     [Test]
@@ -89,25 +107,34 @@ public class MotionTests
     [Test]
     public async Task SnapPlacesASubtreeAtOnceAndAnimateInsideBringsMotionBack()
     {
-        var (tree, ui, sink) = Make();
-        void Render(float h)
+        using FontLibrary fonts = Headless.BundledFonts();
+        float height = 50;
+        var app = new SceneApp(ui =>
         {
-            ui.Reset(400, 400);
-            ui.Box().Key(1).Height(h);
+            ui.Box().Key(1).Height(height).Role(Role.Group).Label("Above");
             using (ui.Column().Key(2).Snap().Begin())
             {
-                ui.Box().Key(1).Height(10);
-                ui.Box().Key(2).Height(10).Animate(SpringSpec.Snappy);
+                ui.Box().Key(1).Height(10).Role(Role.Group).Label("Snapped");
+                ui.Box().Key(2).Height(10).Animate(SpringSpec.Snappy).Role(Role.Group).Label("Animated");
             }
-        }
-        Render(50);
-        tree.Update(ui, 0);
-        sink.ResetCounts();
-        Render(100);
-        tree.Update(ui, 0);
-        // The first box grows (springs); the column and its first child snap; the Animate child springs.
-        await Assert.That(sink.Animates).IsEqualTo(2);
-        await Assert.That(sink.Sets).IsEqualTo(2);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
+        host.Settle();
+        float snappedBefore = Presented(host, "Snapped", Role.Group).Y;
+        float animatedBefore = Presented(host, "Animated", Role.Group).Y;
+        height = 100;
+        app.Rerender();
+        host.Advance(0.03);
+
+        // The box above grows on its spring; the snapped column's child is at its new place at once; the child
+        // marked Animate moves on a spring of its own.
+        float above = Presented(host, "Above", Role.Group).Height;
+        float snapped = Presented(host, "Snapped", Role.Group).Y;
+        float animated = Presented(host, "Animated", Role.Group).Y;
+        string seen = $"above {above}, snapped {snappedBefore} to {snapped}, animated {animatedBefore} to {animated}";
+        await Assert.That(above).IsGreaterThan(50).And.IsLessThan(100).Because(seen);
+        await Assert.That(snapped).IsEqualTo(snappedBefore + 50).Because(seen);
+        await Assert.That(animated).IsGreaterThan(animatedBefore).And.IsLessThan(animatedBefore + 50).Because(seen);
     }
 
     [Test]

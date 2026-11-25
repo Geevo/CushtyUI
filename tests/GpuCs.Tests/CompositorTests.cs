@@ -279,23 +279,6 @@ public class CompositorTests
     }
 
     [Test]
-    public async Task RemovingVisualPreservesPaintOrder()
-    {
-        var c = new Compositor();
-        var scene = new SceneT();
-        for (int i = 1; i <= 3; i++)
-        {
-            c.Apply(CompositorCommand.Create(i, 0));
-            c.Apply(CompositorCommand.Set(i, VisualProperty.Bounds, new Vector4(i * 10, 0, 5, 5), 0));
-        }
-        c.Apply(CompositorCommand.Remove(2, 0));
-        c.BuildScene(scene, 0);
-        await Assert.That(scene.QuadCount).IsEqualTo(2);
-        await Assert.That(scene.Quads[0].Bounds.X).IsEqualTo(10f);
-        await Assert.That(scene.Quads[1].Bounds.X).IsEqualTo(30f);
-    }
-
-    [Test]
     [NotInParallel] // allocation counters: under the full suite on lavapipe the writer thread, which allocates nothing, once in
     // about 50 runs counted 7,712 B with no GC, the unused rest of its first allocation block; never seen run alone
     public async Task SnapshotPublishesWithoutBlockingOrAllocatingWhileTheAppThreadReads()

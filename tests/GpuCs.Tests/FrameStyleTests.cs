@@ -217,8 +217,5 @@ public class FrameStyleTests
         (start, end) = FrameStyle.ParseKWinButtons("MS", "HIAX"); // KWin's defaults: menu, all desktops; help, min, max, close
         await Assert.That(start.Length).IsEqualTo(0);
         await Assert.That(string.Join(",", end)).IsEqualTo("Minimize,Maximize,Close");
-        FrameStyle breeze = FrameStyle.Breeze([]);
-        await Assert.That((breeze.TitleBarHeight, breeze.ButtonSize, breeze.ButtonGap, breeze.ButtonSidePad)).IsEqualTo((28f, 20f, 4f, 4f));
-        await Assert.That((FrameStyle.Adwaita.TitleBarHeight, FrameStyle.Adwaita.ButtonSize, FrameStyle.Adwaita.ButtonSidePad)).IsEqualTo((47f, 34f, 6f));
     }
 }

@@ -1,3 +1,4 @@
+using GpuCs.Diagnostics;
 using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
@@ -166,28 +167,14 @@ public class RichEditorTests
     }
 
     [Test]
-    public async Task TheSampleRenders()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new RichApp(RichTextState.FromHtml(Sample)) { Theme = Theme.Light };
-        using HeadlessHost host = Open(app, fonts, 2);
-        FocusEditor(host);
-        host.Key(Keys.Right); host.Key(Keys.Right); host.Key(Keys.Right);
-        for (int i = 0; i < 3; i++) host.Key(Keys.Right, KeyModifiers.Shift);
-        host.Settle();
-        await Assert.That(app.Body.SelectedText()).IsEqualTo("Ann");
-        Directory.CreateDirectory(Headless.FailureDir);
-        GpuCs.Diagnostics.Png.Save(host.Capture(), Path.Combine(Headless.FailureDir, "rich-sample.png"));
-        await Assert.That(app.Body.BlockCount).IsEqualTo(11);
-    }
-
-    [Test]
     public async Task APlaceholderShowsWhenEmptyAndTheCaretBlinkIsTheOnlyIdleWork()
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new RichApp() { Theme = Theme.Light };
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
+        int empty = InkInFirstLine(host);
+        await Assert.That(empty).IsGreaterThan(0);
         int before = host.FramesRendered;
         host.Advance(2);
         await Assert.That(host.FramesRendered - before).IsEqualTo(0); // not focused: nothing
@@ -197,6 +184,39 @@ public class RichEditorTests
         int blinking = host.FramesRendered - before;
         await Assert.That(blinking).IsGreaterThan(0);
         await Assert.That(blinking).IsLessThanOrEqualTo(6); // a blink is a frame or two each half second
+
+        // Typing hides it: one "i" and the caret are less ink than "Message".
+        host.Type("i");
+        host.Settle();
+        int typed = InkInFirstLine(host);
+        await Assert.That(typed).IsLessThan(empty / 2).Because($"empty {empty}, typed {typed}");
+    }
+
+    // Pixels in the editor's first line that differ from the editor's own fill.
+    private static int InkInFirstLine(HeadlessHost host)
+    {
+        RectF editor = host.Find("Message", Role.TextField).Bounds;
+        RgbaImage image = host.Capture();
+        Span<byte> fill = image.Pixel((int)(editor.Right - 4), (int)(editor.Bottom - 4));
+        byte red = fill[0];
+        byte green = fill[1];
+        byte blue = fill[2];
+        int ink = 0;
+        int top = (int)editor.Y + 2;
+        for (int y = top; y < top + 30; y++)
+        {
+            for (int x = (int)editor.X + 2; x < (int)editor.Right - 2; x++)
+            {
+                Span<byte> pixel = image.Pixel(x, y);
+                int difference = Math.Abs(pixel[0] - red) + Math.Abs(pixel[1] - green) + Math.Abs(pixel[2] - blue);
+                if (difference > 60)
+                {
+                    ink++;
+                }
+            }
+        }
+
+        return ink;
     }
 
     [Test]

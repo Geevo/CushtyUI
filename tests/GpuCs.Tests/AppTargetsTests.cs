@@ -8,13 +8,16 @@ namespace GpuCs.Tests;
 /// </summary>
 public class AppTargetsTests
 {
-    // A .NET 10 app is moved off the SDK's ILCompiler 10.0.13 to the patched 10.0.15.
+    // A .NET 10 app is moved off the SDK's ILCompiler to the patched one the targets name, and its NativeAOT runtime
+    // pack with it: a compiler and runtime of different versions don't link. Which 10.0 patch it is changes with
+    // each SDK, so the test doesn't say.
     [Test]
     public async Task ANet10AppIsGivenThePatchedILCompiler()
     {
         (string? compiler, string runtime) = await Evaluate("net10.0");
-        await Assert.That(compiler).IsEqualTo("10.0.15");
-        await Assert.That(runtime).IsEqualTo("10.0.15");
+        await Assert.That(compiler).IsNotNull();
+        await Assert.That(compiler!).StartsWith("10.0.");
+        await Assert.That(runtime).IsEqualTo(compiler);
     }
 
     // A .NET 11 app keeps its SDK's: given 10.0.15, its NativeAOT publish stopped with "Overriding

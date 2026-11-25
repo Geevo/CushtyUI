@@ -1,3 +1,4 @@
+using GpuCs.Diagnostics;
 using System.Numerics;
 using GpuCs.Compositing;
 using GpuCs.Motion;
@@ -216,14 +217,48 @@ public class TextTreeTests
     [Test]
     public async Task TextColourAnimatesOnAnimatedElements()
     {
-        var (tree, ui, sink) = Make();
-        void Render(ColorF c) { ui.Reset(400, 300); ui.Text("x").TextColor(c).Animate(SpringSpec.Snappy); }
-        Render(ColorF.White);
-        tree.Update(ui, 0);
-        Render(new ColorF(1, 0, 0));
-        tree.Update(ui, 1);
-        await Assert.That(sink.LastTextColor.SpringDuration > 0).IsTrue();
-        await Assert.That(sink.LastTextColor.Value).IsEqualTo(new Vector4(1, 0, 0, 1));
+        using FontLibrary fonts = Headless.BundledFonts();
+        ColorF colour = ColorF.White;
+        var app = new SceneApp(ui =>
+        {
+            ui.Text("MMMM").Key(1).FontSize(40).TextColor(colour).Animate(SpringSpec.Snappy);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        int white = GreenOfTheText(host);
+        colour = new ColorF(1, 0, 0);
+        app.Rerender();
+        host.Advance(0.03);
+        int mid = GreenOfTheText(host);
+        host.Settle();
+        int red = GreenOfTheText(host);
+
+        // White to red takes the green out: drawn part way through, the text is pink.
+        string seen = $"green {white}, then {mid}, then {red}";
+        await Assert.That(white).IsGreaterThan(200).Because(seen);
+        await Assert.That(red).IsLessThan(40).Because(seen);
+        await Assert.That(mid).IsLessThan(white - 20).And.IsGreaterThan(red + 20).Because(seen);
+    }
+
+    // The most green in the text's pixels that are red enough to be ink, not the dark background.
+    private static int GreenOfTheText(HeadlessHost host)
+    {
+        RectF text = host.Find("MMMM", Role.Text).Bounds;
+        RgbaImage image = host.Capture();
+        int green = 0;
+        for (int y = (int)text.Y; y < (int)text.Bottom; y++)
+        {
+            for (int x = (int)text.X; x < (int)text.Right; x++)
+            {
+                Span<byte> pixel = image.Pixel(x, y);
+                if (pixel[0] > 200)
+                {
+                    green = Math.Max(green, pixel[1]);
+                }
+            }
+        }
+
+        return green;
     }
 
     [Test]
@@ -571,13 +606,37 @@ public class ScrollAndFocusTests
     [Test]
     public async Task FocusRingIsDrawnAsABorder()
     {
-        var (tree, ui, sink) = Make();
-        RenderList(ui);
-        tree.Update(ui, 0);
-        tree.FocusNext(false, 0);
-        await Assert.That(sink.LastBorderWidth.VisualId).IsEqualTo(Row(tree, 0));
-        await Assert.That(sink.LastBorderWidth.Value.X).IsGreaterThanOrEqualTo(2f);
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.AlignItems(Align.Start).Padding(20).Gap(8);
+            for (int i = 0; i < 3; i++)
+            {
+                ui.Box().Key(i).Size(200, 30).Fill(ColorF.White).OnClick(Msg.Toggle)
+                    .Role(Role.Button).Label(i == 0 ? "First" : "Other");
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        RectF row = host.Find("First", Role.Button).Bounds;
+        int edgeX = (int)row.X + 1;
+        int middleY = (int)(row.Y + row.Height / 2);
+        string before = Describe(host.Capture().Pixel(edgeX, middleY));
+        host.Key(Keys.Tab);
+        host.Settle();
+
+        // The row's own edge, white before, is the ring's blue once it has the focus; its middle stays white.
+        RgbaImage image = host.Capture();
+        Span<byte> edge = image.Pixel(edgeX, middleY);
+        Span<byte> middle = image.Pixel((int)(row.X + row.Width / 2), middleY);
+        string seen = $"edge {before} then {Describe(edge)}, middle {Describe(middle)}";
+        bool edgeBlue = edge[2] > edge[0] + 80;
+        bool middleWhite = middle[0] > 240 && middle[2] > 240;
+        await Assert.That(edgeBlue).IsTrue().Because(seen);
+        await Assert.That(middleWhite).IsTrue().Because(seen);
     }
+
+    private static string Describe(Span<byte> pixel) => $"{pixel[0]},{pixel[1]},{pixel[2]}";
 
     [Test]
     public async Task ClipNestsInsideAnAncestorClip()

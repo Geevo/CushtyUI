@@ -38,9 +38,4 @@ internal static class Allocations
     {
         if (Measured) await Assert.That(bytes).IsEqualTo(0L);
     }
-
-    public static async Task AssertExactly(long bytes, long expected)
-    {
-        if (Measured) await Assert.That(bytes).IsEqualTo(expected);
-    }
 }

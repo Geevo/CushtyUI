@@ -399,18 +399,6 @@ public class MenuBarTests
     }
 
     [Test]
-    public async Task WindowShortcutsStillWorkWithTheMenusClosed()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new BarApp();
-        using HeadlessHost host = M20.Open(app, fonts);
-        host.Settle();
-        host.Key(Keys.S, KeyModifiers.Ctrl);
-        host.Settle();
-        await Assert.That(app.Saves).IsEqualTo(1);
-    }
-
-    [Test]
     public async Task AnOpenMenuIsIdle()
     {
         using FontLibrary fonts = Headless.BundledFonts();

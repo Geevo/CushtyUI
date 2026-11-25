@@ -17,7 +17,6 @@ public class LayoutChecksTests
     {
         public readonly Dictionary<string, int> Lines = [];
         public bool Allocate;
-        public void Again() => Invalidate();
         private static readonly string[] Names = ["Ada", "Grace", "Edsger"];
 
         private int Here(string code, [CallerLineNumber] int line = 0)
@@ -30,7 +29,7 @@ public class LayoutChecksTests
         {
             Theme t = ui.Theme;
             ui.Root.Padding(10).Gap(10);
-            if (Allocate) ui.Text($"{DateTime.Now.Ticks}").Key(99);
+            if (Allocate) ui.Text(DateTime.Now.Ticks.ToString()).Key(99); // a string made each render
 
             using (ui.Row().Key(1).Gap(8).Begin())
                 for (int i = 0; i < Names.Length; i++) { Here("unkeyed"); Element<SubMsg> n = ui.Text(Names[i]); if (!broken) n.Key(Names[i]); }
@@ -419,19 +418,19 @@ public class LayoutChecksTests
     public async Task AllocSaysWhatTheFramesAllocated()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new PageApp(broken: false);
+        var app = new PageApp(broken: false) { Theme = Theme.System }; // so `theme dark` renders it again
         using HeadlessHost host = Host(app, fonts);
         var output = new StringWriter();
         HeadlessScript.Execute(host, new StringReader("alloc advance 0.5\n"), output, interactive: false);
         await Assert.That(output.ToString()).Contains("allocated 0 B in 0 of ");
-        // A Render that formats a string each time it runs, made to run each frame.
+        // A Render that formats a string each time it runs, run again by a change of theme: the report says it
+        // allocated, and that the app's Render did.
         app.Allocate = true;
-        long before = host.AllocatedBytes;
-        for (int i = 0; i < 5; i++)
-        {
-            app.Again();
-            host.Advance(1.0 / 60);
-        }
-        await Assert.That(host.AllocatedBytes - before).IsGreaterThan(0);
+        output = new StringWriter();
+        HeadlessScript.Execute(host, new StringReader("alloc theme dark\n"), output, interactive: false);
+        string report = output.ToString();
+        await Assert.That(report).DoesNotContain("allocated 0 B");
+        await Assert.That(report).Contains(" B of it in the app's Render");
+        await Assert.That(report).DoesNotContain("; 0 B of it in the app's Render");
     }
 }

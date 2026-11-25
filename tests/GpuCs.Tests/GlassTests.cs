@@ -182,25 +182,50 @@ public class GlassTests
     [Test]
     public async Task EachLookChangesWhatTheGlassShows()
     {
-        // Frosted and Clear keep the theme's colours, rim, shadow and minimum, and each draws its own glass.
-        GlassStyle liquid = Theme.Dark.Glass, frosted = liquid.Frosted(), clear = liquid.Clear();
-        await Assert.That(frosted.Blur).IsGreaterThan(liquid.Blur);
-        await Assert.That(frosted.Tint.A).IsGreaterThan(liquid.Tint.A);
-        await Assert.That(clear.Blur).IsEqualTo(0f);
-        await Assert.That(clear.Depth).IsGreaterThan(liquid.Depth);
-        await Assert.That(frosted.MinContrast).IsEqualTo(liquid.MinContrast);
-        await Assert.That(clear.Rim).IsEqualTo(liquid.Rim);
+        // Frosted and Clear keep the theme's colours, rim and minimum contrast.
+        GlassStyle liquid = Theme.Dark.Glass;
+        await Assert.That(liquid.Frosted().MinContrast).IsEqualTo(liquid.MinContrast);
+        await Assert.That(liquid.Clear().Rim).IsEqualTo(liquid.Rim);
 
+        // What each draws, read across the orange disc's right edge behind the card (x 180 at y 115): Clear shows it
+        // sharp, the theme's glass blurs it, Frosted blurs it most. Measured: 5, 16 and 30 px wide.
         using FontLibrary fonts = Headless.BundledFonts();
-        var images = new RgbaImage[3];
+        var edges = new int[3];
         for (int look = 0; look < 3; look++)
         {
-            using HeadlessHost host = Open(Theme.Dark, 1, fonts, new GlassSceneState { Look = look });
-            images[look] = host.Capture();
+            using HeadlessHost host = Open(Theme.Dark, 1, fonts, new GlassSceneState { Look = look, CardText = false });
+            edges[look] = Edge(host.Capture(), y: 115, from: 140, to: 220);
         }
-        for (int a = 0; a < 3; a++)
-            for (int b = a + 1; b < 3; b++)
-                await Assert.That(ImageDiff.Compare(images[a], images[b], tolerance: 8).PixelsOverTolerance).IsGreaterThan(1000);
+
+        string seen = $"liquid {edges[0]}, frosted {edges[1]}, clear {edges[2]}";
+        await Assert.That(edges[2]).IsLessThan(edges[0]).Because(seen);
+        await Assert.That(edges[1]).IsGreaterThan(edges[0]).Because(seen);
+    }
+
+    // Across a row's span of an edge between two colours, how many pixels lie in the middle 80% of the change in red.
+    private static int Edge(RgbaImage image, int y, int from, int to)
+    {
+        int low = 255;
+        int high = 0;
+        for (int x = from; x < to; x++)
+        {
+            int red = image.Pixel(x, y)[0];
+            low = Math.Min(low, red);
+            high = Math.Max(high, red);
+        }
+
+        int step = high - low;
+        int width = 0;
+        for (int x = from; x < to; x++)
+        {
+            int red = image.Pixel(x, y)[0];
+            if (red > low + step / 10 && red < high - step / 10)
+            {
+                width++;
+            }
+        }
+
+        return width;
     }
 
     private static async Task CheckContrast(bool dark, float scale, int look)
