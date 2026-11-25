@@ -1329,7 +1329,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         for (int item = Items[menu].FirstChild; item >= 0; item = Items[item].NextSibling)
         {
             ref ElementDesc<TMsg> itemDesc = ref Items[item];
-            if (itemDesc.MenuPart is not (MenuPart.Item or MenuPart.Sub))
+            if (itemDesc.MenuPart is not (MenuPart.Item or MenuPart.Sub or MenuPart.Heading))
             {
                 continue;
             }
@@ -1359,6 +1359,21 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Span<char> name = stackalloc char[32];
         // the item says its shortcut already
         Text(name[..shortcut.Format(name)]).TextColor(Theme.MutedText).Role(Role.Decoration);
+    }
+
+    /// <summary>
+    /// A heading over a group of menu items, "Sort by" or "Theme": muted and small, its text lined up with the items'
+    /// labels. It isn't an item: the keys and the pointer pass it by.
+    /// </summary>
+    private Element<TMsg> MenuHeadingCore(
+        ReadOnlySpan<char> heading, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        Element<TMsg> text = Text(heading).Padding(10, 5).FontSize(Theme.FontSize - 2).Bold()
+            .TextColor(Theme.MutedText).Role(Role.Heading);
+        Items[text.Index].MenuPart = MenuPart.Heading;
+        return text;
     }
 
     /// <summary>A line between groups of menu items.</summary>
@@ -1978,7 +1993,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        return PopupCore().At(ContextPoint.X, ContextPoint.Y).MinWidth(160);
+        Element<TMsg> menu = PopupCore().At(ContextPoint.X, ContextPoint.Y).MinWidth(160);
+        ref ElementDesc<TMsg> desc = ref Items[menu.Index];
+        desc.MenuPart = MenuPart.Menu; // its items, headings and icons line up as a menu's do
+        desc.Role = Role.Menu;
+        return menu;
     }
 
     /// <summary>

@@ -183,6 +183,7 @@ CALLS = [
      "bool isChecked, TMsg toggle, ReadOnlySpan<char> label, KeyChord shortcut = default, "
      "GpuCs.Imaging.VectorPath? icon = null",
      "isChecked, toggle, label, shortcut, icon", False),
+    ("MenuHeading", "ReadOnlySpan<char> heading", "heading", False),
     ("MenuSeparator", "", "", False),
     ("SubMenu", "bool open, TMsg toggle, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon = null",
      "open, toggle, label, icon", True),

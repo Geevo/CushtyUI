@@ -422,4 +422,156 @@ public class ContextMenuAndShortcutTests
         await Assert.That(log).Contains("OK");
         await Assert.That(app.Saves).IsEqualTo(1);
     }
+
+    // A context menu with room on neither side of the pointer moves up until it fits, as a desktop's menus do, rather
+    // than being cut short at the window's bottom with room above it.
+    [Test]
+    public async Task AContextMenuTallerThanTheRoomBelowMovesUpToFit()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TallMenuApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 560, Height = 360, Fonts = fonts });
+        host.Settle();
+        host.ContextClick(120, 93);
+        host.Settle();
+        RectF menu = Menu(host).Bounds;
+        RectF last = host.Find(TallMenuApp.Items[^1], Role.MenuItem).Bounds;
+        await Assert.That(menu.Y).IsLessThan(93f).Because("moved up from the pointer");
+        await Assert.That(menu.Bottom).IsLessThanOrEqualTo(360f);
+        await Assert.That(last.Bottom).IsLessThanOrEqualTo(menu.Bottom);
+        await Assert.That(host.Check()).IsEmpty();
+
+        // Where it fits below, it opens at the pointer.
+        host.Key(Keys.Escape);
+        host.Settle();
+        host.ContextClick(120, 20);
+        host.Settle();
+        await Assert.That(Menu(host).Bounds.Y).IsEqualTo(20f).Within(0.5f);
+    }
+
+    // A menu given a scroll takes its content's height while the window has room for it, and scrolls when it hasn't,
+    // rather than shrinking to its padding.
+    [Test]
+    public async Task AScrollingMenuIsAsTallAsItsItemsUntilTheWindowStopsIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        foreach (int height in new[] { 600, 200 })
+        {
+            var app = new TallMenuApp { Scrolls = true };
+            using var host = new HeadlessHost(app, new HeadlessOptions { Width = 560, Height = height, Fonts = fonts });
+            host.Settle();
+            host.ContextClick(120, 20);
+            host.Settle();
+            RectF menu = Menu(host).Bounds;
+            RectF first = host.Find(TallMenuApp.Items[0], Role.MenuItem).Bounds;
+            RectF last = host.Find(TallMenuApp.Items[^1], Role.MenuItem).Bounds;
+            await Assert.That(first.Y).IsGreaterThanOrEqualTo(menu.Y);
+            if (height == 600)
+            {
+                await Assert.That(menu.Y).IsEqualTo(20f).Within(0.5f);
+                await Assert.That(last.Bottom).IsLessThanOrEqualTo(menu.Bottom).Because("as tall as its items");
+                await Assert.That(menu.Bottom - last.Bottom).IsLessThan(8f);
+            }
+            else
+            {
+                await Assert.That(menu.Height).IsEqualTo(height - 8f).Within(0.5f)
+                    .Because("as tall as the window lets it");
+                await Assert.That(last.Bottom).IsGreaterThan(menu.Bottom).Because("the rest scrolls");
+            }
+
+            await Assert.That(host.Check()).IsEmpty();
+        }
+    }
+
+    // A heading over a group of a menu's items lines up with their labels, with an icon among them or not.
+    [Test]
+    public async Task AMenuHeadingLinesUpWithTheItemsLabels()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        foreach (bool icons in new[] { false, true })
+        {
+            var app = new TallMenuApp { Icons = icons };
+            using var host = new HeadlessHost(app, new HeadlessOptions { Width = 560, Height = 600, Fonts = fonts });
+            host.Settle();
+            host.ContextClick(120, 20);
+            host.Settle();
+            SemanticNode heading = host.Find("Sort by", Role.Heading);
+            RectF name = host.Find("Name", Role.MenuItem).Bounds;
+            await Assert.That(heading.Bounds.Y).IsGreaterThan(host.Find("Properties", Role.MenuItem).Bounds.Bottom);
+            await Assert.That(heading.Bounds.Bottom).IsLessThanOrEqualTo(name.Y);
+            float headingStart = TextStart(host.Elements, "Sort by");
+            foreach (string item in new[] { "Open", "Extract", "Name" })
+            {
+                await Assert.That(headingStart).IsEqualTo(TextStart(host.Elements, item)).Within(0.5f)
+                    .Because($"the heading's text starts where {item}'s does, icons {icons}");
+            }
+
+            await Assert.That(host.Check()).IsEmpty();
+        }
+    }
+
+    // Where an element's text starts across the window: its box's left edge and its padding.
+    private static float TextStart(IElementInspector elements, string text)
+    {
+        var pending = new Stack<int>();
+        pending.Push(elements.InspectRoot);
+        while (pending.Count > 0)
+        {
+            int id = pending.Pop();
+            if (elements.TryInspect(id, out ElementInfo info) && info.Text == text)
+            {
+                return info.Bounds.X + info.Layout.Padding.Left;
+            }
+
+            for (int child = elements.InspectFirstChild(id); child >= 0; child = elements.InspectNextSibling(child))
+            {
+                pending.Push(child);
+            }
+        }
+
+        throw new InvalidOperationException($"no element with the text {text}");
+    }
+}
+
+// A row's context menu taller than the room below the pointer, with headings over its groups.
+internal sealed class TallMenuApp : UiApp<MMsg>
+{
+    public static readonly string[] Items =
+        ["Open", "Extract", "Copy", "Move", "Delete", "Properties", "Name", "Size", "Date"];
+
+    public bool Open, Icons, Scrolls;
+
+    protected override void Render(Ui<MMsg> ui)
+    {
+        ui.Root.Padding(8);
+        using (ui.Box().Key("files").Role(Role.Group).Label("Files").FillWidth().Grow()
+            .OnContextMenu(new MMsg(MAct.Menu)).Begin())
+        {
+            if (Open)
+            {
+                Menu(ui);
+            }
+        }
+    }
+
+    private void Menu(Ui<MMsg> ui)
+    {
+        ScrollMode? scroll = Scrolls ? ScrollMode.Vertical : null;
+        using (ui.ContextMenu(key: "menu", onDismiss: new MMsg(MAct.CloseMenu), scroll: scroll))
+        {
+            for (int i = 0; i < Items.Length; i++)
+            {
+                if (i == 6)
+                {
+                    ui.MenuSeparator(key: "gap");
+                    ui.MenuHeading("Sort by", key: "sort");
+                }
+
+                VectorPath? icon = Icons && i == 0 ? GpuCs.Tests.Icons.Star : null;
+                ui.MenuItem(new MMsg(MAct.Archive, i), Items[i], icon: icon, key: i);
+            }
+        }
+    }
+
+    protected override void Update(UiContext ui, MMsg message) => Open = message.Act == MAct.Menu;
 }

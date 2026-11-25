@@ -125,6 +125,9 @@ means the dialog's element (`click "Refund" button`).
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress Spinner Skeleton Accordion
   Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field Badge(text,
   NoticeKind.Success|Warning|Error|Info|Neutral)`.
+- Menus: `Menu`, `ContextMenu` (at the pointer, moved up to fit) and `SubMenu` hold `MenuItem`, `MenuCheck`,
+  `MenuSeparator` and `MenuHeading("Sort by")`, a muted heading over a group, lined up with the items' labels; a
+  menu that may outgrow a short window takes `scroll: ScrollMode.Vertical` and is its items' height until it can't be.
 - State and input: a control holds its state in an object you keep in a field. `ui.TextField(editor, "hint")` with
   `editor = new TextEditor()`, `onChange: EditedCommand` after each edit, `editor.Value` to read or set; `ui.Select(new
   SelectState(), SelectOption[] { "Admin", "Viewer" }, RoleChangedCommand)`, `.Selected`; `.OnKey(keyState, KeyCommand)` with `keyState =

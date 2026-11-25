@@ -670,7 +670,7 @@ public sealed partial class ElementTree<TMsg>
         }
         else if (_editors[index] != null
             || node.Part == ControlPart.RichText
-            || (!IsLeaf(role) && !(node.HasText && role is Role.Status or Role.Alert)))
+            || (!IsLeaf(role) && !(node.HasText && role is Role.Status or Role.Alert or Role.Heading)))
         {
             label = ""; // containers are named by Label() or a title
         }

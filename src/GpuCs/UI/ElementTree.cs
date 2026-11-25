@@ -2651,8 +2651,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             contentH = MathF.Max(contentH, text.Height);
         }
         // Content along a scroll axis scrolls instead of sizing the container, unless the container has a max
-        // size there: then it fits its content up to that size and scrolls beyond it (a select's list). A dialog
-        // fits its content too: placing it in the window bounds it. So does a scroller that shrinks along its
+        // size there: then it fits its content up to that size and scrolls beyond it (a select's list). A dialog or
+        // a popup fits its content too: placing it in the window bounds it. So does a scroller that shrinks along its
         // parent's line, as CSS's flex: its content's size until the line runs out of room, then less.
         bool shrinksAcross = false, shrinksDown = false;
         if (layout.Shrink && layout.Grow <= 0 && node.Parent >= 0)
@@ -2675,7 +2675,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if ((layout.Scroll & ScrollMode.Vertical) != 0
             && layout.MaxHeight <= 0
             && layout.MaxHeightOfParent <= 0
-            && !node.Modal
+            && !node.Overlay
             && !shrinksDown
             && _editors[index] == null)
         {
@@ -6504,7 +6504,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         width = MathF.Min(width, MathF.Max(0, win.Width - (2 * Margin)));
         float x, y;
-        if (node.Placement is PopupPlacement.Below or PopupPlacement.Above or PopupPlacement.BelowEnd
+        float roomBelow = win.Bottom - Margin - anchorRect.Y, roomAbove = anchorRect.Y - (win.Y + Margin);
+        if (node.HasPoint && node.Placement is PopupPlacement.Below or PopupPlacement.BelowEnd
+            && height > roomBelow && height > roomAbove)
+        {
+            // Opened at a point, as a context menu, with room for it on neither side: moved up from the point as far
+            // as it must to fit, as a desktop's menus are, rather than cut short at the window's bottom.
+            height = MathF.Min(height, MathF.Max(0, win.Height - (2 * Margin)));
+            y = MathF.Max(win.Y + Margin, win.Bottom - Margin - height);
+            float start = node.Placement == PopupPlacement.BelowEnd ? anchorRect.X - width : anchorRect.X;
+            x = MathF.Max(win.X + Margin, MathF.Min(start, win.Right - Margin - width));
+        }
+        else if (node.Placement is PopupPlacement.Below or PopupPlacement.Above or PopupPlacement.BelowEnd
             or PopupPlacement.AboveEnd)
         {
             float below = win.Bottom - Margin - (anchorRect.Bottom + gap);
