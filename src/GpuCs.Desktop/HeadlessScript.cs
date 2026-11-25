@@ -43,8 +43,9 @@ public static class HeadlessScript
           dragfile "name" [role]        hold a drag from another app over an element, named once the drag has
                                         come in and been drawn (as a drop hint it shows); again to move it
           dragfile <x> <y>              the same at a point (logical px)
-          dropfile "name" <path>...     drop files from another app onto an element, the held drag if there is one
-          droptext "name" "text"        drop text from another app onto an element, the same way
+          dropfile "name" [role] <path>...  drop files from another app onto an element, the held drag if there
+                                        is one; a word that names a role and no file is the role
+          droptext "name" [role] "text" drop text from another app onto an element, the same way
           leavedrag                     take the held drag out of the window, dropping nothing
           hover "name" [role]           move the pointer over an element; says the cursor it shows
           move <x> <y>                  move the pointer
@@ -752,15 +753,19 @@ public static class HeadlessScript
                 }
             case "dropfile" or "droptext":
                 {
-                    DragExternalOnto(host, words[Arg(words, 1)], Role.None);
+                    // A role after the name, as other commands take, unless it's a file of that name to drop.
+                    Role role = RoleAt(words, 2);
+                    bool hasRole = role != Role.None && !File.Exists(words[2]) && !Directory.Exists(words[2]);
+                    int first = hasRole ? 3 : 2;
+                    DragExternalOnto(host, words[Arg(words, 1)], hasRole ? role : Role.None);
                     if (command == "droptext")
                     {
-                        host.DropHeldText(words[Arg(words, 2)]);
+                        host.DropHeldText(words[Arg(words, first)]);
                     }
                     else
                     {
-                        int count = Math.Max(1, words.Count - 2);
-                        List<string> paths = words.GetRange(2, count).ConvertAll(Path.GetFullPath);
+                        int count = Math.Max(1, words.Count - first);
+                        List<string> paths = words.GetRange(Arg(words, first), count).ConvertAll(Path.GetFullPath);
                         host.DropHeldFiles([.. paths]);
                     }
 

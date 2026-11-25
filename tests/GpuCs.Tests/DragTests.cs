@@ -529,6 +529,7 @@ public readonly record struct HintMsg(HintAct Act);
 internal sealed class DropHintApp : UiApp<HintMsg>
 {
     public bool Hinting;
+    public bool Twin;
     public double RenderedAt;
     public readonly List<HintAct> Heard = [];
 
@@ -538,6 +539,11 @@ internal sealed class DropHintApp : UiApp<HintMsg>
         ui.OnFileDrag(new HintMsg(HintAct.Enter), new HintMsg(HintAct.Leave));
         ui.Root.Padding(16);
         ui.Text("Archive");
+        if (Twin)
+        {
+            ui.Button(new HintMsg(HintAct.Leave), "Drop to extract", key: "twin");
+        }
+
         if (Hinting)
         {
             using (ui.Box().Key("hint").Role(Role.Group).Label("Drop to extract").Size(200, 120)
@@ -623,5 +629,22 @@ public class DropHintTests
         await Assert.That(code).IsEqualTo(0).Because(output.ToString());
         await Assert.That(Heard(app)).IsEqualTo("Enter Leave Enter Files Leave");
         await Assert.That(host.ExternalDragHeld).IsFalse();
+    }
+
+    // A drop names its target as other commands do, by name and role, the role read from the word after the name
+    // when it names one and no file: here a button shares the drop card's name.
+    [Test]
+    public async Task AScriptDropsOnTheElementOfTheRoleItNames()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new DropHintApp { Twin = true };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader("""
+            dropfile "Drop to extract" group "/tmp/a.7z"
+            """), output, interactive: false);
+        await Assert.That(code).IsEqualTo(0).Because(output.ToString());
+        await Assert.That(Heard(app)).IsEqualTo("Enter Files Leave");
     }
 }
