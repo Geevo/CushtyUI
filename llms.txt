@@ -75,7 +75,8 @@ public sealed partial class NotesApp : UiApp
 ```
 
 A container (`Row Column Card Grid Table ListBox Field Dialog Menu Popup Tabs Split Expander` and the like) opens
-as it's made and closes at the end of its `using`; every element call takes any setting as a named argument
+as it's made and closes at the end of its `using` (a closing tag, as in `using (Html.BeginForm())`, not memory
+management); every element call takes any setting as a named argument
 (`key: padding: gap: grow: share: fill: border: (1, colour) radius: fontSize: bold: textColor: onClick: label:`),
 and the chained form `ui.Row().Gap(8)` still works for anything without one. A `[Command]` method in a partial
 class becomes `AddCommand`, or `RemoveCommand(id)` for one taking a value; the window renders again after each.

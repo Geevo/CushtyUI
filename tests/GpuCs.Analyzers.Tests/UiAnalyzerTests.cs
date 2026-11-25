@@ -214,5 +214,23 @@ public class UiAnalyzerTests
         """, helpers: """
         private static Element<M> Panel(Ui<M> ui) => ui.Column(key: 6);
         """);
+
+    // GPUCS009: a container that opens, made as a statement of its own. Nothing closes it, so everything after it
+    // went in it, and the frame ended with the run-time error "Unbalanced Begin()/Dispose()".
+    [Test]
+    public Task AContainerOpenedWithoutAUsingIsFound() => Check("""
+        ui.Row(key: 1, gap: 8); // GPUCS009
+        ui.Card(key: 2).Fill(t.Surface); // GPUCS009
+        ui.Box().Key(3).Begin(); // GPUCS009
+        ui.Text("a leaf opens nothing").Key(4);
+        ui.Box(key: 5, padding: 8);
+        using (ui.Column(key: 6))
+            ui.Text("closed by its using").Key(1);
+        Element<M> open = ui.Row(key: 7);
+        open.Dispose();
+        Panel(ui).Dispose();
+        """, helpers: """
+        private static Element<M> Panel(Ui<M> ui) => ui.Column(key: 8);
+        """);
 }
 

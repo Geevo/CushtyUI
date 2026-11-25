@@ -61,6 +61,12 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             + "or ui.Column, which open as they're made, or take the using away",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS008");
 
+    public static readonly DiagnosticDescriptor OpenedWithoutUsing = new(
+        "GPUCS009", "A container opened without a using",
+        "ui.{0} opens and nothing closes it, so everything after it goes in it; put a using round it, "
+            + "whose block is what goes in it",
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS009");
+
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
     [
         StringEachRender,
@@ -70,6 +76,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         UnnamedIconButton,
         LambdaEachRender,
         UsingDoesntOpen,
+        OpenedWithoutUsing,
     ];
 
     public override void Initialize(AnalysisContext context)
@@ -101,6 +108,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             start.RegisterSyntaxNodeAction(
                 context => UsingDeclaration(context, types), SyntaxKind.LocalDeclarationStatement);
             start.RegisterOperationAction(context => Lambda(context, types), OperationKind.AnonymousFunction);
+            start.RegisterSyntaxNodeAction(
+                context => OpenedAndDropped(context, types), SyntaxKind.ExpressionStatement);
         });
     }
 
@@ -521,6 +530,76 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
 
         context.ReportDiagnostic(Diagnostic.Create(UsingDoesntOpen, element.GetLocation(), root.Name));
+    }
+
+    // GPUCS009: ui.Row(gap: 8); as a statement of its own. The row opens as it's made and its element, which closes
+    // it, is thrown away: what follows goes in the row until the frame ends with the run-time error naming it.
+    private static void OpenedAndDropped(SyntaxNodeAnalysisContext context, Types types)
+    {
+        var statement = (ExpressionStatementSyntax)context.Node;
+        if (statement.Expression is not InvocationExpressionSyntax element)
+        {
+            return;
+        }
+
+        // Begin() on an element always opens it, and returns the scope that closes it.
+        if (context.SemanticModel.GetSymbolInfo(element, context.CancellationToken).Symbol is IMethodSymbol
+            {
+                Name: "Begin",
+            } begin
+            && types.IsElement(begin.ContainingType))
+        {
+            string made = MadeBy(context, element) is { } root ? root + "().Begin" : "Begin";
+            context.ReportDiagnostic(Diagnostic.Create(OpenedWithoutUsing, element.GetLocation(), made));
+            return;
+        }
+
+        if (!types.IsElement(context.SemanticModel.GetTypeInfo(element, context.CancellationToken).Type))
+        {
+            return;
+        }
+
+        ExpressionSyntax expression = element;
+        while (expression is InvocationExpressionSyntax invocation)
+        {
+            ISymbol? symbol = context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol;
+            if (symbol is not IMethodSymbol call)
+            {
+                return;
+            }
+
+            if (Opens(call))
+            {
+                context.ReportDiagnostic(Diagnostic.Create(OpenedWithoutUsing, element.GetLocation(), call.Name));
+                return;
+            }
+
+            if (invocation.Expression is not MemberAccessExpressionSyntax member)
+            {
+                return;
+            }
+
+            expression = member.Expression;
+        }
+    }
+
+    // The call a chain starts from: Box for ui.Box().Key(3).Begin().
+    private static string? MadeBy(SyntaxNodeAnalysisContext context, InvocationExpressionSyntax chain)
+    {
+        string? root = null;
+        ExpressionSyntax expression = chain;
+        while (expression is InvocationExpressionSyntax invocation
+            && invocation.Expression is MemberAccessExpressionSyntax member)
+        {
+            if (context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is IMethodSymbol call)
+            {
+                root = call.Name;
+            }
+
+            expression = member.Expression;
+        }
+
+        return root;
     }
 
     private static bool Opens(IMethodSymbol method) =>
