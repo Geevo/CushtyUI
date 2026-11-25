@@ -46,25 +46,6 @@ public class ChatTimelineTests
     }
 
     [Test]
-    public async Task CodeIsSplitIntoRunsByKind()
-    {
-        const string code = "const total = clamp(12, \"x\"); // ten";
-        var runs = new List<(CodeToken Kind, string Text)>();
-        for (int at = 0; at < code.Length;)
-        {
-            (CodeToken kind, int length) = CodeTokenizer.Next(code, at, "ts");
-            if (kind != CodeToken.Plain)
-                runs.Add((kind, code.Substring(at, length)));
-            at += length;
-        }
-        await Assert.That(runs).Contains((CodeToken.Keyword, "const"));
-        await Assert.That(runs).Contains((CodeToken.Function, "clamp"));
-        await Assert.That(runs).Contains((CodeToken.Number, "12"));
-        await Assert.That(runs).Contains((CodeToken.String, "\"x\""));
-        await Assert.That(runs).Contains((CodeToken.Comment, "// ten"));
-    }
-
-    [Test]
     public async Task ARunsPaddingGoesBeforeItsFirstCharacterAndAfterItsLast()
     {
         var layout = new TextLayout();

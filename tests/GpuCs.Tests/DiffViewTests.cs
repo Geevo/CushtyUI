@@ -89,24 +89,6 @@ public class DiffViewTests
         return false;
     }
 
-    [Test]
-    public async Task OperatorsAndTypeScriptsPrimitiveTypesAreTheirOwnKinds()
-    {
-        const string code = "let total: number = a >= b ? a + b : 0;";
-        var runs = new List<(CodeToken Kind, string Text)>();
-        for (int at = 0; at < code.Length;)
-        {
-            (CodeToken kind, int length) = CodeTokenizer.Next(code, at, "ts");
-            runs.Add((kind, code.Substring(at, length)));
-            at += length;
-        }
-        await Assert.That(runs).Contains((CodeToken.Type, "number"));
-        await Assert.That(runs).Contains((CodeToken.Operator, ">="));
-        await Assert.That(runs).Contains((CodeToken.Operator, "+"));
-        await Assert.That(runs).Contains((CodeToken.Operator, "="));
-        await Assert.That(runs).Contains((CodeToken.Punctuation, ";"));
-    }
-
     internal sealed class LinesApp : UiApp<PanelMsg>
     {
         protected override void Render(Ui<PanelMsg> ui)

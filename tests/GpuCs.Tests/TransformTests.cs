@@ -66,22 +66,14 @@ public class TransformTests
     private const int Tolerance = 3;
 
     [Test]
-    public async Task TransformsMatchTheirGolden()
+    [Arguments(1f)]
+    [Arguments(2f)]
+    public async Task TransformsMatchTheirGolden(float scale)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using var host = Host(Scene, fonts);
+        using var host = Host(Scene, fonts, scale: scale);
         host.Settle();
-        ImageDiff diff = Headless.CheckGolden(host, "transforms", Tolerance);
-        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
-    }
-
-    [Test]
-    public async Task TransformsMatchTheirGoldenAtTwiceTheScale()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        using var host = Host(Scene, fonts, scale: 2);
-        host.Settle();
-        ImageDiff diff = Headless.CheckGolden(host, "transforms@2x", Tolerance);
+        ImageDiff diff = Headless.CheckGolden(host, Headless.GoldenAt("transforms", scale), Tolerance);
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
     }
 

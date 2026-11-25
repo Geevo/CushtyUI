@@ -230,20 +230,13 @@ public class EffectsTests
         new(new SceneApp(render), new HeadlessOptions { Width = w, Height = h, Scale = scale });
 
     [Test]
-    public async Task IconsMatchTheirGolden()
+    [Arguments(1f)]
+    [Arguments(2f)]
+    public async Task IconsMatchTheirGolden(float scale)
     {
-        using var host = Host(Icons.Scene, 620, 220);
+        using var host = Host(Icons.Scene, 620, 220, scale);
         host.Settle();
-        ImageDiff diff = Headless.CheckGolden(host, "icons");
-        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
-    }
-
-    [Test]
-    public async Task IconsAtTwiceTheScaleMatchTheirGolden()
-    {
-        using var host = Host(Icons.Scene, 620, 220, 2);
-        host.Settle();
-        ImageDiff diff = Headless.CheckGolden(host, "icons@2x");
+        ImageDiff diff = Headless.CheckGolden(host, Headless.GoldenAt("icons", scale));
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
     }
 

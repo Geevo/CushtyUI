@@ -176,6 +176,7 @@ public class ThemeTests
         }
     }
 
+    // WithAccent copied each property by hand and missed FontSize, so a theme with bigger text lost it.
     [Test]
     public async Task WithAccentKeepsEverythingElse()
     {
@@ -187,17 +188,12 @@ public class ThemeTests
         await Assert.That(t.Background).IsEqualTo(Theme.Light.Background);
         await Assert.That(t.KnobShadow).IsEqualTo(Theme.Light.KnobShadow);
         await Assert.That(t.IsDark).IsFalse();
-    }
 
-    [Test]
-    public async Task WithAccentKeepsTheFontSizeAndRadius()
-    {
-        // WithAccent copied each property by hand and missed FontSize, so a theme with bigger text lost it.
         Theme big = Theme.Dark with { FontSize = 16, Radius = 10 };
-        Theme t = big.WithAccent(new ColorF(0.9f, 0.3f, 0.5f));
-        await Assert.That(t.FontSize).IsEqualTo(16f);
-        await Assert.That(t.Radius).IsEqualTo(10f);
-        await Assert.That(t.FollowsSystem).IsFalse();
+        Theme bigAccented = big.WithAccent(accent);
+        await Assert.That(bigAccented.FontSize).IsEqualTo(16f);
+        await Assert.That(bigAccented.Radius).IsEqualTo(10f);
+        await Assert.That(bigAccented.FollowsSystem).IsFalse();
     }
 
     [Test]

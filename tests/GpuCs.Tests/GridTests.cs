@@ -252,22 +252,15 @@ public class GridTests
     }
 
     [Test]
-    public async Task ADashboardGridMatchesItsGolden()
+    [Arguments(1f)]
+    [Arguments(2f)]
+    public async Task ADashboardGridMatchesItsGolden(float scale)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using var host = new HeadlessHost(new SceneApp(Dashboard), new HeadlessOptions { Width = 480, Height = 260, Fonts = fonts });
+        var options = new HeadlessOptions { Width = 480, Height = 260, Scale = scale, Fonts = fonts };
+        using var host = new HeadlessHost(new SceneApp(Dashboard), options);
         host.Settle();
-        ImageDiff diff = Headless.CheckGolden(host, "grid");
-        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
-    }
-
-    [Test]
-    public async Task ADashboardGridMatchesItsGoldenAtTwiceTheScale()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        using var host = new HeadlessHost(new SceneApp(Dashboard), new HeadlessOptions { Width = 480, Height = 260, Scale = 2, Fonts = fonts });
-        host.Settle();
-        ImageDiff diff = Headless.CheckGolden(host, "grid@2x");
+        ImageDiff diff = Headless.CheckGolden(host, Headless.GoldenAt("grid", scale));
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
     }
 

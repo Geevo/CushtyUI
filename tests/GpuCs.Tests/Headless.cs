@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
@@ -87,6 +88,10 @@ internal static class Headless
     /// <paramref name="tolerance"/> levels per channel, no pixel over it. GPUCS_UPDATE_GOLDENS=1 (re)writes the
     /// golden. A missing golden is written and reported as a failure, so a new golden is always looked at.
     /// </summary>
+    /// <summary>A golden's name at a scale: <c>grid</c> at 1, <c>grid@2x</c> at 2, <c>text@1.5x</c> at 1.5.</summary>
+    public static string GoldenAt(string name, float scale) =>
+        scale == 1 ? name : string.Create(CultureInfo.InvariantCulture, $"{name}@{scale:0.#}x");
+
     public static ImageDiff CheckGolden(HeadlessHost host, string name, int tolerance = 2)
     {
         ImageDiff diff = CheckGolden(host.Capture(), name, tolerance);

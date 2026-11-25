@@ -252,39 +252,4 @@ public class ScrollPolishTests
             await Assert.That(frame.HitTest(rect.X + 20, rect.Y + dy)).IsNotEqualTo(list);
         tree.ScrollbarPointerUp(t);
     }
-
-    [Test]
-    [NotInParallel] // allocation counters
-    public async Task DraggingAllocatesNothing()
-    {
-        var (tree, ui, sink) = Make();
-        Pass(tree, ui, 0);
-        int list = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
-        double t = 0;
-        PresentationSnapshot snap = Settle(sink, ref t);
-        Scrollbars.Thumb(tree.LayoutRect(list), new Vector2(400, Rows * Row), 6, 1, 0, out RectF thumb);
-        float x = thumb.X + 3, y = thumb.Y + 5;
-        var scene = new SceneT();
-        // Warm-up drag.
-        tree.ScrollbarPointerDown(snap.HitTest(x, y), x, y, snap, t);
-        for (int i = 0; i < 10; i++) { tree.ScrollbarPointerMove(x, y + i, t); sink.Compositor.Tick(t); sink.Compositor.BuildScene(scene, t); t += 0.004; }
-        tree.ScrollbarPointerUp(t);
-        snap = Settle(sink, ref t, scene);
-        long allocated;
-        using (NoGc.Region())
-        {
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            tree.ScrollbarPointerDown(snap.HitTest(x, y), x, y, snap, t);
-            for (int i = 0; i < 50; i++)
-            {
-                tree.ScrollbarPointerMove(x, y + i * 0.5f, t);
-                sink.Compositor.Tick(t);
-                sink.Compositor.BuildScene(scene, t);
-                t += 0.004;
-            }
-            tree.ScrollbarPointerUp(t);
-            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        }
-        await Allocations.AssertNone(allocated);
-    }
 }

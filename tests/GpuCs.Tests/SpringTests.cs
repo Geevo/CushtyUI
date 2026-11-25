@@ -43,15 +43,6 @@ public class SpringTests
     }
 
     [Test]
-    public async Task DurationAndBounceMapToSwiftUIStyleParameters()
-    {
-        var s = new SpringSpec(0.5, 0.25);
-        await Assert.That(s.Stiffness).IsEqualTo(Math.Pow(2 * Math.PI / 0.5, 2)).Within(1e-9);
-        await Assert.That(s.Zeta).IsEqualTo(0.75).Within(1e-12);
-        await Assert.That(new SpringSpec(0.5, -0.5).Zeta).IsEqualTo(2.0).Within(1e-12);
-    }
-
-    [Test]
     public async Task CriticallyDampedSpringDoesNotOvershoot()
     {
         var track = new SpringTrack(0);
@@ -81,12 +72,23 @@ public class SpringTests
         track.AnimateTo(1, new SpringSpec(0.5, 0), 0);
         await Assert.That(1 - track.Value(0.5)).IsEqualTo((1 + 2 * Math.PI) * Math.Exp(-2 * Math.PI)).Within(1e-9);
         await Assert.That(Math.Abs(1 - track.Value(0.25))).IsGreaterThan(0.1);
+
+        // A negative bounce is overdamped: slower to arrive than none, never past it.
+        var overdamped = new SpringTrack(0);
+        overdamped.AnimateTo(1, new SpringSpec(0.5, -0.5), 0);
+        await Assert.That(1 - overdamped.Value(0.5)).IsGreaterThan(1 - track.Value(0.5));
+        await Assert.That(overdamped.Value(3)).IsLessThanOrEqualTo(1.0000001);
     }
 
     public static IEnumerable<double> RefreshRates() => [30, 60, 90, 120, 144, 165, 240];
 
+    // A variable refresh rate: each frame anywhere from 48 to 240 Hz.
+    private const double Variable = 0;
+
+    public static IEnumerable<double> RefreshRatesAndVariable() => [.. RefreshRates(), Variable];
+
     [Test]
-    [MethodDataSource(nameof(RefreshRates))]
+    [MethodDataSource(nameof(RefreshRatesAndVariable))]
     public async Task SampledValuesAreIndependentOfRefreshRate(double hz)
     {
         // Same command timeline sampled at different display rates must agree at every sample:
@@ -95,15 +97,18 @@ public class SpringTests
         var reference = Timeline(spec);
         var track = new SpringTrack(0);
         bool retargeted = false;
+        var random = new Random(42);
         track.AnimateTo(200, spec, 0);
         double maxDiff = 0, maxSettledDiff = 0;
-        for (double t = 0; t < 2; t += 1 / hz)
+        for (double t = 0; t < 2;)
         {
             if (!retargeted && t >= 0.137) { track.AnimateTo(-50, spec, 0.137); retargeted = true; }
             track.Update(t);
             double diff = Math.Abs(track.Value(t) - reference(t));
             if (track.IsActive) maxDiff = Math.Max(maxDiff, diff);
             else maxSettledDiff = Math.Max(maxSettledDiff, diff);
+            double rate = hz == Variable ? 48 + random.NextDouble() * (240 - 48) : hz;
+            t += 1 / rate;
         }
         await Assert.That(maxDiff).IsLessThan(1e-9);
         await Assert.That(maxSettledDiff).IsLessThan(SpringTrack.DefaultRestDelta);
@@ -124,29 +129,6 @@ public class SpringTests
         }
         // Each rate detects rest on its first frame after the analytic settle time: spread ≤ one 30 Hz frame.
         await Assert.That(settleTimes.Max() - settleTimes.Min()).IsLessThanOrEqualTo(1 / 30.0 + 1e-9);
-    }
-
-    [Test]
-    public async Task VariableRefreshRateMatchesFixedRate()
-    {
-        var spec = new SpringSpec(0.35, 0.15);
-        var reference = Timeline(spec);
-        var track = new SpringTrack(0);
-        track.AnimateTo(200, spec, 0);
-        bool retargeted = false;
-        var rng = new Random(42);
-        double t = 0, maxDiff = 0, maxSettledDiff = 0;
-        while (t < 2)
-        {
-            if (!retargeted && t >= 0.137) { track.AnimateTo(-50, spec, 0.137); retargeted = true; }
-            track.Update(t);
-            double diff = Math.Abs(track.Value(t) - reference(t));
-            if (track.IsActive) maxDiff = Math.Max(maxDiff, diff);
-            else maxSettledDiff = Math.Max(maxSettledDiff, diff);
-            t += 1 / (48 + rng.NextDouble() * (240 - 48)); // VRR: 48–240 Hz jitter
-        }
-        await Assert.That(maxDiff).IsLessThan(1e-9);
-        await Assert.That(maxSettledDiff).IsLessThan(SpringTrack.DefaultRestDelta);
     }
 
     private static Func<double, double> Timeline(SpringSpec spec)

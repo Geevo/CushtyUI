@@ -32,22 +32,15 @@ public class AppTargetsTests
 
     // NativeAOT folds methods whose bodies are the same into one: 53 KB off the Gallery, 19,578,952 bytes to
     // 19,525,704, its frames timing the same. Nothing in gpu-cs compares delegates, which folding can make equal.
-    [Test]
-    public async Task AnAppFoldsIdenticalMethodBodies()
-    {
-        JsonElement result = await EvaluateApp("net10.0", "", ["-getProperty:IlcFoldIdenticalMethodBodies"]);
-        await Assert.That(result.GetProperty("Properties").GetProperty("IlcFoldIdenticalMethodBodies").GetString())
-            .IsEqualTo("true");
-    }
-
     // An app can still say no.
     [Test]
-    public async Task AnAppCanKeepIdenticalMethodBodiesApart()
+    [Arguments("", "true")]
+    [Arguments("<IlcFoldIdenticalMethodBodies>false</IlcFoldIdenticalMethodBodies>", "false")]
+    public async Task AnAppFoldsIdenticalMethodBodiesUnlessItSaysNo(string appProperties, string folds)
     {
-        const string KeepApart = "<IlcFoldIdenticalMethodBodies>false</IlcFoldIdenticalMethodBodies>";
-        JsonElement result = await EvaluateApp("net10.0", KeepApart, ["-getProperty:IlcFoldIdenticalMethodBodies"]);
+        JsonElement result = await EvaluateApp("net10.0", appProperties, ["-getProperty:IlcFoldIdenticalMethodBodies"]);
         await Assert.That(result.GetProperty("Properties").GetProperty("IlcFoldIdenticalMethodBodies").GetString())
-            .IsEqualTo("false");
+            .IsEqualTo(folds);
     }
 
     // The ILCompiler version the targets reference for a NativeAOT app on the framework, and its runtime pack's.

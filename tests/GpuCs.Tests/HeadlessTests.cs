@@ -178,44 +178,27 @@ public class HeadlessTests
     }
 
     [Test]
-    public async Task TextMatchesItsGolden()
+    [Arguments(1f)]
+    [Arguments(1.5f)]
+    public async Task TextMatchesItsGolden(float scale)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using var host = Host(Scenes.Text, fonts);
+        using var host = Host(Scenes.Text, fonts, scale: scale);
         host.Settle();
-        ImageDiff diff = Headless.CheckGolden(host, "text");
+        ImageDiff diff = Headless.CheckGolden(host, Headless.GoldenAt("text", scale));
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
     }
 
     [Test]
-    public async Task RichTextMatchesItsGolden()
+    [Arguments(1f)]
+    [Arguments(2f)]
+    public async Task RichTextMatchesItsGolden(float scale)
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(Scenes.RichText);
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Scale = scale, Fonts = fonts });
         Scenes.SelectAcrossRichText(host, app);
-        ImageDiff diff = Headless.CheckGolden(host, "rich-text");
-        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
-    }
-
-    [Test]
-    public async Task RichTextAtScaleTwoMatchesItsGolden()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new SceneApp(Scenes.RichText);
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Scale = 2, Fonts = fonts });
-        Scenes.SelectAcrossRichText(host, app);
-        ImageDiff diff = Headless.CheckGolden(host, "rich-text@2x");
-        await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
-    }
-
-    [Test]
-    public async Task TextAtScaleOneAndAHalfMatchesItsGolden()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        using var host = Host(Scenes.Text, fonts, scale: 1.5f);
-        host.Settle();
-        ImageDiff diff = Headless.CheckGolden(host, "text@1.5x");
+        ImageDiff diff = Headless.CheckGolden(host, Headless.GoldenAt("rich-text", scale));
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
     }
 
