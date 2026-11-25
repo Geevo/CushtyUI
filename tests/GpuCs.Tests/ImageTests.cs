@@ -85,6 +85,25 @@ public class ImageTests
         await Assert.That(premultipliedOk).IsEqualTo(partial);
     }
 
+    // An SVG file decodes, as one with only a viewBox did not while SDL3_image was built without its nanosvg: a red
+    // circle on nothing, the size its viewBox gives, red in the middle and clear in the corners.
+    [Test]
+    [Arguments("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\">")]
+    [Arguments("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\">")]
+    public async Task AnSvgDecodesAtItsOwnSize(string open)
+    {
+        IImageDecoder decoder = SdlImage.TryCreate()!;
+        string circle = "<circle cx=\"50\" cy=\"50\" r=\"40\" fill=\"#f00\"/></svg>";
+        byte[] svg = System.Text.Encoding.UTF8.GetBytes(open + circle);
+        bool decoded = decoder.TryDecode(svg, out int width, out int height, out byte[] rgba, out string? error);
+        await Assert.That(decoded).IsTrue().Because(error ?? "");
+        await Assert.That((width, height)).IsEqualTo((100, 100));
+        int middle = ((50 * width) + 50) * 4;
+        await Assert.That((rgba[middle], rgba[middle + 1], rgba[middle + 2], rgba[middle + 3]))
+            .IsEqualTo(((byte)255, (byte)0, (byte)0, (byte)255));
+        await Assert.That(rgba[3]).IsEqualTo((byte)0);
+    }
+
     [Test]
     public async Task AFileThatIsMissingOrNotAnImageFailsAndSaysWhy()
     {
