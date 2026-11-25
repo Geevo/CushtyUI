@@ -249,6 +249,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public Vector2 ReportedSize; // the size last sent with OnResize
         public bool HasFileDrop;
         public bool IsParagraph;        // its children are spans: their text is laid out as its own
+        public long KeptSpansVersion;   // a paragraph's spansVersion: at the last render that took its spans
+        public int KeptChildClip;       // and the clip its spans had then
         // a run of its parent paragraph: gets that paragraph's glyphs for its characters
         public bool IsSpan;
         public int SpanStart, SpanEnd;  // a span's characters in its paragraph's text
@@ -407,6 +409,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private Theme _theme = Theme.Dark;
     private bool _themeSent;
     private bool _snapPaint, _themeFade, _typed;
+    private bool _themeChanged; // this update has a theme other than the last one's
+    // Paragraphs that took their spans at a spansVersion, told to the next render (Ui.SpansKept).
+    private readonly HashSet<int> _spanKeepers = [];
+    private readonly List<int> _spanKeepersGone = [];
 
     /// <summary>
     /// What was last presented (set by the host). Popups use it to place themselves against where
@@ -474,6 +480,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _toastStack = -1;
         bool firstTheme = !_themeSent;
         bool themeChanged = firstTheme || !ReferenceEquals(ui.Theme, _theme);
+        _themeChanged = themeChanged;
         // A new theme fades every colour together on one timing (or switches in one frame without motion).
         _themeFade = themeChanged && !firstTheme && Motion == MotionMode.Full && animate;
         _snapPaint = themeChanged && !_themeFade;
@@ -564,6 +571,33 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _semanticChanges++;
         FinishReplacements();
         _morphFromCount = 0;
+        TellKeptSpans(ui);
+    }
+
+    // The next render can leave out the spans of a paragraph that keeps them (Ui.SpansKept).
+    private void TellKeptSpans(Ui<TMsg> ui)
+    {
+        ui.KeptSpanVersions.Clear();
+        ui.KeptSpansTheme = _theme;
+        foreach (int paragraph in _spanKeepers)
+        {
+            ref Node node = ref _nodes[paragraph];
+            if (node.Alive && node.IsParagraph && node.KeptSpansVersion != 0)
+            {
+                ui.KeptSpanVersions.Add(node.KeptSpansVersion);
+            }
+            else
+            {
+                _spanKeepersGone.Add(paragraph);
+            }
+        }
+
+        foreach (int paragraph in _spanKeepersGone)
+        {
+            _spanKeepers.Remove(paragraph);
+        }
+
+        _spanKeepersGone.Clear();
     }
 
     // Pairs elements that went with those that came under the same morph key. Runs after reconciling, when
@@ -893,6 +927,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         SpringSpec spring = desc.Animated ? desc.Spring : parentSpring;
         bool rowMotion = false;
         int countChange = 0;
+        // A paragraph whose spans the page says are the ones it had (spansVersion), in the same place in the tree,
+        // keeps them as they are: a highlighted file is thousands of spans, each costing every render.
+        bool keepsSpans = KeepsSpans(index, ref desc, animated, own, spring, disabled, inert, clipAncestor);
+        bool spansLeftOut = desc.SpansKept && desc.FirstChild < 0;
         {
             ref Node node = ref _nodes[index];
             if (node.IsNew || !node.Layout.Equals(desc.Layout))
@@ -1180,9 +1218,24 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 AddFindRoot(index);
             }
 
+            bool spansClipped = ClipsChildren(in desc) || node.AlphaGroup || node.TransformGroup;
+            keepsSpans &= node.KeptChildClip == (spansClipped ? index : clipAncestor);
+            if (spansLeftOut && !keepsSpans)
+            {
+                // The page left out spans it was told were kept, but something they take from the paragraph changed
+                // (or it is new): what it has stays for this update, and the page renders again to give them.
+                _renderRequested = true;
+                keepsSpans = !node.IsNew && node.IsParagraph && node.HasText && _texts[index] != null;
+                node.KeptSpansVersion = 0;
+            }
+
             if (desc.IsSpan)
             {
                 ReconcileSpan(index, ref desc);
+            }
+            else if (keepsSpans)
+            {
+                // its text and its spans are what they were
             }
             else if (desc.HasText)
             {
@@ -1237,6 +1290,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         bool clipsChildren = ClipsChildren(in desc) || _nodes[index].AlphaGroup || _nodes[index].TransformGroup;
         int childClip = clipsChildren ? index : clipAncestor;
+        if (keepsSpans)
+        {
+            return;
+        }
+
+        _nodes[index].KeptSpansVersion = desc.IsParagraph && !spansLeftOut ? desc.SpansVersion : 0;
+        _nodes[index].KeptChildClip = childClip;
+        if (_nodes[index].KeptSpansVersion != 0)
+        {
+            _spanKeepers.Add(index);
+        }
 
         // Remember the previous child order, then rebuild the child list from the description.
         int oldStart = _scratchTop;
@@ -1412,6 +1476,36 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             MarkDirty(index);
             _orderDirty = true;
         }
+    }
+
+    // Whether a paragraph given a spansVersion keeps the spans it has: the version is the one its spans were taken at,
+    // and nothing they take from it or the update has changed, its text style, the theme, what it inherits.
+    private bool KeepsSpans(
+        int index,
+        ref ElementDesc<TMsg> desc,
+        bool animated,
+        bool own,
+        SpringSpec spring,
+        bool disabled,
+        bool inert,
+        int clipAncestor)
+    {
+        ref Node node = ref _nodes[index];
+        return desc.IsParagraph
+            && desc.SpansVersion != 0
+            && node.KeptSpansVersion == desc.SpansVersion
+            && !node.IsNew
+            && node.IsParagraph
+            && node.HasText
+            && !_themeChanged
+            && _texts[index] is { } layout
+            && layout.Style == desc.Text
+            && node.Animated == animated
+            && node.OwnSpring == own
+            && node.Spring == spring
+            && node.Disabled == disabled
+            && node.Inert == inert
+            && node.SentClip == clipAncestor;
     }
 
     // Removal of an element with a morph key waits until the update has reconciled everything (ResolveMorphs).

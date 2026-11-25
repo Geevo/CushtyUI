@@ -119,6 +119,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool HasFileDrop;
     public TMsg FileDrop;           // OnFileDrop(): files or text dropped from another app
     public bool IsParagraph;        // Paragraph(): its text is its spans' text, shaped and broken as one
+    public long SpansVersion;       // Paragraph(spansVersion:): the same as last render keeps the spans it has
+    public bool SpansKept;          // and the page was told so (Ui.SpansKept): one given none left them out
     public bool IsSpan;             // Span(): a styled run of the enclosing paragraph
     public TextDecoration Decoration;
     public int ColumnStart, ColumnCount; // a Grid's column tracks in the pass's track arena
@@ -313,6 +315,17 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     public Theme Theme { get; internal set; } = Theme.Dark;
 
     /// <summary>
+    /// Whether the paragraph just opened keeps the spans it has (its <c>spansVersion</c> is the one it took them
+    /// at), so the page needn't give them: <c>if (!ui.SpansKept) { ... ui.Span(...) ... }</c>. Spans given all the
+    /// same are passed over.
+    /// </summary>
+    public bool SpansKept { get; private set; }
+
+    // The spansVersions the tree's paragraphs keep, and the theme they were taken in (ElementTree.Update).
+    internal readonly HashSet<long> KeptSpanVersions = [];
+    internal Theme? KeptSpansTheme;
+
+    /// <summary>
     /// Reduced transparency: <c>.Glass()</c> draws the theme's solid <see cref="Theme.Surface"/> instead. Set by the
     /// host before each pass (<c>UiApp.ReducedTransparency</c>).
     /// </summary>
@@ -385,6 +398,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Height = height;
         Count = 0;
         CharCount = 0;
+        SpansKept = false;
         TrackCount = 0;
         ShortcutCount = 0;
         InputCount = 0;
@@ -2069,13 +2083,25 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// }
     /// </code>
     /// </example>
+    /// <param name="spansVersion">
+    /// Which spans these are, for a paragraph of thousands (a highlighted file, a span a token): given the same
+    /// nonzero version as the last render, the paragraph keeps the spans it has and doesn't look at the ones given,
+    /// so a render costs nothing for them. Change it whenever a span would change, its text or its look; the theme
+    /// changing, the paragraph's own style or anything it inherits takes the spans again anyway. Give the spans every
+    /// render, or leave them out when <see cref="SpansKept"/> says the paragraph keeps them.
+    /// </param>
     private Element<TMsg> ParagraphCore(
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        long spansVersion = 0, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> element = NewText(CharCount);
         Items[element.Index].IsParagraph = true;
+        Items[element.Index].SpansVersion = spansVersion;
+        SpansKept = spansVersion != 0
+            && ReferenceEquals(Theme, KeptSpansTheme)
+            && KeptSpanVersions.Contains(spansVersion);
+        Items[element.Index].SpansKept = SpansKept;
         return element;
     }
 

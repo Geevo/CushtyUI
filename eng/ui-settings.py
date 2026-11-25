@@ -121,7 +121,7 @@ CALLS = [
     ("DateField", "DateState state, TMsg changed", "state, changed", False),
     ("ColorField", "ColorState state, TMsg changed", "state, changed", False),
     ("Grid", "", "", True),
-    ("Paragraph", "", "", True),
+    ("Paragraph", "long spansVersion = 0", "spansVersion", True),
     ("Span", "string text", "text", False),
     ("Span", "ReadOnlySpan<char> text", "text", False),
     ("Span", '[InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text', "ref text", False),

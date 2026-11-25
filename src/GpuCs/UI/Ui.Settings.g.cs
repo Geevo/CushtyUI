@@ -2232,9 +2232,10 @@ public sealed partial class Ui<TMsg>
         return Open(element);
     }
 
-    /// <inheritdoc cref="ParagraphCore(string, int, string)"/>
+    /// <inheritdoc cref="ParagraphCore(long, string, int, string)"/>
     [Opens]
     public Element<TMsg> Paragraph(
+        long spansVersion = 0,
         ElementKey? key = null,
         Role? role = null,
         string? label = null,
@@ -2308,7 +2309,7 @@ public sealed partial class Ui<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
     {
-        Element<TMsg> element = ParagraphCore(callerFile, callerLine, callerMember);
+        Element<TMsg> element = ParagraphCore(spansVersion, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
             maxWidthOfParent, maxHeightOfParent, fillWidth, fillHeight, grow, share, shrink, padding, margin, gap,

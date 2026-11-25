@@ -254,6 +254,144 @@ public class TextTreeTests
         return best;
     }
 
+    private static string ParagraphText(ElementTree<Msg> tree)
+    {
+        int paragraph = tree.ChildAt(ElementTree<Msg>.RootVisualId, 0);
+        return tree.GetTextLayout(paragraph)!.Text.ToString();
+    }
+
+    private static void TwoSpans(Ui<Msg> ui, string first, string second, long version)
+    {
+        ui.Reset(400, 300);
+        using (ui.Paragraph(spansVersion: version, key: 1).Begin())
+        {
+            ui.Span(first);
+            ui.Span(second);
+        }
+    }
+
+    // A paragraph given the version its spans had last render keeps them without looking at the ones given; a new
+    // version or a new theme takes them again.
+    [Test]
+    public async Task AParagraphGivenTheSameSpansVersionKeepsItsSpans()
+    {
+        var (tree, ui, _) = Make();
+        TwoSpans(ui, "alpha ", "beta", version: 1);
+        tree.Update(ui, 0);
+        TwoSpans(ui, "gamma ", "delta", version: 1);
+        tree.Update(ui, 1);
+        string kept = ParagraphText(tree);
+        TwoSpans(ui, "gamma ", "delta", version: 2);
+        tree.Update(ui, 2);
+        string taken = ParagraphText(tree);
+        ui.Theme = ui.Theme == Theme.Light ? Theme.Dark : Theme.Light;
+        TwoSpans(ui, "epsilon ", "zeta", version: 2);
+        tree.Update(ui, 3);
+        await Assert.That(kept).IsEqualTo("alpha beta");
+        await Assert.That(taken).IsEqualTo("gamma delta");
+        await Assert.That(ParagraphText(tree)).IsEqualTo("epsilon zeta");
+    }
+
+    // The page gives the spans only when told the paragraph doesn't keep them (Ui.SpansKept).
+    private static bool SpansWhenNeeded(Ui<Msg> ui, string first, string second, long version, float fontSize = 14)
+    {
+        ui.Reset(400, 300);
+        bool kept;
+        using (ui.Paragraph(spansVersion: version, key: 1, fontSize: fontSize).Begin())
+        {
+            kept = ui.SpansKept;
+            if (!kept)
+            {
+                ui.Span(first);
+                ui.Span(second);
+            }
+        }
+
+        return kept;
+    }
+
+    // A page can leave out spans it is told are kept. Where the paragraph can't keep them after all, its style
+    // changed, it keeps what it has for that update and asks for a render, which gives them; a new theme gives them
+    // at once.
+    [Test]
+    public async Task APageLeavesOutTheSpansAParagraphKeeps()
+    {
+        var (tree, ui, _) = Make();
+        bool firstKept = SpansWhenNeeded(ui, "alpha ", "beta", version: 1);
+        tree.Update(ui, 0);
+        bool againKept = SpansWhenNeeded(ui, "gamma ", "delta", version: 1);
+        tree.Update(ui, 1);
+        string leftOut = ParagraphText(tree);
+        bool leftOutAsked = tree.TakeRenderRequest();
+        bool restyledKept = SpansWhenNeeded(ui, "gamma ", "delta", version: 1, fontSize: 20);
+        tree.Update(ui, 2);
+        string restyled = ParagraphText(tree);
+        bool restyledAsked = tree.TakeRenderRequest();
+        bool askedKept = SpansWhenNeeded(ui, "gamma ", "delta", version: 1, fontSize: 20);
+        tree.Update(ui, 3);
+        string given = ParagraphText(tree);
+        ui.Theme = ui.Theme == Theme.Light ? Theme.Dark : Theme.Light;
+        bool themedKept = SpansWhenNeeded(ui, "epsilon ", "zeta", version: 1, fontSize: 20);
+        tree.Update(ui, 4);
+        await Assert.That(firstKept).IsFalse();
+        await Assert.That(againKept).IsTrue();
+        await Assert.That(leftOut).IsEqualTo("alpha beta");
+        await Assert.That(leftOutAsked).IsFalse();
+        await Assert.That(restyledKept).IsTrue();
+        await Assert.That(restyled).IsEqualTo("alpha beta");
+        await Assert.That(restyledAsked).IsTrue();
+        await Assert.That(askedKept).IsFalse();
+        await Assert.That(given).IsEqualTo("gamma delta");
+        await Assert.That(themedKept).IsFalse();
+        await Assert.That(ParagraphText(tree)).IsEqualTo("epsilon zeta");
+    }
+
+    // The 7-Zip port's preview of a 250 KB file, about 25,000 spans, cost about 49 ms of the tree's time every render,
+    // a tooltip's included, though none of its spans changed. Here 16,000 keyed spans take
+    // about 5 ms an update, and 0.5 ms kept.
+    [Test]
+    [NotInParallel] // timing
+    public async Task KeptSpansCostARenderNothing()
+    {
+        BestRerenderMilliseconds(version: 0); // warm: the first runs on the JIT's quick code
+        double taken = double.MaxValue;
+        double kept = double.MaxValue;
+        for (int round = 0; round < 3; round++)
+        {
+            // In turn, so a stall from the suite's other windows lands on both alike.
+            taken = Math.Min(taken, BestRerenderMilliseconds(version: 0));
+            kept = Math.Min(kept, BestRerenderMilliseconds(version: 1));
+        }
+
+        await Assert.That(kept).IsLessThan(taken / 5);
+    }
+
+    private static double BestRerenderMilliseconds(long version)
+    {
+        var (tree, ui, _) = Make();
+        double best = double.MaxValue;
+        for (int frame = 0; frame < 4; frame++)
+        {
+            ui.Reset(400, 300);
+            using (ui.Paragraph(spansVersion: version, key: 1, wrap: true).Begin())
+            {
+                for (int span = 0; span < 16000; span++)
+                {
+                    ui.Span(Tokens[span % Tokens.Length], key: span);
+                }
+            }
+
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            tree.Update(ui, frame);
+            if (frame > 0)
+            {
+                best = Math.Min(best, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            }
+        }
+
+        return best;
+    }
+
     private static readonly string Journal = string.Concat(
         Enumerable.Range(0, 1200).Select(day => $"Day {day}: walked the garden path and counted the stones.\n"));
 
