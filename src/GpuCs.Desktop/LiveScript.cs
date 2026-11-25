@@ -35,8 +35,8 @@ internal sealed class LiveScript
 
     private readonly List<List<string>> _lines = [];
     private int _next;
-    private string _cmd = "";
-    private List<string> _t = [];
+    private string _command = "";
+    private List<string> _words = [];
     private double _start, _end, _step, _due;
     private SemanticNode? _node;
     private double _findUntil = double.NaN;
@@ -66,14 +66,30 @@ internal sealed class LiveScript
         string[] args = Environment.GetCommandLineArgs();
         string? source = null;
         for (int i = 1; i + 1 < args.Length; i++)
-            if (args[i] == "--live") { source = args[i + 1]; break; }
-        if (source == null && Environment.GetEnvironmentVariable("GPUCS_LIVE") is { Length: > 0 } file) source = File.ReadAllText(file);
-        if (source == null) return null;
+        {
+            if (args[i] == "--live")
+            {
+                source = args[i + 1];
+                break;
+            }
+        }
+
+        if (source == null && Environment.GetEnvironmentVariable("GPUCS_LIVE") is { Length: > 0 } file)
+        {
+            source = File.ReadAllText(file);
+        }
+
+        if (source == null)
+        {
+            return null;
+        }
+
         if (source is "help" or "-h")
         {
             Console.Write(Help);
             source = "quit";
         }
+
         return Parse(source);
     }
 
@@ -84,18 +100,29 @@ internal sealed class LiveScript
         foreach (string raw in HeadlessScript.Lines(source).Split('\n'))
         {
             string line = raw.Trim();
-            if (line.Length == 0 || line[0] == '#') continue;
+            if (line.Length == 0 || line[0] == '#')
+            {
+                continue;
+            }
+
             lines.Add(HeadlessScript.Tokenize(line));
         }
+
         return new LiveScript(lines);
     }
 
     private LiveScript(List<List<string>> lines) => _lines = lines;
 
-    /// <summary>Milliseconds until the next step for the loop's wait, or 0 if it's due, or -1 when the script is done.</summary>
+    /// <summary>
+    /// Milliseconds until the next step for the loop's wait, or 0 if it's due, or -1 when the script is done.
+    /// </summary>
     public int TimeoutMs(double now)
     {
-        if (double.IsPositiveInfinity(_due)) return -1;
+        if (double.IsPositiveInfinity(_due))
+        {
+            return -1;
+        }
+
         return _due <= now ? 0 : (int)Math.Min(int.MaxValue, Math.Ceiling((_due - now) * 1000));
     }
 
@@ -107,8 +134,15 @@ internal sealed class LiveScript
     private bool _retrying, _revealed;
     private long _ownBytes; // what the script's own lookups allocated while measuring, left out of the report
 
-    /// <summary>Where it finds elements, when the window was first shown, how to start the frame stats over and how to scroll an element into view.</summary>
-    public LiveScript Bind(ISemanticTree? tree, Func<double> firstPresent, Action resetStats, Func<int, float, bool>? reveal)
+    /// <summary>
+    /// Where it finds elements, when the window was first shown, how to start the frame stats over and how to scroll an
+    /// element into view.
+    /// </summary>
+    public LiveScript Bind(
+        ISemanticTree? tree,
+        Func<double> firstPresent,
+        Action resetStats,
+        Func<int, float, bool>? reveal)
     {
         _tree = tree;
         _firstPresent = firstPresent;
@@ -117,8 +151,11 @@ internal sealed class LiveScript
         return this;
     }
 
-    internal LiveScript Bind(DesktopApp app, RenderLoop render) =>
-        Bind(app.SemanticTree, () => render.FirstPresentTime, render.RequestStatsReset, app is IInspected i ? i.Reveal : null);
+    internal LiveScript Bind(DesktopApp app, RenderLoop render)
+    {
+        Func<int, float, bool>? reveal = app is IInspected inspected ? inspected.Reveal : null;
+        return Bind(app.SemanticTree, () => render.FirstPresentTime, render.RequestStatsReset, reveal);
+    }
 
     private sealed class RevealPending : Exception;
 
@@ -126,34 +163,57 @@ internal sealed class LiveScript
     public void Step(UiContext ui)
     {
         double now = ui.Now;
-        if (now < _due) return;
-        if (_next == 0 && _cmd.Length == 0)
+        if (now < _due)
+        {
+            return;
+        }
+
+        if (_next == 0 && _command.Length == 0)
         {
             // Start once the window is on screen and has settled a moment, as a person would.
             double shown = _firstPresent();
-            if (double.IsNaN(shown) || now < shown + 0.5) { _due = double.IsNaN(shown) ? now + 0.05 : shown + 0.5; return; }
+            if (double.IsNaN(shown) || now < shown + 0.5)
+            {
+                _due = double.IsNaN(shown) ? now + 0.05 : shown + 0.5;
+                return;
+            }
         }
-        if (_cmd.Length > 0 && !Tick(ui, now)) return;
+
+        if (_command.Length > 0 && !Tick(ui, now))
+        {
+            return;
+        }
+
         while (_next < _lines.Count)
         {
             long before = GC.GetAllocatedBytesForCurrentThread(); // the line's copy and parse are the script's too
-            _t = new List<string>(_lines[_next++]);
-            _cmd = _t[0];
+            _words = [.. _lines[_next++]];
+            _command = _words[0];
             _start = now;
             _ticks = 0;
             _held = false;
-            if (!_retrying) { _revealed = false; _findUntil = double.NaN; }
+            if (!_retrying)
+            {
+                _revealed = false;
+                _findUntil = double.NaN;
+            }
+
             _retrying = false;
             // A role after the name narrows it, and the numbers after it keep their places.
             _role = Role.None;
-            if (_cmd is "click" or "wheel" or "drag" or "thumb" && _t.Count > 2 && Semantics.TryParseRole(_t[2], out Role role))
+            bool findsElement = _command is "click" or "wheel" or "drag" or "thumb";
+            if (findsElement && _words.Count > 2 && Semantics.TryParseRole(_words[2], out Role role))
             {
                 _role = role;
-                _t.RemoveAt(2);
+                _words.RemoveAt(2);
             }
+
             try
             {
-                if (Begin(ui, now)) return; // a timed command: its ticks follow
+                if (Begin(ui, now))
+                {
+                    return; // a timed command: its ticks follow
+                }
             }
             catch (RevealPending)
             {
@@ -161,34 +221,52 @@ internal sealed class LiveScript
                 Again(now + 0.4);
                 return;
             }
-            catch (Exception e) when (e is ArgumentException or InvalidOperationException or FormatException or IndexOutOfRangeException)
+            catch (Exception error) when (error
+                is ArgumentException
+                or InvalidOperationException
+                or FormatException
+                or IndexOutOfRangeException)
             {
-                if (e is InvalidOperationException && _cmd is "click" or "wheel" or "drag" or "thumb")
+                if (error is InvalidOperationException && findsElement)
                 {
                     // Not there yet (a page still coming in): look again for up to two seconds.
-                    if (double.IsNaN(_findUntil)) _findUntil = now + 2;
-                    if (now < _findUntil) { Again(now + 0.05); return; }
+                    if (double.IsNaN(_findUntil))
+                    {
+                        _findUntil = now + 2;
+                    }
+
+                    if (now < _findUntil)
+                    {
+                        Again(now + 0.05);
+                        return;
+                    }
                 }
-                Console.Error.WriteLine($"[live] {string.Join(' ', _lines[_next - 1])}: {e.Message.Split('\n')[0]}");
+
+                string line = string.Join(' ', _lines[_next - 1]);
+                Console.Error.WriteLine($"[live] {line}: {error.Message.Split('\n')[0]}");
                 Failed = true;
                 ui.Quit();
-                _cmd = "";
+                _command = "";
                 _due = double.PositiveInfinity;
                 return;
             }
             finally
             {
-                if (_measuring && _cmd != "measure") _ownBytes += GC.GetAllocatedBytesForCurrentThread() - before;
+                if (_measuring && _command != "measure")
+                {
+                    _ownBytes += GC.GetAllocatedBytesForCurrentThread() - before;
+                }
             }
         }
-        _cmd = "";
+
+        _command = "";
         _due = double.PositiveInfinity; // done: the window stays open until it's closed
     }
 
     private void Again(double at)
     {
         _next--;
-        _cmd = "";
+        _command = "";
         _retrying = true;
         _due = at;
     }
@@ -196,56 +274,74 @@ internal sealed class LiveScript
     // Starts a command. True if it runs over time (and Tick carries it on).
     private bool Begin(UiContext ui, double now)
     {
-        List<string> t = _t;
-        switch (_cmd)
+        List<string> words = _words;
+        switch (_command)
         {
             case "wait":
-                _due = now + HeadlessScript.Num(t[HeadlessScript.Arg(t, 1)]);
-                _cmd = "";
+                _due = now + HeadlessScript.Num(words[HeadlessScript.Arg(words, 1)]);
+                _command = "";
                 return true;
             case "click":
-            {
-                Middle(Find(t, 1), out float x, out float y);
-                ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
-                ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerDown, Button = PointerButton.Left, X = x, Y = y, Clicks = 1 });
-                ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerUp, Button = PointerButton.Left, X = x, Y = y, Clicks = 1 });
-                return Pause(now);
-            }
+                {
+                    Middle(Find(words, 1), out float x, out float y);
+                    ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
+                    ui.PostEvent(new PlatformEvent
+                    {
+                        Kind = PlatformEventKind.PointerDown,
+                        Button = PointerButton.Left,
+                        X = x,
+                        Y = y,
+                        Clicks = 1,
+                    });
+                    ui.PostEvent(new PlatformEvent
+                    {
+                        Kind = PlatformEventKind.PointerUp,
+                        Button = PointerButton.Left,
+                        X = x,
+                        Y = y,
+                        Clicks = 1,
+                    });
+                    return Pause(now);
+                }
             case "key":
-            {
-                (int key, KeyModifiers mods) = HeadlessScript.ParseKey(t[HeadlessScript.Arg(t, 1)]);
-                ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = key, Modifiers = mods });
-                ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.KeyUp, Key = key, Modifiers = mods });
-                return Pause(now);
-            }
+                {
+                    (int key, KeyModifiers mods) = HeadlessScript.ParseKey(words[HeadlessScript.Arg(words, 1)]);
+                    ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = key, Modifiers = mods });
+                    ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.KeyUp, Key = key, Modifiers = mods });
+                    return Pause(now);
+                }
             case "wheel":
-                Middle(Find(t, 1), out _x, out _y);
-                Timed(now, 2, Option(t, "hz", 60));
-                _amount = Option(t, "dy", 60);
-                _flip = Option(t, "flip", 1.5f);
+                Middle(Find(words, 1), out _x, out _y);
+                Timed(now, 2, Option(words, "hz", 60));
+                _amount = Option(words, "dy", 60);
+                _flip = Option(words, "flip", 1.5f);
                 return true;
             case "type":
-                _text = t[HeadlessScript.Arg(t, 1)].Replace("\\b", "\b");
-                if (_text.Length == 0) throw new ArgumentException("nothing to type");
-                Timed(now, 2, Option(t, "cps", 30));
+                _text = words[HeadlessScript.Arg(words, 1)].Replace("\\b", "\b");
+                if (_text.Length == 0)
+                {
+                    throw new ArgumentException("nothing to type");
+                }
+
+                Timed(now, 2, Option(words, "cps", 30));
                 _tickAlloc = GC.GetAllocatedBytesForCurrentThread();
                 return true;
             case "drag":
-                Middle(Find(t, 1), out _x, out _y);
-                _dx = HeadlessScript.Num(t[HeadlessScript.Arg(t, 2)]);
-                _dy = HeadlessScript.Num(t[HeadlessScript.Arg(t, 3)]);
-                Timed(now, 4, Option(t, "hz", 1000));
+                Middle(Find(words, 1), out _x, out _y);
+                _dx = HeadlessScript.Num(words[HeadlessScript.Arg(words, 2)]);
+                _dy = HeadlessScript.Num(words[HeadlessScript.Arg(words, 3)]);
+                Timed(now, 4, Option(words, "hz", 1000));
                 return true;
             case "thumb":
-            {
-                SemanticNode n = Find(t, 1);
-                _node = n;
-                _x = n.Bounds.Right - 5;
-                _y = n.Bounds.Y + 10;
-                _dy = n.Bounds.Height - 40;
-                Timed(now, 2, Option(t, "hz", 1000));
-                return true;
-            }
+                {
+                    SemanticNode node = Find(words, 1);
+                    _node = node;
+                    _x = node.Bounds.Right - 5;
+                    _y = node.Bounds.Y + 10;
+                    _dy = node.Bounds.Height - 40;
+                    Timed(now, 2, Option(words, "hz", 1000));
+                    return true;
+                }
             case "measure":
                 _resetStats();
                 _measuring = true;
@@ -257,15 +353,22 @@ internal sealed class LiveScript
                 _ownBytes = 0;
                 _alloc0 = GC.GetAllocatedBytesForCurrentThread(); // last, so nothing above counts
                 return false;
-            case "report": Report(now); return false;
+            case "report":
+                Report(now);
+                return false;
             case "quit":
-                if (_measuring) Report(now);
+                if (_measuring)
+                {
+                    Report(now);
+                }
+
                 ui.Quit();
                 _due = double.PositiveInfinity;
-                _cmd = "";
+                _command = "";
                 _next = _lines.Count;
                 return true;
-            default: throw new ArgumentException($"unknown command \"{_cmd}\" (try --live help)");
+            default:
+                throw new ArgumentException($"unknown command \"{_command}\" (try --live help)");
         }
     }
 
@@ -274,56 +377,111 @@ internal sealed class LiveScript
     {
         if (now >= _end)
         {
-            if (_held) ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerUp, Button = PointerButton.Left, X = _lastX, Y = _lastY, Clicks = 1 });
+            if (_held)
+            {
+                ui.PostEvent(new PlatformEvent
+                {
+                    Kind = PlatformEventKind.PointerUp,
+                    Button = PointerButton.Left,
+                    X = _lastX,
+                    Y = _lastY,
+                    Clicks = 1,
+                });
+            }
+
             _held = false;
-            _cmd = "";
+            _command = "";
             return true;
         }
+
         double phase = now - _start;
-        switch (_cmd)
+        switch (_command)
         {
             case "wheel":
-            {
-                float dir = (int)(phase / _flip) % 2 == 0 ? 1 : -1;
-                ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.Wheel, X = _x, Y = _y, DeltaY = dir * _amount });
-                break;
-            }
+                {
+                    float direction = (int)(phase / _flip) % 2 == 0 ? 1 : -1;
+                    ui.PostEvent(new PlatformEvent
+                    {
+                        Kind = PlatformEventKind.Wheel,
+                        X = _x,
+                        Y = _y,
+                        DeltaY = direction * _amount,
+                    });
+                    break;
+                }
             case "type":
-            {
-                // What the thread allocated since the last keystroke is what handling that one cost.
-                long bytes = GC.GetAllocatedBytesForCurrentThread();
-                if (_measuring && _ticks > 0)
                 {
-                    _keystrokes++;
-                    if (bytes != _tickAlloc) { _allocatingKeystrokes++; _keystrokeBytes += bytes - _tickAlloc; }
+                    // What the thread allocated since the last keystroke is what handling that one cost.
+                    long bytes = GC.GetAllocatedBytesForCurrentThread();
+                    if (_measuring && _ticks > 0)
+                    {
+                        _keystrokes++;
+                        if (bytes != _tickAlloc)
+                        {
+                            _allocatingKeystrokes++;
+                            _keystrokeBytes += bytes - _tickAlloc;
+                        }
+                    }
+
+                    char character = _text[_ticks % _text.Length];
+                    if (character == '\b')
+                    {
+                        ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = Keys.Backspace });
+                    }
+                    else
+                    {
+                        var platformEvent = new PlatformEvent { Kind = PlatformEventKind.TextInput };
+                        platformEvent.SetText(_text.AsSpan(_ticks % _text.Length, 1));
+                        ui.PostEvent(platformEvent);
+                    }
+
+                    break;
                 }
-                char c = _text[_ticks % _text.Length];
-                if (c == '\b') ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = Keys.Backspace });
-                else
-                {
-                    var ev = new PlatformEvent { Kind = PlatformEventKind.TextInput };
-                    ev.SetText(_text.AsSpan(_ticks % _text.Length, 1));
-                    ui.PostEvent(ev);
-                }
-                break;
-            }
             case "drag" or "thumb":
-            {
-                float u = 0.5f - 0.5f * MathF.Cos((float)(phase * 2 * Math.PI)); // there and back once a second
-                float x = _cmd == "thumb" ? _x : _x + u * _dx, y = _y + u * _dy;
-                if (!_held)
                 {
-                    ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = _x, Y = _y });
-                    ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerDown, Button = PointerButton.Left, X = _x, Y = _y, Clicks = 1 });
-                    _held = true;
+                    // there and back once a second
+                    float travel = 0.5f - (0.5f * MathF.Cos((float)(phase * 2 * Math.PI)));
+                    float x = _command == "thumb" ? _x : _x + (travel * _dx);
+                    float y = _y + (travel * _dy);
+                    if (!_held)
+                    {
+                        ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = _x, Y = _y });
+                        ui.PostEvent(new PlatformEvent
+                        {
+                            Kind = PlatformEventKind.PointerDown,
+                            Button = PointerButton.Left,
+                            X = _x,
+                            Y = _y,
+                            Clicks = 1,
+                        });
+                        _held = true;
+                    }
+                    else
+                    {
+                        ui.PostEvent(new PlatformEvent
+                        {
+                            Kind = PlatformEventKind.PointerMove,
+                            X = x,
+                            Y = y,
+                            Timestamp = Stopwatch.GetTimestamp(),
+                        });
+                    }
+
+                    (_lastX, _lastY) = _held ? (x, y) : (_x, _y);
+                    if (_command == "thumb" && _node is { } node && ui.PresentedFrame != _sampledFrame)
+                    {
+                        SampleGap(ui, node);
+                    }
+
+                    break;
                 }
-                else ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y, Timestamp = Stopwatch.GetTimestamp() });
-                (_lastX, _lastY) = _held ? (x, y) : (_x, _y);
-                if (_cmd == "thumb" && _node is { } n && ui.PresentedFrame != _sampledFrame) SampleGap(ui, n);
-                break;
-            }
         }
-        if (_cmd == "type") _tickAlloc = GC.GetAllocatedBytesForCurrentThread();
+
+        if (_command == "type")
+        {
+            _tickAlloc = GC.GetAllocatedBytesForCurrentThread();
+        }
+
         _ticks++;
         _due = Math.Max(_due + _step, now); // keep the pace without catching up in a burst
         return false;
@@ -333,51 +491,94 @@ internal sealed class LiveScript
     private void SampleGap(UiContext ui, SemanticNode list)
     {
         _sampledFrame = ui.PresentedFrame;
-        if (!_measuring) return;
-        float run = 0, worst = 0, x = list.Bounds.X + 30;
+        if (!_measuring)
+        {
+            return;
+        }
+
+        float run = 0;
+        float worst = 0;
+        float x = list.Bounds.X + 30;
         for (float y = list.Bounds.Y + 8; y < list.Bounds.Bottom - 8; y++)
         {
-            if (ui.HitTest(x, y) == list.VisualId) { run++; worst = MathF.Max(worst, run); }
-            else run = 0;
+            if (ui.HitTest(x, y) == list.VisualId)
+            {
+                run++;
+                worst = MathF.Max(worst, run);
+            }
+            else
+            {
+                run = 0;
+            }
         }
+
         _frames++;
-        if (worst > 3) { _gapFrames++; _worstGap = MathF.Max(_worstGap, worst); }
+        if (worst > 3)
+        {
+            _gapFrames++;
+            _worstGap = MathF.Max(_worstGap, worst);
+        }
     }
 
     private void Report(double now)
     {
         long bytes = GC.GetAllocatedBytesForCurrentThread() - _alloc0 - _ownBytes; // before anything here is formatted
-        Console.WriteLine($"[live] measured {now - _measured0:F1} s: the app's thread allocated {bytes} bytes (the script's own lookups, {_ownBytes} bytes, left out)");
+        Console.WriteLine(
+            $"[live] measured {now - _measured0:F1} s: the app's thread allocated {bytes} bytes "
+                + $"(the script's own lookups, {_ownBytes} bytes, left out)");
         if (_keystrokes > 0)
-            Console.WriteLine($"[live] typing: {_allocatingKeystrokes} of {_keystrokes} keystrokes allocated ({_keystrokeBytes} bytes)");
+        {
+            Console.WriteLine(
+                $"[live] typing: {_allocatingKeystrokes} of {_keystrokes} keystrokes allocated "
+                    + $"({_keystrokeBytes} bytes)");
+        }
+
         if (_frames > 0)
-            Console.WriteLine($"[live] thumb drag: {_gapFrames} of {_frames} presented frames showed a gap in the list; largest {_worstGap:F0} px");
+        {
+            Console.WriteLine(
+                $"[live] thumb drag: {_gapFrames} of {_frames} presented frames showed a gap in the list; "
+                    + $"largest {_worstGap:F0} px");
+        }
     }
 
     // The element named at t[at], in view: one scrolled out of it is scrolled in first (once), as a person would.
-    private SemanticNode Find(List<string> t, int at)
+    private SemanticNode Find(List<string> words, int at)
     {
-        if (_tree == null) throw new ArgumentException("the app has no semantic tree to find elements in");
-        SemanticNode n = Semantics.Find(_tree.GetSemantics(), t[HeadlessScript.Arg(t, at)], _role);
-        if (!n.Is(SemanticState.Visible) || n.Bounds.Width <= 0)
+        if (_tree == null)
         {
-            if (!_revealed && _reveal != null && _reveal(n.VisualId, 8)) { _revealed = true; throw new RevealPending(); }
-            throw new InvalidOperationException($"{t[at]} isn't in view");
+            throw new ArgumentException("the app has no semantic tree to find elements in");
         }
-        return n;
+
+        SemanticNode node = Semantics.Find(_tree.GetSemantics(), words[HeadlessScript.Arg(words, at)], _role);
+        if (!node.Is(SemanticState.Visible) || node.Bounds.Width <= 0)
+        {
+            if (!_revealed && _reveal != null && _reveal(node.VisualId, 8))
+            {
+                _revealed = true;
+                throw new RevealPending();
+            }
+
+            throw new InvalidOperationException($"{words[at]} isn't in view");
+        }
+
+        return node;
     }
 
-    private static void Middle(SemanticNode n, out float x, out float y)
+    private static void Middle(SemanticNode node, out float x, out float y)
     {
-        x = n.Bounds.X + n.Bounds.Width / 2;
-        y = n.Bounds.Y + n.Bounds.Height / 2;
+        x = node.Bounds.X + (node.Bounds.Width / 2);
+        y = node.Bounds.Y + (node.Bounds.Height / 2);
     }
 
     // A command over t[secondsAt] seconds, a tick each 1/hz s, the first now.
     private void Timed(double now, int secondsAt, float hz)
     {
-        if (hz <= 0) throw new ArgumentException("the rate must be above 0");
-        _end = now + HeadlessScript.Num(_t[HeadlessScript.Arg(_t, secondsAt)]);
+        if (hz <= 0)
+        {
+            throw new ArgumentException("the rate must be above 0");
+        }
+
+        _end = now + HeadlessScript.Num(_words[HeadlessScript.Arg(_words, secondsAt)]);
         _step = 1 / hz;
         _due = now;
     }
@@ -386,16 +587,21 @@ internal sealed class LiveScript
     private bool Pause(double now)
     {
         _due = now + 0.02;
-        _cmd = "";
+        _command = "";
         return true;
     }
 
-    private static float Option(List<string> t, string name, float fallback)
+    private static float Option(List<string> words, string name, float fallback)
     {
         string prefix = name + "=";
-        foreach (string s in t)
-            if (s.StartsWith(prefix, StringComparison.Ordinal))
-                return float.Parse(s.AsSpan(prefix.Length), NumberStyles.Float, CultureInfo.InvariantCulture);
+        foreach (string word in words)
+        {
+            if (word.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return float.Parse(word.AsSpan(prefix.Length), NumberStyles.Float, CultureInfo.InvariantCulture);
+            }
+        }
+
         return fallback;
     }
 }

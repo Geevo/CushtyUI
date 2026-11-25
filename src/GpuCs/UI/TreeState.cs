@@ -15,8 +15,8 @@ namespace GpuCs.UI;
 /// The app's id for the node, the same on every flattening and unique in the tree (or -1 for every row: rows are then
 /// matched by position). With ids, rows move to their new places when a node opens or closes.
 /// </param>
-/// <param name="Detail">Shown after the label in the muted text colour, cut short first when the row is narrow: a size, a
-/// count, where it came from. Not part of what typing finds the row by.</param>
+/// <param name="Detail">Shown after the label in the muted text colour, cut short first when the row is narrow: a size,
+/// a count, where it came from. Not part of what typing finds the row by.</param>
 /// <param name="IconColor">The icon's colour, the theme's muted text where null: an editor's file tree colours a file's
 /// icon by its kind.</param>
 public readonly record struct TreeRow(
@@ -39,7 +39,9 @@ public enum TreeAction : byte
     Expand,
     /// <summary>Close the row.</summary>
     Collapse,
-    /// <summary>Enter, or a double click (the second click only, not a third): open the thing the row stands for.</summary>
+    /// <summary>
+    /// Enter, or a double click (the second click only, not a third): open the thing the row stands for.
+    /// </summary>
     Activate,
 }
 
@@ -48,12 +50,11 @@ public enum TreeAction : byte
 /// tree writes <see cref="Selected"/> and, with each message, <see cref="Action"/> and <see cref="Target"/>; the app
 /// opens and closes rows in its own data and flattens it again.
 /// </summary>
-public sealed class TreeState
+public sealed class TreeState(int selected = -1)
 {
-    public TreeState(int selected = -1) => Selected = selected;
 
     /// <summary>The selected row (an index into the rows), or -1.</summary>
-    public int Selected { get; set; }
+    public int Selected { get; set; } = selected;
 
     /// <summary>
     /// A click anywhere on a row with children selects it and opens or closes it, as in an editor's file tree. Off

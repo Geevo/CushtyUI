@@ -22,18 +22,22 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     private readonly Ui<TMsg> _ui = new();
     private ElementTree<TMsg>? _tree;
     private bool _invalid = true;
-    private RectF _maximizeButton; // Windows: where the snap layouts show (IWindowControls.SetMaximizeButton), at _maximizeScale
+    // Windows: where the snap layouts show (IWindowControls.SetMaximizeButton), at _maximizeScale
+    private RectF _maximizeButton;
     private float _maximizeScale;
     private int _imageCompletions;     // ImageSource.Completions when last rendered
-    private long _pacedFrame = -1;     // UiContext.PaceTick when paced pointer work (thumb or slider drag) was last flushed
+    // UiContext.PaceTick when paced pointer work (thumb or slider drag) was last flushed
+    private long _pacedFrame = -1;
     private long _pacedInputStamp;     // input timestamp of the oldest paced move not yet sent
     private bool _slidePending;        // a held slider or OnDrag element moved; its message is not delivered yet
     private TMsg _slideMessage;
-    private bool _hoverPending;        // the pointer moved over (or off) an element with OnPointerMove: tell it at the paced flush
+    // the pointer moved over (or off) an element with OnPointerMove: tell it at the paced flush
+    private bool _hoverPending;
     private bool _leftDown;            // the left button is held (a press on a Draggable may become a drag)
     private bool _titlePress;          // the left button went down on the title bar: moving it moves the window
     private float _titleX, _titleY;
-    private bool _dragPending;         // a drag moved, or content scrolled under it: track its target at the next paced flush
+    // a drag moved, or content scrolled under it: track its target at the next paced flush
+    private bool _dragPending;
     private double _autoScrollAt = double.PositiveInfinity, _lastAutoScroll;
     private char[] _dropChars = [];    // a dropped path or text arriving in pieces
     private int _dropLength;
@@ -43,7 +47,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     private string? _tooltipText;
     private double _tooltipDue = double.PositiveInfinity, _tooltipHiddenAt = double.NegativeInfinity;
 
-    /// <summary>The drag in progress, if any: read it in <see cref="Render"/> and while <see cref="Update"/> handles a drop.</summary>
+    /// <summary>
+    /// The drag in progress, if any: read it in <see cref="Render"/> and while <see cref="Update"/> handles a drop.
+    /// </summary>
     public DragState Drag => _ui.Drag;
 
     /// <summary>The retained tree (available from <see cref="Started"/> on).</summary>
@@ -69,9 +75,13 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     protected abstract void Update(UiContext ui, TMsg message);
 
     /// <summary>Called once before the first render.</summary>
-    protected virtual void Started(UiContext ui) { }
+    protected virtual void Started(UiContext ui)
+    {
+    }
 
-    protected virtual void OnKeyDown(UiContext ui, in PlatformEvent ev) { }
+    protected virtual void OnKeyDown(UiContext ui, in PlatformEvent platformEvent)
+    {
+    }
 
     /// <summary>
     /// Optional app timer: an absolute clock time (seconds) for <see cref="OnTick"/>, or
@@ -79,8 +89,13 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     /// </summary>
     protected virtual double NextTick(UiContext ui) => double.PositiveInfinity;
 
-    /// <summary>Timer callback (see <see cref="NextTick"/>); call <see cref="Invalidate"/> or <see cref="Dispatch"/> to re-render.</summary>
-    protected virtual void OnTick(UiContext ui) { }
+    /// <summary>
+    /// Timer callback (see <see cref="NextTick"/>); call <see cref="Invalidate"/> or <see cref="Dispatch"/> to
+    /// re-render.
+    /// </summary>
+    protected virtual void OnTick(UiContext ui)
+    {
+    }
 
     /// <summary>Requests a re-render after the current event batch.</summary>
     public void Invalidate() => _invalid = true;
@@ -96,7 +111,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         get => _theme;
         set
         {
-            if (ReferenceEquals(value, _theme)) return;
+            if (ReferenceEquals(value, _theme))
+            {
+                return;
+            }
+
             _theme = value ?? throw new ArgumentNullException(nameof(value));
             _invalid = true;
         }
@@ -119,7 +138,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         set
         {
             _reducedMotion = value;
-            if (_context != null) _context.ReducedMotion = value;
+            if (_context != null)
+            {
+                _context.ReducedMotion = value;
+            }
         }
     }
 
@@ -134,7 +156,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         set
         {
             _motion = value;
-            if (_tree != null) _tree.Motion = value;
+            if (_tree != null)
+            {
+                _tree.Motion = value;
+            }
         }
     }
 
@@ -150,11 +175,26 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         get => _spelling;
         set
         {
-            if (ReferenceEquals(_spelling, value)) return;
-            if (_spelling is GpuCs.Text.SpellChecker old) old.Changed -= SpellingChanged;
+            if (ReferenceEquals(_spelling, value))
+            {
+                return;
+            }
+
+            if (_spelling is GpuCs.Text.SpellChecker old)
+            {
+                old.Changed -= SpellingChanged;
+            }
+
             _spelling = value;
-            if (value is GpuCs.Text.SpellChecker checker) checker.Changed += SpellingChanged;
-            if (_tree != null) _tree.Spelling = value;
+            if (value is GpuCs.Text.SpellChecker checker)
+            {
+                checker.Changed += SpellingChanged;
+            }
+
+            if (_tree != null)
+            {
+                _tree.Spelling = value;
+            }
         }
     }
 
@@ -163,9 +203,19 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     // Dictionaries finished loading (on the thread pool): wake, so the spelling timer checks the fields.
     private void SpellingChanged()
     {
-        if (_context is not { } ui) return;
-        if (Environment.CurrentManagedThreadId == _appThread) ui.WakeWindows();
-        else ui.WakeFromAnyThread();
+        if (_context is not { } ui)
+        {
+            return;
+        }
+
+        if (Environment.CurrentManagedThreadId == _appThread)
+        {
+            ui.WakeWindows();
+        }
+        else
+        {
+            ui.WakeFromAnyThread();
+        }
     }
 
     /// <summary>
@@ -178,7 +228,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         set
         {
             _reducedTransparency = value;
-            if (_context != null) _context.ReducedTransparency = value;
+            if (_context != null)
+            {
+                _context.ReducedTransparency = value;
+            }
+
             _invalid = true;
         }
     }
@@ -201,9 +255,19 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     public void Post(TMsg message)
     {
         _posted.Enqueue(message);
-        if (_context is not { } ui) return; // delivered after the first render
-        if (Environment.CurrentManagedThreadId == _appThread) ui.WakeWindows();
-        else ui.WakeFromAnyThread();
+        if (_context is not { } ui)
+        {
+            return; // delivered after the first render
+        }
+
+        if (Environment.CurrentManagedThreadId == _appThread)
+        {
+            ui.WakeWindows();
+        }
+        else
+        {
+            ui.WakeFromAnyThread();
+        }
     }
 
     /// <summary>
@@ -220,15 +284,20 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         _ = Task.Run(async () =>
         {
             TMsg message;
-            try { message = done(await work().ConfigureAwait(false)); }
+            try
+            {
+                message = done(await work().ConfigureAwait(false));
+            }
 #pragma warning disable CA1031 // any failure becomes the app's message, never an exception on another thread
-            catch (Exception e) { message = failed(e); }
+            catch (Exception error) { message = failed(error); }
 #pragma warning restore CA1031
             Post(message);
         });
     }
 
-    /// <summary>As <see cref="Run{T}"/>, for work with no answer: <paramref name="done"/> is posted when it finishes.</summary>
+    /// <summary>
+    /// As <see cref="Run{T}"/>, for work with no answer: <paramref name="done"/> is posted when it finishes.
+    /// </summary>
     public void Run(Func<Task> work, TMsg done, Func<Exception, TMsg> failed)
     {
         ArgumentNullException.ThrowIfNull(work);
@@ -237,8 +306,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         {
             TMsg message = done;
 #pragma warning disable CA1031
-            try { await work().ConfigureAwait(false); }
-            catch (Exception e) { message = failed(e); }
+            try
+            {
+                await work().ConfigureAwait(false);
+            }
+            catch (Exception error) { message = failed(error); }
 #pragma warning restore CA1031
             Post(message);
         });
@@ -248,21 +320,33 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     /// Shows a native file dialog over this window. When the user answers (or cancels), <paramref name="onAnswer"/>
     /// is delivered to <see cref="Update"/> with the answer in <see cref="FileDialogAnswer"/>.
     /// </summary>
-    public void ShowFileDialog(UiContext ui, FileDialog dialog, TMsg onAnswer) => _dialogs.Add((ui.ShowFileDialog(dialog), onAnswer));
+    public void ShowFileDialog(UiContext ui, FileDialog dialog, TMsg onAnswer)
+        => _dialogs.Add((ui.ShowFileDialog(dialog), onAnswer));
 
-    /// <summary>The file dialog answer being delivered: read it while <see cref="Update"/> handles the dialog's message.</summary>
-    public FileDialogResult FileDialogAnswer => _dialogResult ?? throw new InvalidOperationException("No file dialog answer is being delivered.");
+    /// <summary>
+    /// The file dialog answer being delivered: read it while <see cref="Update"/> handles the dialog's message.
+    /// </summary>
+    public FileDialogResult FileDialogAnswer
+        => _dialogResult ?? throw new InvalidOperationException("No file dialog answer is being delivered.");
 
     public sealed override void OnFileDialog(UiContext ui, FileDialogResult result)
     {
         for (int i = 0; i < _dialogs.Count; i++)
         {
-            if (_dialogs[i].Id != result.Id) continue;
+            if (_dialogs[i].Id != result.Id)
+            {
+                continue;
+            }
+
             TMsg message = _dialogs[i].Message;
             _dialogs.RemoveAt(i);
             _dialogResult = result;
-            try { Dispatch(ui, message); }
+            try
+            {
+                Dispatch(ui, message);
+            }
             finally { _dialogResult = null; }
+
             return;
         }
     }
@@ -289,7 +373,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     private bool RunAwaited()
     {
         if (_sync == null)
+        {
             return false;
+        }
+
         SynchronizationContext? outer = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(_sync);
         try
@@ -305,9 +392,19 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     // An awaited task finished: wake the window, from whichever thread finished it.
     private void WakeForAwait()
     {
-        if (_context is not { } ui) return;
-        if (Environment.CurrentManagedThreadId == _appThread) ui.WakeWindows();
-        else ui.WakeFromAnyThread();
+        if (_context is not { } ui)
+        {
+            return;
+        }
+
+        if (Environment.CurrentManagedThreadId == _appThread)
+        {
+            ui.WakeWindows();
+        }
+        else
+        {
+            ui.WakeFromAnyThread();
+        }
     }
 
     /// <summary>Delivers a message as if an element had been clicked.</summary>
@@ -316,39 +413,64 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         _invalid = true;
         switch (Tree.TakeWindowAction()) // a caption button's click does what the system's would, not Update
         {
-            case WindowPart.Minimize: ui.Minimize(); return;
-            case WindowPart.Maximize: ui.ToggleMaximize(); return;
+            case WindowPart.Minimize:
+                ui.Minimize();
+                return;
+            case WindowPart.Maximize:
+                ui.ToggleMaximize();
+                return;
             case WindowPart.Close:
-                if (OnCloseRequested(ui)) ui.CloseWindow();
+                if (OnCloseRequested(ui))
+                {
+                    ui.CloseWindow();
+                }
+
                 return;
         }
+
         Deliver(ui, message);
     }
 
-    /// <summary>The distance the pointer moves, held on the title bar, before the window moves with it (logical px).</summary>
+    /// <summary>
+    /// The distance the pointer moves, held on the title bar, before the window moves with it (logical px).
+    /// </summary>
     private const float TitleDragDistance = 4;
 
     // A press on the title bar (an element with WindowDrag(), on nothing that takes the press itself): true if it was
     // the window's, which a double click maximizes, a right click opens the menu of, and a drag moves.
-    private bool TitleBarPress(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent ev, int hit)
+    private bool TitleBarPress(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent platformEvent, int hit)
     {
-        if (ui.Frame != WindowFrame.Custom || tree.WindowPartAt(hit) != WindowPart.TitleBar) return false;
-        if (ev.Button == PointerButton.Right)
+        if (ui.Frame != WindowFrame.Custom || tree.WindowPartAt(hit) != WindowPart.TitleBar)
         {
-            if (tree.TryContextMenu(hit, out _)) return false; // the app's own menu wins
-            ui.ShowWindowMenu(ev.X, ev.Y);
+            return false;
+        }
+
+        if (platformEvent.Button == PointerButton.Right)
+        {
+            if (tree.TryContextMenu(hit, out _))
+            {
+                return false; // the app's own menu wins
+            }
+
+            ui.ShowWindowMenu(platformEvent.X, platformEvent.Y);
             return true;
         }
-        if (ev.Button != PointerButton.Left) return false;
+
+        if (platformEvent.Button != PointerButton.Left)
+        {
+            return false;
+        }
+
         tree.PointerMove(hit, ui.Now);
-        if (ev.Clicks >= 2 && ev.Clicks % 2 == 0)
+        if (platformEvent.Clicks >= 2 && platformEvent.Clicks % 2 == 0)
         {
             _titlePress = false;
             ui.ToggleMaximize();
             return true;
         }
+
         _titlePress = true;
-        (_titleX, _titleY) = (ev.X, ev.Y);
+        (_titleX, _titleY) = (platformEvent.X, platformEvent.Y);
         return true;
     }
 
@@ -357,9 +479,24 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         _context = ui;
         _appThread = Environment.CurrentManagedThreadId;
         _sync = new AppSynchronizationContext(_appThread, WakeForAwait);
-        if (_reducedMotion) ui.ReducedMotion = true;
-        if (_reducedTransparency) ui.ReducedTransparency = true;
-        _tree = new ElementTree<TMsg>(ui) { PixelScale = ui.Scale, Shaper = ui.Shaper, Snapshot = ui.Snapshot, Motion = _motion, Spelling = _spelling };
+        if (_reducedMotion)
+        {
+            ui.ReducedMotion = true;
+        }
+
+        if (_reducedTransparency)
+        {
+            ui.ReducedTransparency = true;
+        }
+
+        _tree = new ElementTree<TMsg>(ui)
+        {
+            PixelScale = ui.Scale,
+            Shaper = ui.Shaper,
+            Snapshot = ui.Snapshot,
+            Motion = _motion,
+            Spelling = _spelling,
+        };
         _tree.Attach(_ui);
         Started(ui);
         Rebuild(ui, animate: false);
@@ -371,36 +508,76 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         Rebuild(ui, animate: false); // live resize snaps; springs would lag the window edge
     }
 
-    public sealed override void OnEvent(UiContext ui, in PlatformEvent ev)
+    public sealed override void OnEvent(UiContext ui, in PlatformEvent platformEvent)
     {
         ElementTree<TMsg> tree = Tree;
-        if (DevTools.IsOn && ev.Kind == PlatformEventKind.KeyDown && !ev.Repeat && InspectorShortcut && ev.Key == Keys.I
-            && (ev.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.Meta)) == (KeyModifiers.Ctrl | KeyModifiers.Shift))
+        const KeyModifiers AnyModifier = KeyModifiers.Ctrl | KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.Meta;
+        if (DevTools.IsOn
+            && platformEvent.Kind == PlatformEventKind.KeyDown
+            && !platformEvent.Repeat
+            && InspectorShortcut
+            && platformEvent.Key == Keys.I
+            && (platformEvent.Modifiers & AnyModifier) == (KeyModifiers.Ctrl | KeyModifiers.Shift))
         {
-            if (_inspector != null) CloseInspector();
-            else OpenInspector();
+            if (_inspector != null)
+            {
+                CloseInspector();
+            }
+            else
+            {
+                OpenInspector();
+            }
+
             return;
         }
-        if (DevTools.IsEnabled && _inspector != null && InspectorPick(ui, in ev)) return;
-        if (ev.Kind is PlatformEventKind.PointerDown or PlatformEventKind.PointerUp or PlatformEventKind.KeyDown or PlatformEventKind.Wheel)
-            _eventModifiers = ev.Modifiers;
-        if (ev.Kind == PlatformEventKind.KeyDown) tree.PointerLed = false; // a Focus asked for after a key shows its ring
-        if (ev.Kind is PlatformEventKind.PointerMove or PlatformEventKind.PointerDown or PlatformEventKind.PointerUp or PlatformEventKind.Wheel)
+
+        if (DevTools.IsEnabled && _inspector != null && InspectorPick(ui, in platformEvent))
         {
-            _pointerX = ev.X;
-            _pointerY = ev.Y;
+            return;
+        }
+
+        if (platformEvent.Kind
+            is PlatformEventKind.PointerDown
+            or PlatformEventKind.PointerUp
+            or PlatformEventKind.KeyDown
+            or PlatformEventKind.Wheel)
+        {
+            _eventModifiers = platformEvent.Modifiers;
+        }
+
+        if (platformEvent.Kind == PlatformEventKind.KeyDown)
+        {
+            tree.PointerLed = false; // a Focus asked for after a key shows its ring
+        }
+
+        if (platformEvent.Kind
+            is PlatformEventKind.PointerMove
+            or PlatformEventKind.PointerDown
+            or PlatformEventKind.PointerUp
+            or PlatformEventKind.Wheel)
+        {
+            _pointerX = platformEvent.X;
+            _pointerY = platformEvent.Y;
             _pointerInside = true;
         }
-        switch (ev.Kind)
+
+        switch (platformEvent.Kind)
         {
             case PlatformEventKind.SystemThemeChanged:
-                if (_theme.FollowsSystem) _invalid = true;
+                if (_theme.FollowsSystem)
+                {
+                    _invalid = true;
+                }
+
                 break;
             case PlatformEventKind.WindowStateChanged: // maximized, restored, activated: a title bar shows it
                 _invalid = true;
                 break;
             case PlatformEventKind.PresentationChanged:
-                if (DevTools.IsEnabled && _inspector != null) tree.RefreshHighlight(); // the outlined element scrolled or moved
+                if (DevTools.IsEnabled && _inspector != null)
+                {
+                    tree.RefreshHighlight(); // the outlined element scrolled or moved
+                }
                 // A virtualised list scrolled past a page boundary: describe its new window of rows.
                 tree.SyncScrollOffsets(ui.Snapshot);
                 if (tree.VirtualWindowsStale)
@@ -415,135 +592,284 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                     break;
                 }
                 // Content scrolled under a still pointer: hover follows what is now under it.
-                if (!_pointerInside) break;
+                if (!_pointerInside)
+                {
+                    break;
+                }
+
                 int hovered = tree.HoveredVisualId;
                 tree.PointerMove(ui.HitTest(_pointerX, _pointerY), ui.Now);
                 RenderStats.HoverRefreshes++;
-                if (tree.HoveredVisualId != hovered) RenderStats.HoverChangesFromScroll++;
+                if (tree.HoveredVisualId != hovered)
+                {
+                    RenderStats.HoverChangesFromScroll++;
+                }
+
                 break;
             case PlatformEventKind.PointerMove:
-                if (tree.DragExternal) EndDrag(ui); // pointer events again: the external drag left without a drop
+                if (tree.DragExternal)
+                {
+                    EndDrag(ui); // pointer events again: the external drag left without a drop
+                }
+
                 if (_titlePress)
                 {
-                    if (MathF.Abs(ev.X - _titleX) < TitleDragDistance && MathF.Abs(ev.Y - _titleY) < TitleDragDistance) break;
+                    if (MathF.Abs(platformEvent.X - _titleX) < TitleDragDistance
+                        && MathF.Abs(platformEvent.Y - _titleY) < TitleDragDistance)
+                    {
+                        break;
+                    }
                     // The system moves the window from here, and keeps the release: the press ends now.
                     _titlePress = false;
                     _leftDown = false;
                     ui.BeginWindowMove();
                     break;
                 }
-                if (_leftDown && tree.DragMove(ev.X, ev.Y)) // a press on a Draggable that moved far enough, or a drag going on
+
+                // A press on a Draggable that moved far enough, or a drag going on.
+                if (_leftDown && tree.DragMove(platformEvent.X, platformEvent.Y))
                 {
                     HideTooltip(ui);
                     _dragPending = true;
-                    if (_pacedInputStamp == 0) _pacedInputStamp = ev.Timestamp;
+                    if (_pacedInputStamp == 0)
+                    {
+                        _pacedInputStamp = platformEvent.Timestamp;
+                    }
+
                     break;
                 }
-                if (tree.ScrollbarDragTo(ev.X, ev.Y)) // a held thumb owns the pointer; flushed in OnEventsHandled
+
+                // A held thumb owns the pointer; flushed in OnEventsHandled.
+                if (tree.ScrollbarDragTo(platformEvent.X, platformEvent.Y))
                 {
                     // Latency is measured from the oldest move not yet sent.
-                    if (_pacedInputStamp == 0 && tree.ScrollbarDragPending) _pacedInputStamp = ev.Timestamp;
+                    if (_pacedInputStamp == 0 && tree.ScrollbarDragPending)
+                    {
+                        _pacedInputStamp = platformEvent.Timestamp;
+                    }
+
                     break;
                 }
-                if (tree.EditorPointerMove(ev.X, ev.Y, ui.Snapshot, ui.Now)) break; // so does a selection drag
-                if (tree.ElementPointerMove(ev.X, ev.Y, out bool dragged, out TMsg dragMessage)) // and an element with OnDrag, paced like the thumb
+
+                if (tree.EditorPointerMove(platformEvent.X, platformEvent.Y, ui.Snapshot, ui.Now))
+                {
+                    break; // so does a selection drag
+                }
+
+                // And an element with OnDrag, paced like the thumb.
+                if (tree.ElementPointerMove(platformEvent.X, platformEvent.Y, out bool dragged, out TMsg dragMessage))
                 {
                     if (dragged)
                     {
                         _slidePending = true;
                         _slideMessage = dragMessage;
-                        if (_pacedInputStamp == 0) _pacedInputStamp = ev.Timestamp;
+                        if (_pacedInputStamp == 0)
+                        {
+                            _pacedInputStamp = platformEvent.Timestamp;
+                        }
                     }
+
                     break;
                 }
-                if (tree.SliderPointerMove(ev.X, ev.Y, out bool slid, out TMsg slideMessage)) // and a held slider, paced like the thumb
+
+                // And a held slider, paced like the thumb.
+                if (tree.SliderPointerMove(platformEvent.X, platformEvent.Y, out bool slid, out TMsg slideMessage))
                 {
                     if (slid)
                     {
                         _slidePending = true;
                         _slideMessage = slideMessage;
-                        if (_pacedInputStamp == 0) _pacedInputStamp = ev.Timestamp;
+                        if (_pacedInputStamp == 0)
+                        {
+                            _pacedInputStamp = platformEvent.Timestamp;
+                        }
                     }
+
                     break;
                 }
-                int over = ui.HitTest(ev.X, ev.Y);
+
+                int over = ui.HitTest(platformEvent.X, platformEvent.Y);
                 tree.PointerMove(over, ui.Now);
-                if (tree.WantsHover(over)) _hoverPending = true;
+                if (tree.WantsHover(over))
+                {
+                    _hoverPending = true;
+                }
+
                 break;
             case PlatformEventKind.PointerDown:
-            {
-                HideTooltip(ui);
-                if (tree.DragActive) EndDrag(ui); // a second button during a drag (or a stale external one) cancels it
-                if (ev.Button == PointerButton.Left) _leftDown = true;
-                int hit = ui.HitTest(ev.X, ev.Y);
-                // A press outside an open popup closes it and goes no further.
-                if (tree.CloseSelectOutside(hit)) break;
-                if (tree.TryDismissOutside(hit, out TMsg dismiss, out bool insideMenu))
                 {
-                    Dispatch(ui, dismiss);
-                    if (!insideMenu) break; // a press in a submenu's parent closes the submenu and goes on
-                }
-                if (tree.ModalBlocks(hit)) break; // on a dialog's scrim
-                if (TitleBarPress(tree, ui, in ev, hit)) break;
-                if (ev.Button == PointerButton.Right)
-                {
-                    tree.EditorContextPress(hit, ev.X, ev.Y, ui.Snapshot, ui.Now); // the caret to the word pressed
-                    if (tree.TryContextMenu(hit, out TMsg menu))
+                    HideTooltip(ui);
+                    if (tree.DragActive)
                     {
-                        _ui.ContextPoint = new System.Numerics.Vector2(ev.X, ev.Y);
-                        Dispatch(ui, menu);
+                        EndDrag(ui); // a second button during a drag (or a stale external one) cancels it
                     }
+
+                    if (platformEvent.Button == PointerButton.Left)
+                    {
+                        _leftDown = true;
+                    }
+
+                    int hit = ui.HitTest(platformEvent.X, platformEvent.Y);
+                    // A press outside an open popup closes it and goes no further.
+                    if (tree.CloseSelectOutside(hit))
+                    {
+                        break;
+                    }
+
+                    if (tree.TryDismissOutside(hit, out TMsg dismiss, out bool insideMenu))
+                    {
+                        Dispatch(ui, dismiss);
+                        if (!insideMenu)
+                        {
+                            break; // a press in a submenu's parent closes the submenu and goes on
+                        }
+                    }
+
+                    if (tree.ModalBlocks(hit))
+                    {
+                        break; // on a dialog's scrim
+                    }
+
+                    if (TitleBarPress(tree, ui, in platformEvent, hit))
+                    {
+                        break;
+                    }
+
+                    if (platformEvent.Button == PointerButton.Right)
+                    {
+                        // The caret to the word pressed.
+                        tree.EditorContextPress(hit, platformEvent.X, platformEvent.Y, ui.Snapshot, ui.Now);
+                        if (tree.TryContextMenu(hit, out TMsg menu))
+                        {
+                            _ui.ContextPoint = new System.Numerics.Vector2(platformEvent.X, platformEvent.Y);
+                            Dispatch(ui, menu);
+                        }
+
+                        break;
+                    }
+
+                    if (platformEvent.Button != PointerButton.Left)
+                    {
+                        break;
+                    }
+
+                    if (tree.ScrollbarPointerDown(hit, platformEvent.X, platformEvent.Y, ui.Snapshot, ui.Now))
+                    {
+                        break;
+                    }
+
+                    tree.PointerMove(hit, ui.Now);
+                    // A stepper, a reveal button.
+                    if (tree.FieldPointerDown(hit, ui.Now, out bool stepped, out TMsg stepMessage))
+                    {
+                        if (stepped)
+                        {
+                            Dispatch(ui, stepMessage);
+                        }
+
+                        break;
+                    }
+
+                    if (tree.EditorPointerDown(
+                        hit,
+                        platformEvent.X,
+                        platformEvent.Y,
+                        platformEvent.Clicks,
+                        platformEvent.Modifiers,
+                        ui.Snapshot,
+                        ui.Now))
+                    {
+                        break;
+                    }
+
+                    if (platformEvent.Clicks >= 2 && tree.ElementDoubleClick(hit, out TMsg doubleClick))
+                    {
+                        Dispatch(ui, doubleClick);
+                    }
+
+                    if (tree.ElementPointerDown(
+                        hit,
+                        platformEvent.X,
+                        platformEvent.Y,
+                        platformEvent.Clicks,
+                        platformEvent.Modifiers,
+                        ui.Now,
+                        out bool pressDeliver,
+                        out TMsg pressMessage))
+                    {
+                        if (pressDeliver)
+                        {
+                            Dispatch(ui, pressMessage);
+                        }
+
+                        if (tree.HeldHasClick)
+                        {
+                            tree.PointerDown(hit, ui.Now); // it can be clicked too
+                        }
+
+                        break;
+                    }
+
+                    if (tree.SliderPointerDown(
+                        hit,
+                        platformEvent.X,
+                        platformEvent.Y,
+                        ui.Now,
+                        out bool changed,
+                        out TMsg changedMessage))
+                    {
+                        if (changed)
+                        {
+                            Dispatch(ui, changedMessage);
+                        }
+
+                        break;
+                    }
+
+                    if (tree.ListPointerDown(
+                        hit,
+                        platformEvent.Modifiers,
+                        platformEvent.Clicks,
+                        ui.Now,
+                        out TMsg listMessage))
+                    {
+                        tree.DragPress(hit, platformEvent.X, platformEvent.Y);
+                        Dispatch(ui, listMessage);
+                        break;
+                    }
+
+                    tree.PointerDown(hit, ui.Now);
+                    tree.DragPress(hit, platformEvent.X, platformEvent.Y);
                     break;
                 }
-                if (ev.Button != PointerButton.Left) break;
-                if (tree.ScrollbarPointerDown(hit, ev.X, ev.Y, ui.Snapshot, ui.Now)) break;
-                tree.PointerMove(hit, ui.Now);
-                if (tree.FieldPointerDown(hit, ui.Now, out bool stepped, out TMsg stepMessage)) // a stepper, a reveal button
-                {
-                    if (stepped) Dispatch(ui, stepMessage);
-                    break;
-                }
-                if (tree.EditorPointerDown(hit, ev.X, ev.Y, ev.Clicks, ev.Modifiers, ui.Snapshot, ui.Now)) break;
-                if (ev.Clicks >= 2 && tree.ElementDoubleClick(hit, out TMsg doubleClick)) Dispatch(ui, doubleClick);
-                if (tree.ElementPointerDown(hit, ev.X, ev.Y, ev.Clicks, ev.Modifiers, ui.Now, out bool pressDeliver, out TMsg pressMessage))
-                {
-                    if (pressDeliver) Dispatch(ui, pressMessage);
-                    if (tree.HeldHasClick) tree.PointerDown(hit, ui.Now); // it can be clicked too
-                    break;
-                }
-                if (tree.SliderPointerDown(hit, ev.X, ev.Y, ui.Now, out bool changed, out TMsg changedMessage))
-                {
-                    if (changed) Dispatch(ui, changedMessage);
-                    break;
-                }
-                if (tree.ListPointerDown(hit, ev.Modifiers, ev.Clicks, ui.Now, out TMsg listMessage))
-                {
-                    tree.DragPress(hit, ev.X, ev.Y);
-                    Dispatch(ui, listMessage);
-                    break;
-                }
-                tree.PointerDown(hit, ui.Now);
-                tree.DragPress(hit, ev.X, ev.Y);
-                break;
-            }
-            case PlatformEventKind.PointerUp when ev.Button == PointerButton.Left:
+            case PlatformEventKind.PointerUp when platformEvent.Button == PointerButton.Left:
                 _leftDown = false;
                 if (_titlePress)
                 {
                     _titlePress = false;
                     break;
                 }
+
                 if (tree.DragActive && !tree.DragExternal)
                 {
-                    tree.DragMove(ev.X, ev.Y);
+                    tree.DragMove(platformEvent.X, platformEvent.Y);
                     Drop(ui);
-                    tree.PointerMove(ui.HitTest(ev.X, ev.Y), ui.Now);
+                    tree.PointerMove(ui.HitTest(platformEvent.X, platformEvent.Y), ui.Now);
                     break;
                 }
+
                 tree.DragEnd(); // forgets a press on a Draggable that never moved
                 tree.FieldPointerUp(); // a held stepper stops
-                if (tree.ScrollbarPointerUp(ui.Now)) break;
-                if (tree.EditorPointerUp()) break;
+                if (tree.ScrollbarPointerUp(ui.Now))
+                {
+                    break;
+                }
+
+                if (tree.EditorPointerUp())
+                {
+                    break;
+                }
+
                 if (tree.DraggingElement)
                 {
                     if (_slidePending) // the last move is delivered now, before the release
@@ -551,12 +877,31 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                         _slidePending = false;
                         Dispatch(ui, _slideMessage);
                     }
-                    bool click = tree.PointerUp(ui.HitTest(ev.X, ev.Y), ui.Now, out TMsg clickMessage);
-                    if (tree.ElementPointerUp(ev.X, ev.Y, cancelled: false, out bool upDeliver, out TMsg upMessage) && upDeliver) Dispatch(ui, upMessage);
-                    if (click) Dispatch(ui, clickMessage);
-                    tree.PointerMove(ui.HitTest(ev.X, ev.Y), ui.Now);
+
+                    bool click = tree.PointerUp(
+                        ui.HitTest(platformEvent.X, platformEvent.Y),
+                        ui.Now,
+                        out TMsg clickMessage);
+                    if (tree.ElementPointerUp(
+                        platformEvent.X,
+                        platformEvent.Y,
+                        cancelled: false,
+                        out bool upDeliver,
+                        out TMsg upMessage)
+                        && upDeliver)
+                    {
+                        Dispatch(ui, upMessage);
+                    }
+
+                    if (click)
+                    {
+                        Dispatch(ui, clickMessage);
+                    }
+
+                    tree.PointerMove(ui.HitTest(platformEvent.X, platformEvent.Y), ui.Now);
                     break;
                 }
+
                 if (tree.SliderPointerUp())
                 {
                     if (_slidePending) // the last position is delivered now, not a frame later
@@ -564,50 +909,98 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                         _slidePending = false;
                         Dispatch(ui, _slideMessage);
                     }
+
                     break;
                 }
-                if (tree.PointerUp(ui.HitTest(ev.X, ev.Y), ui.Now, out TMsg message)) Dispatch(ui, message);
+
+                if (tree.PointerUp(ui.HitTest(platformEvent.X, platformEvent.Y), ui.Now, out TMsg message))
+                {
+                    Dispatch(ui, message);
+                }
+
                 break;
             case PlatformEventKind.PointerLeave:
                 _pointerInside = false;
-                if (tree.DragActive) break; // the drag keeps its target until the button is released
+                if (tree.DragActive)
+                {
+                    break; // the drag keeps its target until the button is released
+                }
+
                 tree.PointerLeave(ui.Now);
-                if (tree.WantsHover(-1)) _hoverPending = true;
+                if (tree.WantsHover(-1))
+                {
+                    _hoverPending = true;
+                }
+
                 break;
             case PlatformEventKind.Wheel:
-            {
-                HideTooltip(ui);
-                if (!tree.CloseSelectOutside(ui.HitTest(ev.X, ev.Y)) && tree.TryDismissOutside(ui.HitTest(ev.X, ev.Y), out TMsg dismiss))
-                    Dispatch(ui, dismiss); // a select's list or a picker closes itself; a menu is told to
-                if (tree.ModalBlocks(ui.HitTest(ev.X, ev.Y))) break;
-                if (tree.ElementWheel(ui.HitTest(ev.X, ev.Y), ev.X, ev.Y, ev.DeltaX, ev.DeltaY, ev.Modifiers, out bool wheeled, out TMsg wheelMessage))
                 {
-                    if (wheeled) Dispatch(ui, wheelMessage);
+                    HideTooltip(ui);
+                    if (!tree.CloseSelectOutside(ui.HitTest(platformEvent.X, platformEvent.Y))
+                        && tree.TryDismissOutside(ui.HitTest(platformEvent.X, platformEvent.Y), out TMsg dismiss))
+                    {
+                        Dispatch(ui, dismiss); // a select's list or a picker closes itself; a menu is told to
+                    }
+
+                    if (tree.ModalBlocks(ui.HitTest(platformEvent.X, platformEvent.Y)))
+                    {
+                        break;
+                    }
+
+                    if (tree.ElementWheel(
+                        ui.HitTest(platformEvent.X, platformEvent.Y),
+                        platformEvent.X,
+                        platformEvent.Y,
+                        platformEvent.DeltaX,
+                        platformEvent.DeltaY,
+                        platformEvent.Modifiers,
+                        out bool wheeled,
+                        out TMsg wheelMessage))
+                    {
+                        if (wheeled)
+                        {
+                            Dispatch(ui, wheelMessage);
+                        }
+
+                        break;
+                    }
+
+                    float dx = platformEvent.DeltaX;
+                    float dy = platformEvent.DeltaY;
+                    if ((platformEvent.Modifiers & KeyModifiers.Shift) != 0 && dx == 0)
+                    {
+                        (dx, dy) = (dy, 0);
+                    }
+
+                    tree.Wheel(ui.HitTest(platformEvent.X, platformEvent.Y), dx, dy, ui.Now);
                     break;
                 }
-                float dx = ev.DeltaX, dy = ev.DeltaY;
-                if ((ev.Modifiers & KeyModifiers.Shift) != 0 && dx == 0) (dx, dy) = (dy, 0);
-                tree.Wheel(ui.HitTest(ev.X, ev.Y), dx, dy, ui.Now);
-                break;
-            }
             case PlatformEventKind.TextInput or PlatformEventKind.TextEditing:
-                if (tree.EditorText(in ev, ui.Now) == EditResult.TextChanged)
+                if (tree.EditorText(in platformEvent, ui.Now) == EditResult.TextChanged)
                 {
                     _invalid = true;
-                    if (tree.TryFocusedChange(out TMsg changed)) Dispatch(ui, changed);
+                    if (tree.TryFocusedChange(out TMsg changed))
+                    {
+                        Dispatch(ui, changed);
+                    }
                 }
                 // No field took it: an element with OnText (a terminal) does.
-                else if (ev.Kind == PlatformEventKind.TextInput && tree.TryFocusedText(PlatformEvent.GetText(in ev), out TMsg typed))
+                else if (platformEvent.Kind == PlatformEventKind.TextInput
+                    && tree.TryFocusedText(PlatformEvent.GetText(in platformEvent), out TMsg typed))
+                {
                     Dispatch(ui, typed);
+                }
+
                 break;
-            case PlatformEventKind.KeyDown when ev.Key == Keys.Escape && tree.DragActive && !tree.DragExternal:
+            case PlatformEventKind.KeyDown
+                when platformEvent.Key == Keys.Escape && tree.DragActive && !tree.DragExternal:
                 EndDrag(ui);
                 tree.PointerMove(ui.HitTest(_pointerX, _pointerY), ui.Now);
                 break;
             case PlatformEventKind.Deactivated when tree.DragActive && !tree.DragExternal:
                 EndDrag(ui);
                 break;
-            case PlatformEventKind.KeyDown when ev.Key == Keys.Escape && tree.DraggingElement:
+            case PlatformEventKind.KeyDown when platformEvent.Key == Keys.Escape && tree.DraggingElement:
             case PlatformEventKind.Deactivated when tree.DraggingElement:
                 CancelElementDrag(ui);
                 break;
@@ -617,92 +1010,212 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 break;
             case PlatformEventKind.DropPosition:
                 tree.ExternalDragBegin();
-                tree.ExternalDragMove(ev.X, ev.Y);
+                tree.ExternalDragMove(platformEvent.X, platformEvent.Y);
                 _dragPending = true;
                 break;
             case PlatformEventKind.DropFile or PlatformEventKind.DropText:
-            {
-                tree.ExternalDragBegin();
-                ReadOnlySpan<char> piece = PlatformEvent.GetText(in ev);
-                if (_dropChars.Length < _dropLength + piece.Length) Array.Resize(ref _dropChars, Math.Max(256, (_dropLength + piece.Length) * 2));
-                piece.CopyTo(_dropChars.AsSpan(_dropLength));
-                _dropLength += piece.Length;
-                if (ev.Continued) break;
-                if (_dropLength == 0) break; // SDL can hand over an empty item (seen from a GTK source offering a uri-list and text together)
-                string item = new(_dropChars, 0, _dropLength);
-                _dropLength = 0;
-                if (ev.Kind == PlatformEventKind.DropFile) tree.ExternalDropFile(item);
-                else tree.ExternalDropText(item);
-                break;
-            }
+                {
+                    tree.ExternalDragBegin();
+                    ReadOnlySpan<char> piece = PlatformEvent.GetText(in platformEvent);
+                    if (_dropChars.Length < _dropLength + piece.Length)
+                    {
+                        Array.Resize(ref _dropChars, Math.Max(256, (_dropLength + piece.Length) * 2));
+                    }
+
+                    piece.CopyTo(_dropChars.AsSpan(_dropLength));
+                    _dropLength += piece.Length;
+                    if (platformEvent.Continued)
+                    {
+                        break;
+                    }
+
+                    if (_dropLength == 0)
+                    {
+                        // SDL can hand over an empty item (seen from a GTK source offering a uri-list and text
+                        // together)
+                        break;
+                    }
+
+                    string item = new(_dropChars, 0, _dropLength);
+                    _dropLength = 0;
+                    if (platformEvent.Kind == PlatformEventKind.DropFile)
+                    {
+                        tree.ExternalDropFile(item);
+                    }
+                    else
+                    {
+                        tree.ExternalDropText(item);
+                    }
+
+                    break;
+                }
             case PlatformEventKind.DropComplete:
-                if (tree.DragExternal) Drop(ui);
+                if (tree.DragExternal)
+                {
+                    Drop(ui);
+                }
+
                 break;
             // Fields' own keys (a number's steps, a calendar's days), then a focused text field's (caret, selection,
             // editing, clipboard, undo).
-            case PlatformEventKind.KeyDown when ev.Key == Keys.Space && ev.Modifiers == KeyModifiers.Alt && !ev.Repeat && ui.Frame == WindowFrame.Custom:
+            case PlatformEventKind.KeyDown
+                when platformEvent.Key == Keys.Space
+                    && platformEvent.Modifiers == KeyModifiers.Alt
+                    && !platformEvent.Repeat
+                    && ui.Frame == WindowFrame.Custom:
                 ui.ShowWindowMenu(0, ui.FrameStyle.TitleBarHeight); // the system's frame opens it at its title bar
                 break;
-            case PlatformEventKind.KeyDown when tree.FieldKey(ev.Key, ev.Modifiers, ui.Now, out bool fieldSend, out TMsg fieldMessage):
-                if (fieldSend) Dispatch(ui, fieldMessage);
+            case PlatformEventKind.KeyDown
+                when tree.FieldKey(
+                    platformEvent.Key,
+                    platformEvent.Modifiers,
+                    ui.Now,
+                    out bool fieldSend,
+                    out TMsg fieldMessage):
+                if (fieldSend)
+                {
+                    Dispatch(ui, fieldMessage);
+                }
+
                 break;
-            case PlatformEventKind.KeyDown when Edit(tree, ui, in ev):
+            case PlatformEventKind.KeyDown when Edit(tree, ui, in platformEvent):
                 break;
-            case PlatformEventKind.KeyDown when ev.Key == Keys.Escape && tree.CloseSelect():
+            case PlatformEventKind.KeyDown when platformEvent.Key == Keys.Escape && tree.CloseSelect():
                 break;
-            case PlatformEventKind.KeyDown when ev.Key == Keys.Escape && tree.TryDismissTop(out TMsg dismiss):
+            case PlatformEventKind.KeyDown
+                when platformEvent.Key == Keys.Escape && tree.TryDismissTop(out TMsg dismiss):
                 Dispatch(ui, dismiss);
                 break;
-            case PlatformEventKind.KeyDown when !ev.Repeat && IsContextMenuKey(in ev) && tree.TryContextMenuFocused(out TMsg menu, out System.Numerics.Vector2 at):
+            case PlatformEventKind.KeyDown
+                when !platformEvent.Repeat
+                    && IsContextMenuKey(in platformEvent)
+                    && tree.TryContextMenuFocused(out TMsg menu, out System.Numerics.Vector2 at):
                 _ui.ContextPoint = at;
                 Dispatch(ui, menu);
                 break;
-            case PlatformEventKind.KeyDown when ElementKey(tree, ui, in ev):
+            case PlatformEventKind.KeyDown when ElementKey(tree, ui, in platformEvent):
                 break;
-            case PlatformEventKind.KeyDown when !ev.Repeat && Shortcut(tree, ui, in ev):
+            case PlatformEventKind.KeyDown when !platformEvent.Repeat && Shortcut(tree, ui, in platformEvent):
                 break;
-            case PlatformEventKind.KeyDown when ev.Key == Keys.F10 && ev.Modifiers == KeyModifiers.None && !ev.Repeat && tree.FocusMenuBar(ui.Now):
+            case PlatformEventKind.KeyDown
+                when platformEvent.Key == Keys.F10
+                    && platformEvent.Modifiers == KeyModifiers.None
+                    && !platformEvent.Repeat
+                    && tree.FocusMenuBar(ui.Now):
                 break;
-            case PlatformEventKind.KeyDown when ev.Key == Keys.F6 && ev.Modifiers == KeyModifiers.None && !ev.Repeat && tree.ToastKey(ui.Now):
+            case PlatformEventKind.KeyDown
+                when platformEvent.Key == Keys.F6
+                    && platformEvent.Modifiers == KeyModifiers.None
+                    && !platformEvent.Repeat
+                    && tree.ToastKey(ui.Now):
                 break;
-            case PlatformEventKind.KeyDown when tree.SelectKey(ev.Key, ev.Modifiers, ui.Now, out bool picked, out TMsg pickMessage):
-                if (picked) Dispatch(ui, pickMessage);
+            case PlatformEventKind.KeyDown
+                when tree.SelectKey(
+                    platformEvent.Key,
+                    platformEvent.Modifiers,
+                    ui.Now,
+                    out bool picked,
+                    out TMsg pickMessage):
+                if (picked)
+                {
+                    Dispatch(ui, pickMessage);
+                }
+
                 break;
-            case PlatformEventKind.KeyDown when tree.ListKey(ev.Key, ev.Modifiers, ui.Now, out bool listed, out TMsg listKeyMessage):
-                if (listed) Dispatch(ui, listKeyMessage);
+            case PlatformEventKind.KeyDown
+                when tree.ListKey(
+                    platformEvent.Key,
+                    platformEvent.Modifiers,
+                    ui.Now,
+                    out bool listed,
+                    out TMsg listKeyMessage):
+                if (listed)
+                {
+                    Dispatch(ui, listKeyMessage);
+                }
+
                 break;
-            case PlatformEventKind.KeyDown when tree.SliderKey(ev.Key, ev.Modifiers, out bool stepped, out TMsg stepMessage):
-                if (stepped) Dispatch(ui, stepMessage);
+            case PlatformEventKind.KeyDown
+                when tree.SliderKey(platformEvent.Key, platformEvent.Modifiers, out bool stepped, out TMsg stepMessage):
+                if (stepped)
+                {
+                    Dispatch(ui, stepMessage);
+                }
+
                 break;
-            case PlatformEventKind.KeyDown when tree.MenuBarKey(ev.Key, ev.Modifiers, ui.Now, out bool sendMenu, out TMsg menuMessage):
-                if (sendMenu) Dispatch(ui, menuMessage);
+            case PlatformEventKind.KeyDown
+                when tree.MenuBarKey(
+                    platformEvent.Key,
+                    platformEvent.Modifiers,
+                    ui.Now,
+                    out bool sendMenu,
+                    out TMsg menuMessage):
+                if (sendMenu)
+                {
+                    Dispatch(ui, menuMessage);
+                }
+
                 break;
-            case PlatformEventKind.KeyDown when tree.MenuKey(ev.Key, (ev.Modifiers & KeyModifiers.Shift) != 0, ui.Now):
+            case PlatformEventKind.KeyDown
+                when tree.MenuKey(platformEvent.Key, (platformEvent.Modifiers & KeyModifiers.Shift) != 0, ui.Now):
                 break;
-            case PlatformEventKind.KeyDown when tree.RovingKey(ev.Key, ev.Modifiers, ui.Now, out bool moved, out TMsg rovingMessage):
-                if (moved) Dispatch(ui, rovingMessage);
+            case PlatformEventKind.KeyDown
+                when tree.RovingKey(
+                    platformEvent.Key,
+                    platformEvent.Modifiers,
+                    ui.Now,
+                    out bool moved,
+                    out TMsg rovingMessage):
+                if (moved)
+                {
+                    Dispatch(ui, rovingMessage);
+                }
+
                 break;
-            case PlatformEventKind.KeyDown when ev.Key == Keys.Tab:
-                tree.FocusNext((ev.Modifiers & KeyModifiers.Shift) != 0, ui.Now);
+            case PlatformEventKind.KeyDown when platformEvent.Key == Keys.Tab:
+                tree.FocusNext((platformEvent.Modifiers & KeyModifiers.Shift) != 0, ui.Now);
                 break;
-            case PlatformEventKind.KeyDown when (ev.Key == Keys.Enter || ev.Key == Keys.Space) && !ev.Repeat && tree.TryActivateFocused(out TMsg activated):
+            case PlatformEventKind.KeyDown
+                when (platformEvent.Key == Keys.Enter || platformEvent.Key == Keys.Space)
+                    && !platformEvent.Repeat
+                    && tree.TryActivateFocused(out TMsg activated):
                 Dispatch(ui, activated);
                 break;
-            case PlatformEventKind.KeyDown when ev.Key is Keys.Enter or Keys.KeypadEnter && !ev.Repeat && tree.TryDefault(out TMsg pressed):
+            case PlatformEventKind.KeyDown
+                when platformEvent.Key is Keys.Enter or Keys.KeypadEnter
+                    && !platformEvent.Repeat
+                    && tree.TryDefault(out TMsg pressed):
                 Dispatch(ui, pressed);
                 break;
-            case PlatformEventKind.KeyDown when tree.ScrollKey(ev.Key, _pointerInside ? ui.HitTest(_pointerX, _pointerY) : -1, ui.Now):
+            case PlatformEventKind.KeyDown
+                when tree.ScrollKey(platformEvent.Key, _pointerInside ? ui.HitTest(_pointerX, _pointerY) : -1, ui.Now):
                 break;
             case PlatformEventKind.KeyDown:
-                OnKeyDown(ui, in ev);
+                OnKeyDown(ui, in platformEvent);
                 break;
         }
-        if (ev.Kind == PlatformEventKind.KeyDown) HideTooltip(ui);
-        if (ev.Kind is PlatformEventKind.PointerMove or PlatformEventKind.PointerDown or PlatformEventKind.PointerUp) SyncCursor(ui, ev.X, ev.Y);
+
+        if (platformEvent.Kind == PlatformEventKind.KeyDown)
+        {
+            HideTooltip(ui);
+        }
+
+        if (platformEvent.Kind
+            is PlatformEventKind.PointerMove
+            or PlatformEventKind.PointerDown
+            or PlatformEventKind.PointerUp)
+        {
+            SyncCursor(ui, platformEvent.X, platformEvent.Y);
+        }
+
         TrackTooltip(ui);
         TrackMenuHover(ui);
         TakeTreeMessages(ui);
-        if (_invalid) Rebuild(ui, animate: true);
+        if (_invalid)
+        {
+            Rebuild(ui, animate: true);
+        }
+
         SyncTextInput(ui);
     }
 
@@ -711,14 +1224,29 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     private void TrackTooltip(UiContext ui)
     {
         int owner = Tree.TooltipOwnerVisualId;
-        if (owner == _tooltipOwner) return;
+        if (owner == _tooltipOwner)
+        {
+            return;
+        }
+
         _tooltipOwner = owner;
         bool warm = RenderStats.TooltipShownFor > 0 || ui.Now - _tooltipHiddenAt < 0.5;
         HideTooltip(ui);
-        _tooltipDue = owner > 0 ? ui.Now + (warm ? 0.05 : TooltipDelay) : double.PositiveInfinity;
+        if (owner > 0)
+        {
+            // One shown a moment ago: the next comes almost at once.
+            double delay = warm ? 0.05 : TooltipDelay;
+            _tooltipDue = ui.Now + delay;
+        }
+        else
+        {
+            _tooltipDue = double.PositiveInfinity;
+        }
     }
 
-    /// <summary>How long the pointer rests on a submenu item before it opens (or on another item before an open one closes).</summary>
+    /// <summary>
+    /// How long the pointer rests on a submenu item before it opens (or on another item before an open one closes).
+    /// </summary>
     public const double MenuHoverDelay = 0.2;
 
     private int _menuHoverOver = -1;
@@ -730,19 +1258,37 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     {
         ElementTree<TMsg> tree = Tree;
         int over = tree.HoveredVisualId;
-        if (over == _menuHoverOver) return;
+        if (over == _menuHoverOver)
+        {
+            return;
+        }
+
         _menuHoverOver = over;
         _menuHoverDue = double.PositiveInfinity;
-        if (!tree.MenuHover(out TMsg message, out bool delayed)) return;
-        if (delayed) _menuHoverDue = ui.Now + MenuHoverDelay;
-        else Dispatch(ui, message);
+        if (!tree.MenuHover(out TMsg message, out bool delayed))
+        {
+            return;
+        }
+
+        if (delayed)
+        {
+            _menuHoverDue = ui.Now + MenuHoverDelay;
+        }
+        else
+        {
+            Dispatch(ui, message);
+        }
     }
 
     // Presses, keys and wheel hide the tooltip until the pointer moves to another element.
     private void HideTooltip(UiContext ui)
     {
         _tooltipDue = double.PositiveInfinity;
-        if (RenderStats.TooltipShownFor < 0) return;
+        if (RenderStats.TooltipShownFor < 0)
+        {
+            return;
+        }
+
         RenderStats.TooltipShownFor = -1;
         _tooltipText = null;
         _tooltipHiddenAt = ui.Now;
@@ -756,46 +1302,68 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         ElementTree<TMsg> tree = Tree;
         Vector2 at = _ui.Drag.Point;
         tree.DragTrack(ui.HitTest(at.X, at.Y, tree.NoHitVisualIds));
-        if (tree.TryDrop(out TMsg message)) Dispatch(ui, message);
+        if (tree.TryDrop(out TMsg message))
+        {
+            Dispatch(ui, message);
+        }
+
         EndDrag(ui);
     }
 
     private void EndDrag(UiContext ui)
     {
-        if (Tree.DragEnd()) _invalid = true;
+        if (Tree.DragEnd())
+        {
+            _invalid = true;
+        }
+
         _dragPending = false;
         _autoScrollAt = double.PositiveInfinity;
         _dropLength = 0;
     }
 
-    private static bool IsContextMenuKey(in PlatformEvent ev) =>
-        ev.Key is Keys.Application or Keys.Menu ? ev.Modifiers == KeyModifiers.None
-        : ev.Key == Keys.F10 && ev.Modifiers == KeyModifiers.Shift;
+    private static bool IsContextMenuKey(in PlatformEvent platformEvent) =>
+        platformEvent.Key is Keys.Application or Keys.Menu ? platformEvent.Modifiers == KeyModifiers.None
+        : platformEvent.Key == Keys.F10 && platformEvent.Modifiers == KeyModifiers.Shift;
 
     // Element shortcuts first (only the open menu's while one is open), then the window's own. A focused text
     // field keeps plain and shifted keys: only chords with Ctrl, Alt or Super, or a function key, get past it.
-    private bool Shortcut(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent ev)
+    private bool Shortcut(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent platformEvent)
     {
-        if (tree.TextFocused && (ev.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0
-            && !Keys.IsFunctionKey(ev.Key)) return false;
-        if (tree.TryShortcut(ev.Key, ev.Modifiers, out TMsg message, out bool menuOpen))
+        if (tree.TextFocused
+            && (platformEvent.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0
+            && !Keys.IsFunctionKey(platformEvent.Key))
+        {
+            return false;
+        }
+
+        if (tree.TryShortcut(platformEvent.Key, platformEvent.Modifiers, out TMsg message, out bool menuOpen))
         {
             Dispatch(ui, message);
             return true;
         }
-        if (menuOpen || !_ui.TryShortcut(ev.Key, ev.Modifiers, out message)) return false;
+
+        if (menuOpen || !_ui.TryShortcut(platformEvent.Key, platformEvent.Modifiers, out message))
+        {
+            return false;
+        }
+
         Dispatch(ui, message);
         return true;
     }
 
-    private bool Edit(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent ev)
+    private bool Edit(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent platformEvent)
     {
-        EditResult result = tree.EditorKey(in ev, ui.TextInput, ui.Now);
+        EditResult result = tree.EditorKey(in platformEvent, ui.TextInput, ui.Now);
         if (result == EditResult.TextChanged)
         {
             _invalid = true;
-            if (tree.TryFocusedChange(out TMsg changed)) Dispatch(ui, changed);
+            if (tree.TryFocusedChange(out TMsg changed))
+            {
+                Dispatch(ui, changed);
+            }
         }
+
         return result != EditResult.None;
     }
 
@@ -813,19 +1381,42 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             _slidePending = false;
             Dispatch(ui, _slideMessage);
         }
-        if (Tree.ElementDragCancel(out bool deliver, out TMsg message) && deliver) Dispatch(ui, message);
-        if (_pointerInside) Tree.PointerMove(ui.HitTest(_pointerX, _pointerY), ui.Now);
+
+        if (Tree.ElementDragCancel(out bool deliver, out TMsg message) && deliver)
+        {
+            Dispatch(ui, message);
+        }
+
+        if (_pointerInside)
+        {
+            Tree.PointerMove(ui.HitTest(_pointerX, _pointerY), ui.Now);
+        }
     }
 
     // Element key handlers, innermost first: each OnKey (passed on when Handled is false), then OnStep.
-    private bool ElementKey(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent ev)
+    private bool ElementKey(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent platformEvent)
     {
         int cursor = -1;
-        while (tree.NextKeyHandler(ev.Key, ev.Modifiers, ev.Repeat, ref cursor, out bool deliver, out TMsg message, out KeyState? key))
+        while (tree.NextKeyHandler(
+            platformEvent.Key,
+            platformEvent.Modifiers,
+            platformEvent.Repeat,
+            ref cursor,
+            out bool deliver,
+            out TMsg message,
+            out KeyState? key))
         {
-            if (deliver) Dispatch(ui, message);
-            if (key == null || key.Handled) return true;
+            if (deliver)
+            {
+                Dispatch(ui, message);
+            }
+
+            if (key == null || key.Handled)
+            {
+                return true;
+            }
         }
+
         return false;
     }
 
@@ -840,24 +1431,42 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     private void SyncCursor(UiContext ui, float x, float y)
     {
         PointerCursor cursor = Tree.DragActive ? PointerCursor.Default : Tree.CursorAt(ui.HitTest(x, y), ClickCursor);
-        if (cursor == _cursor || ui.TextInput is not { } host) return;
+        if (cursor == _cursor || ui.TextInput is not { } host)
+        {
+            return;
+        }
+
         _cursor = cursor;
         host.SetCursor(cursor);
     }
 
-    /// <summary>Text input (and the IME) runs while a field has focus, with the candidate window kept at its caret.</summary>
+    /// <summary>
+    /// Text input (and the IME) runs while a field has focus, with the candidate window kept at its caret.
+    /// </summary>
     private void SyncTextInput(UiContext ui)
     {
         ITextInputHost? host = ui.TextInput;
-        if (host == null) return;
+        if (host == null)
+        {
+            return;
+        }
+
         bool want = Tree.TextFocused;
         if (want != _textInputActive)
         {
             _textInputActive = want;
-            if (want) host.StartTextInput();
-            else host.StopTextInput();
+            if (want)
+            {
+                host.StartTextInput();
+            }
+            else
+            {
+                host.StopTextInput();
+            }
+
             _textInputArea = default;
         }
+
         if (want && Tree.TryGetTextInputArea(ui.Snapshot, out RectF area, out float caretX)
             && (area != _textInputArea || caretX != _textInputCaretX))
         {
@@ -877,7 +1486,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             _invalid = true;
         }
         // The rest of an awaiting command, its awaited task done: it changes the page, so render again.
-        if (RunAwaited()) _invalid = true;
+        if (RunAwaited())
+        {
+            _invalid = true;
+        }
         // An image finished loading on a worker (the host was woken for it): describe again, so it lays out
         // at its natural size and is drawn. The count is the process's, so only if one this window shows changed:
         // an image in another window used to render this one again.
@@ -885,11 +1497,19 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         if (completions != _imageCompletions)
         {
             _imageCompletions = completions;
-            if (tree.ImagesChanged) _invalid = true;
+            if (tree.ImagesChanged)
+            {
+                _invalid = true;
+            }
         }
+
         if (!tree.ScrollbarDragPending && !_slidePending && !_dragPending && !_hoverPending)
         {
-            if (_invalid) AfterAction(ui);
+            if (_invalid)
+            {
+                AfterAction(ui);
+            }
+
             return;
         }
         // A thumb or slider drag moved. Send the latest position (with the rows for it, if a thumb drag
@@ -903,6 +1523,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             ui.WakeAfterNextPresent();
             return;
         }
+
         _pacedFrame = ui.PaceTick;
         ui.BeginInput(_pacedInputStamp);
         if (_slidePending)
@@ -911,37 +1532,58 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             Deliver(ui, _slideMessage);
             _invalid = true;
         }
+
         if (_hoverPending)
         {
             _hoverPending = false;
             tree.ElementHover(_pointerInside ? ui.HitTest(_pointerX, _pointerY) : -1, _pointerX, _pointerY);
             TakeTreeMessages(ui);
         }
+
         if (_dragPending)
         {
             // Where the drag is now: its target, and the window described again for the preview and highlight.
             _dragPending = false;
             Vector2 at = _ui.Drag.Point;
-            if (tree.DragTrack(ui.HitTest(at.X, at.Y, tree.NoHitVisualIds))) _invalid = true;
+            if (tree.DragTrack(ui.HitTest(at.X, at.Y, tree.NoHitVisualIds)))
+            {
+                _invalid = true;
+            }
+
             if (!tree.DragExternal && double.IsPositiveInfinity(_autoScrollAt))
             {
                 _autoScrollAt = ui.Now;
-                _lastAutoScroll = ui.Now - 1.0 / 60;
+                _lastAutoScroll = ui.Now - (1.0 / 60);
             }
         }
+
         if (_invalid || tree.VirtualWindowsStale)
         {
-            if (!_invalid) RenderStats.WindowShifts++;
+            if (!_invalid)
+            {
+                RenderStats.WindowShifts++;
+            }
+
             Rebuild(ui, animate: true); // flushes a thumb drag too
             SyncTextInput(ui);
         }
-        else tree.FlushScrollbarDrag(ui.Now);
+        else
+        {
+            tree.FlushScrollbarDrag(ui.Now);
+        }
+
         ui.EndInput();
         _pacedInputStamp = 0;
     }
 
-    public sealed override double NextTimer(UiContext ui) =>
-        Math.Min(Math.Min(Math.Min(Math.Min(Math.Min(NextTick(ui), _tooltipDue), _autoScrollAt), _menuHoverDue), Tree.FieldTimerDue), Math.Min(Tree.ToastTimerDue, Tree.SpellTimerDue));
+    public sealed override double NextTimer(UiContext ui)
+    {
+        double due = Math.Min(NextTick(ui), _tooltipDue);
+        due = Math.Min(due, _autoScrollAt);
+        due = Math.Min(due, _menuHoverDue);
+        due = Math.Min(due, Tree.FieldTimerDue);
+        return Math.Min(due, Math.Min(Tree.ToastTimerDue, Tree.SpellTimerDue));
+    }
 
     public sealed override void OnTimer(UiContext ui)
     {
@@ -955,6 +1597,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 _invalid = true;
             }
         }
+
         if (ui.Now >= _menuHoverDue)
         {
             _menuHoverDue = double.PositiveInfinity;
@@ -967,26 +1610,52 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 if (opensNext)
                 {
                     Rebuild(ui, animate: true);
-                    if (Tree.HoveredVisualId == _menuHoverOver && Tree.MenuHover(out message, out delayed) && delayed && !Tree.MenuHoverOpensNext)
+                    if (Tree.HoveredVisualId == _menuHoverOver
+                        && Tree.MenuHover(out message, out delayed)
+                        && delayed
+                        && !Tree.MenuHoverOpensNext)
+                    {
                         Dispatch(ui, message);
+                    }
                 }
             }
         }
+
         if (ui.Now >= _autoScrollAt)
         {
             // Dragging at a scroll container's edge: scroll a step per frame until the pointer moves away or it
             // can't go further. What scrolls under the pointer is tracked from the PresentationChanged that follows.
-            float dt = (float)Math.Clamp(ui.Now - _lastAutoScroll, 0, 1.0 / 30);
+            float elapsed = (float)Math.Clamp(ui.Now - _lastAutoScroll, 0, 1.0 / 30);
             _lastAutoScroll = ui.Now;
-            _autoScrollAt = Tree.DragAutoScroll(dt, ui.Now) ? ui.Now + 1.0 / 60 : double.PositiveInfinity;
+            _autoScrollAt = Tree.DragAutoScroll(elapsed, ui.Now) ? ui.Now + (1.0 / 60) : double.PositiveInfinity;
         }
+
         if (ui.Now >= Tree.FieldTimerDue && Tree.FieldTimer(ui.Now, out bool stepped, out TMsg stepMessage) && stepped)
+        {
             Dispatch(ui, stepMessage); // a held stepper repeats
-        if (ui.Now >= Tree.ToastTimerDue) Tree.ToastTimer(ui.Now); // a toast timed out or finished leaving
-        if (ui.Now >= Tree.SpellTimerDue) Tree.SpellTimer(ui.Now); // the next words of a check, or the word the caret left
-        if (ui.Now >= NextTick(ui)) OnTick(ui);
+        }
+
+        if (ui.Now >= Tree.ToastTimerDue)
+        {
+            Tree.ToastTimer(ui.Now); // a toast timed out or finished leaving
+        }
+
+        if (ui.Now >= Tree.SpellTimerDue)
+        {
+            Tree.SpellTimer(ui.Now); // the next words of a check, or the word the caret left
+        }
+
+        if (ui.Now >= NextTick(ui))
+        {
+            OnTick(ui);
+        }
+
         TakeTreeMessages(ui);
-        if (_invalid) Rebuild(ui, animate: true);
+        if (_invalid)
+        {
+            Rebuild(ui, animate: true);
+        }
+
         SyncTextInput(ui);
     }
 
@@ -995,15 +1664,26 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     private void TakeTreeMessages(UiContext ui)
     {
         ElementTree<TMsg> tree = Tree;
-        while (tree.TryTakeMessage(out TMsg message)) Dispatch(ui, message);
-        if (tree.TakeRenderRequest()) _invalid = true;
+        while (tree.TryTakeMessage(out TMsg message))
+        {
+            Dispatch(ui, message);
+        }
+
+        if (tree.TakeRenderRequest())
+        {
+            _invalid = true;
+        }
     }
 
     // Assistive technology actions: each applies at once, as the input it stands for would, and re-renders.
 
     bool ISemanticActions.Focus(int visualId)
     {
-        if (_context is not { Blocked: false } ui) return false;
+        if (_context is not { Blocked: false } ui)
+        {
+            return false;
+        }
+
         Tree.Focus(visualId, ui.Now);
         AfterAction(ui);
         return Tree.FocusedVisualId == visualId;
@@ -1011,36 +1691,74 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
     bool ISemanticActions.Activate(int visualId)
     {
-        if (_context is not { Blocked: false } ui || !Tree.TryActivate(visualId, out bool deliver, out TMsg message)) return false;
+        if (_context is not { Blocked: false } ui || !Tree.TryActivate(visualId, out bool deliver, out TMsg message))
+        {
+            return false;
+        }
+
         HideTooltip(ui);
-        if (deliver) Dispatch(ui, message);
+        if (deliver)
+        {
+            Dispatch(ui, message);
+        }
+
         AfterAction(ui);
         return true;
     }
 
     bool ISemanticActions.SetValue(int visualId, double value)
     {
-        if (_context is not { Blocked: false } ui) return false;
+        if (_context is not { Blocked: false } ui)
+        {
+            return false;
+        }
+
         if (!Tree.TryStep(visualId, 0, value, out bool changed, out TMsg message)
-            && !Tree.TrySetSlider(visualId, (float)value, out changed, out message)) return false;
-        if (changed) Dispatch(ui, message);
+            && !Tree.TrySetSlider(visualId, (float)value, out changed, out message))
+        {
+            return false;
+        }
+
+        if (changed)
+        {
+            Dispatch(ui, message);
+        }
+
         AfterAction(ui);
         return true;
     }
 
     bool ISemanticActions.Step(int visualId, int steps)
     {
-        if (_context is not { Blocked: false } ui || !Tree.TryStep(visualId, steps, double.NaN, out bool changed, out TMsg message)) return false;
-        if (changed) Dispatch(ui, message);
+        if (_context is not { Blocked: false } ui
+            || !Tree.TryStep(visualId, steps, double.NaN, out bool changed, out TMsg message))
+        {
+            return false;
+        }
+
+        if (changed)
+        {
+            Dispatch(ui, message);
+        }
+
         AfterAction(ui);
         return true;
     }
 
     bool ISemanticActions.Expand(int visualId, bool expand)
     {
-        if (_context is not { Blocked: false } ui || !Tree.TryExpand(visualId, expand, out bool deliver, out TMsg message)) return false;
+        if (_context is not { Blocked: false } ui
+            || !Tree.TryExpand(visualId, expand, out bool deliver, out TMsg message))
+        {
+            return false;
+        }
+
         HideTooltip(ui);
-        if (deliver) Dispatch(ui, message);
+        if (deliver)
+        {
+            Dispatch(ui, message);
+        }
+
         AfterAction(ui);
         return true;
     }
@@ -1049,7 +1767,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
     bool IInspected.Reveal(int visualId, float margin)
     {
-        if (_context is not { } ui || !Tree.RevealVisual(visualId, ui.Now, margin)) return false;
+        if (_context is not { } ui || !Tree.RevealVisual(visualId, ui.Now, margin))
+        {
+            return false;
+        }
+
         AfterAction(ui);
         return true;
     }
@@ -1065,23 +1787,45 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
     /// <summary>Focuses the element keyed <paramref name="key"/> (the first one) once this update's render is laid
     /// out, so it can be an element the render adds: "/" focusing the search box, a dialog's first field.</summary>
-    public void Focus(string key) { _requests.Add((0, key, 0)); Invalidate(); }
+    public void Focus(string key)
+    {
+        _requests.Add((0, key, 0));
+        Invalidate();
+    }
 
     /// <summary>Focuses the element with this int key (the first one) once this update's render is laid out: a card
     /// a key just moved to another column, which makes it a new element there.</summary>
-    public void Focus(int key) { _requests.Add((4, "", key)); Invalidate(); }
+    public void Focus(int key)
+    {
+        _requests.Add((4, "", key));
+        Invalidate();
+    }
 
     /// <summary>Selects all the text in the <c>Selectable()</c> element keyed <paramref name="key"/>, after this
     /// update's render: a context menu's Select all.</summary>
-    public void SelectAllText(string key) { _requests.Add((3, key, 0)); Invalidate(); }
+    public void SelectAllText(string key)
+    {
+        _requests.Add((3, key, 0));
+        Invalidate();
+    }
 
-    /// <summary>Scrolls the element keyed <paramref name="key"/> into view in its scroller, after this update's render.</summary>
-    public void ScrollIntoView(string key) { _requests.Add((1, key, 0)); Invalidate(); }
+    /// <summary>
+    /// Scrolls the element keyed <paramref name="key"/> into view in its scroller, after this update's render.
+    /// </summary>
+    public void ScrollIntoView(string key)
+    {
+        _requests.Add((1, key, 0));
+        Invalidate();
+    }
 
     /// <summary>Scrolls row <paramref name="row"/> of the <c>Virtualize</c> list keyed <paramref name="listKey"/>
     /// into view, after this update's render; the row needn't be realised (a key moving the selection past the
     /// rows on screen).</summary>
-    public void ScrollToRow(string listKey, int row) { _requests.Add((2, listKey, row)); Invalidate(); }
+    public void ScrollToRow(string listKey, int row)
+    {
+        _requests.Add((2, listKey, row));
+        Invalidate();
+    }
 
     // A focus whose element isn't there yet because a ScrollToRow beside it has only started scrolling its row in:
     // tried again after each render until the scroll realises the row, for up to a second. End in a long list,
@@ -1093,15 +1837,31 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     {
         for (int i = _retries.Count - 1; i >= 0; i--)
         {
-            var (kind, key, row) = _retries[i];
+            (byte kind, string? key, int row) = _retries[i];
             bool found = kind == 0 ? Tree.FocusKeyed(key, ui.Now) : Tree.FocusKeyed(row, ui.Now);
-            if (!found && ui.Now > _retryUntil) NoteMissed(kind, key, row);
-            if (found || ui.Now > _retryUntil) _retries.RemoveAt(i);
+            if (!found && ui.Now > _retryUntil)
+            {
+                NoteMissed(kind, key, row);
+            }
+
+            if (found || ui.Now > _retryUntil)
+            {
+                _retries.RemoveAt(i);
+            }
         }
-        if (_requests.Count > 0) _retries.Clear();
+
+        if (_requests.Count > 0)
+        {
+            _retries.Clear();
+        }
+
         bool revealed = false;
-        foreach (var (kind, _, _) in _requests) revealed |= kind == 2;
-        foreach (var (kind, key, row) in _requests)
+        foreach ((byte kind, string _, int _) in _requests)
+        {
+            revealed |= kind == 2;
+        }
+
+        foreach ((byte kind, string? key, int row) in _requests)
         {
             bool done = kind switch
             {
@@ -1111,23 +1871,46 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 4 => Tree.FocusKeyed(row, ui.Now),
                 _ => Tree.RevealRow(key, row, ui.Now),
             };
-            if (!done && revealed && kind is 0 or 4) { _retries.Add((kind, key, row)); _retryUntil = ui.Now + 1; }
-            else if (!done) NoteMissed(kind, key, row);
+            if (!done && revealed && kind is 0 or 4)
+            {
+                _retries.Add((kind, key, row));
+                _retryUntil = ui.Now + 1;
+            }
+            else if (!done)
+            {
+                NoteMissed(kind, key, row);
+            }
         }
+
         _requests.Clear();
-        if (_retries.Count > 0) Invalidate();
+        if (_retries.Count > 0)
+        {
+            Invalidate();
+        }
     }
 
     private void NoteMissed(byte kind, string key, int row)
     {
-        const string virtualHint = "; a row of a Virtualize list that isn't realised has no element yet: ScrollToRow(listKey, row) brings it in";
+        const string VirtualHint = "; a row of a Virtualize list that isn't realised has no element yet: "
+            + "ScrollToRow(listKey, row) brings it in";
         switch (kind)
         {
-            case 0: RequestMissed($"Focus(\"{key}\"): no focusable element has that key{virtualHint}"); break;
-            case 4: RequestMissed($"Focus({row}): no focusable element has that key{virtualHint}"); break;
-            case 1: RequestMissed($"ScrollIntoView(\"{key}\"): no element has that key{virtualHint}"); break;
-            case 3: RequestMissed($"SelectAllText(\"{key}\"): no text field has that key"); break;
-            default: RequestMissed($"ScrollToRow(\"{key}\", {row}): no Virtualize list has that key, or it has no row {row}"); break;
+            case 0:
+                RequestMissed($"Focus(\"{key}\"): no focusable element has that key{VirtualHint}");
+                break;
+            case 4:
+                RequestMissed($"Focus({row}): no focusable element has that key{VirtualHint}");
+                break;
+            case 1:
+                RequestMissed($"ScrollIntoView(\"{key}\"): no element has that key{VirtualHint}");
+                break;
+            case 3:
+                RequestMissed($"SelectAllText(\"{key}\"): no text field has that key");
+                break;
+            default:
+                RequestMissed(
+                    $"ScrollToRow(\"{key}\", {row}): no Virtualize list has that key, or it has no row {row}");
+                break;
         }
     }
 
@@ -1135,16 +1918,23 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     /// An element's rectangle in the window as last presented, found by its key (the first with that key). For
     /// placing a popup or a drop line from <see cref="Update"/>. Empty if no element has the key.
     /// </summary>
-    public RectF BoundsOf(string key) => Tree.TryGetBounds(key, out RectF r) ? r : default;
+    public RectF BoundsOf(string key) => Tree.TryGetBounds(key, out RectF bounds) ? bounds : default;
 
     /// <inheritdoc cref="BoundsOf(string)"/>
-    public RectF BoundsOf(int key) => Tree.TryGetBounds(key, out RectF r) ? r : default;
+    public RectF BoundsOf(int key) => Tree.TryGetBounds(key, out RectF bounds) ? bounds : default;
 
     bool ISemanticActions.SetText(int visualId, string text)
     {
         if (_context is { Blocked: false } && Tree.RichOf(visualId) is { } rich)
+        {
             return ((ISemanticActions)this).ReplaceText(visualId, 0, rich.Length, text);
-        if (_context is not { Blocked: false } ui || Tree.EditorOf(visualId) is not { } editor) return false;
+        }
+
+        if (_context is not { Blocked: false } ui || Tree.EditorOf(visualId) is not { } editor)
+        {
+            return false;
+        }
+
         editor.SelectAll();
         editor.Insert(text);
         Tree.EditorTextSet(visualId);
@@ -1155,22 +1945,45 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
     bool ISemanticActions.ReplaceText(int visualId, int start, int end, string text)
     {
-        if (_context is not { Blocked: false } ui) return false;
+        if (_context is not { Blocked: false } ui)
+        {
+            return false;
+        }
+
         if (Tree.RichOf(visualId) is { } rich)
         {
             int version = rich.Version;
             rich.Select(Math.Clamp(start, 0, rich.Length), Math.Clamp(end, 0, rich.Length));
-            if (text.Length > 0) rich.Insert(text);
-            else if (rich.HasSelection) rich.DeleteBackward();
+            if (text.Length > 0)
+            {
+                rich.Insert(text);
+            }
+            else if (rich.HasSelection)
+            {
+                rich.DeleteBackward();
+            }
+
             Tree.RichEdited(visualId, rich.Version != version);
             _invalid = true;
             AfterAction(ui);
             return true;
         }
-        if (Tree.EditorOf(visualId) is not { } editor) return false;
+
+        if (Tree.EditorOf(visualId) is not { } editor)
+        {
+            return false;
+        }
+
         editor.Select(Math.Clamp(start, 0, editor.Length), Math.Clamp(end, 0, editor.Length));
-        if (text.Length > 0) editor.Insert(text);
-        else if (editor.HasSelection) editor.DeleteBackward();
+        if (text.Length > 0)
+        {
+            editor.Insert(text);
+        }
+        else if (editor.HasSelection)
+        {
+            editor.DeleteBackward();
+        }
+
         Tree.EditorTextSet(visualId);
         _invalid = true;
         AfterAction(ui);
@@ -1187,9 +2000,18 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             AfterAction(_context);
             return true;
         }
-        if (_context is not { Blocked: false } ui || Tree.EditorOf(visualId) is not { } editor) return false;
+
+        if (_context is not { Blocked: false } ui || Tree.EditorOf(visualId) is not { } editor)
+        {
+            return false;
+        }
+
         editor.Select(anchor, caret);
-        if (Tree.FocusedEditor == editor) Tree.SyncFocusedEditor(ui.Now);
+        if (Tree.FocusedEditor == editor)
+        {
+            Tree.SyncFocusedEditor(ui.Now);
+        }
+
         AfterAction(ui);
         return true;
     }
@@ -1197,7 +2019,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     private void AfterAction(UiContext ui)
     {
         TakeTreeMessages(ui);
-        if (_invalid) Rebuild(ui, animate: true);
+        if (_invalid)
+        {
+            Rebuild(ui, animate: true);
+        }
+
         SyncTextInput(ui);
     }
 
@@ -1225,22 +2051,39 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
     /// <summary>Opens the inspector on this window in a window of its own (or raises the one open).</summary>
     public Inspector OpenInspector()
     {
-        if (!DevTools.IsEnabled) throw new InvalidOperationException(DevTools.NotInThisBuild);
+        if (!DevTools.IsEnabled)
+        {
+            throw new InvalidOperationException(DevTools.NotInThisBuild);
+        }
+
         UiContext ui = _context ?? throw new InvalidOperationException("The app has not started.");
         if (_inspector != null)
         {
             ui.WakeWindows();
             return _inspector;
         }
+
         _inspector = new Inspector(this) { Theme = _theme };
-        ui.OpenWindow(_inspector, new WindowOptions { Title = "Inspector", Width = 900, Height = 640, MinWidth = 480, MinHeight = 240 });
+        var options = new WindowOptions
+        {
+            Title = "Inspector",
+            Width = 900,
+            Height = 640,
+            MinWidth = 480,
+            MinHeight = 240,
+        };
+        ui.OpenWindow(_inspector, options);
         return _inspector;
     }
 
     /// <summary>Closes the inspector, if one is open.</summary>
     public void CloseInspector()
     {
-        if (_inspector == null) return;
+        if (_inspector == null)
+        {
+            return;
+        }
+
         Inspector inspector = _inspector;
         InspectorClosed(inspector);
         inspector.CloseWindow();
@@ -1250,7 +2093,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
     private void InspectorClosed(Inspector inspector)
     {
-        if (!ReferenceEquals(inspector, _inspector)) return;
+        if (!ReferenceEquals(inspector, _inspector))
+        {
+            return;
+        }
+
         _inspector = null;
         _pickSwallowUp = false;
         _tree?.Highlight(-1);
@@ -1258,40 +2105,47 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
     // While the inspector picks, the pointer over this window outlines what's under it and a click keeps it; none of it
     // reaches the app. Escape stops.
-    private bool InspectorPick(UiContext ui, in PlatformEvent ev)
+    private bool InspectorPick(UiContext ui, in PlatformEvent platformEvent)
     {
         Inspector inspector = _inspector!;
-        if (_pickSwallowUp && ev.Kind == PlatformEventKind.PointerUp)
+        if (_pickSwallowUp && platformEvent.Kind == PlatformEventKind.PointerUp)
         {
             _pickSwallowUp = false;
             return true;
         }
-        if (!inspector.Picking) return false;
-        switch (ev.Kind)
+
+        if (!inspector.Picking)
+        {
+            return false;
+        }
+
+        switch (platformEvent.Kind)
         {
             case PlatformEventKind.PointerMove:
-            {
-                int id = Tree.ElementOfVisual(ui.HitTest(ev.X, ev.Y));
-                if (id >= 0)
                 {
-                    Tree.Highlight(id);
-                    inspector.PickHover(id);
-                    ui.WakeWindows();
+                    int id = Tree.ElementOfVisual(ui.HitTest(platformEvent.X, platformEvent.Y));
+                    if (id >= 0)
+                    {
+                        Tree.Highlight(id);
+                        inspector.PickHover(id);
+                        ui.WakeWindows();
+                    }
+
+                    return true;
                 }
-                return true;
-            }
             case PlatformEventKind.PointerDown:
-                inspector.PickDone(Tree.ElementOfVisual(ui.HitTest(ev.X, ev.Y)));
+                inspector.PickDone(Tree.ElementOfVisual(ui.HitTest(platformEvent.X, platformEvent.Y)));
                 _pickSwallowUp = true;
                 ui.WakeWindows();
                 return true;
             case PlatformEventKind.PointerUp:
                 return true;
-            case PlatformEventKind.KeyDown when ev.Key == Keys.Escape:
+            case PlatformEventKind.KeyDown when platformEvent.Key == Keys.Escape:
                 inspector.StopPicking();
                 ui.WakeWindows();
                 return true;
         }
+
         return false;
     }
 
@@ -1307,6 +2161,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             _ui.Theme = theme;
             _ui.ReducedTransparency = ui.ReducedTransparency; // the tree fades the colours (MotionMode.Off: one frame)
         }
+
         _ui.CustomFrame = ui.Frame == WindowFrame.Custom;
         _ui.WindowMaximized = ui.IsMaximized;
         _ui.WindowActive = ui.IsActive;
@@ -1321,7 +2176,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             long renderBefore = GC.GetAllocatedBytesForCurrentThread();
             Render(_ui);
             RenderStats.AppRenderAllocatedBytes += GC.GetAllocatedBytesForCurrentThread() - renderBefore;
-            if (RenderStats.TooltipShownFor > 0) _ui.TooltipBubble(_tooltipText!, RenderStats.TooltipShownFor);
+            if (RenderStats.TooltipShownFor > 0)
+            {
+                _ui.TooltipBubble(_tooltipText!, RenderStats.TooltipShownFor);
+            }
+
             Tree.Update(_ui, ui.Now, animate);
             if (RenderStats.TooltipShownFor > 0 && Tree.TooltipOwnerVisualId != RenderStats.TooltipShownFor)
             {
@@ -1329,16 +2188,31 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 _tooltipText = null;
                 continue;
             }
-            if (!Tree.VirtualWindowsStale) break;
+
+            if (!Tree.VirtualWindowsStale)
+            {
+                break;
+            }
+
             RenderStats.WindowShifts++;
-            if (++windowPasses == 2) break;
+            if (++windowPasses == 2)
+            {
+                break;
+            }
         }
+
         if (_ui.CustomFrame && OperatingSystem.IsWindows())
         {
             // Windows 11's snap layouts show over the window's maximise button, which only the app knows the place of.
-            RectF button = Tree.TryGetWindowPartRect(WindowPart.Maximize, out RectF r) ? r : default;
-            if (button != _maximizeButton || ui.Scale != _maximizeScale) { _maximizeButton = button; _maximizeScale = ui.Scale; ui.WindowControls?.SetMaximizeButton(button); }
+            RectF button = Tree.TryGetWindowPartRect(WindowPart.Maximize, out RectF rect) ? rect : default;
+            if (button != _maximizeButton || ui.Scale != _maximizeScale)
+            {
+                _maximizeButton = button;
+                _maximizeScale = ui.Scale;
+                ui.WindowControls?.SetMaximizeButton(button);
+            }
         }
+
         RunRequests(ui);
         if (DevTools.IsEnabled && _inspector != null)
         {
@@ -1368,6 +2242,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             Rebuild(ui, animate);
             return;
         }
+
         RenderStats.LastUpdateMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         RenderStats.LastUpdateAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
         RenderStats.RenderAllocatedBytes += RenderStats.LastUpdateAllocatedBytes;

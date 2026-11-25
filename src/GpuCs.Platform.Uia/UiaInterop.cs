@@ -3,20 +3,26 @@ using System.Runtime.InteropServices.Marshalling;
 
 namespace GpuCs.Platform.Uia;
 
-// The COM interfaces UI Automation asks a provider for (uiautomationcore.h / UIAutomationCore.idl), declared for .NET's
-// source-generated COM so they are NativeAOT safe. The order of the methods is the order of the vtable.
+// The COM interfaces UI Automation asks a provider for (uiautomationcore.h / UIAutomationCore.idl), declared for
+// .NET's source-generated COM so they are NativeAOT safe. The order of the methods is the order of the vtable.
 
 [GeneratedComInterface, Guid("d6dd68d1-86fd-4332-8666-9abedea2d24c")]
 internal partial interface IRawElementProviderSimple
 {
     int GetProviderOptions();
-    [return: MarshalAs(UnmanagedType.Interface)] object? GetPatternProvider(int patternId);
+
+    [return: MarshalAs(UnmanagedType.Interface)]
+    object? GetPatternProvider(int patternId);
+
     ComVariant GetPropertyValue(int propertyId);
     IRawElementProviderSimple? GetHostRawElementProvider();
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct UiaRect { public double Left, Top, Width, Height; }
+internal struct UiaRect
+{
+    public double Left, Top, Width, Height;
+}
 
 [GeneratedComInterface, Guid("f7063da8-8359-439c-9297-bbc5299a7d87")]
 internal partial interface IRawElementProviderFragment
@@ -89,12 +95,13 @@ internal partial interface IExpandCollapseProvider
 
 internal static partial class UiaNative
 {
-    public const int WmGetObject = 0x003D;
+    public const int GetObjectMessage = 0x003D; // WM_GETOBJECT
     public const int UiaRootObjectId = -25;
     public const int ProviderOptionsServerSide = 0x2;
 
     [LibraryImport("uiautomationcore.dll")]
-    public static partial nint UiaReturnRawElementProvider(nint window, nint wParam, nint lParam, IRawElementProviderSimple? provider);
+    public static partial nint UiaReturnRawElementProvider(
+        nint window, nint wParam, nint lParam, IRawElementProviderSimple? provider);
 
     [LibraryImport("uiautomationcore.dll")]
     public static partial int UiaHostProviderFromHwnd(nint window, out IRawElementProviderSimple? provider);
@@ -109,8 +116,11 @@ internal static partial class UiaNative
     [LibraryImport("uiautomationcore.dll")]
     public static partial int UiaDisconnectProvider(IRawElementProviderSimple provider);
 
-    [LibraryImport("oleaut32.dll")] public static unsafe partial nint SafeArrayCreateVector(ushort vt, int lowerBound, uint elements);
-    [LibraryImport("oleaut32.dll")] public static unsafe partial int SafeArrayPutElement(nint array, int* index, void* value);
+    [LibraryImport("oleaut32.dll")]
+    public static unsafe partial nint SafeArrayCreateVector(ushort variantType, int lowerBound, uint elements);
+
+    [LibraryImport("oleaut32.dll")]
+    public static unsafe partial int SafeArrayPutElement(nint array, int* index, void* value);
 
     /// <summary>A SAFEARRAY of the ints, for a fragment's runtime id.</summary>
     public static unsafe nint IntArray(ReadOnlySpan<int> values)
@@ -118,15 +128,21 @@ internal static partial class UiaNative
         nint array = SafeArrayCreateVector(3 /* VT_I4 */, 0, (uint)values.Length);
         for (int i = 0; i < values.Length; i++)
         {
-            int index = i, value = values[i];
+            int index = i;
+            int value = values[i];
             SafeArrayPutElement(array, &index, &value);
         }
+
         return array;
     }
 
     // UIA_ ids (UIAutomationClient.h).
     public const int EventFocusChanged = 20005;
     public const int EventStructureChanged = 20002;
-    public const int PatternInvoke = 10000, PatternValue = 10002, PatternRangeValue = 10003, PatternExpandCollapse = 10005,
-        PatternSelectionItem = 10010, PatternToggle = 10015;
+    public const int PatternInvoke = 10000;
+    public const int PatternValue = 10002;
+    public const int PatternRangeValue = 10003;
+    public const int PatternExpandCollapse = 10005;
+    public const int PatternSelectionItem = 10010;
+    public const int PatternToggle = 10015;
 }

@@ -20,8 +20,16 @@ public readonly record struct SpringSpec
 
     public SpringSpec(double duration, double bounce = 0)
     {
-        if (!(duration > 0)) throw new ArgumentOutOfRangeException(nameof(duration), "Duration must be > 0.");
-        if (bounce is <= -1 or >= 1) throw new ArgumentOutOfRangeException(nameof(bounce), "Bounce must be in (-1, 1).");
+        if (!(duration > 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(duration), "Duration must be > 0.");
+        }
+
+        if (bounce is <= -1 or >= 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bounce), "Bounce must be in (-1, 1).");
+        }
+
         Duration = duration;
         Bounce = bounce;
         Omega = 2 * Math.PI / duration;
@@ -39,10 +47,14 @@ public readonly record struct SpringSpec
     /// </summary>
     public static SpringSpec Decay(double timeConstant)
     {
-        if (!(timeConstant > 0)) throw new ArgumentOutOfRangeException(nameof(timeConstant), "Time constant must be > 0.");
-        const double zeta = 5;
-        double omega = 1 / (timeConstant * (zeta - Math.Sqrt(zeta * zeta - 1)));
-        return new SpringSpec(2 * Math.PI / omega, 1 / zeta - 1);
+        if (!(timeConstant > 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(timeConstant), "Time constant must be > 0.");
+        }
+
+        const double Zeta = 5;
+        double omega = 1 / (timeConstant * (Zeta - Math.Sqrt((Zeta * Zeta) - 1)));
+        return new SpringSpec(2 * Math.PI / omega, (1 / Zeta) - 1);
     }
 
     /// <summary>Smooth, no overshoot. Good default for layout changes.</summary>

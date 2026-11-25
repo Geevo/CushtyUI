@@ -11,14 +11,22 @@ namespace GpuCs.Analyzers.Tests;
 // the Gallery had 646 of, its pages sharing one class.
 public class NamingTests
 {
-    private static readonly string[] Rewritten = ["samples/Gallery"];
+    private static readonly string[] Rewritten = ["samples/Gallery", "src"];
 
     private static readonly HashSet<string> Coordinates = ["x", "y"];
     private static readonly HashSet<string> Counters = ["i", "j"];
 
-    // Two-letter words a name may start with: OnClick, IsWide, ToggleAll, UpdateMenu are words, not prefixes.
+    // A vector's and a colour's parts, named as System.Numerics and every graphics API name them, as members.
+    private static readonly HashSet<string> Components = ["X", "Y", "Z", "W", "R", "G", "B", "A"];
+
+    // Two-letter words a name may start with: OnClick, IsWide, ToggleAll, UpdateMenu are words, not prefixes. So are
+    // the names of things that are two letters: UiApp, IdOf, QtLighter (the Qt toolkit's lighter()), and Wayland's
+    // wl_ types as WlMessage.
     private static readonly HashSet<string> Words =
-        ["on", "in", "is", "no", "my", "up", "to", "by", "as", "at", "of", "or", "go", "do", "if", "it", "be", "we", "ok"];
+    [
+        "on", "in", "is", "no", "my", "up", "to", "by", "as", "at", "of", "or", "go", "do", "if", "it", "be", "we", "ok",
+        "ui", "id", "qt", "wl",
+    ];
 
     [Test]
     public async Task RewrittenCodeHasNoSingleLetterNames()
@@ -27,10 +35,14 @@ public class NamingTests
         foreach ((string where, SyntaxToken name, SyntaxNode declaration) in Declarations())
         {
             string text = name.ValueText;
-            if (text.Length != 1 || Coordinates.Contains(text))
+            if (text.Length != 1 || Coordinates.Contains(text) || text == "_")
                 continue;
             bool counter = Counters.Contains(text) && declaration.Parent?.Parent is ForStatementSyntax;
-            if (!counter)
+            bool member = declaration is PropertyDeclarationSyntax
+                || (declaration is ParameterSyntax && declaration.Parent?.Parent is RecordDeclarationSyntax)
+                || (declaration is VariableDeclaratorSyntax && declaration.Parent?.Parent is FieldDeclarationSyntax);
+            bool component = Components.Contains(text) && member;
+            if (!counter && !component && !NamesItsLetter(declaration, text))
                 found.Add($"{where} '{text}'");
         }
 
@@ -41,8 +53,13 @@ public class NamingTests
     public async Task RewrittenCodeHasNoTwoLetterPrefixes()
     {
         var found = new List<string>();
-        foreach ((string where, SyntaxToken name, _) in Declarations())
+        foreach ((string where, SyntaxToken name, SyntaxNode declaration) in Declarations())
         {
+            if (ImportsNative(declaration))
+            {
+                continue;
+            }
+
             string text = name.ValueText.TrimStart('_');
             bool prefixed = text.Length > 2 && char.IsLetter(text[0]) && char.IsLower(text[1]) && char.IsUpper(text[2]);
             if (prefixed && !Words.Contains(text[..2].ToLowerInvariant()))
@@ -66,6 +83,9 @@ public class NamingTests
                     float x = 0, y = 0;
                 }
                 void OnClick() { }
+                const int C = 'c', Q = 1;
+                [LibraryImport("fontconfig")] static partial nint FcInit();
+                void FcLike() { }
             }
             """;
         var names = Names(CSharpSyntaxTree.ParseText(Page).GetRoot()).Select(d => d.Name.ValueText).ToList();
@@ -73,6 +93,33 @@ public class NamingTests
         await Assert.That(names).Contains("s");
         await Assert.That(names).Contains("k");
         await Assert.That(names).Contains("OnClick");
+        var letters = Names(CSharpSyntaxTree.ParseText(Page).GetRoot())
+            .Where(d => NamesItsLetter(d.Declaration, d.Name.ValueText))
+            .Select(d => d.Name.ValueText)
+            .ToList();
+        await Assert.That(letters).IsEquivalentTo(["C"]);
+        var imports = Names(CSharpSyntaxTree.ParseText(Page).GetRoot())
+            .Where(d => ImportsNative(d.Declaration))
+            .Select(d => d.Name.ValueText)
+            .ToList();
+        await Assert.That(imports).IsEquivalentTo(["FcInit"]);
+    }
+
+    // A native library's function, which keeps the library's own name (fontconfig's FcPatternCreate).
+    private static bool ImportsNative(SyntaxNode declaration)
+    {
+        return declaration is MethodDeclarationSyntax method
+            && method.AttributeLists
+                .SelectMany(list => list.Attributes)
+                .Any(attribute => attribute.Name.ToString() is "LibraryImport" or "DllImport");
+    }
+
+    // A constant for a letter key, named by its letter: Key.C = 'c'.
+    private static bool NamesItsLetter(SyntaxNode declaration, string text)
+    {
+        return declaration is VariableDeclaratorSyntax { Initializer.Value: LiteralExpressionSyntax literal }
+            && literal.Token.Value is char letter
+            && char.ToUpperInvariant(letter).ToString() == text;
     }
 
     private static IEnumerable<(string Where, SyntaxToken Name, SyntaxNode Declaration)> Declarations()

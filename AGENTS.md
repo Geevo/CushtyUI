@@ -81,16 +81,16 @@ warning means the build isn't on gpu-cs's own native libraries: in a worktree, l
 ## Writing code people can read
 
 The repository follows the .NET conventions in `.editorconfig`. The build enforces them where that file makes them
-warnings (the Gallery so far, the rest as it is rewritten), and `CodeStyleTests` keeps lines to 120 columns.
+warnings (the Gallery and src; tests are next), and `CodeStyleTests` keeps lines to 120 columns.
 
 - One statement a line. Every body has braces, a one-line `if` or loop too, and a blank line follows a block
   before the next statement, so where it ends shows: code behind puts this code in front of people. The build
-  enforces both in the Gallery (IDE0011, IDE2003); `dotnet format style <project>` adds them.
+  enforces both in the Gallery and src (IDE0011, IDE2003); `dotnet format style <project>` adds them.
 - Name what an expression means rather than compressing it. Use a `switch` expression or an if/else, not chained
   or nested ternaries. Give a number that means something a name or a comment.
 - A name says what it holds: short is fine, a letter isn't (`stock`, `row`, `order`, `theme`). Only a `for` loop's
-  plain counter is `i` or `j`, and a coordinate `x` or `y`; an `int` that picks a mail, a tab or a lane is `mail`,
-  `tab`, `lane`. No two-letter prefixes for a page's names (`IbStar`, `_edZoom`): its word (`InboxStar`,
+  plain counter is `i` or `j`, a coordinate `x` or `y`, and a vector's or colour's parts `X Y Z W`, `R G B A`; an
+  `int` that picks a mail, a tab or a lane is `mail`, `tab`, `lane`. No two-letter prefixes for a page's names (`IbStar`, `_edZoom`): its word (`InboxStar`,
   `_editorZoom`). `NamingTests` checks the rewritten folders.
 - Settings go as named arguments in the element's call, not chained after it. A call too long for a line breaks
   with each line one kind of setting: the element and its key, role and name; then layout; then look. Work out

@@ -2,7 +2,9 @@ using System.Globalization;
 
 namespace GpuCs.UI;
 
-/// <summary>A field that opens a popup the element tree opens and closes itself (a date's calendar, a colour's picker).</summary>
+/// <summary>
+/// A field that opens a popup the element tree opens and closes itself (a date's calendar, a colour's picker).
+/// </summary>
 internal interface IFieldPopup
 {
     bool IsOpen { get; set; }
@@ -28,18 +30,23 @@ public sealed class DateState : IFieldPopup
     {
         Min = min ?? DateOnly.MinValue;
         Max = max ?? DateOnly.MaxValue;
-        if (Max < Min) throw new ArgumentException("max must not be before min.", nameof(max));
+        if (Max < Min)
+        {
+            throw new ArgumentException("max must not be before min.", nameof(max));
+        }
+
         Culture = culture ?? CultureInfo.CurrentCulture;
-        DateTimeFormatInfo f = Culture.DateTimeFormat;
-        FirstDayOfWeek = f.FirstDayOfWeek;
+        DateTimeFormatInfo format = Culture.DateTimeFormat;
+        FirstDayOfWeek = format.FirstDayOfWeek;
         DayNames = new string[7];
         DayFullNames = new string[7];
         for (int i = 0; i < 7; i++)
         {
             var day = (DayOfWeek)(((int)FirstDayOfWeek + i) % 7);
-            DayNames[i] = f.GetShortestDayName(day);
-            DayFullNames[i] = f.GetDayName(day);
+            DayNames[i] = format.GetShortestDayName(day);
+            DayFullNames[i] = format.GetDayName(day);
         }
+
         _value = Clamp(value);
         Shown = FirstOfMonth(_value);
         Focus = _value;
@@ -55,7 +62,9 @@ public sealed class DateState : IFieldPopup
         set => _value = Clamp(value);
     }
 
-    /// <summary>How the field shows the date (a <see cref="DateOnly"/> format string, in <see cref="Culture"/>).</summary>
+    /// <summary>
+    /// How the field shows the date (a <see cref="DateOnly"/> format string, in <see cref="Culture"/>).
+    /// </summary>
     public string Format { get; set; } = "d MMM yyyy";
 
     public CultureInfo Culture { get; }
@@ -92,9 +101,17 @@ public sealed class DateState : IFieldPopup
     /// <summary>True if <paramref name="day"/> can be picked.</summary>
     public bool InRange(DateOnly day) => day >= Min && day <= Max;
 
-    internal DateOnly Clamp(DateOnly d) => d < Min ? Min : d > Max ? Max : d;
+    internal DateOnly Clamp(DateOnly day)
+    {
+        if (day < Min)
+        {
+            return Min;
+        }
 
-    internal static DateOnly FirstOfMonth(DateOnly d) => new(d.Year, d.Month, 1);
+        return day > Max ? Max : day;
+    }
+
+    internal static DateOnly FirstOfMonth(DateOnly day) => new(day.Year, day.Month, 1);
 
     // The first cell of the grid: the week day the month starts on, going back to the culture's first day.
     internal DateOnly GridStart
@@ -110,7 +127,11 @@ public sealed class DateState : IFieldPopup
     internal bool MoveFocus(DateOnly to)
     {
         to = Clamp(to);
-        if (to == Focus) return false;
+        if (to == Focus)
+        {
+            return false;
+        }
+
         Focus = to;
         Shown = FirstOfMonth(to);
         return true;
@@ -120,20 +141,28 @@ public sealed class DateState : IFieldPopup
     {
         day = Clamp(day);
         IsOpen = false;
-        if (day == _value) return false;
+        if (day == _value)
+        {
+            return false;
+        }
+
         _value = day;
         return true;
     }
 
     // Writes the field's text into dest.
-    internal int FormatValue(Span<char> dest) => _value.TryFormat(dest, out int n, Format, Culture) ? n : 0;
+    internal int FormatValue(Span<char> dest) => _value.TryFormat(dest, out int length, Format, Culture) ? length : 0;
 
     internal static readonly string[] Numbers = MakeNumbers();
 
     private static string[] MakeNumbers()
     {
-        var n = new string[32];
-        for (int i = 0; i < n.Length; i++) n[i] = i.ToString(CultureInfo.InvariantCulture);
-        return n;
+        string[] numbers = new string[32];
+        for (int i = 0; i < numbers.Length; i++)
+        {
+            numbers[i] = i.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return numbers;
     }
 }

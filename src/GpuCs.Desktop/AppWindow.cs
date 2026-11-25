@@ -9,8 +9,9 @@ public sealed record WindowOptions
     public int Height { get; init; } = 360;
     public bool Resizable { get; init; } = true;
     /// <summary>
-    /// Who draws the frame: the system (title bar, borders, caption buttons), or the app (<see cref="WindowFrame.Custom"/>),
-    /// with <c>ui.TitleBar()</c> and <c>ui.WindowButtons()</c>. A custom frame still resizes from its edges.
+    /// Who draws the frame: the system (title bar, borders, caption buttons), or the app
+    /// (<see cref="WindowFrame.Custom"/>), with <c>ui.TitleBar()</c> and <c>ui.WindowButtons()</c>. A custom frame
+    /// still resizes from its edges.
     /// </summary>
     public GpuCs.Platform.WindowFrame Frame { get; init; }
     /// <summary>The smallest size the user can resize it to, in logical pixels; 0 for no limit.</summary>
@@ -61,7 +62,9 @@ public sealed class AppWindow
     public AppWindow? Parent { get; }
     public bool IsMain => Parent == null;
 
-    /// <summary>From <see cref="UiContext.OpenWindow"/> until it is closed (by the app, the user or its parent closing).</summary>
+    /// <summary>
+    /// From <see cref="UiContext.OpenWindow"/> until it is closed (by the app, the user or its parent closing).
+    /// </summary>
     public bool IsOpen { get; internal set; }
 
     /// <summary>The window's context, once it has opened (after the batch that asked for it).</summary>
@@ -76,20 +79,39 @@ public sealed class AppWindow
     /// <summary>Has keyboard focus (as the platform last said).</summary>
     public bool IsActive { get; internal set; }
 
-    // Accessibility: this window's visual ids are offset by Slot << 24 in the app's combined tree; FrameId is its root's.
+    // Accessibility: this window's visual ids are offset by Slot << 24 in the app's combined tree; FrameId is its
+    // root's.
     internal int Slot;
     internal int FrameId = -1;
     internal (int X, int Y) Origin;
 
-    /// <summary>Closes the window after the current batch of events (its children too). Closing the main window quits.</summary>
+    /// <summary>
+    /// Closes the window after the current batch of events (its children too). Closing the main window quits.
+    /// </summary>
     public void Close()
     {
-        if (!IsOpen) return;
-        if (_system == null) Ui?.Quit();
-        else _system.Close(this);
+        if (!IsOpen)
+        {
+            return;
+        }
+
+        if (_system == null)
+        {
+            Ui?.Quit();
+        }
+        else
+        {
+            _system.Close(this);
+        }
     }
 
     /// <summary>Brings the window to the front and asks for keyboard focus (the desktop may only flash it).</summary>
-    public void Raise() { if (IsOpen) _system?.Raise(this); }
+    public void Raise()
+    {
+        if (IsOpen)
+        {
+            _system?.Raise(this);
+        }
+    }
     internal void WakeAll() => _system?.Wake();
 }

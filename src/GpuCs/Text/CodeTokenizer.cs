@@ -52,45 +52,81 @@ public static class CodeTokenizer
         bool hashComments = IsHashCommented(language);
 
         if (first == '\n')
+        {
             return (CodeToken.Plain, 1);
+        }
+
         if (first is ' ' or '\t')
+        {
             return (CodeToken.Plain, Span(rest, static ch => ch is ' ' or '\t'));
+        }
+
         if (rest.StartsWith("//") || (hashComments && first == '#') || (first == '-' && rest.StartsWith("--")
             && language is "sql" or "lua" or "haskell"))
+        {
             return (CodeToken.Comment, LineLength(rest));
+        }
+
         if (rest.StartsWith("/*"))
         {
             int close = rest[2..].IndexOf("*/");
             int line = LineLength(rest);
             return (CodeToken.Comment, close >= 0 && close + 4 <= line ? close + 4 : line);
         }
+
         if (first is '"' or '\'' or '`')
+        {
             return (CodeToken.String, StringLength(rest));
+        }
+
         if (char.IsAsciiDigit(first) || (first == '.' && rest.Length > 1 && char.IsAsciiDigit(rest[1])))
+        {
             return (CodeToken.Number, Span(rest, static ch => char.IsAsciiLetterOrDigit(ch) || ch is '.' or '_'));
+        }
+
         if (char.IsLetter(first) || first is '_' or '$' or '@')
         {
             int length = 1 + Span(rest[1..], static ch => char.IsLetterOrDigit(ch) || ch is '_' or '$');
             ReadOnlySpan<char> word = rest[..length];
             if (IsKeyword(word))
+            {
                 return (CodeToken.Keyword, length);
+            }
+
             if (IsTypeScript(language) && IsPrimitiveType(word))
+            {
                 return (CodeToken.Type, length);
+            }
+
             int after = length;
             while (after < rest.Length && rest[after] == ' ')
+            {
                 after++;
+            }
+
             if (after < rest.Length && rest[after] == '(')
+            {
                 return (CodeToken.Function, length);
+            }
+
             if (char.IsUpper(word[0]))
+            {
                 return (CodeToken.Type, length);
+            }
+
             return (CodeToken.Plain, length);
         }
+
         if (IsOperator(first))
+        {
             return (CodeToken.Operator, Span(rest, IsOperator));
+        }
+
         return (CodeToken.Punctuation, 1);
     }
 
-    private static bool IsOperator(char ch) => ch is '=' or '<' or '>' or '!' or '+' or '-' or '*' or '/' or '%'
+    private static bool IsOperator(char character) =>
+        character is '=' or '<' or '>' or '!' or '+' or '-' or '*' or '/' or '%'
         or '&' or '|' or '^' or '~';
 
     private static bool IsTypeScript(ReadOnlySpan<char> language) =>
@@ -110,8 +146,11 @@ public static class CodeTokenizer
         foreach (string keyword in Keywords)
         {
             if (word.SequenceEqual(keyword))
+            {
                 return true;
+            }
         }
+
         return false;
     }
 
@@ -127,25 +166,35 @@ public static class CodeTokenizer
         char quote = rest[0];
         for (int i = 1; i < rest.Length; i++)
         {
-            char ch = rest[i];
-            if (ch == '\\')
+            char character = rest[i];
+            if (character == '\\')
             {
                 i++;
                 continue;
             }
-            if (ch == quote)
+
+            if (character == quote)
+            {
                 return i + 1;
-            if (ch == '\n' && quote != '`')
+            }
+
+            if (character == '\n' && quote != '`')
+            {
                 return i;
+            }
         }
+
         return rest.Length;
     }
 
     private static int Span(ReadOnlySpan<char> rest, Func<char, bool> keep)
     {
-        int i = 0;
-        while (i < rest.Length && keep(rest[i]))
-            i++;
-        return Math.Max(i, 1);
+        int length = 0;
+        while (length < rest.Length && keep(rest[length]))
+        {
+            length++;
+        }
+
+        return Math.Max(length, 1);
     }
 }

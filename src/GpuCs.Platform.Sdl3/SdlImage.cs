@@ -16,7 +16,10 @@ public sealed unsafe partial class SdlImage : IImageDecoder
     internal const long MaxPixels = 1L << 26;
     private const uint PixelFormatRgba32 = 0x16762004; // SDL_PIXELFORMAT_ABGR8888: bytes R, G, B, A on little-endian
 
-    private SdlImage(int version) => Name = $"SDL3_image {version / 1000000}.{version / 1000 % 1000}.{version % 1000}";
+    private SdlImage(int version)
+    {
+        Name = $"SDL3_image {version / 1000000}.{version / 1000 % 1000}.{version % 1000}";
+    }
 
     public string Name { get; }
 
@@ -24,43 +27,98 @@ public sealed unsafe partial class SdlImage : IImageDecoder
     public static SdlImage? TryCreate()
     {
         Sdl.EnsureResolver();
-        try { return new SdlImage(IMG_Version()); }
-        catch (DllNotFoundException) { return null; }
-        catch (EntryPointNotFoundException) { return null; }
+        try
+        {
+            return new SdlImage(IMG_Version());
+        }
+        catch (DllNotFoundException)
+        {
+            return null;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return null;
+        }
     }
 
     public bool TryDecode(ReadOnlySpan<byte> data, out int width, out int height, out byte[] rgba, out string? error)
     {
         (width, height, rgba, error) = (0, 0, [], null);
-        if (SvgViewBox.Add(data) is { } boxed) data = boxed;
-        SdlSurface* decoded;
-        fixed (byte* p = data)
+        if (SvgViewBox.Add(data) is { } boxed)
         {
-            nint io = Sdl.SDL_IOFromConstMem(p, (nuint)data.Length);
-            if (io == 0) { error = Sdl.GetError(); return false; }
-            decoded = IMG_Load_IO(io, 1); // closes the stream
+            data = boxed;
         }
-        if (decoded == null) { error = Sdl.GetError(); return false; }
-        SdlSurface* surface = decoded->Format == PixelFormatRgba32 ? decoded : Sdl.SDL_ConvertSurface(decoded, PixelFormatRgba32);
+
+        SdlSurface* decoded;
+        fixed (byte* bytes = data)
+        {
+            nint stream = Sdl.SDL_IOFromConstMem(bytes, (nuint)data.Length);
+            if (stream == 0)
+            {
+                error = Sdl.GetError();
+                return false;
+            }
+
+            decoded = IMG_Load_IO(stream, 1); // closes the stream
+        }
+
+        if (decoded == null)
+        {
+            error = Sdl.GetError();
+            return false;
+        }
+
+        SdlSurface* surface = decoded->Format == PixelFormatRgba32
+            ? decoded
+            : Sdl.SDL_ConvertSurface(decoded, PixelFormatRgba32);
         try
         {
-            if (surface == null) { error = Sdl.GetError(); return false; }
-            int w = surface->W, h = surface->H, pitch = surface->Pitch;
-            if (w <= 0 || h <= 0) { error = "empty image"; return false; }
-            if ((long)w * h > MaxPixels) { error = $"{w}x{h} is larger than an image is let be"; return false; }
-            var pixels = new byte[w * h * 4];
-            for (int y = 0; y < h; y++)
-                new ReadOnlySpan<byte>(surface->Pixels + (long)y * pitch, w * 4).CopyTo(pixels.AsSpan(y * w * 4, w * 4));
-            (width, height, rgba) = (w, h, pixels);
+            if (surface == null)
+            {
+                error = Sdl.GetError();
+                return false;
+            }
+
+            int imageWidth = surface->Width;
+            int imageHeight = surface->Height;
+            int pitch = surface->Pitch;
+            if (imageWidth <= 0 || imageHeight <= 0)
+            {
+                error = "empty image";
+                return false;
+            }
+
+            if ((long)imageWidth * imageHeight > MaxPixels)
+            {
+                error = $"{imageWidth}x{imageHeight} is larger than an image is let be";
+                return false;
+            }
+
+            byte[] pixels = new byte[imageWidth * imageHeight * 4];
+            for (int y = 0; y < imageHeight; y++)
+            {
+                int rowBytes = imageWidth * 4;
+                var row = new ReadOnlySpan<byte>(surface->Pixels + ((long)y * pitch), rowBytes);
+                row.CopyTo(pixels.AsSpan(y * rowBytes, rowBytes));
+            }
+
+            (width, height, rgba) = (imageWidth, imageHeight, pixels);
             return true;
         }
         finally
         {
-            if (surface != null && surface != decoded) Sdl.SDL_DestroySurface(surface);
+            if (surface != null && surface != decoded)
+            {
+                Sdl.SDL_DestroySurface(surface);
+            }
+
             Sdl.SDL_DestroySurface(decoded);
         }
     }
 
-    [LibraryImport(Lib)] private static partial int IMG_Version();
-    [LibraryImport(Lib)] private static partial SdlSurface* IMG_Load_IO(nint src, byte closeio);
+    [LibraryImport(Lib)]
+    private static partial int IMG_Version();
+
+    [LibraryImport(Lib)]
+    private static partial SdlSurface* IMG_Load_IO(nint src, byte closeio);
 }

@@ -4,11 +4,11 @@ public sealed partial class RichTextState
 {
     // Reads Markdown into the state's buffers (which the caller has emptied): a line at a time into blocks,
     // then each block's text through CommonMark's inline rules.
-    private sealed class MarkdownReader(RichTextState s)
+    private sealed class MarkdownReader(RichTextState document)
     {
-        private readonly RichTextState _s = s;
+        private readonly RichTextState _document = document;
         private readonly System.Text.StringBuilder _raw = new(); // the open block's text, lines joined by '\n'
-        private readonly List<int> _items = new(); // the content column of each open list item, outermost first
+        private readonly List<int> _items = []; // the content column of each open list item, outermost first
         private RichBlockKind _kind;
         private int _level;
         private bool _open; // a block is open
@@ -18,42 +18,50 @@ public sealed partial class RichTextState
         private bool _indented; // the open code block is indented, not fenced
         private int _pendingBlanks; // blank lines inside an indented code block, not yet known to be in it
 
-        public void Read(ReadOnlySpan<char> md)
+        public void Read(ReadOnlySpan<char> markdown)
         {
-            int i = 0;
-            while (i <= md.Length)
+            int position = 0;
+            while (position <= markdown.Length)
             {
-                int nl = md[i..].IndexOfAny('\n', '\r');
-                int end = nl < 0 ? md.Length : i + nl;
-                Line(md[i..end]);
-                if (nl < 0) break;
-                i = end + (md[end] == '\r' && end + 1 < md.Length && md[end + 1] == '\n' ? 2 : 1);
+                int newline = markdown[position..].IndexOfAny('\n', '\r');
+                int end = newline < 0 ? markdown.Length : position + newline;
+                Line(markdown[position..end]);
+                if (newline < 0)
+                {
+                    break;
+                }
+
+                position = end
+                    + (markdown[end] == '\r' && end + 1 < markdown.Length && markdown[end + 1] == '\n' ? 2 : 1);
             }
+
             Flush();
         }
 
         // Columns of leading space, a tab going on to the next multiple of 4, and where the text after it starts.
         private static int Indent(ReadOnlySpan<char> line, out int at)
         {
-            int col = 0;
+            int column = 0;
             at = 0;
             while (at < line.Length && line[at] is ' ' or '\t')
             {
-                col = line[at] == '\t' ? (col / 4 + 1) * 4 : col + 1;
+                column = line[at] == '\t' ? (column / 4 + 1) * 4 : column + 1;
                 at++;
             }
-            return col;
+
+            return column;
         }
 
         // Drops up to n columns of leading space.
-        private static ReadOnlySpan<char> Unindent(ReadOnlySpan<char> line, int n)
+        private static ReadOnlySpan<char> Unindent(ReadOnlySpan<char> line, int columns)
         {
-            int col = 0, at = 0;
-            while (at < line.Length && col < n && line[at] is ' ' or '\t')
+            int column = 0, at = 0;
+            while (at < line.Length && column < columns && line[at] is ' ' or '\t')
             {
-                col = line[at] == '\t' ? (col / 4 + 1) * 4 : col + 1;
+                column = line[at] == '\t' ? (column / 4 + 1) * 4 : column + 1;
                 at++;
             }
+
             return line[at..];
         }
 
@@ -64,58 +72,92 @@ public sealed partial class RichTextState
                 FenceLine(line);
                 return;
             }
+
             int indent = Indent(line, out int at);
             ReadOnlySpan<char> rest = line[at..];
             if (rest.IsEmpty)
             {
-                if (_indented) { _pendingBlanks++; return; }
+                if (_indented)
+                {
+                    _pendingBlanks++;
+                    return;
+                }
+
                 Flush();
                 _blank = true;
                 return;
             }
+
             if (_indented)
             {
                 if (indent >= 4)
                 {
-                    for (; _pendingBlanks > 0; _pendingBlanks--) _raw.Append('\n');
+                    for (; _pendingBlanks > 0; _pendingBlanks--)
+                    {
+                        _raw.Append('\n');
+                    }
+
                     _raw.Append('\n').Append(Unindent(line, 4));
                     return;
                 }
+
                 Flush();
             }
+
             bool blankBefore = _blank;
             _blank = false;
             // The deepest open item the line reaches into, and how far past where its text starts the line is.
             int inside = 0;
             bool inItem = false;
-            for (int k = _items.Count - 1; k >= 0; k--)
-                if (indent >= _items[k]) { inside = _items[k]; inItem = true; break; }
+            for (int item = _items.Count - 1; item >= 0; item--)
+            {
+                if (indent >= _items[item])
+                {
+                    inside = _items[item];
+                    inItem = true;
+                    break;
+                }
+            }
+
             int relative = indent - inside;
 
             // An indented code block: four columns in, not continuing a paragraph.
             if (relative >= 4 && !(_open && !blankBefore))
             {
                 Flush();
-                if (!inItem) _items.Clear();
+                if (!inItem)
+                {
+                    _items.Clear();
+                }
+
                 StartCode(indented: true);
                 _raw.Append(Unindent(line, (inItem ? inside : 0) + 4));
                 return;
             }
+
             if (relative < 4)
             {
                 // A fence.
                 if (rest.Length >= 3 && rest[0] is '`' or '~')
                 {
-                    char f = rest[0];
-                    int n = 0;
-                    while (n < rest.Length && rest[n] == f) n++;
-                    if (n >= 3 && (f == '~' || !rest[n..].Contains('`')))
+                    char fenceChar = rest[0];
+                    int fenceLength = 0;
+                    while (fenceLength < rest.Length && rest[fenceLength] == fenceChar)
+                    {
+                        fenceLength++;
+                    }
+
+                    if (fenceLength >= 3 && (fenceChar == '~' || !rest[fenceLength..].Contains('`')))
                     {
                         Flush();
-                        if (!inItem) _items.Clear();
+                        if (!inItem)
+                        {
+                            _items.Clear();
+                        }
+
                         StartCode(indented: false);
-                        _fence = f;
-                        _fenceLength = n;
+                        _fence = fenceChar;
+                        _fenceLength = fenceLength;
                         _fenceIndent = indent;
                         return;
                     }
@@ -123,18 +165,41 @@ public sealed partial class RichTextState
                 // A quote.
                 if (rest[0] == '>')
                 {
-                    if (!inItem) _items.Clear();
-                    ReadOnlySpan<char> q = rest;
-                    while (!q.IsEmpty && q[0] == '>')
+                    if (!inItem)
                     {
-                        q = q[1..];
-                        if (!q.IsEmpty && q[0] is ' ' or '\t') q = q[1..];
-                        q = q.TrimStart();
+                        _items.Clear();
                     }
-                    if (q.IsEmpty) { Flush(); return; } // ">" alone ends the quote's paragraph
-                    if (_open && _kind == RichBlockKind.Quote) _raw.Append('\n');
-                    else { Flush(); Start(RichBlockKind.Quote, 0); }
-                    Append(q);
+
+                    ReadOnlySpan<char> quoted = rest;
+                    while (!quoted.IsEmpty && quoted[0] == '>')
+                    {
+                        quoted = quoted[1..];
+                        if (!quoted.IsEmpty && quoted[0] is ' ' or '\t')
+                        {
+                            quoted = quoted[1..];
+                        }
+
+                        quoted = quoted.TrimStart();
+                    }
+
+                    if (quoted.IsEmpty)
+                    {
+                        // ">" alone ends the quote's paragraph
+                        Flush();
+                        return;
+                    }
+
+                    if (_open && _kind == RichBlockKind.Quote)
+                    {
+                        _raw.Append('\n');
+                    }
+                    else
+                    {
+                        Flush();
+                        Start(RichBlockKind.Quote, 0);
+                    }
+
+                    Append(quoted);
                     return;
                 }
                 // A setext heading's underline: the paragraph above is a heading.
@@ -148,21 +213,41 @@ public sealed partial class RichTextState
                 if (IsRule(rest))
                 {
                     Flush();
-                    if (!inItem) _items.Clear();
+                    if (!inItem)
+                    {
+                        _items.Clear();
+                    }
+
                     return;
                 }
                 // A heading.
-                int h = 0;
-                while (h < rest.Length && rest[h] == '#') h++;
-                if (h is >= 1 and <= 6 && (h == rest.Length || rest[h] is ' ' or '\t'))
+                int hashes = 0;
+                while (hashes < rest.Length && rest[hashes] == '#')
+                {
+                    hashes++;
+                }
+
+                if (hashes is >= 1 and <= 6 && (hashes == rest.Length || rest[hashes] is ' ' or '\t'))
                 {
                     Flush();
-                    if (!inItem) _items.Clear();
-                    ReadOnlySpan<char> text = rest[h..].Trim();
+                    if (!inItem)
+                    {
+                        _items.Clear();
+                    }
+
+                    ReadOnlySpan<char> text = rest[hashes..].Trim();
                     int close = text.Length;
-                    while (close > 0 && text[close - 1] == '#') close--;
-                    if (close == 0 || text[close - 1] is ' ' or '\t') text = text[..close].TrimEnd();
-                    Start(RichBlock.Heading(h), 0);
+                    while (close > 0 && text[close - 1] == '#')
+                    {
+                        close--;
+                    }
+
+                    if (close == 0 || text[close - 1] is ' ' or '\t')
+                    {
+                        text = text[..close].TrimEnd();
+                    }
+
+                    Start(RichBlock.Heading(hashes), 0);
                     Append(text);
                     Flush();
                     return;
@@ -174,15 +259,27 @@ public sealed partial class RichTextState
                     int gap = Indent(text, out int textAt);
                     bool empty = textAt == text.Length;
                     // An item breaks into a paragraph only if it has text, and a numbered one only from 1.
-                    bool interrupts = !(_open && !blankBefore && _kind == RichBlockKind.Paragraph) || (!empty && (kind == RichBlockKind.Bullet || one));
+                    bool interrupts = !(_open && !blankBefore && _kind == RichBlockKind.Paragraph)
+                        || (!empty && (kind == RichBlockKind.Bullet || one));
                     if (interrupts)
                     {
                         Flush();
-                        while (_items.Count > 0 && indent < _items[^1]) _items.RemoveAt(_items.Count - 1);
+                        while (_items.Count > 0 && indent < _items[^1])
+                        {
+                            _items.RemoveAt(_items.Count - 1);
+                        }
+
                         int content = indent + marker + (empty || gap > 4 ? 1 : gap);
                         Start(kind, Math.Min(_items.Count, MaxLevel));
                         _items.Add(content);
-                        Append(empty ? default : gap > 4 ? Unindent(text, 1) : text[textAt..]);
+                        // More than four spaces after the marker: the item's text is code, one space in.
+                        ReadOnlySpan<char> itemText = empty switch
+                        {
+                            true => default,
+                            false when gap > 4 => Unindent(text, 1),
+                            false => text[textAt..],
+                        };
+                        Append(itemText);
                         return;
                     }
                 }
@@ -194,8 +291,13 @@ public sealed partial class RichTextState
                 Append(rest);
                 return;
             }
+
             Flush();
-            if (!inItem) _items.Clear(); // a paragraph in an item (after a blank line) is a paragraph, and the list goes on
+            if (!inItem)
+            {
+                _items.Clear(); // a paragraph in an item (after a blank line) is a paragraph, and the list goes on
+            }
+
             Start(RichBlockKind.Paragraph, 0);
             Append(rest);
         }
@@ -206,15 +308,24 @@ public sealed partial class RichTextState
             ReadOnlySpan<char> rest = line[at..];
             if (indent < _fenceIndent + 4 && rest.Length >= _fenceLength && rest[0] == _fence)
             {
-                int n = 0;
-                while (n < rest.Length && rest[n] == _fence) n++;
-                if (n >= _fenceLength && rest[n..].IsWhiteSpace())
+                int fenceLength = 0;
+                while (fenceLength < rest.Length && rest[fenceLength] == _fence)
+                {
+                    fenceLength++;
+                }
+
+                if (fenceLength >= _fenceLength && rest[fenceLength..].IsWhiteSpace())
                 {
                     Flush();
                     return;
                 }
             }
-            if (_open && _rawLines > 0) _raw.Append('\n');
+
+            if (_open && _rawLines > 0)
+            {
+                _raw.Append('\n');
+            }
+
             _raw.Append(Unindent(line, _fenceIndent));
             _rawLines++;
         }
@@ -224,23 +335,45 @@ public sealed partial class RichTextState
         private static bool IsUnderline(ReadOnlySpan<char> rest)
         {
             rest = rest.TrimEnd();
-            char c = rest[0];
-            if (c is not ('=' or '-')) return false;
-            foreach (char x in rest) if (x != c) return false;
+            char marker = rest[0];
+            if (marker is not ('=' or '-'))
+            {
+                return false;
+            }
+
+            foreach (char character in rest)
+            {
+                if (character != marker)
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
 
         private static bool IsRule(ReadOnlySpan<char> rest)
         {
-            char c = rest[0];
-            if (c is not ('-' or '*' or '_')) return false;
-            int n = 0;
-            foreach (char x in rest)
+            char marker = rest[0];
+            if (marker is not ('-' or '*' or '_'))
             {
-                if (x == c) n++;
-                else if (x is not (' ' or '\t')) return false;
+                return false;
             }
-            return n >= 3;
+
+            int count = 0;
+            foreach (char character in rest)
+            {
+                if (character == marker)
+                {
+                    count++;
+                }
+                else if (character is not (' ' or '\t'))
+                {
+                    return false;
+                }
+            }
+
+            return count >= 3;
         }
 
         // "-", "*" or "+", or 1 to 9 digits and "." or ")", then a space, a tab or the line's end.
@@ -249,16 +382,28 @@ public sealed partial class RichTextState
             kind = RichBlockKind.Bullet;
             one = false;
             length = 0;
-            if (rest[0] is '-' or '*' or '+') length = 1;
+            if (rest[0] is '-' or '*' or '+')
+            {
+                length = 1;
+            }
             else
             {
-                int d = 0;
-                while (d < rest.Length && d < 10 && char.IsAsciiDigit(rest[d])) d++;
-                if (d is 0 or > 9 || d >= rest.Length || rest[d] is not ('.' or ')')) return false;
+                int digitCount = 0;
+                while (digitCount < rest.Length && digitCount < 10 && char.IsAsciiDigit(rest[digitCount]))
+                {
+                    digitCount++;
+                }
+
+                if (digitCount is 0 or > 9 || digitCount >= rest.Length || rest[digitCount] is not ('.' or ')'))
+                {
+                    return false;
+                }
+
                 kind = RichBlockKind.Numbered;
-                one = int.Parse(rest[..d], System.Globalization.CultureInfo.InvariantCulture) == 1;
-                length = d + 1;
+                one = int.Parse(rest[..digitCount], System.Globalization.CultureInfo.InvariantCulture) == 1;
+                length = digitCount + 1;
             }
+
             return length == rest.Length || rest[length] is ' ' or '\t';
         }
 
@@ -283,11 +428,19 @@ public sealed partial class RichTextState
         // Ends the open block: its text read for inlines (a code block's kept as it is) and its terminator.
         private void Flush()
         {
-            if (!_open) return;
+            if (!_open)
+            {
+                return;
+            }
+
             _open = false;
             if (_kind == RichBlockKind.Code)
             {
-                for (int i = 0; i < _raw.Length; i++) _s.AppendRaw(_raw[i] == '\n' ? LineBreak : _raw[i], 0);
+                for (int i = 0; i < _raw.Length; i++)
+                {
+                    _document.AppendRaw(_raw[i] == '\n' ? LineBreak : _raw[i], 0);
+                }
+
                 _fence = '\0';
                 _indented = false;
                 _pendingBlanks = 0;
@@ -295,16 +448,17 @@ public sealed partial class RichTextState
             else
             {
                 string text = _raw.ToString().TrimEnd();
-                new MarkdownInline(_s, 0).Read(text);
+                new MarkdownInline(_document, 0).Read(text);
             }
-            _s.AppendRaw(BlockSeparator, _s.NewTerminator(_kind, _level));
+
+            _document.AppendRaw(BlockSeparator, _document.NewTerminator(_kind, _level));
             _raw.Clear();
         }
     }
 
     // One block's text through CommonMark's inline rules: escapes, code spans, emphasis by its delimiter runs,
     // links and bare addresses, a few HTML tags for marks, entities and line breaks.
-    private sealed class MarkdownInline(RichTextState s, uint marks)
+    private sealed class MarkdownInline(RichTextState document, uint marks)
     {
         private struct Delimiter
         {
@@ -319,101 +473,161 @@ public sealed partial class RichTextState
             public bool Active, Image;
         }
 
-        private readonly RichTextState _s = s;
+        private readonly RichTextState _document = document;
         private readonly uint _marks = marks;
-        private readonly List<char> _chars = new();
-        private readonly List<uint> _attrs = new();
-        private readonly List<bool> _dead = new();
-        private readonly List<Delimiter> _delims = new();
-        private readonly List<Bracket> _brackets = new();
-        private int _u, _b, _i, _st, _code; // HTML tags open
+        private readonly List<char> _chars = [];
+        private readonly List<uint> _attrs = [];
+        private readonly List<bool> _dead = [];
+        private readonly List<Delimiter> _delims = [];
+        private readonly List<Bracket> _brackets = [];
+        private int _underline, _bold, _italic, _struck, _code; // HTML tags open
 
         // What keeps a block's reading in proportion to its length, each once a walk over the rest of the line per
         // character, found by fuzzing: the delimiters still open, as a stack; the marks of emphasis and links, as
         // spans added up once the block is read rather than written over their text each time one closes; each
         // run of backticks by its length; where the last search for '>' ended; and the bare addresses tried in one
         // run of text with no space.
-        private readonly List<int> _openers = new();
-        private readonly List<(int From, int To, uint Mark)> _markSpans = new();
-        private readonly List<(int From, int To, uint Link)> _linkSpans = new();
+        private readonly List<int> _openers = [];
+        private readonly List<(int From, int To, uint Mark)> _markSpans = [];
+        private readonly List<(int From, int To, uint Link)> _linkSpans = [];
         private Dictionary<int, Queue<int>>? _ticks;
-        private int _gtFrom = -1, _gt = -1;
+        private int _angleSearchFrom = -1, _angleClose = -1;
         private int _bareRunEnd = -1, _bareTries;
 
-        public void Read(string t)
+        public void Read(string text)
         {
-            int i = 0;
-            while (i < t.Length)
+            int position = 0;
+            while (position < text.Length)
             {
-                char c = t[i];
-                switch (c)
+                char character = text[position];
+                switch (character)
                 {
                     case '\\':
-                        if (i + 1 < t.Length && t[i + 1] == '\n') { Break(); i += 2; continue; }
-                        if (i + 1 < t.Length && IsAsciiPunctuation(t[i + 1])) { Emit(t[i + 1]); i += 2; continue; }
+                        if (position + 1 < text.Length && text[position + 1] == '\n')
+                        {
+                            Break();
+                            position += 2;
+                            continue;
+                        }
+
+                        if (position + 1 < text.Length && IsAsciiPunctuation(text[position + 1]))
+                        {
+                            Emit(text[position + 1]);
+                            position += 2;
+                            continue;
+                        }
+
                         Emit('\\');
-                        i++;
+                        position++;
                         continue;
                     case '`':
-                        i = CodeSpan(t, i);
+                        position = CodeSpan(text, position);
                         continue;
                     case '*' or '_' or '~':
-                        i = Run(t, i);
+                        position = Run(text, position);
                         continue;
                     case '[':
                         _brackets.Add(new Bracket { Pos = _chars.Count, Delimiters = _delims.Count, Active = true });
                         Emit('[');
-                        i++;
+                        position++;
                         continue;
-                    case '!' when i + 1 < t.Length && t[i + 1] == '[':
+                    case '!' when position + 1 < text.Length && text[position + 1] == '[':
                         // An image: its text, linked to it.
                         Emit('!');
-                        _brackets.Add(new Bracket { Pos = _chars.Count, Delimiters = _delims.Count, Active = true, Image = true });
+                        _brackets.Add(new Bracket
+                        {
+                            Pos = _chars.Count,
+                            Delimiters = _delims.Count,
+                            Active = true,
+                            Image = true
+                        });
                         Emit('[');
-                        i += 2;
+                        position += 2;
                         continue;
                     case ']':
-                        i = CloseBracket(t, i);
+                        position = CloseBracket(text, position);
                         continue;
                     case '<':
-                        i = Angle(t, i);
+                        position = Angle(text, position);
                         continue;
                     case '&':
-                    {
-                        string? e = HtmlReader.Entity(t.AsSpan(i), out int n);
-                        if (e == null) { Emit('&'); i++; continue; }
-                        // "&#10;" is a character, not the end of a block: a newline among the text's own would
-                        // split the block it's in, and the marks running over it, from what the reader knows.
-                        foreach (char x in e) Emit(char.IsControl(x) ? ' ' : x);
-                        i += n;
-                        continue;
-                    }
+                        {
+                            string? entity = HtmlReader.Entity(text.AsSpan(position), out int entityLength);
+                            if (entity == null)
+                            {
+                                Emit('&');
+                                position++;
+                                continue;
+                            }
+                            // "&#10;" is a character, not the end of a block: a newline among the text's own would
+                            // split the block it's in, and the marks running over it, from what the reader knows.
+                            foreach (char decoded in entity)
+                            {
+                                Emit(char.IsControl(decoded) ? ' ' : decoded);
+                            }
+
+                            position += entityLength;
+                            continue;
+                        }
                     case '\n':
-                    {
-                        // Two spaces before a newline break the line; otherwise it reads as a space.
-                        int spaces = 0;
-                        while (_chars.Count > 0 && _chars[^1] == ' ' && !_dead[^1]) { spaces++; Pop(); }
-                        if (spaces >= 2) Break();
-                        else Emit(' ');
-                        i++;
-                        while (i < t.Length && t[i] is ' ' or '\t') i++;
-                        continue;
-                    }
+                        {
+                            // Two spaces before a newline break the line; otherwise it reads as a space.
+                            int spaces = 0;
+                            while (_chars.Count > 0 && _chars[^1] == ' ' && !_dead[^1])
+                            {
+                                spaces++;
+                                Pop();
+                            }
+
+                            if (spaces >= 2)
+                            {
+                                Break();
+                            }
+                            else
+                            {
+                                Emit(' ');
+                            }
+
+                            position++;
+                            while (position < text.Length && text[position] is ' ' or '\t')
+                            {
+                                position++;
+                            }
+
+                            continue;
+                        }
                     case 'h' or 'w' or 'H' or 'W':
-                        if (Bare(t, i, out int after)) { i = after; continue; }
-                        Emit(c);
-                        i++;
+                        if (Bare(text, position, out int after))
+                        {
+                            position = after;
+                            continue;
+                        }
+
+                        Emit(character);
+                        position++;
                         continue;
                     default:
-                        Emit(c == '\t' ? ' ' : c == ' ' ? ' ' : c);
-                        i++;
+                        // A tab and a no-break space are written as spaces.
+                        char written = character switch
+                        {
+                            '\t' or '\u00a0' => ' ',
+                            _ => character,
+                        };
+                        Emit(written);
+                        position++;
                         continue;
                 }
             }
+
             Emphasis(0);
             ApplySpans();
-            for (int k = 0; k < _chars.Count; k++)
-                if (!_dead[k]) _s.AppendRaw(_chars[k], _attrs[k]);
+            for (int index = 0; index < _chars.Count; index++)
+            {
+                if (!_dead[index])
+                {
+                    _document.AppendRaw(_chars[index], _attrs[index]);
+                }
+            }
         }
 
         // Emphasis by how many of its spans each character is in, counted at the spans' ends; then the links, the
@@ -435,38 +649,73 @@ public sealed partial class RichTextState
                     ends[slot * stride + from]++;
                     ends[slot * stride + to]--;
                 }
+
                 int bold = 0, italic = 0, struck = 0;
-                for (int k = 0; k < _chars.Count; k++)
+                for (int index = 0; index < _chars.Count; index++)
                 {
-                    bold += ends[k];
-                    italic += ends[stride + k];
-                    struck += ends[2 * stride + k];
-                    if (bold > 0) _attrs[k] |= (uint)RichMark.Bold;
-                    if (italic > 0) _attrs[k] |= (uint)RichMark.Italic;
-                    if (struck > 0) _attrs[k] |= (uint)RichMark.Strikethrough;
+                    bold += ends[index];
+                    italic += ends[stride + index];
+                    struck += ends[2 * stride + index];
+                    if (bold > 0)
+                    {
+                        _attrs[index] |= (uint)RichMark.Bold;
+                    }
+
+                    if (italic > 0)
+                    {
+                        _attrs[index] |= (uint)RichMark.Italic;
+                    }
+
+                    if (struck > 0)
+                    {
+                        _attrs[index] |= (uint)RichMark.Strikethrough;
+                    }
                 }
             }
+
             foreach ((int from, int to, uint link) in _linkSpans)
             {
-                for (int k = from; k < to; k++)
-                    _attrs[k] = (_attrs[k] & MarkBits) | link;
+                for (int index = from; index < to; index++)
+                {
+                    _attrs[index] = (_attrs[index] & MarkBits) | link;
+                }
             }
         }
 
         private uint Marks()
         {
-            uint m = _marks;
-            if (_u > 0) m |= (uint)RichMark.Underline;
-            if (_b > 0) m |= (uint)RichMark.Bold;
-            if (_i > 0) m |= (uint)RichMark.Italic;
-            if (_st > 0) m |= (uint)RichMark.Strikethrough;
-            if (_code > 0) m |= (uint)RichMark.Code;
-            return m;
+            uint marks = _marks;
+            if (_underline > 0)
+            {
+                marks |= (uint)RichMark.Underline;
+            }
+
+            if (_bold > 0)
+            {
+                marks |= (uint)RichMark.Bold;
+            }
+
+            if (_italic > 0)
+            {
+                marks |= (uint)RichMark.Italic;
+            }
+
+            if (_struck > 0)
+            {
+                marks |= (uint)RichMark.Strikethrough;
+            }
+
+            if (_code > 0)
+            {
+                marks |= (uint)RichMark.Code;
+            }
+
+            return marks;
         }
 
-        private void Emit(char c, uint extra = 0)
+        private void Emit(char character, uint extra = 0)
         {
-            _chars.Add(c);
+            _chars.Add(character);
             _attrs.Add(Marks() | extra);
             _dead.Add(false);
         }
@@ -488,79 +737,145 @@ public sealed partial class RichTextState
 
         // A run of n backticks up to the next run of exactly n: code, its newlines spaces, one space trimmed from
         // both ends when both have one. With no closing run the backticks are text.
-        private int CodeSpan(string t, int i)
+        private int CodeSpan(string text, int position)
         {
-            int n = 0;
-            while (i + n < t.Length && t[i + n] == '`') n++;
-            int from = i + n;
-            int j = NextTicks(t, from, n);
-            if (j >= 0)
+            int ticks = 0;
+            while (position + ticks < text.Length && text[position + ticks] == '`')
             {
-                ReadOnlySpan<char> code = t.AsSpan(from, j - from);
-                bool allSpace = true;
-                foreach (char x in code) if (x is not (' ' or '\n')) { allSpace = false; break; }
-                if (!allSpace && code.Length >= 2 && code[0] is ' ' or '\n' && code[^1] is ' ' or '\n') code = code[1..^1];
-                foreach (char x in code) Emit(x == '\n' ? ' ' : x, (uint)RichMark.Code);
-                return j + n;
+                ticks++;
             }
-            for (int k = 0; k < n; k++) Emit('`');
+
+            int from = position + ticks;
+            int close = NextTicks(text, from, ticks);
+            if (close >= 0)
+            {
+                ReadOnlySpan<char> code = text.AsSpan(from, close - from);
+                bool allSpace = true;
+                foreach (char character in code)
+                {
+                    if (character is not (' ' or '\n'))
+                    {
+                        allSpace = false;
+                        break;
+                    }
+                }
+
+                if (!allSpace && code.Length >= 2 && code[0] is ' ' or '\n' && code[^1] is ' ' or '\n')
+                {
+                    code = code[1..^1];
+                }
+
+                foreach (char character in code)
+                {
+                    Emit(character == '\n' ? ' ' : character, (uint)RichMark.Code);
+                }
+
+                return close + ticks;
+            }
+
+            for (int tick = 0; tick < ticks; tick++)
+            {
+                Emit('`');
+            }
+
             return from;
         }
 
         // Where the next run of exactly n backticks starts at or after from, or -1. The runs are found on the first
         // call, and as the reading only goes forward, those passed are dropped.
-        private int NextTicks(string t, int from, int n)
+        private int NextTicks(string text, int from, int ticks)
         {
             if (_ticks == null)
             {
-                _ticks = new Dictionary<int, Queue<int>>();
-                int at = t.IndexOf('`');
+                _ticks = [];
+                int at = text.IndexOf('`');
                 while (at >= 0)
                 {
                     int length = 0;
-                    while (at + length < t.Length && t[at + length] == '`') length++;
+                    while (at + length < text.Length && text[at + length] == '`')
+                    {
+                        length++;
+                    }
+
                     if (!_ticks.TryGetValue(length, out Queue<int>? runs))
                     {
                         runs = new Queue<int>();
                         _ticks[length] = runs;
                     }
+
                     runs.Enqueue(at);
-                    at = t.IndexOf('`', at + length);
+                    at = text.IndexOf('`', at + length);
                 }
             }
-            if (!_ticks.TryGetValue(n, out Queue<int>? same)) return -1;
-            while (same.Count > 0 && same.Peek() < from) same.Dequeue();
+
+            if (!_ticks.TryGetValue(ticks, out Queue<int>? same))
+            {
+                return -1;
+            }
+
+            while (same.Count > 0 && same.Peek() < from)
+            {
+                same.Dequeue();
+            }
+
             return same.Count > 0 ? same.Peek() : -1;
         }
 
         // A run of '*', '_' or '~': text for now, and a delimiter that may open or close emphasis.
-        private int Run(string t, int i)
+        private int Run(string text, int position)
         {
-            char c = t[i];
-            int n = 0;
-            while (i + n < t.Length && t[i + n] == c) n++;
-            char before = i > 0 ? t[i - 1] : '\n', after = i + n < t.Length ? t[i + n] : '\n';
-            bool ws0 = char.IsWhiteSpace(before), ws1 = char.IsWhiteSpace(after);
-            bool p0 = IsPunct(before), p1 = IsPunct(after);
-            bool left = !ws1 && (!p1 || ws0 || p0);
-            bool right = !ws0 && (!p0 || ws1 || p1);
-            bool open = left, close = right;
-            if (c == '_')
+            char delimiter = text[position];
+            int runLength = 0;
+            while (position + runLength < text.Length && text[position + runLength] == delimiter)
             {
-                open = left && (!right || p0);
-                close = right && (!left || p1);
+                runLength++;
             }
-            if (c == '~' && n > 2) open = close = false;
+
+            char before = position > 0 ? text[position - 1] : '\n';
+            char after = position + runLength < text.Length ? text[position + runLength] : '\n';
+            bool spaceBefore = char.IsWhiteSpace(before), spaceAfter = char.IsWhiteSpace(after);
+            bool punctBefore = IsPunct(before), punctAfter = IsPunct(after);
+            bool left = !spaceAfter && (!punctAfter || spaceBefore || punctBefore);
+            bool right = !spaceBefore && (!punctBefore || spaceAfter || punctAfter);
+            bool open = left, close = right;
+            if (delimiter == '_')
+            {
+                open = left && (!right || punctBefore);
+                close = right && (!left || punctAfter);
+            }
+
+            if (delimiter == '~' && runLength > 2)
+            {
+                open = close = false;
+            }
+
             int pos = _chars.Count;
-            for (int k = 0; k < n; k++) Emit(c);
-            if (open || close) _delims.Add(new Delimiter { Pos = pos, Length = n, Original = n, Char = c, CanOpen = open, CanClose = close });
-            return i + n;
+            for (int index = 0; index < runLength; index++)
+            {
+                Emit(delimiter);
+            }
+
+            if (open || close)
+            {
+                _delims.Add(new Delimiter
+                {
+                    Pos = pos,
+                    Length = runLength,
+                    Original = runLength,
+                    Char = delimiter,
+                    CanOpen = open,
+                    CanClose = close
+                });
+            }
+
+            return position + runLength;
         }
 
         // What a backslash escapes: ASCII's punctuation and symbols.
-        private static bool IsAsciiPunctuation(char c) => c is (>= '!' and <= '/') or (>= ':' and <= '@') or (>= '[' and <= '`') or (>= '{' and <= '~');
+        private static bool IsAsciiPunctuation(char character) =>
+            character is (>= '!' and <= '/') or (>= ':' and <= '@') or (>= '[' and <= '`') or (>= '{' and <= '~');
 
-        private static bool IsPunct(char c) => char.IsPunctuation(c) || char.IsSymbol(c);
+        private static bool IsPunct(char character) => char.IsPunctuation(character) || char.IsSymbol(character);
 
         // CommonMark's emphasis: each closer, from the first, matched with the nearest opener it may close. The
         // openers still open are a stack, everything between a closer and its opener being spent; and a closer
@@ -571,9 +886,9 @@ public sealed partial class RichTextState
             _openers.Clear();
             Span<int> floors = stackalloc int[FloorKinds];
             floors.Fill(bottom);
-            for (int c = bottom; c < _delims.Count; c++)
+            for (int closerIndex = bottom; closerIndex < _delims.Count; closerIndex++)
             {
-                Delimiter closer = _delims[c];
+                Delimiter closer = _delims[closerIndex];
                 while (closer.CanClose && closer.Length > 0)
                 {
                     int kind = FloorKind(closer);
@@ -586,35 +901,67 @@ public sealed partial class RichTextState
                             break;
                         }
                     }
+
                     if (found < 0)
                     {
-                        floors[kind] = c;
-                        if (!closer.CanOpen) closer.Length = 0;
+                        floors[kind] = closerIndex;
+                        if (!closer.CanOpen)
+                        {
+                            closer.Length = 0;
+                        }
+
                         break;
                     }
+
                     int at = _openers[found];
                     Delimiter op = _delims[at];
-                    int use = closer.Char == '~' ? closer.Length : op.Length >= 2 && closer.Length >= 2 ? 2 : 1;
+                    // Strikethrough takes the whole run; emphasis two (bold) where both runs have them, else one.
+                    bool bothDouble = op.Length >= 2 && closer.Length >= 2;
+                    int use = closer.Char switch
+                    {
+                        '~' => closer.Length,
+                        _ => bothDouble ? 2 : 1,
+                    };
                     RichMark mark = closer.Char switch
                     {
                         '~' => RichMark.Strikethrough,
                         _ => use == 2 ? RichMark.Bold : RichMark.Italic,
                     };
                     int from = op.Pos + op.Length, to = closer.Pos;
-                    if (from < to) _markSpans.Add((from, to, (uint)mark));
-                    for (int k = from - use; k < from; k++) _dead[k] = true;
-                    for (int k = to; k < to + use; k++) _dead[k] = true;
+                    if (from < to)
+                    {
+                        _markSpans.Add((from, to, (uint)mark));
+                    }
+
+                    for (int index = from - use; index < from; index++)
+                    {
+                        _dead[index] = true;
+                    }
+
+                    for (int index = to; index < to + use; index++)
+                    {
+                        _dead[index] = true;
+                    }
                     // The openers between are spent, unmatched.
                     _openers.RemoveRange(found + 1, _openers.Count - found - 1);
                     op.Length -= use;
                     _delims[at] = op;
-                    if (op.Length == 0) _openers.RemoveAt(found);
+                    if (op.Length == 0)
+                    {
+                        _openers.RemoveAt(found);
+                    }
+
                     closer.Length -= use;
                     closer.Pos += use;
                 }
-                _delims[c] = closer;
-                if (closer.CanOpen && closer.Length > 0) _openers.Add(c);
+
+                _delims[closerIndex] = closer;
+                if (closer.CanOpen && closer.Length > 0)
+                {
+                    _openers.Add(closerIndex);
+                }
             }
+
             _delims.RemoveRange(bottom, _delims.Count - bottom);
         }
 
@@ -630,8 +977,15 @@ public sealed partial class RichTextState
 
         private static bool Closes(Delimiter opener, Delimiter closer)
         {
-            if (opener.Char != closer.Char || !opener.CanOpen || opener.Length == 0) return false;
-            if (closer.Char == '~') return opener.Length == closer.Length;
+            if (opener.Char != closer.Char || !opener.CanOpen || opener.Length == 0)
+            {
+                return false;
+            }
+
+            if (closer.Char == '~')
+            {
+                return opener.Length == closer.Length;
+            }
             // The rule of three: a run that can both open and close doesn't pair with one whose length makes a
             // multiple of three with its own, unless both are.
             bool both = opener.CanClose || closer.CanOpen;
@@ -641,208 +995,393 @@ public sealed partial class RichTextState
         }
 
         // "]": with "(address)" after it, the text since the last "[" is a link; otherwise it is text.
-        private int CloseBracket(string t, int i)
+        private int CloseBracket(string text, int position)
         {
-            if (_brackets.Count == 0) { Emit(']'); return i + 1; }
-            Bracket b = _brackets[^1];
-            _brackets.RemoveAt(_brackets.Count - 1);
-            if (!b.Active || !Destination(t, i + 1, out string? address, out int after))
+            if (_brackets.Count == 0)
             {
                 Emit(']');
-                return i + 1;
+                return position + 1;
             }
-            Emphasis(b.Delimiters);
-            _dead[b.Pos] = true;
-            if (b.Image) _dead[b.Pos - 1] = true;
-            uint link = (uint)_s.InternLink(address!) << LinkShift;
-            // The links inside this one (images) give way to it.
-            while (_linkSpans.Count > 0 && _linkSpans[^1].From > b.Pos)
-                _linkSpans.RemoveAt(_linkSpans.Count - 1);
-            _linkSpans.Add((b.Pos + 1, _chars.Count, link));
-            // No link in a link. The brackets still active are those opened since the last link, at the top.
-            if (!b.Image)
+
+            Bracket bracket = _brackets[^1];
+            _brackets.RemoveAt(_brackets.Count - 1);
+            if (!bracket.Active || !Destination(text, position + 1, out string? address, out int after))
             {
-                for (int k = _brackets.Count - 1; k >= 0 && _brackets[k].Active; k--)
+                Emit(']');
+                return position + 1;
+            }
+
+            Emphasis(bracket.Delimiters);
+            _dead[bracket.Pos] = true;
+            if (bracket.Image)
+            {
+                _dead[bracket.Pos - 1] = true;
+            }
+
+            uint link = (uint)_document.InternLink(address!) << LinkShift;
+            // The links inside this one (images) give way to it.
+            while (_linkSpans.Count > 0 && _linkSpans[^1].From > bracket.Pos)
+            {
+                _linkSpans.RemoveAt(_linkSpans.Count - 1);
+            }
+
+            _linkSpans.Add((bracket.Pos + 1, _chars.Count, link));
+            // No link in a link. The brackets still active are those opened since the last link, at the top.
+            if (!bracket.Image)
+            {
+                for (int index = _brackets.Count - 1; index >= 0 && _brackets[index].Active; index--)
                 {
-                    Bracket outer = _brackets[k];
+                    Bracket outer = _brackets[index];
                     outer.Active = false;
-                    _brackets[k] = outer;
+                    _brackets[index] = outer;
                 }
             }
+
             return after;
         }
 
         // "(" address, an optional title, ")".
-        private static bool Destination(string t, int i, out string? address, out int after)
+        private static bool Destination(string text, int position, out string? address, out int after)
         {
             address = null;
-            after = i;
-            if (i >= t.Length || t[i] != '(') return false;
-            int j = i + 1;
-            while (j < t.Length && t[j] is ' ' or '\n' or '\t') j++;
-            var sb = new System.Text.StringBuilder();
-            if (j < t.Length && t[j] == '<')
+            after = position;
+            if (position >= text.Length || text[position] != '(')
             {
-                j++;
-                while (j < t.Length && t[j] != '>')
+                return false;
+            }
+
+            int afterSpace = position + 1;
+            while (afterSpace < text.Length && text[afterSpace] is ' ' or '\n' or '\t')
+            {
+                afterSpace++;
+            }
+
+            var destination = new System.Text.StringBuilder();
+            if (afterSpace < text.Length && text[afterSpace] == '<')
+            {
+                afterSpace++;
+                while (afterSpace < text.Length && text[afterSpace] != '>')
                 {
-                    if (t[j] is '\n' or '<') return false;
-                    if (t[j] == '\\' && j + 1 < t.Length && IsAsciiPunctuation(t[j + 1])) j++;
-                    sb.Append(t[j++]);
+                    if (text[afterSpace] is '\n' or '<')
+                    {
+                        return false;
+                    }
+
+                    if (text[afterSpace] == '\\'
+                        && afterSpace + 1 < text.Length
+                        && IsAsciiPunctuation(text[afterSpace + 1]))
+                    {
+                        afterSpace++;
+                    }
+
+                    destination.Append(text[afterSpace++]);
                 }
-                if (j >= t.Length) return false;
-                j++;
+
+                if (afterSpace >= text.Length)
+                {
+                    return false;
+                }
+
+                afterSpace++;
             }
             else
             {
                 int depth = 0;
-                while (j < t.Length && !char.IsWhiteSpace(t[j]) && !char.IsControl(t[j]))
+                while (afterSpace < text.Length
+                    && !char.IsWhiteSpace(text[afterSpace])
+                    && !char.IsControl(text[afterSpace]))
                 {
-                    char c = t[j];
-                    if (c == '\\' && j + 1 < t.Length && IsAsciiPunctuation(t[j + 1])) { sb.Append(t[j + 1]); j += 2; continue; }
+                    char character = text[afterSpace];
+                    if (character == '\\' && afterSpace + 1 < text.Length && IsAsciiPunctuation(text[afterSpace + 1]))
+                    {
+                        destination.Append(text[afterSpace + 1]);
+                        afterSpace += 2;
+                        continue;
+                    }
                     // Parentheses nest 32 deep, as in cmark: "[a](" over and over was a search to the line's end each.
-                    if (c == '(') { if (++depth > 32) return false; }
-                    else if (c == ')') { if (depth == 0) break; depth--; }
-                    sb.Append(c);
-                    j++;
+                    if (character == '(')
+                    {
+                        if (++depth > 32)
+                        {
+                            return false;
+                        }
+                    }
+                    else if (character == ')')
+                    {
+                        if (depth == 0)
+                        {
+                            break;
+                        }
+
+                        depth--;
+                    }
+
+                    destination.Append(character);
+                    afterSpace++;
                 }
-                if (depth != 0) return false;
-            }
-            while (j < t.Length && t[j] is ' ' or '\n' or '\t') j++;
-            if (j < t.Length && t[j] is '"' or '\'' or '(')
-            {
-                char open = t[j];
-                char close = open == '(' ? ')' : open;
-                j++;
-                // A title in parentheses holds no "(" of its own: '[](a (' over and over searched to the end each.
-                while (j < t.Length && t[j] != close)
+
+                if (depth != 0)
                 {
-                    if (open == '(' && t[j] == '(') return false;
-                    j += t[j] == '\\' ? 2 : 1;
+                    return false;
                 }
-                if (j >= t.Length) return false;
-                j++;
-                while (j < t.Length && t[j] is ' ' or '\n' or '\t') j++;
             }
-            if (j >= t.Length || t[j] != ')') return false;
-            address = HtmlDecode(sb.ToString());
-            after = j + 1;
+
+            while (afterSpace < text.Length && text[afterSpace] is ' ' or '\n' or '\t')
+            {
+                afterSpace++;
+            }
+
+            if (afterSpace < text.Length && text[afterSpace] is '"' or '\'' or '(')
+            {
+                char open = text[afterSpace];
+                char close = open == '(' ? ')' : open;
+                afterSpace++;
+                // A title in parentheses holds no "(" of its own: '[](a (' over and over searched to the end each.
+                while (afterSpace < text.Length && text[afterSpace] != close)
+                {
+                    if (open == '(' && text[afterSpace] == '(')
+                    {
+                        return false;
+                    }
+
+                    afterSpace += text[afterSpace] == '\\' ? 2 : 1;
+                }
+
+                if (afterSpace >= text.Length)
+                {
+                    return false;
+                }
+
+                afterSpace++;
+                while (afterSpace < text.Length && text[afterSpace] is ' ' or '\n' or '\t')
+                {
+                    afterSpace++;
+                }
+            }
+
+            if (afterSpace >= text.Length || text[afterSpace] != ')')
+            {
+                return false;
+            }
+
+            address = HtmlDecode(destination.ToString());
+            after = afterSpace + 1;
             return address.Length > 0;
         }
 
-        private static string HtmlDecode(string s)
+        private static string HtmlDecode(string text)
         {
-            if (!s.Contains('&')) return s;
-            var sb = new System.Text.StringBuilder(s.Length);
-            for (int i = 0; i < s.Length; i++)
+            if (!text.Contains('&'))
             {
-                if (s[i] == '&' && HtmlReader.Entity(s.AsSpan(i), out int n) is { } e) { sb.Append(e); i += n - 1; }
-                else sb.Append(s[i]);
+                return text;
             }
-            return sb.ToString();
+
+            var decoded = new System.Text.StringBuilder(text.Length);
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] == '&' && HtmlReader.Entity(text.AsSpan(i), out int entityLength) is { } entity)
+                {
+                    decoded.Append(entity);
+                    i += entityLength - 1;
+                }
+                else
+                {
+                    decoded.Append(text[i]);
+                }
+            }
+
+            return decoded.ToString();
         }
 
         // "<": an address in angle brackets, a mark's HTML tag, a comment, or text.
-        private int Angle(string t, int i)
+        private int Angle(string text, int position)
         {
             // The '>' found last is the next one for every '<' before it.
-            if (_gtFrom < 0 || i + 1 < _gtFrom || _gt >= 0 && i + 1 > _gt)
+            if (_angleSearchFrom < 0
+                || position + 1 < _angleSearchFrom
+                || _angleClose >= 0 && position + 1 > _angleClose)
             {
-                _gtFrom = i + 1;
-                _gt = t.IndexOf('>', i + 1);
+                _angleSearchFrom = position + 1;
+                _angleClose = text.IndexOf('>', position + 1);
             }
-            int gt = _gt;
-            if (gt < 0) { Emit('<'); return i + 1; }
-            ReadOnlySpan<char> inner = t.AsSpan(i + 1, gt - i - 1);
+
+            int angleClose = _angleClose;
+            if (angleClose < 0)
+            {
+                Emit('<');
+                return position + 1;
+            }
+
+            ReadOnlySpan<char> inner = text.AsSpan(position + 1, angleClose - position - 1);
             if (inner.StartsWith("!--"))
             {
-                int end = t.IndexOf("-->", i + 4, StringComparison.Ordinal);
-                return end < 0 ? t.Length : end + 3;
+                int end = text.IndexOf("-->", position + 4, StringComparison.Ordinal);
+                return end < 0 ? text.Length : end + 3;
             }
             // No address or tag has a '<' in it; and what's left, ending at a '>' with none, is read once.
-            if (inner.Contains('<')) { Emit('<'); return i + 1; }
+            if (inner.Contains('<'))
+            {
+                Emit('<');
+                return position + 1;
+            }
+
             int colon = inner.IndexOf(':');
             if (colon > 1 && inner.IndexOfAny(' ', '<', '\n') < 0 && IsScheme(inner[..colon]))
             {
                 Linked(inner.ToString(), inner);
-                return gt + 1;
+                return angleClose + 1;
             }
+
             int at = inner.IndexOf('@');
             if (at > 0 && inner.IndexOfAny(' ', '<', '\n') < 0 && inner[(at + 1)..].Contains('.'))
             {
                 Linked("mailto:" + inner.ToString(), inner);
-                return gt + 1;
+                return angleClose + 1;
             }
+
             bool closing = inner.StartsWith("/");
             ReadOnlySpan<char> name = inner[(closing ? 1 : 0)..].TrimEnd('/').Trim();
             int space = name.IndexOf(' ');
-            if (space > 0) name = name[..space];
-            int by = closing ? -1 : 1;
-            if (Is(name, "u") || Is(name, "ins")) _u = Math.Max(0, _u + by);
-            else if (Is(name, "b") || Is(name, "strong")) _b = Math.Max(0, _b + by);
-            else if (Is(name, "i") || Is(name, "em")) _i = Math.Max(0, _i + by);
-            else if (Is(name, "s") || Is(name, "del") || Is(name, "strike")) _st = Math.Max(0, _st + by);
-            else if (Is(name, "code") || Is(name, "kbd")) _code = Math.Max(0, _code + by);
-            else if (Is(name, "br")) Break();
-            else { Emit('<'); return i + 1; }
-            return gt + 1;
+            if (space > 0)
+            {
+                name = name[..space];
+            }
+
+            int step = closing ? -1 : 1;
+            if (Is(name, "u") || Is(name, "ins"))
+            {
+                _underline = Math.Max(0, _underline + step);
+            }
+            else if (Is(name, "b") || Is(name, "strong"))
+            {
+                _bold = Math.Max(0, _bold + step);
+            }
+            else if (Is(name, "i") || Is(name, "em"))
+            {
+                _italic = Math.Max(0, _italic + step);
+            }
+            else if (Is(name, "s") || Is(name, "del") || Is(name, "strike"))
+            {
+                _struck = Math.Max(0, _struck + step);
+            }
+            else if (Is(name, "code") || Is(name, "kbd"))
+            {
+                _code = Math.Max(0, _code + step);
+            }
+            else if (Is(name, "br"))
+            {
+                Break();
+            }
+            else
+            {
+                Emit('<');
+                return position + 1;
+            }
+
+            return angleClose + 1;
         }
 
-        private static bool Is(ReadOnlySpan<char> name, string tag) => name.Equals(tag, StringComparison.OrdinalIgnoreCase);
+        private static bool Is(ReadOnlySpan<char> name, string tag) =>
+            name.Equals(tag, StringComparison.OrdinalIgnoreCase);
 
-        private static bool IsScheme(ReadOnlySpan<char> s)
+        private static bool IsScheme(ReadOnlySpan<char> scheme)
         {
-            if (s.Length > 32 || !char.IsAsciiLetter(s[0])) return false;
-            foreach (char c in s) if (!char.IsAsciiLetterOrDigit(c) && c is not ('+' or '.' or '-')) return false;
+            if (scheme.Length > 32 || !char.IsAsciiLetter(scheme[0]))
+            {
+                return false;
+            }
+
+            foreach (char character in scheme)
+            {
+                if (!char.IsAsciiLetterOrDigit(character) && character is not ('+' or '.' or '-'))
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
 
         private void Linked(string address, ReadOnlySpan<char> text)
         {
-            uint link = (uint)_s.InternLink(address) << LinkShift;
-            foreach (char c in text) Emit(c, link);
+            uint link = (uint)_document.InternLink(address) << LinkShift;
+            foreach (char character in text)
+            {
+                Emit(character, link);
+            }
         }
 
         private const int MaxBareTries = 8;
 
         // A bare "http://", "https://" or "www." address after a space or the text's start, as GitHub links them.
-        private bool Bare(string t, int i, out int after)
+        private bool Bare(string text, int position, out int after)
         {
-            after = i;
-            if (i > 0 && !char.IsWhiteSpace(t[i - 1]) && t[i - 1] is not ('(' or '*' or '_' or '~')) return false;
-            ReadOnlySpan<char> r = t.AsSpan(i);
-            bool www = r.StartsWith("www.", StringComparison.OrdinalIgnoreCase);
-            if (!www && !r.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !r.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return false;
+            after = position;
+            if (position > 0
+                && !char.IsWhiteSpace(text[position - 1])
+                && text[position - 1] is not ('(' or '*' or '_' or '~'))
+            {
+                return false;
+            }
+
+            ReadOnlySpan<char> rest = text.AsSpan(position);
+            bool www = rest.StartsWith("www.", StringComparison.OrdinalIgnoreCase);
+            if (!www
+                && !rest.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                && !rest.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
             // An address starts after a space, or after '(', '*', '_' or '~' in a run of text with none, and ends
             // where the run does: a few tries in one run, each reading to its end, and the rest of the run is text.
-            if (i >= _bareRunEnd)
+            if (position >= _bareRunEnd)
             {
                 int stop = 0;
-                while (stop < r.Length && !char.IsWhiteSpace(r[stop]) && r[stop] != '<') stop++;
-                _bareRunEnd = i + stop;
+                while (stop < rest.Length && !char.IsWhiteSpace(rest[stop]) && rest[stop] != '<')
+                {
+                    stop++;
+                }
+
+                _bareRunEnd = position + stop;
                 _bareTries = 0;
             }
-            if (++_bareTries > MaxBareTries) return false;
-            int end = _bareRunEnd - i;
+
+            if (++_bareTries > MaxBareTries)
+            {
+                return false;
+            }
+
+            int end = _bareRunEnd - position;
             // Trailing punctuation is the sentence's, and so is a ")" with no "(" for it.
-            int opens = r[..end].Count('('), closes = r[..end].Count(')');
+            int opens = rest[..end].Count('('), closes = rest[..end].Count(')');
             while (end > 0)
             {
-                char c = r[end - 1];
-                if (c is '?' or '!' or '.' or ',' or ':' or '*' or '_' or '~' or '\'' or '"') { end--; continue; }
-                if (c == ')' && opens < closes)
+                char last = rest[end - 1];
+                if (last is '?' or '!' or '.' or ',' or ':' or '*' or '_' or '~' or '\'' or '"')
+                {
+                    end--;
+                    continue;
+                }
+
+                if (last == ')' && opens < closes)
                 {
                     end--;
                     closes--;
                     continue;
                 }
+
                 break;
             }
-            int scheme = www ? 4 : r.IndexOf("//") + 2;
-            if (end <= scheme || !r[scheme..end].Contains('.') && !www) return false;
-            ReadOnlySpan<char> text = r[..end];
-            Linked(www ? "http://" + text.ToString() : text.ToString(), text);
-            after = i + end;
+
+            int scheme = www ? 4 : rest.IndexOf("//") + 2;
+            if (end <= scheme || !rest[scheme..end].Contains('.') && !www)
+            {
+                return false;
+            }
+
+            ReadOnlySpan<char> address = rest[..end];
+            Linked(www ? "http://" + address.ToString() : address.ToString(), address);
+            after = position + end;
             return true;
         }
     }

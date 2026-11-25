@@ -8,7 +8,6 @@ namespace GpuCs.Scene;
 public sealed class Scene
 {
     private QuadPrimitive[] _quads = new QuadPrimitive[256];
-    private int _count;
     private TransformPrimitive[] _transforms = new TransformPrimitive[16];
     private int _transformCount = 1; // 0: identity, never used by the shader
     private GlassPrimitive[] _glasses = new GlassPrimitive[4];
@@ -18,7 +17,7 @@ public sealed class Scene
     private LayerSpan[] _layers = new LayerSpan[8];
     private int _layerCount;
     private int _openLayers;
-    private RectF[] _boxes = new RectF[MaxOverlapTest];
+    private readonly RectF[] _boxes = new RectF[MaxOverlapTest];
 
     /// <summary>Layers nested deeper than this are drawn as before, each part at the group's opacity.</summary>
     public const int MaxLayerDepth = 4;
@@ -27,15 +26,17 @@ public sealed class Scene
     // A group of more parts than this is taken to overlap without testing each pair.
     private const int MaxOverlapTest = 32;
 
-    public int QuadCount => _count;
+    public int QuadCount { get; private set; }
 
-    /// <summary>Current storage, in quads. It only grows, by doubling, when a frame needs more than ever before.</summary>
+    /// <summary>
+    /// Current storage, in quads. It only grows, by doubling, when a frame needs more than ever before.
+    /// </summary>
     public int Capacity => _quads.Length;
 
     /// <summary>Times the storage grew (each one allocates once; see <see cref="Capacity"/>).</summary>
     public int Growths { get; private set; }
 
-    public ReadOnlySpan<QuadPrimitive> Quads => _quads.AsSpan(0, _count);
+    public ReadOnlySpan<QuadPrimitive> Quads => _quads.AsSpan(0, QuadCount);
 
     /// <summary>Transforms quads refer to by index; index 0 is the identity (no transform).</summary>
     public ReadOnlySpan<TransformPrimitive> Transforms => _transforms.AsSpan(0, _transformCount);
@@ -57,7 +58,7 @@ public sealed class Scene
 
     public void Clear()
     {
-        _count = 0;
+        QuadCount = 0;
         _transformCount = 1;
         _glassCount = 0;
         _liquidCount = 0;
@@ -75,6 +76,7 @@ public sealed class Scene
             Array.Resize(ref _transforms, _transforms.Length * 2);
             Growths++;
         }
+
         _transforms[_transformCount] = transform;
         return _transformCount++;
     }
@@ -87,6 +89,7 @@ public sealed class Scene
             Array.Resize(ref _glasses, _glasses.Length * 2);
             Growths++;
         }
+
         _glasses[_glassCount] = glass;
         return _glassCount++;
     }
@@ -99,18 +102,19 @@ public sealed class Scene
             Array.Resize(ref _liquids, _liquids.Length * 2);
             Growths++;
         }
+
         _liquids[_liquidCount] = shape;
         return _liquidCount++;
     }
 
     /// <summary>
-    /// Starts a group that <see cref="EndLayer"/> fades as one, as CSS's opacity does: what is added until then is drawn
-    /// at its own opacity relative to the group's. Returns the token to end it with.
+    /// Starts a group that <see cref="EndLayer"/> fades as one, as CSS's opacity does: what is added until then is
+    /// drawn at its own opacity relative to the group's. Returns the token to end it with.
     /// </summary>
     public int BeginLayer()
     {
         _openLayers++;
-        return _count;
+        return QuadCount;
     }
 
     /// <summary>
@@ -124,58 +128,77 @@ public sealed class Scene
     public bool EndLayer(int start, float opacity)
     {
         _openLayers--;
-        if (_count <= start) return false;
+        if (QuadCount <= start)
+        {
+            return false;
+        }
         // Layers already ended inside this one draw as one part each, their composite quad. They are the last ones
         // recorded; those not inside another of them, in start order, are what this group skips over.
         int outer = OutermostSince(start);
         if (opacity < 1 && _openLayers < MaxLayerDepth && _layerCount < MaxLayers
             && Bounds(start, outer, out RectF box, out bool overlap) && overlap)
         {
-            int composite = _count;
-            ref QuadPrimitive q = ref AddQuad();
-            q.Bounds = new Vector4(box.X, box.Y, box.Width, box.Height);
-            q.Clip = q.Bounds;
-            q.Transform = 0;
-            q.ClipRadii = default;
-            q.Opacity = opacity;
-            q.Kind = QuadPrimitive.KindLayer;
+            int composite = QuadCount;
+            ref QuadPrimitive quad = ref AddQuad();
+            quad.Bounds = new Vector4(box.X, box.Y, box.Width, box.Height);
+            quad.Clip = quad.Bounds;
+            quad.Transform = 0;
+            quad.ClipRadii = default;
+            quad.Opacity = opacity;
+            quad.Kind = QuadPrimitive.KindLayer;
             if (_layerCount == _layers.Length)
             {
                 Array.Resize(ref _layers, _layers.Length * 2);
                 Growths++;
             }
+
             _layers[_layerCount++] = new LayerSpan(start, composite);
             return true;
         }
-        int k = 0;
-        for (int i = start; i < _count; i++)
+
+        int nested = 0;
+        for (int i = start; i < QuadCount; i++)
         {
             // What a nested layer drew into its texture keeps its opacity: its composite quad takes this group's.
-            if (k < outer && i == _layers[_outer[k]].Start) i = _layers[_outer[k++]].End;
+            if (nested < outer && i == _layers[_outer[nested]].Start)
+            {
+                i = _layers[_outer[nested++]].End;
+            }
+
             _quads[i].Opacity *= opacity;
         }
+
         return false;
     }
 
-    private int[] _outer = new int[MaxLayers];
+    private readonly int[] _outer = new int[MaxLayers];
 
     // Fills _outer with the layers starting at or after `start` that aren't inside another of them, in start order.
     private int OutermostSince(int start)
     {
         int first = _layerCount;
-        while (first > 0 && _layers[first - 1].Start >= start) first--;
-        int n = 0;
+        while (first > 0 && _layers[first - 1].Start >= start)
+        {
+            first--;
+        }
+
+        int count = 0;
         // Recorded in end order: a layer's own nested layers come before it, so going backwards an outermost layer
         // is met before what it holds, and starts before the last outermost one found.
         int lastStart = int.MaxValue;
         for (int j = _layerCount - 1; j >= first; j--)
         {
-            if (_layers[j].End >= lastStart) continue; // inside the one found before
-            _outer[n++] = j;
+            if (_layers[j].End >= lastStart)
+            {
+                continue; // inside the one found before
+            }
+
+            _outer[count++] = j;
             lastStart = _layers[j].Start;
         }
-        Array.Reverse(_outer, 0, n);
-        return n;
+
+        Array.Reverse(_outer, 0, count);
+        return count;
     }
 
     /// <summary>
@@ -187,25 +210,54 @@ public sealed class Scene
         box = default;
         overlap = false;
         bool any = false;
-        int parts = 0, k = 0;
-        for (int i = start; i < _count; i++)
+        int parts = 0, nested = 0;
+        for (int i = start; i < QuadCount; i++)
         {
-            if (k < outer && i == _layers[_outer[k]].Start) i = _layers[_outer[k++]].End;
-            ref QuadPrimitive q = ref _quads[i];
-            if (q.IsGlass) return false;
+            if (nested < outer && i == _layers[_outer[nested]].Start)
+            {
+                i = _layers[_outer[nested++]].End;
+            }
+
+            ref QuadPrimitive quad = ref _quads[i];
+            if (quad.IsGlass)
+            {
+                return false;
+            }
             // Parts that only touch don't overlap: the overlap test takes their boxes as drawn, without the pixel
             // the bounds keep for anti-aliasing.
-            RectF r = ScreenBox(in q, 0);
-            if (r.IsEmpty) continue;
-            RectF drawn = ScreenBox(in q, 1);
+            RectF part = ScreenBox(in quad, 0);
+            if (part.IsEmpty)
+            {
+                continue;
+            }
+
+            RectF drawn = ScreenBox(in quad, 1);
             box = any ? box.Union(drawn) : drawn;
             any = true;
-            if (overlap) continue;
-            if (parts == MaxOverlapTest) { overlap = true; continue; }
-            for (int j = 0; j < parts && !overlap; j++) overlap = _boxes[j].Intersects(r);
-            _boxes[parts++] = r;
+            if (overlap)
+            {
+                continue;
+            }
+
+            if (parts == MaxOverlapTest)
+            {
+                overlap = true;
+                continue;
+            }
+
+            for (int j = 0; j < parts && !overlap; j++)
+            {
+                overlap = _boxes[j].Intersects(part);
+            }
+
+            _boxes[parts++] = part;
         }
-        if (!any) return false;
+
+        if (!any)
+        {
+            return false;
+        }
+
         float x0 = MathF.Floor(box.X) - 1, y0 = MathF.Floor(box.Y) - 1;
         box = new RectF(x0, y0, MathF.Ceiling(box.Right) + 1 - x0, MathF.Ceiling(box.Bottom) + 1 - y0);
         return true;
@@ -215,46 +267,65 @@ public sealed class Scene
     /// Where a quad draws, in window coordinates (logical px): its bounds and what its kind draws past them, and
     /// <paramref name="pad"/> round that, cut to its clip.
     /// </summary>
-    public RectF ScreenBox(in QuadPrimitive q, float pad)
+    public RectF ScreenBox(in QuadPrimitive quad, float pad)
     {
-        var b = new RectF(q.Bounds.X, q.Bounds.Y, q.Bounds.Z, q.Bounds.W);
-        float reach = pad + (q.Kind == QuadPrimitive.KindShadow ? 3 * q.BorderWidth
-            : q.Kind == QuadPrimitive.KindPlot ? q.BorderWidth : 0);
-        b = new RectF(b.X - reach, b.Y - reach, b.Width + 2 * reach, b.Height + 2 * reach);
-        if (q.Kind == QuadPrimitive.KindPlot)
+        var box = new RectF(quad.Bounds.X, quad.Bounds.Y, quad.Bounds.Z, quad.Bounds.W);
+        float drawnPast = quad.Kind switch
+        {
+            QuadPrimitive.KindShadow => 3 * quad.BorderWidth,
+            QuadPrimitive.KindPlot => quad.BorderWidth,
+            _ => 0,
+        };
+        float reach = pad + drawnPast;
+        box = new RectF(box.X - reach, box.Y - reach, box.Width + (2 * reach), box.Height + (2 * reach));
+        if (quad.Kind == QuadPrimitive.KindPlot)
         {
             // A segment's ends and the area under it are in CornerRadii, Glass and GlyphScale, not its bounds.
-            float x0 = MathF.Min(q.CornerRadii.X, q.CornerRadii.Z), x1 = MathF.Max(q.CornerRadii.X, q.CornerRadii.Z);
-            float y0 = MathF.Min(MathF.Min(q.CornerRadii.Y, q.CornerRadii.W), q.GlyphScale), y1 = MathF.Max(MathF.Max(q.CornerRadii.Y, q.CornerRadii.W), q.Glass);
-            b = b.Union(new RectF(x0 - reach, y0 - reach, x1 - x0 + 2 * reach, y1 - y0 + 2 * reach));
+            float x0 = MathF.Min(quad.CornerRadii.X, quad.CornerRadii.Z);
+            float x1 = MathF.Max(quad.CornerRadii.X, quad.CornerRadii.Z);
+            float y0 = MathF.Min(MathF.Min(quad.CornerRadii.Y, quad.CornerRadii.W), quad.GlyphScale);
+            float y1 = MathF.Max(MathF.Max(quad.CornerRadii.Y, quad.CornerRadii.W), quad.Glass);
+            box = box.Union(new RectF(x0 - reach, y0 - reach, x1 - x0 + (2 * reach), y1 - y0 + (2 * reach)));
         }
-        b = b.Intersect(new RectF(q.Clip.X, q.Clip.Y, q.Clip.Z, q.Clip.W));
-        if (b.IsEmpty || q.Transform == 0) return b;
-        ref TransformPrimitive t = ref _transforms[(int)q.Transform];
-        float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
-        for (int c = 0; c < 4; c++)
+
+        box = box.Intersect(new RectF(quad.Clip.X, quad.Clip.Y, quad.Clip.Z, quad.Clip.W));
+        if (box.IsEmpty || quad.Transform == 0)
         {
-            float x = (c & 1) == 0 ? b.X : b.Right, y = (c & 2) == 0 ? b.Y : b.Bottom;
-            float sx = x * t.Linear.X + y * t.Linear.Z + t.Translation.X, sy = x * t.Linear.Y + y * t.Linear.W + t.Translation.Y;
-            minX = MathF.Min(minX, sx); maxX = MathF.Max(maxX, sx);
-            minY = MathF.Min(minY, sy); maxY = MathF.Max(maxY, sy);
+            return box;
         }
-        return new RectF(minX, minY, maxX - minX, maxY - minY)
-            .Intersect(new RectF(t.ScreenClip.X, t.ScreenClip.Y, t.ScreenClip.Z, t.ScreenClip.W));
+
+        ref TransformPrimitive transform = ref _transforms[(int)quad.Transform];
+        float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+        for (int corner = 0; corner < 4; corner++)
+        {
+            float x = (corner & 1) == 0 ? box.X : box.Right;
+            float y = (corner & 2) == 0 ? box.Y : box.Bottom;
+            float sx = (x * transform.Linear.X) + (y * transform.Linear.Z) + transform.Translation.X;
+            float sy = (x * transform.Linear.Y) + (y * transform.Linear.W) + transform.Translation.Y;
+            minX = MathF.Min(minX, sx);
+            maxX = MathF.Max(maxX, sx);
+            minY = MathF.Min(minY, sy);
+            maxY = MathF.Max(maxY, sy);
+        }
+
+        var screenClip = new RectF(
+            transform.ScreenClip.X, transform.ScreenClip.Y, transform.ScreenClip.Z, transform.ScreenClip.W);
+        return new RectF(minX, minY, maxX - minX, maxY - minY).Intersect(screenClip);
     }
 
     public ref QuadPrimitive AddQuad()
     {
-        if (_count == _quads.Length)
+        if (QuadCount == _quads.Length)
         {
             Array.Resize(ref _quads, _quads.Length * 2);
             Growths++;
         }
-        ref QuadPrimitive q = ref _quads[_count++];
-        q = default;
-        q.Transform = CurrentTransform;
-        q.ClipRadii = CurrentClipRadii;
-        return ref q;
+
+        ref QuadPrimitive quad = ref _quads[QuadCount++];
+        quad = default;
+        quad.Transform = CurrentTransform;
+        quad.ClipRadii = CurrentClipRadii;
+        return ref quad;
     }
 }
 

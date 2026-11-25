@@ -20,7 +20,9 @@ public sealed class FrameStyle
     /// <summary>"breeze", "adwaita" or "windows".</summary>
     public required string Name { get; init; }
 
-    /// <summary>Radius of the window's top and bottom corners, logical px, while it floats (square when maximised or tiled).</summary>
+    /// <summary>
+    /// Radius of the window's top and bottom corners, logical px, while it floats (square when maximised or tiled).
+    /// </summary>
     public float TopCorner { get; init; }
     public float BottomCorner { get; init; }
 
@@ -42,7 +44,9 @@ public sealed class FrameStyle
     /// <summary>Seconds the shadow takes to change when the window gains or loses focus.</summary>
     public double FadeSeconds { get; init; }
 
-    /// <summary>Breeze's curve (OutCubic gaining focus, InCubic losing it, on one progress) or CSS's ease-out.</summary>
+    /// <summary>
+    /// Breeze's curve (OutCubic gaining focus, InCubic losing it, on one progress) or CSS's ease-out.
+    /// </summary>
     public bool CssEaseOut { get; init; }
 
     /// <summary>
@@ -51,7 +55,9 @@ public sealed class FrameStyle
     /// </summary>
     public float OutlineContrast { get; init; }
 
-    /// <summary>Adwaita: a 1 px line just inside the window's edge, drawn over what the app draws (transparent for none).</summary>
+    /// <summary>
+    /// Adwaita: a 1 px line just inside the window's edge, drawn over what the app draws (transparent for none).
+    /// </summary>
     public ColorF InnerOutline { get; init; }
 
     /// <summary>How far outside the window's edge a press resizes it, logical px. Inside it, none does.</summary>
@@ -71,23 +77,38 @@ public sealed class FrameStyle
     /// </summary>
     public bool FarCornersExclusive { get; init; }
 
-    /// <summary>Adwaita: a press inside the window's box but outside its rounded corner resizes from that corner.</summary>
+    /// <summary>
+    /// Adwaita: a press inside the window's box but outside its rounded corner resizes from that corner.
+    /// </summary>
     public bool ResizeInCorners { get; init; }
 
-    /// <summary>Logical px of surface round the window on each side, what the shadow reaches (at least <see cref="ResizeOutside"/>).</summary>
+    /// <summary>
+    /// Logical px of surface round the window on each side, what the shadow reaches (at least
+    /// <see cref="ResizeOutside"/>).
+    /// </summary>
     public required int Margin { get; init; }
 
-    /// <summary>Height of the title bar, logical px: Breeze's from the title font and button size, libadwaita's header bar's 47.</summary>
+    /// <summary>
+    /// Height of the title bar, logical px: Breeze's from the title font and button size, libadwaita's header bar's 47.
+    /// </summary>
     public float TitleBarHeight { get; init; } = 36;
 
-    /// <summary>The caption buttons at the start of the title bar and at its end, in order, as the desktop lays them out.</summary>
+    /// <summary>
+    /// The caption buttons at the start of the title bar and at its end, in order, as the desktop lays them out.
+    /// </summary>
     public WindowPart[] ButtonsStart { get; init; } = [];
     public WindowPart[] ButtonsEnd { get; init; } = [WindowPart.Minimize, WindowPart.Maximize, WindowPart.Close];
 
-    /// <summary>A caption button's box, logical px, square unless <see cref="ButtonWidth"/> says otherwise: what takes the click.</summary>
+    /// <summary>
+    /// A caption button's box, logical px, square unless <see cref="ButtonWidth"/> says otherwise: what takes the
+    /// click.
+    /// </summary>
     public float ButtonSize { get; init; } = 34;
 
-    /// <summary>A caption button's width where it isn't <see cref="ButtonSize"/> (Windows' are wider than they are high); 0 for square.</summary>
+    /// <summary>
+    /// A caption button's width where it isn't <see cref="ButtonSize"/> (Windows' are wider than they are high); 0 for
+    /// square.
+    /// </summary>
     public float ButtonWidth { get; init; }
 
     /// <summary>The caption button's width, logical px.</summary>
@@ -96,7 +117,9 @@ public sealed class FrameStyle
     /// <summary>Between two caption buttons, logical px.</summary>
     public float ButtonGap { get; init; }
 
-    /// <summary>From the window's side to the outermost caption button, and from the bar's top to the buttons, logical px.</summary>
+    /// <summary>
+    /// From the window's side to the outermost caption button, and from the bar's top to the buttons, logical px.
+    /// </summary>
     public float ButtonSidePad { get; init; }
     public float ButtonTopPad { get; init; }
 
@@ -106,20 +129,29 @@ public sealed class FrameStyle
     /// </summary>
     public ColorF CloseColor { get; init; }
 
-    /// <summary>Breeze's OutlineCloseButton: the close button sits on its red circle even when the pointer isn't on it.</summary>
+    /// <summary>
+    /// Breeze's OutlineCloseButton: the close button sits on its red circle even when the pointer isn't on it.
+    /// </summary>
     public bool CloseAlwaysRed { get; init; }
 
     /// <summary>
     /// The desktop's button layout in GTK's form (<c>org.gnome.desktop.wm.preferences button-layout</c>, e.g.
     /// <c>appmenu:minimize,maximize,close</c>), which the host reads from the settings portal before the first window
-    /// opens, as GTK does in a sandbox. Used by the Adwaita style; null to read GTK's settings.ini or take GNOME's default.
+    /// opens, as GTK does in a sandbox. Used by the Adwaita style; null to read GTK's settings.ini or take GNOME's
+    /// default.
     /// </summary>
     public static string? GtkButtonLayout
     {
-        get => s_gtkLayout;
-        set { s_gtkLayout = value; if (s_current?.Name == "adwaita") s_current = null; }
+        get;
+        set
+        {
+            field = value;
+            if (s_current?.Name == "adwaita")
+            {
+                s_current = null;
+            }
+        }
     }
-    private static string? s_gtkLayout;
 
     /// <summary>The desktop's style: Windows' on Windows, Breeze from the user's KDE settings under Plasma, Adwaita
     /// elsewhere, or as GPUCS_FRAME_STYLE (breeze, adwaita, windows) says.</summary>
@@ -130,44 +162,88 @@ public sealed class FrameStyle
 
     internal static FrameStyle Detect(string? forced, string? desktop)
     {
-        if (string.Equals(forced, "breeze", StringComparison.OrdinalIgnoreCase)) return Breeze(KdeConfigDirs());
-        if (string.Equals(forced, "windows", StringComparison.OrdinalIgnoreCase)) return Windows;
+        if (string.Equals(forced, "breeze", StringComparison.OrdinalIgnoreCase))
+        {
+            return Breeze(KdeConfigDirs());
+        }
+
+        if (string.Equals(forced, "windows", StringComparison.OrdinalIgnoreCase))
+        {
+            return Windows;
+        }
+
         if (!string.Equals(forced, "adwaita", StringComparison.OrdinalIgnoreCase)
-            && desktop != null && desktop.Split(':').Contains("KDE", StringComparer.OrdinalIgnoreCase)) return Breeze(KdeConfigDirs());
-        string? layout = s_gtkLayout ?? ReadIni(KdeConfigDirs(), "gtk-4.0/settings.ini", "Settings").GetValueOrDefault("gtk-decoration-layout");
+            && desktop != null && desktop.Split(':').Contains("KDE", StringComparer.OrdinalIgnoreCase))
+        {
+            return Breeze(KdeConfigDirs());
+        }
+
+        string? layout = GtkButtonLayout
+            ?? ReadIni(KdeConfigDirs(), "gtk-4.0/settings.ini", "Settings").GetValueOrDefault("gtk-decoration-layout");
         return layout == null ? Adwaita : WithGtkLayout(Adwaita, layout);
     }
 
     // The style with its buttons laid out as GTK's "start:end" layout says.
     internal static FrameStyle WithGtkLayout(FrameStyle style, string layout)
     {
-        var (start, end) = ParseGtkLayout(layout);
+        (WindowPart[]? start, WindowPart[]? end) = ParseGtkLayout(layout);
         return new FrameStyle
         {
-            Name = style.Name, TopCorner = style.TopCorner, BottomCorner = style.BottomCorner, ShadowCornerGrows = style.ShadowCornerGrows,
-            Active = style.Active, Inactive = style.Inactive, FadeSeconds = style.FadeSeconds, CssEaseOut = style.CssEaseOut,
-            InnerOutline = style.InnerOutline, ResizeOutside = style.ResizeOutside, CornerAlong = style.CornerAlong,
-            CornerFromTop = style.CornerFromTop, FarCornersExclusive = style.FarCornersExclusive, ResizeInCorners = style.ResizeInCorners,
-            Margin = style.Margin, TitleBarHeight = style.TitleBarHeight, ButtonSize = style.ButtonSize, ButtonGap = style.ButtonGap,
-            ButtonSidePad = style.ButtonSidePad, ButtonTopPad = style.ButtonTopPad, ButtonsStart = start, ButtonsEnd = end,
+            Name = style.Name,
+            TopCorner = style.TopCorner,
+            BottomCorner = style.BottomCorner,
+            ShadowCornerGrows = style.ShadowCornerGrows,
+            Active = style.Active,
+            Inactive = style.Inactive,
+            FadeSeconds = style.FadeSeconds,
+            CssEaseOut = style.CssEaseOut,
+            InnerOutline = style.InnerOutline,
+            ResizeOutside = style.ResizeOutside,
+            CornerAlong = style.CornerAlong,
+            CornerFromTop = style.CornerFromTop,
+            FarCornersExclusive = style.FarCornersExclusive,
+            ResizeInCorners = style.ResizeInCorners,
+            Margin = style.Margin,
+            TitleBarHeight = style.TitleBarHeight,
+            ButtonSize = style.ButtonSize,
+            ButtonGap = style.ButtonGap,
+            ButtonSidePad = style.ButtonSidePad,
+            ButtonTopPad = style.ButtonTopPad,
+            ButtonsStart = start,
+            ButtonsEnd = end,
         };
     }
 
-    /// <summary>GTK's decoration layout, "minimize,maximize:close": the buttons before the colon go at the start.</summary>
+    /// <summary>
+    /// GTK's decoration layout, "minimize,maximize:close": the buttons before the colon go at the start.
+    /// </summary>
     internal static (WindowPart[] Start, WindowPart[] End) ParseGtkLayout(string layout)
     {
         int colon = layout.IndexOf(':');
-        string start = colon < 0 ? layout : layout[..colon], end = colon < 0 ? "" : layout[(colon + 1)..];
+        string start = colon < 0 ? layout : layout[..colon];
+        string end = colon < 0 ? "" : layout[(colon + 1)..];
         static WindowPart[] Parts(string side)
         {
             var parts = new List<WindowPart>();
-            foreach (string name in side.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            const StringSplitOptions Options = StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries;
+            foreach (string name in side.Split(',', Options))
             {
-                WindowPart part = name switch { "minimize" => WindowPart.Minimize, "maximize" => WindowPart.Maximize, "close" => WindowPart.Close, _ => WindowPart.None };
-                if (part != WindowPart.None && !parts.Contains(part)) parts.Add(part);
+                WindowPart part = name switch
+                {
+                    "minimize" => WindowPart.Minimize,
+                    "maximize" => WindowPart.Maximize,
+                    "close" => WindowPart.Close,
+                    _ => WindowPart.None,
+                };
+                if (part != WindowPart.None && !parts.Contains(part))
+                {
+                    parts.Add(part);
+                }
             }
+
             return [.. parts];
         }
+
         return (Parts(start), Parts(end));
     }
 
@@ -177,20 +253,34 @@ public sealed class FrameStyle
         static WindowPart[] Parts(string side)
         {
             var parts = new List<WindowPart>();
-            foreach (char c in side)
+            foreach (char letter in side)
             {
-                WindowPart part = c switch { 'I' => WindowPart.Minimize, 'A' => WindowPart.Maximize, 'X' => WindowPart.Close, _ => WindowPart.None };
-                if (part != WindowPart.None && !parts.Contains(part)) parts.Add(part);
+                WindowPart part = letter switch
+                {
+                    'I' => WindowPart.Minimize,
+                    'A' => WindowPart.Maximize,
+                    'X' => WindowPart.Close,
+                    _ => WindowPart.None,
+                };
+                if (part != WindowPart.None && !parts.Contains(part))
+                {
+                    parts.Add(part);
+                }
             }
+
             return [.. parts];
         }
+
         return (Parts(left), Parts(right));
     }
 
     /// <summary>The corner radius as drawn at <paramref name="scale"/>.</summary>
-    public float CornerAt(float radius, float scale) => SnapCorner && scale > 0 ? MathF.Round(radius * scale) / scale : radius;
+    public float CornerAt(float radius, float scale) =>
+        SnapCorner && scale > 0 ? MathF.Round(radius * scale) / scale : radius;
 
-    /// <summary>Breeze's outline width at <paramref name="scale"/>: one device pixel or one logical pixel snapped to the grid.</summary>
+    /// <summary>
+    /// Breeze's outline width at <paramref name="scale"/>: one device pixel or one logical pixel snapped to the grid.
+    /// </summary>
     public static float OutlineWidth(float scale) => scale <= 0 ? 1 : MathF.Max(1, MathF.Round(scale)) / scale;
 
     /// <summary>
@@ -243,7 +333,8 @@ public sealed class FrameStyle
         Active = [],
         Inactive = [],
         Margin = 0,
-        TitleBarHeight = 30, // a system window's caption on Windows 11 at 100%, measured: its buttons span y 1 to 29 below the 1 px border
+        // A system window's caption on Windows 11 at 100%, measured: its buttons span y 1 to 29 below the 1 px border.
+        TitleBarHeight = 30,
         ButtonSize = 30,
         ButtonWidth = 46,
         ButtonsEnd = [WindowPart.Minimize, WindowPart.Maximize, WindowPart.Close],
@@ -263,25 +354,32 @@ public sealed class FrameStyle
     /// </summary>
     public static FrameStyle Breeze(IReadOnlyList<string> configDirs)
     {
-        var breeze = ReadIni(configDirs, "breezerc", "Common");
-        var kde = ReadIni(configDirs, "kdeglobals", "KDE");
-        var windeco = ReadIni(configDirs, "breezerc", "Windeco");
-        var kwin = ReadIni(configDirs, "kwinrc", "org.kde.kdecoration2");
-        var wm = ReadIni(configDirs, "kdeglobals", "WM");
-        ColorF red = ParseColor(ReadIni(configDirs, "kdeglobals", "Colors:Header][Inactive").GetValueOrDefault("ForegroundNegative"))
+        Dictionary<string, string> breeze = ReadIni(configDirs, "breezerc", "Common");
+        Dictionary<string, string> kde = ReadIni(configDirs, "kdeglobals", "KDE");
+        Dictionary<string, string> windeco = ReadIni(configDirs, "breezerc", "Windeco");
+        Dictionary<string, string> kwin = ReadIni(configDirs, "kwinrc", "org.kde.kdecoration2");
+        Dictionary<string, string> wm = ReadIni(configDirs, "kdeglobals", "WM");
+        Dictionary<string, string> inactiveHeader = ReadIni(configDirs, "kdeglobals", "Colors:Header][Inactive");
+        ColorF red = ParseColor(inactiveHeader.GetValueOrDefault("ForegroundNegative"))
             ?? ParseColor(ReadIni(configDirs, "kdeglobals", "Colors:Header").GetValueOrDefault("ForegroundNegative"))
             ?? new ColorF(218 / 255f, 68 / 255f, 83 / 255f);
         // KWin's defaults: the window menu and on-all-desktops left, help, minimise, maximise and close right.
-        var (start, end) = ParseKWinButtons(kwin.GetValueOrDefault("ButtonsOnLeft", "MS"), kwin.GetValueOrDefault("ButtonsOnRight", "HIAX"));
-        // The title font, kdeglobals' [WM] activeFont (Noto Sans 10 by default), in px at 96 dpi. KDecoration's gridUnit
-        // is the height of its 'M' rounded up to even, the title bar the taller of the font and the button plus 4 px
-        // above and below (TitleBar_TopMargin, TitleBar_BottomMargin x smallSpacing). Taken with Noto Sans's metrics
-        // (cap height 0.714, ascent 1.069, descent 0.293 of the em): 10 pt gives 10, 20 px buttons and a 28 px bar,
-        // as measured on KWin 6.8.
-        float pt = ParseFloat(wm.GetValueOrDefault("activeFont")?.Split(',') is { Length: > 1 } f ? f[1] : null, 10);
-        float px = pt * 96 / 72;
-        int grid = (int)MathF.Ceiling(px * 0.714f - 0.01f);
-        if (grid % 2 != 0) grid++;
+        (WindowPart[]? start, WindowPart[]? end) = ParseKWinButtons(
+            kwin.GetValueOrDefault("ButtonsOnLeft", "MS"), kwin.GetValueOrDefault("ButtonsOnRight", "HIAX"));
+        // The title font, kdeglobals' [WM] activeFont (Noto Sans 10 by default), in px at 96 dpi. KDecoration's
+        // gridUnit is the height of its 'M' rounded up to even, the title bar the taller of the font and the button
+        // plus 4 px above and below (TitleBar_TopMargin, TitleBar_BottomMargin x smallSpacing). Taken with Noto Sans's
+        // metrics (cap height 0.714, ascent 1.069, descent 0.293 of the em): 10 pt gives 10, 20 px buttons and a 28 px
+        // bar, as measured on KWin 6.8.
+        string? fontSize = wm.GetValueOrDefault("activeFont")?.Split(',') is { Length: > 1 } font ? font[1] : null;
+        float points = ParseFloat(fontSize, 10);
+        float pixels = points * 96 / 72;
+        int grid = (int)MathF.Ceiling((pixels * 0.714f) - 0.01f);
+        if (grid % 2 != 0)
+        {
+            grid++;
+        }
+
         float button = windeco.GetValueOrDefault("ButtonSize") switch
         {
             "ButtonTiny" => grid,
@@ -290,10 +388,10 @@ public sealed class FrameStyle
             "ButtonVeryLarge" => (int)(grid * 3.5f),
             _ => grid * 2,
         };
-        float fontHeight = MathF.Round(px * 1.069f) + MathF.Round(px * 0.293f);
+        float fontHeight = MathF.Round(pixels * 1.069f) + MathF.Round(pixels * 0.293f);
         string size = breeze.GetValueOrDefault("ShadowSize", "ShadowLarge");
         // s_shadowParams: (offset y, shadow1 radius, opacity, shadow2 radius, opacity, offset y)
-        (int Offset, int R1, float A1, int R2, float A2, int O2)? p = size switch
+        (int Offset, int R1, float A1, int R2, float A2, int O2)? breezeShadow = size switch
         {
             "ShadowNone" => null,
             "ShadowSmall" => (4, 16, 1f, 8, 0.4f, -2),
@@ -310,18 +408,29 @@ public sealed class FrameStyle
         const float Radius = 2.5f * 2, Overlap = 3, LargeSpacing = 10;
         FrameShadow[] active = [], inactive = [];
         int margin = (int)LargeSpacing;
-        if (p is { } s)
+        if (breezeShadow is { } shadow)
         {
-            active = [new(0, s.Offset, s.R1 * 0.5f, -Overlap, s.A1 * strength), new(0, s.Offset + s.O2, s.R2 * 0.5f, -Overlap, s.A2 * strength)];
-            inactive = [active[0] with { Alpha = active[0].Alpha * 0.5f }, active[1] with { Alpha = active[1].Alpha * 0.5f }];
+            active =
+            [
+                new(0, shadow.Offset, shadow.R1 * 0.5f, -Overlap, shadow.A1 * strength),
+                new(0, shadow.Offset + shadow.O2, shadow.R2 * 0.5f, -Overlap, shadow.A2 * strength),
+            ];
+            inactive =
+            [
+                active[0] with { Alpha = active[0].Alpha * 0.5f },
+                active[1] with { Alpha = active[1].Alpha * 0.5f },
+            ];
             // The texture: the box (twice the wider blur extent and 1) grown by each shadow's extent and offset,
             // the box centred in it; the window lies 3 px out from the box, moved back by the size's offset.
-            int e1 = BlurExtent(s.R1), e2 = BlurExtent(s.R2);
-            int box = 2 * Math.Max(e1, e2) + 1;
-            int canvasW = Math.Max(box + 2 * e1, box + 2 * e2), canvasH = Math.Max(box + 2 * e1, box + 2 * e2 + Math.Abs(s.O2));
-            float side = (canvasW - box) / 2f - Overlap, below = (canvasH - box) / 2f - Overlap + s.Offset;
+            int extent1 = BlurExtent(shadow.R1), extent2 = BlurExtent(shadow.R2);
+            int box = (2 * Math.Max(extent1, extent2)) + 1;
+            int canvasWidth = Math.Max(box + (2 * extent1), box + (2 * extent2));
+            int canvasHeight = Math.Max(box + (2 * extent1), box + (2 * extent2) + Math.Abs(shadow.O2));
+            float side = ((canvasWidth - box) / 2f) - Overlap;
+            float below = ((canvasHeight - box) / 2f) - Overlap + shadow.Offset;
             margin = Math.Max(margin, (int)MathF.Ceiling(MathF.Max(side, below))); // Large: 65 at the sides, 77 below
         }
+
         return new FrameStyle
         {
             Name = "breeze",
@@ -336,7 +445,7 @@ public sealed class FrameStyle
             OutlineContrast = outline ? contrast : 0,
             ResizeOutside = LargeSpacing,
             CornerAlong = 2 * LargeSpacing,
-            CornerFromTop = 4 + 2 * LargeSpacing,
+            CornerFromTop = 4 + (2 * LargeSpacing),
             Margin = margin + 1, // and a pixel for the outline
             TitleBarHeight = MathF.Max(fontHeight, button) + 8,
             ButtonsStart = start,
@@ -352,40 +461,104 @@ public sealed class FrameStyle
 
     /// <summary>
     /// Which edge a press at (<paramref name="x"/>, <paramref name="y"/>) resizes the floating window from, in
-    /// logical px from its top-left corner, the window <paramref name="w"/> x <paramref name="h"/>: from outside it
-    /// as far as <see cref="ResizeOutside"/>, a corner as far along an edge as <see cref="CornerAlong"/> (down a side
-    /// from the top, <see cref="CornerFromTop"/>), and with <see cref="ResizeInCorners"/> the curve cut from a rounded
-    /// corner too.
+    /// logical px from its top-left corner, the window <paramref name="width"/> x <paramref name="height"/>: from
+    /// outside it as far as <see cref="ResizeOutside"/>, a corner as far along an edge as <see cref="CornerAlong"/>
+    /// (down a side from the top, <see cref="CornerFromTop"/>), and with <see cref="ResizeInCorners"/> the curve cut
+    /// from a rounded corner too.
     /// </summary>
-    public FrameEdge EdgeAt(float x, float y, float w, float h)
+    public FrameEdge EdgeAt(float x, float y, float width, float height)
     {
         float reach = ResizeOutside;
-        if (x < -reach || y < -reach || x >= w + reach || y >= h + reach) return FrameEdge.None;
+        if (x < -reach || y < -reach || x >= width + reach || y >= height + reach)
+        {
+            return FrameEdge.None;
+        }
         // From the far edge a corner reaches CornerAlong px, Breeze counting the pixel at that distance and GTK not.
         float far = FarCornersExclusive ? 1 : 0;
-        bool nearBottom = h - y + far <= CornerAlong, nearRight = w - x + far <= CornerAlong;
-        if (x < 0) return y < CornerFromTop ? FrameEdge.TopLeft : nearBottom ? FrameEdge.BottomLeft : FrameEdge.Left;
-        if (x >= w) return y < CornerFromTop ? FrameEdge.TopRight : nearBottom ? FrameEdge.BottomRight : FrameEdge.Right;
-        if (y < 0) return x < CornerAlong ? FrameEdge.TopLeft : nearRight ? FrameEdge.TopRight : FrameEdge.Top;
-        if (y >= h) return x < CornerAlong ? FrameEdge.BottomLeft : nearRight ? FrameEdge.BottomRight : FrameEdge.Bottom;
-        if (!ResizeInCorners) return FrameEdge.None;
-        if (OutsideCurve(x, y, TopCorner)) return FrameEdge.TopLeft;
-        if (OutsideCurve(w - x, y, TopCorner)) return FrameEdge.TopRight;
-        if (OutsideCurve(x, h - y, BottomCorner)) return FrameEdge.BottomLeft;
-        if (OutsideCurve(w - x, h - y, BottomCorner)) return FrameEdge.BottomRight;
+        bool nearBottom = height - y + far <= CornerAlong, nearRight = width - x + far <= CornerAlong;
+        if (x < 0)
+        {
+            if (y < CornerFromTop)
+            {
+                return FrameEdge.TopLeft;
+            }
+
+            return nearBottom ? FrameEdge.BottomLeft : FrameEdge.Left;
+        }
+
+        if (x >= width)
+        {
+            if (y < CornerFromTop)
+            {
+                return FrameEdge.TopRight;
+            }
+
+            return nearBottom ? FrameEdge.BottomRight : FrameEdge.Right;
+        }
+
+        if (y < 0)
+        {
+            if (x < CornerAlong)
+            {
+                return FrameEdge.TopLeft;
+            }
+
+            return nearRight ? FrameEdge.TopRight : FrameEdge.Top;
+        }
+
+        if (y >= height)
+        {
+            if (x < CornerAlong)
+            {
+                return FrameEdge.BottomLeft;
+            }
+
+            return nearRight ? FrameEdge.BottomRight : FrameEdge.Bottom;
+        }
+
+        if (!ResizeInCorners)
+        {
+            return FrameEdge.None;
+        }
+
+        if (OutsideCurve(x, y, TopCorner))
+        {
+            return FrameEdge.TopLeft;
+        }
+
+        if (OutsideCurve(width - x, y, TopCorner))
+        {
+            return FrameEdge.TopRight;
+        }
+
+        if (OutsideCurve(x, height - y, BottomCorner))
+        {
+            return FrameEdge.BottomLeft;
+        }
+
+        if (OutsideCurve(width - x, height - y, BottomCorner))
+        {
+            return FrameEdge.BottomRight;
+        }
+
         return FrameEdge.None;
     }
 
     // (dx, dy) from a corner: in its r x r box and outside the circle of radius r centred r in from it.
-    private static bool OutsideCurve(float dx, float dy, float r)
+    private static bool OutsideCurve(float dx, float dy, float radius)
     {
-        if (r <= 0 || dx >= r || dy >= r) return false;
-        float cx = r - dx, cy = r - dy;
-        return cx * cx + cy * cy > r * r;
+        if (radius <= 0 || dx >= radius || dy >= radius)
+        {
+            return false;
+        }
+
+        float cx = radius - dx, cy = radius - dy;
+        return (cx * cx) + (cy * cy) > radius * radius;
     }
 
     // breezeboxshadowrenderer.cpp calculateBlurRadius(calculateBlurStdDev(radius)).
-    private static int BlurExtent(int radius) => Math.Max(2, (int)Math.Floor(radius * 0.5 * (3 * Math.Sqrt(2 * Math.PI) / 4 * 1.5) + 0.5));
+    private static int BlurExtent(int radius) =>
+        Math.Max(2, (int)Math.Floor((radius * 0.5 * (3 * Math.Sqrt(2 * Math.PI) / 4 * 1.5)) + 0.5));
 
     /// <summary>
     /// The shadow's layers at <paramref name="active"/> (0 inactive to 1 active) into <paramref name="into"/>, each
@@ -393,14 +566,19 @@ public sealed class FrameStyle
     /// </summary>
     public int ShadowsAt(float active, Span<FrameShadow> into)
     {
-        int n = Math.Min(Math.Min(Active.Length, Inactive.Length), into.Length);
-        for (int i = 0; i < n; i++)
+        int count = Math.Min(Math.Min(Active.Length, Inactive.Length), into.Length);
+        for (int i = 0; i < count; i++)
         {
-            FrameShadow a = Inactive[i], b = Active[i];
-            into[i] = new(a.X + (b.X - a.X) * active, a.Y + (b.Y - a.Y) * active, a.Sigma + (b.Sigma - a.Sigma) * active,
-                a.Spread + (b.Spread - a.Spread) * active, a.Alpha + (b.Alpha - a.Alpha) * active);
+            FrameShadow from = Inactive[i], to = Active[i];
+            into[i] = new(
+                from.X + ((to.X - from.X) * active),
+                from.Y + ((to.Y - from.Y) * active),
+                from.Sigma + ((to.Sigma - from.Sigma) * active),
+                from.Spread + ((to.Spread - from.Spread) * active),
+                from.Alpha + ((to.Alpha - from.Alpha) * active));
         }
-        return n;
+
+        return count;
     }
 
     /// <summary>
@@ -411,41 +589,71 @@ public sealed class FrameStyle
     public (float Progress, float Value) Fade(float fromProgress, float fromValue, bool toActive, double elapsed)
     {
         float target = toActive ? 1 : 0;
-        if (FadeSeconds <= 0) return (target, target);
+        if (FadeSeconds <= 0)
+        {
+            return (target, target);
+        }
+
         if (CssEaseOut)
         {
             // A CSS transition starts from what is shown, its duration cut by how much of the way is left (CSS
             // Transitions, reversing shortening), its curve run whole.
             float left = MathF.Abs(target - fromValue);
-            if (left <= 0) return (target, target);
-            float u = (float)Math.Clamp(elapsed / (FadeSeconds * left), 0, 1);
-            float v = fromValue + (target - fromValue) * CubicBezier(0, 0, 0.58f, 1, u);
-            return (v, v);
+            if (left <= 0)
+            {
+                return (target, target);
+            }
+
+            float fraction = (float)Math.Clamp(elapsed / (FadeSeconds * left), 0, 1);
+            float value = fromValue + ((target - fromValue) * CubicBezier(0, 0, 0.58f, 1, fraction));
+            return (value, value);
         }
+
         // QVariantAnimation keeps one progress, run backwards to deactivate, and Breeze swaps the curve with it.
         float step = (float)(elapsed / FadeSeconds);
-        float p = Math.Clamp(toActive ? fromProgress + step : fromProgress - step, 0, 1);
-        return (p, toActive ? 1 - (1 - p) * (1 - p) * (1 - p) : p * p * p);
+        float progress = Math.Clamp(toActive ? fromProgress + step : fromProgress - step, 0, 1);
+        float eased = toActive
+            ? 1 - ((1 - progress) * (1 - progress) * (1 - progress))
+            : progress * progress * progress;
+        return (progress, eased);
     }
 
     // y of a CSS cubic-bezier(x1, y1, x2, y2) at x, by bisection.
     private static float CubicBezier(float x1, float y1, float x2, float y2, float x)
     {
-        if (x <= 0) return 0;
-        if (x >= 1) return 1;
-        float lo = 0, hi = 1, t = x;
+        if (x <= 0)
+        {
+            return 0;
+        }
+
+        if (x >= 1)
+        {
+            return 1;
+        }
+
+        float low = 0, high = 1, along = x;
         for (int i = 0; i < 24; i++)
         {
-            t = (lo + hi) * 0.5f;
-            if (Bezier(x1, x2, t) < x) lo = t; else hi = t;
+            along = (low + high) * 0.5f;
+            if (Bezier(x1, x2, along) < x)
+            {
+                low = along;
+            }
+            else
+            {
+                high = along;
+            }
         }
-        return Bezier(y1, y2, t);
+
+        return Bezier(y1, y2, along);
     }
 
-    private static float Bezier(float a, float b, float t)
+    private static float Bezier(float control1, float control2, float along)
     {
-        float u = 1 - t;
-        return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t;
+        float remaining = 1 - along;
+        return (3 * remaining * remaining * along * control1)
+            + (3 * remaining * along * along * control2)
+            + (along * along * along);
     }
 
     // KConfig's cascade: $XDG_CONFIG_HOME (or ~/.config), then each of $XDG_CONFIG_DIRS (or /etc/xdg).
@@ -456,11 +664,20 @@ public sealed class FrameStyle
         if (string.IsNullOrEmpty(home))
         {
             string user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            if (!string.IsNullOrEmpty(user)) home = Path.Combine(user, ".config");
+            if (!string.IsNullOrEmpty(user))
+            {
+                home = Path.Combine(user, ".config");
+            }
         }
-        if (!string.IsNullOrEmpty(home)) dirs.Add(home);
+
+        if (!string.IsNullOrEmpty(home))
+        {
+            dirs.Add(home);
+        }
+
         string? more = Environment.GetEnvironmentVariable("XDG_CONFIG_DIRS");
-        dirs.AddRange(string.IsNullOrEmpty(more) ? ["/etc/xdg"] : more.Split(':', StringSplitOptions.RemoveEmptyEntries));
+        dirs.AddRange(
+            string.IsNullOrEmpty(more) ? ["/etc/xdg"] : more.Split(':', StringSplitOptions.RemoveEmptyEntries));
         return dirs;
     }
 
@@ -472,63 +689,159 @@ public sealed class FrameStyle
         {
             string path = Path.Combine(dir, file);
             string[] lines;
-            try { if (!File.Exists(path)) continue; lines = File.ReadAllLines(path); }
-            catch (IOException) { continue; }
-            catch (UnauthorizedAccessException) { continue; }
+            try
+            {
+                if (!File.Exists(path))
+                {
+                    continue;
+                }
+
+                lines = File.ReadAllLines(path);
+            }
+            catch (IOException)
+            {
+                continue;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                continue;
+            }
+
             bool inGroup = false;
             foreach (string raw in lines)
             {
                 string line = raw.Trim();
-                if (line.Length == 0 || line[0] == '#') continue;
-                if (line[0] == '[') { inGroup = line == "[" + group + "]"; continue; }
-                if (!inGroup) continue;
-                int eq = line.IndexOf('=');
-                if (eq <= 0) continue;
-                string key = line[..eq].Trim();
+                if (line.Length == 0 || line[0] == '#')
+                {
+                    continue;
+                }
+
+                if (line[0] == '[')
+                {
+                    inGroup = line == "[" + group + "]";
+                    continue;
+                }
+
+                if (!inGroup)
+                {
+                    continue;
+                }
+
+                int equalsAt = line.IndexOf('=');
+                if (equalsAt <= 0)
+                {
+                    continue;
+                }
+
+                string key = line[..equalsAt].Trim();
                 int locale = key.IndexOf('[');
-                if (locale >= 0) continue; // a localised or flagged key ([$e], [de]): not one of ours
-                values.TryAdd(key, line[(eq + 1)..].Trim());
+                if (locale >= 0)
+                {
+                    continue; // a localised or flagged key ([$e], [de]): not one of ours
+                }
+
+                values.TryAdd(key, line[(equalsAt + 1)..].Trim());
             }
         }
+
         return values;
     }
 
-    /// <summary>QColor::lighter (factor 150) and darker (200): the HSV value scaled, saturation giving way past white.</summary>
-    public static ColorF QtLighter(ColorF c, float factor)
+    /// <summary>
+    /// QColor::lighter (factor 150) and darker (200): the HSV value scaled, saturation giving way past white.
+    /// </summary>
+    public static ColorF QtLighter(ColorF color, float factor)
     {
-        float max = MathF.Max(c.R, MathF.Max(c.G, c.B)), min = MathF.Min(c.R, MathF.Min(c.G, c.B));
-        float h = 0, sat = max > 0 ? (max - min) / max : 0, v = max;
+        float max = MathF.Max(color.R, MathF.Max(color.G, color.B));
+        float min = MathF.Min(color.R, MathF.Min(color.G, color.B));
+        float hue = 0;
+        float saturation = max > 0 ? (max - min) / max : 0;
+        float value = max;
         if (max > min)
         {
-            float d = max - min;
-            h = max == c.R ? (c.G - c.B) / d : max == c.G ? 2 + (c.B - c.R) / d : 4 + (c.R - c.G) / d;
-            if (h < 0) h += 6;
+            float chroma = max - min;
+            if (max == color.R)
+            {
+                hue = (color.G - color.B) / chroma;
+            }
+            else if (max == color.G)
+            {
+                hue = 2 + ((color.B - color.R) / chroma);
+            }
+            else
+            {
+                hue = 4 + ((color.R - color.G) / chroma);
+            }
+
+            if (hue < 0)
+            {
+                hue += 6;
+            }
         }
-        v *= factor;
-        if (v > 1) { sat = MathF.Max(0, sat - (v - 1)); v = 1; }
-        int i = (int)MathF.Floor(h) % 6;
-        float fr = h - MathF.Floor(h), p = v * (1 - sat), q = v * (1 - sat * fr), t = v * (1 - sat * (1 - fr));
-        return i switch
+
+        value *= factor;
+        if (value > 1)
         {
-            0 => new(v, t, p, c.A), 1 => new(q, v, p, c.A), 2 => new(p, v, t, c.A),
-            3 => new(p, q, v, c.A), 4 => new(t, p, v, c.A), _ => new(v, p, q, c.A),
+            saturation = MathF.Max(0, saturation - (value - 1));
+            value = 1;
+        }
+
+        int sector = (int)MathF.Floor(hue) % 6;
+        float fraction = hue - MathF.Floor(hue);
+        float lowest = value * (1 - saturation);
+        float falling = value * (1 - (saturation * fraction));
+        float rising = value * (1 - (saturation * (1 - fraction)));
+        return sector switch
+        {
+            0 => new(value, rising, lowest, color.A),
+            1 => new(falling, value, lowest, color.A),
+            2 => new(lowest, value, rising, color.A),
+            3 => new(lowest, falling, value, color.A),
+            4 => new(rising, lowest, value, color.A),
+            _ => new(value, lowest, falling, color.A),
         };
     }
 
-    private static int ParseInt(string? s, int fallback) => int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : fallback;
-    private static float ParseFloat(string? s, float fallback) => float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : fallback;
-    private static bool ParseBool(string? s, bool fallback) => s == null ? fallback : s.Equals("true", StringComparison.OrdinalIgnoreCase) || s is "1" or "on" or "yes";
+    private static int ParseInt(string? text, int fallback) =>
+        int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : fallback;
+
+    private static float ParseFloat(string? text, float fallback) =>
+        float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value) ? value : fallback;
+
+    private static bool ParseBool(string? text, bool fallback) =>
+        text == null
+            ? fallback
+            : text.Equals("true", StringComparison.OrdinalIgnoreCase) || text is "1" or "on" or "yes";
+
 
     // KConfig's colour: "r,g,b" or "r,g,b,a", 0 to 255, or #rrggbb.
-    private static ColorF? ParseColor(string? s)
+    private static ColorF? ParseColor(string? text)
     {
-        if (string.IsNullOrWhiteSpace(s)) return null;
-        if (s[0] == '#') return ColorF.TryParseHex(s, out ColorF c) ? c : null;
-        string[] parts = s.Split(',');
-        if (parts.Length is < 3 or > 4) return null;
-        Span<float> v = stackalloc float[4] { 255, 255, 255, 255 };
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        if (text[0] == '#')
+        {
+            return ColorF.TryParseHex(text, out ColorF color) ? color : null;
+        }
+
+        string[] parts = text.Split(',');
+        if (parts.Length is < 3 or > 4)
+        {
+            return null;
+        }
+
+        Span<float> channels = [255, 255, 255, 255];
         for (int i = 0; i < parts.Length; i++)
-            if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v[i])) return null;
-        return new ColorF(v[0] / 255, v[1] / 255, v[2] / 255, v[3] / 255);
+        {
+            if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out channels[i]))
+            {
+                return null;
+            }
+        }
+
+        return new ColorF(channels[0] / 255, channels[1] / 255, channels[2] / 255, channels[3] / 255);
     }
 }

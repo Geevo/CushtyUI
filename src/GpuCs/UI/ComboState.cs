@@ -8,15 +8,21 @@ public enum ComboEvent : byte
     None,
     /// <summary>The text was edited: filter the suggestions for <see cref="ComboState.Editor"/>'s text.</summary>
     Edited,
-    /// <summary>A suggestion was taken: <see cref="ComboState.Picked"/> is its index, <see cref="ComboState.Value"/> its text.</summary>
+    /// <summary>
+    /// A suggestion was taken: <see cref="ComboState.Picked"/> is its index, <see cref="ComboState.Value"/> its text.
+    /// </summary>
     Picked,
-    /// <summary>Text that isn't a suggestion was accepted (Enter, or focus leaving): <see cref="ComboState.Value"/>.</summary>
+    /// <summary>
+    /// Text that isn't a suggestion was accepted (Enter, or focus leaving): <see cref="ComboState.Value"/>.
+    /// </summary>
     Committed,
     /// <summary>A chip field gained a chip (the last in <see cref="ChipState.Chips"/>).</summary>
     ChipAdded,
     /// <summary>A chip field lost a chip: <see cref="ChipState.Removed"/> is its text.</summary>
     ChipRemoved,
-    /// <summary>A chip field was asked for a chip it has: <see cref="ChipState.Refused"/> is its text, left in the field.</summary>
+    /// <summary>
+    /// A chip field was asked for a chip it has: <see cref="ChipState.Refused"/> is its text, left in the field.
+    /// </summary>
     ChipRefused,
 }
 
@@ -27,16 +33,15 @@ public enum ComboEvent : byte
 /// text keeps the focus, and Enter or a click takes a suggestion into the text. Escape closes the list, and with it
 /// closed clears the text.
 /// </summary>
-public class ComboState : ICommitField
+/// <param name="mustMatch">The text must be one of the suggestions: other text is put back on Enter or leaving.</param>
+public class ComboState(bool mustMatch = false) : ICommitField
 {
-    /// <param name="mustMatch">The text must be one of the suggestions: other text is put back on Enter or leaving.</param>
-    public ComboState(bool mustMatch = false) => MustMatch = mustMatch;
 
     /// <summary>The text being typed.</summary>
     public TextEditor Editor { get; } = new();
 
     /// <summary>Only a suggestion can be accepted; other text goes back to <see cref="Value"/>.</summary>
-    public bool MustMatch { get; set; }
+    public bool MustMatch { get; set; } = mustMatch;
 
     /// <summary>The list of suggestions is open (it shows when there are any).</summary>
     public bool IsOpen { get; internal set; }
@@ -70,29 +75,35 @@ public class ComboState : ICommitField
     }
 
     // The suggestions of the last render (the app's list, not copied).
-    internal IReadOnlyList<string> Suggestions = Array.Empty<string>();
+    internal IReadOnlyList<string> Suggestions = [];
     internal int Count;
 
-    internal string Suggestion(int i) => (uint)i < (uint)Count ? Suggestions[i] : "";
+    internal string Suggestion(int index) => (uint)index < (uint)Count ? Suggestions[index] : "";
 
     // The suggestion that is the text (ignoring case), or -1.
     internal int MatchIndex()
     {
         ReadOnlySpan<char> text = Editor.Text;
         for (int i = 0; i < Count; i++)
-            if (text.Equals(Suggestions[i], StringComparison.OrdinalIgnoreCase)) return i;
+        {
+            if (text.Equals(Suggestions[i], StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
         return -1;
     }
 
     // Takes suggestion i: in a combo box it becomes the text; a chip field makes it a chip.
-    internal virtual bool Take(int i)
+    internal virtual bool Take(int index)
     {
         Close();
-        string s = Suggestion(i);
-        Picked = i;
+        string suggestion = Suggestion(index);
+        Picked = index;
         Event = ComboEvent.Picked;
-        Value = s;
-        Editor.SetText(s);
+        Value = suggestion;
+        Editor.SetText(suggestion);
         return true;
     }
 
@@ -104,15 +115,29 @@ public class ComboState : ICommitField
         int match = MatchIndex();
         if (match >= 0 && (MustMatch || Editor.Text.SequenceEqual(Suggestion(match))))
         {
-            if (Editor.Text.SequenceEqual(Value) && Picked == match) return false;
+            if (Editor.Text.SequenceEqual(Value) && Picked == match)
+            {
+                return false;
+            }
+
             return Take(match);
         }
+
         if (MustMatch)
         {
-            if (!Editor.Text.SequenceEqual(Value)) Editor.SetText(Value);
+            if (!Editor.Text.SequenceEqual(Value))
+            {
+                Editor.SetText(Value);
+            }
+
             return false;
         }
-        if (Editor.Text.SequenceEqual(Value)) return false;
+
+        if (Editor.Text.SequenceEqual(Value))
+        {
+            return false;
+        }
+
         Value = StringOf(Editor.Text);
         Picked = -1;
         Event = ComboEvent.Committed;
@@ -121,16 +146,27 @@ public class ComboState : ICommitField
 
     bool ICommitField.Commit() => Accept();
 
-    // Typed text accepted lately, so accepting the same text again (a chip removed and typed again) makes no new string.
+    // Typed text accepted lately, so accepting the same text again (a chip removed and typed again) makes no new
+    // string.
     private readonly string[] _recent = new string[16];
     private int _recentNext;
 
     // The text as a string: one accepted lately if it is the same, else a new one (remembered).
     internal string StringOf(ReadOnlySpan<char> text)
     {
-        if (text.IsEmpty) return "";
-        foreach (string? s in _recent)
-            if (s != null && text.SequenceEqual(s)) return s;
+        if (text.IsEmpty)
+        {
+            return "";
+        }
+
+        foreach (string? recent in _recent)
+        {
+            if (recent != null && text.SequenceEqual(recent))
+            {
+                return recent;
+            }
+        }
+
         string made = text.ToString();
         _recent[_recentNext] = made;
         _recentNext = (_recentNext + 1) % _recent.Length;
@@ -146,7 +182,7 @@ public class ComboState : ICommitField
 public sealed class ChipState : ComboState
 {
     /// <summary>The chips, in order. The app may change it between renders.</summary>
-    public List<string> Chips { get; } = new();
+    public List<string> Chips { get; } = [];
 
     /// <summary>The chip last refused as already there (for <see cref="ComboEvent.ChipRefused"/>).</summary>
     public string Refused { get; internal set; } = "";
@@ -159,8 +195,16 @@ public sealed class ChipState : ComboState
     private readonly Dictionary<string, string> _removeNames = new(StringComparer.Ordinal);
     internal string RemoveName(string label)
     {
-        if (_removeNames.TryGetValue(label, out string? name)) return name;
-        if (_removeNames.Count > 4 * Chips.Count + 32) _removeNames.Clear();
+        if (_removeNames.TryGetValue(label, out string? name))
+        {
+            return name;
+        }
+
+        if (_removeNames.Count > (4 * Chips.Count) + 32)
+        {
+            _removeNames.Clear();
+        }
+
         return _removeNames[label] = "Remove " + label;
     }
 
@@ -170,25 +214,34 @@ public sealed class ChipState : ComboState
     /// <summary>The chip selected by Backspace or the arrows (the next Backspace removes it), or -1.</summary>
     public int SelectedChip { get; internal set; } = -1;
 
-    internal override bool Take(int i)
+    internal override bool Take(int index)
     {
         Close();
-        Picked = i;
-        return Add(Suggestion(i));
+        Picked = index;
+        return Add(Suggestion(index));
     }
 
     internal override bool Accept()
     {
         Close();
         ReadOnlySpan<char> text = Editor.Text.Trim();
-        if (text.IsEmpty) return false;
+        if (text.IsEmpty)
+        {
+            return false;
+        }
+
         int match = MatchIndex();
         if (match >= 0)
         {
             Picked = match;
             return Add(Suggestion(match));
         }
-        if (MustMatch) return false; // left in the text to correct
+
+        if (MustMatch)
+        {
+            return false; // left in the text to correct
+        }
+
         Picked = -1;
         return Add(StringOf(text));
     }
@@ -196,13 +249,18 @@ public sealed class ChipState : ComboState
     private bool Add(string chip)
     {
         if (!AllowDuplicates)
+        {
             foreach (string had in Chips)
+            {
                 if (string.Equals(had, chip, StringComparison.OrdinalIgnoreCase))
                 {
                     Refused = had;
                     Event = ComboEvent.ChipRefused;
                     return true; // the app hears of it; the text stays to correct
                 }
+            }
+        }
+
         Chips.Add(chip);
         Editor.SetText("");
         SelectedChip = -1;
@@ -210,11 +268,15 @@ public sealed class ChipState : ComboState
         return true;
     }
 
-    internal bool RemoveAt(int i)
+    internal bool RemoveAt(int index)
     {
-        if ((uint)i >= (uint)Chips.Count) return false;
-        Removed = Chips[i];
-        Chips.RemoveAt(i);
+        if ((uint)index >= (uint)Chips.Count)
+        {
+            return false;
+        }
+
+        Removed = Chips[index];
+        Chips.RemoveAt(index);
         Event = ComboEvent.ChipRemoved;
         SelectedChip = -1;
         return true;

@@ -11,15 +11,13 @@ public readonly record struct ImageEntry(int X, int Y, int Width, int Height);
 /// one at least as large as the image is drawn, so sampling it bilinearly minifies by less than 2×. Memory is
 /// bounded: the page grows by doubling to its maximum, then is cleared and refilled from what is on screen.
 /// </summary>
-public sealed class ImageCache
+public sealed class ImageCache(int initialSize = 256, int maxSize = 4096)
 {
     private readonly Dictionary<long, ImageEntry> _entries = new(64);
     private readonly Dictionary<int, ImageSource> _sources = new(64);
 
-    public ImageCache(int initialSize = 256, int maxSize = 4096) => Page = new AtlasPage(4, initialSize, maxSize);
-
     /// <summary>The atlas page: premultiplied RGBA.</summary>
-    public AtlasPage Page { get; }
+    public AtlasPage Page { get; } = new AtlasPage(4, initialSize, maxSize);
 
     /// <summary>Times the page was full at its maximum size and was cleared.</summary>
     public int Resets { get; private set; }
@@ -39,15 +37,28 @@ public sealed class ImageCache
     {
         if (_sources.TryGetValue(id, out ImageSource? source))
         {
-            if (!source.IsDisposed) return source;
+            if (!source.IsDisposed)
+            {
+                return source;
+            }
+
             _sources.Remove(id); // its texels stay until the next clear
             return null;
         }
+
         source = ImageSource.Find(id);
-        if (source == null || source.State != ImageState.Ready) return null;
+        if (source == null || source.State != ImageState.Ready)
+        {
+            return null;
+        }
+
         int capacity = _sources.Capacity;
         _sources[id] = source;
-        if (_sources.Capacity != capacity) _lookupGrowths++;
+        if (_sources.Capacity != capacity)
+        {
+            _lookupGrowths++;
+        }
+
         return source;
     }
 
@@ -59,28 +70,49 @@ public sealed class ImageCache
     {
         ReadOnlySpan<ImageLevel> levels = source.Levels;
         int level = levels.Length - 1;
-        while (level > 0 && (levels[level].Width < pixelWidth - 0.01f || levels[level].Height < pixelHeight - 0.01f)) level--;
-        while (level < levels.Length - 1 && !Page.CanEverFit(levels[level].Width, levels[level].Height)) level++;
+        while (level > 0 && (levels[level].Width < pixelWidth - 0.01f || levels[level].Height < pixelHeight - 0.01f))
+        {
+            level--;
+        }
+
+        while (level < levels.Length - 1 && !Page.CanEverFit(levels[level].Width, levels[level].Height))
+        {
+            level++;
+        }
+
         return level;
     }
 
-    /// <summary>The atlas entry for a level, copying it in on first use. Callers watch <see cref="Resets"/> and redo the frame.</summary>
+    /// <summary>
+    /// The atlas entry for a level, copying it in on first use. Callers watch <see cref="Resets"/> and redo the frame.
+    /// </summary>
     public ImageEntry Get(ImageSource source, int level)
     {
         long key = ((long)source.Id << 6) | (uint)level;
-        if (_entries.TryGetValue(key, out ImageEntry entry)) return entry;
-        ImageLevel l = source.Levels[level];
-        if (!Page.Allocate(l.Width, l.Height, out int x, out int y))
+        if (_entries.TryGetValue(key, out ImageEntry entry))
+        {
+            return entry;
+        }
+
+        ImageLevel levelImage = source.Levels[level];
+        if (!Page.Allocate(levelImage.Width, levelImage.Height, out int x, out int y))
         {
             Clear();
-            if (!Page.Allocate(l.Width, l.Height, out x, out y))
+            if (!Page.Allocate(levelImage.Width, levelImage.Height, out x, out y))
+            {
                 throw new InvalidOperationException("Image level did not fit an empty atlas page.");
+            }
         }
-        Page.Blit(l.Pixels, l.Width, l.Height, x, y);
-        entry = new ImageEntry(x, y, l.Width, l.Height);
+
+        Page.Blit(levelImage.Pixels, levelImage.Width, levelImage.Height, x, y);
+        entry = new ImageEntry(x, y, levelImage.Width, levelImage.Height);
         int capacity = _entries.Capacity;
         _entries[key] = entry;
-        if (_entries.Capacity != capacity) _lookupGrowths++;
+        if (_entries.Capacity != capacity)
+        {
+            _lookupGrowths++;
+        }
+
         LevelsAdded++;
         return entry;
     }

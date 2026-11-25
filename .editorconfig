@@ -135,8 +135,8 @@ dotnet_naming_rule.locals_are_camel.symbols = locals_and_parameters
 dotnet_naming_rule.locals_are_camel.style = camel
 dotnet_naming_rule.locals_are_camel.severity = suggestion
 
-# Rewritten to the style: its rules fail the build here.
-[samples/Gallery/**.cs]
+# Rewritten to the style: its rules fail the build here. Tests are next.
+[{samples/Gallery/**.cs,src/**.cs}]
 dotnet_analyzer_diagnostic.category-Style.severity = warning
 # Off: unused usings (need documentation files), cases a switch leaves to its default, and simplifications of taste.
 dotnet_diagnostic.IDE0005.severity = none
@@ -156,3 +156,7 @@ dotnet_diagnostic.IDE2003.severity = warning
 # A using block round an element's children shows where the element ends: never a using declaration instead.
 dotnet_diagnostic.IDE0063.severity = none
 dotnet_diagnostic.IDE0161.severity = none
+
+# The spelling files keep the namespace of the text they check, GpuCs.Text, rather than their folder's.
+[src/GpuCs/Text/Spelling/**.cs]
+dotnet_diagnostic.IDE0130.severity = none

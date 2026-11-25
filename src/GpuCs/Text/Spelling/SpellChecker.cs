@@ -8,7 +8,9 @@ namespace GpuCs.Text;
 /// </summary>
 public interface ISpellChecker
 {
-    /// <summary>True if <paramref name="word"/> is spelled right (or there is nothing to check it against). Must not allocate.</summary>
+    /// <summary>
+    /// True if <paramref name="word"/> is spelled right (or there is nothing to check it against). Must not allocate.
+    /// </summary>
     bool Check(ReadOnlySpan<char> word);
 
     /// <summary>Up to <paramref name="max"/> words <paramref name="word"/> might have meant, best first.</summary>
@@ -17,7 +19,10 @@ public interface ISpellChecker
     /// <summary>Characters besides letters that belong inside a word (an apostrophe, say).</summary>
     ReadOnlySpan<char> WordChars { get; }
 
-    /// <summary>Goes up whenever answers may have changed (a word learned or ignored, a dictionary loaded), so fields check again.</summary>
+    /// <summary>
+    /// Goes up whenever answers may have changed (a word learned or ignored, a dictionary loaded), so fields check
+    /// again.
+    /// </summary>
     int Version { get; }
 }
 
@@ -29,7 +34,8 @@ public interface ISpellChecker
 /// </summary>
 public sealed class SpellChecker : ISpellChecker
 {
-    private static readonly List<string> s_folders = ["/usr/share/hunspell", "/usr/share/myspell", "/usr/share/myspell/dicts"];
+    private static readonly List<string> Folders =
+        ["/usr/share/hunspell", "/usr/share/myspell", "/usr/share/myspell/dicts"];
 
     private volatile HunspellDictionary[] _dictionaries = [];
     private readonly HashSet<string> _learned = new(StringComparer.Ordinal);
@@ -43,7 +49,10 @@ public sealed class SpellChecker : ISpellChecker
     /// <summary>Raised on the loading thread when dictionaries finish loading. A window wakes for it.</summary>
     public event Action? Changed;
 
-    /// <summary>A checker for <paramref name="languages"/> (such as "en_GB"), or the system's language if none are given. Load with <see cref="LoadAsync"/> or <see cref="Load"/>.</summary>
+    /// <summary>
+    /// A checker for <paramref name="languages"/> (such as "en_GB"), or the system's language if none are given. Load
+    /// with <see cref="LoadAsync"/> or <see cref="Load"/>.
+    /// </summary>
     public SpellChecker(params string[] languages)
     {
         _learnedLookup = _learned.GetAlternateLookup<ReadOnlySpan<char>>();
@@ -51,24 +60,47 @@ public sealed class SpellChecker : ISpellChecker
         _languages = languages.Length > 0 ? languages : [SystemLanguage()];
     }
 
-    /// <summary>Adds a folder of <c>.aff</c> and <c>.dic</c> files to search first (an app's own dictionaries).</summary>
+    /// <summary>
+    /// Adds a folder of <c>.aff</c> and <c>.dic</c> files to search first (an app's own dictionaries).
+    /// </summary>
     public static void AddFolder(string folder)
     {
-        lock (s_folders) if (!s_folders.Contains(folder)) s_folders.Insert(0, folder);
+        lock (Folders)
+        {
+            if (!Folders.Contains(folder))
+            {
+                Folders.Insert(0, folder);
+            }
+        }
     }
 
-    /// <summary>The language of the session (<c>LANGUAGE</c>, <c>LC_ALL</c>, <c>LC_MESSAGES</c>, <c>LANG</c>), as "en_GB"; "en_US" if none is set.</summary>
+    /// <summary>
+    /// The language of the session (<c>LANGUAGE</c>, <c>LC_ALL</c>, <c>LC_MESSAGES</c>, <c>LANG</c>), as "en_GB";
+    /// "en_US" if none is set.
+    /// </summary>
     public static string SystemLanguage()
     {
         foreach (string name in (ReadOnlySpan<string>)["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"])
         {
-            string? v = Environment.GetEnvironmentVariable(name);
-            if (string.IsNullOrEmpty(v)) continue;
-            string first = v.Split(':')[0];
+            string? value = Environment.GetEnvironmentVariable(name);
+            if (string.IsNullOrEmpty(value))
+            {
+                continue;
+            }
+
+            string first = value.Split(':')[0];
             int cut = first.IndexOfAny(['.', '@']);
-            if (cut >= 0) first = first[..cut];
-            if (first.Length >= 2 && first != "C" && first != "POSIX") return first.Replace('-', '_');
+            if (cut >= 0)
+            {
+                first = first[..cut];
+            }
+
+            if (first.Length >= 2 && first != "C" && first != "POSIX")
+            {
+                return first.Replace('-', '_');
+            }
         }
+
         return "en_US";
     }
 
@@ -77,16 +109,28 @@ public sealed class SpellChecker : ISpellChecker
     {
         var found = new SortedSet<string>(StringComparer.Ordinal);
         string[] folders;
-        lock (s_folders) folders = [.. s_folders];
+        lock (Folders)
+        {
+            folders = [.. Folders];
+        }
+
         foreach (string folder in folders)
         {
-            if (!Directory.Exists(folder)) continue;
+            if (!Directory.Exists(folder))
+            {
+                continue;
+            }
+
             foreach (string aff in Directory.EnumerateFiles(folder, "*.aff"))
             {
                 string name = Path.GetFileNameWithoutExtension(aff);
-                if (File.Exists(Path.ChangeExtension(aff, ".dic"))) found.Add(name);
+                if (File.Exists(Path.ChangeExtension(aff, ".dic")))
+                {
+                    found.Add(name);
+                }
             }
         }
+
         return [.. found];
     }
 
@@ -94,13 +138,23 @@ public sealed class SpellChecker : ISpellChecker
     public static string? Find(string language)
     {
         string[] folders;
-        lock (s_folders) folders = [.. s_folders];
+        lock (Folders)
+        {
+            folders = [.. Folders];
+        }
+
         foreach (string name in Candidates(language))
+        {
             foreach (string folder in folders)
             {
-                string b = Path.Combine(folder, name);
-                if (File.Exists(b + ".aff") && File.Exists(b + ".dic")) return b;
+                string basePath = Path.Combine(folder, name);
+                if (File.Exists(basePath + ".aff") && File.Exists(basePath + ".dic"))
+                {
+                    return basePath;
+                }
             }
+        }
+
         return null;
     }
 
@@ -111,16 +165,30 @@ public sealed class SpellChecker : ISpellChecker
         yield return language.Replace('_', '-');
         int cut = language.IndexOfAny(['_', '-']);
         string lang = cut > 0 ? language[..cut] : language;
-        if (lang != language) yield return lang;
-        foreach (string a in Available())
-            if (a.StartsWith(lang + "_", StringComparison.Ordinal)) { yield return a; yield break; }
+        if (lang != language)
+        {
+            yield return lang;
+        }
+
+        foreach (string available in Available())
+        {
+            if (available.StartsWith(lang + "_", StringComparison.Ordinal))
+            {
+                yield return available;
+                yield break;
+            }
+        }
     }
 
     /// <summary>The chosen languages. Setting them loads the new dictionaries (on this thread).</summary>
     public string[] Languages
     {
         get => _languages;
-        set { _languages = value; Load(); }
+        set
+        {
+            _languages = value;
+            Load();
+        }
     }
 
     /// <summary>The dictionaries loaded, in the order of <see cref="Languages"/> (those found).</summary>
@@ -135,16 +203,38 @@ public sealed class SpellChecker : ISpellChecker
         var list = new List<HunspellDictionary>();
         foreach (string lang in _languages)
         {
-            string? b = Find(lang);
-            if (b == null) continue;
-            try { list.Add(HunspellDictionary.Load(b + ".aff", b + ".dic")); }
-            catch (IOException) { }
-            catch (InvalidDataException) { }
+            string? basePath = Find(lang);
+            if (basePath == null)
+            {
+                continue;
+            }
+
+            try
+            {
+                list.Add(HunspellDictionary.Load(basePath + ".aff", basePath + ".dic"));
+            }
+            catch (IOException)
+            {
+                // a dictionary that can't be read is left out
+            }
+            catch (InvalidDataException)
+            {
+                // and so is one that isn't a dictionary
+            }
         }
+
         var chars = new StringBuilder("'’");
-        foreach (HunspellDictionary d in list)
-            foreach (char c in d.WordChars)
-                if (!char.IsDigit(c) && chars.ToString().IndexOf(c) < 0) chars.Append(c);
+        foreach (HunspellDictionary dictionary in list)
+        {
+            foreach (char character in dictionary.WordChars)
+            {
+                if (!char.IsDigit(character) && chars.ToString().IndexOf(character) < 0)
+                {
+                    chars.Append(character);
+                }
+            }
+        }
+
         _wordChars = chars.ToString();
         _dictionaries = [.. list];
         IsLoaded = true;
@@ -172,26 +262,48 @@ public sealed class SpellChecker : ISpellChecker
     {
         scoped ReadOnlySpan<char> word = input;
         HunspellDictionary[] dicts = _dictionaries;
-        if (dicts.Length == 0 || word.IsEmpty) return true;
-        if (_learned.Count > 0 && (_learnedLookup.Contains(word) || LearnedLower(word))) return true;
-        if (_ignored.Count > 0 && _ignoredLookup.Contains(word)) return true;
+        if (dicts.Length == 0 || word.IsEmpty)
+        {
+            return true;
+        }
+
+        if (_learned.Count > 0 && (_learnedLookup.Contains(word) || LearnedLower(word)))
+        {
+            return true;
+        }
+
+        if (_ignored.Count > 0 && _ignoredLookup.Contains(word))
+        {
+            return true;
+        }
         // A typographic apostrophe checks as a straight one; dictionaries that list ’ map it back with ICONV.
-        Span<char> buf = stackalloc char[Math.Min(word.Length, 256)];
+        Span<char> straight = stackalloc char[Math.Min(word.Length, 256)];
         if (input.Length <= 256 && input.IndexOf('’') >= 0)
         {
-            input.CopyTo(buf);
-            buf[..input.Length].Replace('’', '\'');
-            word = buf[..input.Length];
+            input.CopyTo(straight);
+            straight[..input.Length].Replace('’', '\'');
+            word = straight[..input.Length];
         }
-        foreach (HunspellDictionary d in dicts)
-            if (d.Check(word)) return true;
+
+        foreach (HunspellDictionary dictionary in dicts)
+        {
+            if (dictionary.Check(word))
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
     // "Gpucs" at the start of a sentence is right if "gpucs" was learned.
     private bool LearnedLower(ReadOnlySpan<char> word)
     {
-        if (word.Length > 128 || !char.IsUpper(word[0])) return false;
+        if (word.Length > 128 || !char.IsUpper(word[0]))
+        {
+            return false;
+        }
+
         Span<char> lower = stackalloc char[word.Length];
         word.ToLowerInvariant(lower);
         return _learnedLookup.Contains(lower);
@@ -200,32 +312,63 @@ public sealed class SpellChecker : ISpellChecker
     public string[] Suggest(ReadOnlySpan<char> word, int max = 5)
     {
         HunspellDictionary[] dicts = _dictionaries;
-        string w = word.ToString().Replace('’', '\'');
-        if (dicts.Length == 1) return Typographic(dicts[0].Suggest(w, max), word);
+        string plain = word.ToString().Replace('’', '\'');
+        if (dicts.Length == 1)
+        {
+            return Typographic(dicts[0].Suggest(plain, max), word);
+        }
         // several dictionaries: take turns, so each language's best comes first
         var lists = new List<string[]>();
-        foreach (HunspellDictionary d in dicts) lists.Add(d.Suggest(w, max));
+        foreach (HunspellDictionary dictionary in dicts)
+        {
+            lists.Add(dictionary.Suggest(plain, max));
+        }
+
         var all = new List<string>();
         for (int i = 0; all.Count < max; i++)
         {
             bool any = false;
-            foreach (string[] l in lists)
+            foreach (string[] list in lists)
             {
-                if (i >= l.Length) continue;
+                if (i >= list.Length)
+                {
+                    continue;
+                }
+
                 any = true;
-                if (!all.Contains(l[i])) all.Add(l[i]);
-                if (all.Count == max) break;
+                if (!all.Contains(list[i]))
+                {
+                    all.Add(list[i]);
+                }
+
+                if (all.Count == max)
+                {
+                    break;
+                }
             }
-            if (!any) break;
+
+            if (!any)
+            {
+                break;
+            }
         }
+
         return Typographic([.. all], word);
     }
 
     // The person typed ’: suggest with ’ too.
     private static string[] Typographic(string[] list, ReadOnlySpan<char> word)
     {
-        if (word.IndexOf('’') < 0) return list;
-        for (int i = 0; i < list.Length; i++) list[i] = list[i].Replace('\'', '’');
+        if (word.IndexOf('’') < 0)
+        {
+            return list;
+        }
+
+        for (int i = 0; i < list.Length; i++)
+        {
+            list[i] = list[i].Replace('\'', '’');
+        }
+
         return list;
     }
 
@@ -240,9 +383,13 @@ public sealed class SpellChecker : ISpellChecker
             {
                 foreach (string line in File.ReadAllLines(value))
                 {
-                    string w = line.Trim();
-                    if (w.Length > 0) _learned.Add(w);
+                    string trimmed = line.Trim();
+                    if (trimmed.Length > 0)
+                    {
+                        _learned.Add(trimmed);
+                    }
                 }
+
                 Interlocked.Increment(ref _version);
             }
         }
@@ -257,18 +404,34 @@ public sealed class SpellChecker : ISpellChecker
     {
         // The file is a word a line, each trimmed as it's read: a word with a line's end in it would come back two.
         if (string.IsNullOrWhiteSpace(word) || word.AsSpan().IndexOfAnyInRange('\0', '\u001f') >= 0
-            || word.Trim().Length != word.Length || !_learned.Add(word)) return;
+            || word.Trim().Length != word.Length || !_learned.Add(word))
+        {
+            return;
+        }
+
         Interlocked.Increment(ref _version);
-        if (_learnedFile == null) return;
+        if (_learnedFile == null)
+        {
+            return;
+        }
+
         string? dir = Path.GetDirectoryName(_learnedFile);
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
         File.AppendAllText(_learnedFile, word + "\n");
     }
 
     /// <summary>Takes a learned word out again.</summary>
     public void Forget(string word)
     {
-        if (!_learned.Remove(word)) return;
+        if (!_learned.Remove(word))
+        {
+            return;
+        }
+
         Interlocked.Increment(ref _version);
         if (_learnedFile != null)
         {
@@ -281,7 +444,11 @@ public sealed class SpellChecker : ISpellChecker
     /// <summary>Stops marking a word until the app closes.</summary>
     public void Ignore(string word)
     {
-        if (string.IsNullOrEmpty(word) || !_ignored.Add(word)) return;
+        if (string.IsNullOrEmpty(word) || !_ignored.Add(word))
+        {
+            return;
+        }
+
         Interlocked.Increment(ref _version);
     }
 }

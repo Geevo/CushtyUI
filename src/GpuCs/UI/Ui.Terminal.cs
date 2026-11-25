@@ -18,14 +18,22 @@ public sealed record TerminalColors(ColorF Background, ColorF Foreground, ColorF
         ArgumentNullException.ThrowIfNull(theme);
         TerminalColors? last = theme.IsDark ? s_lastDark : s_lastLight;
         if (last != null && last.Background == theme.Background && last.Foreground == theme.Text)
+        {
             return last;
+        }
+
         TerminalColors made = theme.IsDark
             ? new(theme.Background, theme.Text, ColorF.FromRgb(0xb4cbff), DarkPalette)
             : new(theme.Background, theme.Text, ColorF.FromRgb(0x26384e), LightPalette);
         if (theme.IsDark)
+        {
             s_lastDark = made;
+        }
         else
+        {
             s_lastLight = made;
+        }
+
         return made;
     }
 
@@ -44,7 +52,10 @@ public sealed record TerminalColors(ColorF Background, ColorF Foreground, ColorF
     {
         var colors = new ColorF[rgb.Length];
         for (int i = 0; i < rgb.Length; i++)
+        {
             colors[i] = ColorF.FromRgb(rgb[i]);
+        }
+
         return colors;
     }
 
@@ -54,22 +65,32 @@ public sealed record TerminalColors(ColorF Background, ColorF Foreground, ColorF
     public ColorF Of(TerminalColor color, ColorF fallback)
     {
         if (color.IsRgb)
+        {
             return ColorF.FromRgb((uint)color.Index);
+        }
+
         if (!color.IsPalette)
+        {
             return fallback;
+        }
+
         int index = color.Index;
         if (index < 16)
+        {
             return index < Palette.Length ? Palette[index] : fallback;
+        }
+
         if (index < 232)
         {
             int cube = index - 16;
             return new ColorF(Level(cube / 36), Level(cube / 6 % 6), Level(cube % 6));
         }
-        float grey = (8 + (index - 232) * 10) / 255f;
+
+        float grey = (8 + ((index - 232) * 10)) / 255f;
         return new ColorF(grey, grey, grey);
     }
 
-    private static float Level(int step) => step == 0 ? 0 : (55 + step * 40) / 255f;
+    private static float Level(int step) => step == 0 ? 0 : (55 + (step * 40)) / 255f;
 }
 
 // A terminal's lines drawn from a TerminalBuffer: a row a line, only those on screen, each a paragraph of the
@@ -93,7 +114,10 @@ public sealed partial class Ui<TMsg>
     /// <see cref="TerminalBuffer.Resize"/> with the cells that fit (<see cref="TerminalRowHeight"/> high, the font's
     /// advance wide). Keys go to it with <c>OnKey</c> and <c>OnText</c>, and <c>Focusable</c>.
     /// </summary>
-    private Element<TMsg> TerminalCore(TerminalBuffer buffer, TerminalColors colors, FontId font, FontId bold, float fontSize = 13, bool cursor = true, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> TerminalCore(
+        TerminalBuffer buffer, TerminalColors colors, FontId font, FontId bold, float fontSize = 13, bool cursor = true,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         ArgumentNullException.ThrowIfNull(buffer);
         ArgumentNullException.ThrowIfNull(colors);
@@ -109,8 +133,11 @@ public sealed partial class Ui<TMsg>
         using (ChildScope<TMsg> rows = root.Begin())
         {
             for (int line = rows.First; line < rows.End; line++)
+            {
                 TerminalRow(buffer, colors, font, bold, fontSize, rowHeight, line, cursor);
+            }
         }
+
         return root;
     }
 
@@ -149,23 +176,36 @@ public sealed partial class Ui<TMsg>
                 TerminalStyle style = styles[at];
                 int end = at + 1;
                 while (end < width && styles[end] == style && end != cursorAt)
+                {
                     end++;
+                }
+
                 if (at == cursorAt)
+                {
                     end = at + 1;
+                }
+
                 int start = CharCount;
                 AppendChars(text[at..end]);
                 Element<TMsg> span = NewSpan(start);
                 TerminalSpan(span, style, colors, bold, at == cursorAt);
                 at = end;
             }
+
             // The cursor past the line's end: blanks up to it, and a block.
             if (cursorAt >= width)
             {
                 int start = CharCount;
                 for (int i = width; i < cursorAt; i++)
+                {
                     AppendChars(" ");
+                }
+
                 if (cursorAt > width)
+                {
                     NewSpan(start);
+                }
+
                 start = CharCount;
                 AppendChars(" ");
                 TerminalSpan(NewSpan(start), default, colors, bold, cursor: true);
@@ -189,20 +229,41 @@ public sealed partial class Ui<TMsg>
             (foreground, background) = (background, foreground);
             filled = true;
         }
+
         if (cursor)
+        {
             background = colors.Cursor;
+        }
+
         if ((attributes & TerminalAttributes.Faint) != 0)
+        {
             foreground = foreground.WithAlpha(foreground.A * 0.5f);
+        }
+
         if ((attributes & TerminalAttributes.Hidden) != 0)
+        {
             foreground = background;
+        }
+
         span.TextColor(foreground);
         if (filled)
+        {
             span.Fill(background);
+        }
+
         if ((attributes & TerminalAttributes.Bold) != 0)
+        {
             span.Font(bold);
+        }
+
         if ((attributes & TerminalAttributes.Underline) != 0)
+        {
             span.Underline();
+        }
+
         if ((attributes & TerminalAttributes.Strikethrough) != 0)
+        {
             span.Strikethrough();
+        }
     }
 }

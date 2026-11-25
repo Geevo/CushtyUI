@@ -9,19 +9,27 @@ namespace GpuCs.Desktop;
 public abstract class DesktopApp
 {
     /// <summary>Called once, after the window and renderer exist, before the window is shown.</summary>
-    public virtual void OnStart(UiContext ui) { }
+    public virtual void OnStart(UiContext ui)
+    {
+    }
 
     /// <summary>Logical size or DPI scale changed.</summary>
-    public virtual void OnResize(UiContext ui) { }
+    public virtual void OnResize(UiContext ui)
+    {
+    }
 
-    public virtual void OnEvent(UiContext ui, in PlatformEvent ev) { }
+    public virtual void OnEvent(UiContext ui, in PlatformEvent platformEvent)
+    {
+    }
 
     /// <summary>
     /// Called once after a batch of events (everything pending when the loop woke), before the batch
     /// is committed. Work that only needs the latest state (for example re-rendering for a pointer
     /// that moved eight times in the batch) belongs here, not in <see cref="OnEvent"/>.
     /// </summary>
-    public virtual void OnEventsHandled(UiContext ui) { }
+    public virtual void OnEventsHandled(UiContext ui)
+    {
+    }
 
     /// <summary>
     /// Optional app timer: return an absolute clock time (seconds) to be woken at, or
@@ -29,7 +37,9 @@ public abstract class DesktopApp
     /// </summary>
     public virtual double NextTimer(UiContext ui) => double.PositiveInfinity;
 
-    public virtual void OnTimer(UiContext ui) { }
+    public virtual void OnTimer(UiContext ui)
+    {
+    }
 
     /// <summary>
     /// The user asked to close the window (its close button, Alt+F4). Return false to keep it open (to ask about
@@ -37,11 +47,18 @@ public abstract class DesktopApp
     /// </summary>
     public virtual bool OnCloseRequested(UiContext ui) => true;
 
-    /// <summary>The window closed (by the app, the user, its parent closing or quitting). Its context still works, but nothing it sends is shown.</summary>
-    public virtual void OnClosed(UiContext ui) { }
+    /// <summary>
+    /// The window closed (by the app, the user, its parent closing or quitting). Its context still works, but nothing
+    /// it sends is shown.
+    /// </summary>
+    public virtual void OnClosed(UiContext ui)
+    {
+    }
 
     /// <summary>A file dialog this window showed (<see cref="UiContext.ShowFileDialog"/>) was answered.</summary>
-    public virtual void OnFileDialog(UiContext ui, GpuCs.Platform.FileDialogResult result) { }
+    public virtual void OnFileDialog(UiContext ui, GpuCs.Platform.FileDialogResult result)
+    {
+    }
 
     /// <summary>The app's elements as a semantic tree (roles, names, state), or null if it has none.</summary>
     public virtual GpuCs.UI.ISemanticTree? SemanticTree => null;
@@ -52,7 +69,9 @@ public abstract class DesktopApp
     /// </summary>
     public virtual bool FollowsSystemTheme => true;
 
-    /// <summary>For an app keeping a theme of its own, whether it's dark; null when it follows the OS or can't say.</summary>
+    /// <summary>
+    /// For an app keeping a theme of its own, whether it's dark; null when it follows the OS or can't say.
+    /// </summary>
     internal virtual bool? OwnThemeIsDark => null;
 
     /// <summary>
@@ -64,7 +83,11 @@ public abstract class DesktopApp
 
     private protected void RequestMissed(string note)
     {
-        if (RequestMisses.Count < 16 && !RequestMisses.Contains(note)) RequestMisses.Add(note);
+        if (RequestMisses.Count < 16 && !RequestMisses.Contains(note))
+        {
+            RequestMisses.Add(note);
+        }
+
         System.Diagnostics.Debug.WriteLine("gpu-cs: " + note);
     }
 

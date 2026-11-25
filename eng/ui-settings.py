@@ -11,71 +11,71 @@ Card) opens as it's made and `using` closes it. Run it after changing a list bel
 import re
 import pathlib
 
-# A setting: its name, its type, and what it does to the element `e` when given.
+# A setting: its name, its type, and what it does to the element `element` when given.
 # A bool is given when true; anything else when it has a value.
 SETTINGS = [
-    ("key", "ElementKey?", "e.SetKey(key.Value.Value)"),
-    ("role", "Role?", "e.Role(role.Value)"),
-    ("label", "string?", "e.Label(label)"),
-    ("tooltip", "string?", "e.Tooltip(tooltip)"),
-    ("width", "Length?", "e.Width(width.Value)"),
-    ("height", "Length?", "e.Height(height.Value)"),
-    ("size", "Length?", "e.Size(size.Value, size.Value)"),
-    ("minWidth", "float?", "e.MinWidth(minWidth.Value)"),
-    ("maxWidth", "float?", "e.MaxWidth(maxWidth.Value)"),
-    ("minHeight", "float?", "e.MinHeight(minHeight.Value)"),
-    ("maxHeight", "float?", "e.MaxHeight(maxHeight.Value)"),
-    ("fillWidth", "bool", "e.FillWidth()"),
-    ("fillHeight", "bool", "e.FillHeight()"),
-    ("grow", "bool", "e.Grow()"),
-    ("share", "bool", "e.Share()"),
-    ("shrink", "bool", "e.Shrink()"),
-    ("padding", "Edges?", "e.Padding(padding.Value)"),
-    ("gap", "float?", "e.Gap(gap.Value)"),
-    ("alignItems", "Align?", "e.AlignItems(alignItems.Value)"),
-    ("justify", "Justify?", "e.Justify(justify.Value)"),
-    ("alignSelf", "Align?", "e.AlignSelf(alignSelf.Value)"),
-    ("center", "bool", "e.Center()"),
-    ("wrapItems", "bool", "e.WrapItems()"),
-    ("columns", "int?", "e.Columns(columns.Value)"),
-    ("absolute", "(float X, float Y)?", "e.Absolute(absolute.Value.X, absolute.Value.Y)"),
-    ("pin", "PinPosition?", "e.Pin(pin.Value.X, pin.Value.Y, pin.Value.Dx, pin.Value.Dy)"),
-    ("fill", "ColorF?", "e.Fill(fill.Value)"),
-    ("gradient", "GradientFill?", "e.Gradient(gradient.Value)"),
-    ("hoverFill", "ColorF?", "e.HoverFill(hoverFill.Value)"),
-    ("pressedFill", "ColorF?", "e.PressedFill(pressedFill.Value)"),
-    ("radius", "float?", "e.Radius(radius.Value)"),
-    ("border", "Outline?", "e.Border(border.Value.Widths, border.Value.Color)"),
-    ("shadow", "BoxShadow?", "e.Shadow(shadow.Value)"),
-    ("clip", "bool", "e.Clip()"),
-    ("opacity", "float?", "e.Opacity(opacity.Value)"),
-    ("showOnHover", "bool", "e.ShowOnHover()"),
-    ("hideOnHover", "bool", "e.HideOnHover()"),
-    ("focusRing", "bool?", "e.FocusRing(focusRing.Value)"),
-    ("morph", "ElementKey?", "e.SetMorph(morph.Value.Value)"),
-    ("scroll", "ScrollMode?", "e.Scroll(scroll.Value)"),
-    ("scrollbars", "bool", "e.Scrollbars()"),
-    ("stickToEnd", "bool", "e.StickToEnd()"),
-    ("transition", "Transition?", "e.Transition(transition.Value)"),
-    ("animate", "SpringSpec?", "e.Animate(animate.Value)"),
-    ("fontSize", "float?", "e.FontSize(fontSize.Value)"),
-    ("font", "FontId?", "e.Font(font.Value)"),
-    ("bold", "bool", "e.Bold()"),
-    ("textColor", "ColorF?", "e.TextColor(textColor.Value)"),
-    ("wrap", "bool", "e.Wrap()"),
-    ("ellipsis", "bool", "e.Ellipsis()"),
-    ("lineHeight", "float?", "e.LineHeight(lineHeight.Value)"),
-    ("letterSpacing", "float?", "e.LetterSpacing(letterSpacing.Value)"),
-    ("textAlign", "TextAlign?", "e.TextAlign(textAlign.Value)"),
-    ("onClick", "TMsg?", "e.OnClick(onClick.Value)"),
-    ("onChange", "TMsg?", "e.OnChange(onChange.Value)"),
-    ("onDismiss", "TMsg?", "e.OnDismiss(onDismiss.Value)"),
-    ("onDoubleClick", "TMsg?", "e.OnDoubleClick(onDoubleClick.Value)"),
-    ("onDrag", "(PointerDrag Drag, TMsg Moved)?", "e.OnDrag(onDrag.Value.Drag, onDrag.Value.Moved)"),
-    ("cursor", "PointerCursor?", "e.Cursor(cursor.Value)"),
-    ("windowDrag", "bool", "e.WindowDrag()"),
-    ("disabled", "bool", "e.Disabled()"),
-    ("busy", "bool", "e.Busy()"),
+    ("key", "ElementKey?", "element.SetKey(key.Value.Value)"),
+    ("role", "Role?", "element.Role(role.Value)"),
+    ("label", "string?", "element.Label(label)"),
+    ("tooltip", "string?", "element.Tooltip(tooltip)"),
+    ("width", "Length?", "element.Width(width.Value)"),
+    ("height", "Length?", "element.Height(height.Value)"),
+    ("size", "Length?", "element.Size(size.Value, size.Value)"),
+    ("minWidth", "float?", "element.MinWidth(minWidth.Value)"),
+    ("maxWidth", "float?", "element.MaxWidth(maxWidth.Value)"),
+    ("minHeight", "float?", "element.MinHeight(minHeight.Value)"),
+    ("maxHeight", "float?", "element.MaxHeight(maxHeight.Value)"),
+    ("fillWidth", "bool", "element.FillWidth()"),
+    ("fillHeight", "bool", "element.FillHeight()"),
+    ("grow", "bool", "element.Grow()"),
+    ("share", "bool", "element.Share()"),
+    ("shrink", "bool", "element.Shrink()"),
+    ("padding", "Edges?", "element.Padding(padding.Value)"),
+    ("gap", "float?", "element.Gap(gap.Value)"),
+    ("alignItems", "Align?", "element.AlignItems(alignItems.Value)"),
+    ("justify", "Justify?", "element.Justify(justify.Value)"),
+    ("alignSelf", "Align?", "element.AlignSelf(alignSelf.Value)"),
+    ("center", "bool", "element.Center()"),
+    ("wrapItems", "bool", "element.WrapItems()"),
+    ("columns", "int?", "element.Columns(columns.Value)"),
+    ("absolute", "(float X, float Y)?", "element.Absolute(absolute.Value.X, absolute.Value.Y)"),
+    ("pin", "PinPosition?", "element.Pin(pin.Value.X, pin.Value.Y, pin.Value.Dx, pin.Value.Dy)"),
+    ("fill", "ColorF?", "element.Fill(fill.Value)"),
+    ("gradient", "GradientFill?", "element.Gradient(gradient.Value)"),
+    ("hoverFill", "ColorF?", "element.HoverFill(hoverFill.Value)"),
+    ("pressedFill", "ColorF?", "element.PressedFill(pressedFill.Value)"),
+    ("radius", "float?", "element.Radius(radius.Value)"),
+    ("border", "Outline?", "element.Border(border.Value.Widths, border.Value.Color)"),
+    ("shadow", "BoxShadow?", "element.Shadow(shadow.Value)"),
+    ("clip", "bool", "element.Clip()"),
+    ("opacity", "float?", "element.Opacity(opacity.Value)"),
+    ("showOnHover", "bool", "element.ShowOnHover()"),
+    ("hideOnHover", "bool", "element.HideOnHover()"),
+    ("focusRing", "bool?", "element.FocusRing(focusRing.Value)"),
+    ("morph", "ElementKey?", "element.SetMorph(morph.Value.Value)"),
+    ("scroll", "ScrollMode?", "element.Scroll(scroll.Value)"),
+    ("scrollbars", "bool", "element.Scrollbars()"),
+    ("stickToEnd", "bool", "element.StickToEnd()"),
+    ("transition", "Transition?", "element.Transition(transition.Value)"),
+    ("animate", "SpringSpec?", "element.Animate(animate.Value)"),
+    ("fontSize", "float?", "element.FontSize(fontSize.Value)"),
+    ("font", "FontId?", "element.Font(font.Value)"),
+    ("bold", "bool", "element.Bold()"),
+    ("textColor", "ColorF?", "element.TextColor(textColor.Value)"),
+    ("wrap", "bool", "element.Wrap()"),
+    ("ellipsis", "bool", "element.Ellipsis()"),
+    ("lineHeight", "float?", "element.LineHeight(lineHeight.Value)"),
+    ("letterSpacing", "float?", "element.LetterSpacing(letterSpacing.Value)"),
+    ("textAlign", "TextAlign?", "element.TextAlign(textAlign.Value)"),
+    ("onClick", "TMsg?", "element.OnClick(onClick.Value)"),
+    ("onChange", "TMsg?", "element.OnChange(onChange.Value)"),
+    ("onDismiss", "TMsg?", "element.OnDismiss(onDismiss.Value)"),
+    ("onDoubleClick", "TMsg?", "element.OnDoubleClick(onDoubleClick.Value)"),
+    ("onDrag", "(PointerDrag Drag, TMsg Moved)?", "element.OnDrag(onDrag.Value.Drag, onDrag.Value.Moved)"),
+    ("cursor", "PointerCursor?", "element.Cursor(cursor.Value)"),
+    ("windowDrag", "bool", "element.WindowDrag()"),
+    ("disabled", "bool", "element.Disabled()"),
+    ("busy", "bool", "element.Busy()"),
 ]
 
 # An element call: its name, its own parameters (declaration, then how they're passed on), whether it opens, and
@@ -203,27 +203,15 @@ QUIET = [
 
 CALLER = ('[CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, '
           '[CallerMemberName] string callerMember = ""')
+# The same, a parameter a line, for QuietFields, whose lines would run past 120 columns.
+CALLER_PARTS = ['[CallerFilePath] string callerFile = ""', '[CallerLineNumber] int callerLine = 0',
+                '[CallerMemberName] string callerMember = ""']
 
 
 def core_cref(name, declaration):
     """The cref of a call's Core method, whose docs the generated call shows."""
     types = []
-    depth = 0
-    part = ""
-    parts = []
-    for ch in declaration:
-        if ch in "<([":
-            depth += 1
-        elif ch in ">)]":
-            depth -= 1
-        if ch == "," and depth == 0:
-            parts.append(part)
-            part = ""
-        else:
-            part += ch
-    if part.strip():
-        parts.append(part)
-    for part in parts:
+    for part in split_parameters(declaration):
         part = re.sub(r"^\s*\[[^\]]*\]\s*", "", part).split("=")[0].strip()
         type_ = part.rsplit(None, 1)[0].replace("<", "{").replace(">", "}")
         types.append(type_)
@@ -240,56 +228,107 @@ def own_names(declaration):
     return names
 
 
+def split_parameters(declaration):
+    """A declaration's parameters, split at the commas between them (not those inside <>, () or [])."""
+    depth = 0
+    part = ""
+    parts = []
+    for ch in declaration:
+        if ch in "<([":
+            depth += 1
+        elif ch in ">)]":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(part.strip())
+            part = ""
+        else:
+            part += ch
+    if part.strip():
+        parts.append(part.strip())
+    return parts
+
+
+def packed(items, indent, end, width=120):
+    """Items joined with commas, as many to a line as fit in the width, each line starting at the indent."""
+    lines = []
+    line = indent
+    for index, item in enumerate(items):
+        text = item + ("," if index < len(items) - 1 else end)
+        if line != indent and len(line) + 1 + len(text) > width:
+            lines.append(line)
+            line = indent
+        line += text if line == indent else " " + text
+    lines.append(line)
+    return "\n".join(lines)
+
+
 def main():
     root = pathlib.Path(__file__).resolve().parent.parent
     out = []
-    w = out.append
-    w("// <auto-generated/> by eng/ui-settings.py: each element call with its settings as named arguments.")
-    w("// Change the lists there and run it again, not this file.")
-    w("#nullable enable")
-    w("using System.Runtime.CompilerServices;")
-    w("using GpuCs.Imaging;")
-    w("using GpuCs.Motion;")
-    w("using GpuCs.Platform;")
-    w("using GpuCs.Text;")
-    w("")
-    w("namespace GpuCs.UI;")
-    w("")
-    w("public sealed partial class Ui<TMsg>")
-    w("{")
+    write = out.append
+    write("// <auto-generated/> by eng/ui-settings.py: each element call with its settings as named arguments.")
+    write("// Change the lists there and run it again, not this file.")
+    write("#nullable enable")
+    write("using System.Runtime.CompilerServices;")
+    write("using GpuCs.Imaging;")
+    write("using GpuCs.Motion;")
+    write("using GpuCs.Platform;")
+    write("using GpuCs.Text;")
+    write("")
+    write("namespace GpuCs.UI;")
+    write("")
+    write("public sealed partial class Ui<TMsg>")
+    write("{")
+    caller = split_parameters(CALLER)
     for name, declaration, forward, opens in CALLS:
         own = own_names(declaration)
         settings = [s for s in SETTINGS if s[0] not in own]
-        parameters = [declaration] if declaration else []
+        parameters = split_parameters(declaration)
         parameters += [f"{type_} {setting} = {'false' if type_ == 'bool' else 'null'}" for setting, type_, _ in settings]
-        parameters.append(CALLER)
+        parameters += caller
         core_args = (forward + ", " if forward else "") + "callerFile, callerLine, callerMember"
-        apply_args = ", ".join(
+        apply_args = ["element"] + [
             setting if setting not in own else ("false" if type_ == "bool" else "null")
-            for setting, type_, _ in SETTINGS)
-        w(f'    /// <inheritdoc cref="{core_cref(name, declaration)}"/>')
+            for setting, type_, _ in SETTINGS]
+        # Kept to 120 columns: the file's own usings name VectorPath, and a call made once needs no parameter types.
+        cref = core_cref(name, declaration)
+        if len(cref) > 120 - len('    /// <inheritdoc cref=""/>'):
+            cref = cref.replace("GpuCs.Imaging.", "")
+        if len(cref) > 120 - len('    /// <inheritdoc cref=""/>') and [call[0] for call in CALLS].count(name) == 1:
+            cref = f"{name}Core"
+        write(f'    /// <inheritdoc cref="{cref}"/>')
         if name in KEYED:
-            w("    [Keyed]")
+            write("    [Keyed]")
         if opens:
-            w("    [Opens]")
-        w(f"    public Element<TMsg> {name}(")
-        w("        " + ",\n        ".join(parameters) + ")")
-        w("    {")
-        w(f"        Element<TMsg> e = {name}Core({core_args});")
-        w(f"        Apply(e, {apply_args});")
-        w("        return Open(e);" if opens else "        return e;")
-        w("    }")
-        w("")
-    w("    private static void Apply(")
-    w("        Element<TMsg> e,")
-    w("        " + ",\n        ".join(f"{type_} {setting}" for setting, type_, _ in SETTINGS) + ")")
-    w("    {")
-    for setting, type_, action in SETTINGS:
+            write("    [Opens]")
+        write(f"    public Element<TMsg> {name}(")
+        write("        " + ",\n        ".join(parameters) + ")")
+        write("    {")
+        core_call = f"        Element<TMsg> element = {name}Core({core_args});"
+        if len(core_call) > 120:
+            write(f"        Element<TMsg> element = {name}Core(")
+            write(packed(split_parameters(core_args), "            ", ");"))
+        else:
+            write(core_call)
+        write("        Apply(")
+        write(packed(apply_args, "            ", ");"))
+        write("        return Open(element);" if opens else "        return element;")
+        write("    }")
+        write("")
+    write("    private static void Apply(")
+    write("        Element<TMsg> element,")
+    write("        " + ",\n        ".join(f"{type_} {setting}" for setting, type_, _ in SETTINGS) + ")")
+    write("    {")
+    for index, (setting, type_, action) in enumerate(SETTINGS):
         test = setting if type_ == "bool" else (f"{setting} != null" if type_ in ("string?",) else f"{setting}.HasValue")
-        w(f"        if ({test})")
-        w(f"            {action};")
-    w("    }")
-    w("}")
+        if index > 0:
+            write("")
+        write(f"        if ({test})")
+        write("        {")
+        write(f"            {action};")
+        write("        }")
+    write("    }")
+    write("}")
     (root / "src/GpuCs/UI/Ui.Settings.g.cs").write_text("\n".join(out) + "\n")
     write_quiet(root)
 
@@ -322,7 +361,7 @@ def write_quiet(root):
         parameters = ["this Ui<Command> ui", declaration]
         parameters += [f"{type_.replace('TMsg', 'Command')} {setting} = {'false' if type_ == 'bool' else 'null'}"
                        for setting, type_, _ in settings]
-        parameters.append(CALLER)
+        parameters += CALLER_PARTS
         named = [f"{setting}: {setting}" for setting, _, _ in settings]
         named += ["callerFile: callerFile", "callerLine: callerLine", "callerMember: callerMember"]
         if name in OPENING:

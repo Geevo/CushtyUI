@@ -10,7 +10,13 @@ namespace GpuCs.UI;
 /// <param name="Align">How its cells' text is aligned (numbers read best at the end).</param>
 /// <param name="Share">Takes this share of the room the columns leave in a table wider than they add up to, as
 /// <c>Grow</c>: a Name column with <c>Share: 1</c> fills a card's width and the rest keep theirs.</param>
-public readonly record struct TableColumn(string Header, float Width = 120, float MinWidth = 40, bool Sortable = true, TextAlign Align = TextAlign.Start, float Share = 0);
+public readonly record struct TableColumn(
+    string Header,
+    float Width = 120,
+    float MinWidth = 40,
+    bool Sortable = true,
+    TextAlign Align = TextAlign.Start,
+    float Share = 0);
 
 /// <summary>What the user asked a <see cref="Ui{TMsg}.Table"/> for: read it in the table's message.</summary>
 public enum TableAction : byte
@@ -18,7 +24,9 @@ public enum TableAction : byte
     None,
     /// <summary>The selection changed (or the focus moved across rows).</summary>
     Select,
-    /// <summary>Sort by <see cref="TableState.SortColumn"/>, <see cref="TableState.SortDescending"/> (already set).</summary>
+    /// <summary>
+    /// Sort by <see cref="TableState.SortColumn"/>, <see cref="TableState.SortDescending"/> (already set).
+    /// </summary>
     Sort,
     /// <summary>A column's width changed (<see cref="TableState.Widths"/>).</summary>
     Resize,
@@ -40,7 +48,10 @@ public sealed class TableState
         ArgumentNullException.ThrowIfNull(columns);
         Columns = columns;
         Widths = new float[columns.Length];
-        for (int i = 0; i < columns.Length; i++) Widths[i] = MathF.Max(columns[i].MinWidth, columns[i].Width);
+        for (int i = 0; i < columns.Length; i++)
+        {
+            Widths[i] = MathF.Max(columns[i].MinWidth, columns[i].Width);
+        }
     }
 
     public TableColumn[] Columns { get; }
@@ -52,8 +63,8 @@ public sealed class TableState
     public float RowHeight { get; set; } = Ui<int>.ListRowHeight;
 
     /// <summary>
-    /// The table is as tall as its header and rows, for a table on a page that scrolls (in a card, a settings page). Off
-    /// by default: the table fills its parent and its rows scroll in it, for a long list in a pane.
+    /// The table is as tall as its header and rows, for a table on a page that scrolls (in a card, a settings page).
+    /// Off by default: the table fills its parent and its rows scroll in it, for a long list in a pane.
     /// </summary>
     public bool FitRows { get; set; }
 
@@ -79,7 +90,11 @@ public sealed class TableState
         get
         {
             float sum = 0;
-            for (int i = 0; i < Widths.Length; i++) sum += Widths[i];
+            for (int i = 0; i < Widths.Length; i++)
+            {
+                sum += Widths[i];
+            }
+
             return sum;
         }
     }
@@ -113,7 +128,11 @@ public sealed class TableState
     /// <summary>Selects or deselects one row.</summary>
     public void Select(int row, bool selected = true)
     {
-        if ((uint)row >= (uint)Count || _selected[row] == selected) return;
+        if ((uint)row >= (uint)Count || _selected[row] == selected)
+        {
+            return;
+        }
+
         _selected[row] = selected;
         SelectedCount += selected ? 1 : -1;
     }
@@ -121,19 +140,34 @@ public sealed class TableState
     /// <summary>Deselects every row.</summary>
     public void ClearSelection()
     {
-        if (SelectedCount == 0) return;
+        if (SelectedCount == 0)
+        {
+            return;
+        }
+
         Array.Clear(_selected, 0, Count);
         SelectedCount = 0;
     }
 
-    /// <summary>Selects the rows from <paramref name="a"/> to <paramref name="b"/> (either order), and only those.</summary>
-    public void SelectRange(int a, int b)
+    /// <summary>
+    /// Selects the rows from <paramref name="from"/> to <paramref name="to"/> (either order), and only those.
+    /// </summary>
+    public void SelectRange(int from, int to)
     {
         ClearSelection();
-        if (Count == 0) return;
-        int lo = Math.Clamp(Math.Min(a, b), 0, Count - 1), hi = Math.Clamp(Math.Max(a, b), 0, Count - 1);
-        for (int r = lo; r <= hi; r++) _selected[r] = true;
-        SelectedCount = hi - lo + 1;
+        if (Count == 0)
+        {
+            return;
+        }
+
+        int low = Math.Clamp(Math.Min(from, to), 0, Count - 1);
+        int high = Math.Clamp(Math.Max(from, to), 0, Count - 1);
+        for (int row = low; row <= high; row++)
+        {
+            _selected[row] = true;
+        }
+
+        SelectedCount = high - low + 1;
     }
 
     /// <summary>Selects every row.</summary>
@@ -162,18 +196,36 @@ public sealed class TableState
         count = Math.Max(0, count);
         if (count < Count)
         {
-            for (int r = count; r < Count; r++)
-                if (_selected[r]) { _selected[r] = false; SelectedCount--; }
+            for (int row = count; row < Count; row++)
+            {
+                if (_selected[row])
+                {
+                    _selected[row] = false;
+                    SelectedCount--;
+                }
+            }
         }
         else if (count > _selected.Length)
         {
             int size = _selected.Length;
-            while (size < count) size *= 2;
+            while (size < count)
+            {
+                size *= 2;
+            }
+
             Array.Resize(ref _selected, size);
         }
+
         Count = count;
-        if (FocusRow >= count) FocusRow = count - 1;
-        if (Anchor >= count) Anchor = count - 1;
+        if (FocusRow >= count)
+        {
+            FocusRow = count - 1;
+        }
+
+        if (Anchor >= count)
+        {
+            Anchor = count - 1;
+        }
     }
 
     internal void Ask(TableAction action, int target)

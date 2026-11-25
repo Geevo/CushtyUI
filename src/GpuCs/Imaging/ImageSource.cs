@@ -8,13 +8,19 @@ public enum ImageState : byte
 {
     /// <summary>Being read and decoded on a worker thread; nothing is drawn yet.</summary>
     Loading,
-    /// <summary>Decoded: <see cref="ImageSource.PixelWidth"/>, <see cref="ImageSource.PixelHeight"/> and the pixels are known.</summary>
+    /// <summary>
+    /// Decoded: <see cref="ImageSource.PixelWidth"/>, <see cref="ImageSource.PixelHeight"/> and the pixels are known.
+    /// </summary>
     Ready,
-    /// <summary>The file was missing or not an image; <see cref="ImageSource.Error"/> says why. Nothing is drawn.</summary>
+    /// <summary>
+    /// The file was missing or not an image; <see cref="ImageSource.Error"/> says why. Nothing is drawn.
+    /// </summary>
     Failed,
 }
 
-/// <summary>Turns encoded image bytes (PNG, JPEG, ...) into straight-alpha RGBA, 8 bits per channel. Called on worker threads.</summary>
+/// <summary>
+/// Turns encoded image bytes (PNG, JPEG, ...) into straight-alpha RGBA, 8 bits per channel. Called on worker threads.
+/// </summary>
 public interface IImageDecoder
 {
     /// <summary>A short description for logs ("SDL3_image 3.4.0").</summary>
@@ -43,8 +49,8 @@ public sealed class ImageLevel(int width, int height, byte[] pixels)
 /// </summary>
 public sealed class ImageSource : IDisposable
 {
-    private static readonly object s_lock = new();
-    private static readonly Dictionary<int, ImageSource> s_byId = new();
+    private static readonly Lock RegistryLock = new();
+    private static readonly Dictionary<int, ImageSource> ById = [];
     private static int s_nextId;
     private static int s_pending;
     private static int s_completions;
@@ -58,13 +64,17 @@ public sealed class ImageSource : IDisposable
 
     private ImageSource(float density, string? path)
     {
-        if (!(density > 0)) throw new ArgumentOutOfRangeException(nameof(density), "Density must be positive.");
+        if (!(density > 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(density), "Density must be positive.");
+        }
+
         Density = density;
         Path = path;
-        lock (s_lock)
+        lock (RegistryLock)
         {
             Id = ++s_nextId;
-            s_byId[Id] = this;
+            ById[Id] = this;
         }
     }
 
@@ -78,7 +88,12 @@ public sealed class ImageSource : IDisposable
         set
         {
             ArgumentNullException.ThrowIfNull(value);
-            lock (s_lock) { s_decoder = value; s_decoderChosen = true; }
+            lock (RegistryLock)
+            {
+                s_decoder = value;
+                s_decoderChosen = true;
+            }
+
             ReleaseHeld();
         }
     }
@@ -90,23 +105,41 @@ public sealed class ImageSource : IDisposable
     /// </summary>
     public static void InstallDefaultDecoder(IImageDecoder? decoder)
     {
-        lock (s_lock)
+        lock (RegistryLock)
         {
-            if (decoder != null && !s_decoderChosen) s_decoder = decoder;
+            if (decoder != null && !s_decoderChosen)
+            {
+                s_decoder = decoder;
+            }
+
             s_decoderChosen = true;
         }
+
         ReleaseHeld();
     }
 
     private static void ReleaseHeld()
     {
         List<(ImageSource, Func<byte[]>)>? held;
-        lock (s_lock) (held, s_held) = (s_held, null);
-        if (held == null) return;
-        foreach (var (source, read) in held) source.Queue(read);
+        lock (RegistryLock)
+        {
+            (held, s_held) = (s_held, null);
+        }
+
+        if (held == null)
+        {
+            return;
+        }
+
+        foreach (var (source, read) in held)
+        {
+            source.Queue(read);
+        }
     }
 
-    /// <summary>Called on the worker thread after any image finishes loading (the desktop host wakes its event loop).</summary>
+    /// <summary>
+    /// Called on the worker thread after any image finishes loading (the desktop host wakes its event loop).
+    /// </summary>
     public static Action? Loaded { get; set; }
 
     /// <summary>Loads that have not finished yet, across all images.</summary>
@@ -126,13 +159,17 @@ public sealed class ImageSource : IDisposable
     /// <summary>Why loading failed, or null.</summary>
     public string? Error { get; private set; }
 
-    /// <summary>Image pixels per logical pixel: 2 for an "@2x" asset. The natural size is the pixel size divided by this.</summary>
+    /// <summary>
+    /// Image pixels per logical pixel: 2 for an "@2x" asset. The natural size is the pixel size divided by this.
+    /// </summary>
     public float Density { get; }
 
     public int PixelWidth { get; private set; }
     public int PixelHeight { get; private set; }
 
-    /// <summary>Natural size in logical px (pixel size / <see cref="Density"/>); zero until <see cref="ImageState.Ready"/>.</summary>
+    /// <summary>
+    /// Natural size in logical px (pixel size / <see cref="Density"/>); zero until <see cref="ImageState.Ready"/>.
+    /// </summary>
     public Vector2 Size => new(PixelWidth / Density, PixelHeight / Density);
 
     public bool IsDisposed { get; private set; }
@@ -164,7 +201,11 @@ public sealed class ImageSource : IDisposable
     public static ImageSource FromPixels(int width, int height, ReadOnlySpan<byte> rgba, float density = 1)
     {
         if (width <= 0 || height <= 0 || rgba.Length < (long)width * height * 4)
-            throw new ArgumentException($"Expected {width}x{height} RGBA pixels ({width * height * 4} bytes), got {rgba.Length}.");
+        {
+            throw new ArgumentException(
+                $"Expected {width}x{height} RGBA pixels ({width * height * 4} bytes), got {rgba.Length}.");
+        }
+
         var source = new ImageSource(density, null);
         source.Finish(BuildLevels(width, height, rgba[..(width * height * 4)].ToArray()), null, notify: false);
         return source;
@@ -176,21 +217,35 @@ public sealed class ImageSource : IDisposable
     /// </summary>
     public bool Wait(TimeSpan timeout)
     {
-        if (!_done.IsSet) ReleaseHeld();
+        if (!_done.IsSet)
+        {
+            ReleaseHeld();
+        }
+
         return _done.Wait(timeout);
     }
 
     /// <summary>The image with this id, if it exists and isn't disposed (render thread).</summary>
     public static ImageSource? Find(int id)
     {
-        lock (s_lock) return s_byId.TryGetValue(id, out ImageSource? s) ? s : null;
+        lock (RegistryLock)
+        {
+            return ById.TryGetValue(id, out ImageSource? source) ? source : null;
+        }
     }
 
     public void Dispose()
     {
-        if (IsDisposed) return;
+        if (IsDisposed)
+        {
+            return;
+        }
+
         IsDisposed = true;
-        lock (s_lock) s_byId.Remove(Id);
+        lock (RegistryLock)
+        {
+            ById.Remove(Id);
+        }
     }
 
     public override string ToString() => _state switch
@@ -203,8 +258,15 @@ public sealed class ImageSource : IDisposable
     private void Start(Func<byte[]> read)
     {
         Interlocked.Increment(ref s_pending);
-        lock (s_lock)
-            if (s_held != null && !s_decoderChosen) { s_held.Add((this, read)); return; }
+        lock (RegistryLock)
+        {
+            if (s_held != null && !s_decoderChosen)
+            {
+                s_held.Add((this, read));
+                return;
+            }
+        }
+
         Queue(read);
     }
 
@@ -218,14 +280,20 @@ public sealed class ImageSource : IDisposable
             try
             {
                 byte[] data = read();
-                if (Decoder.TryDecode(data, out int w, out int h, out byte[] rgba, out error))
-                    levels = BuildLevels(w, h, rgba);
-                else error ??= "not an image";
+                if (Decoder.TryDecode(data, out int width, out int height, out byte[] rgba, out error))
+                {
+                    levels = BuildLevels(width, height, rgba);
+                }
+                else
+                {
+                    error ??= "not an image";
+                }
             }
-            catch (Exception e) // reported as Failed: a worker exception would otherwise end the process
+            catch (Exception exception) // reported as Failed: a worker exception would otherwise end the process
             {
-                error = e.Message;
+                error = exception.Message;
             }
+
             self.Finish(levels, error, notify: true);
         }, (this, read));
     }
@@ -244,14 +312,21 @@ public sealed class ImageSource : IDisposable
             Error = Path != null ? $"{Path}: {error}" : error;
             _state = ImageState.Failed;
         }
+
         _done.Set();
-        if (!notify) return;
+        if (!notify)
+        {
+            return;
+        }
+
         Interlocked.Increment(ref s_completions);
         Interlocked.Decrement(ref s_pending);
         Loaded?.Invoke();
     }
 
-    /// <summary>Premultiplies level 0 in place and halves it down to 1×1 with a 2×2 box filter (odd edges average what exists).</summary>
+    /// <summary>
+    /// Premultiplies level 0 in place and halves it down to 1×1 with a 2×2 box filter (odd edges average what exists).
+    /// </summary>
     internal static ImageLevel[] BuildLevels(int width, int height, byte[] rgba)
     {
         Premultiply(rgba);
@@ -261,41 +336,53 @@ public sealed class ImageSource : IDisposable
         for (int i = 1; i < count; i++)
         {
             ImageLevel src = levels[i - 1];
-            int w = Math.Max(1, (src.Width + 1) / 2), h = Math.Max(1, (src.Height + 1) / 2);
-            levels[i] = new ImageLevel(w, h, Halve(src, w, h));
+            int halfWidth = Math.Max(1, (src.Width + 1) / 2), halfHeight = Math.Max(1, (src.Height + 1) / 2);
+            levels[i] = new ImageLevel(halfWidth, halfHeight, Halve(src, halfWidth, halfHeight));
         }
+
         return levels;
     }
 
-    private static void Premultiply(byte[] p)
+    private static void Premultiply(byte[] pixels)
     {
-        for (int i = 0; i < p.Length; i += 4)
+        for (int i = 0; i < pixels.Length; i += 4)
         {
-            int a = p[i + 3];
-            if (a == 255) continue;
-            p[i] = (byte)((p[i] * a + 127) / 255);
-            p[i + 1] = (byte)((p[i + 1] * a + 127) / 255);
-            p[i + 2] = (byte)((p[i + 2] * a + 127) / 255);
+            int alpha = pixels[i + 3];
+            if (alpha == 255)
+            {
+                continue;
+            }
+
+            pixels[i] = (byte)((pixels[i] * alpha + 127) / 255);
+            pixels[i + 1] = (byte)((pixels[i + 1] * alpha + 127) / 255);
+            pixels[i + 2] = (byte)((pixels[i + 2] * alpha + 127) / 255);
         }
     }
 
-    private static byte[] Halve(ImageLevel src, int w, int h)
+    private static byte[] Halve(ImageLevel src, int width, int height)
     {
-        var dst = new byte[w * h * 4];
-        byte[] s = src.Pixels;
-        int sw = src.Width, sh = src.Height;
-        for (int y = 0; y < h; y++)
+        var dst = new byte[width * height * 4];
+        byte[] sourcePixels = src.Pixels;
+        int sourceWidth = src.Width, sourceHeight = src.Height;
+        for (int y = 0; y < height; y++)
         {
-            int y0 = Math.Min(sh - 1, y * 2), y1 = Math.Min(sh - 1, y * 2 + 1);
-            for (int x = 0; x < w; x++)
+            int y0 = Math.Min(sourceHeight - 1, y * 2), y1 = Math.Min(sourceHeight - 1, y * 2 + 1);
+            for (int x = 0; x < width; x++)
             {
-                int x0 = Math.Min(sw - 1, x * 2), x1 = Math.Min(sw - 1, x * 2 + 1);
-                int a = (y0 * sw + x0) * 4, b = (y0 * sw + x1) * 4, c = (y1 * sw + x0) * 4, d = (y1 * sw + x1) * 4;
-                int o = (y * w + x) * 4;
-                for (int k = 0; k < 4; k++)
-                    dst[o + k] = (byte)((s[a + k] + s[b + k] + s[c + k] + s[d + k] + 2) >> 2);
+                int x0 = Math.Min(sourceWidth - 1, x * 2), x1 = Math.Min(sourceWidth - 1, x * 2 + 1);
+                int topLeft = (y0 * sourceWidth + x0) * 4;
+                int topRight = (y0 * sourceWidth + x1) * 4;
+                int bottomLeft = (y1 * sourceWidth + x0) * 4;
+                int bottomRight = (y1 * sourceWidth + x1) * 4;
+                int target = (y * width + x) * 4;
+                for (int channel = 0; channel < 4; channel++)
+                {
+                    dst[target + channel] = (byte)((sourcePixels[topLeft + channel] + sourcePixels[topRight + channel]
+                        + sourcePixels[bottomLeft + channel] + sourcePixels[bottomRight + channel] + 2) >> 2);
+                }
             }
         }
+
         return dst;
     }
 
@@ -304,7 +391,8 @@ public sealed class ImageSource : IDisposable
     {
         public string Name => "built-in PNG (8-bit RGB/RGBA only)";
 
-        public bool TryDecode(ReadOnlySpan<byte> data, out int width, out int height, out byte[] rgba, out string? error)
+        public bool TryDecode(ReadOnlySpan<byte> data, out int width, out int height, out byte[] rgba,
+            out string? error)
         {
             try
             {
@@ -312,9 +400,9 @@ public sealed class ImageSource : IDisposable
                 (width, height, rgba, error) = (image.Width, image.Height, image.Pixels, null);
                 return true;
             }
-            catch (Exception e) when (e is InvalidDataException or EndOfStreamException or IOException)
+            catch (Exception exception) when (exception is InvalidDataException or EndOfStreamException or IOException)
             {
-                (width, height, rgba, error) = (0, 0, [], e.Message);
+                (width, height, rgba, error) = (0, 0, [], exception.Message);
                 return false;
             }
         }

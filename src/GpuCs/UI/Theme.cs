@@ -46,17 +46,17 @@ public sealed record Theme
     /// <summary>
     /// <paramref name="text"/> made just light or dark enough to read at <paramref name="minContrast"/> on
     /// <paramref name="fill"/>, laid over <paramref name="under"/> (a card's or sidebar's own fill), laid over
-    /// <see cref="Surface"/> and <see cref="Background"/>: a tag's colour on its own tint on a card
-    /// (<c>t.Readable(tag, tag.WithAlpha(0.2f), t.RaisedSurface)</c>), or muted text on a selected row
-    /// (<c>t.Readable(t.MutedText, selected ? t.Selection : default)</c>). Leave the fills out for text straight on the page.
+    /// <see cref="Surface"/> and <see cref="Background"/>: a tag's colour on its own tint on a card (<c>t.Readable(tag,
+    /// tag.WithAlpha(0.2f), t.RaisedSurface)</c>), or muted text on a selected row (<c>t.Readable(t.MutedText, selected
+    /// ? t.Selection : default)</c>). Leave the fills out for text straight on the page.
     /// </summary>
     public ColorF Readable(ColorF text, ColorF fill = default, ColorF under = default, float minContrast = 4.5f) =>
         text.ReadableOn(ColorF.Over(ColorF.Over(Surface, under), fill), minContrast)
             .ReadableOn(ColorF.Over(ColorF.Over(Background, under), fill), minContrast);
 
     /// <summary>
-    /// The fill of a destructive button, under <see cref="OnAccent"/> text: <see cref="Error"/> made dark or light enough
-    /// for the text to read at 4.5:1. A bright error colour reads as text on a dark page, but not under white.
+    /// The fill of a destructive button, under <see cref="OnAccent"/> text: <see cref="Error"/> made dark or light
+    /// enough for the text to read at 4.5:1. A bright error colour reads as text on a dark page, but not under white.
     /// </summary>
     public ColorF ErrorFill => Error.ReadableOn(OnAccent);
 
@@ -122,7 +122,9 @@ public sealed record Theme
     /// <summary>How controls move to a new state (a check appearing, a knob sliding, a tab underline moving).</summary>
     public SpringSpec Spring { get; init; } = new(0.18, 0);
 
-    /// <summary>The look of <c>.Glass()</c> elements. With reduced transparency they draw <see cref="Surface"/> instead.</summary>
+    /// <summary>
+    /// The look of <c>.Glass()</c> elements. With reduced transparency they draw <see cref="Surface"/> instead.
+    /// </summary>
     public GlassStyle Glass { get; init; }
 
     /// <summary>The dark theme: gpu-cs's look before themes existed.</summary>
@@ -160,7 +162,11 @@ public sealed record Theme
         Glass = new GlassStyle
         {
             Tint = new(0.10f, 0.11f, 0.14f, 0.18f),
-            Blur = 3, Depth = 28, LensWidth = 24, Chroma = 0.25f, Saturation = 1.6f,
+            Blur = 3,
+            Depth = 28,
+            LensWidth = 24,
+            Chroma = 0.25f,
+            Saturation = 1.6f,
             Rim = new(1, 1, 1, 0.5f),
             MinContrast = 4.5f,
             Shadow = new BoxShadow(0, 8, 24, new ColorF(0, 0, 0, 0.35f)),
@@ -202,7 +208,11 @@ public sealed record Theme
         Glass = new GlassStyle
         {
             Tint = new(1f, 1f, 1f, 0.22f),
-            Blur = 3, Depth = 28, LensWidth = 24, Chroma = 0.25f, Saturation = 1.5f,
+            Blur = 3,
+            Depth = 28,
+            LensWidth = 24,
+            Chroma = 0.25f,
+            Saturation = 1.5f,
             Rim = new(1, 1, 1, 0.85f),
             MinContrast = 4.5f,
             Shadow = new BoxShadow(0, 6, 20, new ColorF(0, 0, 0, 0.16f)),
@@ -213,29 +223,49 @@ public sealed record Theme
     /// Follows the OS: <see cref="Dark"/> while it prefers dark, <see cref="Light"/> otherwise, switching when the
     /// setting changes. A placeholder: windows resolve it with <see cref="Resolve"/>; never drawn with directly.
     /// </summary>
-    public static Theme System { get; } = new() { IsDark = true, _follows = true };
+    public static Theme System { get; } = new() { IsDark = true, FollowsSystem = true };
 
     /// <summary>Follows the OS like <see cref="System"/>, between an app's own pair of themes.</summary>
     public static Theme Follow(Theme light, Theme dark)
     {
         ArgumentNullException.ThrowIfNull(light);
         ArgumentNullException.ThrowIfNull(dark);
-        return dark.Resolve(SystemTheme.Dark) with { _follows = true, _light = light.Resolve(SystemTheme.Light), _dark = dark.Resolve(SystemTheme.Dark) };
+        return dark.Resolve(SystemTheme.Dark) with
+        {
+            FollowsSystem = true,
+            _light = light.Resolve(SystemTheme.Light),
+            _dark = dark.Resolve(SystemTheme.Dark),
+        };
     }
 
-    private bool _follows;
     private Theme? _light, _dark;
 
     /// <summary>True for <see cref="System"/> and themes made by <see cref="Follow"/>.</summary>
-    public bool FollowsSystem => _follows;
+    public bool FollowsSystem { get; private set; }
 
-    /// <summary>The theme to draw with: for a theme that follows the OS, its light or dark one; else this one.</summary>
-    public Theme Resolve(SystemTheme system) => !_follows ? this : system == SystemTheme.Light ? _light ?? Light : _dark ?? Dark;
+    /// <summary>
+    /// The theme to draw with: for a theme that follows the OS, its light or dark one; else this one.
+    /// </summary>
+    public Theme Resolve(SystemTheme system)
+    {
+        if (!FollowsSystem)
+        {
+            return this;
+        }
 
-    /// <summary>A copy of this theme with a different accent (and focus ring and selection), for brand colours.</summary>
+        return system == SystemTheme.Light ? _light ?? Light : _dark ?? Dark;
+    }
+
+    /// <summary>
+    /// A copy of this theme with a different accent (and focus ring and selection), for brand colours.
+    /// </summary>
     public Theme WithAccent(ColorF accent)
     {
-        if (_follows) return Follow(Resolve(SystemTheme.Light).WithAccent(accent), Resolve(SystemTheme.Dark).WithAccent(accent));
+        if (FollowsSystem)
+        {
+            return Follow(Resolve(SystemTheme.Light).WithAccent(accent), Resolve(SystemTheme.Dark).WithAccent(accent));
+        }
+
         return this with { Accent = accent, FocusRing = accent, Selection = accent with { A = Selection.A } };
     }
 }

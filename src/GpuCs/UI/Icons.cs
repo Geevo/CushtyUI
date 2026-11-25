@@ -9,7 +9,8 @@ namespace GpuCs.UI;
 /// </summary>
 public static class Icons
 {
-    private static VectorPath Stroke(string d) => VectorPath.Parse(d).WithStroke(2f, LineCap.Round, LineJoin.Round);
+    private static VectorPath Stroke(string pathData) =>
+        VectorPath.Parse(pathData).WithStroke(2f, LineCap.Round, LineJoin.Round);
 
     /// <summary>A chevron pointing left: back, previous.</summary>
     public static readonly VectorPath Back = Stroke("M15 5l-7 7 7 7");
@@ -32,5 +33,8 @@ public static class Icons
     /// <summary>Three lines: a menu, a sidebar.</summary>
     public static readonly VectorPath Menu = Stroke("M4 6h16M4 12h16M4 18h16");
     /// <summary>Three dots in a row: more actions.</summary>
-    public static readonly VectorPath More = VectorPath.Parse("M5 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM19 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z");
+    public static readonly VectorPath More = VectorPath.Parse(
+        "M5 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"
+        + "M12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"
+        + "M19 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z");
 }

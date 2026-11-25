@@ -1,14 +1,16 @@
-using System.Runtime.CompilerServices;
-using GpuCs.Imaging;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using GpuCs.Compositing;
+using GpuCs.Imaging;
 using GpuCs.Motion;
-using GpuCs.Text;
 using GpuCs.Platform;
+using GpuCs.Text;
 
 namespace GpuCs.UI;
 
-/// <summary>What a text-field input did: nothing (not for the field), handled, or changed the text (re-render).</summary>
+/// <summary>
+/// What a text-field input did: nothing (not for the field), handled, or changed the text (re-render).
+/// </summary>
 public enum EditResult : byte { None, Handled, TextChanged }
 
 /// <summary>
@@ -55,10 +57,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public static readonly SpringSpec FeedbackSoft = SpringSpec.Decay(0.05);
 
-    /// <summary><see cref="FeedbackSoft"/> for opacity, shorter for the reason <see cref="FeedbackFadeOpacity"/> is.</summary>
+    /// <summary>
+    /// <see cref="FeedbackSoft"/> for opacity, shorter for the reason <see cref="FeedbackFadeOpacity"/> is.
+    /// </summary>
     public static readonly SpringSpec FeedbackSoftOpacity = SpringSpec.Decay(0.025);
 
-    /// <summary>Every colour, the window's own included, moves to a new theme together on this, with no bounce.</summary>
+    /// <summary>
+    /// Every colour, the window's own included, moves to a new theme together on this, with no bounce.
+    /// </summary>
     public static readonly SpringSpec ThemeFade = new(0.3, 0);
 
     /// <summary>
@@ -90,7 +96,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public SpringSpec MorphSpec;
         public RectF MorphSource;       //   the rect it morphs from, when it is the element that replaces another
         public int RowIndex;            // a virtual list's row: its index when last described
-        public uint EnterGeneration;    // == _generation: it comes into a list whose rows move, from EnterShift off its place
+        // == _generation: it comes into a list whose rows move, from EnterShift off its place
+        public uint EnterGeneration;
         public float EnterShift;
         public bool EnterFades;         //   and fades in (it was inserted, not carried in from past the window)
         public bool Appears;            // new under a parent already shown, with motion: fades in where layout puts it
@@ -145,20 +152,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int VHeaderCount;
         public float VHeaderHeight;
         public int VFirst, VEnd;        // the window the last description realised
-        public ListRows? VRows;         // Virtualize(rows, edges): rows of their own heights, measured as they're laid out
+        // Virtualize(rows, edges): rows of their own heights, measured as they're laid out
+        public ListRows? VRows;
         public int VRowsVersion;        // its Version as last laid out
         public long ShiftedUntil;       // a snapshot frame: offsets presented before it may not have the last shift yet
         public bool SentStick;          // StickToEnd() as last sent with the extent
         public bool RevealGroup;        // has ShowOnHover elements below it that it shows while hovered
         public bool HasSharers;         // has SharesHover elements below it that follow its hover and press
-        public bool VRowsSwapped;       // another ListRows took the list over (another chat): put it back where it was read
+        // another ListRows took the list over (another chat): put it back where it was read
+        public bool VRowsSwapped;
         public float ScrollY;           // presented scroll offset, from the snapshot
         public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
         public bool Spellcheck;         // a text field or rich editor whose words are checked
         public int SpellHash;           // the squiggles sent on this text's visual (0: none)
         public int MatchHash;           // the find highlights sent on this text's visual (0: none)
         public int FindKey;             // a rich editor: the matches and blocks its highlights were last sent for
-        public long FindShown;          // a rich editor: the current match last scrolled into view (its find version and start)
+        // a rich editor: the current match last scrolled into view (its find version and start)
+        public long FindShown;
         public bool FindRoot;           // a rich editor listed in _findRoots
         public int FindPass;            // the find pass that last visited this root (drops a root listed twice)
         public int SpellKey;            // a spellchecked root: the state its marks were last brought up to
@@ -178,7 +188,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool HasDismiss;
         public bool SentUnclipped;
         public bool SentPassThrough;
-        public int SentScrollFollow;    // visual id of the scroller this one's children follow sideways (a table's header)
+        // visual id of the scroller this one's children follow sideways (a table's header)
+        public int SentScrollFollow;
         public bool AlphaGroup;     // has had an opacity other than 1: its children are placed under it to inherit it
         public bool TransformGroup; // has had a transform: its children are placed under it to be drawn through it
         public Transform2D SentTransform;
@@ -192,7 +203,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool RingsFocus;         // draws the focus ring of the text field directly inside it
         public bool NoFocusRing;        // its focus shows another way (a caret)
         public Transition Transition;   // how it replaces the element with the same morph key
-        public bool GrowCapped;         // arrange scratch: its share would pass its max (or fall short of its min), so it takes CappedAt and the rest share what is left
+        // arrange scratch: its share would pass its max (or fall short of its min), so it takes CappedAt and the rest
+        // share what is left
+        public bool GrowCapped;
         public float CappedAt;
         public MenuPart MenuPart;
         public bool Expanded;           // a menu title or submenu item whose menu is open
@@ -207,7 +220,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public float Progress;          // 0..1, or -1: indeterminate
         public bool OwnDisabled;        // Disabled() on this element (dimmed)
         public bool Disabled;           // effective: its own or an ancestor's
-        public bool Inert;              // inside a shut expander (or another Inert element): no input, not in the semantic tree
+        // inside a shut expander (or another Inert element): no input, not in the semantic tree
+        public bool Inert;
         public int SentImageId;
         public ImageFit SentFit;
         public ImageState SentImageState;
@@ -215,7 +229,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int SentPlotId, SentPlotVersion; // a Plot's series and its version when last sent
         public float SentPlotWidth, SentPlotArea;
         public Vector2 PathSize;        // an Icon's view box size: its natural size in logical px
-        public float AspectAt;          // the width an image or icon with an auto height was last given: its height follows it
+        // the width an image or icon with an auto height was last given: its height follows it
+        public float AspectAt;
         public bool HasContextMenu;
         public bool HasChange;
         public KeyChord Shortcut;
@@ -233,7 +248,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public Vector2 ReportedSize; // the size last sent with OnResize
         public bool HasFileDrop;
         public bool IsParagraph;        // its children are spans: their text is laid out as its own
-        public bool IsSpan;             // a run of its parent paragraph: gets that paragraph's glyphs for its characters
+        // a run of its parent paragraph: gets that paragraph's glyphs for its characters
+        public bool IsSpan;
         public int SpanStart, SpanEnd;  // a span's characters in its paragraph's text
         public TextDecoration Decoration;
         public bool Selectable;
@@ -265,22 +281,40 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // meets neither a position nor a Key().
     private void CallSiteKeys(ElementDesc<TMsg>[] items, int first)
     {
-        if (_callSiteKeys.Length < items.Length) Array.Resize(ref _callSiteKeys, Math.Max(items.Length, _callSiteKeys.Length * 2));
-        int sites = 0;
-        for (int dc = first; dc >= 0; dc = items[dc].NextSibling)
+        if (_callSiteKeys.Length < items.Length)
         {
-            if (items[dc].HasKey || items[dc].SourceFile is not { } file) continue;
-            long site = ((long)RuntimeHelpers.GetHashCode(file) << 24) ^ items[dc].SourceLine;
+            Array.Resize(ref _callSiteKeys, Math.Max(items.Length, _callSiteKeys.Length * 2));
+        }
+
+        int sites = 0;
+        for (int item = first; item >= 0; item = items[item].NextSibling)
+        {
+            if (items[item].HasKey || items[item].SourceFile is not { } file)
+            {
+                continue;
+            }
+
+            long site = ((long)RuntimeHelpers.GetHashCode(file) << 24) ^ items[item].SourceLine;
             int seen = 0;
-            while (seen < sites && _sites[seen] != site) seen++;
+            while (seen < sites && _sites[seen] != site)
+            {
+                seen++;
+            }
+
             if (seen == sites)
             {
-                if (sites == _sites.Length) { Array.Resize(ref _sites, sites * 2); Array.Resize(ref _siteCounts, sites * 2); }
+                if (sites == _sites.Length)
+                {
+                    Array.Resize(ref _sites, sites * 2);
+                    Array.Resize(ref _siteCounts, sites * 2);
+                }
+
                 _sites[sites] = site;
                 _siteCounts[sites++] = 0;
             }
+
             long mixed = ElementPath.Mix(site, _siteCounts[seen]++);
-            _callSiteKeys[dc] = (1L << 61) | (mixed & ((1L << 61) - 1));
+            _callSiteKeys[item] = (1L << 61) | (mixed & ((1L << 61) - 1));
         }
     }
     private long[] _callSiteKeys = new long[256];
@@ -290,12 +324,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private long ResolveDuplicateKey(int parent, long key)
     {
         if (DuplicateKeys++ == 0)
-            Console.Error.WriteLine($"gpu-cs: duplicate element key {key} among siblings (parent visual {parent + 1}); later ones get derived keys and lose state when the order changes. Give siblings distinct Key()s.");
-        for (long d = 1; ; d++)
         {
-            long candidate = ElementPath.Mix(key, unchecked((long)0x9E3779B97F4A7C15UL * d));
-            if (!_byKey.TryGetValue(new NodeKey(parent, candidate), out int other) || _nodes[other].Generation != _generation)
+            Console.Error.WriteLine(
+                $"gpu-cs: duplicate element key {key} among siblings (parent visual {parent + 1}); later ones get "
+                + "derived keys and lose state when the order changes. Give siblings distinct Key()s.");
+        }
+
+        for (long attempt = 1; ; attempt++)
+        {
+            long candidate = ElementPath.Mix(key, unchecked((long)0x9E3779B97F4A7C15UL * attempt));
+            if (!_byKey.TryGetValue(new NodeKey(parent, candidate), out int other)
+                || _nodes[other].Generation != _generation)
+            {
                 return candidate;
+            }
         }
     }
     private readonly Dictionary<long, int> _virtualByPath = new(4);
@@ -313,7 +355,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int _hovered = -1;
     private int _pressed = -1;
     private int _focused = -1;
-    private bool _hoverHandover, _revealHandover; // the last hover or reveal change went from one element straight to another
+    // the last hover or reveal change went from one element straight to another
+    private bool _hoverHandover, _revealHandover;
     private int _revealGroup = -1;      // the element under the pointer that shows its ShowOnHover elements
     private TextLayout?[] _texts = new TextLayout?[256];
     // Layouts of removed elements, for the next label: a slot that only ever held boxes would otherwise
@@ -349,9 +392,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TextRun[] _runScratch = new TextRun[16];
     private int _paragraphStart;    // the paragraph being reconciled: its text's start in the description's chars
     private char[] _chars = [];
-    private Track[] _uiTracks = [];
-    private InputDesc<TMsg>[] _uiInputs = [];
-    private InputDesc<TMsg>[] _inputs = new InputDesc<TMsg>[256]; // custom controls' handlers and values (Node.HasInput)
+    private Track[] _renderTracks = [];
+    private InputDesc<TMsg>[] _renderInputs = [];
+    // custom controls' handlers and values (Node.HasInput)
+    private InputDesc<TMsg>[] _inputs = new InputDesc<TMsg>[256];
     private Track[]?[] _gridTracks = new Track[]?[256]; // a grid's tracks (kept with the slot, reused)
     private float[]?[] _gridSizes = new float[]?[256];  // a grid's base track sizes, then column and row offsets
     private bool[] _occupied = new bool[64];             // grid placement scratch
@@ -391,7 +435,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     public int NodeCount { get; private set; }
 
-    /// <summary>Nodes re-measured / re-arranged and commands sent by the last operation (for tests and profiling).</summary>
+    /// <summary>
+    /// Nodes re-measured / re-arranged and commands sent by the last operation (for tests and profiling).
+    /// </summary>
     public int LastMeasured { get; private set; }
     public int LastArranged { get; private set; }
     public int LastCommands { get; private set; }
@@ -419,8 +465,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _generation++;
         _nodes[0].Generation = _generation;
         _chars = ui.Chars;
-        _uiTracks = ui.Tracks;
-        _uiInputs = ui.Inputs;
+        _renderTracks = ui.Tracks;
+        _renderInputs = ui.Inputs;
         _overlayCount = 0;
         _toastStack = -1;
         bool firstTheme = !_themeSent;
@@ -428,17 +474,37 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // A new theme fades every colour together on one timing (or switches in one frame without motion).
         _themeFade = themeChanged && !firstTheme && Motion == MotionMode.Full && animate;
         _snapPaint = themeChanged && !_themeFade;
-        if (themeChanged) SendTheme(ui.Theme);
+        if (themeChanged)
+        {
+            SendTheme(ui.Theme);
+        }
 
         // What the pointer drags follows it: the default spring would lag behind.
         // What the pointer drags and what typing reflows follow the hand at once.
         bool defaultMotion = Motion == MotionMode.Full && !PointerHolds && !_typed;
-        Reconcile(ui.Items, 0, 0, parentAnimated: defaultMotion, parentOwn: false, parentSpring: ui.Theme.Spring, clipAncestor: -1, parentDisabled: false, parentInert: false);
-        if (_morphFromCount > 0 || _morphToCount > 0) ResolveMorphs();
+        Reconcile(
+            ui.Items,
+            0,
+            0,
+            parentAnimated: defaultMotion,
+            parentOwn: false,
+            parentSpring: ui.Theme.Spring,
+            clipAncestor: -1,
+            parentDisabled: false,
+            parentInert: false);
+        if (_morphFromCount > 0 || _morphToCount > 0)
+        {
+            ResolveMorphs();
+        }
+
         DropDisabledInteraction();
         RestoreListFocus();
         SyncToasts();
-        if (themeChanged) RepaintAll();
+        if (themeChanged)
+        {
+            RepaintAll();
+        }
+
         bool typed = _typed;
         _snapPaint = _themeFade = _typed = false;
 
@@ -451,21 +517,44 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             Vector2 size = Measure(0);
             Arrange(0, new RectF(0, 0, size.X, size.Y));
             ArrangeOverlays();
-            if (!_layoutAgain) break;
+            if (!_layoutAgain)
+            {
+                break;
+            }
+
             LayoutPasses++;
         }
-        if (_orderDirty) AssignOrder();
-        foreach (int r in _revealNew)
-            if (_nodes[r].Alive) RevealInScroller(r);
+
+        if (_orderDirty)
+        {
+            AssignOrder();
+        }
+
+        foreach (int revealed in _revealNew)
+        {
+            if (_nodes[revealed].Alive)
+            {
+                RevealInScroller(revealed);
+            }
+        }
+
         _revealNew.Clear();
         TrackMenus();
         ApplyPendingDay();
         ApplyPendingEdge();
         ApplyOrphanFocus();
         CollectNoHit();
-        if (_focused >= 0 && _editors[_focused] != null) SyncEditor(_focused);
+        if (_focused >= 0 && _editors[_focused] != null)
+        {
+            SyncEditor(_focused);
+        }
+
         _richGeneration++;
-        if (_focused >= 0 && _nodes[_focused].Part == ControlPart.RichText) SyncRich(_focused);
+        if (_focused >= 0 && _nodes[_focused].Part == ControlPart.RichText)
+        {
+            SyncRich(_focused);
+        }
+
         SyncSpelling(typed, force: true);
         SyncFind();
         ValidateSelection();
@@ -479,84 +568,137 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // at their source). A source's contents fade out as a ghost; its box is hidden, the new element draws it.
     private void ResolveMorphs()
     {
-        for (int t = 0; t < _morphToCount; t++)
+        for (int target = 0; target < _morphToCount; target++)
         {
-            int n = _morphTo[t];
-            ref Node node = ref _nodes[n];
-            if (!node.Alive) continue;
-            int si = -1;
-            for (int s = 0; s < _morphFromCount; s++)
-                if (!_morphFrom[s].Matched && _morphFrom[s].Key == node.Paint.Morph) { si = s; break; }
-            if (si < 0) continue;
-            ref MorphSource src = ref _morphFrom[si];
+            int index = _morphTo[target];
+            ref Node node = ref _nodes[index];
+            if (!node.Alive)
+            {
+                continue;
+            }
+
+            int found = -1;
+            for (int source = 0; source < _morphFromCount; source++)
+            {
+                if (!_morphFrom[source].Matched && _morphFrom[source].Key == node.Paint.Morph)
+                {
+                    found = source;
+                    break;
+                }
+            }
+
+            if (found < 0)
+            {
+                continue;
+            }
+
+            ref MorphSource src = ref _morphFrom[found];
             src.Matched = true;
             if (node.Transition.Kind != TransitionKind.Morph)
             {
                 src.Transitioned = true;
                 src.By = node.Transition;
-                Enter(n, node.Transition, src.Rect);
+                Enter(index, node.Transition, src.Rect);
                 continue;
             }
-            node.MorphFrom = si + 1;
+
+            node.MorphFrom = found + 1;
             SpringSpec spec = node.OwnSpring ? node.Spring : MorphSpring;
-            Send(CompositorCommand.Set(n + 1, VisualProperty.Fill, src.Fill.ToVector4(), _now));
-            Send(CompositorCommand.Animate(n + 1, VisualProperty.Fill, node.SentFill.ToVector4(), spec, _now));
-            Send(CompositorCommand.Set(n + 1, VisualProperty.CornerRadius, new Vector4(src.Radius, 0, 0, 0), _now));
-            Send(CompositorCommand.Animate(n + 1, VisualProperty.CornerRadius, new Vector4(node.SentRadius, 0, 0, 0), spec, _now));
-            if (node.HasSentTextColor) FadeIn(n, VisualProperty.TextColor, node.SentTextColor.ToVector4());
-            for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
-                if (_nodes[c].HasSentPaint) FadeIn(c, VisualProperty.Opacity, new Vector4(_nodes[c].SentOpacity, 0, 0, 0));
-        }
-        _morphToCount = 0;
-        for (int s = 0; s < _morphFromCount; s++)
-        {
-            int n = _morphFrom[s].Node;
-            if (_morphFrom[s].Replacer != 0) continue; // after layout, when its replacement's place is known
-            if (_morphFrom[s].Transitioned) Leave(n, _morphFrom[s].By, _morphFrom[s].Rect);
-            else if (_morphFrom[s].Matched)
+            Send(CompositorCommand.Set(index + 1, VisualProperty.Fill, src.Fill.ToVector4(), _now));
+            Send(CompositorCommand.Animate(index + 1, VisualProperty.Fill, node.SentFill.ToVector4(), spec, _now));
+            Send(CompositorCommand.Set(index + 1, VisualProperty.CornerRadius, new Vector4(src.Radius, 0, 0, 0), _now));
+            var radius = new Vector4(node.SentRadius, 0, 0, 0);
+            Send(CompositorCommand.Animate(index + 1, VisualProperty.CornerRadius, radius, spec, _now));
+            if (node.HasSentTextColor)
             {
-                Send(CompositorCommand.Set(n + 1, VisualProperty.Fill, default, _now));
-                Send(CompositorCommand.Set(n + 1, VisualProperty.BorderWidth, default, _now));
-                Send(CompositorCommand.Set(n + 1, VisualProperty.ShadowColor, default, _now));
-                Send(CompositorCommand.Set(n + 1, VisualProperty.GradientColor, default, _now));
-                if (_nodes[n].SentIsGlass) Send(CompositorCommand.Set(n + 1, VisualProperty.GlassLook, default, _now));
-                RetireSubtree(n); // the removals below then miss
+                FadeIn(index, VisualProperty.TextColor, node.SentTextColor.ToVector4());
             }
-            RemoveSubtree(n);
+
+            for (int child = node.FirstChild; child >= 0; child = _nodes[child].NextSibling)
+            {
+                if (_nodes[child].HasSentPaint)
+                {
+                    FadeIn(child, VisualProperty.Opacity, new Vector4(_nodes[child].SentOpacity, 0, 0, 0));
+                }
+            }
+        }
+
+        _morphToCount = 0;
+        for (int source = 0; source < _morphFromCount; source++)
+        {
+            int index = _morphFrom[source].Node;
+            if (_morphFrom[source].Replacer != 0)
+            {
+                continue; // after layout, when its replacement's place is known
+            }
+
+            if (_morphFrom[source].Transitioned)
+            {
+                Leave(index, _morphFrom[source].By, _morphFrom[source].Rect);
+            }
+            else if (_morphFrom[source].Matched)
+            {
+                Send(CompositorCommand.Set(index + 1, VisualProperty.Fill, default, _now));
+                Send(CompositorCommand.Set(index + 1, VisualProperty.BorderWidth, default, _now));
+                Send(CompositorCommand.Set(index + 1, VisualProperty.ShadowColor, default, _now));
+                Send(CompositorCommand.Set(index + 1, VisualProperty.GradientColor, default, _now));
+                if (_nodes[index].SentIsGlass)
+                {
+                    Send(CompositorCommand.Set(index + 1, VisualProperty.GlassLook, default, _now));
+                }
+
+                RetireSubtree(index); // the removals below then miss
+            }
+
+            RemoveSubtree(index);
         }
     }
 
     // A transition: the element that came starts offset, scaled or clear, and springs to its place; the one that
     // went (with all it places, as its subtree is a group) leaves the other way under a ghost id.
-    private void Enter(int n, in Transition t, RectF rect)
+    private void Enter(int node, in Transition transition, RectF rect)
     {
-        if (t.Kind == TransitionKind.None) return;
-        SpringSpec spec = t.SpringOrDefault;
-        Vector4 from = TransitionPose(t, rect, entering: true);
+        if (transition.Kind == TransitionKind.None)
+        {
+            return;
+        }
+
+        SpringSpec spec = transition.SpringOrDefault;
+        Vector4 from = TransitionPose(transition, rect, entering: true);
         if (from != IdentityPose)
         {
-            Send(CompositorCommand.Set(n + 1, VisualProperty.Transform, from, _now));
-            Send(CompositorCommand.Animate(n + 1, VisualProperty.Transform, new Vector4(0, 0, 1, 1), spec, _now));
+            Send(CompositorCommand.Set(node + 1, VisualProperty.Transform, from, _now));
+            Send(CompositorCommand.Animate(node + 1, VisualProperty.Transform, new Vector4(0, 0, 1, 1), spec, _now));
         }
-        if (t.Kind != TransitionKind.Push)
+
+        if (transition.Kind != TransitionKind.Push)
         {
-            Send(CompositorCommand.Set(n + 1, VisualProperty.Opacity, default, _now));
-            Send(CompositorCommand.Animate(n + 1, VisualProperty.Opacity, new Vector4(_nodes[n].SentOpacity, 0, 0, 0), spec, _now));
+            Send(CompositorCommand.Set(node + 1, VisualProperty.Opacity, default, _now));
+            var opacity = new Vector4(_nodes[node].SentOpacity, 0, 0, 0);
+            Send(CompositorCommand.Animate(node + 1, VisualProperty.Opacity, opacity, spec, _now));
         }
     }
 
-    private void Leave(int n, in Transition t, RectF rect)
+    private void Leave(int node, in Transition transition, RectF rect)
     {
-        SpringSpec spec = t.SpringOrDefault;
-        if (t.Kind != TransitionKind.None)
+        SpringSpec spec = transition.SpringOrDefault;
+        if (transition.Kind != TransitionKind.None)
         {
-            Vector4 to = TransitionPose(t, rect, entering: false);
-            if (to != IdentityPose) Send(CompositorCommand.Animate(n + 1, VisualProperty.Transform, to, spec, _now));
+            Vector4 to = TransitionPose(transition, rect, entering: false);
+            if (to != IdentityPose)
+            {
+                Send(CompositorCommand.Animate(node + 1, VisualProperty.Transform, to, spec, _now));
+            }
         }
         // The old one fades quicker than the new one comes, so the two aren't half there together for long.
-        SpringSpec fade = t.Kind == TransitionKind.None ? default : new SpringSpec(spec.Duration * LeaveFade, 0);
-        Send(CompositorCommand.Retire(n + 1, _now, fade, fadeOut: t.Kind != TransitionKind.Push));
-        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling) RetireSubtree(c); // any it doesn't place
+        SpringSpec fade = transition.Kind == TransitionKind.None
+            ? default
+            : new SpringSpec(spec.Duration * LeaveFade, 0);
+        Send(CompositorCommand.Retire(node + 1, _now, fade, fadeOut: transition.Kind != TransitionKind.Push));
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            RetireSubtree(child); // any it doesn't place
+        }
     }
 
     private static readonly Vector4 IdentityPose = new(0, 0, 1, 1);
@@ -570,16 +712,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public const double LeaveFade = 0.6;
 
     // Where an element entering starts, or one leaving ends: translate x, y and scale x, y.
-    private static Vector4 TransitionPose(in Transition t, RectF rect, bool entering)
+    private static Vector4 TransitionPose(in Transition transition, RectF rect, bool entering)
     {
         float sign = entering ? 1 : -1;
-        switch (t.Kind)
+        switch (transition.Kind)
         {
             case TransitionKind.Slide:
             case TransitionKind.Push:
-                float d = t.Kind == TransitionKind.Slide ? (t.Distance > 0 ? t.Distance : Transition.SlideDistance) : 0;
-                float dx = t.Kind == TransitionKind.Push ? rect.Width : d, dy = t.Kind == TransitionKind.Push ? rect.Height : d;
-                return t.From switch
+                float distance = transition.Kind switch
+                {
+                    TransitionKind.Slide when transition.Distance > 0 => transition.Distance,
+                    TransitionKind.Slide => Transition.SlideDistance,
+                    _ => 0,
+                };
+                bool push = transition.Kind == TransitionKind.Push;
+                float dx = push ? rect.Width : distance;
+                float dy = push ? rect.Height : distance;
+                return transition.From switch
                 {
                     TransitionEdge.Right => new Vector4(sign * dx, 0, 1, 1),
                     TransitionEdge.Left => new Vector4(-sign * dx, 0, 1, 1),
@@ -588,8 +737,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 };
             case TransitionKind.Zoom:
                 // Inward: the new one grows from smaller, the old one grows on past its size; outward, both shrink.
-                float s = 1 + (t.Inward ? -sign : sign) * Transition.ZoomScale;
-                return new Vector4(0, 0, s, s);
+                float scale = 1 + ((transition.Inward ? -sign : sign) * Transition.ZoomScale);
+                return new Vector4(0, 0, scale, scale);
             default:
                 return new Vector4(0, 0, 1, 1);
         }
@@ -598,69 +747,89 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // A row coming into a list whose rows move. After a row that stayed, it is carried in as far as that row moves
     // (rows realised at the window's end as the rows above close); otherwise it was inserted, and starts tucked under
     // the row before its run and fades in.
-    private void EnterRow(int list, int cn, int row, ref float carried, ref int run)
+    private void EnterRow(int list, int child, int row, ref float carried, ref int run)
     {
-        ref Node r = ref _nodes[cn];
-        if (!r.IsNew)
+        ref Node rowNode = ref _nodes[child];
+        if (!rowNode.IsNew)
         {
-            carried = r.HasSentRect ? RowTop(ref _nodes[list], r.RowIndex) - RowTop(ref _nodes[list], row) : 0;
+            carried = rowNode.HasSentRect
+                ? RowTop(ref _nodes[list], rowNode.RowIndex) - RowTop(ref _nodes[list], row)
+                : 0;
             run = -1;
             return;
         }
-        r.EnterGeneration = _generation;
+
+        rowNode.EnterGeneration = _generation;
         if (carried != 0)
         {
-            r.EnterShift = carried;
-            r.EnterFades = false;
+            rowNode.EnterShift = carried;
+            rowNode.EnterFades = false;
             return;
         }
-        if (run < 0) run = row;
+
+        if (run < 0)
+        {
+            run = row;
+        }
+
         float stride = _nodes[list].VRowHeight + _nodes[list].Layout.Gap;
-        r.EnterShift = RowTop(ref _nodes[list], run) - stride - RowTop(ref _nodes[list], row);
-        r.EnterFades = true;
+        rowNode.EnterShift = RowTop(ref _nodes[list], run) - stride - RowTop(ref _nodes[list], row);
+        rowNode.EnterFades = true;
     }
 
     // A row going from a list whose rows move: it and all it places slide by dy and fade out under ghost ids.
-    private void LeaveRow(int n, float dy, in SpringSpec spring)
+    private void LeaveRow(int index, float dy, in SpringSpec spring)
     {
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[index];
         if (node.HasSentRect)
         {
-            RectF r = node.SentRect;
-            Send(CompositorCommand.Animate(n + 1, VisualProperty.Bounds, new Vector4(r.X, r.Y + dy, r.Width, r.Height), spring, _now));
+            RectF rect = node.SentRect;
+            var slid = new Vector4(rect.X, rect.Y + dy, rect.Width, rect.Height);
+            Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, slid, spring, _now));
         }
-        Send(CompositorCommand.Retire(n + 1, _now, new SpringSpec(spring.Duration * RowLeaveFade, 0), fadeOut: true));
-        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling) LeaveRow(c, dy, spring);
+
+        var fade = new SpringSpec(spring.Duration * RowLeaveFade, 0);
+        Send(CompositorCommand.Retire(index + 1, _now, fade, fadeOut: true));
+        for (int child = node.FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            LeaveRow(child, dy, spring);
+        }
     }
 
     // What goes from a parent still on screen fades out where it was, as what appears fades in (Appears), when it
     // and its parent move: not a popup (its own fade), a virtual list's row (LeaveRow) or what typing or a hold took.
-    private bool Disappears(int n, int parent)
+    private bool Disappears(int index, int parent)
     {
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[index];
         return node.Animated && _animateLayout && node.HasSentRect && node.HasSentPaint && !node.Overlay
             && _nodes[parent].Animated && _nodes[parent].HasSentRect && !_nodes[parent].Virtual;
     }
 
-    private void FadeOutSubtree(int n, in SpringSpec fade)
+    private void FadeOutSubtree(int node, in SpringSpec fade)
     {
-        Send(CompositorCommand.Retire(n + 1, _now, fade, fadeOut: true));
-        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling) FadeOutSubtree(c, fade);
+        Send(CompositorCommand.Retire(node + 1, _now, fade, fadeOut: true));
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            FadeOutSubtree(child, fade);
+        }
     }
 
     // Each visual fades out under a ghost id (a retire takes along only what the visual clips, so each is sent).
-    private void RetireSubtree(int n)
+    private void RetireSubtree(int node)
     {
-        Send(CompositorCommand.Retire(n + 1, _now));
-        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling) RetireSubtree(c);
+        Send(CompositorCommand.Retire(node + 1, _now));
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            RetireSubtree(child);
+        }
     }
 
     // From clear to the value: a fade, at once with the morph.
-    private void FadeIn(int n, VisualProperty property, Vector4 value)
+    private void FadeIn(int node, VisualProperty property, Vector4 value)
     {
         Vector4 from = property == VisualProperty.Opacity ? default : value with { W = 0 };
-        Send(CompositorCommand.Set(n + 1, property, from, _now));
-        Send(CompositorCommand.Animate(n + 1, property, value, MorphFade, _now));
+        Send(CompositorCommand.Set(node + 1, property, from, _now));
+        Send(CompositorCommand.Animate(node + 1, property, value, MorphFade, _now));
     }
 
     // The window's background, selection and scrollbar colours come from the theme, sent on the first update and
@@ -674,8 +843,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Send(CompositorCommand.Chrome(ChromeColor.Selection, theme.Selection, _now, fade));
         Send(CompositorCommand.Chrome(ChromeColor.Scrollbar, theme.Scrollbar, _now, fade));
         Send(CompositorCommand.Chrome(ChromeColor.ScrollbarActive, theme.ScrollbarActive, _now, fade));
-        Send(CompositorCommand.Chrome(ChromeColor.SpellError, theme.SpellError.A > 0 ? theme.SpellError : theme.Error, _now, fade));
-        Send(CompositorCommand.Chrome(ChromeColor.Match, theme.Match.A > 0 ? theme.Match : theme.Warning with { A = 0.3f }, _now, fade));
+        ColorF spellError = theme.SpellError.A > 0 ? theme.SpellError : theme.Error;
+        Send(CompositorCommand.Chrome(ChromeColor.SpellError, spellError, _now, fade));
+        ColorF match = theme.Match.A > 0 ? theme.Match : theme.Warning with { A = 0.3f };
+        Send(CompositorCommand.Chrome(ChromeColor.Match, match, _now, fade));
         Send(CompositorCommand.Chrome(ChromeColor.WindowText, theme.Text, _now, fade));
     }
 
@@ -683,19 +854,35 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // painted node is checked (SyncPaint sends only what differs). Runs once per switch.
     private void RepaintAll()
     {
-        for (int n = 0; n < _nodes.Length; n++)
-            if (_nodes[n].Alive && _nodes[n].HasSentPaint) SyncPaint(n, interaction: false);
+        for (int node = 0; node < _nodes.Length; node++)
+        {
+            if (_nodes[node].Alive && _nodes[node].HasSentPaint)
+            {
+                SyncPaint(node, interaction: false);
+            }
+        }
     }
 
     // Reconciliation -----------------------------------------------------------------------------
 
-    private static bool ClipsChildren(in ElementDesc<TMsg> desc) => desc.Overlay || desc.Layout.Clip || desc.Layout.Scroll != ScrollMode.None;
+    private static bool ClipsChildren(in ElementDesc<TMsg> desc) =>
+        desc.Overlay || desc.Layout.Clip || desc.Layout.Scroll != ScrollMode.None;
 
-    private void Reconcile(ElementDesc<TMsg>[] items, int d, int n, bool parentAnimated, bool parentOwn, SpringSpec parentSpring, int clipAncestor, bool parentDisabled, bool parentInert)
+    private void Reconcile(
+        ElementDesc<TMsg>[] items,
+        int item,
+        int index,
+        bool parentAnimated,
+        bool parentOwn,
+        SpringSpec parentSpring,
+        int clipAncestor,
+        bool parentDisabled,
+        bool parentInert)
     {
-        ref ElementDesc<TMsg> desc = ref items[d];
+        ref ElementDesc<TMsg> desc = ref items[item];
         bool inert = desc.Inert || parentInert;
-        bool disabled = desc.Disabled || parentDisabled || inert; // inert takes no input, as disabled does, but isn't dimmed
+        // inert takes no input, as disabled does, but isn't dimmed
+        bool disabled = desc.Disabled || parentDisabled || inert;
         // A drag preview follows the pointer, so it and what's in it are placed at once, as Snap does.
         bool snap = desc.Snap || desc.Follow;
         bool own = desc.Animated || (parentOwn && !snap);
@@ -704,62 +891,109 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         bool rowMotion = false;
         int countChange = 0;
         {
-            ref Node node = ref _nodes[n];
+            ref Node node = ref _nodes[index];
             if (node.IsNew || !node.Layout.Equals(desc.Layout))
             {
                 node.Layout = desc.Layout;
-                MarkDirty(n);
+                MarkDirty(index);
             }
+
             node.Animated = animated;
             node.OwnSpring = own;
             node.Spring = spring;
             // What comes into a parent already on screen fades in, as what moves springs, unless something else
             // brings it: a popup, a morph or transition, a virtual list's rows (EnterRow).
             if (node.IsNew)
-                node.Appears = animated && _animateLayout && node.Parent >= 0 && _nodes[node.Parent].HasSentRect
-                    && !_nodes[node.Parent].Virtual && !desc.Overlay && desc.Paint.Morph == 0 && desc.Transition.Kind == TransitionKind.Morph;
+            {
+                node.Appears = animated
+                    && _animateLayout
+                    && node.Parent >= 0
+                    && _nodes[node.Parent].HasSentRect
+                    && !_nodes[node.Parent].Virtual
+                    && !desc.Overlay
+                    && desc.Paint.Morph == 0
+                    && desc.Transition.Kind == TransitionKind.Morph;
+            }
+
             node.HasClick = desc.HasClick;
-            _clicks[n] = desc.Click;
+            _clicks[index] = desc.Click;
             if (desc.Input > 0)
             {
-                _inputs[n] = _uiInputs[desc.Input - 1];
+                _inputs[index] = _renderInputs[desc.Input - 1];
                 node.HasInput = true;
             }
             else if (node.HasInput)
             {
-                _inputs[n] = default;
+                _inputs[index] = default;
                 node.HasInput = false;
             }
-            _tooltips[n] = desc.Tooltip;
-            _selects[n] = desc.Select;
-            _controls[n] = desc.Control;
+
+            _tooltips[index] = desc.Tooltip;
+            _selects[index] = desc.Select;
+            _controls[index] = desc.Control;
             node.Part = desc.Part;
-            if (desc.Part == ControlPart.RichText) ReconcileRich(n, ref desc);
-            if (desc.Part == ControlPart.Toasts) _toastStack = n;
+            if (desc.Part == ControlPart.RichText)
+            {
+                ReconcileRich(index, ref desc);
+            }
+
+            if (desc.Part == ControlPart.Toasts)
+            {
+                _toastStack = index;
+            }
+
             node.Masked = desc.Masked;
             if (node.SplitPosition != desc.SplitPosition)
             {
                 node.SplitPosition = desc.SplitPosition;
-                MarkDirty(n);
+                MarkDirty(index);
             }
+
             node.SelectPart = desc.SelectPart;
-            if (!desc.TabIndicator) node.OptionIndex = desc.OptionIndex; // an underline keeps the tab it was under
+            if (!desc.TabIndicator)
+            {
+                node.OptionIndex = desc.OptionIndex; // an underline keeps the tab it was under
+            }
+
             if (desc.Label == null && desc.LabelLength > 0)
             {
                 // A name formatted this render: a string only when it changed.
                 ReadOnlySpan<char> label = _chars.AsSpan(desc.LabelStart, desc.LabelLength);
-                if (!label.SequenceEqual(_labels[n])) _labels[n] = new string(label);
+                if (!label.SequenceEqual(_labels[index]))
+                {
+                    _labels[index] = new string(label);
+                }
             }
-            else _labels[n] = desc.Label;
-            _sources[n] = new SourceRef(desc.SourceFile, desc.SourceLine, desc.SourceMember);
-            _a11y[n] = new A11y { LabelledBy = desc.LabelledBy, DescribedBy = desc.DescribedBy, Description = desc.Description, LabelIsFallback = desc.LabelIsFallback };
+            else
+            {
+                _labels[index] = desc.Label;
+            }
+
+            _sources[index] = new SourceRef(desc.SourceFile, desc.SourceLine, desc.SourceMember);
+            _a11y[index] = new A11y
+            {
+                LabelledBy = desc.LabelledBy,
+                DescribedBy = desc.DescribedBy,
+                Description = desc.Description,
+                LabelIsFallback = desc.LabelIsFallback,
+            };
             node.Role = desc.Role;
             // A tab list's underline follows its selected tab: a selection change re-lays out the list.
-            if (node.Checked != desc.Checked && node.Parent >= 0 && _nodes[node.Parent].Roving is Roving.Tabs or Roving.Segments) MarkDirty(node.Parent);
+            if (node.Checked != desc.Checked
+                && node.Parent >= 0
+                && _nodes[node.Parent].Roving is Roving.Tabs or Roving.Segments)
+            {
+                MarkDirty(node.Parent);
+            }
+
             node.Checked = desc.Checked;
             node.Roving = desc.Roving;
             node.TabIndicator = desc.TabIndicator;
-            if (node.Droplet != desc.Droplet) MarkDirty(n);
+            if (node.Droplet != desc.Droplet)
+            {
+                MarkDirty(index);
+            }
+
             node.Droplet = desc.Droplet;
             node.RingsFocus = desc.RingsFocus;
             node.NoFocusRing = desc.NoFocusRing;
@@ -770,16 +1004,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Invalid = desc.Invalid;
             node.Busy = desc.Busy;
             // An error that comes under a field already shown is scrolled to: it may be below the window's edge.
-            if (node.IsNew && desc.RevealOnAppear && node.Parent >= 0 && _nodes[node.Parent].HasSentRect) _revealNew.Add(n);
+            if (node.IsNew && desc.RevealOnAppear && node.Parent >= 0 && _nodes[node.Parent].HasSentRect)
+            {
+                _revealNew.Add(index);
+            }
+
             node.Scrim = desc.Scrim;
             node.Modal = desc.Modal;
             node.DialogTop = desc.DialogTop;
             node.Disabled = disabled;
             node.Inert = inert;
             node.HasContextMenu = desc.HasContextMenu;
-            _contextMenus[n] = desc.ContextMenu;
+            _contextMenus[index] = desc.ContextMenu;
             node.HasChange = desc.HasChange;
-            _changes[n] = desc.Change;
+            _changes[index] = desc.Change;
             node.Shortcut = desc.Shortcut;
             node.Draggable = desc.Draggable;
             node.WindowPart = desc.WindowPart;
@@ -787,25 +1025,31 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.DragAxis = desc.DragAxis;
             node.DropGap = desc.DropGap;
             node.HasDrop = desc.HasDrop;
-            _drops[n] = desc.Drop;
+            _drops[index] = desc.Drop;
             node.HasResize = desc.HasResize;
-            _resizes[n] = desc.Resize;
+            _resizes[index] = desc.Resize;
             node.HasFileDrop = desc.HasFileDrop;
-            _fileDrops[n] = desc.FileDrop;
-            SyncImage(n, ref desc);
-            SyncGridTracks(n, ref desc);
-            bool pathToggled = SyncPath(n, ref desc); // an icon is drawn in the text colour
-            pathToggled |= SyncPlot(n, ref desc); // and so is a plot
+            _fileDrops[index] = desc.FileDrop;
+            SyncImage(index, ref desc);
+            SyncGridTracks(index, ref desc);
+            bool pathToggled = SyncPath(index, ref desc); // an icon is drawn in the text colour
+            pathToggled |= SyncPlot(index, ref desc); // and so is a plot
             if (desc.Loop != node.SentLoop)
             {
                 node.SentLoop = desc.Loop;
-                Send(CompositorCommand.Loop(n + 1, (LoopKind)desc.Loop.X, desc.Loop.Y, _now, desc.Loop.Z, desc.Loop.W));
+                Send(CompositorCommand.Loop(
+                    index + 1, (LoopKind)desc.Loop.X, desc.Loop.Y, _now, desc.Loop.Z, desc.Loop.W));
             }
+
             node.HasProgress = desc.HasProgress;
             node.Progress = desc.Progress;
             bool overlay = desc.Overlay;
-            if (overlay != node.Overlay || (overlay && (node.Placement != desc.Placement || node.MatchAnchorWidth != desc.MatchAnchorWidth
-                || node.HasPoint != desc.HasPoint || node.Point != desc.Point || node.Follow != desc.Follow)))
+            bool placementChanged = node.Placement != desc.Placement
+                || node.MatchAnchorWidth != desc.MatchAnchorWidth
+                || node.HasPoint != desc.HasPoint
+                || node.Point != desc.Point
+                || node.Follow != desc.Follow;
+            if (overlay != node.Overlay || (overlay && placementChanged))
             {
                 node.Overlay = overlay;
                 node.Placement = desc.Placement;
@@ -816,21 +1060,35 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.ArrangeDirty = true;
                 _orderDirty = true;
             }
+
             node.HasDismiss = desc.HasDismiss;
-            _dismiss[n] = desc.Dismiss;
+            _dismiss[index] = desc.Dismiss;
             if (overlay)
             {
                 node.AnchorNode = desc.AnchorVisual > 0 ? NodeOf(desc.AnchorVisual) : -1;
-                if (_overlayCount == _overlays.Length) Array.Resize(ref _overlays, _overlayCount * 2);
-                _overlays[_overlayCount++] = n;
+                if (_overlayCount == _overlays.Length)
+                {
+                    Array.Resize(ref _overlays, _overlayCount * 2);
+                }
+
+                _overlays[_overlayCount++] = index;
             }
             // A popup keeps its clip ancestor for the scroll offset it moves with, but isn't clipped by it.
             // Opacity other than 1 makes the node a group for good (an animation ending at 1 doesn't re-place
             // the subtree); a group that doesn't clip passes opacity through without clipping.
-            if (desc.Paint.Opacity != 1 || desc.Disabled || desc.Paint.ShowOnHover || desc.Paint.HideOnHover || node.Appears)
+            if (desc.Paint.Opacity != 1
+                || desc.Disabled
+                || desc.Paint.ShowOnHover
+                || desc.Paint.HideOnHover
+                || node.Appears)
+            {
                 node.AlphaGroup = true;
+            }
             // A loop moves its subtree too, and so does a transition.
-            if (!desc.Paint.Transform.IsIdentity || desc.Loop.X != 0 || desc.Transition.Kind != TransitionKind.Morph) node.TransformGroup = true;
+            if (!desc.Paint.Transform.IsIdentity || desc.Loop.X != 0 || desc.Transition.Kind != TransitionKind.Morph)
+            {
+                node.TransformGroup = true;
+            }
             // A drag preview doesn't clip what it holds: a card scaled up as it lifts keeps its edges.
             bool passThrough = (node.AlphaGroup || node.TransformGroup) && !ClipsChildren(in desc) || desc.Follow;
             if (node.SentClip != clipAncestor || node.SentUnclipped != overlay || node.SentPassThrough != passThrough)
@@ -838,28 +1096,53 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.SentClip = clipAncestor;
                 node.SentUnclipped = overlay;
                 node.SentPassThrough = passThrough;
-                Send(CompositorCommand.Clip(n + 1, clipAncestor + 1, _now, unclipped: overlay, passThrough: passThrough));
+                Send(CompositorCommand.Clip(
+                    index + 1, clipAncestor + 1, _now, unclipped: overlay, passThrough: passThrough));
             }
+
             if (desc.Virtual)
             {
                 // An animated list whose row count changed (a node opened or closed): its rows, keyed by the app's
                 // ids, move to their new places; those that come are tucked under the row before them, those that go
                 // tuck away. A scroll changes no count, so rows realised by scrolling just appear.
                 countChange = desc.VirtualCount - node.VCount;
-                ListRows? rows = desc.Control as ListRows;
+                var rows = desc.Control as ListRows;
                 // Rows of their own heights don't slide by a stride; a new message can bring its own transition.
-                // By default (no Animate of its own) only when the window stayed where it was: a filter that drops a list
-                // scrolled deep to a few rows jumps to the new end at once.
-                rowMotion = node.Virtual && (own || animated && desc.VirtualFirst == node.VFirst) && _animateLayout && node.HasSentRect
-                    && countChange != 0 && rows == null;
-                if (!node.Virtual) _virtualByPath[node.Path] = n;
-                if (!node.Virtual || node.VCount != desc.VirtualCount || node.VRowHeight != desc.RowHeight || node.VFirst != desc.VirtualFirst
-                    || !ReferenceEquals(node.VRows, rows) || rows != null && rows.Version != node.VRowsVersion)
-                    MarkDirty(n);
-                if (!ReferenceEquals(node.VRows, rows) && rows is { Fresh: false }) node.VRowsSwapped = true;
+                // By default (no Animate of its own) only when the window stayed where it was: a filter that drops a
+                // list scrolled deep to a few rows jumps to the new end at once.
+                rowMotion = node.Virtual
+                    && (own || (animated && desc.VirtualFirst == node.VFirst))
+                    && _animateLayout
+                    && node.HasSentRect
+                    && countChange != 0
+                    && rows == null;
+                if (!node.Virtual)
+                {
+                    _virtualByPath[node.Path] = index;
+                }
+
+                if (!node.Virtual
+                    || node.VCount != desc.VirtualCount
+                    || node.VRowHeight != desc.RowHeight
+                    || node.VFirst != desc.VirtualFirst
+                    || !ReferenceEquals(node.VRows, rows)
+                    || (rows != null && rows.Version != node.VRowsVersion))
+                {
+                    MarkDirty(index);
+                }
+
+                if (!ReferenceEquals(node.VRows, rows) && rows is { Fresh: false })
+                {
+                    node.VRowsSwapped = true;
+                }
+
                 node.VRows = rows;
                 node.VRowsVersion = rows?.Version ?? 0;
-                if (TakeHeaders(ref node, in desc)) MarkDirty(n);
+                if (TakeHeaders(ref node, in desc))
+                {
+                    MarkDirty(index);
+                }
+
                 node.Virtual = true;
                 node.VCount = desc.VirtualCount;
                 node.VRowHeight = desc.RowHeight;
@@ -872,18 +1155,44 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.Virtual = false;
                 node.VHeaderCount = 0;
                 node.VRows = null;
-                MarkDirty(n);
+                MarkDirty(index);
             }
+
             bool textToggled = node.HasText != desc.HasText || node.ShowsPlaceholder != desc.ShowsPlaceholder;
-            _editors[n] = desc.Editor;
+            _editors[index] = desc.Editor;
             node.ShowsPlaceholder = desc.ShowsPlaceholder;
             bool spell = desc.Spellcheck && !desc.Masked && (desc.Editor != null || desc.Part == ControlPart.RichText);
-            if (spell != node.Spellcheck) { node.Spellcheck = spell; AddSpellRoot(n); } // on: checked from now; off: its marks go
-            if (desc.Part == ControlPart.RichText && !node.FindRoot) { node.FindRoot = true; AddFindRoot(n); }
-            if (desc.IsSpan) ReconcileSpan(n, ref desc);
-            else if (desc.HasText) ReconcileText(n, items, ref desc);
-            else if (node.HasText) ClearText(n);
-            if (!desc.IsSpan && node.IsSpan) ClearSpan(n);
+            if (spell != node.Spellcheck)
+            {
+                // on: checked from now; off: its marks go
+                node.Spellcheck = spell;
+                AddSpellRoot(index);
+            }
+
+            if (desc.Part == ControlPart.RichText && !node.FindRoot)
+            {
+                node.FindRoot = true;
+                AddFindRoot(index);
+            }
+
+            if (desc.IsSpan)
+            {
+                ReconcileSpan(index, ref desc);
+            }
+            else if (desc.HasText)
+            {
+                ReconcileText(index, items, ref desc);
+            }
+            else if (node.HasText)
+            {
+                ClearText(index);
+            }
+
+            if (!desc.IsSpan && node.IsSpan)
+            {
+                ClearSpan(index);
+            }
+
             node.Selectable = desc.Selectable;
             bool disabledToggled = node.OwnDisabled != desc.Disabled;
             if (node.IsNew || textToggled || pathToggled || disabledToggled || !node.Paint.Equals(desc.Paint))
@@ -893,27 +1202,44 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.OwnDisabled = desc.Disabled;
                 if ((node.Paint.ShowOnHover || node.Paint.HideOnHover) && node.Parent >= 0
                     && FindUp(node.Parent, pressable: false) is >= 0 and int group)
+                {
                     _nodes[group].RevealGroup = true;
-                if (node.Paint.SharesHover && node.Parent >= 0 && FindUp(node.Parent, pressable: false) is >= 0 and int owner)
+                }
+
+                if (node.Paint.SharesHover
+                    && node.Parent >= 0
+                    && FindUp(node.Parent, pressable: false) is >= 0 and int owner)
+                {
                     _nodes[owner].HasSharers = true;
-                SyncPaint(n, interaction: disabledToggled && !isNew);
-                if (isNew && node.Paint.Morph != 0 && _animateLayout) AddMorphTarget(n);
+                }
+
+                SyncPaint(index, interaction: disabledToggled && !isNew);
+                if (isNew && node.Paint.Morph != 0 && _animateLayout)
+                {
+                    AddMorphTarget(index);
+                }
             }
             // A child of a liquid group is one of its shapes.
             int liquidGroup = node.Parent >= 0 && _nodes[node.Parent].Paint.LiquidBlend > 0 ? node.Parent + 1 : 0;
             if (node.SentLiquidBlend != node.Paint.LiquidBlend || node.SentLiquidGroup != liquidGroup)
             {
-                Send(CompositorCommand.Set(n + 1, VisualProperty.Liquid,
+                Send(CompositorCommand.Set(index + 1, VisualProperty.Liquid,
                     new Vector4(node.Paint.LiquidBlend, BitConverter.Int32BitsToSingle(liquidGroup), 0, 0), _now));
                 node.SentLiquidBlend = node.Paint.LiquidBlend;
                 node.SentLiquidGroup = liquidGroup;
             }
         }
-        int childClip = ClipsChildren(in desc) || _nodes[n].AlphaGroup || _nodes[n].TransformGroup ? n : clipAncestor;
+
+        bool clipsChildren = ClipsChildren(in desc) || _nodes[index].AlphaGroup || _nodes[index].TransformGroup;
+        int childClip = clipsChildren ? index : clipAncestor;
 
         // Remember the previous child order, then rebuild the child list from the description.
         int oldStart = _scratchTop;
-        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling) PushScratch(c);
+        for (int child = _nodes[index].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            PushScratch(child);
+        }
+
         int oldEnd = _scratchTop;
 
         int cursor = oldStart;
@@ -923,17 +1249,30 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         float carried = 0; // how far the last row that stayed moves: one that comes after it is carried in with it
         int run = -1;      // the first row of the run being inserted
         CallSiteKeys(items, desc.FirstChild);
-        for (int dc = desc.FirstChild; dc >= 0; dc = items[dc].NextSibling, position++)
+        for (int childItem = desc.FirstChild; childItem >= 0; childItem = items[childItem].NextSibling, position++)
         {
-            long key = items[dc].HasKey ? items[dc].Key : items[dc].SourceFile != null ? _callSiteKeys[dc] : position;
-            bool found = _byKey.TryGetValue(new NodeKey(n, key), out int cn);
-            if (found && _nodes[cn].Generation == _generation)
+            long key;
+            if (items[childItem].HasKey)
+            {
+                key = items[childItem].Key;
+            }
+            else if (items[childItem].SourceFile != null)
+            {
+                key = _callSiteKeys[childItem];
+            }
+            else
+            {
+                key = position;
+            }
+
+            bool found = _byKey.TryGetValue(new NodeKey(index, key), out int existing);
+            if (found && _nodes[existing].Generation == _generation)
             {
                 // A key already used by an earlier sibling this update (or a Key() equal to an unkeyed
                 // sibling's position). Don't fail the frame: the first keeps the key and this one gets a
                 // derived key, stable across updates as long as the sibling order is.
-                key = ResolveDuplicateKey(n, key);
-                found = _byKey.TryGetValue(new NodeKey(n, key), out cn);
+                key = ResolveDuplicateKey(index, key);
+                found = _byKey.TryGetValue(new NodeKey(index, key), out existing);
             }
             // An element that starts or stops looping under the same key, a button that becomes a spinner, is a new
             // element: kept, the spinner sprang from the button's box and drew its fill, turned by the spin, a tall
@@ -941,98 +1280,162 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // is (FinishReplacements). Role alone isn't the test: a password field shown and hidden changes role and
             // keeps its focus.
             int replaced = -1;
-            if (found && !_nodes[cn].IsNew && _nodes[cn].SentLoop.X != items[dc].Loop.X)
+            if (found && !_nodes[existing].IsNew && _nodes[existing].SentLoop.X != items[childItem].Loop.X)
             {
-                _byKey.Remove(new NodeKey(n, key));
+                _byKey.Remove(new NodeKey(index, key));
                 found = false;
-                replaced = cn;
+                replaced = existing;
             }
+
             if (!found)
             {
-                cn = CreateNode(n, key);
+                existing = CreateNode(index, key);
                 orderChanged = true;
                 if (replaced >= 0)
                 {
-                    _nodes[replaced].ReplacedBy = cn + 1;
-                    _nodes[replaced].ReplacerLoops = items[dc].Loop.X != 0;
+                    _nodes[replaced].ReplacedBy = existing + 1;
+                    _nodes[replaced].ReplacerLoops = items[childItem].Loop.X != 0;
                 }
             }
 
             if (!orderChanged)
             {
-                if (cursor < oldEnd && _scratch[cursor] == cn) cursor++;
-                else orderChanged = true;
+                if (cursor < oldEnd && _scratch[cursor] == existing)
+                {
+                    cursor++;
+                }
+                else
+                {
+                    orderChanged = true;
+                }
             }
 
-            _nodes[cn].Generation = _generation;
-            if (_nodes[cn].IsNew) _nodes[cn].Path = ElementPath.Mix(_nodes[n].Path, key);
-            if (prev < 0) _nodes[n].FirstChild = cn;
-            else _nodes[prev].NextSibling = cn;
-            _nodes[cn].NextSibling = -1;
-            prev = cn;
+            _nodes[existing].Generation = _generation;
+            if (_nodes[existing].IsNew)
+            {
+                _nodes[existing].Path = ElementPath.Mix(_nodes[index].Path, key);
+            }
+
+            if (prev < 0)
+            {
+                _nodes[index].FirstChild = existing;
+            }
+            else
+            {
+                _nodes[prev].NextSibling = existing;
+            }
+
+            _nodes[existing].NextSibling = -1;
+            prev = existing;
             if (desc.Virtual)
             {
                 int row = desc.VirtualFirst + position;
-                if (rowMotion) EnterRow(n, cn, row, ref carried, ref run);
-                _nodes[cn].RowIndex = row;
+                if (rowMotion)
+                {
+                    EnterRow(index, existing, row, ref carried, ref run);
+                }
+
+                _nodes[existing].RowIndex = row;
             }
 
             // A virtualised list's rows may be matched by slot, so a scroll would slide each one to another row's
             // place: they move by default only when rows came or went (rowMotion), which a scroll never does.
-            Reconcile(items, dc, cn, desc.Virtual ? own || rowMotion : animated, own, spring, childClip, disabled, inert);
+            bool childAnimated = desc.Virtual ? own || rowMotion : animated;
+            Reconcile(items, childItem, existing, childAnimated, own, spring, childClip, disabled, inert);
         }
-        if (prev < 0) _nodes[n].FirstChild = -1;
-        if (cursor != oldEnd) orderChanged = true;
+
+        if (prev < 0)
+        {
+            _nodes[index].FirstChild = -1;
+        }
+
+        if (cursor != oldEnd)
+        {
+            orderChanged = true;
+        }
 
         int gone = int.MinValue, goneRun = 0; // the last row that went, and the first of its run
         for (int i = oldStart; i < oldEnd; i++)
         {
             int old = _scratch[i];
-            if (!_nodes[old].Alive || _nodes[old].Generation == _generation) continue;
+            if (!_nodes[old].Alive || _nodes[old].Generation == _generation)
+            {
+                continue;
+            }
+
             if (rowMotion && _nodes[old].HasSentRect)
             {
                 // Rows pushed past the window's end go down with the rest; closed rows tuck under the row before them.
                 int row = _nodes[old].RowIndex;
-                if (row != gone + 1) goneRun = row;
+                if (row != gone + 1)
+                {
+                    goneRun = row;
+                }
+
                 gone = row;
-                float stride = _nodes[n].VRowHeight + _nodes[n].Layout.Gap;
-                float dy = countChange > 0 ? countChange * stride : RowTop(ref _nodes[n], goneRun) - stride - RowTop(ref _nodes[n], row);
+                float stride = _nodes[index].VRowHeight + _nodes[index].Layout.Gap;
+                float dy = countChange > 0
+                    ? countChange * stride
+                    : RowTop(ref _nodes[index], goneRun) - stride - RowTop(ref _nodes[index], row);
                 LeaveRow(old, dy, _nodes[old].Spring);
                 RemoveSubtree(old);
                 continue;
             }
-            if (_nodes[old].HasSentRect && _nodes[old].HasSentPaint && _animateLayout && (_nodes[old].Paint.Morph != 0 || _nodes[old].ReplacedBy != 0))
+
+            if (_nodes[old].HasSentRect
+                && _nodes[old].HasSentPaint
+                && _animateLayout
+                && (_nodes[old].Paint.Morph != 0 || _nodes[old].ReplacedBy != 0))
+            {
                 AddMorphSource(old);
+            }
             else
             {
-                if (Disappears(old, n)) FadeOutSubtree(old, new SpringSpec(_nodes[old].Spring.Duration * RowLeaveFade, 0));
+                if (Disappears(old, index))
+                {
+                    FadeOutSubtree(old, new SpringSpec(_nodes[old].Spring.Duration * RowLeaveFade, 0));
+                }
+
                 RemoveSubtree(old);
             }
         }
+
         _scratchTop = oldStart;
 
         if (orderChanged)
         {
-            MarkDirty(n);
+            MarkDirty(index);
             _orderDirty = true;
         }
     }
 
     // Removal of an element with a morph key waits until the update has reconciled everything (ResolveMorphs).
     // It is already out of its parent's children; its slot isn't freed, so no new node can take it meanwhile.
-    private void AddMorphSource(int n)
+    private void AddMorphSource(int index)
     {
-        if (_morphFromCount == _morphFrom.Length) Array.Resize(ref _morphFrom, _morphFromCount * 2);
-        ref Node node = ref _nodes[n];
+        if (_morphFromCount == _morphFrom.Length)
+        {
+            Array.Resize(ref _morphFrom, _morphFromCount * 2);
+        }
+
+        ref Node node = ref _nodes[index];
         // Replaced, it is no morph source for others: it goes into what took its key.
         int replacer = node.ReplacedBy;
         _morphFrom[_morphFromCount++] = new MorphSource
         {
-            Key = replacer != 0 ? 0 : node.Paint.Morph, Node = n, Rect = node.SentRect, Fill = node.SentFill, Radius = node.SentRadius,
-            Matched = replacer != 0, Replacer = replacer,
+            Key = replacer != 0 ? 0 : node.Paint.Morph,
+            Node = index,
+            Rect = node.SentRect,
+            Fill = node.SentFill,
+            Radius = node.SentRadius,
+            Matched = replacer != 0,
+            Replacer = replacer,
         };
         // What stopped looping (a spinner that becomes a button again) grows from its box, as a morph does.
-        if (replacer != 0 && !node.ReplacerLoops) _nodes[replacer - 1].MorphFrom = _morphFromCount;
+        if (replacer != 0 && !node.ReplacerLoops)
+        {
+            _nodes[replacer - 1].MorphFrom = _morphFromCount;
+        }
     }
 
     // An element that started or stopped looping under another's key (Reconcile): now that layout has placed the new
@@ -1041,75 +1444,98 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // was the tilted pill). A button that comes back has grown from the spinner's box (SyncBounds).
     private void FinishReplacements()
     {
-        for (int s = 0; s < _morphFromCount; s++)
+        for (int source = 0; source < _morphFromCount; source++)
         {
-            if (_morphFrom[s].Replacer == 0) continue;
-            int old = _morphFrom[s].Node, nw = _morphFrom[s].Replacer - 1;
-            RectF from = _morphFrom[s].Rect;
-            if (_nodes[nw].Alive && _nodes[nw].HasSentRect)
+            if (_morphFrom[source].Replacer == 0)
             {
-                RectF to = _nodes[nw].SentRect;
-                SpringSpec spec = _nodes[nw].OwnSpring ? _nodes[nw].Spring : MorphSpring;
-                var pose = new Vector4(to.X + to.Width / 2 - (from.X + from.Width / 2), to.Y + to.Height / 2 - (from.Y + from.Height / 2),
-                    from.Width > 0 ? to.Width / from.Width : 1, from.Height > 0 ? to.Height / from.Height : 1);
+                continue;
+            }
+
+            int old = _morphFrom[source].Node, replacement = _morphFrom[source].Replacer - 1;
+            RectF from = _morphFrom[source].Rect;
+            if (_nodes[replacement].Alive && _nodes[replacement].HasSentRect)
+            {
+                RectF to = _nodes[replacement].SentRect;
+                SpringSpec spec = _nodes[replacement].OwnSpring ? _nodes[replacement].Spring : MorphSpring;
+                // Centre to centre, and the scale from the old box's size to the new one's.
+                var pose = new Vector4(
+                    to.X + (to.Width / 2) - (from.X + (from.Width / 2)),
+                    to.Y + (to.Height / 2) - (from.Y + (from.Height / 2)),
+                    from.Width > 0 ? to.Width / from.Width : 1,
+                    from.Height > 0 ? to.Height / from.Height : 1);
                 Send(CompositorCommand.Animate(old + 1, VisualProperty.Transform, pose, spec, _now));
-                Send(CompositorCommand.Retire(old + 1, _now, new SpringSpec(spec.Duration * LeaveFade, 0), fadeOut: true));
-                for (int c = _nodes[old].FirstChild; c >= 0; c = _nodes[c].NextSibling) RetireSubtree(c);
-                if (_nodes[nw].HasSentPaint)
+                var fade = new SpringSpec(spec.Duration * LeaveFade, 0);
+                Send(CompositorCommand.Retire(old + 1, _now, fade, fadeOut: true));
+                for (int child = _nodes[old].FirstChild; child >= 0; child = _nodes[child].NextSibling)
                 {
-                    FadeIn(nw, VisualProperty.Opacity, new Vector4(_nodes[nw].SentOpacity, 0, 0, 0));
-                    if (_nodes[nw].SentLoop.X != 0)
+                    RetireSubtree(child);
+                }
+
+                if (_nodes[replacement].HasSentPaint)
+                {
+                    FadeIn(replacement, VisualProperty.Opacity, new Vector4(_nodes[replacement].SentOpacity, 0, 0, 0));
+                    if (_nodes[replacement].SentLoop.X != 0)
                     {
-                        Send(CompositorCommand.Set(nw + 1, VisualProperty.Transform, new Vector4(0, 0, 0.5f, 0.5f), _now));
-                        Send(CompositorCommand.Animate(nw + 1, VisualProperty.Transform, IdentityPose, spec, _now));
+                        var halfSize = new Vector4(0, 0, 0.5f, 0.5f);
+                        int visual = replacement + 1;
+                        Send(CompositorCommand.Set(visual, VisualProperty.Transform, halfSize, _now));
+                        Send(CompositorCommand.Animate(visual, VisualProperty.Transform, IdentityPose, spec, _now));
                     }
                 }
             }
+
             RemoveSubtree(old);
         }
     }
 
-    private void AddMorphTarget(int n)
+    private void AddMorphTarget(int node)
     {
-        if (_morphToCount == _morphTo.Length) Array.Resize(ref _morphTo, _morphToCount * 2);
-        _morphTo[_morphToCount++] = n;
+        if (_morphToCount == _morphTo.Length)
+        {
+            Array.Resize(ref _morphTo, _morphToCount * 2);
+        }
+
+        _morphTo[_morphToCount++] = node;
     }
 
     private int CreateNode(int parent, long key)
     {
-        int n;
-        if (_freeCount > 0) n = _free[--_freeCount];
+        int index;
+        if (_freeCount > 0)
+        {
+            index = _free[--_freeCount];
+        }
         else
         {
-            n = _highWater++;
-            if (n == _nodes.Length)
+            index = _highWater++;
+            if (index == _nodes.Length)
             {
-                Array.Resize(ref _nodes, n * 2);
-                Array.Resize(ref _clicks, n * 2);
-                Array.Resize(ref _texts, n * 2);
-                Array.Resize(ref _editors, n * 2);
-                Array.Resize(ref _richShapes, n * 2);
-                Array.Resize(ref _richLinks, n * 2);
-                Array.Resize(ref _dismiss, n * 2);
-                Array.Resize(ref _contextMenus, n * 2);
-                Array.Resize(ref _changes, n * 2);
-                Array.Resize(ref _drops, n * 2);
-                Array.Resize(ref _resizes, n * 2);
-                Array.Resize(ref _fileDrops, n * 2);
-                Array.Resize(ref _tooltips, n * 2);
-                Array.Resize(ref _inputs, n * 2);
-                Array.Resize(ref _selects, n * 2);
-                Array.Resize(ref _controls, n * 2);
-                Array.Resize(ref _labels, n * 2);
-                Array.Resize(ref _sources, n * 2);
-                Array.Resize(ref _a11y, n * 2);
-                Array.Resize(ref _images, n * 2);
-                Array.Resize(ref _gridTracks, n * 2);
-                Array.Resize(ref _gridSizes, n * 2);
+                Array.Resize(ref _nodes, index * 2);
+                Array.Resize(ref _clicks, index * 2);
+                Array.Resize(ref _texts, index * 2);
+                Array.Resize(ref _editors, index * 2);
+                Array.Resize(ref _richShapes, index * 2);
+                Array.Resize(ref _richLinks, index * 2);
+                Array.Resize(ref _dismiss, index * 2);
+                Array.Resize(ref _contextMenus, index * 2);
+                Array.Resize(ref _changes, index * 2);
+                Array.Resize(ref _drops, index * 2);
+                Array.Resize(ref _resizes, index * 2);
+                Array.Resize(ref _fileDrops, index * 2);
+                Array.Resize(ref _tooltips, index * 2);
+                Array.Resize(ref _inputs, index * 2);
+                Array.Resize(ref _selects, index * 2);
+                Array.Resize(ref _controls, index * 2);
+                Array.Resize(ref _labels, index * 2);
+                Array.Resize(ref _sources, index * 2);
+                Array.Resize(ref _a11y, index * 2);
+                Array.Resize(ref _images, index * 2);
+                Array.Resize(ref _gridTracks, index * 2);
+                Array.Resize(ref _gridSizes, index * 2);
             }
         }
 
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[index];
         node = default;
         node.Key = key;
         node.Parent = parent;
@@ -1117,20 +1543,24 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.SentOrder = -1;
         node.SentClip = -1;
         node.AnchorNode = -1;
-        _editors[n] = null;
-        _tooltips[n] = null;
-        _inputs[n] = default;
-        _selects[n] = null;
-        _controls[n] = null;
-        _labels[n] = null;
-        _sources[n] = default;
-        _a11y[n] = default;
-        _images[n] = null;
+        _editors[index] = null;
+        _tooltips[index] = null;
+        _inputs[index] = default;
+        _selects[index] = null;
+        _controls[index] = null;
+        _labels[index] = null;
+        _sources[index] = default;
+        _a11y[index] = default;
+        _images[index] = null;
         node.Alive = node.IsNew = node.MeasureDirty = node.ArrangeDirty = true;
-        if (parent >= 0) _byKey.Add(new NodeKey(parent, key), n);
+        if (parent >= 0)
+        {
+            _byKey.Add(new NodeKey(parent, key), index);
+        }
+
         NodeCount++;
-        Send(CompositorCommand.Create(n + 1, _now));
-        return n;
+        Send(CompositorCommand.Create(index + 1, _now));
+        return index;
     }
 
     /// <summary>Popups fade in when they open and out when they close.</summary>
@@ -1159,7 +1589,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool Matched;
         public bool Transitioned;       // matched by an element with a transition: it leaves as that says
         public Transition By;
-        public int Replacer;            // 1 + the element that took its key and started or stopped looping (FinishReplacements)
+        // 1 + the element that took its key and started or stopped looping (FinishReplacements)
+        public int Replacer;
     }
     private MorphSource[] _morphFrom = new MorphSource[8];
     private int _morphFromCount;
@@ -1171,159 +1602,318 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// natural size, so layout runs again.
     /// </summary>
     /// <summary>Copies a grid's tracks from the pass's arena when they changed (re-laying it out).</summary>
-    private void SyncGridTracks(int n, ref ElementDesc<TMsg> desc)
+    private void SyncGridTracks(int index, ref ElementDesc<TMsg> desc)
     {
-        ref Node node = ref _nodes[n];
-        int columns = desc.Layout.Grid ? desc.ColumnCount : 0, rows = desc.Layout.Grid ? desc.RowCount : 0;
-        ReadOnlySpan<Track> c = _uiTracks.AsSpan(desc.ColumnStart, columns), r = _uiTracks.AsSpan(desc.RowStart, rows);
-        Track[]? held = _gridTracks[n];
-        if (node.GridColumns == columns && node.GridRows == rows
-            && (columns + rows == 0 || (c.SequenceEqual(held.AsSpan(0, columns)) && r.SequenceEqual(held.AsSpan(columns, rows)))))
+        ref Node node = ref _nodes[index];
+        int columns = desc.Layout.Grid ? desc.ColumnCount : 0;
+        int rows = desc.Layout.Grid ? desc.RowCount : 0;
+        ReadOnlySpan<Track> columnTracks = _renderTracks.AsSpan(desc.ColumnStart, columns);
+        ReadOnlySpan<Track> rowTracks = _renderTracks.AsSpan(desc.RowStart, rows);
+        Track[]? held = _gridTracks[index];
+        if (node.GridColumns == columns
+            && node.GridRows == rows
+            && (columns + rows == 0
+                || (columnTracks.SequenceEqual(held.AsSpan(0, columns))
+                    && rowTracks.SequenceEqual(held.AsSpan(columns, rows)))))
+        {
             return;
-        if (columns + rows > (held?.Length ?? 0)) _gridTracks[n] = held = new Track[Math.Max(8, columns + rows)];
-        c.CopyTo(held.AsSpan());
-        r.CopyTo(held.AsSpan(columns));
+        }
+
+        if (columns + rows > (held?.Length ?? 0))
+        {
+            _gridTracks[index] = held = new Track[Math.Max(8, columns + rows)];
+        }
+
+        columnTracks.CopyTo(held.AsSpan());
+        rowTracks.CopyTo(held.AsSpan(columns));
         node.GridColumns = columns;
         node.GridRows = rows;
-        MarkDirty(n);
+        MarkDirty(index);
     }
 
-    private void SyncImage(int n, ref ElementDesc<TMsg> desc)
+    private void SyncImage(int index, ref ElementDesc<TMsg> desc)
     {
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[index];
         ImageSource? image = desc.Image;
-        _images[n] = image;
+        _images[index] = image;
         int id = image?.Id ?? 0;
         ImageState state = image?.State ?? ImageState.Loading;
         bool changed = id != node.SentImageId || state != node.SentImageState;
-        if (!changed && (id == 0 || desc.Fit == node.SentFit)) return;
-        if (changed) MarkDirty(n);
+        if (!changed && (id == 0 || desc.Fit == node.SentFit))
+        {
+            return;
+        }
+
+        if (changed)
+        {
+            MarkDirty(index);
+        }
+
         node.SentImageId = id;
         node.SentImageState = state;
         node.SentFit = desc.Fit;
-        Send(CompositorCommand.Image(n + 1, id, desc.Fit, (int)state, _now));
+        Send(CompositorCommand.Image(index + 1, id, desc.Fit, (int)state, _now));
     }
 
     /// <summary>Sends the icon's path when it changed; a new view box size lays out again.</summary>
     /// <returns>Whether it became or stopped being an icon.</returns>
-    private bool SyncPath(int n, ref ElementDesc<TMsg> desc)
+    private bool SyncPath(int index, ref ElementDesc<TMsg> desc)
     {
-        ref Node node = ref _nodes[n];
-        GpuCs.Imaging.VectorPath? path = desc.IconPath;
+        ref Node node = ref _nodes[index];
+        VectorPath? path = desc.IconPath;
         int id = path?.Id ?? 0;
-        if (id == node.SentPathId) return false;
-        bool toggled = (id == 0) != (node.SentPathId == 0);
+        if (id == node.SentPathId)
+        {
+            return false;
+        }
+
+        bool toggled = id == 0 != (node.SentPathId == 0);
         Vector2 size = path == null ? default : new Vector2(path.ViewBox.Width, path.ViewBox.Height);
-        if (size != node.PathSize) MarkDirty(n);
+        if (size != node.PathSize)
+        {
+            MarkDirty(index);
+        }
+
         node.PathSize = size;
         node.SentPathId = id;
-        Send(CompositorCommand.Path(n + 1, id, _now));
+        Send(CompositorCommand.Path(index + 1, id, _now));
         return toggled;
     }
 
     /// <summary>Sends a plot's points when its series, its version or its style changed.</summary>
     /// <returns>Whether it became or stopped being a plot.</returns>
-    private bool SyncPlot(int n, ref ElementDesc<TMsg> desc)
+    private bool SyncPlot(int index, ref ElementDesc<TMsg> desc)
     {
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[index];
         PlotSeries? series = desc.Plot;
         int id = series?.Id ?? 0;
-        if (id == 0 && node.SentPlotId == 0) return false;
+        if (id == 0 && node.SentPlotId == 0)
+        {
+            return false;
+        }
+
         if (id == node.SentPlotId && series!.Version == node.SentPlotVersion && desc.PlotWidth == node.SentPlotWidth
-            && desc.PlotArea == node.SentPlotArea) return false;
-        bool toggled = (id == 0) != (node.SentPlotId == 0);
+            && desc.PlotArea == node.SentPlotArea)
+        {
+            return false;
+        }
+
+        bool toggled = id == 0 != (node.SentPlotId == 0);
         node.SentPlotId = id;
         if (series == null)
         {
-            Send(CompositorCommand.Rects(n + 1, 0, _now));
+            Send(CompositorCommand.Rects(index + 1, 0, _now));
             return toggled;
         }
+
         node.SentPlotVersion = series.Version;
         node.SentPlotWidth = desc.PlotWidth;
         node.SentPlotArea = desc.PlotArea;
         ReadOnlySpan<float> values = series.Values;
-        Send(CompositorCommand.Rects(n + 1, values.Length + 1, _now));
-        Send(CompositorCommand.Rect(n + 1, CommandKind.PlotStyle, desc.PlotWidth, desc.PlotArea, 0, 0, _now));
+        Send(CompositorCommand.Rects(index + 1, values.Length + 1, _now));
+        Send(CompositorCommand.Rect(index + 1, CommandKind.PlotStyle, desc.PlotWidth, desc.PlotArea, 0, 0, _now));
         for (int i = 0; i < values.Length; i++)
-            Send(CompositorCommand.Rect(n + 1, CommandKind.PlotPoint, series.XOf(i), series.YOf(values[i]), 0, 0, _now));
+        {
+            Send(CompositorCommand.Rect(
+                index + 1, CommandKind.PlotPoint, series.XOf(i), series.YOf(values[i]), 0, 0, _now));
+        }
+
         return toggled;
     }
 
     /// <summary>After an update: a disabled element loses hover, press, focus and any drag in progress.</summary>
     private void DropDisabledInteraction()
     {
-        if (_focused >= 0 && _nodes[_focused].Disabled) SetFocus(-1);
-        if (_hovered >= 0 && _nodes[_hovered].Disabled) { int h = _hovered; _hovered = -1; SyncInteraction(h); }
-        if (_pressed >= 0 && _nodes[_pressed].Disabled) { int p = _pressed; _pressed = -1; SyncInteraction(p); }
-        if (_sliding >= 0 && _nodes[_sliding].Disabled) _sliding = -1;
-        if (_held >= 0 && _nodes[_held].Disabled) _held = -1;
-        if (_selecting >= 0 && _nodes[_selecting].Disabled) _selecting = -1;
+        if (_focused >= 0 && _nodes[_focused].Disabled)
+        {
+            SetFocus(-1);
+        }
+
+        if (_hovered >= 0 && _nodes[_hovered].Disabled)
+        {
+            int hovered = _hovered;
+            _hovered = -1;
+            SyncInteraction(hovered);
+        }
+
+        if (_pressed >= 0 && _nodes[_pressed].Disabled)
+        {
+            int pressed = _pressed;
+            _pressed = -1;
+            SyncInteraction(pressed);
+        }
+
+        if (_sliding >= 0 && _nodes[_sliding].Disabled)
+        {
+            _sliding = -1;
+        }
+
+        if (_held >= 0 && _nodes[_held].Disabled)
+        {
+            _held = -1;
+        }
+
+        if (_selecting >= 0 && _nodes[_selecting].Disabled)
+        {
+            _selecting = -1;
+        }
     }
 
-    private void RemoveSubtree(int n)
+    private void RemoveSubtree(int index)
     {
         // A presented popup fades out under ghost ids in the compositor; the removals below then miss.
-        if (_nodes[n].Overlay && _nodes[n].HasSentPaint && PopupTransitions) Send(CompositorCommand.Retire(n + 1, _now));
-        for (int c = _nodes[n].FirstChild; c >= 0;)
+        if (_nodes[index].Overlay && _nodes[index].HasSentPaint && PopupTransitions)
         {
-            int next = _nodes[c].NextSibling;
-            RemoveSubtree(c);
-            c = next;
+            Send(CompositorCommand.Retire(index + 1, _now));
         }
-        ref Node node = ref _nodes[n];
+
+        for (int child = _nodes[index].FirstChild; child >= 0;)
+        {
+            int next = _nodes[child].NextSibling;
+            RemoveSubtree(child);
+            child = next;
+        }
+
+        ref Node node = ref _nodes[index];
         // Only when the key is still this node's: a morph source is removed late, after its parent may have gone
         // and its slot (and so this key) been taken by another node.
         var nodeKey = new NodeKey(node.Parent, node.Key);
-        if (_byKey.TryGetValue(nodeKey, out int owner) && owner == n) _byKey.Remove(nodeKey);
-        if (node.Virtual) _virtualByPath.Remove(node.Path);
+        if (_byKey.TryGetValue(nodeKey, out int owner) && owner == index)
+        {
+            _byKey.Remove(nodeKey);
+        }
+
+        if (node.Virtual)
+        {
+            _virtualByPath.Remove(node.Path);
+        }
+
         node.Virtual = false;
         node.Alive = false;
         node.FirstChild = node.NextSibling = -1;
-        if (_hovered == n) _hovered = -1;
-        if (_revealGroup == n) _revealGroup = -1;
+        if (_hovered == index)
+        {
+            _hovered = -1;
+        }
+
+        if (_revealGroup == index)
+        {
+            _revealGroup = -1;
+        }
+
         node.RevealGroup = false;
         node.HasSharers = false;
-        if (_pressed == n) _pressed = -1;
-        if (_focused == n)
+        if (_pressed == index)
         {
-            _focused = IsListRow(n) && node.Parent >= 0 && _nodes[node.Parent].Alive ? node.Parent : -1; // the list holds it while the row is away
-            // A row of a virtual list scrolled out of its window isn't gone: focusing another would scroll back.
-            if (_focused < 0 && !(node.Parent >= 0 && _nodes[node.Parent].Virtual)) OrphanFocus(n);
+            _pressed = -1;
         }
+
+        if (_focused == index)
+        {
+            // the list holds it while the row is away
+            _focused = IsListRow(index) && node.Parent >= 0 && _nodes[node.Parent].Alive ? node.Parent : -1;
+            // A row of a virtual list scrolled out of its window isn't gone: focusing another would scroll back.
+            if (_focused < 0 && !(node.Parent >= 0 && _nodes[node.Parent].Virtual))
+            {
+                OrphanFocus(index);
+            }
+        }
+
         for (int i = 0; i < _menuDepth; i++)
         {
-            if (_menuReturn[i] == n) _menuReturn[i] = -1;
-            if (_menuPopup[i] == n) _menuPopup[i] = -1;
+            if (_menuReturn[i] == index)
+            {
+                _menuReturn[i] = -1;
+            }
+
+            if (_menuPopup[i] == index)
+            {
+                _menuPopup[i] = -1;
+            }
         }
-        if (_selecting == n) _selecting = -1;
-        if (_parkedSelection == n) _parkedSelection = -1;
-        if (_sliding == n) _sliding = -1;
-        if (_held == n) _held = -1;
-        if (_moveOwner == n) _moveOwner = -1;
-        if (_tooltipOwner == n) _tooltipOwner = -1;
-        if (_dragCandidate == n) _dragCandidate = -1;
-        if (_dragTarget == n) _dragTarget = -1;
-        if (_autoScroll == n) _autoScroll = -1;
-        _editors[n] = null;
-        _tooltips[n] = null;
-        if (node.HasInput) { _inputs[n] = default; node.HasInput = false; }
-        _selects[n] = null;
-        _controls[n] = null;
-        _images[n] = null;
-        ReleaseText(n);
+
+        if (_selecting == index)
+        {
+            _selecting = -1;
+        }
+
+        if (_parkedSelection == index)
+        {
+            _parkedSelection = -1;
+        }
+
+        if (_sliding == index)
+        {
+            _sliding = -1;
+        }
+
+        if (_held == index)
+        {
+            _held = -1;
+        }
+
+        if (_moveOwner == index)
+        {
+            _moveOwner = -1;
+        }
+
+        if (_tooltipOwner == index)
+        {
+            _tooltipOwner = -1;
+        }
+
+        if (_dragCandidate == index)
+        {
+            _dragCandidate = -1;
+        }
+
+        if (_dragTarget == index)
+        {
+            _dragTarget = -1;
+        }
+
+        if (_autoScroll == index)
+        {
+            _autoScroll = -1;
+        }
+
+        _editors[index] = null;
+        _tooltips[index] = null;
+        if (node.HasInput)
+        {
+            _inputs[index] = default;
+            node.HasInput = false;
+        }
+
+        _selects[index] = null;
+        _controls[index] = null;
+        _images[index] = null;
+        ReleaseText(index);
         node.Overlay = false;
-        if (_freeCount == _free.Length) Array.Resize(ref _free, _free.Length * 2);
-        _free[_freeCount++] = n;
+        if (_freeCount == _free.Length)
+        {
+            Array.Resize(ref _free, _free.Length * 2);
+        }
+
+        _free[_freeCount++] = index;
         NodeCount--;
-        Send(CompositorCommand.Remove(n + 1, _now));
+        Send(CompositorCommand.Remove(index + 1, _now));
     }
 
-    private void ReleaseText(int n)
+    private void ReleaseText(int node)
     {
-        if (_texts[n] is not { } spare) return;
-        if (_spareTextCount == _spareTexts.Length) Array.Resize(ref _spareTexts, _spareTextCount * 2);
+        if (_texts[node] is not { } spare)
+        {
+            return;
+        }
+
+        if (_spareTextCount == _spareTexts.Length)
+        {
+            Array.Resize(ref _spareTexts, _spareTextCount * 2);
+        }
+
         _spareTexts[_spareTextCount++] = spare;
-        _texts[n] = null;
+        _texts[node] = null;
     }
 
     // Best fit among the newest spares: the smallest that holds the text, else the largest. Taking
@@ -1332,18 +1922,33 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // that already fits it.
     private TextLayout SpareText(int length)
     {
-        if (_spareTextCount == 0) return new TextLayout();
+        if (_spareTextCount == 0)
+        {
+            return new TextLayout();
+        }
+
         int best = _spareTextCount - 1, stop = Math.Max(0, _spareTextCount - 32);
         int bestCap = _spareTexts[best].Capacity;
         for (int i = best - 1; i >= stop && bestCap != length; i--)
         {
             int cap = _spareTexts[i].Capacity;
             bool fits = cap >= length, bestFits = bestCap >= length;
-            if (fits ? !bestFits || cap < bestCap : !bestFits && cap > bestCap) { best = i; bestCap = cap; }
+            if (fits ? !bestFits || cap < bestCap : !bestFits && cap > bestCap)
+            {
+                best = i;
+                bestCap = cap;
+            }
         }
         // None of those fits: look through the older ones before growing one.
         for (int i = stop - 1; i >= 0 && bestCap < length; i--)
-            if (_spareTexts[i].Capacity >= length) { best = i; bestCap = _spareTexts[i].Capacity; }
+        {
+            if (_spareTexts[i].Capacity >= length)
+            {
+                best = i;
+                bestCap = _spareTexts[i].Capacity;
+            }
+        }
+
         TextLayout layout = _spareTexts[best];
         _spareTexts[best] = _spareTexts[--_spareTextCount];
         _spareTexts[_spareTextCount] = null!;
@@ -1354,38 +1959,55 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // grows a layout when none does. Best fit hands a short label the smallest spare that holds it; a
     // table cell laid out for a short client name and then given a longer one grew that layout, one cell
     // each time a filter brought the rows back, while larger spares sat unused.
-    private bool TradeText(int n, ref TextLayout layout, int length)
+    private bool TradeText(int node, ref TextLayout layout, int length)
     {
-        if (layout.Capacity >= length || _spareTextCount == 0) return false;
+        if (layout.Capacity >= length || _spareTextCount == 0)
+        {
+            return false;
+        }
+
         TextLayout spare = SpareText(length);
         if (spare.Capacity < length)
         {
             _spareTexts[_spareTextCount++] = spare; // there was room: it just came out
             return false;
         }
+
         _spareTexts[_spareTextCount++] = layout;
-        _texts[n] = layout = spare;
+        _texts[node] = layout = spare;
         return true;
     }
 
-    private void MarkDirty(int n)
+    private void MarkDirty(int node)
     {
         // Invariant: a dirty node's ancestors are dirty, so the walk can stop at the first dirty one.
-        while (n >= 0 && !_nodes[n].MeasureDirty)
+        while (node >= 0 && !_nodes[node].MeasureDirty)
         {
-            _nodes[n].MeasureDirty = true;
-            _nodes[n].ArrangeDirty = true;
-            n = _nodes[n].Parent;
+            _nodes[node].MeasureDirty = true;
+            _nodes[node].ArrangeDirty = true;
+            node = _nodes[node].Parent;
         }
-        if (n >= 0) _nodes[n].ArrangeDirty = true;
+
+        if (node >= 0)
+        {
+            _nodes[node].ArrangeDirty = true;
+        }
     }
 
     // Text ---------------------------------------------------------------------------------------
 
-    private static float WrapWidth(in LayoutStyle l)
+    private static float WrapWidth(in LayoutStyle layout)
     {
-        if (l.Width.Kind == SizeKind.Fixed) return MathF.Max(0, l.Width.Value - l.Padding.Horizontal);
-        if (l.MaxWidth > 0) return MathF.Max(0, l.MaxWidth - l.Padding.Horizontal);
+        if (layout.Width.Kind == SizeKind.Fixed)
+        {
+            return MathF.Max(0, layout.Width.Value - layout.Padding.Horizontal);
+        }
+
+        if (layout.MaxWidth > 0)
+        {
+            return MathF.Max(0, layout.MaxWidth - layout.Padding.Horizontal);
+        }
+
         return 0;
     }
 
@@ -1393,16 +2015,24 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// A span has no layout of its own: its paragraph shapes it with the others. A new span, or one whose lines
     /// change, has the paragraph send its glyphs again (a changed run of text re-lays the paragraph out anyway).
     /// </summary>
-    private void ReconcileSpan(int n, ref ElementDesc<TMsg> desc)
+    private void ReconcileSpan(int index, ref ElementDesc<TMsg> desc)
     {
-        ref Node node = ref _nodes[n];
-        if (node.HasText) ClearText(n);
+        ref Node node = ref _nodes[index];
+        if (node.HasText)
+        {
+            ClearText(index);
+        }
+
         bool changed = node.IsNew || !node.IsSpan || node.Decoration != desc.Decoration;
         node.IsSpan = true;
         node.Decoration = desc.Decoration;
         int parent = node.Parent;
         int start = desc.TextStart - _paragraphStart;
-        if (node.SpanStart != start || node.SpanEnd != start + desc.TextLength) changed = true;
+        if (node.SpanStart != start || node.SpanEnd != start + desc.TextLength)
+        {
+            changed = true;
+        }
+
         node.SpanStart = start;
         node.SpanEnd = start + desc.TextLength;
         if (changed && parent >= 0)
@@ -1412,60 +2042,87 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
     }
 
-    private void ClearSpan(int n)
+    private void ClearSpan(int index)
     {
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[index];
         node.IsSpan = false;
-        if (node.HasSentText) Send(CompositorCommand.Text(n + 1, 0, 0, 0, _now));
-        if (node.HasSentText) Send(CompositorCommand.Rects(n + 1, 0, _now));
+        if (node.HasSentText)
+        {
+            Send(CompositorCommand.Text(index + 1, 0, 0, 0, _now));
+        }
+
+        if (node.HasSentText)
+        {
+            Send(CompositorCommand.Rects(index + 1, 0, _now));
+        }
+
         node.HasSentText = false;
         node.HasSentTextColor = false;
-        MarkDirty(n);
+        MarkDirty(index);
     }
 
-    private void ReconcileText(int n, ElementDesc<TMsg>[] items, ref ElementDesc<TMsg> desc)
+    private void ReconcileText(int index, ElementDesc<TMsg>[] items, ref ElementDesc<TMsg> desc)
     {
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[index];
         if (desc.IsParagraph || node.IsParagraph)
         {
             node.IsParagraph = desc.IsParagraph;
             _paragraphStart = desc.TextStart;
-            if (desc.IsParagraph) { ReconcileParagraph(n, items, ref desc); return; }
+            if (desc.IsParagraph)
+            {
+                ReconcileParagraph(index, items, ref desc);
+                return;
+            }
         }
+
         node.HasText = true;
         ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
-        bool fresh = _texts[n] == null; // new, or text again after none: a spare knows nothing of this node
-        TextLayout layout = _texts[n] ??= SpareText(text.Length); // per node slot, reused when the slot is
+        bool fresh = _texts[index] == null; // new, or text again after none: a spare knows nothing of this node
+        TextLayout layout = _texts[index] ??= SpareText(text.Length); // per node slot, reused when the slot is
         // Once arranged, the wrap width is the arranged content width (kept by Arrange); before
         // that, the best guess is a fixed or maximum width.
-        float wrap = !desc.Text.Wrap ? 0 : fresh || node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
-        fresh |= TradeText(n, ref layout, text.Length);
+        float wrap = 0;
+        if (desc.Text.Wrap)
+        {
+            wrap = fresh || node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
+        }
+
+        fresh |= TradeText(index, ref layout, text.Length);
         // Unchanged label: one span compare and a struct compare, no allocation.
         if (Shaper == null)
         {
             layout.KeepText(text); // no fonts: nothing is shaped, but the semantic tree still has the text
             return;
         }
-        if (!(node.IsNew || fresh || layout.NeedsLayout(text, desc.Text, wrap))) return;
+
+        if (!(node.IsNew || fresh || layout.NeedsLayout(text, desc.Text, wrap)))
+        {
+            return;
+        }
+
         layout.Layout(Shaper, text, desc.Text, wrap);
         node.TextVersion++;
-        MarkDirty(n);
+        MarkDirty(index);
         node.ArrangeDirty = true;
     }
 
     /// <summary>A paragraph is laid out like a label, with one style run per span.</summary>
-    private void ReconcileParagraph(int n, ElementDesc<TMsg>[] items, ref ElementDesc<TMsg> desc)
+    private void ReconcileParagraph(int index, ElementDesc<TMsg>[] items, ref ElementDesc<TMsg> desc)
     {
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[index];
         node.HasText = true;
         ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
-        bool fresh = _texts[n] == null;
-        TextLayout layout = _texts[n] ??= SpareText(text.Length);
+        bool fresh = _texts[index] == null;
+        TextLayout layout = _texts[index] ??= SpareText(text.Length);
         int runs = 0;
-        for (int c = desc.FirstChild; c >= 0; c = items[c].NextSibling)
+        for (int child = desc.FirstChild; child >= 0; child = items[child].NextSibling)
         {
-            if (runs == _runScratch.Length) Array.Resize(ref _runScratch, runs * 2);
-            ref ElementDesc<TMsg> span = ref items[c];
+            if (runs == _runScratch.Length)
+            {
+                Array.Resize(ref _runScratch, runs * 2);
+            }
+
+            ref ElementDesc<TMsg> span = ref items[child];
             _runScratch[runs++] = new TextRun(
                 span.TextStart + span.TextLength - desc.TextStart,
                 span.Text.Font,
@@ -1473,76 +2130,119 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 span.Layout.Padding.Left,
                 span.Layout.Padding.Right);
         }
+
         if (runs == 0)
         {
-            if (_runScratch.Length == 0) Array.Resize(ref _runScratch, 4);
+            if (_runScratch.Length == 0)
+            {
+                Array.Resize(ref _runScratch, 4);
+            }
+
             _runScratch[runs++] = new TextRun(0, desc.Text.Font, desc.Text.Size);
         }
+
         ReadOnlySpan<TextRun> runSpan = _runScratch.AsSpan(0, runs);
-        float wrap = !desc.Text.Wrap ? 0 : fresh || node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
-        fresh |= TradeText(n, ref layout, text.Length);
+        float wrap = 0;
+        if (desc.Text.Wrap)
+        {
+            wrap = fresh || node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
+        }
+
+        fresh |= TradeText(index, ref layout, text.Length);
         if (Shaper == null)
         {
             layout.KeepText(text);
             return;
         }
-        if (!(node.IsNew || fresh || layout.NeedsLayout(text, desc.Text, wrap, runSpan))) return;
+
+        if (!(node.IsNew || fresh || layout.NeedsLayout(text, desc.Text, wrap, runSpan)))
+        {
+            return;
+        }
+
         layout.Layout(Shaper, text, desc.Text, wrap, runSpan);
         node.TextVersion++;
-        MarkDirty(n);
+        MarkDirty(index);
         node.ArrangeDirty = true;
     }
 
     // A node that no longer shows text gives its layout back, so a long one isn't kept by a box.
-    private void ClearText(int n)
+    private void ClearText(int index)
     {
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[index];
         node.HasText = false;
-        ReleaseText(n);
-        MarkDirty(n);
-        if (node.HasSentText && (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0)) Send(CompositorCommand.Rects(n + 1, 0, _now));
+        ReleaseText(index);
+        MarkDirty(index);
+        if (node.HasSentText && (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0))
+        {
+            Send(CompositorCommand.Rects(index + 1, 0, _now));
+        }
+
         node.SpellHash = 0;
         node.MatchHash = 0;
         node.SelA = node.SelB = 0;
         node.SelMore = false;
-        if (node.HasSentText) Send(CompositorCommand.Text(n + 1, 0, 0, 0, _now));
+        if (node.HasSentText)
+        {
+            Send(CompositorCommand.Text(index + 1, 0, 0, 0, _now));
+        }
+
         node.HasSentText = false;
         node.HasSentTextColor = false;
     }
 
     /// <summary>Places shaped glyphs in the arranged content box and sends them if anything changed.</summary>
-    private void SyncText(int n)
+    private void SyncText(int index)
     {
-        ref Node node = ref _nodes[n];
-        TextLayout? layout = _texts[n];
-        if (!node.HasText || layout == null || Shaper == null) return;
-        ref LayoutStyle l = ref node.Layout;
+        ref Node node = ref _nodes[index];
+        TextLayout? layout = _texts[index];
+        if (!node.HasText || layout == null || Shaper == null)
+        {
+            return;
+        }
+
+        ref LayoutStyle nodeLayout = ref node.Layout;
         var box = new Vector4(
-            node.Rect.X + l.Padding.Left - node.SentRect.X - node.EditScrollX, node.Rect.Y + l.Padding.Top - node.SentRect.Y,
-            MathF.Max(0, node.Rect.Width - l.Padding.Horizontal), MathF.Max(0, node.Rect.Height - l.Padding.Vertical));
-        if (node.HasSentText && node.SentTextVersion == node.TextVersion && node.SentTextBox == box) return;
+            node.Rect.X + nodeLayout.Padding.Left - node.SentRect.X - node.EditScrollX,
+            node.Rect.Y + nodeLayout.Padding.Top - node.SentRect.Y,
+            MathF.Max(0, node.Rect.Width - nodeLayout.Padding.Horizontal),
+            MathF.Max(0, node.Rect.Height - nodeLayout.Padding.Vertical));
+        if (node.HasSentText && node.SentTextVersion == node.TextVersion && node.SentTextBox == box)
+        {
+            return;
+        }
+
         if (node.IsParagraph)
         {
-            SyncParagraph(n, layout, box);
+            SyncParagraph(index, layout, box);
             node.HasSentText = true;
             node.SentTextVersion = node.TextVersion;
             node.SentTextBox = box;
-            if (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0) SendSelectRects(n);
+            if (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0)
+            {
+                SendSelectRects(index);
+            }
+
             return;
         }
 
         int count = layout.Place(Shaper, box.Z, box.W, ref _placed);
         TextStyle style = layout.Style;
-        Send(CompositorCommand.Text(n + 1, count, style.Font.Value, style.Size, _now, clip: _editors[n] != null));
+        bool clip = _editors[index] != null;
+        Send(CompositorCommand.Text(index + 1, count, style.Font.Value, style.Size, _now, clip: clip));
         for (int i = 0; i < count; i++)
         {
-            ref LayoutGlyph g = ref _placed[i];
-            Send(CompositorCommand.Glyph(n + 1, g.Glyph, box.X + g.X, box.Y + g.Y, _now));
+            ref LayoutGlyph glyph = ref _placed[i];
+            Send(CompositorCommand.Glyph(index + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, _now));
         }
+
         node.HasSentText = true;
         node.SentTextVersion = node.TextVersion;
         node.SentTextBox = box;
-        if (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0) SendSelectRects(n);
+        if (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0)
+        {
+            SendSelectRects(index);
+        }
     }
 
     /// <summary>
@@ -1550,52 +2250,84 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// line as its box (fill, border, hit area) with its underline and strikethrough. Glyphs that belong to no span
     /// (an ellipsis) stay on the paragraph's own visual. Spans share the paragraph's bounds, so positions are the same.
     /// </summary>
-    private void SyncParagraph(int n, TextLayout layout, Vector4 box)
+    private void SyncParagraph(int node, TextLayout layout, Vector4 box)
     {
         int count = layout.Place(Shaper!, box.Z, box.W, ref _placed, ref _lineEnds);
         int runs = layout.Runs.Length;
-        if (_runCounts.Length < runs + 1) Array.Resize(ref _runCounts, Math.Max(_runCounts.Length * 2, runs + 1));
-        if (_runOrder.Length < count) Array.Resize(ref _runOrder, Math.Max(_runOrder.Length * 2, count));
-        if (_glyphRun.Length < count) Array.Resize(ref _glyphRun, Math.Max(_glyphRun.Length * 2, count));
+        if (_runCounts.Length < runs + 1)
+        {
+            Array.Resize(ref _runCounts, Math.Max(_runCounts.Length * 2, runs + 1));
+        }
+
+        if (_runOrder.Length < count)
+        {
+            Array.Resize(ref _runOrder, Math.Max(_runOrder.Length * 2, count));
+        }
+
+        if (_glyphRun.Length < count)
+        {
+            Array.Resize(ref _glyphRun, Math.Max(_glyphRun.Length * 2, count));
+        }
         // Bucket the placed glyphs by run (the last bucket: no run), keeping their order.
         Array.Clear(_runCounts, 0, runs + 1);
         for (int i = 0; i < count; i++)
         {
-            int r = _placed[i].Cluster < 0 ? runs : layout.RunOf(_placed[i].Cluster);
-            _glyphRun[i] = r;
-            _runCounts[r]++;
+            int glyphRun = _placed[i].Cluster < 0 ? runs : layout.RunOf(_placed[i].Cluster);
+            _glyphRun[i] = glyphRun;
+            _runCounts[glyphRun]++;
         }
+
         int sum = 0;
-        for (int r = 0; r <= runs; r++) { int c = _runCounts[r]; _runCounts[r] = sum; sum += c; }
-        for (int i = 0; i < count; i++) _runOrder[_runCounts[_glyphRun[i]]++] = i;
-        // _runCounts[r] is now the end of run r's glyphs in _runOrder.
+        for (int runNumber = 0; runNumber <= runs; runNumber++)
+        {
+            int glyphs = _runCounts[runNumber];
+            _runCounts[runNumber] = sum;
+            sum += glyphs;
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            _runOrder[_runCounts[_glyphRun[i]]++] = i;
+        }
+        // _runCounts[run] is now the end of that run's glyphs in _runOrder.
 
         float dy = layout.PlaceOffsetY(box.W);
         ReadOnlySpan<TextLine> lines = layout.Lines;
-        int k = 0;
-        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling, k++)
+        int runIndex = 0;
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling, runIndex++)
         {
-            ref Node span = ref _nodes[c];
-            if (!span.IsSpan) continue;
-            int from = k == 0 ? 0 : _runCounts[k - 1], to = k < runs ? _runCounts[k] : from;
-            if (k >= runs) from = to;
-            TextRun run = k < runs ? layout.Runs[k] : default;
-            Send(CompositorCommand.Text(c + 1, to - from, run.Font.Value, run.Size, _now));
+            ref Node span = ref _nodes[child];
+            if (!span.IsSpan)
+            {
+                continue;
+            }
+
+            int from = runIndex == 0 ? 0 : _runCounts[runIndex - 1];
+            int to = runIndex < runs ? _runCounts[runIndex] : from;
+            if (runIndex >= runs)
+            {
+                from = to;
+            }
+
+            TextRun run = runIndex < runs ? layout.Runs[runIndex] : default;
+            Send(CompositorCommand.Text(child + 1, to - from, run.Font.Value, run.Size, _now));
             for (int j = from; j < to; j++)
             {
-                ref LayoutGlyph g = ref _placed[_runOrder[j]];
-                Send(CompositorCommand.Glyph(c + 1, g.Glyph, box.X + g.X, box.Y + g.Y, _now));
+                ref LayoutGlyph glyph = ref _placed[_runOrder[j]];
+                Send(CompositorCommand.Glyph(child + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, _now));
             }
-            SendSpanRects(c, k, run, count, lines, box, dy);
+
+            SendSpanRects(child, runIndex, run, count, lines, box, dy);
             span.HasSentText = true;
         }
+
         int own = runs == 0 ? 0 : _runCounts[runs - 1];
         int ownCount = count - own;
-        Send(CompositorCommand.Text(n + 1, ownCount, layout.Style.Font.Value, layout.Style.Size, _now));
+        Send(CompositorCommand.Text(node + 1, ownCount, layout.Style.Font.Value, layout.Style.Size, _now));
         for (int j = own; j < count; j++)
         {
-            ref LayoutGlyph g = ref _placed[_runOrder[j]];
-            Send(CompositorCommand.Glyph(n + 1, g.Glyph, box.X + g.X, box.Y + g.Y, _now));
+            ref LayoutGlyph glyph = ref _placed[_runOrder[j]];
+            Send(CompositorCommand.Glyph(node + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, _now));
         }
     }
 
@@ -1603,29 +2335,42 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// A span's pieces: on each line, each stretch of consecutive glyphs from its run (right-to-left text inside
     /// left-to-right text can split it) covering the line's height, plus a line under or through each piece.
     /// </summary>
-    private void SendSpanRects(int c, int run, TextRun style, int count, ReadOnlySpan<TextLine> lines, Vector4 box, float dy)
+    private void SendSpanRects(
+        int span, int run, TextRun style, int count, ReadOnlySpan<TextLine> lines, Vector4 box, float dy)
     {
-        TextDecoration deco = _nodes[c].Decoration;
-        DecorationMetrics m = deco != TextDecoration.None ? Shaper!.GetDecorationMetrics(style.Font, style.Size) : default;
-        int perPiece = 1 + ((deco & TextDecoration.Underline) != 0 ? 1 : 0) + ((deco & TextDecoration.Strikethrough) != 0 ? 1 : 0);
+        TextDecoration deco = _nodes[span].Decoration;
+        DecorationMetrics metrics = deco != TextDecoration.None
+            ? Shaper!.GetDecorationMetrics(style.Font, style.Size)
+            : default;
+        int underlines = (deco & TextDecoration.Underline) != 0 ? 1 : 0;
+        int strikes = (deco & TextDecoration.Strikethrough) != 0 ? 1 : 0;
+        int perPiece = 1 + underlines + strikes;
         // Count first: the compositor reserves the rectangles up front.
         int pieces = 0;
-        for (int l = 0, i = 0; l < lines.Length; l++)
+        for (int lineIndex = 0, i = 0; lineIndex < lines.Length; lineIndex++)
         {
-            int end = _lineEnds![l];
+            int end = _lineEnds![lineIndex];
             bool inPiece = false;
             for (; i < end; i++)
             {
-                bool mine = InPiece(i, run, in lines[l]);
-                if (mine && !inPiece) pieces++;
+                bool mine = InPiece(i, run, in lines[lineIndex]);
+                if (mine && !inPiece)
+                {
+                    pieces++;
+                }
+
                 inPiece = mine;
             }
         }
-        Send(CompositorCommand.Rects(c + 1, pieces * perPiece, _now));
-        if (pieces == 0) return;
+
+        Send(CompositorCommand.Rects(span + 1, pieces * perPiece, _now));
+        if (pieces == 0)
+        {
+            return;
+        }
         // A padded span is an inline box, as CSS draws one: its fill covers its font's height and its padding, not
         // the line's.
-        Edges pad = _nodes[c].Layout.Padding;
+        Edges pad = _nodes[span].Layout.Padding;
         bool inline = pad != default;
         float boxAbove = 0, boxHeight = 0;
         if (inline)
@@ -1634,14 +2379,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             boxAbove = font.Ascent + pad.Top;
             boxHeight = font.Ascent + font.Descent + pad.Top + pad.Bottom;
         }
-        for (int l = 0, i = 0; l < lines.Length; l++)
+
+        for (int lineIndex = 0, i = 0; lineIndex < lines.Length; lineIndex++)
         {
-            int end = _lineEnds![l];
-            ref readonly TextLine line = ref lines[l];
+            int end = _lineEnds![lineIndex];
+            ref readonly TextLine line = ref lines[lineIndex];
             float top = box.Y + dy + line.Top, baseline = box.Y + dy + line.Baseline;
             while (i < end)
             {
-                if (!InPiece(i, run, in line)) { i++; continue; }
+                if (!InPiece(i, run, in line))
+                {
+                    i++;
+                    continue;
+                }
                 // A piece that starts the run starts at its padding, which is before its first glyph.
                 bool startsRun = i == 0 || _glyphRun[i - 1] != run;
                 float x0 = _placed[i].X - (startsRun ? style.PadStart : 0), x1 = x0 + _placed[i].Advance;
@@ -1650,73 +2400,112 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     x0 = MathF.Min(x0, _placed[i].X);
                     x1 = MathF.Max(x1, _placed[i].X + _placed[i].Advance);
                 }
-                float x = box.X + x0, w = x1 - x0;
+
+                float x = box.X + x0, width = x1 - x0;
                 if (inline)
-                    Send(CompositorCommand.Rect(c + 1, CommandKind.BoxRect, x, baseline - boxAbove, w, boxHeight, _now));
+                {
+                    Send(CompositorCommand.Rect(
+                        span + 1, CommandKind.BoxRect, x, baseline - boxAbove, width, boxHeight, _now));
+                }
                 else
-                    Send(CompositorCommand.Rect(c + 1, CommandKind.BoxRect, x, top, w, line.Height, _now));
+                {
+                    Send(CompositorCommand.Rect(span + 1, CommandKind.BoxRect, x, top, width, line.Height, _now));
+                }
+
                 if ((deco & TextDecoration.Underline) != 0)
-                    Send(CompositorCommand.Rect(c + 1, CommandKind.LineRect, x, baseline + m.UnderlineOffset - m.UnderlineThickness * 0.5f, w, m.UnderlineThickness, _now));
+                {
+                    float underlineTop = baseline + metrics.UnderlineOffset - (metrics.UnderlineThickness * 0.5f);
+                    Send(CompositorCommand.Rect(
+                        span + 1, CommandKind.LineRect, x, underlineTop, width, metrics.UnderlineThickness, _now));
+                }
+
                 if ((deco & TextDecoration.Strikethrough) != 0)
-                    Send(CompositorCommand.Rect(c + 1, CommandKind.LineRect, x, baseline + m.StrikeOffset, w, m.StrikeThickness, _now));
+                {
+                    float strikeTop = baseline + metrics.StrikeOffset;
+                    Send(CompositorCommand.Rect(
+                        span + 1, CommandKind.LineRect, x, strikeTop, width, metrics.StrikeThickness, _now));
+                }
             }
         }
     }
 
     // A placed glyph of this run that isn't the space a line wrapped at (which hangs past the line's end).
-    private bool InPiece(int i, int run, in TextLine line) =>
-        _glyphRun[i] == run && _placed[i].Cluster < line.CharEnd;
+    private bool InPiece(int glyph, int run, in TextLine line) =>
+        _glyphRun[glyph] == run && _placed[glyph].Cluster < line.CharEnd;
 
     /// <summary>Shaped layout of a text element (tests, tooling); null if none.</summary>
     public TextLayout? GetTextLayout(int visualId)
     {
-        int n = NodeOf(visualId);
-        return n >= 0 && _nodes[n].HasText ? _texts[n] : null;
+        int node = NodeOf(visualId);
+        return node >= 0 && _nodes[node].HasText ? _texts[node] : null;
     }
 
     private void PushScratch(int value)
     {
-        if (_scratchTop == _scratch.Length) Array.Resize(ref _scratch, _scratch.Length * 2);
+        if (_scratchTop == _scratch.Length)
+        {
+            Array.Resize(ref _scratch, _scratch.Length * 2);
+        }
+
         _scratch[_scratchTop++] = value;
     }
 
     // Layout (flexbox subset) --------------------------------------------------------------------
 
-    private Vector2 Measure(int n)
+    private Vector2 Measure(int index)
     {
-        ref Node node = ref _nodes[n];
-        if (!node.MeasureDirty) return node.Measured;
+        ref Node node = ref _nodes[index];
+        if (!node.MeasureDirty)
+        {
+            return node.Measured;
+        }
+
         LastMeasured++;
 
-        ref LayoutStyle l = ref node.Layout;
-        bool row = l.Direction == Axis.Row;
+        ref LayoutStyle layout = ref node.Layout;
+        bool row = layout.Direction == Axis.Row;
         float main = 0, cross = 0;
         int flow = 0;
-        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        for (int child = node.FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            Vector2 m = Measure(c);
-            if (_nodes[c].Layout.Absolute || _nodes[c].IsSpan) continue;
-            main += row ? m.X : m.Y;
-            cross = MathF.Max(cross, row ? m.Y : m.X);
+            Vector2 measured = Measure(child);
+            if (_nodes[child].Layout.Absolute || _nodes[child].IsSpan)
+            {
+                continue;
+            }
+
+            main += row ? measured.X : measured.Y;
+            cross = MathF.Max(cross, row ? measured.Y : measured.X);
             flow++;
         }
-        if (flow > 1) main += l.Gap * (flow - 1);
+
+        if (flow > 1)
+        {
+            main += layout.Gap * (flow - 1);
+        }
 
         // A wrapping container asks for one line's length, and is as deep as its lines were at the length it was
         // last arranged to (Arrange lays out again if that changes).
-        if (l.Wrap && !l.Grid && flow > 0)
+        if (layout.Wrap && !layout.Grid && flow > 0)
         {
-            if (node.WrapAt > 0) cross = WrappedCross(n, row, node.WrapAt);
+            if (node.WrapAt > 0)
+            {
+                cross = WrappedCross(index, row, node.WrapAt);
+            }
+
             node.WrapCross = cross;
         }
-        float contentW = row ? main : cross, contentH = row ? cross : main;
-        if (l.Grid)
+
+        float contentW = row ? main : cross;
+        float contentH = row ? cross : main;
+        if (layout.Grid)
         {
-            PlaceGrid(n);
-            contentW = SizeGridTracks(n, columns: true);
-            contentH = SizeGridTracks(n, columns: false);
+            PlaceGrid(index);
+            contentW = SizeGridTracks(index, columns: true);
+            contentH = SizeGridTracks(index, columns: false);
         }
-        if (node.HasText && _texts[n] is { } text && Shaper != null)
+
+        if (node.HasText && _texts[index] is { } text && Shaper != null)
         {
             // Round up so the arranged box never truncates the line it was measured for.
             // Wrapping text asks for its unwrapped width; Arrange re-breaks it at whatever it gets.
@@ -1726,15 +2515,33 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // Content along a scroll axis scrolls instead of sizing the container, unless the container has a max
         // size there: then it fits its content up to that size and scrolls beyond it (a select's list). A dialog
         // fits its content too: placing it in the window bounds it.
-        if ((l.Scroll & ScrollMode.Horizontal) != 0 && l.MaxWidth <= 0) contentW = 0;
+        if ((layout.Scroll & ScrollMode.Horizontal) != 0 && layout.MaxWidth <= 0)
+        {
+            contentW = 0;
+        }
         // A multi-line field scrolls its own text, but grows with it until something bounds its height.
-        if ((l.Scroll & ScrollMode.Vertical) != 0 && l.MaxHeight <= 0 && !node.Modal && _editors[n] == null) contentH = 0;
+        if ((layout.Scroll & ScrollMode.Vertical) != 0
+            && layout.MaxHeight <= 0
+            && !node.Modal
+            && _editors[index] == null)
+        {
+            contentH = 0;
+        }
 
-        float w = l.Width.Kind == SizeKind.Fixed ? l.Width.Value : contentW + l.Padding.Horizontal;
-        float h = l.Height.Kind == SizeKind.Fixed ? l.Height.Value : contentH + l.Padding.Vertical;
-        if (_images[n] is { State: ImageState.Ready } image) (w, h) = ImageSize(in l, image.Size, w, h, node.AspectAt);
-        else if (node.PathSize.X > 0) (w, h) = ImageSize(in l, node.PathSize, w, h, node.AspectAt);
-        node.Measured = new Vector2(Clamp(w, l.MinWidth, l.MaxWidth), Clamp(h, l.MinHeight, l.MaxHeight));
+        float width = layout.Width.Kind == SizeKind.Fixed ? layout.Width.Value : contentW + layout.Padding.Horizontal;
+        float height = layout.Height.Kind == SizeKind.Fixed ? layout.Height.Value : contentH + layout.Padding.Vertical;
+        if (_images[index] is { State: ImageState.Ready } image)
+        {
+            (width, height) = ImageSize(in layout, image.Size, width, height, node.AspectAt);
+        }
+        else if (node.PathSize.X > 0)
+        {
+            (width, height) = ImageSize(in layout, node.PathSize, width, height, node.AspectAt);
+        }
+
+        node.Measured = new Vector2(
+            Clamp(width, layout.MinWidth, layout.MaxWidth),
+            Clamp(height, layout.MinHeight, layout.MaxHeight));
         node.MeasureDirty = false;
         return node.Measured;
     }
@@ -1745,84 +2552,144 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// auto height, once laid out at a width (<paramref name="at"/>: stretched, grown or shrunk), as tall as the
     /// aspect ratio makes that width, as a browser sizes an image with <c>width: 100%</c>.
     /// </summary>
-    private static (float W, float H) ImageSize(in LayoutStyle l, Vector2 natural, float w, float h, float at)
+    private static (float W, float H) ImageSize(
+        in LayoutStyle layout, Vector2 natural, float width, float height, float at)
     {
-        if (natural.X <= 0 || natural.Y <= 0) return (w, h);
-        bool fixedW = l.Width.Kind == SizeKind.Fixed, fixedH = l.Height.Kind == SizeKind.Fixed;
-        if (fixedW && fixedH) return (w, h);
-        if (fixedW) return (w, MathF.Max(h, w * natural.Y / natural.X));
-        if (!fixedH && l.Height.Kind == SizeKind.Auto && at > 0)
+        if (natural.X <= 0 || natural.Y <= 0)
         {
-            float k0 = 1;
-            if (l.MaxWidth > 0) k0 = MathF.Min(k0, l.MaxWidth / natural.X);
-            if (l.MaxHeight > 0) k0 = MathF.Min(k0, l.MaxHeight / natural.Y);
-            return (MathF.Max(w, natural.X * k0), MathF.Max(0, at - l.Padding.Horizontal) * natural.Y / natural.X + l.Padding.Vertical);
+            return (width, height);
         }
-        if (fixedH) return (MathF.Max(w, h * natural.X / natural.Y), h);
-        float k = 1;
-        if (l.MaxWidth > 0) k = MathF.Min(k, l.MaxWidth / natural.X);
-        if (l.MaxHeight > 0) k = MathF.Min(k, l.MaxHeight / natural.Y);
-        return (MathF.Max(w, natural.X * k), MathF.Max(h, natural.Y * k));
+
+        bool fixedW = layout.Width.Kind == SizeKind.Fixed, fixedH = layout.Height.Kind == SizeKind.Fixed;
+        if (fixedW && fixedH)
+        {
+            return (width, height);
+        }
+
+        if (fixedW)
+        {
+            return (width, MathF.Max(height, width * natural.Y / natural.X));
+        }
+
+        if (!fixedH && layout.Height.Kind == SizeKind.Auto && at > 0)
+        {
+            float fitScale = 1;
+            if (layout.MaxWidth > 0)
+            {
+                fitScale = MathF.Min(fitScale, layout.MaxWidth / natural.X);
+            }
+
+            if (layout.MaxHeight > 0)
+            {
+                fitScale = MathF.Min(fitScale, layout.MaxHeight / natural.Y);
+            }
+
+            float aspectHeight = MathF.Max(0, at - layout.Padding.Horizontal) * natural.Y / natural.X;
+            return (MathF.Max(width, natural.X * fitScale), aspectHeight + layout.Padding.Vertical);
+        }
+
+        if (fixedH)
+        {
+            return (MathF.Max(width, height * natural.X / natural.Y), height);
+        }
+
+        float scale = 1;
+        if (layout.MaxWidth > 0)
+        {
+            scale = MathF.Min(scale, layout.MaxWidth / natural.X);
+        }
+
+        if (layout.MaxHeight > 0)
+        {
+            scale = MathF.Min(scale, layout.MaxHeight / natural.Y);
+        }
+
+        return (MathF.Max(width, natural.X * scale), MathF.Max(height, natural.Y * scale));
     }
 
-    private void Arrange(int n, RectF rect)
+    private void Arrange(int index, RectF rect)
     {
-        ref Node node = ref _nodes[n];
-        if (!node.ArrangeDirty && node.HasRect && node.Rect == rect) return;
+        ref Node node = ref _nodes[index];
+        if (!node.ArrangeDirty && node.HasRect && node.Rect == rect)
+        {
+            return;
+        }
+
         LastArranged++;
         node.Rect = rect;
         node.HasRect = true;
         node.ArrangeDirty = false;
-        SyncBounds(n);
+        SyncBounds(index);
         if (node.HasResize && (rect.Width != node.ReportedSize.X || rect.Height != node.ReportedSize.Y))
         {
             node.ReportedSize = new Vector2(rect.Width, rect.Height);
-            QueueMessage(_resizes[n]);
+            QueueMessage(_resizes[index]);
         }
-        if (node.Layout.Height.Kind == SizeKind.Auto && node.Layout.Width.Kind != SizeKind.Fixed && rect.Width != node.AspectAt
-            && (_images[n] is { State: ImageState.Ready } || node.PathSize.X > 0))
+
+        if (node.Layout.Height.Kind == SizeKind.Auto
+            && node.Layout.Width.Kind != SizeKind.Fixed
+            && rect.Width != node.AspectAt
+            && (_images[index] is { State: ImageState.Ready } || node.PathSize.X > 0))
         {
             // An image's height follows the width it was given: measure again at it.
             node.AspectAt = rect.Width;
-            float natural = _images[n] is { State: ImageState.Ready } ready ? ready.Size.Y / ready.Size.X : node.PathSize.Y / node.PathSize.X;
-            if (MathF.Abs((rect.Width - node.Layout.Padding.Horizontal) * natural + node.Layout.Padding.Vertical - rect.Height) > 0.25f)
+            float natural = _images[index] is { State: ImageState.Ready } ready
+                ? ready.Size.Y / ready.Size.X
+                : node.PathSize.Y / node.PathSize.X;
+            float aspectHeight = ((rect.Width - node.Layout.Padding.Horizontal) * natural)
+                + node.Layout.Padding.Vertical;
+            if (MathF.Abs(aspectHeight - rect.Height) > 0.25f)
             {
-                MarkDirty(n);
+                MarkDirty(index);
                 _layoutAgain = true;
             }
         }
-        if (node.HasText && !RewrapText(n))
+
+        if (node.HasText && !RewrapText(index))
         {
-            if (_editors[n] != null) SyncEditor(n);
-            else SyncText(n);
+            if (_editors[index] != null)
+            {
+                SyncEditor(index);
+            }
+            else
+            {
+                SyncText(index);
+            }
         }
 
-        ref LayoutStyle l = ref node.Layout;
-        bool row = l.Direction == Axis.Row;
-        var inner = new RectF(rect.X + l.Padding.Left, rect.Y + l.Padding.Top,
-            MathF.Max(0, rect.Width - l.Padding.Horizontal), MathF.Max(0, rect.Height - l.Padding.Vertical));
+        ref LayoutStyle layout = ref node.Layout;
+        bool row = layout.Direction == Axis.Row;
+        var inner = new RectF(rect.X + layout.Padding.Left, rect.Y + layout.Padding.Top,
+            MathF.Max(0, rect.Width - layout.Padding.Horizontal), MathF.Max(0, rect.Height - layout.Padding.Vertical));
         float innerMain = row ? inner.Width : inner.Height;
         float innerCross = row ? inner.Height : inner.Width;
 
         if (node.Virtual)
         {
-            ArrangeRows(n, inner);
+            ArrangeRows(index, inner);
             return;
         }
-        if (node.Part == ControlPart.Split && _controls[n] is SplitState split)
+
+        if (node.Part == ControlPart.Split && _controls[index] is SplitState split)
         {
-            ArrangeSplit(n, inner, row, split);
+            ArrangeSplit(index, inner, row, split);
             return;
         }
-        if (l.Grid)
+
+        if (layout.Grid)
         {
-            ArrangeGrid(n, rect, inner);
+            ArrangeGrid(index, rect, inner);
             return;
         }
-        if (l.Wrap)
+
+        if (layout.Wrap)
         {
-            ArrangeWrapped(n, rect, inner, row);
-            if (l.Scroll != ScrollMode.None) SyncScrollExtent(n);
+            ArrangeWrapped(index, rect, inner, row);
+            if (layout.Scroll != ScrollMode.None)
+            {
+                SyncScrollExtent(index);
+            }
+
             return;
         }
 
@@ -1834,93 +2701,160 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             float need = 0;
             int count = 0;
-            for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+            for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
             {
-                ref Node child = ref _nodes[c];
-                if (child.Layout.Absolute || child.IsSpan || child.Overlay || child.TabIndicator) continue;
+                ref Node child = ref _nodes[childIndex];
+                if (child.Layout.Absolute || child.IsSpan || child.Overlay || child.TabIndicator)
+                {
+                    continue;
+                }
+
                 need += child.Measured.Y;
                 count++;
             }
-            if (count > 1) need += l.Gap * (count - 1);
+
+            if (count > 1)
+            {
+                need += layout.Gap * (count - 1);
+            }
+
             byContent = innerMain <= need + 0.5f;
         }
 
         float baseTotal = 0, growTotal = 0, shrinkTotal = 0;
         int flow = 0;
-        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
         {
-            ref Node child = ref _nodes[c];
-            if (child.Layout.Absolute || child.IsSpan) continue;
-            float b = Basis(c, row, byContent);
-            baseTotal += b;
-            float g = GrowWeight(ref child.Layout, row);
-            growTotal += g;
-            if (Shrinks(c, g, row)) shrinkTotal += b; // growable children, wrapping and ellipsised text shrink, in proportion to their size
+            ref Node child = ref _nodes[childIndex];
+            if (child.Layout.Absolute || child.IsSpan)
+            {
+                continue;
+            }
+
+            float basis = Basis(childIndex, row, byContent);
+            baseTotal += basis;
+            float weight = GrowWeight(ref child.Layout, row);
+            growTotal += weight;
+            if (Shrinks(childIndex, weight, row))
+            {
+                // growable children, wrapping and ellipsised text shrink, in proportion to their size
+                shrinkTotal += basis;
+            }
+
             flow++;
         }
-        if (flow > 1) baseTotal += l.Gap * (flow - 1);
+
+        if (flow > 1)
+        {
+            baseTotal += layout.Gap * (flow - 1);
+        }
+
         float free = innerMain - baseTotal;
         // Overflow along a scrolling axis scrolls; otherwise growable children give the space back.
-        bool scrollsMain = (l.Scroll & (row ? ScrollMode.Horizontal : ScrollMode.Vertical)) != 0;
+        bool scrollsMain = (layout.Scroll & (row ? ScrollMode.Horizontal : ScrollMode.Vertical)) != 0;
         float shrink = !scrollsMain && free < 0 && shrinkTotal > 0 ? MathF.Min(1, -free / shrinkTotal) : 0;
 
         // A growing child that reaches its max size keeps it, and the others share what it couldn't take, as in CSS.
         bool capping = growTotal > 0 && free > 0;
-        if (capping) free = CapGrowth(n, row, free, ref growTotal, byContent);
+        if (capping)
+        {
+            free = CapGrowth(index, row, free, ref growTotal, byContent);
+        }
 
-        float lead = 0, between = l.Gap;
+        float lead = 0, between = layout.Gap;
         if (growTotal <= 0 && free > 0)
         {
-            switch (l.Justify)
+            switch (layout.Justify)
             {
-                case Justify.Center: lead = free * 0.5f; break;
-                case Justify.End: lead = free; break;
-                case Justify.SpaceBetween: if (flow > 1) between += free / (flow - 1); break;
-                case Justify.SpaceAround: lead = free / flow * 0.5f; between += free / flow; break;
+                case Justify.Center:
+                    lead = free * 0.5f;
+                    break;
+                case Justify.End:
+                    lead = free;
+                    break;
+                case Justify.SpaceBetween:
+                    if (flow > 1)
+                    {
+                        between += free / (flow - 1);
+                    }
+
+                    break;
+                case Justify.SpaceAround:
+                    lead = free / flow * 0.5f;
+                    between += free / flow;
+                    break;
             }
         }
 
         float pos = (row ? inner.X : inner.Y) + lead;
-        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
         {
-            ref Node child = ref _nodes[c];
-            ref LayoutStyle cl = ref child.Layout;
-            if (child.Overlay || child.TabIndicator) continue; // popups: ArrangeOverlays; a tab underline: below
+            ref Node child = ref _nodes[childIndex];
+            ref LayoutStyle childLayout = ref child.Layout;
+            if (child.Overlay || child.TabIndicator)
+            {
+                continue; // popups: ArrangeOverlays; a tab underline: below
+            }
+
             if (child.IsSpan)
             {
-                Arrange(c, rect); // a span shares its paragraph's bounds; its glyphs and pieces came with the paragraph's
+                // a span shares its paragraph's bounds; its glyphs and pieces came with the paragraph's
+                Arrange(childIndex, rect);
                 continue;
             }
-            if (cl.Absolute)
+
+            if (childLayout.Absolute)
             {
-                Arrange(c, AbsoluteRect(ref child, inner));
+                Arrange(childIndex, AbsoluteRect(ref child, inner));
                 continue;
             }
 
-            float size = Basis(c, row, byContent);
+            float size = Basis(childIndex, row, byContent);
             bool capped = capping && child.GrowCapped;
-            float grow = capped ? 0 : GrowWeight(ref cl, row);
-            if (capped) size = child.CappedAt;
-            else if (grow > 0 && free > 0) size += free * grow / growTotal;
-            else if (shrink > 0 && Shrinks(c, grow, row)) size -= size * shrink;
-            size = row ? Clamp(size, cl.MinWidth, cl.MaxWidth) : Clamp(size, cl.MinHeight, cl.MaxHeight);
+            float grow = capped ? 0 : GrowWeight(ref childLayout, row);
+            if (capped)
+            {
+                size = child.CappedAt;
+            }
+            else if (grow > 0 && free > 0)
+            {
+                size += free * grow / growTotal;
+            }
+            else if (shrink > 0 && Shrinks(childIndex, grow, row))
+            {
+                size -= size * shrink;
+            }
 
-            Length crossLength = row ? cl.Height : cl.Width;
-            Align align = cl.AlignSelf ?? l.AlignItems;
-            bool stretch = crossLength.Kind == SizeKind.Fill || (crossLength.Kind == SizeKind.Auto && align == Align.Stretch);
+            size = row
+                ? Clamp(size, childLayout.MinWidth, childLayout.MaxWidth)
+                : Clamp(size, childLayout.MinHeight, childLayout.MaxHeight);
+
+            Length crossLength = row ? childLayout.Height : childLayout.Width;
+            Align align = childLayout.AlignSelf ?? layout.AlignItems;
+            bool stretch = crossLength.Kind == SizeKind.Fill
+                || (crossLength.Kind == SizeKind.Auto && align == Align.Stretch);
             float measuredCross = row ? child.Measured.Y : child.Measured.X;
             float crossSize = stretch ? innerCross : measuredCross;
             // In a box that scrolls across, a child stretched by default is at least as wide as its content (a code
             // block's long line), so the box scrolls to the end of it rather than cutting it off.
-            bool scrollsCross = (l.Scroll & (row ? ScrollMode.Vertical : ScrollMode.Horizontal)) != 0;
+            bool scrollsCross = (layout.Scroll & (row ? ScrollMode.Vertical : ScrollMode.Horizontal)) != 0;
             if (stretch && scrollsCross && crossLength.Kind == SizeKind.Auto)
+            {
                 crossSize = MathF.Max(crossSize, measuredCross);
+            }
             // Wrapping text not stretched across a column fits the column instead of overflowing it, as does a
             // child placing itself (AlignSelf) with its size from its content.
-            if (!stretch && (WrapsAlong(c, !row) || cl.AlignSelf.HasValue && crossLength.Kind == SizeKind.Auto)
-                && (l.Scroll & (row ? ScrollMode.Vertical : ScrollMode.Horizontal)) == 0)
+            if (!stretch
+                && (WrapsAlong(childIndex, !row)
+                    || (childLayout.AlignSelf.HasValue && crossLength.Kind == SizeKind.Auto))
+                && (layout.Scroll & (row ? ScrollMode.Vertical : ScrollMode.Horizontal)) == 0)
+            {
                 crossSize = MathF.Min(crossSize, innerCross);
-            crossSize = row ? Clamp(crossSize, cl.MinHeight, cl.MaxHeight) : Clamp(crossSize, cl.MinWidth, cl.MaxWidth);
+            }
+
+            crossSize = row
+                ? Clamp(crossSize, childLayout.MinHeight, childLayout.MaxHeight)
+                : Clamp(crossSize, childLayout.MinWidth, childLayout.MaxWidth);
             float crossOffset = align switch
             {
                 Align.Center => (innerCross - crossSize) * 0.5f,
@@ -1928,99 +2862,161 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 _ => 0,
             };
 
-            Arrange(c, row
+            Arrange(childIndex, row
                 ? new RectF(pos, inner.Y + crossOffset, size, crossSize)
                 : new RectF(inner.X + crossOffset, pos, crossSize, size));
             pos += size + between;
         }
 
-        int tab = _nodes[n].Roving is Roving.Tabs or Roving.Segments ? PlaceTabIndicator(n, inner) : -1;
-        if (_nodes[n].Layout.Scroll != ScrollMode.None) SyncScrollExtent(n);
-        if (tab >= 0) RevealInScroller(tab);
+        int tab = _nodes[index].Roving is Roving.Tabs or Roving.Segments ? PlaceTabIndicator(index, inner) : -1;
+        if (_nodes[index].Layout.Scroll != ScrollMode.None)
+        {
+            SyncScrollExtent(index);
+        }
+
+        if (tab >= 0)
+        {
+            RevealInScroller(tab);
+        }
     }
 
     // Where a child's size along the main axis starts before growing: its measured size, or a fixed size it grows
-    // from (CSS's flex-basis), which its min doesn't raise until the space is shared (Width(0).Grow() shares by weight).
-    private float Basis(int c, bool row, bool byContent = false)
+    // from (CSS's flex-basis), which its min doesn't raise until the space is shared (Width(0).Grow() shares by
+    // weight).
+    private float Basis(int childIndex, bool row, bool byContent = false)
     {
-        ref Node child = ref _nodes[c];
+        ref Node child = ref _nodes[childIndex];
         Length main = row ? child.Layout.Width : child.Layout.Height;
-        if (child.Layout.GrowFromZero && child.Layout.Grow > 0 && !byContent) return 0;
-        if (main.Kind == SizeKind.Fixed && child.Layout.Grow > 0) return main.Value;
+        if (child.Layout.GrowFromZero && child.Layout.Grow > 0 && !byContent)
+        {
+            return 0;
+        }
+
+        if (main.Kind == SizeKind.Fixed && child.Layout.Grow > 0)
+        {
+            return main.Value;
+        }
+
         return row ? child.Measured.X : child.Measured.Y;
     }
 
     // Marks the growing children whose share would take them past their max size, which then take only that, and
     // returns the space left for the rest, with growTotal less the capped ones' weight. Each capped child gives more to
     // the rest, so it repeats until no share passes a max (at most once per child).
-    private float CapGrowth(int n, bool row, float free, ref float growTotal, bool byContent)
+    private float CapGrowth(int node, bool row, float free, ref float growTotal, bool byContent)
     {
-        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling) _nodes[c].GrowCapped = false;
+        for (int childIndex = _nodes[node].FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
+        {
+            _nodes[childIndex].GrowCapped = false;
+        }
+
         bool capped = true;
         while (capped && growTotal > 0)
         {
             capped = false;
-            for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+            for (int childIndex = _nodes[node].FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
             {
-                ref Node child = ref _nodes[c];
-                if (child.GrowCapped || child.Layout.Absolute || child.IsSpan || child.Overlay || child.TabIndicator) continue;
-                float g = GrowWeight(ref child.Layout, row);
+                ref Node child = ref _nodes[childIndex];
+                if (child.GrowCapped || child.Layout.Absolute || child.IsSpan || child.Overlay || child.TabIndicator)
+                {
+                    continue;
+                }
+
+                float grow = GrowWeight(ref child.Layout, row);
                 float max = row ? child.Layout.MaxWidth : child.Layout.MaxHeight;
                 float min = row ? child.Layout.MinWidth : child.Layout.MinHeight;
-                if (g <= 0) continue;
-                float basis = Basis(c, row, byContent), share = basis + free * g / growTotal;
-                if (max > 0 && share > max + 0.01f) child.CappedAt = max;
-                else if (min > 0 && share < min - 0.01f) child.CappedAt = min;
-                else continue;
+                if (grow <= 0)
+                {
+                    continue;
+                }
+
+                float basis = Basis(childIndex, row, byContent), share = basis + (free * grow / growTotal);
+                if (max > 0 && share > max + 0.01f)
+                {
+                    child.CappedAt = max;
+                }
+                else if (min > 0 && share < min - 0.01f)
+                {
+                    child.CappedAt = min;
+                }
+                else
+                {
+                    continue;
+                }
+
                 child.GrowCapped = true;
                 free -= child.CappedAt - basis;
-                growTotal -= g;
+                growTotal -= grow;
                 capped = true;
             }
         }
+
         return MathF.Max(0, free);
     }
 
     // A tab list's underline goes under its selected tab (zero width with none), a segmented control's pill behind its
     // selected segment; Animate() slides it there.
     // Returns the selected tab when it changed, to bring it into view.
-    private int PlaceTabIndicator(int n, RectF inner)
+    private int PlaceTabIndicator(int node, RectF inner)
     {
         int indicator = -1, selected = -1;
-        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            if (_nodes[c].TabIndicator) indicator = c;
-            else if (_nodes[c].Checked && selected < 0) selected = c;
+            if (_nodes[child].TabIndicator)
+            {
+                indicator = child;
+            }
+            else if (_nodes[child].Checked && selected < 0)
+            {
+                selected = child;
+            }
         }
-        if (indicator < 0) return -1;
+
+        if (indicator < 0)
+        {
+            return -1;
+        }
+
         ref Node line = ref _nodes[indicator];
-        float h = line.Measured.Y;
-        RectF r;
-        if (_nodes[n].Roving == Roving.Segments || _nodes[n].Droplet)
-            r = selected >= 0 ? _nodes[selected].Rect
-                : new RectF(line.HasRect ? line.Rect.X : inner.X, inner.Y, 0, inner.Height);
+        float height = line.Measured.Y;
+        // With no tab selected the line stays where it was, collapsed to nothing.
+        float lineX = line.HasRect ? line.Rect.X : inner.X;
+        RectF rect;
+        if (_nodes[node].Roving == Roving.Segments || _nodes[node].Droplet)
+        {
+            rect = selected >= 0
+                ? _nodes[selected].Rect
+                : new RectF(lineX, inner.Y, 0, inner.Height);
+        }
         else
-            r = selected >= 0
-                ? new RectF(_nodes[selected].Rect.X, inner.Bottom - h, _nodes[selected].Rect.Width, h)
-                : new RectF(line.HasRect ? line.Rect.X : inner.X, inner.Bottom - h, 0, h);
+        {
+            rect = selected >= 0
+                ? new RectF(_nodes[selected].Rect.X, inner.Bottom - height, _nodes[selected].Rect.Width, height)
+                : new RectF(lineX, inner.Bottom - height, 0, height);
+        }
+
         int changed = selected >= 0 && line.OptionIndex != selected + 1 ? selected : -1;
         line.OptionIndex = selected + 1; // remembered: the tab it was last placed under
-        Arrange(indicator, r);
+        Arrange(indicator, rect);
         return changed;
     }
 
     // Grids ---------------------------------------------------------------------------------------
 
     // A child laid out in its grid's cells (not taken out of flow, a popup or a text run).
-    private bool InGrid(int c) => !_nodes[c].Layout.Absolute && !_nodes[c].Overlay && !_nodes[c].IsSpan;
+    private bool InGrid(int child) => !_nodes[child].Layout.Absolute && !_nodes[child].Overlay && !_nodes[child].IsSpan;
 
     private static int SpanOf(short span) => span < 1 ? 1 : span;
 
-    private Track TrackAt(int n, bool columns, int i)
+    private Track TrackAt(int index, bool columns, int track)
     {
-        ref Node node = ref _nodes[n];
-        if (columns) return i < node.GridColumns ? _gridTracks[n]![i] : Track.Auto;
-        return i < node.GridRows ? _gridTracks[n]![node.GridColumns + i] : Track.Auto;
+        ref Node node = ref _nodes[index];
+        if (columns)
+        {
+            return track < node.GridColumns ? _gridTracks[index]![track] : Track.Auto;
+        }
+
+        return track < node.GridRows ? _gridTracks[index]![node.GridColumns + track] : Track.Auto;
     }
 
     /// <summary>
@@ -2028,81 +3024,130 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// that fit them, row by row, never going back (CSS's sparse auto-placement). Adds the columns a cell reaches past
     /// the last track and the rows the children need.
     /// </summary>
-    private void PlaceGrid(int n)
+    private void PlaceGrid(int index)
     {
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[index];
         int cols = Math.Max(1, node.GridColumns), rows = node.GridRows;
-        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
         {
-            ref LayoutStyle cl = ref _nodes[c].Layout;
-            if (InGrid(c) && cl.Column > 0) cols = Math.Max(cols, cl.Column - 1 + SpanOf(cl.ColumnSpan));
+            ref LayoutStyle childLayout = ref _nodes[childIndex].Layout;
+            if (InGrid(childIndex) && childLayout.Column > 0)
+            {
+                cols = Math.Max(cols, childLayout.Column - 1 + SpanOf(childLayout.ColumnSpan));
+            }
         }
-        int occRows = 0;
-        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+
+        int occupiedRows = 0;
+        for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
         {
-            ref Node child = ref _nodes[c];
-            if (!InGrid(c) || (child.Layout.Column == 0 && child.Layout.Row == 0)) continue;
-            int r0 = Math.Max(0, child.Layout.Row - 1), c0 = Math.Max(0, child.Layout.Column - 1);
-            int rs = SpanOf(child.Layout.RowSpan), cs = SpanOf(child.Layout.ColumnSpan);
-            Occupy(r0, c0, rs, cs, cols, ref occRows);
-            child.CellRow = r0;
-            child.CellColumn = c0;
-            rows = Math.Max(rows, r0 + rs);
+            ref Node child = ref _nodes[childIndex];
+            if (!InGrid(childIndex) || (child.Layout.Column == 0 && child.Layout.Row == 0))
+            {
+                continue;
+            }
+
+            int firstRow = Math.Max(0, child.Layout.Row - 1), firstColumn = Math.Max(0, child.Layout.Column - 1);
+            int rowSpan = SpanOf(child.Layout.RowSpan), columnSpan = SpanOf(child.Layout.ColumnSpan);
+            Occupy(firstRow, firstColumn, rowSpan, columnSpan, cols, ref occupiedRows);
+            child.CellRow = firstRow;
+            child.CellColumn = firstColumn;
+            rows = Math.Max(rows, firstRow + rowSpan);
         }
-        int cr = 0, cc = 0;
-        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+
+        int freeRow = 0, freeColumn = 0;
+        for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
         {
-            ref Node child = ref _nodes[c];
-            if (!InGrid(c) || child.Layout.Column != 0 || child.Layout.Row != 0) continue;
-            int rs = SpanOf(child.Layout.RowSpan), cs = Math.Min(cols, SpanOf(child.Layout.ColumnSpan));
+            ref Node child = ref _nodes[childIndex];
+            if (!InGrid(childIndex) || child.Layout.Column != 0 || child.Layout.Row != 0)
+            {
+                continue;
+            }
+
+            int rowSpan = SpanOf(child.Layout.RowSpan), columnSpan = Math.Min(cols, SpanOf(child.Layout.ColumnSpan));
             while (true)
             {
-                if (cc + cs > cols) { cc = 0; cr++; continue; }
-                if (Free(cr, cc, rs, cs, cols, ref occRows)) break;
-                cc++;
+                if (freeColumn + columnSpan > cols)
+                {
+                    freeColumn = 0;
+                    freeRow++;
+                    continue;
+                }
+
+                if (Free(freeRow, freeColumn, rowSpan, columnSpan, cols, ref occupiedRows))
+                {
+                    break;
+                }
+
+                freeColumn++;
             }
-            Occupy(cr, cc, rs, cs, cols, ref occRows);
-            child.CellRow = cr;
-            child.CellColumn = cc;
-            rows = Math.Max(rows, cr + rs);
-            cc += cs;
+
+            Occupy(freeRow, freeColumn, rowSpan, columnSpan, cols, ref occupiedRows);
+            child.CellRow = freeRow;
+            child.CellColumn = freeColumn;
+            rows = Math.Max(rows, freeRow + rowSpan);
+            freeColumn += columnSpan;
         }
+
         node.GridColumnsN = cols;
         node.GridRowsN = rows;
     }
 
-    private bool Free(int r0, int c0, int rs, int cs, int cols, ref int occRows)
+    private bool Free(int firstRow, int firstColumn, int rowSpan, int columnSpan, int cols, ref int occupiedRows)
     {
-        EnsureOccupied(r0 + rs, cols, ref occRows);
-        for (int r = r0; r < r0 + rs; r++)
-            for (int c = c0; c < c0 + cs; c++)
-                if (_occupied[r * cols + c]) return false;
+        EnsureOccupied(firstRow + rowSpan, cols, ref occupiedRows);
+        for (int row = firstRow; row < firstRow + rowSpan; row++)
+        {
+            for (int column = firstColumn; column < firstColumn + columnSpan; column++)
+            {
+                if (_occupied[(row * cols) + column])
+                {
+                    return false;
+                }
+            }
+        }
+
         return true;
     }
 
-    private void Occupy(int r0, int c0, int rs, int cs, int cols, ref int occRows)
+    private void Occupy(int firstRow, int firstColumn, int rowSpan, int columnSpan, int cols, ref int occupiedRows)
     {
-        EnsureOccupied(r0 + rs, cols, ref occRows);
-        for (int r = r0; r < r0 + rs; r++)
-            for (int c = c0; c < Math.Min(cols, c0 + cs); c++)
-                _occupied[r * cols + c] = true;
+        EnsureOccupied(firstRow + rowSpan, cols, ref occupiedRows);
+        for (int row = firstRow; row < firstRow + rowSpan; row++)
+        {
+            for (int column = firstColumn; column < Math.Min(cols, firstColumn + columnSpan); column++)
+            {
+                _occupied[(row * cols) + column] = true;
+            }
+        }
     }
 
     // Grows the placement grid to cover rows, clearing the rows it adds (it is reused from grid to grid).
-    private void EnsureOccupied(int rows, int cols, ref int occRows)
+    private void EnsureOccupied(int rows, int cols, ref int occupiedRows)
     {
-        if (rows <= occRows) return;
-        if (rows * cols > _occupied.Length) Array.Resize(ref _occupied, Math.Max(_occupied.Length * 2, rows * cols));
-        Array.Clear(_occupied, occRows * cols, (rows - occRows) * cols);
-        occRows = rows;
+        if (rows <= occupiedRows)
+        {
+            return;
+        }
+
+        if (rows * cols > _occupied.Length)
+        {
+            Array.Resize(ref _occupied, Math.Max(_occupied.Length * 2, rows * cols));
+        }
+
+        Array.Clear(_occupied, occupiedRows * cols, (rows - occupiedRows) * cols);
+        occupiedRows = rows;
     }
 
-    private float[] GridSizes(int n)
+    private float[] GridSizes(int index)
     {
-        ref Node node = ref _nodes[n];
-        int need = 2 * (node.GridColumnsN + node.GridRowsN) + 2;
-        float[]? sizes = _gridSizes[n];
-        if (sizes == null || sizes.Length < need) _gridSizes[n] = sizes = new float[Math.Max(16, need)];
+        ref Node node = ref _nodes[index];
+        int need = (2 * (node.GridColumnsN + node.GridRowsN)) + 2;
+        float[]? sizes = _gridSizes[index];
+        if (sizes == null || sizes.Length < need)
+        {
+            _gridSizes[index] = sizes = new float[Math.Max(16, need)];
+        }
+
         return sizes;
     }
 
@@ -2112,67 +3157,118 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// smallest size per fraction that fits their children, spanning ones included. Stores the base sizes and
     /// returns their total with the gaps.
     /// </summary>
-    private float SizeGridTracks(int n, bool columns)
+    private float SizeGridTracks(int index, bool columns)
     {
-        ref Node node = ref _nodes[n];
-        float[] sizes = GridSizes(n);
-        int count = columns ? node.GridColumnsN : node.GridRowsN, off = columns ? 0 : node.GridColumnsN;
+        ref Node node = ref _nodes[index];
+        float[] sizes = GridSizes(index);
+        int count = columns ? node.GridColumnsN : node.GridRowsN;
+        int firstTrack = columns ? 0 : node.GridColumnsN;
         float gap = columns ? node.Layout.Gap : node.Layout.RowGap;
-        Span<float> size = sizes.AsSpan(off, count);
-        for (int t = 0; t < count; t++)
+        Span<float> size = sizes.AsSpan(firstTrack, count);
+        for (int track = 0; track < count; track++)
         {
-            Track k = TrackAt(n, columns, t);
-            size[t] = k.Kind == TrackKind.Px ? k.Value : 0;
+            Track sizing = TrackAt(index, columns, track);
+            size[track] = sizing.Kind == TrackKind.Px ? sizing.Value : 0;
         }
+
         float unit = 0;
         // Children in one track.
-        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
         {
-            if (!InGrid(c)) continue;
-            ref Node child = ref _nodes[c];
+            if (!InGrid(childIndex))
+            {
+                continue;
+            }
+
+            ref Node child = ref _nodes[childIndex];
             int start = columns ? child.CellColumn : child.CellRow;
             int span = Math.Min(count - start, SpanOf(columns ? child.Layout.ColumnSpan : child.Layout.RowSpan));
-            if (span != 1) continue;
+            if (span != 1)
+            {
+                continue;
+            }
+
             float item = columns ? child.Measured.X : child.Measured.Y;
-            Track k = TrackAt(n, columns, start);
-            if (k.Kind == TrackKind.Auto) size[start] = MathF.Max(size[start], item);
-            else if (k.Kind == TrackKind.Fr && k.Value > 0) unit = MathF.Max(unit, item / k.Value);
+            Track sizing = TrackAt(index, columns, start);
+            if (sizing.Kind == TrackKind.Auto)
+            {
+                size[start] = MathF.Max(size[start], item);
+            }
+            else if (sizing.Kind == TrackKind.Fr && sizing.Value > 0)
+            {
+                unit = MathF.Max(unit, item / sizing.Value);
+            }
         }
         // Spanning children: over auto tracks only, the excess is shared between them; over fractional tracks, it
         // raises the size per fraction.
         for (int pass = 0; pass < 2; pass++)
-            for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        {
+            for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
             {
-                if (!InGrid(c)) continue;
-                ref Node child = ref _nodes[c];
+                if (!InGrid(childIndex))
+                {
+                    continue;
+                }
+
+                ref Node child = ref _nodes[childIndex];
                 int start = columns ? child.CellColumn : child.CellRow;
                 int span = Math.Min(count - start, SpanOf(columns ? child.Layout.ColumnSpan : child.Layout.RowSpan));
-                if (span < 2) continue;
-                float item = columns ? child.Measured.X : child.Measured.Y;
-                float fixedPart = gap * (span - 1), fr = 0;
-                int autos = 0;
-                for (int t = start; t < start + span; t++)
+                if (span < 2)
                 {
-                    Track k = TrackAt(n, columns, t);
-                    if (k.Kind == TrackKind.Fr) fr += k.Value;
-                    else fixedPart += size[t];
-                    if (k.Kind == TrackKind.Auto) autos++;
+                    continue;
                 }
-                if (pass == 0 && fr == 0 && autos > 0 && item > fixedPart)
+
+                float item = columns ? child.Measured.X : child.Measured.Y;
+                float fixedPart = gap * (span - 1), fractions = 0;
+                int autos = 0;
+                for (int track = start; track < start + span; track++)
+                {
+                    Track sizing = TrackAt(index, columns, track);
+                    if (sizing.Kind == TrackKind.Fr)
+                    {
+                        fractions += sizing.Value;
+                    }
+                    else
+                    {
+                        fixedPart += size[track];
+                    }
+
+                    if (sizing.Kind == TrackKind.Auto)
+                    {
+                        autos++;
+                    }
+                }
+
+                if (pass == 0 && fractions == 0 && autos > 0 && item > fixedPart)
                 {
                     float each = (item - fixedPart) / autos;
-                    for (int t = start; t < start + span; t++)
-                        if (TrackAt(n, columns, t).Kind == TrackKind.Auto) size[t] += each;
+                    for (int track = start; track < start + span; track++)
+                    {
+                        if (TrackAt(index, columns, track).Kind == TrackKind.Auto)
+                        {
+                            size[track] += each;
+                        }
+                    }
                 }
-                else if (pass == 1 && fr > 0) unit = MathF.Max(unit, (item - fixedPart) / fr);
+                else if (pass == 1 && fractions > 0)
+                {
+                    unit = MathF.Max(unit, (item - fixedPart) / fractions);
+                }
             }
-        float total = count > 1 ? gap * (count - 1) : 0;
-        for (int t = 0; t < count; t++)
-        {
-            Track k = TrackAt(n, columns, t);
-            if (k.Kind == TrackKind.Fr) size[t] = unit * k.Value;
-            total += size[t];
         }
+
+        float total = count > 1 ? gap * (count - 1) : 0;
+        for (int track = 0; track < count; track++)
+        {
+            Track sizing = TrackAt(index, columns, track);
+            if (sizing.Kind == TrackKind.Fr)
+            {
+                size[track] = unit * sizing.Value;
+            }
+
+            total += size[track];
+        }
+
         return total;
     }
 
@@ -2182,83 +3278,149 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// than their children); with no fractional tracks, the auto tracks share it equally. Along a scrolling axis
     /// every track keeps its content size.
     /// </summary>
-    private void PlaceGridTracks(int n, bool columns, float origin, float available, bool scrolls)
+    private void PlaceGridTracks(int index, bool columns, float origin, float available, bool scrolls)
     {
-        ref Node node = ref _nodes[n];
-        float[] sizes = _gridSizes[n]!;
+        ref Node node = ref _nodes[index];
+        float[] sizes = _gridSizes[index]!;
         int cols = node.GridColumnsN, rows = node.GridRowsN;
-        int count = columns ? cols : rows, off = columns ? 0 : cols;
+        int count = columns ? cols : rows;
+        int firstTrack = columns ? 0 : cols;
         int at = cols + rows + (columns ? 0 : cols + 1);
         float gap = columns ? node.Layout.Gap : node.Layout.RowGap;
-        float rest = available - (count > 1 ? gap * (count - 1) : 0), frSum = 0;
-        for (int t = 0; t < count; t++)
+        float rest = available - (count > 1 ? gap * (count - 1) : 0), fractionTotal = 0;
+        for (int track = 0; track < count; track++)
         {
-            Track k = TrackAt(n, columns, t);
-            if (k.Kind == TrackKind.Fr) frSum += k.Value;
-            else rest -= sizes[off + t];
+            Track sizing = TrackAt(index, columns, track);
+            if (sizing.Kind == TrackKind.Fr)
+            {
+                fractionTotal += sizing.Value;
+            }
+            else
+            {
+                rest -= sizes[firstTrack + track];
+            }
         }
-        float unit = frSum > 0 ? MathF.Max(0, rest) / frSum : 0;
+
+        float unit = fractionTotal > 0 ? MathF.Max(0, rest) / fractionTotal : 0;
         // With no fractional tracks, auto tracks share what is left (as CSS stretches them).
         int autos = 0;
-        if (frSum == 0 && rest > 0 && !scrolls)
-            for (int t = 0; t < count; t++)
-                if (TrackAt(n, columns, t).Kind == TrackKind.Auto) autos++;
+        if (fractionTotal == 0 && rest > 0 && !scrolls)
+        {
+            for (int track = 0; track < count; track++)
+            {
+                if (TrackAt(index, columns, track).Kind == TrackKind.Auto)
+                {
+                    autos++;
+                }
+            }
+        }
+
         float extra = autos > 0 ? rest / autos : 0;
         float pos = origin;
-        for (int t = 0; t < count; t++)
+        for (int track = 0; track < count; track++)
         {
-            sizes[at + t] = pos;
-            Track k = TrackAt(n, columns, t);
-            pos += k.Kind switch
+            sizes[at + track] = pos;
+            Track sizing = TrackAt(index, columns, track);
+            pos += sizing.Kind switch
             {
-                TrackKind.Fr when !scrolls => unit * k.Value,
-                TrackKind.Auto => sizes[off + t] + extra,
-                _ => sizes[off + t],
+                TrackKind.Fr when !scrolls => unit * sizing.Value,
+                TrackKind.Auto => sizes[firstTrack + track] + extra,
+                _ => sizes[firstTrack + track],
             } + gap;
         }
+
         sizes[at + count] = pos;
     }
 
-    private void ArrangeGrid(int n, RectF rect, RectF inner)
+    private void ArrangeGrid(int index, RectF rect, RectF inner)
     {
-        ref Node node = ref _nodes[n];
-        ref LayoutStyle l = ref node.Layout;
+        ref Node node = ref _nodes[index];
+        ref LayoutStyle layout = ref node.Layout;
         int cols = node.GridColumnsN, rows = node.GridRowsN;
-        PlaceGridTracks(n, columns: true, inner.X, inner.Width, (l.Scroll & ScrollMode.Horizontal) != 0);
-        PlaceGridTracks(n, columns: false, inner.Y, inner.Height, (l.Scroll & ScrollMode.Vertical) != 0);
-        float[] at = _gridSizes[n]!;
+        PlaceGridTracks(index, columns: true, inner.X, inner.Width, (layout.Scroll & ScrollMode.Horizontal) != 0);
+        PlaceGridTracks(index, columns: false, inner.Y, inner.Height, (layout.Scroll & ScrollMode.Vertical) != 0);
+        float[] at = _gridSizes[index]!;
         int x0 = cols + rows, y0 = x0 + cols + 1;
-        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
         {
-            ref Node child = ref _nodes[c];
-            ref LayoutStyle cl = ref child.Layout;
-            if (child.Overlay) continue; // placed against its anchor by ArrangeOverlays
-            if (child.IsSpan) { Arrange(c, rect); continue; }
-            if (cl.Absolute)
+            ref Node child = ref _nodes[childIndex];
+            ref LayoutStyle childLayout = ref child.Layout;
+            if (child.Overlay)
             {
-                Arrange(c, AbsoluteRect(ref child, inner));
+                continue; // placed against its anchor by ArrangeOverlays
+            }
+
+            if (child.IsSpan)
+            {
+                Arrange(childIndex, rect);
                 continue;
             }
-            int ce = Math.Min(cols, child.CellColumn + SpanOf(cl.ColumnSpan)), re = Math.Min(rows, child.CellRow + SpanOf(cl.RowSpan));
-            float cx = at[x0 + child.CellColumn], cw = MathF.Max(0, at[x0 + ce] - l.Gap - cx);
-            float cy = at[y0 + child.CellRow], ch = MathF.Max(0, at[y0 + re] - l.RowGap - cy);
-            (float x, float w) = CellAxis(cl.Width, child.Measured.X, cx, cw, l.AlignItems, WrapsAlong(c, true), cl.MinWidth, cl.MaxWidth);
-            (float y, float h) = CellAxis(cl.Height, child.Measured.Y, cy, ch, l.AlignItems, false, cl.MinHeight, cl.MaxHeight);
-            Arrange(c, new RectF(x, y, w, h));
+
+            if (childLayout.Absolute)
+            {
+                Arrange(childIndex, AbsoluteRect(ref child, inner));
+                continue;
+            }
+
+            // The cell's columns and rows end where the next track after its span starts, less the gap.
+            int columnEnd = Math.Min(cols, child.CellColumn + SpanOf(childLayout.ColumnSpan));
+            int rowEnd = Math.Min(rows, child.CellRow + SpanOf(childLayout.RowSpan));
+            float cellX = at[x0 + child.CellColumn];
+            float cellWidth = MathF.Max(0, at[x0 + columnEnd] - layout.Gap - cellX);
+            float cellY = at[y0 + child.CellRow];
+            float cellHeight = MathF.Max(0, at[y0 + rowEnd] - layout.RowGap - cellY);
+            bool wraps = WrapsAlong(childIndex, true);
+            (float x, float width) = CellAxis(
+                childLayout.Width,
+                child.Measured.X,
+                cellX,
+                cellWidth,
+                layout.AlignItems,
+                wraps,
+                childLayout.MinWidth,
+                childLayout.MaxWidth);
+            (float y, float height) = CellAxis(
+                childLayout.Height,
+                child.Measured.Y,
+                cellY,
+                cellHeight,
+                layout.AlignItems,
+                wraps: false,
+                childLayout.MinHeight,
+                childLayout.MaxHeight);
+            Arrange(childIndex, new RectF(x, y, width, height));
         }
-        if (l.Scroll != ScrollMode.None) SyncScrollExtent(n);
+
+        if (layout.Scroll != ScrollMode.None)
+        {
+            SyncScrollExtent(index);
+        }
     }
 
     // A grid child's place along one axis of its cell: stretched (auto size, Stretch) or filling it, else at its
     // own size aligned by the grid's AlignItems (wrapping text no wider than the cell).
-    private static (float Pos, float Size) CellAxis(Length length, float measured, float start, float cell, Align align, bool wraps, float min, float max)
+    private static (float Pos, float Size) CellAxis(
+        Length length, float measured, float start, float cell, Align align, bool wraps, float min, float max)
     {
         bool stretch = length.Kind == SizeKind.Fill || (length.Kind == SizeKind.Auto && align == Align.Stretch);
-        float size = stretch ? cell : wraps ? MathF.Min(measured, cell) : measured;
+        float size;
+        if (stretch)
+        {
+            size = cell;
+        }
+        else if (wraps)
+        {
+            size = MathF.Min(measured, cell);
+        }
+        else
+        {
+            size = measured;
+        }
+
         size = Clamp(size, min, max);
         float pos = align switch
         {
-            Align.Center => start + (cell - size) * 0.5f,
+            Align.Center => start + ((cell - size) * 0.5f),
             Align.End => start + cell - size,
             _ => start,
         };
@@ -2267,73 +3429,129 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     // Splitters ------------------------------------------------------------------------------------
 
-    /// <summary>The first pane at the split's position (kept between the minimums), the divider, then the second pane.</summary>
-    private void ArrangeSplit(int n, RectF inner, bool row, SplitState state)
+    /// <summary>
+    /// The first pane at the split's position (kept between the minimums), the divider, then the second pane.
+    /// </summary>
+    private void ArrangeSplit(int node, RectF inner, bool row, SplitState state)
     {
         int first = -1, divider = -1, second = -1;
-        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        for (int childIndex = _nodes[node].FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
         {
-            ref Node child = ref _nodes[c];
-            if (child.Overlay) continue;
-            if (child.Layout.Absolute)
+            ref Node child = ref _nodes[childIndex];
+            if (child.Overlay)
             {
-                Arrange(c, AbsoluteRect(ref child, inner));
                 continue;
             }
-            if (child.Part == ControlPart.Divider) divider = c;
-            else if (first < 0) first = c;
-            else if (second < 0) second = c;
-            else Arrange(c, new RectF(inner.X, inner.Y, 0, 0)); // a third pane has no room
+
+            if (child.Layout.Absolute)
+            {
+                Arrange(childIndex, AbsoluteRect(ref child, inner));
+                continue;
+            }
+
+            if (child.Part == ControlPart.Divider)
+            {
+                divider = childIndex;
+            }
+            else if (first < 0)
+            {
+                first = childIndex;
+            }
+            else if (second < 0)
+            {
+                second = childIndex;
+            }
+            else
+            {
+                Arrange(childIndex, new RectF(inner.X, inner.Y, 0, 0)); // a third pane has no room
+            }
         }
+
         float avail = row ? inner.Width : inner.Height;
         float size = divider >= 0 ? Ui<TMsg>.DividerSize : 0;
         float max = MathF.Max(state.MinFirst, avail - size - state.MinSecond);
         float pos = MathF.Round(Math.Clamp(state.Position, state.MinFirst, max));
-        if (second < 0 && divider < 0) pos = avail;
+        if (second < 0 && divider < 0)
+        {
+            pos = avail;
+        }
+
         state.Shown = pos;
         state.Max = max;
         float rest = MathF.Max(0, avail - pos - size);
         if (row)
         {
-            if (first >= 0) Arrange(first, new RectF(inner.X, inner.Y, pos, inner.Height));
-            if (divider >= 0) Arrange(divider, new RectF(inner.X + pos, inner.Y, size, inner.Height));
-            if (second >= 0) Arrange(second, new RectF(inner.X + pos + size, inner.Y, rest, inner.Height));
+            if (first >= 0)
+            {
+                Arrange(first, new RectF(inner.X, inner.Y, pos, inner.Height));
+            }
+
+            if (divider >= 0)
+            {
+                Arrange(divider, new RectF(inner.X + pos, inner.Y, size, inner.Height));
+            }
+
+            if (second >= 0)
+            {
+                Arrange(second, new RectF(inner.X + pos + size, inner.Y, rest, inner.Height));
+            }
         }
         else
         {
-            if (first >= 0) Arrange(first, new RectF(inner.X, inner.Y, inner.Width, pos));
-            if (divider >= 0) Arrange(divider, new RectF(inner.X, inner.Y + pos, inner.Width, size));
-            if (second >= 0) Arrange(second, new RectF(inner.X, inner.Y + pos + size, inner.Width, rest));
+            if (first >= 0)
+            {
+                Arrange(first, new RectF(inner.X, inner.Y, inner.Width, pos));
+            }
+
+            if (divider >= 0)
+            {
+                Arrange(divider, new RectF(inner.X, inner.Y + pos, inner.Width, size));
+            }
+
+            if (second >= 0)
+            {
+                Arrange(second, new RectF(inner.X, inner.Y + pos + size, inner.Width, rest));
+            }
         }
     }
 
     // Virtualised lists ---------------------------------------------------------------------------
 
     /// <summary>Rows of a virtual list sit at their index's slot; each is one row tall and fills the width.</summary>
-    private void ArrangeRows(int n, RectF inner)
+    private void ArrangeRows(int list, RectF inner)
     {
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[list];
         float stride = node.VRowHeight + node.Layout.Gap;
         int index = node.VFirst;
-        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
         {
-            ref Node child = ref _nodes[c];
-            ref LayoutStyle cl = ref child.Layout;
-            if (child.Overlay) continue; // placed against its anchor by ArrangeOverlays
-            if (cl.Absolute)
+            ref Node child = ref _nodes[childIndex];
+            ref LayoutStyle childLayout = ref child.Layout;
+            if (child.Overlay)
             {
-                Arrange(c, AbsoluteRect(ref child, inner));
+                continue; // placed against its anchor by ArrangeOverlays
+            }
+
+            if (childLayout.Absolute)
+            {
+                Arrange(childIndex, AbsoluteRect(ref child, inner));
                 continue;
             }
-            bool stretch = cl.Width.Kind == SizeKind.Fill || (cl.Width.Kind == SizeKind.Auto && node.Layout.AlignItems == Align.Stretch);
-            float w = Clamp(stretch ? inner.Width : child.Measured.X, cl.MinWidth, cl.MaxWidth);
+
+            bool stretch = childLayout.Width.Kind == SizeKind.Fill
+                || (childLayout.Width.Kind == SizeKind.Auto && node.Layout.AlignItems == Align.Stretch);
+            float width = Clamp(stretch ? inner.Width : child.Measured.X, childLayout.MinWidth, childLayout.MaxWidth);
             // A row of its own height is as tall as it measures; the rows after it follow from there.
             node.VRows?.Measure(index, child.Measured.Y);
-            Arrange(c, new RectF(inner.X, inner.Y + RowTop(ref node, index), w, RowSlot(ref node, index)));
+            Arrange(childIndex, new RectF(inner.X, inner.Y + RowTop(ref node, index), width, RowSlot(ref node, index)));
             index++;
         }
-        SyncScrollExtent(n);
-        if (node.VRows != null) HoldPlace(n);
+
+        SyncScrollExtent(list);
+        if (node.VRows != null)
+        {
+            HoldPlace(list);
+        }
     }
 
     /// <summary>
@@ -2341,80 +3559,104 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// the row that was at the top of the view goes back there, so rows inserted or resized above it don't move what
     /// is being read. At the end of a list that sticks to it, the compositor follows the end instead.
     /// </summary>
-    private void HoldPlace(int n)
+    private void HoldPlace(int index)
     {
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[index];
         ListRows rows = node.VRows!;
         float max = MathF.Max(0, node.SentExtent.Y - node.Rect.Height);
         if (rows.Fresh)
         {
-            // Shown for the first time: at its end if it sticks to it, else at its start, wherever the list's last rows were.
+            // Shown for the first time: at its end if it sticks to it, else at its start, wherever the list's last rows
+            // were.
             rows.Fresh = false;
             node.VRowsSwapped = false;
-            Jump(n, node.Layout.StickToEnd ? max : 0);
-            Anchor(n);
+            Jump(index, node.Layout.StickToEnd ? max : 0);
+            Anchor(index);
             return;
         }
+
         if (node.VRowsSwapped)
         {
             // Back to rows read before: at the end if they were left there, else with the same row at the top.
             node.VRowsSwapped = false;
-            int r = rows.AnchorRow;
-            Jump(n, node.Layout.StickToEnd && rows.AtEnd || (uint)r >= (uint)rows.Count ? max
-                : MathF.Min(max, node.Layout.Padding.Top + RowTop(ref node, r) + rows.AnchorWithin));
-            Edges(n);
+            int anchor = rows.AnchorRow;
+            Jump(index, node.Layout.StickToEnd && rows.AtEnd || (uint)anchor >= (uint)rows.Count ? max
+                : MathF.Min(max, node.Layout.Padding.Top + RowTop(ref node, anchor) + rows.AnchorWithin));
+            Edges(index);
             return;
         }
-        if (node.Layout.StickToEnd && rows.AtEnd) return;
-        int a = rows.AnchorRow;
-        if (a < 0 || a >= rows.Count) return;
-        float want = node.Layout.Padding.Top + RowTop(ref node, a) + rows.AnchorWithin;
+
+        if (node.Layout.StickToEnd && rows.AtEnd)
+        {
+            return;
+        }
+
+        int anchorRow = rows.AnchorRow;
+        if (anchorRow < 0 || anchorRow >= rows.Count)
+        {
+            return;
+        }
+
+        float want = node.Layout.Padding.Top + RowTop(ref node, anchorRow) + rows.AnchorWithin;
         float delta = MathF.Min(want, max) - node.ScrollY;
-        if (MathF.Abs(delta) < 0.01f) return;
-        Send(CompositorCommand.ScrollShift(n + 1, 0, delta, _now));
+        if (MathF.Abs(delta) < 0.01f)
+        {
+            return;
+        }
+
+        Send(CompositorCommand.ScrollShift(index + 1, 0, delta, _now));
         node.ScrollY += delta;
-        Shifted(n);
+        Shifted(index);
         // The anchor stays as it was (the offset may be clamped short of it); the edges move with the offset.
-        Edges(n);
+        Edges(index);
     }
 
     // Puts the list at y at once.
-    private void Jump(int n, float y)
+    private void Jump(int index, float y)
     {
-        ref Node node = ref _nodes[n];
-        if (MathF.Abs(node.ScrollY - y) < 0.01f) return;
-        Send(CompositorCommand.ScrollTo(n + 1, float.NaN, y, ScrollToMode.Snap, _now));
+        ref Node node = ref _nodes[index];
+        if (MathF.Abs(node.ScrollY - y) < 0.01f)
+        {
+            return;
+        }
+
+        Send(CompositorCommand.ScrollTo(index + 1, float.NaN, y, ScrollToMode.Snap, _now));
         node.ScrollY = y;
-        Shifted(n);
+        Shifted(index);
     }
 
     // The offset was just moved here: snapshots taken before the render thread applies it would put it back.
-    private void Shifted(int n) => _nodes[n].ShiftedUntil = (Snapshot?.Frame ?? 0) + 2;
+    private void Shifted(int node) => _nodes[node].ShiftedUntil = (Snapshot?.Frame ?? 0) + 2;
 
-    // The row at the top of the view at the list's offset, and the edges it is near; the edges message when they change.
-    private void Anchor(int n)
+    // The row at the top of the view at the list's offset, and the edges it is near; the edges message when they
+    // change.
+    private void Anchor(int index)
     {
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[index];
         ListRows rows = node.VRows!;
         float gap = node.Layout.Gap, y = MathF.Max(0, node.ScrollY - node.Layout.Padding.Top);
-        int a = rows.RowAt(y, gap);
-        rows.AnchorRow = rows.Count == 0 ? -1 : a;
-        rows.AnchorWithin = y - (rows.TopOf(a) + a * gap);
-        Edges(n);
+        int anchor = rows.RowAt(y, gap);
+        rows.AnchorRow = rows.Count == 0 ? -1 : anchor;
+        rows.AnchorWithin = y - (rows.TopOf(anchor) + (anchor * gap));
+        Edges(index);
     }
 
     // Whether the list is at its end and near its start at its offset; the edges message when either changes.
-    private void Edges(int n)
+    private void Edges(int index)
     {
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[index];
         ListRows rows = node.VRows!;
         float view = node.Rect.Height, max = MathF.Max(0, node.SentExtent.Y - view);
         // A third of a screen of slack: a list following its end is a little short of it while it springs there.
         bool atEnd = node.ScrollY >= max - MathF.Max(2, view / 3), nearStart = node.ScrollY <= view;
-        if (atEnd == rows.AtEnd && nearStart == rows.NearStart) return;
+        if (atEnd == rows.AtEnd && nearStart == rows.NearStart)
+        {
+            return;
+        }
+
         rows.AtEnd = atEnd;
         rows.NearStart = nearStart;
-        QueueMessage(_changes[n]);
+        QueueMessage(_changes[index]);
     }
 
     // Rows with headers (VirtualHeaders) ----------------------------------------------------------
@@ -2426,12 +3668,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         float height = count > 0 ? desc.HeaderHeight : 0;
         if (count == node.VHeaderCount && height == node.VHeaderHeight
             && (count == 0 || desc.HeaderRows.AsSpan(0, count).SequenceEqual(node.VHeaders.AsSpan(0, count))))
+        {
             return false;
+        }
+
         if (count > 0)
         {
-            if (node.VHeaders is null || node.VHeaders.Length < count) node.VHeaders = new int[Math.Max(count, 2 * (node.VHeaders?.Length ?? 0))];
+            if (node.VHeaders is null || node.VHeaders.Length < count)
+            {
+                node.VHeaders = new int[Math.Max(count, 2 * (node.VHeaders?.Length ?? 0))];
+            }
+
             desc.HeaderRows.AsSpan(0, count).CopyTo(node.VHeaders);
         }
+
         node.VHeaderCount = count;
         node.VHeaderHeight = height;
         return true;
@@ -2445,33 +3695,64 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         while (lo < hi)
         {
             int mid = (lo + hi) >>> 1;
-            if (rows[mid] < row) lo = mid + 1; else hi = mid;
+            if (rows[mid] < row)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid;
+            }
         }
+
         return lo;
     }
 
     private static bool HasHeader(ref Node node, int row)
     {
-        if (node.VHeaderCount == 0) return false;
-        int i = HeadersBefore(ref node, row);
-        return i < node.VHeaderCount && node.VHeaders![i] == row;
+        if (node.VHeaderCount == 0)
+        {
+            return false;
+        }
+
+        int headers = HeadersBefore(ref node, row);
+        return headers < node.VHeaderCount && node.VHeaders![headers] == row;
     }
 
     /// <summary>Row's top, from the list's padding edge.</summary>
     private static float RowTop(ref Node node, int row)
     {
-        if (node.VRows is { } rows) return rows.TopOf(row) + row * node.Layout.Gap;
+        if (node.VRows is { } rows)
+        {
+            return rows.TopOf(row) + (row * node.Layout.Gap);
+        }
+
         float top = row * (node.VRowHeight + node.Layout.Gap);
-        return node.VHeaderCount == 0 ? top : top + node.VHeaderHeight * HeadersBefore(ref node, row);
+        return node.VHeaderCount == 0 ? top : top + (node.VHeaderHeight * HeadersBefore(ref node, row));
     }
 
     /// <summary>Row's height: one row, and its header's room when it has one.</summary>
-    private static float RowSlot(ref Node node, int row) => node.VRows is { } rows ? rows.HeightOf(row) : HasHeader(ref node, row) ? node.VRowHeight + node.VHeaderHeight : node.VRowHeight;
+    private static float RowSlot(ref Node node, int row)
+    {
+        if (node.VRows is { } rows)
+        {
+            return rows.HeightOf(row);
+        }
+
+        return HasHeader(ref node, row) ? node.VRowHeight + node.VHeaderHeight : node.VRowHeight;
+    }
 
     // The first count rows' height with their gaps (each row's gap after it).
-    private static float RowsHeight(ref Node node, int count, float stride) =>
-        node.VRows is { } rows ? rows.TopOf(count) + count * node.Layout.Gap :
-        count * stride + (node.VHeaderCount == 0 ? 0 : node.VHeaderHeight * HeadersBefore(ref node, count));
+    private static float RowsHeight(ref Node node, int count, float stride)
+    {
+        if (node.VRows is { } rows)
+        {
+            return rows.TopOf(count) + (count * node.Layout.Gap);
+        }
+
+        float headers = node.VHeaderCount == 0 ? 0 : node.VHeaderHeight * HeadersBefore(ref node, count);
+        return (count * stride) + headers;
+    }
 
     // The last row whose top is at or above y.
     private static int RowAt(ref Node node, float y, float stride)
@@ -2480,8 +3761,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         while (lo < hi)
         {
             int mid = (lo + hi + 1) >>> 1;
-            if (mid * stride + node.VHeaderHeight * HeadersBefore(ref node, mid) <= y) lo = mid; else hi = mid - 1;
+            if ((mid * stride) + (node.VHeaderHeight * HeadersBefore(ref node, mid)) <= y)
+            {
+                lo = mid;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
         }
+
         return lo;
     }
 
@@ -2497,15 +3786,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// span two), and one page of overscan either side. It only moves when the scroll crosses a page
     /// boundary, so steady scrolling re-renders once per page, not per frame.
     /// </summary>
-    private VirtualWindow DesiredWindow(int n, int count, float stride)
+    private VirtualWindow DesiredWindow(int index, int count, float stride)
     {
-        ref Node node = ref _nodes[n];
-        if (node.VRows is { } rows) return MeasuredWindow(ref node, rows);
+        ref Node node = ref _nodes[index];
+        if (node.VRows is { } rows)
+        {
+            return MeasuredWindow(ref node, rows);
+        }
+
         float viewport = MathF.Max(stride, node.Rect.Height - node.Layout.Padding.Vertical);
         int page = Math.Max(1, (int)MathF.Ceiling(viewport / stride));
         // Clamped to the current extent: after the row count drops (a filter), the last presented offset
         // can lie past the end, which would otherwise ask for an empty window below the last row.
-        float offset = Math.Clamp(node.ScrollY - node.Layout.Padding.Top, 0, MathF.Max(0, RowsHeight(ref node, count, stride) - viewport));
+        float maxOffset = MathF.Max(0, RowsHeight(ref node, count, stride) - viewport);
+        float offset = Math.Clamp(node.ScrollY - node.Layout.Padding.Top, 0, maxOffset);
         int at = (node.VHeaderCount > 0 ? RowAt(ref node, offset, stride) : (int)(offset / stride)) / page;
         int end = Math.Min(count, (at + 3) * page);
         int first = Math.Min(end, Math.Max(0, (at - 1) * page));
@@ -2516,10 +3810,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private static VirtualWindow MeasuredWindow(ref Node node, ListRows rows)
     {
         int count = Math.Min(rows.Count, node.VCount);
-        if (count == 0) return default;
+        if (count == 0)
+        {
+            return default;
+        }
+
         float gap = node.Layout.Gap;
         float viewport = MathF.Max(rows.Estimate, node.Rect.Height - node.Layout.Padding.Vertical);
-        float total = rows.TopOf(count) + count * gap;
+        float total = rows.TopOf(count) + (count * gap);
         float offset = Math.Clamp(node.ScrollY - node.Layout.Padding.Top, 0, MathF.Max(0, total - viewport));
         int at = (int)(offset / viewport);
         int first = at < 1 ? 0 : rows.RowAt((at - 1) * viewport, gap);
@@ -2531,23 +3829,38 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         int count = rows.Count;
         // The gap isn't known here; a window of four screens is wide enough without it.
-        float top = rows.AtEnd || (uint)rows.AnchorRow >= (uint)count ? rows.Total - viewport : rows.TopOf(rows.AnchorRow);
-        int first = rows.RowAt(MathF.Max(0, top - viewport)), end = Math.Min(count, rows.RowAt(top + 3 * viewport) + 1);
+        bool atEnd = rows.AtEnd || (uint)rows.AnchorRow >= (uint)count;
+        float top = atEnd ? rows.Total - viewport : rows.TopOf(rows.AnchorRow);
+        int first = rows.RowAt(MathF.Max(0, top - viewport));
+        int end = Math.Min(count, rows.RowAt(top + (3 * viewport)) + 1);
         return new VirtualWindow(Math.Min(first, end), end);
     }
 
     VirtualWindow IVirtualWindows.WindowFor(long path, int count, float stride, float viewportGuess)
     {
-        if (_virtualByPath.TryGetValue(path, out int n) && _nodes[n].HasRect) return DesiredWindow(n, count, stride);
+        if (_virtualByPath.TryGetValue(path, out int node) && _nodes[node].HasRect)
+        {
+            return DesiredWindow(node, count, stride);
+        }
+
         return new VirtualWindow(0, Math.Min(count, (int)MathF.Ceiling(viewportGuess / stride) * 2));
     }
 
     VirtualWindow IVirtualWindows.WindowFor(object control, int count, float stride, float viewportGuess)
     {
         foreach (KeyValuePair<long, int> entry in _virtualByPath)
-            if (ReferenceEquals(_controls[entry.Value], control) && _nodes[entry.Value].HasRect) return DesiredWindow(entry.Value, count, stride);
+        {
+            if (ReferenceEquals(_controls[entry.Value], control) && _nodes[entry.Value].HasRect)
+            {
+                return DesiredWindow(entry.Value, count, stride);
+            }
+        }
         // Rows read before in a list that shows other rows now (another chat): the window where they were left.
-        if (control is ListRows { Fresh: false, Count: > 0 } rows) return ReturnWindow(rows, viewportGuess);
+        if (control is ListRows { Fresh: false, Count: > 0 } rows)
+        {
+            return ReturnWindow(rows, viewportGuess);
+        }
+
         return new VirtualWindow(0, Math.Min(count, (int)MathF.Ceiling(viewportGuess / stride) * 2));
     }
 
@@ -2559,8 +3872,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         get
         {
-            for (int n = 0; n < _highWater; n++)
-                if (_images[n] is { } image && image.State != _nodes[n].SentImageState) return true;
+            for (int node = 0; node < _highWater; node++)
+            {
+                if (_images[node] is { } image && image.State != _nodes[node].SentImageState)
+                {
+                    return true;
+                }
+            }
+
             return false;
         }
     }
@@ -2576,10 +3895,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             foreach (KeyValuePair<long, int> entry in _virtualByPath)
             {
                 ref Node node = ref _nodes[entry.Value];
-                if (!node.HasRect) continue;
-                VirtualWindow w = DesiredWindow(entry.Value, node.VCount, node.VRowHeight + node.Layout.Gap);
-                if (w.First != node.VFirst || w.End != node.VEnd) return true;
+                if (!node.HasRect)
+                {
+                    continue;
+                }
+
+                VirtualWindow window = DesiredWindow(entry.Value, node.VCount, node.VRowHeight + node.Layout.Gap);
+                if (window.First != node.VFirst || window.End != node.VEnd)
+                {
+                    return true;
+                }
             }
+
             return false;
         }
     }
@@ -2590,174 +3917,288 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // A held thumb owns its list's offset; the snapshot lags it (see ScrollbarPointerMove).
         foreach (KeyValuePair<long, int> entry in _virtualByPath)
         {
-            int n = entry.Value;
-            ref Node node = ref _nodes[n];
+            int index = entry.Value;
+            ref Node node = ref _nodes[index];
             // Until the render thread has the last shift, what it presents is from before it.
-            if (node.VRows != null && snapshot.Frame < node.ShiftedUntil) continue;
-            if (n == _dragScroller || !snapshot.TryGetScrollOffset(n + 1, out Vector2 offset)) continue;
+            if (node.VRows != null && snapshot.Frame < node.ShiftedUntil)
+            {
+                continue;
+            }
+
+            if (index == _dragScroller || !snapshot.TryGetScrollOffset(index + 1, out Vector2 offset))
+            {
+                continue;
+            }
+
             node.ScrollY = offset.Y;
-            if (node.VRows != null && node.HasRect && !node.VRows.Fresh) Anchor(n);
+            if (node.VRows != null && node.HasRect && !node.VRows.Fresh)
+            {
+                Anchor(index);
+            }
         }
     }
 
     /// <summary>Rows realised by the virtualised list with this visual id: [First, End).</summary>
     public VirtualWindow RealisedRows(int visualId)
     {
-        int n = NodeOf(visualId);
-        return n >= 0 && _nodes[n].Virtual ? new VirtualWindow(_nodes[n].VFirst, _nodes[n].VEnd) : default;
+        int node = NodeOf(visualId);
+        return node >= 0 && _nodes[node].Virtual ? new VirtualWindow(_nodes[node].VFirst, _nodes[node].VEnd) : default;
     }
 
     // Whether a child gives up room when its line is short: growable children and text that wraps or ellipsises do, in
     // proportion to their size. Growable text that does neither keeps its width, as a CSS flex item never shrinks below
     // its content: shrunk, it drew under the value beside it ("Estimated cost" over "$1,831.70"), where kept, it runs
     // past the line, which a clip or ElementChecks' text-fit shows.
-    private bool Shrinks(int c, float grow, bool row) =>
-        _nodes[c].Layout.Shrink || ShrinksAlong(c, row) || grow > 0 && !(_nodes[c].HasText && (row ? _nodes[c].Layout.Width : _nodes[c].Layout.Height).Kind == SizeKind.Auto);
+    private bool Shrinks(int child, float grow, bool row)
+    {
+        ref Node node = ref _nodes[child];
+        if (node.Layout.Shrink || ShrinksAlong(child, row))
+        {
+            return true;
+        }
+
+        Length along = row ? node.Layout.Width : node.Layout.Height;
+        return grow > 0 && !(node.HasText && along.Kind == SizeKind.Auto);
+    }
 
     // True for an auto-width wrapping text node when its width runs along the given axis (row = horizontal).
     // Can be narrower than it measured: text that wraps, or text that ends in an ellipsis when cut (as CSS shrinks a
     // flex item whose min-content is nothing).
-    private bool ShrinksAlong(int c, bool row) =>
-        WrapsAlong(c, row) || row && _nodes[c].Layout.Width.Kind == SizeKind.Auto && _nodes[c].HasText && _texts[c] is { Style.Ellipsis: true };
+    private bool ShrinksAlong(int child, bool row) =>
+        WrapsAlong(child, row)
+        || (row
+            && _nodes[child].Layout.Width.Kind == SizeKind.Auto
+            && _nodes[child].HasText
+            && _texts[child] is { Style.Ellipsis: true });
 
-    private bool WrapsAlong(int c, bool row) =>
-        row && _nodes[c].Layout.Width.Kind == SizeKind.Auto
-        && (_nodes[c].HasText && _texts[c] is { Style.Wrap: true } || _nodes[c].Layout is { Wrap: true, Direction: Axis.Row, Grid: false });
+    private bool WrapsAlong(int child, bool row) =>
+        row
+        && _nodes[child].Layout.Width.Kind == SizeKind.Auto
+        && ((_nodes[child].HasText && _texts[child] is { Style.Wrap: true })
+            || _nodes[child].Layout is { Wrap: true, Direction: Axis.Row, Grid: false });
 
     // Wrapping containers -----------------------------------------------------------------------------
 
     // Laid out in a wrapping container's lines (not taken out of flow, a popup or a text run).
-    private bool InLine(int c) => !_nodes[c].Layout.Absolute && !_nodes[c].Overlay && !_nodes[c].IsSpan && !_nodes[c].TabIndicator;
+    private bool InLine(int child) =>
+        !_nodes[child].Layout.Absolute
+        && !_nodes[child].Overlay
+        && !_nodes[child].IsSpan
+        && !_nodes[child].TabIndicator;
 
-    private float MainOf(int c, bool row) => row ? _nodes[c].Measured.X : _nodes[c].Measured.Y;
+    private float MainOf(int child, bool row) => row ? _nodes[child].Measured.X : _nodes[child].Measured.Y;
 
-    private float CrossOf(int c, bool row) => row ? _nodes[c].Measured.Y : _nodes[c].Measured.X;
+    private float CrossOf(int child, bool row) => row ? _nodes[child].Measured.Y : _nodes[child].Measured.X;
 
     // The first child of the next line after the line starting at `first`, a line being at most `limit` long.
     private int LineEnd(int first, bool row, float limit, float gap, out float length, out float depth, out float grow)
     {
         length = depth = grow = 0;
-        int count = 0, c = first;
-        for (; c >= 0; c = _nodes[c].NextSibling)
+        int count = 0, child = first;
+        for (; child >= 0; child = _nodes[child].NextSibling)
         {
-            if (!InLine(c)) continue;
-            float m = MainOf(c, row);
-            if (count > 0 && length + gap + m > limit + 0.01f) break;
-            length += (count > 0 ? gap : 0) + m;
-            depth = MathF.Max(depth, CrossOf(c, row));
-            grow += GrowWeight(ref _nodes[c].Layout, row);
+            if (!InLine(child))
+            {
+                continue;
+            }
+
+            float main = MainOf(child, row);
+            if (count > 0 && length + gap + main > limit + 0.01f)
+            {
+                break;
+            }
+
+            length += (count > 0 ? gap : 0) + main;
+            depth = MathF.Max(depth, CrossOf(child, row));
+            grow += GrowWeight(ref _nodes[child].Layout, row);
             count++;
         }
-        return c;
+
+        return child;
     }
 
     // How many lines a wrapping container's children take at a line length of `limit`.
-    private int LinesAt(int n, bool row, float limit)
+    private int LinesAt(int node, bool row, float limit)
     {
         int lines = 0;
-        for (int c = _nodes[n].FirstChild; c >= 0;)
+        for (int lineStart = _nodes[node].FirstChild; lineStart >= 0;)
         {
-            int next = LineEnd(c, row, limit, _nodes[n].Layout.Gap, out _, out _, out _);
-            if (next == c) break;
+            int next = LineEnd(lineStart, row, limit, _nodes[node].Layout.Gap, out _, out _, out _);
+            if (next == lineStart)
+            {
+                break;
+            }
+
             lines++;
-            c = next;
+            lineStart = next;
         }
+
         return lines;
     }
 
     // The line length a balanced wrapping container breaks at: the shortest that takes no more lines than `limit`
     // does, found by halving to a tenth of a px.
-    private float BalancedLimit(int n, bool row, float limit)
+    private float BalancedLimit(int node, bool row, float limit)
     {
-        if (!_nodes[n].Layout.Balance) return limit;
-        int lines = LinesAt(n, row, limit);
-        if (lines <= 1) return limit;
+        if (!_nodes[node].Layout.Balance)
+        {
+            return limit;
+        }
+
+        int lines = LinesAt(node, row, limit);
+        if (lines <= 1)
+        {
+            return limit;
+        }
+
         float lo = 0;
-        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
-            if (InLine(c)) lo = MathF.Max(lo, MainOf(c, row));
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (InLine(child))
+            {
+                lo = MathF.Max(lo, MainOf(child, row));
+            }
+        }
+
         float hi = limit;
-        if (lo >= hi) return limit;
+        if (lo >= hi)
+        {
+            return limit;
+        }
+
         while (hi - lo > 0.1f)
         {
             float mid = (lo + hi) * 0.5f;
-            if (LinesAt(n, row, mid) <= lines) hi = mid;
-            else lo = mid;
+            if (LinesAt(node, row, mid) <= lines)
+            {
+                hi = mid;
+            }
+            else
+            {
+                lo = mid;
+            }
         }
+
         return hi;
     }
 
     // How deep a wrapping container's lines are at a line length of `limit`.
-    private float WrappedCross(int n, bool row, float limit)
+    private float WrappedCross(int node, bool row, float limit)
     {
-        ref LayoutStyle l = ref _nodes[n].Layout;
-        limit = BalancedLimit(n, row, limit);
+        ref LayoutStyle layout = ref _nodes[node].Layout;
+        limit = BalancedLimit(node, row, limit);
         float total = 0;
         int lines = 0;
-        for (int c = _nodes[n].FirstChild; c >= 0;)
+        for (int lineStart = _nodes[node].FirstChild; lineStart >= 0;)
         {
-            int next = LineEnd(c, row, limit, l.Gap, out _, out float depth, out _);
-            if (next == c) break;
+            int next = LineEnd(lineStart, row, limit, layout.Gap, out _, out float depth, out _);
+            if (next == lineStart)
+            {
+                break;
+            }
+
             total += depth;
             lines++;
-            c = next;
+            lineStart = next;
         }
-        return lines > 1 ? total + l.RowGap * (lines - 1) : total;
+
+        return lines > 1 ? total + (layout.RowGap * (lines - 1)) : total;
     }
 
     // Children in lines no longer than the inner length, each line as deep as its deepest child; growable children
     // share what is left of their line. Lays out again if the lines' depth isn't what was measured.
-    private void ArrangeWrapped(int n, RectF rect, RectF inner, bool row)
+    private void ArrangeWrapped(int node, RectF rect, RectF inner, bool row)
     {
-        ref LayoutStyle l = ref _nodes[n].Layout;
+        ref LayoutStyle layout = ref _nodes[node].Layout;
         float limit = row ? inner.Width : inner.Height;
-        if (_nodes[n].WrapAt != limit)
+        if (_nodes[node].WrapAt != limit)
         {
-            _nodes[n].WrapAt = limit;
-            if (WrappedCross(n, row, limit) != _nodes[n].WrapCross)
+            _nodes[node].WrapAt = limit;
+            if (WrappedCross(node, row, limit) != _nodes[node].WrapCross)
             {
-                MarkDirty(n);
+                MarkDirty(node);
                 _layoutAgain = true;
             }
         }
-        for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+
+        for (int childIndex = _nodes[node].FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
         {
-            ref Node child = ref _nodes[c];
-            if (child.IsSpan) Arrange(c, rect);
-            else if (child.Layout.Absolute && !child.Overlay) Arrange(c, AbsoluteRect(ref child, inner));
-        }
-        float crossPos = row ? inner.Y : inner.X;
-        float breakAt = BalancedLimit(n, row, limit); // growable children still share up to the whole line
-        for (int first = _nodes[n].FirstChild; first >= 0;)
-        {
-            int next = LineEnd(first, row, breakAt, l.Gap, out float length, out float depth, out float growTotal);
-            if (next == first) break;
-            float free = limit - length, pos = row ? inner.X : inner.Y;
-            for (int c = first; c != next; c = _nodes[c].NextSibling)
+            ref Node child = ref _nodes[childIndex];
+            if (child.IsSpan)
             {
-                if (!InLine(c)) continue;
-                ref LayoutStyle cl = ref _nodes[c].Layout;
-                float size = MainOf(c, row), grow = GrowWeight(ref cl, row);
-                if (grow > 0 && free > 0) size += free * grow / growTotal;
-                size = row ? Clamp(size, cl.MinWidth, cl.MaxWidth) : Clamp(size, cl.MinHeight, cl.MaxHeight);
-                if (size > limit && (grow > 0 || WrapsAlong(c, row))) size = MathF.Max(0, limit);
-                Length crossLength = row ? cl.Height : cl.Width;
-                Align align = cl.AlignSelf ?? l.AlignItems;
-                bool stretch = crossLength.Kind == SizeKind.Fill || (crossLength.Kind == SizeKind.Auto && align == Align.Stretch);
+                Arrange(childIndex, rect);
+            }
+            else if (child.Layout.Absolute && !child.Overlay)
+            {
+                Arrange(childIndex, AbsoluteRect(ref child, inner));
+            }
+        }
+
+        float crossPos = row ? inner.Y : inner.X;
+        float breakAt = BalancedLimit(node, row, limit); // growable children still share up to the whole line
+        for (int first = _nodes[node].FirstChild; first >= 0;)
+        {
+            int next = LineEnd(first, row, breakAt, layout.Gap, out float length, out float depth, out float growTotal);
+            if (next == first)
+            {
+                break;
+            }
+
+            float free = limit - length, pos = row ? inner.X : inner.Y;
+            for (int childIndex = first; childIndex != next; childIndex = _nodes[childIndex].NextSibling)
+            {
+                if (!InLine(childIndex))
+                {
+                    continue;
+                }
+
+                ref LayoutStyle childLayout = ref _nodes[childIndex].Layout;
+                float size = MainOf(childIndex, row), grow = GrowWeight(ref childLayout, row);
+                if (grow > 0 && free > 0)
+                {
+                    size += free * grow / growTotal;
+                }
+
+                size = row
+                    ? Clamp(size, childLayout.MinWidth, childLayout.MaxWidth)
+                    : Clamp(size, childLayout.MinHeight, childLayout.MaxHeight);
+                if (size > limit && (grow > 0 || WrapsAlong(childIndex, row)))
+                {
+                    size = MathF.Max(0, limit);
+                }
+
+                Length crossLength = row ? childLayout.Height : childLayout.Width;
+                Align align = childLayout.AlignSelf ?? layout.AlignItems;
+                bool stretch = crossLength.Kind == SizeKind.Fill
+                    || (crossLength.Kind == SizeKind.Auto && align == Align.Stretch);
                 // A stretched child still keeps its own least and most size across, as in CSS.
-                float crossSize = !stretch ? CrossOf(c, row)
-                    : row ? Clamp(depth, cl.MinHeight, cl.MaxHeight) : Clamp(depth, cl.MinWidth, cl.MaxWidth);
+                float crossSize;
+                if (!stretch)
+                {
+                    crossSize = CrossOf(childIndex, row);
+                }
+                else if (row)
+                {
+                    crossSize = Clamp(depth, childLayout.MinHeight, childLayout.MaxHeight);
+                }
+                else
+                {
+                    crossSize = Clamp(depth, childLayout.MinWidth, childLayout.MaxWidth);
+                }
+
                 float crossOffset = align switch
                 {
                     Align.Center => (depth - crossSize) * 0.5f,
                     Align.End => depth - crossSize,
                     _ => 0,
                 };
-                Arrange(c, row
+                Arrange(childIndex, row
                     ? new RectF(pos, crossPos + crossOffset, size, crossSize)
                     : new RectF(crossPos + crossOffset, pos, crossSize, size));
-                pos += size + l.Gap;
+                pos += size + layout.Gap;
             }
-            crossPos += depth + l.RowGap;
+
+            crossPos += depth + layout.RowGap;
             first = next;
         }
     }
@@ -2766,34 +4207,57 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// Re-breaks wrapping text at the arranged content width. Returns true if its height changed,
     /// in which case the ancestors are re-measured in another pass and the glyphs are sent then.
     /// </summary>
-    private bool RewrapText(int n)
+    private bool RewrapText(int index)
     {
-        ref Node node = ref _nodes[n];
-        TextLayout? layout = _texts[n];
-        if (layout == null || !layout.Style.Wrap || Shaper == null) return false;
+        ref Node node = ref _nodes[index];
+        TextLayout? layout = _texts[index];
+        if (layout == null || !layout.Style.Wrap || Shaper == null)
+        {
+            return false;
+        }
+
         float height = layout.Height;
-        if (!layout.Rebreak(MathF.Max(0, node.Rect.Width - node.Layout.Padding.Horizontal))) return false;
+        if (!layout.Rebreak(MathF.Max(0, node.Rect.Width - node.Layout.Padding.Horizontal)))
+        {
+            return false;
+        }
+
         node.TextVersion++;
-        if (layout.Height == height) return false;
-        MarkDirty(n);
+        if (layout.Height == height)
+        {
+            return false;
+        }
+
+        MarkDirty(index);
         _layoutAgain = true;
         return true;
     }
 
-    private void SyncScrollExtent(int n)
+    private void SyncScrollExtent(int index)
     {
-        ref Node node = ref _nodes[n];
-        if (node.Part == ControlPart.TableBody) FollowTableBody(n);
-        float right = node.Rect.X, bottom = node.Rect.Y;
-        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        ref Node node = ref _nodes[index];
+        if (node.Part == ControlPart.TableBody)
         {
-            right = MathF.Max(right, _nodes[c].Rect.Right);
-            bottom = MathF.Max(bottom, _nodes[c].Rect.Bottom);
+            FollowTableBody(index);
         }
-        if (_editors[n] != null && _texts[n] is { } text) // a multi-line field: its own text is what scrolls
+
+        float right = node.Rect.X, bottom = node.Rect.Y;
+        for (int child = node.FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            right = MathF.Max(right, _nodes[child].Rect.Right);
+            bottom = MathF.Max(bottom, _nodes[child].Rect.Bottom);
+        }
+
+        if (_editors[index] != null && _texts[index] is { } text) // a multi-line field: its own text is what scrolls
+        {
             bottom = MathF.Max(bottom, node.Rect.Y + node.Layout.Padding.Top + text.Height);
+        }
+
         if (node.Virtual && node.VCount > 0) // every row counts, realised or not
-            bottom = node.Rect.Y + node.Layout.Padding.Top + RowsHeight(ref node, node.VCount, node.VRowHeight + node.Layout.Gap) - node.Layout.Gap;
+        {
+            float rowsHeight = RowsHeight(ref node, node.VCount, node.VRowHeight + node.Layout.Gap);
+            bottom = node.Rect.Y + node.Layout.Padding.Top + rowsHeight - node.Layout.Gap;
+        }
         // Snapped edge by edge, as the bounds are: content that just fits is exactly as wide as the snapped box, and a
         // box at half a pixel gets no bar from a whole-size rounding that the box's own edges didn't make.
         RectF snapped = SnapToPixels(new RectF(node.Rect.X, node.Rect.Y,
@@ -2801,58 +4265,85 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         var extent = new Vector2(snapped.Width, snapped.Height);
         float bar = node.Layout.Scrollbar;
         bool stick = node.Layout.StickToEnd;
-        if (node.HasSentExtent && node.SentExtent == extent && node.SentScrollbar == bar && node.SentStick == stick) return;
+        if (node.HasSentExtent && node.SentExtent == extent && node.SentScrollbar == bar && node.SentStick == stick)
+        {
+            return;
+        }
+
         bool first = !node.HasSentExtent;
         node.HasSentExtent = true;
         node.SentExtent = extent;
         node.SentScrollbar = bar;
         node.SentStick = stick;
-        Send(CompositorCommand.ScrollExtent(n + 1, extent.X, extent.Y, _now, bar, stick));
+        Send(CompositorCommand.ScrollExtent(index + 1, extent.X, extent.Y, _now, bar, stick));
         // A scrolled box that keeps to its end (a chat's messages, a log) opens at its end, as a list of measured
         // rows does in HoldPlace; from then on the compositor follows the end while it's there.
         if (first && stick && node.VRows == null)
-            Jump(n, MathF.Max(0, extent.Y - node.Rect.Height));
+        {
+            Jump(index, MathF.Max(0, extent.Y - node.Rect.Height));
+        }
     }
 
     // A table's header moves sideways with its body, on the render thread, so the titles stay over their columns.
     private void FollowTableBody(int body)
     {
         int table = _nodes[body].Parent;
-        if (table < 0) return;
-        for (int h = _nodes[table].FirstChild; h >= 0; h = _nodes[h].NextSibling)
+        if (table < 0)
         {
-            if (_nodes[h].Part != ControlPart.TableHeader) continue;
+            return;
+        }
+
+        for (int header = _nodes[table].FirstChild; header >= 0; header = _nodes[header].NextSibling)
+        {
+            if (_nodes[header].Part != ControlPart.TableHeader)
+            {
+                continue;
+            }
+
             int source = _nodes[body].Layout.Scroll == ScrollMode.Both ? body + 1 : 0;
-            if (_nodes[h].SentScrollFollow == source) return;
-            _nodes[h].SentScrollFollow = source;
-            Send(CompositorCommand.ScrollFollow(h + 1, source, _now));
+            if (_nodes[header].SentScrollFollow == source)
+            {
+                return;
+            }
+
+            _nodes[header].SentScrollFollow = source;
+            Send(CompositorCommand.ScrollFollow(header + 1, source, _now));
             return;
         }
     }
 
-    private static float GrowWeight(ref LayoutStyle l, bool row)
+    private static float GrowWeight(ref LayoutStyle layout, bool row)
     {
-        Length main = row ? l.Width : l.Height;
-        if (main.Kind == SizeKind.Fill) return main.Value > 0 ? main.Value : 1;
-        return l.Grow;
+        Length main = row ? layout.Width : layout.Height;
+        if (main.Kind == SizeKind.Fill)
+        {
+            return main.Value > 0 ? main.Value : 1;
+        }
+
+        return layout.Grow;
     }
 
-    private static float Clamp(float v, float min, float max)
+    private static float Clamp(float value, float min, float max)
     {
-        v = MathF.Max(v, min);
-        return max > 0 ? MathF.Min(v, max) : v;
+        value = MathF.Max(value, min);
+        return max > 0 ? MathF.Min(value, max) : value;
     }
 
     // Compositor sync ----------------------------------------------------------------------------
 
-    private void SyncBounds(int n)
+    private void SyncBounds(int index)
     {
-        ref Node node = ref _nodes[n];
-        RectF r = SnapToPixels(node.Rect);
-        if (node.HasSentRect && node.SentRect == r) return;
-        var v = new Vector4(r.X, r.Y, r.Width, r.Height);
+        ref Node node = ref _nodes[index];
+        RectF rect = SnapToPixels(node.Rect);
+        if (node.HasSentRect && node.SentRect == rect)
+        {
+            return;
+        }
+
+        var bounds = new Vector4(rect.X, rect.Y, rect.Width, rect.Height);
         bool enters = node.EnterGeneration == _generation;
-        if (!node.HasSentRect && (node.MorphFrom != 0 || enters || (node.Parent >= 0 && _nodes[node.Parent].MorphGeneration == _generation)))
+        bool parentMorphs = node.Parent >= 0 && _nodes[node.Parent].MorphGeneration == _generation;
+        if (!node.HasSentRect && (node.MorphFrom != 0 || enters || parentMorphs))
         {
             // A morph: from where the element it replaces was, to its own place. Its contents start shifted by
             // as much as it does, keeping their own size, and travel with its corner.
@@ -2861,7 +4352,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             {
                 RectF src = _morphFrom[node.MorphFrom - 1].Rect;
                 node.MorphFrom = 0;
-                node.MorphShift = new Vector2(src.X - r.X, src.Y - r.Y);
+                node.MorphShift = new Vector2(src.X - rect.X, src.Y - rect.Y);
                 node.MorphSpec = node.OwnSpring ? node.Spring : MorphSpring;
                 node.MorphSource = src;
                 from = src;
@@ -2872,7 +4363,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.MorphSource = default;
                 node.MorphShift = new Vector2(0, node.EnterShift);
                 node.MorphSpec = node.Spring;
-                from = new RectF(r.X, r.Y + node.EnterShift, r.Width, r.Height);
+                from = new RectF(rect.X, rect.Y + node.EnterShift, rect.Width, rect.Height);
             }
             else
             {
@@ -2880,7 +4371,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.MorphSource = default;
                 node.MorphShift = parent.MorphShift;
                 node.MorphSpec = parent.MorphSpec;
-                from = new RectF(r.X + node.MorphShift.X, r.Y + node.MorphShift.Y, r.Width, r.Height);
+                from = new RectF(rect.X + node.MorphShift.X, rect.Y + node.MorphShift.Y, rect.Width, rect.Height);
                 if (parent.EnterGeneration == _generation)
                 {
                     node.EnterGeneration = _generation;
@@ -2888,14 +4379,21 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     enters = true;
                 }
             }
+
             node.MorphGeneration = _generation;
-            Send(CompositorCommand.Set(n + 1, VisualProperty.Bounds, new Vector4(from.X, from.Y, from.Width, from.Height), _now));
-            Send(CompositorCommand.Animate(n + 1, VisualProperty.Bounds, v, node.MorphSpec, _now));
-            if (enters && node.EnterFades) FadeIn(n, VisualProperty.Opacity, new Vector4(node.SentOpacity, 0, 0, 0));
-            node.SentRect = r;
+            var start = new Vector4(from.X, from.Y, from.Width, from.Height);
+            Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, start, _now));
+            Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.MorphSpec, _now));
+            if (enters && node.EnterFades)
+            {
+                FadeIn(index, VisualProperty.Opacity, new Vector4(node.SentOpacity, 0, 0, 0));
+            }
+
+            node.SentRect = rect;
             node.HasSentRect = true;
             return;
         }
+
         if (node.MorphGeneration == _generation)
         {
             // Placed again in the update its morph began (text re-wrapped): the morph starts over from the new place,
@@ -2903,12 +4401,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // into its size, its text drawn at that size already and what follows it sliding past.
             RectF from = node.MorphSource.Width > 0 || node.MorphSource.Height > 0
                 ? node.MorphSource
-                : new RectF(r.X + node.MorphShift.X, r.Y + node.MorphShift.Y, r.Width, r.Height);
-            Send(CompositorCommand.Set(n + 1, VisualProperty.Bounds, new Vector4(from.X, from.Y, from.Width, from.Height), _now));
-            Send(CompositorCommand.Animate(n + 1, VisualProperty.Bounds, v, node.MorphSpec, _now));
-            node.SentRect = r;
+                : new RectF(rect.X + node.MorphShift.X, rect.Y + node.MorphShift.Y, rect.Width, rect.Height);
+            var start = new Vector4(from.X, from.Y, from.Width, from.Height);
+            Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, start, _now));
+            Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.MorphSpec, _now));
+            node.SentRect = rect;
             return;
         }
+
         bool animate = node.Animated && !node.Follow && _animateLayout && node.HasSentRect;
         if (node.TabIndicator)
         {
@@ -2916,62 +4416,86 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SpringSpec lead = new(node.Spring.Duration * StretchLead, node.Spring.Bounce);
             SpringSpec trail = new(node.Spring.Duration * StretchTrail, node.Spring.Bounce);
             Send(animate
-                ? CompositorCommand.Animate(n + 1, VisualProperty.BoundsTrail, v, trail, _now)
-                : CompositorCommand.Set(n + 1, VisualProperty.BoundsTrail, v, _now));
+                ? CompositorCommand.Animate(index + 1, VisualProperty.BoundsTrail, bounds, trail, _now)
+                : CompositorCommand.Set(index + 1, VisualProperty.BoundsTrail, bounds, _now));
             Send(animate
-                ? CompositorCommand.Animate(n + 1, VisualProperty.Bounds, v, lead, _now)
-                : CompositorCommand.Set(n + 1, VisualProperty.Bounds, v, _now));
-            node.SentRect = r;
+                ? CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, lead, _now)
+                : CompositorCommand.Set(index + 1, VisualProperty.Bounds, bounds, _now));
+            node.SentRect = rect;
             node.HasSentRect = true;
             return;
         }
+
         Send(animate
-            ? CompositorCommand.Animate(n + 1, VisualProperty.Bounds, v, node.Spring, _now)
-            : CompositorCommand.Set(n + 1, VisualProperty.Bounds, v, _now));
+            ? CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.Spring, _now)
+            : CompositorCommand.Set(index + 1, VisualProperty.Bounds, bounds, _now));
         if (!node.HasSentRect && node.Appears && node.HasSentPaint)
         {
-            Send(CompositorCommand.Set(n + 1, VisualProperty.Opacity, default, _now));
-            Send(CompositorCommand.Animate(n + 1, VisualProperty.Opacity, new Vector4(node.SentOpacity, 0, 0, 0), node.Spring, _now));
+            Send(CompositorCommand.Set(index + 1, VisualProperty.Opacity, default, _now));
+            var opacity = new Vector4(node.SentOpacity, 0, 0, 0);
+            Send(CompositorCommand.Animate(index + 1, VisualProperty.Opacity, opacity, node.Spring, _now));
         }
+
         node.Appears = false;
-        node.SentRect = r;
+        node.SentRect = rect;
         node.HasSentRect = true;
     }
 
-    // An absolute child's place in its parent's padding box: pinned to a side or the middle of each axis, then moved by its offset.
+    // An absolute child's place in its parent's padding box: pinned to a side or the middle of each axis, then moved by
+    // its offset.
     private static RectF AbsoluteRect(ref Node child, RectF inner)
     {
-        ref LayoutStyle cl = ref child.Layout;
-        float w = cl.Width.Kind == SizeKind.Fill ? inner.Width : child.Measured.X;
-        float h = cl.Height.Kind == SizeKind.Fill ? inner.Height : child.Measured.Y;
-        float x = cl.PinX switch { Align.Center => (inner.Width - w) / 2, Align.End => inner.Width - w, _ => 0 };
-        float y = cl.PinY switch { Align.Center => (inner.Height - h) / 2, Align.End => inner.Height - h, _ => 0 };
-        return new RectF(inner.X + x + cl.Offset.X, inner.Y + y + cl.Offset.Y, w, h);
+        ref LayoutStyle childLayout = ref child.Layout;
+        float width = childLayout.Width.Kind == SizeKind.Fill ? inner.Width : child.Measured.X;
+        float height = childLayout.Height.Kind == SizeKind.Fill ? inner.Height : child.Measured.Y;
+        float x = childLayout.PinX switch
+        {
+            Align.Center => (inner.Width - width) / 2,
+            Align.End => inner.Width - width,
+            _ => 0,
+        };
+        float y = childLayout.PinY switch
+        {
+            Align.Center => (inner.Height - height) / 2,
+            Align.End => inner.Height - height,
+            _ => 0,
+        };
+        return new RectF(inner.X + x + childLayout.Offset.X, inner.Y + y + childLayout.Offset.Y, width, height);
     }
 
-    private RectF SnapToPixels(RectF r)
+    private RectF SnapToPixels(RectF rect)
     {
-        float s = PixelScale;
-        float x0 = PixelSnap.Round(r.X * s) / s, y0 = PixelSnap.Round(r.Y * s) / s;
-        float x1 = PixelSnap.Round(r.Right * s) / s, y1 = PixelSnap.Round(r.Bottom * s) / s;
+        float scale = PixelScale;
+        float x0 = PixelSnap.Round(rect.X * scale) / scale, y0 = PixelSnap.Round(rect.Y * scale) / scale;
+        float x1 = PixelSnap.Round(rect.Right * scale) / scale, y1 = PixelSnap.Round(rect.Bottom * scale) / scale;
         return new RectF(x0, y0, x1 - x0, y1 - y0);
     }
 
-    private void SyncPaint(int n, bool interaction)
+    private void SyncPaint(int index, bool interaction)
     {
-        ref Node node = ref _nodes[n];
-        ref PaintStyle p = ref node.Paint;
-        ColorF fill = p.Fill;
-        int state = n; // whose hover and press this element shows: its own, or with SharesHover its owner's
-        if (p.SharesHover) state = node.Parent >= 0 ? FindUp(node.Parent, pressable: false) : -1;
-        if (state >= 0 && state == _pressed && p.HasPressedFill) fill = p.PressedFill;
-        else if (state >= 0 && (state == _hovered || state == _pressed) && p.HasHoverFill) fill = p.HoverFill;
+        ref Node node = ref _nodes[index];
+        ref PaintStyle paint = ref node.Paint;
+        ColorF fill = paint.Fill;
+        int state = index; // whose hover and press this element shows: its own, or with SharesHover its owner's
+        if (paint.SharesHover)
+        {
+            state = node.Parent >= 0 ? FindUp(node.Parent, pressable: false) : -1;
+        }
 
-        ColorF borderColor = p.BorderColor;
-        float borderWidth = p.BorderWidth;
-        Vector4 sides = p.BorderSides;
-        BorderLine line = p.BorderLine;
-        if (n == RingOwner(_focused) && !_quietFocus && !IsListContainer(n) && !node.NoFocusRing)
+        if (state >= 0 && state == _pressed && paint.HasPressedFill)
+        {
+            fill = paint.PressedFill;
+        }
+        else if (state >= 0 && (state == _hovered || state == _pressed) && paint.HasHoverFill)
+        {
+            fill = paint.HoverFill;
+        }
+
+        ColorF borderColor = paint.BorderColor;
+        float borderWidth = paint.BorderWidth;
+        Vector4 sides = paint.BorderSides;
+        BorderLine line = paint.BorderLine;
+        if (index == RingOwner(_focused) && !_quietFocus && !IsListContainer(index) && !node.NoFocusRing)
         {
             borderColor = _theme.FocusRing;
             borderWidth = MathF.Max(2, borderWidth);
@@ -2979,12 +4503,29 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             line = BorderLine.Solid;
         }
 
-        float opacity = node.OwnDisabled ? p.Opacity * _theme.DisabledOpacity : p.Opacity;
-        if (p.ShowOnHover && !Revealed(n) || p.HideOnHover && Revealed(n)) opacity = 0;
+        float opacity = node.OwnDisabled ? paint.Opacity * _theme.DisabledOpacity : paint.Opacity;
+        if ((paint.ShowOnHover && !Revealed(index)) || (paint.HideOnHover && Revealed(index)))
+        {
+            opacity = 0;
+        }
+
         bool first = !node.HasSentPaint;
         bool animate = !first && !_snapPaint && (_themeFade || node.Animated || interaction);
         // The theme's spring is for movement; colours change on the quick interaction spring unless asked otherwise.
-        SpringSpec spec = _themeFade ? ThemeFade : node.OwnSpring ? node.Spring : InteractionSpring;
+        SpringSpec spec;
+        if (_themeFade)
+        {
+            spec = ThemeFade;
+        }
+        else if (node.OwnSpring)
+        {
+            spec = node.Spring;
+        }
+        else
+        {
+            spec = InteractionSpring;
+        }
+
         SpringSpec opacitySpec = spec;
         if (interaction && !_themeFade)
         {
@@ -2992,35 +4533,81 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // animate as they open, and hovered on that spring they lagged behind a table's.
             // Passed straight from one element to the next, feedback comes on quickly where the pointer is and goes
             // quickly where it was; from or to nothing, it eases on and off. A press shows at once.
-            bool handover = p.ShowOnHover || p.HideOnHover ? _revealHandover : _hoverHandover;
-            bool on = n == _hovered || (p.ShowOnHover || p.HideOnHover) && opacity > 0;
-            if (n == _pressed) animate = false;
-            spec = !handover ? FeedbackSoft : on ? FeedbackIn : FeedbackFade;
-            opacitySpec = !handover ? FeedbackSoftOpacity : on ? FeedbackInOpacity : FeedbackFadeOpacity;
-            if (p.Feedback == FeedbackMotion.Instant) animate = false;
+            bool handover = paint.ShowOnHover || paint.HideOnHover ? _revealHandover : _hoverHandover;
+            bool on = index == _hovered || ((paint.ShowOnHover || paint.HideOnHover) && opacity > 0);
+            if (index == _pressed)
+            {
+                animate = false;
+            }
+
+            if (!handover)
+            {
+                spec = FeedbackSoft;
+                opacitySpec = FeedbackSoftOpacity;
+            }
+            else if (on)
+            {
+                spec = FeedbackIn;
+                opacitySpec = FeedbackInOpacity;
+            }
+            else
+            {
+                spec = FeedbackFade;
+                opacitySpec = FeedbackFadeOpacity;
+            }
+
+            if (paint.Feedback == FeedbackMotion.Instant)
+            {
+                animate = false;
+            }
         }
-        if (p.Feedback == FeedbackMotion.Spring && !_themeFade)
+
+        if (paint.Feedback == FeedbackMotion.Spring && !_themeFade)
         {
             // Any change to its paint, a press too, as a CSS transition moves it.
             animate = !first && !_snapPaint;
-            spec = opacitySpec = p.FeedbackSpring;
+            spec = opacitySpec = paint.FeedbackSpring;
         }
 
-        if (first || node.SentFill != fill) SendPaint(n, VisualProperty.Fill, fill.ToVector4(), animate, spec);
-        if (first || node.SentBorderColor != borderColor) SendPaint(n, VisualProperty.BorderColor, borderColor.ToVector4(), animate, spec);
-        if (first || node.SentBorderWidth != borderWidth) SendPaint(n, VisualProperty.BorderWidth, new Vector4(borderWidth, 0, 0, 0), animate, spec);
-        if (first ? sides != default || line != BorderLine.Solid : node.SentBorderSides != sides || node.SentBorderLine != line)
+        if (first || node.SentFill != fill)
         {
-            SendPaint(n, VisualProperty.BorderSides, sides, false, spec);
-            SendPaint(n, VisualProperty.BorderLine, new Vector4((float)line, 0, 0, 0), false, spec);
+            SendPaint(index, VisualProperty.Fill, fill.ToVector4(), animate, spec);
         }
-        if (first || node.SentRadius != p.Radius) SendPaint(n, VisualProperty.CornerRadius, new Vector4(p.Radius, 0, 0, 0), animate, spec);
+
+        if (first || node.SentBorderColor != borderColor)
+        {
+            SendPaint(index, VisualProperty.BorderColor, borderColor.ToVector4(), animate, spec);
+        }
+
+        if (first || node.SentBorderWidth != borderWidth)
+        {
+            SendPaint(index, VisualProperty.BorderWidth, new Vector4(borderWidth, 0, 0, 0), animate, spec);
+        }
+
+        bool sidesChanged = first
+            ? sides != default || line != BorderLine.Solid
+            : node.SentBorderSides != sides || node.SentBorderLine != line;
+        if (sidesChanged)
+        {
+            SendPaint(index, VisualProperty.BorderSides, sides, false, spec);
+            SendPaint(index, VisualProperty.BorderLine, new Vector4((float)line, 0, 0, 0), false, spec);
+        }
+
+        if (first || node.SentRadius != paint.Radius)
+        {
+            SendPaint(index, VisualProperty.CornerRadius, new Vector4(paint.Radius, 0, 0, 0), animate, spec);
+        }
+
         if (first && node.Overlay && PopupTransitions)
         {
-            SendPaint(n, VisualProperty.Opacity, default, false, spec);
-            SendPaint(n, VisualProperty.Opacity, new Vector4(opacity, 0, 0, 0), true, PopupFadeIn);
+            SendPaint(index, VisualProperty.Opacity, default, false, spec);
+            SendPaint(index, VisualProperty.Opacity, new Vector4(opacity, 0, 0, 0), true, PopupFadeIn);
         }
-        else if (first || node.SentOpacity != opacity) SendPaint(n, VisualProperty.Opacity, new Vector4(opacity, 0, 0, 0), animate, opacitySpec);
+        else if (first || node.SentOpacity != opacity)
+        {
+            SendPaint(index, VisualProperty.Opacity, new Vector4(opacity, 0, 0, 0), animate, opacitySpec);
+        }
+
         if (first)
         {
             node.SentShadow = default; // the slot may have held another node
@@ -3030,50 +4617,75 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.SentLiquidBlend = 0;
             node.SentLiquidGroup = 0;
         }
-        ref readonly Transform2D xf = ref p.Transform;
-        if (node.SentTransform != xf)
+
+        ref readonly Transform2D paintTransform = ref paint.Transform;
+        if (node.SentTransform != paintTransform)
         {
-            SendPaint(n, VisualProperty.Transform, new Vector4(xf.TranslateX, xf.TranslateY, xf.ScaleX, xf.ScaleY), animate, spec);
-            SendPaint(n, VisualProperty.Rotation, new Vector4(xf.Rotate, xf.OriginX, xf.OriginY, 0), animate, spec);
-            node.SentTransform = xf;
+            var transform = new Vector4(
+                paintTransform.TranslateX,
+                paintTransform.TranslateY,
+                paintTransform.ScaleX,
+                paintTransform.ScaleY);
+            SendPaint(index, VisualProperty.Transform, transform, animate, spec);
+            var rotation = new Vector4(paintTransform.Rotate, paintTransform.OriginX, paintTransform.OriginY, 0);
+            SendPaint(index, VisualProperty.Rotation, rotation, animate, spec);
+            node.SentTransform = paintTransform;
         }
-        ref readonly BoxShadow shadow = ref p.Shadow;
+
+        ref readonly BoxShadow shadow = ref paint.Shadow;
         if (first ? !shadow.IsNone : node.SentShadow != shadow)
         {
             // Fading a shadow in or out keeps its geometry: only the colour animates from or to transparent.
             BoxShadow geometry = shadow.IsNone && !first ? node.SentShadow : shadow;
             bool animShadow = animate && !node.SentShadow.IsNone;
-            SendPaint(n, VisualProperty.Shadow, new Vector4(geometry.OffsetX, geometry.OffsetY, geometry.Blur, geometry.Spread), animShadow, spec);
-            SendPaint(n, VisualProperty.ShadowColor, shadow.Color.ToVector4(), animate, spec);
+            var shadowGeometry = new Vector4(geometry.OffsetX, geometry.OffsetY, geometry.Blur, geometry.Spread);
+            SendPaint(index, VisualProperty.Shadow, shadowGeometry, animShadow, spec);
+            SendPaint(index, VisualProperty.ShadowColor, shadow.Color.ToVector4(), animate, spec);
             node.SentShadow = shadow.IsNone ? default : shadow;
         }
-        if (first ? p.Gradient != GradientKind.None : node.SentGradient != p.Gradient || node.SentGradientTo != p.GradientTo || node.SentGradientAngle != p.GradientAngle
-            || node.SentStripeWidth != p.StripeWidth)
+
+        bool gradientChanged = first
+            ? paint.Gradient != GradientKind.None
+            : node.SentGradient != paint.Gradient
+                || node.SentGradientTo != paint.GradientTo
+                || node.SentGradientAngle != paint.GradientAngle
+                || node.SentStripeWidth != paint.StripeWidth;
+        if (gradientChanged)
         {
-            bool sameKind = !first && node.SentGradient == p.Gradient;
-            SendPaint(n, VisualProperty.Gradient, new Vector4(p.GradientAngle * (MathF.PI / 180), (float)p.Gradient, p.StripeWidth, 0), animate && sameKind, spec);
-            SendPaint(n, VisualProperty.GradientColor, p.GradientTo.ToVector4(), animate && sameKind, spec);
-            node.SentGradient = p.Gradient;
-            node.SentGradientTo = p.GradientTo;
-            node.SentGradientAngle = p.GradientAngle;
-            node.SentStripeWidth = p.StripeWidth;
+            bool sameKind = !first && node.SentGradient == paint.Gradient;
+            float radians = paint.GradientAngle * (MathF.PI / 180);
+            var gradient = new Vector4(radians, (float)paint.Gradient, paint.StripeWidth, 0);
+            SendPaint(index, VisualProperty.Gradient, gradient, animate && sameKind, spec);
+            SendPaint(index, VisualProperty.GradientColor, paint.GradientTo.ToVector4(), animate && sameKind, spec);
+            node.SentGradient = paint.Gradient;
+            node.SentGradientTo = paint.GradientTo;
+            node.SentGradientAngle = paint.GradientAngle;
+            node.SentStripeWidth = paint.StripeWidth;
         }
-        if (p.IsGlass != node.SentIsGlass || (p.IsGlass && (node.SentGlass != p.Glass || node.SentGlassText != p.GlassText)))
+
+        bool glassChanged = node.SentGlass != paint.Glass || node.SentGlassText != paint.GlassText;
+        if (paint.IsGlass != node.SentIsGlass || (paint.IsGlass && glassChanged))
         {
             // The look is set at once; the tint is the fill, which animates.
-            ref readonly GlassStyle g = ref p.Glass;
-            SendPaint(n, VisualProperty.Glass, new Vector4(g.Blur, g.Depth, g.LensWidth, g.Chroma), false, spec);
-            SendPaint(n, VisualProperty.GlassLook, new Vector4(g.Saturation, g.MinContrast, p.IsGlass ? 1 : 0, 0), false, spec);
-            SendPaint(n, VisualProperty.GlassText, p.GlassText.ToVector4(), false, spec);
-            SendPaint(n, VisualProperty.GlassRim, g.Rim.ToVector4(), false, spec);
-            node.SentIsGlass = p.IsGlass;
-            node.SentGlass = p.Glass;
-            node.SentGlassText = p.GlassText;
+            ref readonly GlassStyle glass = ref paint.Glass;
+            var lens = new Vector4(glass.Blur, glass.Depth, glass.LensWidth, glass.Chroma);
+            SendPaint(index, VisualProperty.Glass, lens, false, spec);
+            var look = new Vector4(glass.Saturation, glass.MinContrast, paint.IsGlass ? 1 : 0, 0);
+            SendPaint(index, VisualProperty.GlassLook, look, false, spec);
+            SendPaint(index, VisualProperty.GlassText, paint.GlassText.ToVector4(), false, spec);
+            SendPaint(index, VisualProperty.GlassRim, glass.Rim.ToVector4(), false, spec);
+            node.SentIsGlass = paint.IsGlass;
+            node.SentGlass = paint.Glass;
+            node.SentGlassText = paint.GlassText;
         }
-        ColorF textColor = node.ShowsPlaceholder ? p.TextColor with { A = p.TextColor.A * PlaceholderAlpha } : p.TextColor;
-        if ((node.HasText || node.IsSpan || node.SentPathId != 0 || node.SentPlotId != 0) && (!node.HasSentTextColor || node.SentTextColor != textColor))
+
+        ColorF textColor = node.ShowsPlaceholder
+            ? paint.TextColor with { A = paint.TextColor.A * PlaceholderAlpha }
+            : paint.TextColor;
+        bool drawsText = node.HasText || node.IsSpan || node.SentPathId != 0 || node.SentPlotId != 0;
+        if (drawsText && (!node.HasSentTextColor || node.SentTextColor != textColor))
         {
-            SendPaint(n, VisualProperty.TextColor, textColor.ToVector4(), animate && node.HasSentTextColor, spec);
+            SendPaint(index, VisualProperty.TextColor, textColor.ToVector4(), animate && node.HasSentTextColor, spec);
             node.SentTextColor = textColor;
             node.HasSentTextColor = true;
         }
@@ -3083,16 +4695,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.SentBorderWidth = borderWidth;
         node.SentBorderSides = sides;
         node.SentBorderLine = line;
-        node.SentRadius = p.Radius;
+        node.SentRadius = paint.Radius;
         node.SentOpacity = opacity;
         node.HasSentPaint = true;
         node.IsNew = false;
     }
 
-    private void SendPaint(int n, VisualProperty property, Vector4 value, bool animate, in SpringSpec spec) =>
+    private void SendPaint(int node, VisualProperty property, Vector4 value, bool animate, in SpringSpec spec) =>
         Send(animate
-            ? CompositorCommand.Animate(n + 1, property, value, spec, _now)
-            : CompositorCommand.Set(n + 1, property, value, _now));
+            ? CompositorCommand.Animate(node + 1, property, value, spec, _now)
+            : CompositorCommand.Set(node + 1, property, value, _now));
 
     private void AssignOrder()
     {
@@ -3101,20 +4713,31 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         AssignOrder(0, ref order);
         // Popups paint after everything else, nested ones after their parents (the list is in tree order).
         for (int i = 0; i < _overlayCount; i++)
-            if (_nodes[_overlays[i]].Alive) AssignOrder(_overlays[i], ref order);
+        {
+            if (_nodes[_overlays[i]].Alive)
+            {
+                AssignOrder(_overlays[i], ref order);
+            }
+        }
     }
 
-    private void AssignOrder(int n, ref int order)
+    private void AssignOrder(int index, ref int order)
     {
-        ref Node node = ref _nodes[n];
+        ref Node node = ref _nodes[index];
         if (node.SentOrder != order)
         {
             node.SentOrder = order;
-            Send(CompositorCommand.Order(n + 1, order, _now));
+            Send(CompositorCommand.Order(index + 1, order, _now));
         }
+
         order++;
-        for (int c = node.FirstChild; c >= 0; c = _nodes[c].NextSibling)
-            if (!_nodes[c].Overlay) AssignOrder(c, ref order);
+        for (int child = node.FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (!_nodes[child].Overlay)
+            {
+                AssignOrder(child, ref order);
+            }
+        }
     }
 
     private void Send(in CompositorCommand command)
@@ -3129,23 +4752,41 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public int HoveredVisualId => _hovered < 0 ? -1 : _hovered + 1;
     public int PressedVisualId => _pressed < 0 ? -1 : _pressed + 1;
 
-    /// <summary>Pointer moved; <paramref name="hitVisualId"/> is the top-most presented visual under it (or -1).</summary>
+    /// <summary>
+    /// Pointer moved; <paramref name="hitVisualId"/> is the top-most presented visual under it (or -1).
+    /// </summary>
     public bool PointerMove(int hitVisualId, double now)
     {
         _now = now;
         LastCommands = 0;
         int hit = NodeOf(hitVisualId);
         int modal = TopModal();
-        if (modal >= 0 && !IsInside(hit, modal)) hit = -1; // nothing behind a dialog hovers
+        if (modal >= 0 && !IsInside(hit, modal))
+        {
+            hit = -1; // nothing behind a dialog hovers
+        }
+
         _tooltipOwner = TooltipAbove(hit);
         int target = FindUp(hit, pressable: false);
         bool revealed = Reveal(RevealGroupAt(hit));
-        if (target == _hovered) return revealed;
+        if (target == _hovered)
+        {
+            return revealed;
+        }
+
         int old = _hovered;
         _hovered = target;
         _hoverHandover = old >= 0 && target >= 0;
-        if (old >= 0) SyncInteraction(old);
-        if (target >= 0) SyncInteraction(target);
+        if (old >= 0)
+        {
+            SyncInteraction(old);
+        }
+
+        if (target >= 0)
+        {
+            SyncInteraction(target);
+        }
+
         SyncToasts();
         return true;
     }
@@ -3160,18 +4801,31 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     // A pressed button, tab, option or the like takes the focus as it's pressed; a list's rows (their list holds it),
     // a text field (its own press places the caret), a menu and a toolbar inside an editor's reach keep their own ways.
-    private bool FocusesOnPress(int n) =>
-        IsFocusable(n) && _editors[n] == null && !IsListRow(n) && !IsListContainer(n) && _nodes[n].Part == ControlPart.None && _nodes[n].MenuPart == MenuPart.None
-        && RovingGroupOf(n) is var g && (g < 0 || _nodes[g].Roving is not (Roving.List or Roving.Grid));
+    private bool FocusesOnPress(int node) =>
+        IsFocusable(node)
+        && _editors[node] == null
+        && !IsListRow(node)
+        && !IsListContainer(node)
+        && _nodes[node].Part == ControlPart.None
+        && _nodes[node].MenuPart == MenuPart.None
+        && RovingGroupOf(node) is var group
+        && (group < 0 || _nodes[group].Roving is not (Roving.List or Roving.Grid));
 
-    private void QuietFocus(int n)
+    private void QuietFocus(int node)
     {
-        SetFocus(n);
-        if (_focused != n) return;
+        SetFocus(node);
+        if (_focused != node)
+        {
+            return;
+        }
+
         _quietFocus = true;
         _pressFocus = true;
-        SyncPaint(RingOwner(n), interaction: true);
-        if (RevealGroupAt(n) is >= 0 and int group) SyncReveals(group);
+        SyncPaint(RingOwner(node), interaction: true);
+        if (RevealGroupAt(node) is >= 0 and int group)
+        {
+            SyncReveals(group);
+        }
     }
 
     public bool PointerDown(int hitVisualId, double now)
@@ -3180,13 +4834,30 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         LastCommands = 0;
         int target = FindUp(NodeOf(hitVisualId), pressable: true);
         _pressKeptFocus = false;
-        if (KeepsFocusAbove(NodeOf(hitVisualId))) _pressKeptFocus = _focused >= 0; // a toolbar: the editor keeps it
-        else if (HandlerAbove(NodeOf(hitVisualId), InputKind.Focus) >= 0) FocusForPress(NodeOf(hitVisualId)); // a custom control takes the focus, quietly
-        else if (target >= 0 && FocusesOnPress(target)) QuietFocus(target); // as a browser does: Tab goes on from here, Escape from a dialog it opened comes back
-        else if (_focused >= 0) SetFocus(-1); // pointer interaction hides the keyboard focus ring
+        if (KeepsFocusAbove(NodeOf(hitVisualId)))
+        {
+            _pressKeptFocus = _focused >= 0; // a toolbar: the editor keeps it
+        }
+        else if (HandlerAbove(NodeOf(hitVisualId), InputKind.Focus) >= 0)
+        {
+            FocusForPress(NodeOf(hitVisualId)); // a custom control takes the focus, quietly
+        }
+        else if (target >= 0 && FocusesOnPress(target))
+        {
+            QuietFocus(target); // as a browser does: Tab goes on from here, Escape from a dialog it opened comes back
+        }
+        else if (_focused >= 0)
+        {
+            SetFocus(-1); // pointer interaction hides the keyboard focus ring
+        }
+
         PointerLed = true;
         _pressed = target;
-        if (target >= 0) SyncInteraction(target);
+        if (target >= 0)
+        {
+            SyncInteraction(target);
+        }
+
         return target >= 0;
     }
 
@@ -3197,20 +4868,41 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         LastCommands = 0;
         message = default;
         int pressed = _pressed;
-        if (pressed < 0) return false;
+        if (pressed < 0)
+        {
+            return false;
+        }
+
         _pressed = -1;
         SyncInteraction(pressed);
         int over = NodeOf(hitVisualId);
-        for (int n = over; n >= 0; n = _nodes[n].Parent)
+        for (int node = over; node >= 0; node = _nodes[node].Parent)
         {
-            if (n != pressed) continue;
-            if (!_nodes[pressed].HasClick) return false;
-            if (IsFieldClick(pressed)) return FieldClick(pressed, out message);
-            if (_selects[pressed] != null) return SelectClick(pressed, out message);
+            if (node != pressed)
+            {
+                continue;
+            }
+
+            if (!_nodes[pressed].HasClick)
+            {
+                return false;
+            }
+
+            if (IsFieldClick(pressed))
+            {
+                return FieldClick(pressed, out message);
+            }
+
+            if (_selects[pressed] != null)
+            {
+                return SelectClick(pressed, out message);
+            }
+
             PrepareHeaderClick(pressed);
             message = Click(pressed);
             return true;
         }
+
         return false;
     }
 
@@ -3225,36 +4917,54 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _now = now;
         LastCommands = 0;
         bool scrolled = false;
-        for (int n = NodeOf(hitVisualId); n >= 0 && (dx != 0 || dy != 0); n = _nodes[n].Parent)
+        for (int node = NodeOf(hitVisualId); node >= 0 && (dx != 0 || dy != 0); node = _nodes[node].Parent)
         {
-            ScrollMode mode = _nodes[n].Layout.Scroll;
-            float sx = (mode & ScrollMode.Horizontal) != 0 ? dx : 0;
-            float sy = (mode & ScrollMode.Vertical) != 0 ? dy : 0;
+            ScrollMode mode = _nodes[node].Layout.Scroll;
+            float scrollX = (mode & ScrollMode.Horizontal) != 0 ? dx : 0;
+            float scrollY = (mode & ScrollMode.Vertical) != 0 ? dy : 0;
             // A plain wheel scrolls a sideways-only row (tabs) when nothing around it scrolls down.
-            bool turnsSideways = mode == ScrollMode.Horizontal && dx == 0 && !ScrollsDownAbove(n);
+            bool turnsSideways = mode == ScrollMode.Horizontal && dx == 0 && !ScrollsDownAbove(node);
             if (turnsSideways)
-                sx = dy;
-            if (sx == 0 && sy == 0)
+            {
+                scrollX = dy;
+            }
+
+            if (scrollX == 0 && scrollY == 0)
+            {
                 continue;
-            Send(CompositorCommand.Scroll(n + 1, sx, sy, now));
+            }
+
+            Send(CompositorCommand.Scroll(node + 1, scrollX, scrollY, now));
             scrolled = true;
             if (turnsSideways)
+            {
                 break;
-            if (sx != 0)
+            }
+
+            if (scrollX != 0)
+            {
                 dx = 0;
-            if (sy != 0)
+            }
+
+            if (scrollY != 0)
+            {
                 dy = 0;
+            }
         }
+
         return scrolled;
     }
 
     private bool ScrollsDownAbove(int node)
     {
-        for (int n = _nodes[node].Parent; n >= 0; n = _nodes[n].Parent)
+        for (int ancestor = _nodes[node].Parent; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
         {
-            if ((_nodes[n].Layout.Scroll & ScrollMode.Vertical) != 0)
+            if ((_nodes[ancestor].Layout.Scroll & ScrollMode.Vertical) != 0)
+            {
                 return true;
+            }
         }
+
         return false;
     }
 
@@ -3282,56 +4992,91 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         LastCommands = 0;
-        for (int n = NodeOf(hitVisualId); n >= 0; n = _nodes[n].Parent)
+        for (int index = NodeOf(hitVisualId); index >= 0; index = _nodes[index].Parent)
         {
-            ref Node node = ref _nodes[n];
-            if (node.Layout.Scrollbar <= 0 || node.Layout.Scroll == ScrollMode.None || !node.HasSentExtent) continue;
-            if (!snapshot.TryGetBounds(n + 1, out RectF rect)) continue;
-            snapshot.TryGetScrollOffset(n + 1, out Vector2 offset);
-            snapshot.TryGetToLocal(n + 1, out Matrix3x2 toLocal);
+            ref Node node = ref _nodes[index];
+            if (node.Layout.Scrollbar <= 0 || node.Layout.Scroll == ScrollMode.None || !node.HasSentExtent)
+            {
+                continue;
+            }
+
+            if (!snapshot.TryGetBounds(index + 1, out RectF rect))
+            {
+                continue;
+            }
+
+            snapshot.TryGetScrollOffset(index + 1, out Vector2 offset);
+            snapshot.TryGetToLocal(index + 1, out Matrix3x2 toLocal);
             // Each scroller converts the window point itself, through every transform above it.
-            Vector2 at = Vector2.Transform(new Vector2(x, y), toLocal);
+            var at = Vector2.Transform(new Vector2(x, y), toLocal);
             bool bars = false;
             for (int axis = 1; axis >= 0; axis--)
             {
-                if (!Scrollbars.Track(rect, node.SentExtent, node.Layout.Scrollbar, axis, out RectF track)) continue;
-                bars = true;
-                RectF hit = axis == 1
-                    ? new RectF(track.X - ScrollbarHitSlop, track.Y, track.Width + 2 * ScrollbarHitSlop, track.Height)
-                    : new RectF(track.X, track.Y - ScrollbarHitSlop, track.Width, track.Height + 2 * ScrollbarHitSlop);
-                if (!hit.Contains(at.X, at.Y)) continue;
-                Scrollbars.Thumb(rect, node.SentExtent, node.Layout.Scrollbar, axis, axis == 0 ? offset.X : offset.Y, out RectF thumb);
-                float p = axis == 1 ? at.Y : at.X, start = axis == 1 ? thumb.Y : thumb.X, length = axis == 1 ? thumb.Height : thumb.Width;
-                if (p >= start && p < start + length)
+                if (!Scrollbars.Track(rect, node.SentExtent, node.Layout.Scrollbar, axis, out RectF track))
                 {
-                    _dragScroller = n;
+                    continue;
+                }
+
+                bars = true;
+                const float HitSlop = 2 * ScrollbarHitSlop;
+                RectF hit = axis == 1
+                    ? new RectF(track.X - ScrollbarHitSlop, track.Y, track.Width + HitSlop, track.Height)
+                    : new RectF(track.X, track.Y - ScrollbarHitSlop, track.Width, track.Height + HitSlop);
+                if (!hit.Contains(at.X, at.Y))
+                {
+                    continue;
+                }
+
+                bool vertical = axis == 1;
+                float scrolled = axis == 0 ? offset.X : offset.Y;
+                Scrollbars.Thumb(rect, node.SentExtent, node.Layout.Scrollbar, axis, scrolled, out RectF thumb);
+                float pointer = vertical ? at.Y : at.X;
+                float start = vertical ? thumb.Y : thumb.X;
+                float length = vertical ? thumb.Height : thumb.Width;
+                if (pointer >= start && pointer < start + length)
+                {
+                    _dragScroller = index;
                     _dragPending = false;
                     _dragSentOffset = axis == 0 ? offset.X : offset.Y;
                     _dragAxis = axis;
-                    _dragGrab = p - start;
+                    _dragGrab = pointer - start;
                     _dragRect = rect;
                     _dragToLocal = toLocal;
-                    Send(CompositorCommand.ScrollTo(n + 1, float.NaN, float.NaN, ScrollToMode.Snap, now, dragging: true));
+                    Send(CompositorCommand.ScrollTo(
+                        index + 1, float.NaN, float.NaN, ScrollToMode.Snap, now, dragging: true));
                 }
                 else
                 {
                     float page = (axis == 1 ? rect.Height : rect.Width) * PageFraction;
-                    float d = p < start ? -page : page;
-                    Send(CompositorCommand.ScrollTo(n + 1, axis == 0 ? d : float.NaN, axis == 1 ? d : float.NaN, ScrollToMode.AnimateBy, now));
+                    float delta = pointer < start ? -page : page;
+                    float byX = axis == 0 ? delta : float.NaN;
+                    float byY = axis == 1 ? delta : float.NaN;
+                    Send(CompositorCommand.ScrollTo(index + 1, byX, byY, ScrollToMode.AnimateBy, now));
                 }
+
                 return true;
             }
             // The innermost container showing a bar owns the press; one with nothing to scroll shows none, and an
             // outer list's bar over it still takes the press.
-            if (bars) return false;
+            if (bars)
+            {
+                return false;
+            }
         }
+
         return false;
     }
 
-    /// <summary>Pointer moved: if a thumb is held, scrolls so the thumb follows the pointer. Returns true while dragging.</summary>
+    /// <summary>
+    /// Pointer moved: if a thumb is held, scrolls so the thumb follows the pointer. Returns true while dragging.
+    /// </summary>
     public bool ScrollbarPointerMove(float x, float y, double now)
     {
-        if (!ScrollbarDragTo(x, y)) return false;
+        if (!ScrollbarDragTo(x, y))
+        {
+            return false;
+        }
+
         LastCommands = 0;
         FlushScrollbarDrag(now);
         return true;
@@ -3345,20 +5090,38 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool ScrollbarDragTo(float x, float y)
     {
-        if (_dragScroller < 0) return false;
-        int n = _dragScroller;
-        if (!_nodes[n].Alive) { _dragScroller = -1; return false; }
-        Vector2 at = Vector2.Transform(new Vector2(x, y), _dragToLocal);
-        float p = (_dragAxis == 1 ? at.Y : at.X) - _dragGrab;
-        float offset = (float)Scrollbars.OffsetForThumb(_dragRect, _nodes[n].SentExtent, _nodes[n].Layout.Scrollbar, _dragAxis, p);
-        if (offset == _dragSentOffset) return true;
+        if (_dragScroller < 0)
+        {
+            return false;
+        }
+
+        int node = _dragScroller;
+        if (!_nodes[node].Alive)
+        {
+            _dragScroller = -1;
+            return false;
+        }
+
+        var at = Vector2.Transform(new Vector2(x, y), _dragToLocal);
+        float pointer = (_dragAxis == 1 ? at.Y : at.X) - _dragGrab;
+        float offset = (float)Scrollbars.OffsetForThumb(
+            _dragRect, _nodes[node].SentExtent, _nodes[node].Layout.Scrollbar, _dragAxis, pointer);
+        if (offset == _dragSentOffset)
+        {
+            return true;
+        }
+
         _dragOffset = offset;
         _dragPending = true;
         // The app sets this offset, so it knows it before the compositor presents it. A virtualised list
         // takes it at once: if the drag crossed a page, VirtualWindowsStale turns true and the caller
         // re-renders the new rows before flushing, so the rows and the scroll land in one batch.
         // Waiting for the presented offset would show the jump a frame or more before the rows.
-        if (_dragAxis == 1 && _nodes[n].Virtual) _nodes[n].ScrollY = offset;
+        if (_dragAxis == 1 && _nodes[node].Virtual)
+        {
+            _nodes[node].ScrollY = offset;
+        }
+
         return true;
     }
 
@@ -3369,27 +5132,43 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public void FlushScrollbarDrag(double now)
     {
         _now = now;
-        if (!_dragPending || _dragScroller < 0) return;
+        if (!_dragPending || _dragScroller < 0)
+        {
+            return;
+        }
+
         _dragPending = false;
-        int n = _dragScroller;
+        int node = _dragScroller;
         _dragSentOffset = _dragOffset;
-        Send(CompositorCommand.ScrollTo(n + 1, _dragAxis == 0 ? _dragOffset : float.NaN, _dragAxis == 1 ? _dragOffset : float.NaN, ScrollToMode.Snap, now, dragging: true));
+        float offsetX = _dragAxis == 0 ? _dragOffset : float.NaN;
+        float offsetY = _dragAxis == 1 ? _dragOffset : float.NaN;
+        Send(CompositorCommand.ScrollTo(node + 1, offsetX, offsetY, ScrollToMode.Snap, now, dragging: true));
     }
 
     /// <summary>Ends a thumb drag. Returns true if one was in progress.</summary>
     public bool ScrollbarPointerUp(double now)
     {
-        if (_dragScroller < 0) return false;
+        if (_dragScroller < 0)
+        {
+            return false;
+        }
+
         _now = now;
         LastCommands = 0;
         FlushScrollbarDrag(now); // the last recorded position, if it was not sent yet
-        int n = _dragScroller;
+        int node = _dragScroller;
         _dragScroller = -1;
-        if (_nodes[n].Alive) Send(CompositorCommand.ScrollTo(n + 1, float.NaN, float.NaN, ScrollToMode.Snap, now));
+        if (_nodes[node].Alive)
+        {
+            Send(CompositorCommand.ScrollTo(node + 1, float.NaN, float.NaN, ScrollToMode.Snap, now));
+        }
+
         return true;
     }
 
-    /// <summary>PageUp/PageDown and track clicks move by this fraction of the viewport, keeping a little context.</summary>
+    /// <summary>
+    /// PageUp/PageDown and track clicks move by this fraction of the viewport, keeping a little context.
+    /// </summary>
     public const float PageFraction = 0.9f;
 
     /// <summary>Arrow keys scroll by this many logical px.</summary>
@@ -3402,35 +5181,75 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool ScrollKey(int key, int hitVisualId, double now)
     {
-        if (key is not (Keys.PageUp or Keys.PageDown or Keys.Home or Keys.End or Keys.Up or Keys.Down)) return false;
+        if (key is not (Keys.PageUp or Keys.PageDown or Keys.Home or Keys.End or Keys.Up or Keys.Down))
+        {
+            return false;
+        }
+
         _now = now;
         LastCommands = 0;
-        int s = ScrollerAbove(_focused);
-        if (s < 0) s = ScrollerAbove(NodeOf(hitVisualId));
-        if (s < 0)
-            for (int n = 0; n >= 0 && n < _highWater; n = NextPreOrder(n))
-                if (_nodes[n].Alive && (_nodes[n].Layout.Scroll & ScrollMode.Vertical) != 0) { s = n; break; }
-        if (s < 0) return false;
-        ref Node node = ref _nodes[s];
+        int scroller = ScrollerAbove(_focused);
+        if (scroller < 0)
+        {
+            scroller = ScrollerAbove(NodeOf(hitVisualId));
+        }
+
+        if (scroller < 0)
+        {
+            for (int index = 0; index >= 0 && index < _highWater; index = NextPreOrder(index))
+            {
+                if (_nodes[index].Alive && (_nodes[index].Layout.Scroll & ScrollMode.Vertical) != 0)
+                {
+                    scroller = index;
+                    break;
+                }
+            }
+        }
+
+        if (scroller < 0)
+        {
+            return false;
+        }
+
+        ref Node node = ref _nodes[scroller];
         float page = MathF.Max(LineStep, node.Rect.Height * PageFraction);
-        int id = s + 1;
+        int id = scroller + 1;
         switch (key)
         {
-            case Keys.PageUp: Send(CompositorCommand.ScrollTo(id, float.NaN, -page, ScrollToMode.AnimateBy, now)); break;
-            case Keys.PageDown: Send(CompositorCommand.ScrollTo(id, float.NaN, page, ScrollToMode.AnimateBy, now)); break;
-            case Keys.Up: Send(CompositorCommand.ScrollTo(id, float.NaN, -LineStep, ScrollToMode.AnimateBy, now)); break;
-            case Keys.Down: Send(CompositorCommand.ScrollTo(id, float.NaN, LineStep, ScrollToMode.AnimateBy, now)); break;
-            case Keys.Home: Send(CompositorCommand.ScrollTo(id, float.NaN, 0, ScrollToMode.Animate, now)); break;
-            case Keys.End: Send(CompositorCommand.ScrollTo(id, float.NaN, float.MaxValue, ScrollToMode.Animate, now)); break;
+            case Keys.PageUp:
+                Send(CompositorCommand.ScrollTo(id, float.NaN, -page, ScrollToMode.AnimateBy, now));
+                break;
+            case Keys.PageDown:
+                Send(CompositorCommand.ScrollTo(id, float.NaN, page, ScrollToMode.AnimateBy, now));
+                break;
+            case Keys.Up:
+                Send(CompositorCommand.ScrollTo(id, float.NaN, -LineStep, ScrollToMode.AnimateBy, now));
+                break;
+            case Keys.Down:
+                Send(CompositorCommand.ScrollTo(id, float.NaN, LineStep, ScrollToMode.AnimateBy, now));
+                break;
+            case Keys.Home:
+                Send(CompositorCommand.ScrollTo(id, float.NaN, 0, ScrollToMode.Animate, now));
+                break;
+            case Keys.End:
+                Send(CompositorCommand.ScrollTo(id, float.NaN, float.MaxValue, ScrollToMode.Animate, now));
+                break;
         }
+
         return true;
     }
 
-    // Nearest vertically scrolling ancestor-or-self of n, or -1.
-    private int ScrollerAbove(int n)
+    // Nearest vertically scrolling ancestor-or-self of node, or -1.
+    private int ScrollerAbove(int node)
     {
-        for (; n >= 0; n = _nodes[n].Parent)
-            if ((_nodes[n].Layout.Scroll & ScrollMode.Vertical) != 0) return n;
+        for (; node >= 0; node = _nodes[node].Parent)
+        {
+            if ((_nodes[node].Layout.Scroll & ScrollMode.Vertical) != 0)
+            {
+                return node;
+            }
+        }
+
         return -1;
     }
 
@@ -3456,25 +5275,40 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         LastCommands = 0;
-        if (FocusedEditor != null) SyncEditor(_focused);
-        else if (FocusedRich != null) SyncRich(_focused);
+        if (FocusedEditor != null)
+        {
+            SyncEditor(_focused);
+        }
+        else if (FocusedRich != null)
+        {
+            SyncRich(_focused);
+        }
     }
 
     // Display text = text[..caret] + preedit + text[caret..] (see Ui.TextField); indices map across it.
-    private static int ToDisplay(TextEditor ed, int index) =>
-        ed.Preedit.IsEmpty || index <= ed.Caret ? index : index + ed.Preedit.Length;
+    private static int ToDisplay(TextEditor editor, int index) =>
+        editor.Preedit.IsEmpty || index <= editor.Caret ? index : index + editor.Preedit.Length;
 
-    private static int FromDisplay(TextEditor ed, int index)
+    private static int FromDisplay(TextEditor editor, int index)
     {
-        int p = ed.Preedit.Length;
-        if (p == 0 || index <= ed.Caret) return index;
-        return index <= ed.Caret + p ? ed.Caret : index - p;
+        int preedit = editor.Preedit.Length;
+        if (preedit == 0 || index <= editor.Caret)
+        {
+            return index;
+        }
+
+        return index <= editor.Caret + preedit ? editor.Caret : index - preedit;
     }
 
-    private int DisplayCaret(int n)
+    private int DisplayCaret(int node)
     {
-        TextEditor ed = _editors[n]!;
-        return _nodes[n].ShowsPlaceholder ? 0 : ed.Caret + (ed.Preedit.IsEmpty ? 0 : ed.PreeditCursor);
+        TextEditor editor = _editors[node]!;
+        if (_nodes[node].ShowsPlaceholder)
+        {
+            return 0;
+        }
+
+        return editor.Caret + (editor.Preedit.IsEmpty ? 0 : editor.PreeditCursor);
     }
 
     /// <summary>
@@ -3482,124 +5316,232 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// while focused its caret, selection highlight and composition underline. Sends nothing unless
     /// the editor, its layout or its box changed.
     /// </summary>
-    private void SyncEditor(int n)
+    private void SyncEditor(int index)
     {
-        ref Node node = ref _nodes[n];
-        TextEditor? ed = _editors[n];
-        TextLayout? layout = _texts[n];
-        if (ed == null || layout == null || Shaper == null || !node.HasRect || !node.HasText)
+        ref Node node = ref _nodes[index];
+        TextEditor? editor = _editors[index];
+        TextLayout? layout = _texts[index];
+        if (editor == null || layout == null || Shaper == null || !node.HasRect || !node.HasText)
         {
-            SyncText(n);
+            SyncText(index);
             return;
         }
-        ref LayoutStyle l = ref node.Layout;
-        float contentW = MathF.Max(0, node.Rect.Width - l.Padding.Horizontal);
-        float contentH = MathF.Max(0, node.Rect.Height - l.Padding.Vertical);
+
+        ref LayoutStyle style = ref node.Layout;
+        float contentW = MathF.Max(0, node.Rect.Width - style.Padding.Horizontal);
+        float contentH = MathF.Max(0, node.Rect.Height - style.Padding.Vertical);
         float dy = layout.PlaceOffsetY(contentH);
-        int caret = DisplayCaret(n);
+        int caret = DisplayCaret(index);
         int line = layout.LineOf(caret);
-        float cx = layout.CaretX(caret, line) + layout.AlignOffset(line, contentW);
+        float caretX = layout.CaretX(caret, line) + layout.AlignOffset(line, contentW);
 
         float scroll = 0;
-        if (!ed.Multiline)
+        if (!editor.Multiline)
         {
             scroll = node.EditScrollX;
             float caretW = 1 / PixelScale;
-            if (cx - scroll > contentW - caretW) scroll = cx - contentW + caretW;
-            if (cx < scroll) scroll = cx;
-            scroll = Math.Clamp(scroll, 0, MathF.Max(0, MathF.Max(layout.Width, cx) + caretW - contentW)); // trailing spaces count
+            if (caretX - scroll > contentW - caretW)
+            {
+                scroll = caretX - contentW + caretW;
+            }
+
+            if (caretX < scroll)
+            {
+                scroll = caretX;
+            }
+
+            // trailing spaces count
+            scroll = Math.Clamp(scroll, 0, MathF.Max(0, MathF.Max(layout.Width, caretX) + caretW - contentW));
             scroll = PixelSnap.Round(scroll * PixelScale) / PixelScale;
         }
+
         node.EditScrollX = scroll;
-        SyncText(n);
-        if (node.Layout.Scroll != ScrollMode.None) SyncScrollExtent(n);
-
-        if (n != _focused) return;
-        float ox = node.Rect.X + l.Padding.Left - node.SentRect.X - scroll;
-        float oy = node.Rect.Y + l.Padding.Top - node.SentRect.Y + dy;
-        var box = new Vector4(ox, oy, contentW, contentH);
-        if (node.HasSentCaret && node.SentEditVersion == ed.Version && node.SentEditTextVersion == node.TextVersion && node.SentEditBox == box) return;
-
-        float lineTop = 0, lh = layout.LineHeight;
-        if (line < layout.LineCount) { lineTop = layout.Lines[line].Top; lh = layout.Lines[line].Height; }
-        var caretRect = new Vector3(ox + cx, oy + lineTop, lh);
-        Send(CompositorCommand.Caret(n + 1, caretRect.X, caretRect.Y, caretRect.Z, _now)); // also restarts the blink
-        Send(CompositorCommand.ClearDecorations(n + 1, _now));
-        if (!ed.Preedit.IsEmpty)
+        SyncText(index);
+        if (node.Layout.Scroll != ScrollMode.None)
         {
-            int start = ed.Caret;
-            AddRanges(n, layout, start, start + ed.Preedit.Length, ox, oy, contentW, CommandKind.Underline);
+            SyncScrollExtent(index);
         }
-        else if (ed.HasSelection && !node.ShowsPlaceholder)
-            AddRanges(n, layout, ed.SelectionStart, ed.SelectionEnd, ox, oy, contentW, CommandKind.Highlight);
+
+        if (index != _focused)
+        {
+            return;
+        }
+
+        float originX = node.Rect.X + style.Padding.Left - node.SentRect.X - scroll;
+        float originY = node.Rect.Y + style.Padding.Top - node.SentRect.Y + dy;
+        var box = new Vector4(originX, originY, contentW, contentH);
+        if (node.HasSentCaret
+            && node.SentEditVersion == editor.Version
+            && node.SentEditTextVersion == node.TextVersion
+            && node.SentEditBox == box)
+        {
+            return;
+        }
+
+        float lineTop = 0, lineHeight = layout.LineHeight;
+        if (line < layout.LineCount)
+        {
+            lineTop = layout.Lines[line].Top;
+            lineHeight = layout.Lines[line].Height;
+        }
+
+        var caretRect = new Vector3(originX + caretX, originY + lineTop, lineHeight);
+        // also restarts the blink
+        Send(CompositorCommand.Caret(index + 1, caretRect.X, caretRect.Y, caretRect.Z, _now));
+        Send(CompositorCommand.ClearDecorations(index + 1, _now));
+        if (!editor.Preedit.IsEmpty)
+        {
+            int start = editor.Caret;
+            int end = start + editor.Preedit.Length;
+            AddRanges(index, layout, start, end, originX, originY, contentW, CommandKind.Underline);
+        }
+        else if (editor.HasSelection && !node.ShowsPlaceholder)
+        {
+            AddRanges(
+                index,
+                layout,
+                editor.SelectionStart,
+                editor.SelectionEnd,
+                originX,
+                originY,
+                contentW,
+                CommandKind.Highlight);
+        }
 
         // Keep the caret visible: in the field itself once its height is bounded, else in a scroll container round it.
-        if (ed.Multiline && (!node.HasSentCaret || node.SentCaret != caretRect))
-            for (int s = n; s >= 0; s = _nodes[s].Parent)
+        if (editor.Multiline && (!node.HasSentCaret || node.SentCaret != caretRect))
+        {
+            for (int scroller = index; scroller >= 0; scroller = _nodes[scroller].Parent)
             {
-                if (_nodes[s].Layout.Scroll == ScrollMode.None) continue;
-                RectF origin = _nodes[s].Rect;
+                if (_nodes[scroller].Layout.Scroll == ScrollMode.None)
+                {
+                    continue;
+                }
+
+                RectF origin = _nodes[scroller].Rect;
                 float x = node.SentRect.X + caretRect.X - origin.X, y = node.SentRect.Y + caretRect.Y - origin.Y;
-                Send(CompositorCommand.Reveal(s + 1, new RectF(x - 4, y - 4, 8, lh + 8), _now));
+                Send(CompositorCommand.Reveal(scroller + 1, new RectF(x - 4, y - 4, 8, lineHeight + 8), _now));
                 break;
             }
+        }
 
         node.HasSentCaret = true;
         node.SentCaret = caretRect;
-        node.SentEditVersion = ed.Version;
+        node.SentEditVersion = editor.Version;
         node.SentEditTextVersion = node.TextVersion;
         node.SentEditBox = box;
     }
 
     // One rect per visual line that [start, end) (display indices) covers.
-    private void AddRanges(int n, TextLayout layout, int start, int end, float ox, float oy, float contentW, CommandKind kind)
+    private void AddRanges(
+        int node,
+        TextLayout layout,
+        int start,
+        int end,
+        float originX,
+        float originY,
+        float contentW,
+        CommandKind kind)
     {
         ReadOnlySpan<TextLine> lines = layout.Lines;
-        float px = 1 / PixelScale;
+        float pixel = 1 / PixelScale;
         for (int i = 0; i < lines.Length; i++)
         {
             ref readonly TextLine line = ref lines[i];
-            float lh = line.Height, top = line.Top;
-            if (end < line.CharStart || start > line.CharEnd || (start == end)) continue;
-            if (end == line.CharStart && i > 0) continue; // ends at the start of this line: nothing on it
-            int a = Math.Max(start, line.CharStart), b = Math.Min(end, line.CharEnd);
+            float lineHeight = line.Height, top = line.Top;
+            if (end < line.CharStart || start > line.CharEnd || (start == end))
+            {
+                continue;
+            }
+
+            if (end == line.CharStart && i > 0)
+            {
+                continue; // ends at the start of this line: nothing on it
+            }
+
+            int pieceStart = Math.Max(start, line.CharStart), pieceEnd = Math.Min(end, line.CharEnd);
             float align = layout.AlignOffset(i, contentW);
-            float x0 = layout.CaretX(a, i) + align, x1 = layout.CaretX(b, i) + align;
-            if (x1 < x0) (x0, x1) = (x1, x0); // right-to-left text runs the other way
+            float x0 = layout.CaretX(pieceStart, i) + align, x1 = layout.CaretX(pieceEnd, i) + align;
+            if (x1 < x0)
+            {
+                (x0, x1) = (x1, x0); // right-to-left text runs the other way
+            }
             // A selection running past the line's end (its newline or wrap) shows a sliver there.
-            if (kind == CommandKind.Highlight && end > line.CharEnd) x1 += MathF.Max(4, lh * 0.25f);
-            if (x1 <= x0) continue;
-            RectF r = kind == CommandKind.Underline
-                ? new RectF(ox + x0, oy + top + lh - 2 * px - PixelSnap.Round(lh * 0.08f * PixelScale) / PixelScale, x1 - x0, MathF.Max(1, MathF.Round(PixelScale)) / PixelScale)
-                : new RectF(ox + x0, oy + top, x1 - x0, lh);
-            Send(CompositorCommand.Decoration(n + 1, kind, r, _now));
+            if (kind == CommandKind.Highlight && end > line.CharEnd)
+            {
+                x1 += MathF.Max(4, lineHeight * 0.25f);
+            }
+
+            if (x1 <= x0)
+            {
+                continue;
+            }
+
+            RectF rect;
+            if (kind == CommandKind.Underline)
+            {
+                // Two pixels and 8% of the line's height (on whole pixels) above the line's foot.
+                float lift = PixelSnap.Round(lineHeight * 0.08f * PixelScale) / PixelScale;
+                float underlineTop = originY + top + lineHeight - (2 * pixel) - lift;
+                float thickness = MathF.Max(1, MathF.Round(PixelScale)) / PixelScale;
+                rect = new RectF(originX + x0, underlineTop, x1 - x0, thickness);
+            }
+            else
+            {
+                rect = new RectF(originX + x0, originY + top, x1 - x0, lineHeight);
+            }
+
+            Send(CompositorCommand.Decoration(node + 1, kind, rect, _now));
         }
     }
 
-    // Nearest text field at or above n, or -1.
-    private int EditorAbove(int n)
+    // Nearest text field at or above node, or -1.
+    private int EditorAbove(int node)
     {
-        for (; n >= 0; n = _nodes[n].Parent)
-            if (_editors[n] != null) return _nodes[n].Disabled ? -1 : n;
+        for (; node >= 0; node = _nodes[node].Parent)
+        {
+            if (_editors[node] != null)
+            {
+                return _nodes[node].Disabled ? -1 : node;
+            }
+        }
+
         return -1;
     }
 
     // Caret index (editor coordinates) under a window point, using the field's presented position.
-    private int EditorIndexAt(int n, float x, float y, PresentationSnapshot? snapshot)
+    private int EditorIndexAt(int index, float x, float y, PresentationSnapshot? snapshot)
     {
-        ref Node node = ref _nodes[n];
-        TextEditor ed = _editors[n]!;
-        TextLayout? layout = _texts[n];
-        if (layout == null || node.ShowsPlaceholder) return 0;
-        RectF rect = snapshot != null && snapshot.TryGetBounds(n + 1, out RectF presented) ? presented : node.SentRect;
-        if (snapshot != null && snapshot.TryMapToLocal(n + 1, x, y, out Vector2 at)) (x, y) = (at.X, at.Y);
-        ref LayoutStyle l = ref node.Layout;
-        float dy = layout.PlaceOffsetY(MathF.Max(0, node.Rect.Height - l.Padding.Vertical));
-        float lx = x - rect.X - l.Padding.Left + node.EditScrollX;
-        float ly = y - rect.Y - l.Padding.Top - dy;
-        if (l.Scroll != ScrollMode.None && snapshot != null && snapshot.TryGetScrollOffset(n + 1, out Vector2 scrolled)) ly += scrolled.Y;
-        int line = layout.LineAt(ly);
-        return FromDisplay(ed, layout.HitTestLine(line, lx - layout.AlignOffset(line, MathF.Max(0, node.Rect.Width - l.Padding.Horizontal))));
+        ref Node node = ref _nodes[index];
+        TextEditor editor = _editors[index]!;
+        TextLayout? layout = _texts[index];
+        if (layout == null || node.ShowsPlaceholder)
+        {
+            return 0;
+        }
+
+        RectF rect = snapshot != null && snapshot.TryGetBounds(index + 1, out RectF presented)
+            ? presented
+            : node.SentRect;
+        if (snapshot != null && snapshot.TryMapToLocal(index + 1, x, y, out Vector2 at))
+        {
+            (x, y) = (at.X, at.Y);
+        }
+
+        ref LayoutStyle style = ref node.Layout;
+        float dy = layout.PlaceOffsetY(MathF.Max(0, node.Rect.Height - style.Padding.Vertical));
+        float localX = x - rect.X - style.Padding.Left + node.EditScrollX;
+        float localY = y - rect.Y - style.Padding.Top - dy;
+        if (style.Scroll != ScrollMode.None
+            && snapshot != null
+            && snapshot.TryGetScrollOffset(index + 1, out Vector2 scrolled))
+        {
+            localY += scrolled.Y;
+        }
+
+        int line = layout.LineAt(localY);
+        float contentWidth = MathF.Max(0, node.Rect.Width - style.Padding.Horizontal);
+        return FromDisplay(editor, layout.HitTestLine(line, localX - layout.AlignOffset(line, contentWidth)));
     }
 
     /// <summary>
@@ -3607,49 +5549,90 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// places the caret (Shift extends the selection, a double click selects a word, a triple click
     /// everything); holding and dragging then extends the selection. Returns true if a field took the press.
     /// </summary>
-    public bool EditorPointerDown(int hitVisualId, float x, float y, int clicks, KeyModifiers modifiers, PresentationSnapshot? snapshot, double now)
+    public bool EditorPointerDown(
+        int hitVisualId,
+        float x,
+        float y,
+        int clicks,
+        KeyModifiers modifiers,
+        PresentationSnapshot? snapshot,
+        double now)
     {
         _now = now;
         LastCommands = 0;
-        int n = EditorAbove(NodeOf(hitVisualId));
-        if (n < 0 && RichPointerDown(NodeOf(hitVisualId), x, y, clicks, modifiers, snapshot)) return true;
-        if (n < 0) return SelectionPointerDown(hitVisualId, x, y, clicks, modifiers, snapshot);
+        int node = EditorAbove(NodeOf(hitVisualId));
+        if (node < 0 && RichPointerDown(NodeOf(hitVisualId), x, y, clicks, modifiers, snapshot))
+        {
+            return true;
+        }
+
+        if (node < 0)
+        {
+            return SelectionPointerDown(hitVisualId, x, y, clicks, modifiers, snapshot);
+        }
+
         ClearTextSelection();
-        TextEditor ed = _editors[n]!;
-        SetFocus(n);
-        int index = EditorIndexAt(n, x, y, snapshot);
-        if (clicks >= 3) ed.SelectAll();
+        TextEditor editor = _editors[node]!;
+        SetFocus(node);
+        int index = EditorIndexAt(node, x, y, snapshot);
+        if (clicks >= 3)
+        {
+            editor.SelectAll();
+        }
         else if (clicks == 2)
         {
-            if (_nodes[n].Masked) ed.SelectAll(); // the dots are one word
-            else ed.SelectWord(index);
+            if (_nodes[node].Masked)
+            {
+                editor.SelectAll(); // the dots are one word
+            }
+            else
+            {
+                editor.SelectWord(index);
+            }
         }
         else
         {
-            ed.MoveTo(index, extend: (modifiers & KeyModifiers.Shift) != 0);
-            _selecting = n;
+            editor.MoveTo(index, extend: (modifiers & KeyModifiers.Shift) != 0);
+            _selecting = node;
         }
+
         _stickyX = float.NaN;
-        SyncEditor(n);
+        SyncEditor(node);
         return true;
     }
 
-    /// <summary>While a press that began in a field is held, extends its selection to the pointer. Returns true while selecting.</summary>
+    /// <summary>
+    /// While a press that began in a field is held, extends its selection to the pointer. Returns true while selecting.
+    /// </summary>
     public bool EditorPointerMove(float x, float y, PresentationSnapshot? snapshot, double now)
     {
         _now = now;
-        int n = _selecting;
-        if (n < 0 && _richSelecting >= 0) return RichPointerMove(x, y, snapshot);
-        if (n < 0)
+        int node = _selecting;
+        if (node < 0 && _richSelecting >= 0)
         {
-            if (!_selDragging) return false;
+            return RichPointerMove(x, y, snapshot);
+        }
+
+        if (node < 0)
+        {
+            if (!_selDragging)
+            {
+                return false;
+            }
+
             LastCommands = 0;
             return SelectionPointerMove(x, y, snapshot);
         }
-        if (!_nodes[n].Alive || _editors[n] == null) { _selecting = -1; return false; }
+
+        if (!_nodes[node].Alive || _editors[node] == null)
+        {
+            _selecting = -1;
+            return false;
+        }
+
         LastCommands = 0;
-        _editors[n]!.MoveTo(EditorIndexAt(n, x, y, snapshot), extend: true);
-        SyncEditor(n);
+        _editors[node]!.MoveTo(EditorIndexAt(node, x, y, snapshot), extend: true);
+        SyncEditor(node);
         return true;
     }
 
@@ -3661,7 +5644,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _richSelecting = -1;
             return true;
         }
-        if (_selecting < 0) return SelectionPointerUp();
+
+        if (_selecting < 0)
+        {
+            return SelectionPointerUp();
+        }
+
         _selecting = -1;
         return true;
     }
@@ -3672,125 +5660,234 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// swallowed (their characters arrive as <see cref="PlatformEventKind.TextInput"/>). Returns
     /// <see cref="EditResult.TextChanged"/> when the field must be re-rendered.
     /// </summary>
-    public EditResult EditorKey(in PlatformEvent ev, ITextInputHost? host, double now)
+    public EditResult EditorKey(in PlatformEvent keyEvent, ITextInputHost? host, double now)
     {
-        EditResult r = EditorKeyCore(in ev, host, now);
-        if (r == EditResult.TextChanged) _typed = true;
-        return r;
+        EditResult result = EditorKeyCore(in keyEvent, host, now);
+        if (result == EditResult.TextChanged)
+        {
+            _typed = true;
+        }
+
+        return result;
     }
 
-    private EditResult EditorKeyCore(in PlatformEvent ev, ITextInputHost? host, double now)
+    private EditResult EditorKeyCore(in PlatformEvent keyEvent, ITextInputHost? host, double now)
     {
         _now = now;
-        TextEditor? ed = FocusedEditor;
-        if (ed == null && FocusedRich != null) return ev.Kind == PlatformEventKind.KeyDown ? RichKey(in ev, host) : EditResult.None;
-        if (ed == null)
+        TextEditor? editor = FocusedEditor;
+        if (editor == null && FocusedRich != null)
         {
-            if (ev.Kind != PlatformEventKind.KeyDown) return EditResult.None;
-            LastCommands = 0;
-            return SelectionKey(in ev, host);
+            return keyEvent.Kind == PlatformEventKind.KeyDown ? RichKey(in keyEvent, host) : EditResult.None;
         }
+
+        if (editor == null)
+        {
+            if (keyEvent.Kind != PlatformEventKind.KeyDown)
+            {
+                return EditResult.None;
+            }
+
+            LastCommands = 0;
+            return SelectionKey(in keyEvent, host);
+        }
+
         LastCommands = 0;
-        int n = _focused;
-        bool shift = (ev.Modifiers & KeyModifiers.Shift) != 0;
-        bool ctrl = (ev.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
-        int textVersion = ed.TextVersion;
+        int node = _focused;
+        bool shift = (keyEvent.Modifiers & KeyModifiers.Shift) != 0;
+        bool ctrl = (keyEvent.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
+        int textVersion = editor.TextVersion;
         bool vertical = false;
-        switch (ev.Key)
+        switch (keyEvent.Key)
         {
             case Keys.Left:
             case Keys.Right:
-            {
-                // In a right-to-left paragraph Left moves forward through the text (towards its end).
-                bool forward = ev.Key == Keys.Right;
-                if (_texts[n] is { LineCount: > 0 } bidi && bidi.Lines[bidi.LineOf(DisplayCaret(n))].Rtl) forward = !forward;
-                if (ctrl && _nodes[n].Masked) ed.Move(forward ? CaretMove.End : CaretMove.Start, shift); // words would show through the dots
-                else ed.Move(forward ? (ctrl ? CaretMove.WordRight : CaretMove.Right) : (ctrl ? CaretMove.WordLeft : CaretMove.Left), shift);
-                break;
-            }
+                {
+                    // In a right-to-left paragraph Left moves forward through the text (towards its end).
+                    bool forward = keyEvent.Key == Keys.Right;
+                    if (_texts[node] is { LineCount: > 0 } bidi && bidi.Lines[bidi.LineOf(DisplayCaret(node))].Rtl)
+                    {
+                        forward = !forward;
+                    }
+
+                    if (ctrl && _nodes[node].Masked)
+                    {
+                        // words would show through the dots
+                        editor.Move(forward ? CaretMove.End : CaretMove.Start, shift);
+                    }
+                    else
+                    {
+                        CaretMove move = (forward, ctrl) switch
+                        {
+                            (true, true) => CaretMove.WordRight,
+                            (true, false) => CaretMove.Right,
+                            (false, true) => CaretMove.WordLeft,
+                            (false, false) => CaretMove.Left,
+                        };
+                        editor.Move(move, shift);
+                    }
+
+                    break;
+                }
             case Keys.Home:
             case Keys.End:
-            {
-                bool home = ev.Key == Keys.Home;
-                if (ctrl || !ed.Multiline || _texts[n] is not { } layout) { ed.Move(home ? CaretMove.Start : CaretMove.End, shift); break; }
-                TextLine line = layout.Lines[layout.LineOf(DisplayCaret(n))];
-                ed.MoveTo(FromDisplay(ed, home ? line.CharStart : line.CharEnd), shift);
-                break;
-            }
+                {
+                    bool home = keyEvent.Key == Keys.Home;
+                    if (ctrl || !editor.Multiline || _texts[node] is not { } layout)
+                    {
+                        editor.Move(home ? CaretMove.Start : CaretMove.End, shift);
+                        break;
+                    }
+
+                    TextLine line = layout.Lines[layout.LineOf(DisplayCaret(node))];
+                    editor.MoveTo(FromDisplay(editor, home ? line.CharStart : line.CharEnd), shift);
+                    break;
+                }
             case Keys.Up:
             case Keys.Down:
-            {
-                bool up = ev.Key == Keys.Up;
-                // A one-line field with its own OnKey sees Up and Down (a search field moving through its results);
-                // one without takes the caret to the start or end.
-                // So does one offering suggestions, its list moving instead of its caret.
-                if ((!ed.Multiline || ed.Suggesting) && !shift && _nodes[n].HasInput && _inputs[n].Key != null)
-                    return EditResult.None;
-                if (!ed.Multiline || _texts[n] is not { } layout) { ed.Move(up ? CaretMove.Start : CaretMove.End, shift); break; }
-                int caret = DisplayCaret(n), line = layout.LineOf(caret);
-                float width = MathF.Max(0, _nodes[n].Rect.Width - _nodes[n].Layout.Padding.Horizontal);
-                if (float.IsNaN(_stickyX)) _stickyX = layout.CaretX(caret, line) + layout.AlignOffset(line, width);
-                int target = line + (up ? -1 : 1);
-                if (target < 0) ed.Move(CaretMove.Start, shift);
-                else if (target >= layout.LineCount) ed.Move(CaretMove.End, shift);
-                else ed.MoveTo(FromDisplay(ed, layout.HitTestLine(target, _stickyX - layout.AlignOffset(target, width))), shift);
-                vertical = true;
+                {
+                    bool up = keyEvent.Key == Keys.Up;
+                    // A one-line field with its own OnKey sees Up and Down (a search field moving through its results);
+                    // one without takes the caret to the start or end.
+                    // So does one offering suggestions, its list moving instead of its caret.
+                    if ((!editor.Multiline || editor.Suggesting)
+                        && !shift
+                        && _nodes[node].HasInput
+                        && _inputs[node].Key != null)
+                    {
+                        return EditResult.None;
+                    }
+
+                    if (!editor.Multiline || _texts[node] is not { } layout)
+                    {
+                        editor.Move(up ? CaretMove.Start : CaretMove.End, shift);
+                        break;
+                    }
+
+                    int caret = DisplayCaret(node), line = layout.LineOf(caret);
+                    float width = MathF.Max(0, _nodes[node].Rect.Width - _nodes[node].Layout.Padding.Horizontal);
+                    if (float.IsNaN(_stickyX))
+                    {
+                        _stickyX = layout.CaretX(caret, line) + layout.AlignOffset(line, width);
+                    }
+
+                    int target = line + (up ? -1 : 1);
+                    if (target < 0)
+                    {
+                        editor.Move(CaretMove.Start, shift);
+                    }
+                    else if (target >= layout.LineCount)
+                    {
+                        editor.Move(CaretMove.End, shift);
+                    }
+                    else
+                    {
+                        float lineX = _stickyX - layout.AlignOffset(target, width);
+                        editor.MoveTo(FromDisplay(editor, layout.HitTestLine(target, lineX)), shift);
+                    }
+
+                    vertical = true;
+                    break;
+                }
+            case Keys.Backspace:
+                editor.DeleteBackward(word: ctrl && !_nodes[node].Masked);
                 break;
-            }
-            case Keys.Backspace: ed.DeleteBackward(word: ctrl && !_nodes[n].Masked); break;
-            case Keys.Delete: ed.DeleteForward(word: ctrl && !_nodes[n].Masked); break;
+            case Keys.Delete:
+                editor.DeleteForward(word: ctrl && !_nodes[node].Masked);
+                break;
             case Keys.Enter:
             case Keys.KeypadEnter:
                 // The app's to handle: submit, or pick the suggestion.
-                if (!ed.Multiline || ed.EnterSends && !shift || ed.Suggesting) return EditResult.None;
-                ed.Insert("\n");
+                if (!editor.Multiline || editor.EnterSends && !shift || editor.Suggesting)
+                {
+                    return EditResult.None;
+                }
+
+                editor.Insert("\n");
                 break;
             case Keys.Escape:
                 // A field with its own OnKey sees Escape first (a search field clears on it, then can call
                 // Focus(-1) to leave); one without leaves the field.
-                if (_nodes[n].HasInput && _inputs[n].Key != null) return EditResult.None;
-                if (InDismissible(n)) return EditResult.None; // closes the dialog or popup it is in
+                if (_nodes[node].HasInput && _inputs[node].Key != null)
+                {
+                    return EditResult.None;
+                }
+
+                if (InDismissible(node))
+                {
+                    return EditResult.None; // closes the dialog or popup it is in
+                }
+
                 SetFocus(-1);
                 return EditResult.Handled;
             case Keys.Tab:
             case Keys.PageUp:
             case Keys.PageDown:
                 return EditResult.None;
-            case 'a' when ctrl: ed.SelectAll(); break;
+            case 'a' when ctrl:
+                editor.SelectAll();
+                break;
             case 'c' when ctrl:
-                if (ed.HasSelection && !_nodes[n].Masked) host?.SetClipboardText(ed.SelectedText); // a password isn't copied
+                if (editor.HasSelection && !_nodes[node].Masked)
+                {
+                    host?.SetClipboardText(editor.SelectedText); // a password isn't copied
+                }
+
                 break;
             case 'x' when ctrl:
-                if (ed.HasSelection && !_nodes[n].Masked)
+                if (editor.HasSelection && !_nodes[node].Masked)
                 {
-                    host?.SetClipboardText(ed.SelectedText);
-                    ed.DeleteBackward();
+                    host?.SetClipboardText(editor.SelectedText);
+                    editor.DeleteBackward();
                 }
+
                 break;
             case 'v' when ctrl:
                 if (host != null)
                 {
                     int length = host.GetClipboardText(ref _clipboard);
-                    if (length > 0 && !ChipText(_clipboard.AsSpan(0, length))) ed.Insert(_clipboard.AsSpan(0, length));
+                    if (length > 0 && !ChipText(_clipboard.AsSpan(0, length)))
+                    {
+                        editor.Insert(_clipboard.AsSpan(0, length));
+                    }
                 }
+
                 break;
             case 'z' when ctrl:
-                if (shift) ed.Redo();
-                else ed.Undo();
+                if (shift)
+                {
+                    editor.Redo();
+                }
+                else
+                {
+                    editor.Undo();
+                }
+
                 break;
-            case 'y' when ctrl: ed.Redo(); break;
+            case 'y' when ctrl:
+                editor.Redo();
+                break;
             default:
                 // Other shortcuts belong to the app; plain keys type (their text comes separately).
-                if (ctrl || (ev.Modifiers & KeyModifiers.Alt) != 0 || (ev.Key & (1 << 30)) != 0) return EditResult.None;
+                if (ctrl || (keyEvent.Modifiers & KeyModifiers.Alt) != 0 || (keyEvent.Key & (1 << 30)) != 0)
+                {
+                    return EditResult.None;
+                }
+
                 return EditResult.Handled;
         }
-        if (!vertical) _stickyX = float.NaN;
-        if (ed.TextVersion != textVersion)
+
+        if (!vertical)
+        {
+            _stickyX = float.NaN;
+        }
+
+        if (editor.TextVersion != textVersion)
         {
             ComboEdited();
             return EditResult.TextChanged;
         }
-        SyncEditor(n);
+
+        SyncEditor(node);
         return EditResult.Handled;
     }
 
@@ -3800,36 +5897,58 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <see cref="PlatformEventKind.TextInput"/> (committed text: typed over the selection) or
     /// <see cref="PlatformEventKind.TextEditing"/> (the IME's composition) for the focused field.
     /// </summary>
-    public EditResult EditorText(in PlatformEvent ev, double now)
+    public EditResult EditorText(in PlatformEvent textEvent, double now)
     {
-        EditResult r = EditorTextCore(in ev, now);
-        if (r == EditResult.TextChanged) _typed = true;
-        return r;
+        EditResult result = EditorTextCore(in textEvent, now);
+        if (result == EditResult.TextChanged)
+        {
+            _typed = true;
+        }
+
+        return result;
     }
 
-    private EditResult EditorTextCore(in PlatformEvent ev, double now)
+    private EditResult EditorTextCore(in PlatformEvent textEvent, double now)
     {
-        TextEditor? ed = FocusedEditor;
-        if (ed == null && FocusedRich != null)
+        TextEditor? editor = FocusedEditor;
+        if (editor == null && FocusedRich != null)
         {
             _now = now;
             LastCommands = 0;
-            return RichText(in ev);
+            return RichText(in textEvent);
         }
-        if (ed == null) return EditResult.None;
+
+        if (editor == null)
+        {
+            return EditResult.None;
+        }
+
         _now = now;
         LastCommands = 0;
         _stickyX = float.NaN;
-        if (ev.Kind == PlatformEventKind.TextEditing)
+        if (textEvent.Kind == PlatformEventKind.TextEditing)
         {
-            int version = ed.Version;
-            ed.SetPreedit(PlatformEvent.GetText(in ev), ev.EditCursor);
-            return ed.Version != version ? EditResult.TextChanged : EditResult.Handled;
+            int version = editor.Version;
+            editor.SetPreedit(PlatformEvent.GetText(in textEvent), textEvent.EditCursor);
+            return editor.Version != version ? EditResult.TextChanged : EditResult.Handled;
         }
-        if (ev.Kind != PlatformEventKind.TextInput) return EditResult.None;
-        if (!ed.Preedit.IsEmpty) ed.SetPreedit(default, 0);
-        if (ChipText(PlatformEvent.GetText(in ev))) return EditResult.TextChanged;
-        ed.Insert(PlatformEvent.GetText(in ev));
+
+        if (textEvent.Kind != PlatformEventKind.TextInput)
+        {
+            return EditResult.None;
+        }
+
+        if (!editor.Preedit.IsEmpty)
+        {
+            editor.SetPreedit(default, 0);
+        }
+
+        if (ChipText(PlatformEvent.GetText(in textEvent)))
+        {
+            return EditResult.TextChanged;
+        }
+
+        editor.Insert(PlatformEvent.GetText(in textEvent));
         ComboEdited();
         return EditResult.TextChanged;
     }
@@ -3842,10 +5961,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         area = default;
         caretX = 0;
-        if (FocusedRich != null) return RichInputArea(snapshot, out area, out caretX);
-        if (FocusedEditor == null || !_nodes[_focused].HasSentCaret) return false;
+        if (FocusedRich != null)
+        {
+            return RichInputArea(snapshot, out area, out caretX);
+        }
+
+        if (FocusedEditor == null || !_nodes[_focused].HasSentCaret)
+        {
+            return false;
+        }
+
         ref Node node = ref _nodes[_focused];
-        RectF rect = snapshot != null && snapshot.TryGetBounds(_focused + 1, out RectF presented) ? presented : node.SentRect;
+        RectF rect = snapshot != null && snapshot.TryGetBounds(_focused + 1, out RectF presented)
+            ? presented
+            : node.SentRect;
         area = new RectF(rect.X, rect.Y + node.SentCaret.Y, rect.Width, node.SentCaret.Z);
         caretX = Math.Clamp(node.SentCaret.X, 0, rect.Width);
         return true;
@@ -3863,130 +5992,170 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         for (int i = 0; i < _overlayCount; i++)
         {
-            int o = _overlays[i];
-            if (_nodes[o].Alive) Arrange(o, PlaceOverlay(o));
+            int overlay = _overlays[i];
+            if (_nodes[overlay].Alive)
+            {
+                Arrange(overlay, PlaceOverlay(overlay));
+            }
         }
     }
 
-    // Offset the compositor adds to visuals clipped by node c: c's own presented displacement minus its
+    // Offset the compositor adds to visuals clipped by node clip: its own presented displacement minus its
     // scroll offset (both from the last presented frame). Zero without a snapshot or a clip ancestor.
-    private Vector2 PresentedShift(int c)
+    private Vector2 PresentedShift(int clip)
     {
-        if (c < 0 || Snapshot == null || !Snapshot.TryGetBounds(c + 1, out RectF presented)) return default;
-        Vector2 shift = new(presented.X - _nodes[c].SentRect.X, presented.Y - _nodes[c].SentRect.Y);
-        if (_nodes[c].Layout.Scroll != ScrollMode.None && Snapshot.TryGetScrollOffset(c + 1, out Vector2 scroll)) shift -= scroll;
+        if (clip < 0 || Snapshot == null || !Snapshot.TryGetBounds(clip + 1, out RectF presented))
+        {
+            return default;
+        }
+
+        Vector2 shift = new(presented.X - _nodes[clip].SentRect.X, presented.Y - _nodes[clip].SentRect.Y);
+        if (_nodes[clip].Layout.Scroll != ScrollMode.None && Snapshot.TryGetScrollOffset(clip + 1, out Vector2 scroll))
+        {
+            shift -= scroll;
+        }
+
         return shift;
     }
 
     // Window-space placement against the anchor's on-screen rect, converted back into the popup's own
     // scroll context (it moves with its clip ancestor's scrolling, like the anchor does).
-    private RectF PlaceOverlay(int o)
+    private RectF PlaceOverlay(int overlay)
     {
-        ref Node node = ref _nodes[o];
+        ref Node node = ref _nodes[overlay];
         if (node.Scrim || node.Modal)
         {
             // A scrim covers the window; a dialog sits in its middle, kept DialogMargin from the edges.
             RectF screen = _nodes[0].Rect;
-            RectF r = screen;
+            RectF rect = screen;
             if (node.Modal)
             {
-                float dw = MathF.Min(node.Measured.X, MathF.Max(0, screen.Width - 2 * DialogMargin));
-                float dh = MathF.Min(node.Measured.Y, MathF.Max(0, screen.Height - 2 * DialogMargin));
+                float dialogWidth = MathF.Min(node.Measured.X, MathF.Max(0, screen.Width - (2 * DialogMargin)));
+                float dialogHeight = MathF.Min(node.Measured.Y, MathF.Max(0, screen.Height - (2 * DialogMargin)));
                 float top = node.DialogTop > 0
-                    ? MathF.Min(node.DialogTop, MathF.Max(DialogMargin, screen.Height - DialogMargin - dh))
-                    : (screen.Height - dh) / 2;
-                r = new RectF(MathF.Round(screen.X + (screen.Width - dw) / 2), MathF.Round(screen.Y + top), dw, dh);
+                    ? MathF.Min(node.DialogTop, MathF.Max(DialogMargin, screen.Height - DialogMargin - dialogHeight))
+                    : (screen.Height - dialogHeight) / 2;
+                float left = MathF.Round(screen.X + ((screen.Width - dialogWidth) / 2));
+                rect = new RectF(left, MathF.Round(screen.Y + top), dialogWidth, dialogHeight);
             }
+
             Vector2 at = PresentedShift(node.SentClip);
-            return new RectF(r.X - at.X, r.Y - at.Y, r.Width, r.Height);
+            return new RectF(rect.X - at.X, rect.Y - at.Y, rect.Width, rect.Height);
         }
+
         if (node.Part == ControlPart.Toasts)
         {
             // Toasts stack up from the window's bottom right corner.
             RectF win0 = _nodes[0].Rect;
-            float tw = MathF.Min(node.Measured.X, MathF.Max(0, win0.Width - 2 * ToastMargin));
-            float th = MathF.Min(node.Measured.Y, MathF.Max(0, win0.Height - 2 * ToastMargin));
+            float toastWidth = MathF.Min(node.Measured.X, MathF.Max(0, win0.Width - (2 * ToastMargin)));
+            float toastHeight = MathF.Min(node.Measured.Y, MathF.Max(0, win0.Height - (2 * ToastMargin)));
             Vector2 at = PresentedShift(node.SentClip);
-            return new RectF(win0.Right - ToastMargin - tw - at.X, win0.Bottom - ToastMargin - th - at.Y, tw, th);
+            float left = win0.Right - ToastMargin - toastWidth - at.X;
+            float top = win0.Bottom - ToastMargin - toastHeight - at.Y;
+            return new RectF(left, top, toastWidth, toastHeight);
         }
-        RectF a;
-        float Gap = PopupGap;
+
+        RectF anchorRect;
+        float gap = PopupGap;
         const float Margin = PopupGap;
         if (node.HasPoint)
         {
-            a = new RectF(node.Point.X, node.Point.Y, 0, 0); // already in window space; opens right at the point
-            Gap = 0;
+            // already in window space; opens right at the point
+            anchorRect = new RectF(node.Point.X, node.Point.Y, 0, 0);
+            gap = 0;
         }
         else
         {
             int anchor = node.AnchorNode >= 0 && _nodes[node.AnchorNode].Alive ? node.AnchorNode : node.Parent;
             Vector2 anchorShift = PresentedShift(_nodes[anchor].SentClip);
-            a = _nodes[anchor].Rect;
-            a = new RectF(a.X + anchorShift.X, a.Y + anchorShift.Y, a.Width, a.Height);
+            anchorRect = _nodes[anchor].Rect;
+            anchorRect = new RectF(
+                anchorRect.X + anchorShift.X,
+                anchorRect.Y + anchorShift.Y,
+                anchorRect.Width,
+                anchorRect.Height);
         }
+
         RectF win = _nodes[0].Rect;
 
-        float w = node.Measured.X, h = node.Measured.Y;
+        float width = node.Measured.X, height = node.Measured.Y;
         if (node.Follow)
         {
             // A drag preview stays under the pointer: kept inside the window, never flipped to the other side.
-            float fx = MathF.Max(win.X, MathF.Min(a.X, win.Right - w)), fy = MathF.Max(win.Y, MathF.Min(a.Y, win.Bottom - h));
+            float followX = MathF.Max(win.X, MathF.Min(anchorRect.X, win.Right - width));
+            float followY = MathF.Max(win.Y, MathF.Min(anchorRect.Y, win.Bottom - height));
             // On whole device pixels: at a fraction, each line of text and each icon inside snapped to pixels on its
             // own, at different moments, and they stepped a pixel against each other and the card's edges as it moved.
             Vector2 shift = PresentedShift(node.SentClip);
-            float px = PixelScale;
-            return new RectF(PixelSnap.Round((fx - shift.X) * px) / px, PixelSnap.Round((fy - shift.Y) * px) / px, w, h);
+            float pixelScale = PixelScale;
+            float snappedX = PixelSnap.Round((followX - shift.X) * pixelScale) / pixelScale;
+            float snappedY = PixelSnap.Round((followY - shift.Y) * pixelScale) / pixelScale;
+            return new RectF(snappedX, snappedY, width, height);
         }
-        if (node.MatchAnchorWidth) w = MathF.Max(w, a.Width);
-        w = MathF.Min(w, MathF.Max(0, win.Width - 2 * Margin));
+
+        if (node.MatchAnchorWidth)
+        {
+            width = MathF.Max(width, anchorRect.Width);
+        }
+
+        width = MathF.Min(width, MathF.Max(0, win.Width - (2 * Margin)));
         float x, y;
         if (node.Placement is PopupPlacement.Below or PopupPlacement.Above or PopupPlacement.BelowEnd
             or PopupPlacement.AboveEnd)
         {
-            float below = win.Bottom - Margin - (a.Bottom + Gap), above = a.Y - Gap - (win.Y + Margin);
+            float below = win.Bottom - Margin - (anchorRect.Bottom + gap);
+            float above = anchorRect.Y - gap - (win.Y + Margin);
             bool down = node.Placement is PopupPlacement.Below or PopupPlacement.BelowEnd
-                ? h <= below || below >= above
-                : !(h <= above || above >= below);
-            h = MathF.Min(h, MathF.Max(0, down ? below : above));
-            y = down ? a.Bottom + Gap : a.Y - Gap - h;
+                ? height <= below || below >= above
+                : !(height <= above || above >= below);
+            height = MathF.Min(height, MathF.Max(0, down ? below : above));
+            y = down ? anchorRect.Bottom + gap : anchorRect.Y - gap - height;
             // Its start on the anchor's, or its end on the anchor's end; either way kept in the window.
             bool atEnd = node.Placement is PopupPlacement.BelowEnd or PopupPlacement.AboveEnd;
-            float start = atEnd ? a.Right - w : a.X;
-            x = MathF.Max(win.X + Margin, MathF.Min(start, win.Right - Margin - w));
+            float start = atEnd ? anchorRect.Right - width : anchorRect.X;
+            x = MathF.Max(win.X + Margin, MathF.Min(start, win.Right - Margin - width));
         }
         else
         {
-            h = MathF.Min(h, MathF.Max(0, win.Height - 2 * Margin));
-            float right = win.Right - Margin - (a.Right + Gap), left = a.X - Gap - (win.X + Margin);
+            height = MathF.Min(height, MathF.Max(0, win.Height - (2 * Margin)));
+            float right = win.Right - Margin - (anchorRect.Right + gap), left = anchorRect.X - gap - (win.X + Margin);
             bool toRight = node.Placement == PopupPlacement.Right
-                ? w <= right || right >= left
-                : !(w <= left || left >= right);
-            w = MathF.Min(w, MathF.Max(0, toRight ? right : left));
-            x = toRight ? a.Right + Gap : a.X - Gap - w;
-            y = MathF.Max(win.Y + Margin, MathF.Min(a.Y, win.Bottom - Margin - h));
+                ? width <= right || right >= left
+                : !(width <= left || left >= right);
+            width = MathF.Min(width, MathF.Max(0, toRight ? right : left));
+            x = toRight ? anchorRect.Right + gap : anchorRect.X - gap - width;
+            y = MathF.Max(win.Y + Margin, MathF.Min(anchorRect.Y, win.Bottom - Margin - height));
         }
+
         Vector2 own = PresentedShift(node.SentClip);
-        return new RectF(x - own.X, y - own.Y, w, h);
+        return new RectF(x - own.X, y - own.Y, width, height);
     }
 
     // An open popup that holds the keyboard: one with OnDismiss (a menu), or a dialog.
-    private bool HoldsKeys(int o) => _nodes[o].Alive && _nodes[o].Overlay && (_nodes[o].HasDismiss || _nodes[o].Modal);
+    private bool HoldsKeys(int overlay) =>
+        _nodes[overlay].Alive
+        && _nodes[overlay].Overlay
+        && (_nodes[overlay].HasDismiss || _nodes[overlay].Modal);
 
     private int TopDismissible()
     {
         for (int i = _overlayCount - 1; i >= 0; i--)
         {
-            int o = _overlays[i];
-            if (HoldsKeys(o)) return o;
+            int overlay = _overlays[i];
+            if (HoldsKeys(overlay))
+            {
+                return overlay;
+            }
         }
+
         return -1;
     }
 
-    // True when n is in the top dialog or popup: Escape there closes that, not only the field.
-    private bool InDismissible(int n)
+    // True when node is in the top dialog or popup: Escape there closes that, not only the field.
+    private bool InDismissible(int node)
     {
         int top = TopDismissible();
-        return top >= 0 && IsInside(n, top);
+        return top >= 0 && IsInside(node, top);
     }
 
     // The top-most open dialog, or -1.
@@ -3994,9 +6163,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         for (int i = _overlayCount - 1; i >= 0; i--)
         {
-            int o = _overlays[i];
-            if (_nodes[o].Alive && _nodes[o].Modal) return o;
+            int overlay = _overlays[i];
+            if (_nodes[overlay].Alive && _nodes[overlay].Modal)
+            {
+                return overlay;
+            }
         }
+
         return -1;
     }
 
@@ -4005,23 +6178,26 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         get
         {
-            int o = TopDismissible();
-            return o < 0 ? -1 : o + 1;
+            int overlay = TopDismissible();
+            return overlay < 0 ? -1 : overlay + 1;
         }
     }
 
-    /// <summary>True while a dialog is open and <paramref name="hitVisualId"/> is outside it: the input goes nowhere.</summary>
+    /// <summary>
+    /// True while a dialog is open and <paramref name="hitVisualId"/> is outside it: the input goes nowhere.
+    /// </summary>
     public bool ModalBlocks(int hitVisualId)
     {
-        int m = TopModal();
-        return m >= 0 && !IsInside(NodeOf(hitVisualId), m);
+        int modal = TopModal();
+        return modal >= 0 && !IsInside(NodeOf(hitVisualId), modal);
     }
 
     /// <summary>
     /// A press on <paramref name="hitVisualId"/>: if it is outside the top-most dismissible popup,
     /// returns that popup's dismiss message. The press should then go no further.
     /// </summary>
-    public bool TryDismissOutside(int hitVisualId, out TMsg message) => TryDismissOutside(hitVisualId, out message, out _);
+    public bool TryDismissOutside(int hitVisualId, out TMsg message) =>
+        TryDismissOutside(hitVisualId, out message, out _);
 
     /// <summary>
     /// As <see cref="TryDismissOutside(int, out TMsg)"/>, closing every open menu the press is outside of at once: the
@@ -4032,32 +6208,52 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         message = default;
         insideMenu = false;
-        int o = TopDismissible();
-        if (o < 0 || _nodes[o].Modal) return false;
-        int hit = NodeOf(hitVisualId);
-        if (IsInside(hit, o)) return false;
-        int target = o;
-        for (int a = _nodes[o].Parent; a >= 0; a = _nodes[a].Parent)
+        int overlay = TopDismissible();
+        if (overlay < 0 || _nodes[overlay].Modal)
         {
-            if (!_nodes[a].Overlay) continue;
-            if (_nodes[a].Modal || !_nodes[a].HasDismiss) break;
-            if (IsInside(hit, a))
+            return false;
+        }
+
+        int hit = NodeOf(hitVisualId);
+        if (IsInside(hit, overlay))
+        {
+            return false;
+        }
+
+        int target = overlay;
+        for (int ancestor = _nodes[overlay].Parent; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
+        {
+            if (!_nodes[ancestor].Overlay)
             {
-                insideMenu = _nodes[a].MenuPart == MenuPart.Menu;
+                continue;
+            }
+
+            if (_nodes[ancestor].Modal || !_nodes[ancestor].HasDismiss)
+            {
                 break;
             }
-            target = a;
+
+            if (IsInside(hit, ancestor))
+            {
+                insideMenu = _nodes[ancestor].MenuPart == MenuPart.Menu;
+                break;
+            }
+
+            target = ancestor;
         }
+
         message = _dismiss[target];
         return true;
     }
 
-    /// <summary>Escape: the top-most dismissible popup's dismiss message (none for a dialog without <c>OnDismiss</c>).</summary>
+    /// <summary>
+    /// Escape: the top-most dismissible popup's dismiss message (none for a dialog without <c>OnDismiss</c>).
+    /// </summary>
     public bool TryDismissTop(out TMsg message)
     {
-        int o = TopDismissible();
-        bool has = o >= 0 && _nodes[o].HasDismiss;
-        message = has ? _dismiss[o] : default;
+        int overlay = TopDismissible();
+        bool has = overlay >= 0 && _nodes[overlay].HasDismiss;
+        message = has ? _dismiss[overlay] : default;
         return has;
     }
 
@@ -4070,28 +6266,53 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         message = default;
         int top = TopDismissible();
-        if (top >= 0 && !_nodes[top].Modal) return false;
-        if (_focused >= 0 && _editors[_focused] is { Multiline: true, EnterSends: false }) return false; // a new line, not the default
-        int d = DefaultIn(top >= 0 ? top : 0);
-        if (d < 0) return false;
-        message = _clicks[d];
+        if (top >= 0 && !_nodes[top].Modal)
+        {
+            return false;
+        }
+
+        if (_focused >= 0 && _editors[_focused] is { Multiline: true, EnterSends: false })
+        {
+            return false; // a new line, not the default
+        }
+
+        int defaultControl = DefaultIn(top >= 0 ? top : 0);
+        if (defaultControl < 0)
+        {
+            return false;
+        }
+
+        message = _clicks[defaultControl];
         return true;
     }
 
-    // A dialog that asks for a line of text opens on its first single-line field; Enter there still presses the default.
+    // A dialog that asks for a line of text opens on its first single-line field; Enter there still presses the
+    // default.
     private int FieldIn(int dialog)
     {
         int end = NextOutside(dialog);
-        for (int n = _nodes[dialog].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
-            if (_editors[n] is { Multiline: false } && IsFocusable(n)) return n;
+        for (int node = _nodes[dialog].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+        {
+            if (_editors[node] is { Multiline: false } && IsFocusable(node))
+            {
+                return node;
+            }
+        }
+
         return -1;
     }
 
     private int DefaultIn(int dialog)
     {
         int end = NextOutside(dialog);
-        for (int n = _nodes[dialog].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
-            if (_nodes[n].IsDefault && _nodes[n].HasClick && !_nodes[n].Disabled) return n;
+        for (int node = _nodes[dialog].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+        {
+            if (_nodes[node].IsDefault && _nodes[node].HasClick && !_nodes[node].Disabled)
+            {
+                return node;
+            }
+        }
+
         return -1;
     }
 
@@ -4104,13 +6325,22 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool TryContextMenu(int hitVisualId, out TMsg message)
     {
         message = default;
-        for (int n = NodeOf(hitVisualId); n >= 0; n = _nodes[n].Parent)
+        for (int node = NodeOf(hitVisualId); node >= 0; node = _nodes[node].Parent)
         {
-            if (_nodes[n].Disabled) return false;
-            if (!_nodes[n].HasContextMenu) continue;
-            message = _contextMenus[n];
+            if (_nodes[node].Disabled)
+            {
+                return false;
+            }
+
+            if (!_nodes[node].HasContextMenu)
+            {
+                continue;
+            }
+
+            message = _contextMenus[node];
             return true;
         }
+
         return false;
     }
 
@@ -4122,12 +6352,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         message = default;
         point = default;
-        if (_focused < 0 || !_nodes[_focused].Alive) return false;
-        if (!TryContextMenu(_focused + 1, out message)) return false;
+        if (_focused < 0 || !_nodes[_focused].Alive)
+        {
+            return false;
+        }
+
+        if (!TryContextMenu(_focused + 1, out message))
+        {
+            return false;
+        }
         // On screen as a popup anchored to it would be: its layout rect moved with its clip ancestor's scrolling.
-        RectF r = _nodes[_focused].Rect;
+        RectF rect = _nodes[_focused].Rect;
         Vector2 shift = PresentedShift(_nodes[_focused].SentClip);
-        point = new Vector2(r.X + shift.X, r.Bottom + shift.Y);
+        point = new Vector2(rect.X + shift.X, rect.Bottom + shift.Y);
         return true;
     }
 
@@ -4141,15 +6378,25 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         message = default;
         int top = TopDismissible();
         menuOpen = top >= 0;
-        int start = top >= 0 ? top : 0, end = top >= 0 ? NextOutside(top) : -1;
-        if (_highWater == 0 || !_nodes[start].Alive) return false;
-        for (int n = start; n >= 0 && n != end; n = NextPreOrder(n))
+        int start = top >= 0 ? top : 0;
+        int end = top >= 0 ? NextOutside(top) : -1;
+        if (_highWater == 0 || !_nodes[start].Alive)
         {
-            ref Node node = ref _nodes[n];
-            if (!node.HasClick || node.Disabled || !node.Shortcut.Matches(key, modifiers)) continue;
-            message = _clicks[n];
+            return false;
+        }
+
+        for (int index = start; index >= 0 && index != end; index = NextPreOrder(index))
+        {
+            ref Node node = ref _nodes[index];
+            if (!node.HasClick || node.Disabled || !node.Shortcut.Matches(key, modifiers))
+            {
+                continue;
+            }
+
+            message = _clicks[index];
             return true;
         }
+
         return false;
     }
 
@@ -4166,10 +6413,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private bool _pressKeptFocus; // the last press was in a KeepsFocus element, with something focused
     private bool _menuSwitch; // the next menu to open was asked for with Left or Right from its neighbour's
 
-    private bool IsInside(int n, int ancestor)
+    private bool IsInside(int node, int ancestor)
     {
-        for (; n >= 0; n = _nodes[n].Parent)
-            if (n == ancestor) return true;
+        for (; node >= 0; node = _nodes[node].Parent)
+        {
+            if (node == ancestor)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -4181,13 +6434,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         bool closed = false;
         while (_menuDepth > 0)
         {
-            int p = _menuPopup[_menuDepth - 1];
-            if (p >= 0 && HoldsKeys(p)) break;
+            int popup = _menuPopup[_menuDepth - 1];
+            if (popup >= 0 && HoldsKeys(popup))
+            {
+                break;
+            }
+
             --_menuDepth;
             restore = _menuReturn[_menuDepth];
             restoreQuiet = _menuReturnQuiet[_menuDepth];
             closed = true;
         }
+
         int top = TopDismissible();
         if (closed)
         {
@@ -4196,8 +6454,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             {
                 // A button pressed to open the menu, and the menu closed with the pointer (a pick, a press outside):
                 // the focus goes back without the ring, as a browser's :focus-visible. A key closing it shows it.
-                if (restoreQuiet && PointerLed) QuietFocus(restore);
-                else SetFocus(restore);
+                if (restoreQuiet && PointerLed)
+                {
+                    QuietFocus(restore);
+                }
+                else
+                {
+                    SetFocus(restore);
+                }
             }
         }
         // A newly opened one.
@@ -4216,23 +6480,46 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _menuPopup[_menuDepth] = top;
             _menuReturnQuiet[_menuDepth] = !switched && _quietFocus;
             _menuReturn[_menuDepth++] = switched ? title : _focused;
-            if (_nodes[top].SelectPart == SelectPart.List) SelectOpened(top);
-            else if (_nodes[top].Part == ControlPart.FieldPopup) FieldOpened(top);
+            if (_nodes[top].SelectPart == SelectPart.List)
+            {
+                SelectOpened(top);
+            }
+            else if (_nodes[top].Part == ControlPart.FieldPopup)
+            {
+                FieldOpened(top);
+            }
             else if (_nodes[top].Modal)
             {
-                int d = FieldIn(top);
-                if (d < 0) d = DefaultIn(top);
-                if (d >= 0) SetFocus(d);
-                else MenuEdge(top, last: false);
+                int field = FieldIn(top);
+                if (field < 0)
+                {
+                    field = DefaultIn(top);
+                }
+
+                if (field >= 0)
+                {
+                    SetFocus(field);
+                }
+                else
+                {
+                    MenuEdge(top, last: false);
+                }
             }
             else if (_pressKeptFocus && !switched)
             {
                 // Opened by a press in a toolbar: its first item takes the keys, without the ring; closing it gives the
                 // focus back to the editor.
                 _pressKeptFocus = false;
-                if (MenuEdge(top, last: false) && _focused >= 0) { _quietFocus = true; SyncPaint(_focused, interaction: true); }
+                if (MenuEdge(top, last: false) && _focused >= 0)
+                {
+                    _quietFocus = true;
+                    SyncPaint(_focused, interaction: true);
+                }
             }
-            else if (_focused >= 0 && !_pressFocus || switched) MenuEdge(top, last: false); // a press's quiet focus isn't a keyboard open
+            else if (_focused >= 0 && !_pressFocus || switched)
+            {
+                MenuEdge(top, last: false); // a press's quiet focus isn't a keyboard open
+            }
         }
     }
 
@@ -4240,22 +6527,40 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         int target = -1;
         int end = NextOutside(menu);
-        for (int n = _nodes[menu].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
+        for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
         {
-            if (!IsFocusable(n)) continue;
-            target = n;
-            if (!last) break;
+            if (!IsFocusable(node))
+            {
+                continue;
+            }
+
+            target = node;
+            if (!last)
+            {
+                break;
+            }
         }
-        if (target < 0) return false;
+
+        if (target < 0)
+        {
+            return false;
+        }
+
         SetFocus(target);
         return true;
     }
 
-    // The first node after n's subtree in pre-order, or -1.
-    private int NextOutside(int n)
+    // The first node after node's subtree in pre-order, or -1.
+    private int NextOutside(int node)
     {
-        for (; n >= 0; n = _nodes[n].Parent)
-            if (_nodes[n].NextSibling >= 0) return _nodes[n].NextSibling;
+        for (; node >= 0; node = _nodes[node].Parent)
+        {
+            if (_nodes[node].NextSibling >= 0)
+            {
+                return _nodes[node].NextSibling;
+            }
+        }
+
         return -1;
     }
 
@@ -4267,35 +6572,78 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool MenuKey(int key, bool shift, double now)
     {
         int menu = TopDismissible();
-        if (menu < 0 || _nodes[menu].Part == ControlPart.FieldPopup) return false; // a calendar's or picker's keys are its own
+        if (menu < 0 || _nodes[menu].Part == ControlPart.FieldPopup)
+        {
+            return false; // a calendar's or picker's keys are its own
+        }
+
         _now = now;
         LastCommands = 0;
         bool inside = _focused >= 0 && IsInside(_focused, menu);
         switch (key)
         {
-            case Keys.Home: return MenuEdge(menu, last: false);
-            case Keys.End: return MenuEdge(menu, last: true);
+            case Keys.Home:
+                return MenuEdge(menu, last: false);
+            case Keys.End:
+                return MenuEdge(menu, last: true);
             case Keys.Up:
             case Keys.Down:
             case Keys.Tab:
-            {
-                bool backward = key == Keys.Up || (key == Keys.Tab && shift);
-                if (!inside) return MenuEdge(menu, last: backward);
-                int end = NextOutside(menu), prev = -1, first = -1, last = -1, next = -1;
-                bool passed = false;
-                for (int n = _nodes[menu].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
                 {
-                    if (n == _focused) { passed = true; continue; }
-                    if (!IsFocusable(n)) continue;
-                    if (first < 0) first = n;
-                    last = n;
-                    if (!passed) prev = n;
-                    else if (next < 0) next = n;
+                    bool backward = key == Keys.Up || (key == Keys.Tab && shift);
+                    if (!inside)
+                    {
+                        return MenuEdge(menu, last: backward);
+                    }
+
+                    int end = NextOutside(menu), prev = -1, first = -1, last = -1, next = -1;
+                    bool passed = false;
+                    for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+                    {
+                        if (node == _focused)
+                        {
+                            passed = true;
+                            continue;
+                        }
+
+                        if (!IsFocusable(node))
+                        {
+                            continue;
+                        }
+
+                        if (first < 0)
+                        {
+                            first = node;
+                        }
+
+                        last = node;
+                        if (!passed)
+                        {
+                            prev = node;
+                        }
+                        else if (next < 0)
+                        {
+                            next = node;
+                        }
+                    }
+
+                    int target;
+                    if (backward)
+                    {
+                        target = prev >= 0 ? prev : last;
+                    }
+                    else
+                    {
+                        target = next >= 0 ? next : first;
+                    }
+
+                    if (target >= 0)
+                    {
+                        SetFocus(target);
+                    }
+
+                    return true;
                 }
-                int target = backward ? (prev >= 0 ? prev : last) : (next >= 0 ? next : first);
-                if (target >= 0) SetFocus(target);
-                return true;
-            }
             case >= 'a' and <= 'z' or >= '0' and <= '9' when _nodes[menu].MenuPart == MenuPart.Menu:
                 return MenuTypeAhead(menu, (char)key);
             default:
@@ -4304,86 +6652,168 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     // A letter or digit in a menu: focus moves to the next item after the focused one whose label starts with it.
-    private bool MenuTypeAhead(int menu, char c)
+    private bool MenuTypeAhead(int menu, char letter)
     {
         int end = NextOutside(menu), first = -1, next = -1;
         bool passed = _focused < 0 || !IsInside(_focused, menu);
-        for (int n = _nodes[menu].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
+        for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
         {
-            if (n == _focused) { passed = true; continue; }
-            if (_nodes[n].Overlay) { n = LastInSubtree(n); continue; } // not into a submenu
-            if (!IsFocusable(n) || char.ToLowerInvariant(FirstLetter(n)) != c) continue;
-            if (first < 0) first = n;
-            if (passed && next < 0) next = n;
+            if (node == _focused)
+            {
+                passed = true;
+                continue;
+            }
+
+            if (_nodes[node].Overlay)
+            { node = LastInSubtree(node); continue; } // not into a submenu
+
+            if (!IsFocusable(node) || char.ToLowerInvariant(FirstLetter(node)) != letter)
+            {
+                continue;
+            }
+
+            if (first < 0)
+            {
+                first = node;
+            }
+
+            if (passed && next < 0)
+            {
+                next = node;
+            }
         }
+
         int target = next >= 0 ? next : first;
-        if (target >= 0) SetFocus(target);
+        if (target >= 0)
+        {
+            SetFocus(target);
+        }
+
         return true;
     }
 
-    private int LastInSubtree(int n)
+    private int LastInSubtree(int node)
     {
-        while (_nodes[n].FirstChild >= 0)
+        while (_nodes[node].FirstChild >= 0)
         {
-            int c = _nodes[n].FirstChild;
-            while (_nodes[c].NextSibling >= 0) c = _nodes[c].NextSibling;
-            n = c;
+            int child = _nodes[node].FirstChild;
+            while (_nodes[child].NextSibling >= 0)
+            {
+                child = _nodes[child].NextSibling;
+            }
+
+            node = child;
         }
-        return n;
+
+        return node;
     }
 
-    // The first non-space character of the first text in n's subtree, or '\0'.
-    private char FirstLetter(int n)
+    // The first non-space character of the first text in node's subtree, or '\0'.
+    private char FirstLetter(int node)
     {
-        int end = NextOutside(n);
-        for (int c = n; c >= 0 && c != end; c = NextPreOrder(c))
+        int end = NextOutside(node);
+        for (int descendant = node; descendant >= 0 && descendant != end; descendant = NextPreOrder(descendant))
         {
-            if (!_nodes[c].HasText || _texts[c] is not { } layout) continue;
-            foreach (char ch in layout.Text)
-                if (!char.IsWhiteSpace(ch)) return ch;
+            if (!_nodes[descendant].HasText || _texts[descendant] is not { } layout)
+            {
+                continue;
+            }
+
+            foreach (char letter in layout.Text)
+            {
+                if (!char.IsWhiteSpace(letter))
+                {
+                    return letter;
+                }
+            }
+
             return '\0';
         }
+
         return '\0';
     }
 
     // Menu bars ---------------------------------------------------------------------------------------
 
-    // The title an open menu hangs from, through any submenus: the parent of the outermost menu holding n, if that
+    // The title an open menu hangs from, through any submenus: the parent of the outermost menu holding node, if that
     // is a menu bar's title.
-    private int TitleOf(int n)
+    private int TitleOf(int node)
     {
         int title = -1;
-        for (int a = n; a >= 0; a = _nodes[a].Parent)
-            if (_nodes[a].Overlay && _nodes[a].MenuPart == MenuPart.Menu)
-                title = _nodes[a].Parent;
+        for (int ancestor = node; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
+        {
+            if (_nodes[ancestor].Overlay && _nodes[ancestor].MenuPart == MenuPart.Menu)
+            {
+                title = _nodes[ancestor].Parent;
+            }
+        }
+
         return title >= 0 && _nodes[title].MenuPart == MenuPart.Title ? title : -1;
     }
 
-    // The menu (popup) holding n nearest it, or -1.
-    private int MenuOf(int n)
+    // The menu (popup) holding node nearest it, or -1.
+    private int MenuOf(int node)
     {
-        for (int a = n; a >= 0; a = _nodes[a].Parent)
-            if (_nodes[a].Overlay && _nodes[a].MenuPart == MenuPart.Menu) return a;
+        for (int ancestor = node; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
+        {
+            if (_nodes[ancestor].Overlay && _nodes[ancestor].MenuPart == MenuPart.Menu)
+            {
+                return ancestor;
+            }
+        }
+
         return -1;
     }
 
-    // The title next to t in its bar (wrapping), or the first or last with edge; skips disabled ones.
-    private int NeighbourTitle(int t, bool forward, bool edge)
+    // The title next to title in its bar (wrapping), or the first or last with edge; skips disabled ones.
+    private int NeighbourTitle(int title, bool forward, bool edge)
     {
         int prev = -1, next = -1, first = -1, last = -1;
         bool passed = false;
-        for (int c = _nodes[_nodes[t].Parent].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        for (int child = _nodes[_nodes[title].Parent].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            if (c == t) passed = true;
-            if (_nodes[c].MenuPart != MenuPart.Title || !IsFocusable(c)) continue;
-            if (first < 0) first = c;
-            last = c;
-            if (c == t) continue;
-            if (!passed) prev = c;
-            else if (next < 0) next = c;
+            if (child == title)
+            {
+                passed = true;
+            }
+
+            if (_nodes[child].MenuPart != MenuPart.Title || !IsFocusable(child))
+            {
+                continue;
+            }
+
+            if (first < 0)
+            {
+                first = child;
+            }
+
+            last = child;
+            if (child == title)
+            {
+                continue;
+            }
+
+            if (!passed)
+            {
+                prev = child;
+            }
+            else if (next < 0)
+            {
+                next = child;
+            }
         }
-        if (edge) return forward ? last : first;
-        return forward ? (next >= 0 ? next : first) : (prev >= 0 ? prev : last);
+
+        if (edge)
+        {
+            return forward ? last : first;
+        }
+
+        if (forward)
+        {
+            return next >= 0 ? next : first;
+        }
+
+        return prev >= 0 ? prev : last;
     }
 
     /// <summary>
@@ -4396,27 +6826,45 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         send = false;
         message = default;
-        if ((modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta | KeyModifiers.Shift)) != 0) return false;
-        if (key is not (Keys.Left or Keys.Right or Keys.Home or Keys.End or Keys.Down)) return false;
+        if ((modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta | KeyModifiers.Shift)) != 0)
+        {
+            return false;
+        }
+
+        if (key is not (Keys.Left or Keys.Right or Keys.Home or Keys.End or Keys.Down))
+        {
+            return false;
+        }
+
         _now = now;
         LastCommands = 0;
         int top = TopDismissible();
         if (top >= 0)
         {
-            if (_nodes[top].MenuPart != MenuPart.Menu || key is not (Keys.Left or Keys.Right)) return false;
+            if (_nodes[top].MenuPart != MenuPart.Menu || key is not (Keys.Left or Keys.Right))
+            {
+                return false;
+            }
+
             bool inside = _focused >= 0 && IsInside(_focused, top);
             if (key == Keys.Right && inside && _nodes[_focused].MenuPart == MenuPart.Sub && IsFocusable(_focused))
             {
                 if (_nodes[_focused].Expanded)
                 {
                     int sub = OpenMenuUnder(_focused);
-                    if (sub >= 0) MenuEdge(sub, last: false);
+                    if (sub >= 0)
+                    {
+                        MenuEdge(sub, last: false);
+                    }
+
                     return true;
                 }
+
                 send = true;
                 message = _clicks[_focused];
                 return true;
             }
+
             int parentMenu = _nodes[top].Parent >= 0 ? MenuOf(_nodes[top].Parent) : -1;
             if (key == Keys.Left && parentMenu >= 0 && _nodes[top].HasDismiss)
             {
@@ -4424,53 +6872,96 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 message = _dismiss[top];
                 return true;
             }
+
             int title = TitleOf(top);
-            if (title < 0) return false;
+            if (title < 0)
+            {
+                return false;
+            }
+
             int to = NeighbourTitle(title, key == Keys.Right, edge: false);
-            if (to < 0 || to == title) return true;
+            if (to < 0 || to == title)
+            {
+                return true;
+            }
+
             _menuSwitch = true;
             send = true;
             message = _clicks[to];
             return true;
         }
-        if (_focused < 0 || _nodes[_focused].MenuPart != MenuPart.Title) return false;
+
+        if (_focused < 0 || _nodes[_focused].MenuPart != MenuPart.Title)
+        {
+            return false;
+        }
+
         if (key == Keys.Down)
         {
-            if (!IsFocusable(_focused)) return false;
+            if (!IsFocusable(_focused))
+            {
+                return false;
+            }
+
             send = true;
             message = _clicks[_focused];
             return true;
         }
+
         int target = NeighbourTitle(_focused, key is Keys.Right or Keys.End, edge: key is Keys.Home or Keys.End);
-        if (target >= 0) SetFocus(target);
+        if (target >= 0)
+        {
+            SetFocus(target);
+        }
+
         return true;
     }
 
     private int OpenMenuUnder(int item)
     {
         int end = NextOutside(item);
-        for (int n = _nodes[item].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
-            if (_nodes[n].Overlay && _nodes[n].MenuPart == MenuPart.Menu) return n;
+        for (int node = _nodes[item].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+        {
+            if (_nodes[node].Overlay && _nodes[node].MenuPart == MenuPart.Menu)
+            {
+                return node;
+            }
+        }
+
         return -1;
     }
 
     /// <summary>F10: focuses the first title of the window's first menu bar. False if it has none.</summary>
     public bool FocusMenuBar(double now)
     {
-        if (_highWater == 0 || TopDismissible() >= 0) return false;
-        for (int n = 0; n >= 0; n = NextPreOrder(n))
+        if (_highWater == 0 || TopDismissible() >= 0)
         {
-            if (_nodes[n].MenuPart != MenuPart.Bar) continue;
-            for (int c = _nodes[n].FirstChild; c >= 0; c = _nodes[c].NextSibling)
-            {
-                if (_nodes[c].MenuPart != MenuPart.Title || !IsFocusable(c)) continue;
-                _now = now;
-                LastCommands = 0;
-                SetFocus(c);
-                return true;
-            }
             return false;
         }
+
+        for (int node = 0; node >= 0; node = NextPreOrder(node))
+        {
+            if (_nodes[node].MenuPart != MenuPart.Bar)
+            {
+                continue;
+            }
+
+            for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+            {
+                if (_nodes[child].MenuPart != MenuPart.Title || !IsFocusable(child))
+                {
+                    continue;
+                }
+
+                _now = now;
+                LastCommands = 0;
+                SetFocus(child);
+                return true;
+            }
+
+            return false;
+        }
+
         return false;
     }
 
@@ -4487,43 +6978,77 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         message = default;
         delayed = false;
         MenuHoverOpensNext = false;
-        int h = _hovered;
-        if (h < 0 || !_nodes[h].Alive || _nodes[h].Disabled) return false;
-        if (_nodes[h].MenuPart == MenuPart.Title)
+        int hovered = _hovered;
+        if (hovered < 0 || !_nodes[hovered].Alive || _nodes[hovered].Disabled)
         {
-            if (_nodes[h].Expanded) return false;
-            for (int c = _nodes[_nodes[h].Parent].FirstChild; c >= 0; c = _nodes[c].NextSibling)
-            {
-                if (c == h || _nodes[c].MenuPart != MenuPart.Title || !_nodes[c].Expanded) continue;
-                message = _clicks[h];
-                return true;
-            }
             return false;
         }
-        int menu = MenuOf(h);
-        if (menu < 0) return false;
+
+        if (_nodes[hovered].MenuPart == MenuPart.Title)
+        {
+            if (_nodes[hovered].Expanded)
+            {
+                return false;
+            }
+
+            for (int child = _nodes[_nodes[hovered].Parent].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+            {
+                if (child == hovered || _nodes[child].MenuPart != MenuPart.Title || !_nodes[child].Expanded)
+                {
+                    continue;
+                }
+
+                message = _clicks[hovered];
+                return true;
+            }
+
+            return false;
+        }
+
+        int menu = MenuOf(hovered);
+        if (menu < 0)
+        {
+            return false;
+        }
+
         delayed = true;
         // A submenu open under this menu, from another item: close it (the outermost one, which takes the rest).
         int top = TopDismissible();
-        if (top >= 0 && top != menu && IsInside(top, menu) && !IsInside(top, h))
+        if (top >= 0 && top != menu && IsInside(top, menu) && !IsInside(top, hovered))
         {
             int close = top;
-            for (int a = _nodes[top].Parent; a >= 0 && a != menu; a = _nodes[a].Parent)
-                if (_nodes[a].Overlay && _nodes[a].HasDismiss) close = a;
-            if (!_nodes[close].HasDismiss) return false;
+            for (int ancestor = _nodes[top].Parent;
+                ancestor >= 0 && ancestor != menu;
+                ancestor = _nodes[ancestor].Parent)
+            {
+                if (_nodes[ancestor].Overlay && _nodes[ancestor].HasDismiss)
+                {
+                    close = ancestor;
+                }
+            }
+
+            if (!_nodes[close].HasDismiss)
+            {
+                return false;
+            }
+
             message = _dismiss[close];
-            MenuHoverOpensNext = _nodes[h].MenuPart == MenuPart.Sub && !_nodes[h].Expanded;
+            MenuHoverOpensNext = _nodes[hovered].MenuPart == MenuPart.Sub && !_nodes[hovered].Expanded;
             return true;
         }
-        if (_nodes[h].MenuPart == MenuPart.Sub && !_nodes[h].Expanded && top == menu)
+
+        if (_nodes[hovered].MenuPart == MenuPart.Sub && !_nodes[hovered].Expanded && top == menu)
         {
-            message = _clicks[h];
+            message = _clicks[hovered];
             return true;
         }
+
         return false;
     }
 
-    /// <summary>Whether the last <see cref="MenuHover"/> closes a submenu on the way to opening the hovered one.</summary>
+    /// <summary>
+    /// Whether the last <see cref="MenuHover"/> closes a submenu on the way to opening the hovered one.
+    /// </summary>
     public bool MenuHoverOpensNext { get; private set; }
 
     /// <summary>Visual id of the element the pointer is over for <see cref="MenuHover"/>, or -1.</summary>
@@ -4533,10 +7058,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private int _tooltipOwner = -1;
 
-    private int TooltipAbove(int n)
+    private int TooltipAbove(int node)
     {
-        for (; n >= 0; n = _nodes[n].Parent)
-            if (_tooltips[n] != null) return n;
+        for (; node >= 0; node = _nodes[node].Parent)
+        {
+            if (_tooltips[node] != null)
+            {
+                return node;
+            }
+        }
+
         return -1;
     }
 
@@ -4545,19 +7076,33 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// or -1. While a dismissible popup (a menu) is open, only elements inside it have tooltips: a tooltip
     /// for the button that opened it would cover the menu.
     /// </summary>
-    public int TooltipOwnerVisualId => ActiveTooltipOwner() is int n && n >= 0 ? n + 1 : -1;
+    public int TooltipOwnerVisualId => ActiveTooltipOwner() is int owner && owner >= 0 ? owner + 1 : -1;
 
     /// <summary>Tooltip text of <see cref="TooltipOwnerVisualId"/>, or null.</summary>
-    public string? TooltipText => ActiveTooltipOwner() is int n && n >= 0 ? _tooltips[n] : null;
+    public string? TooltipText => ActiveTooltipOwner() is int owner && owner >= 0 ? _tooltips[owner] : null;
 
     private int ActiveTooltipOwner()
     {
         int owner = _tooltipOwner;
-        if (owner < 0) return -1;
-        int o = TopDismissible();
-        if (o < 0) return owner;
-        for (int n = owner; n >= 0; n = _nodes[n].Parent)
-            if (n == o) return owner;
+        if (owner < 0)
+        {
+            return -1;
+        }
+
+        int overlay = TopDismissible();
+        if (overlay < 0)
+        {
+            return owner;
+        }
+
+        for (int node = owner; node >= 0; node = _nodes[node].Parent)
+        {
+            if (node == overlay)
+            {
+                return owner;
+            }
+        }
+
         return -1;
     }
 
@@ -4568,78 +7113,122 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>True while a slider's knob, a divider, a column edge or the colour square is held.</summary>
     public bool DraggingSlider => _sliding >= 0 || _held >= 0;
 
-    // The column edge or colour square at or above n.
-    private int HandleAbove(int n)
+    // The column edge or colour square at or above node.
+    private int HandleAbove(int node)
     {
-        for (; n >= 0; n = _nodes[n].Parent)
+        for (; node >= 0; node = _nodes[node].Parent)
         {
-            if (_nodes[n].Disabled) return -1;
-            if (IsHandle(n)) return n;
-            if (_nodes[n].HasInput && _inputs[n].Drag != null) return -1; // an element's own drag comes first
+            if (_nodes[node].Disabled)
+            {
+                return -1;
+            }
+
+            if (IsHandle(node))
+            {
+                return node;
+            }
+
+            if (_nodes[node].HasInput && _inputs[node].Drag != null)
+            {
+                return -1; // an element's own drag comes first
+            }
         }
+
         return -1;
     }
 
-    private bool IsHandle(int n) => _nodes[n].Part is ControlPart.ColumnEdge or ControlPart.ColorPad && _controls[n] != null;
+    private bool IsHandle(int node) =>
+        _nodes[node].Part is ControlPart.ColumnEdge or ControlPart.ColorPad
+        && _controls[node] != null;
 
     // A held column edge keeps its leading edge under the pointer; the colour square follows it.
-    private bool DragHandle(int n, float x, float y, bool press)
+    private bool DragHandle(int node, float x, float y, bool press)
     {
-        RectF rect = PresentedRect(n);
-        if (_controls[n] is ColorState color)
-            return rect.Width > 0 && rect.Height > 0 && color.SetSv((x - rect.X) / rect.Width, 1 - (y - rect.Y) / rect.Height);
-        return DragColumnEdge(n, x, rect, press);
+        RectF rect = PresentedRect(node);
+        if (_controls[node] is ColorState color)
+        {
+            return rect.Width > 0
+                && rect.Height > 0
+                && color.SetSv((x - rect.X) / rect.Width, 1 - ((y - rect.Y) / rect.Height));
+        }
+
+        return DragColumnEdge(node, x, rect, press);
     }
 
     /// <summary>
-    /// Pointer pressed over a slider (or another element with <c>OnDrag</c>), a column edge or the colour square: focuses
-    /// it and holds it. Returns true if one took the press; <paramref name="changed"/> and its message if it moved.
+    /// Pointer pressed over a slider (or another element with <c>OnDrag</c>), a column edge or the colour square:
+    /// focuses it and holds it. Returns true if one took the press; <paramref name="changed"/> and its message if it
+    /// moved.
     /// </summary>
     public bool SliderPointerDown(int hitVisualId, float x, double now, out bool changed, out TMsg message) =>
         SliderPointerDown(hitVisualId, x, float.NaN, now, out changed, out message);
 
-    /// <summary>As <see cref="SliderPointerDown(int, float, double, out bool, out TMsg)"/>, with the pointer's y.</summary>
+    /// <summary>
+    /// As <see cref="SliderPointerDown(int, float, double, out bool, out TMsg)"/>, with the pointer's y.
+    /// </summary>
     public bool SliderPointerDown(int hitVisualId, float x, float y, double now, out bool changed, out TMsg message)
     {
-        int n = HandleAbove(NodeOf(hitVisualId));
-        if (n < 0)
+        int node = HandleAbove(NodeOf(hitVisualId));
+        if (node < 0)
         {
-            if (float.IsNaN(y)) y = MiddleY(HandlerAbove(NodeOf(hitVisualId), InputKind.Drag));
+            if (float.IsNaN(y))
+            {
+                y = MiddleY(HandlerAbove(NodeOf(hitVisualId), InputKind.Drag));
+            }
+
             return ElementPointerDown(hitVisualId, x, y, 1, KeyModifiers.None, now, out changed, out message);
         }
+
         _now = now;
         LastCommands = 0;
-        SetFocus(n);
-        _sliding = n;
-        changed = DragHandle(n, x, y, press: true);
-        message = _clicks[n];
+        SetFocus(node);
+        _sliding = node;
+        changed = DragHandle(node, x, y, press: true);
+        message = _clicks[node];
         return true;
     }
 
-    private float MiddleY(int n)
+    private float MiddleY(int node)
     {
-        if (n < 0) return 0;
-        RectF r = PresentedRect(n);
-        return r.Y + r.Height / 2;
+        if (node < 0)
+        {
+            return 0;
+        }
+
+        RectF rect = PresentedRect(node);
+        return rect.Y + (rect.Height / 2);
     }
 
-    /// <summary>While a slider (or a handle) is held, moves it to the pointer. Returns true while one is held.</summary>
-    public bool SliderPointerMove(float x, out bool changed, out TMsg message) => SliderPointerMove(x, float.NaN, out changed, out message);
+    /// <summary>
+    /// While a slider (or a handle) is held, moves it to the pointer. Returns true while one is held.
+    /// </summary>
+    public bool SliderPointerMove(float x, out bool changed, out TMsg message) =>
+        SliderPointerMove(x, float.NaN, out changed, out message);
 
     /// <summary>As <see cref="SliderPointerMove(float, out bool, out TMsg)"/>, with the pointer's y.</summary>
     public bool SliderPointerMove(float x, float y, out bool changed, out TMsg message)
     {
         changed = false;
         message = default;
-        int n = _sliding;
-        if (n < 0)
+        int node = _sliding;
+        if (node < 0)
         {
-            if (float.IsNaN(y)) y = MiddleY(_held);
+            if (float.IsNaN(y))
+            {
+                y = MiddleY(_held);
+            }
+
             return ElementPointerMove(x, y, out changed, out message);
         }
-        if (!_nodes[n].Alive || !IsHandle(n)) { _sliding = -1; return false; }
-        changed = DragHandle(n, x, y, press: false);
-        message = _clicks[n];
+
+        if (!_nodes[node].Alive || !IsHandle(node))
+        {
+            _sliding = -1;
+            return false;
+        }
+
+        changed = DragHandle(node, x, y, press: false);
+        message = _clicks[node];
         return true;
     }
 
@@ -4650,17 +7239,54 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public PointerCursor CursorAt(int hitVisualId, PointerCursor clickCursor = PointerCursor.Default)
     {
-        int n = _held >= 0 ? _held : _sliding >= 0 ? _sliding : NodeOf(hitVisualId);
-        for (; n >= 0; n = _nodes[n].Parent)
+        int index;
+        if (_held >= 0)
         {
-            ref Node node = ref _nodes[n];
-            if (node.Disabled) return PointerCursor.Default;
-            if (node.HasInput && _inputs[n].HasCursor) return _inputs[n].Cursor;
-            if (node.Part == ControlPart.ColumnEdge) return PointerCursor.ResizeHorizontal;
-            if (_editors[n] != null || node.Part == ControlPart.RichText) return PointerCursor.Text;
-            if (node.HasClick) return clickCursor;
-            if (node.Overlay) return PointerCursor.Default;
+            index = _held;
         }
+        else if (_sliding >= 0)
+        {
+            index = _sliding;
+        }
+        else
+        {
+            index = NodeOf(hitVisualId);
+        }
+
+        for (; index >= 0; index = _nodes[index].Parent)
+        {
+            ref Node node = ref _nodes[index];
+            if (node.Disabled)
+            {
+                return PointerCursor.Default;
+            }
+
+            if (node.HasInput && _inputs[index].HasCursor)
+            {
+                return _inputs[index].Cursor;
+            }
+
+            if (node.Part == ControlPart.ColumnEdge)
+            {
+                return PointerCursor.ResizeHorizontal;
+            }
+
+            if (_editors[index] != null || node.Part == ControlPart.RichText)
+            {
+                return PointerCursor.Text;
+            }
+
+            if (node.HasClick)
+            {
+                return clickCursor;
+            }
+
+            if (node.Overlay)
+            {
+                return PointerCursor.Default;
+            }
+        }
+
         return PointerCursor.Default;
     }
 
@@ -4672,6 +7298,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _sliding = -1;
             return true;
         }
+
         return ElementPointerUp(float.NaN, float.NaN, cancelled: false, out _, out _);
     }
 
@@ -4679,7 +7306,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// Arrow, Page and Home/End keys on a focused slider. Returns true if a slider is focused and the
     /// key is one of those; <paramref name="changed"/> and its message if the value moved.
     /// </summary>
-    public bool SliderKey(int key, out bool changed, out TMsg message) => SliderKey(key, KeyModifiers.None, out changed, out message);
+    public bool SliderKey(int key, out bool changed, out TMsg message) =>
+        SliderKey(key, KeyModifiers.None, out changed, out message);
 
     /// <summary>
     /// As <see cref="SliderKey(int, out bool, out TMsg)"/>, with modifiers: the focused element's step keys (a slider,
@@ -4690,10 +7318,25 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         changed = false;
         message = default;
         if (_focused >= 0 && _nodes[_focused].Part == ControlPart.ColorPad && _controls[_focused] is ColorState pad)
+        {
             return ColorPadKey(pad, key, modifiers, out changed, out message);
-        if (_focused < 0 || !_nodes[_focused].HasInput || _inputs[_focused].Step == null) return false;
-        if ((modifiers & ~KeyModifiers.Shift) != 0) return false;
-        if (StepOf(key, _inputs[_focused].StepAxis, out bool toStart, out bool toEnd) == 0 && !toStart && !toEnd) return false;
+        }
+
+        if (_focused < 0 || !_nodes[_focused].HasInput || _inputs[_focused].Step == null)
+        {
+            return false;
+        }
+
+        if ((modifiers & ~KeyModifiers.Shift) != 0)
+        {
+            return false;
+        }
+
+        if (StepOf(key, _inputs[_focused].StepAxis, out bool toStart, out bool toEnd) == 0 && !toStart && !toEnd)
+        {
+            return false;
+        }
+
         int cursor = (_focused << 1) | 1; // straight to its steps, past its OnKey
         return NextKeyHandler(key, modifiers, false, ref cursor, out changed, out message, out KeyState? _);
     }
@@ -4705,7 +7348,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool TryFocusedChange(out TMsg message)
     {
         message = default!;
-        if (_focused < 0 || !_nodes[_focused].Alive || !_nodes[_focused].HasChange) return false;
+        if (_focused < 0 || !_nodes[_focused].Alive || !_nodes[_focused].HasChange)
+        {
+            return false;
+        }
+
         message = _changes[_focused];
         return true;
     }
@@ -4718,15 +7365,29 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool FocusRingShown => _focused >= 0 && !_quietFocus && !_nodes[_focused].NoFocusRing;
 
-    private bool IsFocusable(int n) => _nodes[n].Alive && !_nodes[n].Disabled
-        && (_nodes[n].HasClick || _editors[n] != null || _nodes[n].Part is ControlPart.ColorPad or ControlPart.RichText || TakesFocus(n)
-            || (IsListContainer(n) && RowNode(n, 0) < 0 && _nodes[n].FirstChild < 0)); // an empty list is a stop of its own
+    private bool IsFocusable(int node) => _nodes[node].Alive && !_nodes[node].Disabled
+        && (_nodes[node].HasClick
+            || _editors[node] != null
+            || _nodes[node].Part is ControlPart.ColorPad or ControlPart.RichText
+            || TakesFocus(node)
+            // an empty list is a stop of its own
+            || (IsListContainer(node) && RowNode(node, 0) < 0 && _nodes[node].FirstChild < 0));
 
-    private int NextPreOrder(int n)
+    private int NextPreOrder(int node)
     {
-        if (_nodes[n].FirstChild >= 0) return _nodes[n].FirstChild;
-        for (; n >= 0; n = _nodes[n].Parent)
-            if (_nodes[n].NextSibling >= 0) return _nodes[n].NextSibling;
+        if (_nodes[node].FirstChild >= 0)
+        {
+            return _nodes[node].FirstChild;
+        }
+
+        for (; node >= 0; node = _nodes[node].Parent)
+        {
+            if (_nodes[node].NextSibling >= 0)
+            {
+                return _nodes[node].NextSibling;
+            }
+        }
+
         return -1;
     }
 
@@ -4745,7 +7406,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // come first, lowest first, then the rest in document order; a negative TabIndex is never a stop.
     private bool FocusNextWithin(int root, int end, bool backward)
     {
-        int currentGroup = _focused < 0 ? -1 : IsListContainer(_focused) ? _focused : RovingGroupOf(_focused);
+        int currentGroup;
+        if (_focused < 0)
+        {
+            currentGroup = -1;
+        }
+        else if (IsListContainer(_focused))
+        {
+            currentGroup = _focused;
+        }
+        else
+        {
+            currentGroup = RovingGroupOf(_focused);
+        }
+
         // Pass 0 finds where the focus is in the order; pass 1 picks the stop before or after it.
         long current = -1;
         int target = -1, wrap = -1;
@@ -4753,43 +7427,89 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         for (int pass = 0; pass < 2; pass++)
         {
             int lastGroup = -1, position = 0;
-            for (int n = root; n >= 0 && n != end; n = NextPreOrder(n))
+            for (int node = root; node >= 0 && node != end; node = NextPreOrder(node))
             {
                 position++;
-                if (!IsFocusable(n)) continue;
-                int tab = TabIndexOf(n);
-                long order = tab > 0 ? ((long)tab << 32) | (uint)position : (1L << 62) | (uint)position;
-                if (tab < 0 || _nodes[n].MenuPart == MenuPart.Title || _nodes[n].Part is ControlPart.Header or ControlPart.Reveal or ControlPart.ChipRemove or ControlPart.ComboOption)
+                if (!IsFocusable(node))
                 {
-                    // Menu titles aren't tab stops (F10 reaches the bar), nor column titles. Tab from one goes on after it.
-                    if (n == _focused) current = order;
                     continue;
                 }
-                int g = RovingGroupOf(n);
-                if (g >= 0)
+
+                int tab = TabIndexOf(node);
+                long order = tab > 0 ? ((long)tab << 32) | (uint)position : (1L << 62) | (uint)position;
+                if (tab < 0
+                    || _nodes[node].MenuPart == MenuPart.Title
+                    || _nodes[node].Part is ControlPart.Header
+                        or ControlPart.Reveal
+                        or ControlPart.ChipRemove
+                        or ControlPart.ComboOption)
                 {
-                    if (g == lastGroup) continue; // a group's other items: it was one stop
-                    lastGroup = g;
+                    // Menu titles aren't tab stops (F10 reaches the bar), nor column titles. Tab from one goes on after
+                    // it.
+                    if (node == _focused)
+                    {
+                        current = order;
+                    }
+
+                    continue;
                 }
-                if (n == _focused || (g >= 0 && g == currentGroup))
+
+                int group = RovingGroupOf(node);
+                if (group >= 0)
+                {
+                    if (group == lastGroup)
+                    {
+                        continue; // a group's other items: it was one stop
+                    }
+
+                    lastGroup = group;
+                }
+
+                if (node == _focused || (group >= 0 && group == currentGroup))
                 {
                     current = order;
                     continue;
                 }
-                if (pass == 0) continue;
-                int stop = g >= 0 ? RovingEntry(g) : n;
+
+                if (pass == 0)
+                {
+                    continue;
+                }
+
+                int stop = group >= 0 ? RovingEntry(group) : node;
                 // The wrap target: the first stop (going forward) or the last (going back).
-                if (wrap < 0 || (backward ? order > wrapOrder : order < wrapOrder)) { wrap = stop; wrapOrder = order; }
-                if (current < 0) continue;
-                if (backward ? order < current && (target < 0 || order > targetOrder) : order > current && (target < 0 || order < targetOrder))
+                if (wrap < 0 || (backward ? order > wrapOrder : order < wrapOrder))
+                {
+                    wrap = stop;
+                    wrapOrder = order;
+                }
+
+                if (current < 0)
+                {
+                    continue;
+                }
+
+                bool nearer = backward
+                    ? order < current && (target < 0 || order > targetOrder)
+                    : order > current && (target < 0 || order < targetOrder);
+                if (nearer)
                 {
                     target = stop;
                     targetOrder = order;
                 }
             }
         }
-        if (target < 0) target = wrap;
-        if (target < 0) return false;
+
+        if (target < 0)
+        {
+            target = wrap;
+        }
+
+        if (target < 0)
+        {
+            return false;
+        }
+
         SetFocus(target);
         return true;
     }
@@ -4804,37 +7524,41 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool TakeRenderRequest()
     {
-        bool r = _renderRequested;
+        bool requested = _renderRequested;
         _renderRequested = false;
-        return r;
+        return requested;
     }
 
     // A click on a select's button toggles its list; on an option, picks it. Returns the select's message only
     // when the value changed.
-    private bool SelectClick(int n, out TMsg message)
+    private bool SelectClick(int node, out TMsg message)
     {
-        message = _clicks[n];
-        SelectState s = _selects[n]!;
-        switch (_nodes[n].SelectPart)
+        message = _clicks[node];
+        SelectState state = _selects[node]!;
+        switch (_nodes[node].SelectPart)
         {
             case SelectPart.Button:
-                s.IsOpen = !s.IsOpen;
-                s.OpenedByKey = false;
+                state.IsOpen = !state.IsOpen;
+                state.OpenedByKey = false;
                 _renderRequested = true;
                 return false;
             case SelectPart.Option:
-                return Pick(s, _nodes[n].OptionIndex);
+                return Pick(state, _nodes[node].OptionIndex);
             default:
                 return false;
         }
     }
 
-    private bool Pick(SelectState s, int index)
+    private bool Pick(SelectState state, int index)
     {
-        s.IsOpen = false;
+        state.IsOpen = false;
         _renderRequested = true;
-        if (s.Selected == index) return false;
-        s.Selected = index;
+        if (state.Selected == index)
+        {
+            return false;
+        }
+
+        state.Selected = index;
         return true;
     }
 
@@ -4849,7 +7573,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool CloseSelect()
     {
         int list = OpenSelectList();
-        if (list < 0) return false;
+        if (list < 0)
+        {
+            return false;
+        }
+
         _selects[list]!.IsOpen = false;
         _renderRequested = true;
         FocusButtonFrom(list);
@@ -4860,9 +7588,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // when the pointer opened it and nothing had focus before.
     private void FocusButtonFrom(int list)
     {
-        if (_focused < 0 || !IsInside(_focused, list)) return;
-        for (int n = _nodes[list].Parent; n >= 0; n = _nodes[n].Parent)
-            if (_nodes[n].SelectPart == SelectPart.Button) { SetFocus(n); return; }
+        if (_focused < 0 || !IsInside(_focused, list))
+        {
+            return;
+        }
+
+        for (int node = _nodes[list].Parent; node >= 0; node = _nodes[node].Parent)
+        {
+            if (_nodes[node].SelectPart == SelectPart.Button)
+            {
+                SetFocus(node);
+                return;
+            }
+        }
     }
 
     /// <summary>
@@ -4872,11 +7610,25 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool CloseSelectOutside(int hitVisualId)
     {
         CloseComboOutside(hitVisualId);
-        if (CloseFieldOutside(hitVisualId)) return true;
+        if (CloseFieldOutside(hitVisualId))
+        {
+            return true;
+        }
+
         int list = OpenSelectList();
-        if (list < 0) return false;
-        for (int n = NodeOf(hitVisualId); n >= 0; n = _nodes[n].Parent)
-            if (n == list) return false;
+        if (list < 0)
+        {
+            return false;
+        }
+
+        for (int node = NodeOf(hitVisualId); node >= 0; node = _nodes[node].Parent)
+        {
+            if (node == list)
+            {
+                return false;
+            }
+        }
+
         _selects[list]!.IsOpen = false;
         _renderRequested = true;
         return true;
@@ -4885,27 +7637,53 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // A list just opened: the selected option is brought into view, and focused when the keyboard opened it.
     private void SelectOpened(int list)
     {
-        SelectState s = _selects[list]!;
-        int option = FindOption(list, s.Selected);
-        if (option < 0 || !IsFocusable(option)) option = MenuFirst(list);
-        if (option < 0) return;
-        if (s.OpenedByKey) SetFocus(option);
-        else RevealInScroller(option);
+        SelectState state = _selects[list]!;
+        int option = FindOption(list, state.Selected);
+        if (option < 0 || !IsFocusable(option))
+        {
+            option = MenuFirst(list);
+        }
+
+        if (option < 0)
+        {
+            return;
+        }
+
+        if (state.OpenedByKey)
+        {
+            SetFocus(option);
+        }
+        else
+        {
+            RevealInScroller(option);
+        }
     }
 
     private int MenuFirst(int menu)
     {
         int end = NextOutside(menu);
-        for (int n = _nodes[menu].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
-            if (IsFocusable(n)) return n;
+        for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+        {
+            if (IsFocusable(node))
+            {
+                return node;
+            }
+        }
+
         return -1;
     }
 
     private int FindOption(int list, int index)
     {
         int end = NextOutside(list);
-        for (int n = _nodes[list].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
-            if (_nodes[n].SelectPart == SelectPart.Option && _nodes[n].OptionIndex == index) return n;
+        for (int node = _nodes[list].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+        {
+            if (_nodes[node].SelectPart == SelectPart.Option && _nodes[node].OptionIndex == index)
+            {
+                return node;
+            }
+        }
+
         return -1;
     }
 
@@ -4926,31 +7704,58 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (list >= 0)
         {
             LastCommands = 0;
-            SelectState s = _selects[list]!;
-            bool onOption = _focused >= 0 && IsInside(_focused, list) && _nodes[_focused].SelectPart == SelectPart.Option;
+            SelectState selectState = _selects[list]!;
+            bool onOption = _focused >= 0
+                && IsInside(_focused, list)
+                && _nodes[_focused].SelectPart == SelectPart.Option;
             if (key is Keys.Enter or Keys.Space && plain)
             {
-                if (!onOption) return CloseSelect();
+                if (!onOption)
+                {
+                    return CloseSelect();
+                }
+
                 TMsg changed = _clicks[_focused];
-                picked = Pick(s, _nodes[_focused].OptionIndex);
+                picked = Pick(selectState, _nodes[_focused].OptionIndex);
                 message = changed;
                 FocusButtonFrom(list);
                 return true;
             }
-            if (key == Keys.Up && alt) return CloseSelect();
+
+            if (key == Keys.Up && alt)
+            {
+                return CloseSelect();
+            }
             // Opened with the mouse, nothing in the list has focus yet: Up and Down move from the value, as they
             // would had it been opened with the keyboard.
             if (!onOption && plain && key is Keys.Down or Keys.Up)
             {
-                int to = NextEnabled(s.Options, s.Selected, key == Keys.Down ? +1 : -1);
-                int n = FindOption(list, to >= 0 ? to : s.Selected);
-                if (n >= 0) SetFocus(n);
+                int to = NextEnabled(selectState.Options, selectState.Selected, key == Keys.Down ? +1 : -1);
+                int node = FindOption(list, to >= 0 ? to : selectState.Selected);
+                if (node >= 0)
+                {
+                    SetFocus(node);
+                }
+
                 return true;
             }
-            if (plain && key is > 0x20 and < 0x7F) return TypeAhead(list, s, (char)key, now); // printable keys are ASCII codes
+
+            if (plain && key is > 0x20 and < 0x7F)
+            {
+                return TypeAhead(list, selectState, (char)key, now); // printable keys are ASCII codes
+            }
+
             return false;
         }
-        if (_focused < 0 || _selects[_focused] is not { } state || _nodes[_focused].SelectPart != SelectPart.Button || _nodes[_focused].Disabled) return false;
+
+        if (_focused < 0
+            || _selects[_focused] is not { } state
+            || _nodes[_focused].SelectPart != SelectPart.Button
+            || _nodes[_focused].Disabled)
+        {
+            return false;
+        }
+
         LastCommands = 0;
         if ((key is Keys.Enter or Keys.Space && plain) || (alt && key is Keys.Down or Keys.Up))
         {
@@ -4959,18 +7764,37 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _renderRequested = true;
             return true;
         }
-        if (!plain) return false;
+
+        if (!plain)
+        {
+            return false;
+        }
+
         SelectOption[] options = state.Options;
         int target;
         switch (key)
         {
-            case Keys.Down: target = NextEnabled(options, state.Selected, +1); break;
-            case Keys.Up: target = NextEnabled(options, state.Selected, -1); break;
-            case Keys.Home: target = NextEnabled(options, -1, +1); break;
-            case Keys.End: target = NextEnabled(options, options.Length, -1); break;
-            default: return false;
+            case Keys.Down:
+                target = NextEnabled(options, state.Selected, +1);
+                break;
+            case Keys.Up:
+                target = NextEnabled(options, state.Selected, -1);
+                break;
+            case Keys.Home:
+                target = NextEnabled(options, -1, +1);
+                break;
+            case Keys.End:
+                target = NextEnabled(options, options.Length, -1);
+                break;
+            default:
+                return false;
         }
-        if (target < 0 || target == state.Selected) return true;
+
+        if (target < 0 || target == state.Selected)
+        {
+            return true;
+        }
+
         state.Selected = target;
         picked = true;
         message = _clicks[_focused];
@@ -4980,86 +7804,173 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private static int NextEnabled(SelectOption[] options, int from, int step)
     {
         for (int i = from + step; i >= 0 && i < options.Length; i += step)
-            if (!options[i].Disabled) return i;
+        {
+            if (!options[i].Disabled)
+            {
+                return i;
+            }
+        }
+
         return -1;
     }
 
     // Typing in an open list moves to the next option whose label starts with what was typed in the last second.
     // The same letter again cycles through the options starting with it.
-    private bool TypeAhead(int list, SelectState s, char c, double now)
+    private bool TypeAhead(int list, SelectState state, char letter, double now)
     {
-        if (now - s.TypedAt > 1 || s.TypedLength == s.Typed.Length) s.TypedLength = 0;
-        s.TypedAt = now;
-        s.Typed[s.TypedLength++] = c;
-        ReadOnlySpan<char> typed = s.Typed.AsSpan(0, s.TypedLength);
-        bool repeated = true;
-        for (int i = 1; i < typed.Length; i++) repeated &= char.ToLowerInvariant(typed[i]) == char.ToLowerInvariant(typed[0]);
-        if (repeated) typed = typed[..1];
-        SelectOption[] options = s.Options;
-        int current = _focused >= 0 && IsInside(_focused, list) && _nodes[_focused].SelectPart == SelectPart.Option ? _nodes[_focused].OptionIndex : s.Selected;
-        int start = repeated ? current + 1 : current;
-        for (int k = 0; k < options.Length; k++)
+        if (now - state.TypedAt > 1 || state.TypedLength == state.Typed.Length)
         {
-            int i = ((start + k) % options.Length + options.Length) % options.Length;
-            if (options[i].Disabled || !options[i].Label.AsSpan().StartsWith(typed, StringComparison.OrdinalIgnoreCase)) continue;
-            int n = FindOption(list, i);
-            if (n >= 0) SetFocus(n);
+            state.TypedLength = 0;
+        }
+
+        state.TypedAt = now;
+        state.Typed[state.TypedLength++] = letter;
+        ReadOnlySpan<char> typed = state.Typed.AsSpan(0, state.TypedLength);
+        bool repeated = true;
+        for (int i = 1; i < typed.Length; i++)
+        {
+            repeated &= char.ToLowerInvariant(typed[i]) == char.ToLowerInvariant(typed[0]);
+        }
+
+        if (repeated)
+        {
+            typed = typed[..1];
+        }
+
+        SelectOption[] options = state.Options;
+        bool onOption = _focused >= 0
+            && IsInside(_focused, list)
+            && _nodes[_focused].SelectPart == SelectPart.Option;
+        int current = onOption ? _nodes[_focused].OptionIndex : state.Selected;
+        int start = repeated ? current + 1 : current;
+        for (int step = 0; step < options.Length; step++)
+        {
+            int option = (((start + step) % options.Length) + options.Length) % options.Length;
+            if (options[option].Disabled
+                || !options[option].Label.AsSpan().StartsWith(typed, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            int node = FindOption(list, option);
+            if (node >= 0)
+            {
+                SetFocus(node);
+            }
+
             break;
         }
+
         return true;
     }
 
     // Roving groups (radio groups, tab lists) ----------------------------------------------------
 
-    /// <summary>The radio group or tab list <paramref name="n"/> is an item of, or -1.</summary>
-    private int RovingGroupOf(int n)
+    /// <summary>The radio group or tab list <paramref name="node"/> is an item of, or -1.</summary>
+    private int RovingGroupOf(int node)
     {
-        for (int a = _nodes[n].Parent; a >= 0; a = _nodes[a].Parent)
-            if (_nodes[a].Roving != Roving.None) return a;
+        for (int ancestor = _nodes[node].Parent; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
+        {
+            if (_nodes[ancestor].Roving != Roving.None)
+            {
+                return ancestor;
+            }
+        }
+
         return -1;
     }
 
     // Where Tab enters a group: its selected item, else its first.
-    private int RovingEntry(int g)
+    private int RovingEntry(int group)
     {
-        if (_nodes[g].Roving == Roving.Grid)
+        if (_nodes[group].Roving == Roving.Grid)
         {
-            int day = CalendarFocusCell(g);
-            if (day >= 0) return day;
+            int day = CalendarFocusCell(group);
+            if (day >= 0)
+            {
+                return day;
+            }
         }
-        if (_nodes[g].Roving == Roving.List)
+
+        if (_nodes[group].Roving == Roving.List)
         {
-            int current = RowNode(g, CurrentRow(g));
-            if (current >= 0) return current;
+            int current = RowNode(group, CurrentRow(group));
+            if (current >= 0)
+            {
+                return current;
+            }
         }
-        int end = NextOutside(g), first = -1;
-        for (int n = _nodes[g].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
+
+        int end = NextOutside(group), first = -1;
+        for (int node = _nodes[group].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
         {
-            if (!IsFocusable(n)) continue;
-            if (_nodes[n].Checked) return n;
-            if (first < 0) first = n;
+            if (!IsFocusable(node))
+            {
+                continue;
+            }
+
+            if (_nodes[node].Checked)
+            {
+                return node;
+            }
+
+            if (first < 0)
+            {
+                first = node;
+            }
         }
+
         return first;
     }
 
     // The group's enabled items before and after `from` (wrapping round), and its first and last.
-    private void RovingNeighbours(int g, int from, out int prev, out int next, out int first, out int last)
+    private void RovingNeighbours(int group, int from, out int prev, out int next, out int first, out int last)
     {
-        int end = NextOutside(g);
+        int end = NextOutside(group);
         prev = next = first = last = -1;
         bool passed = false;
-        for (int n = _nodes[g].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
+        for (int node = _nodes[group].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
         {
-            if (n == from) passed = true;
-            if (!IsFocusable(n)) continue;
-            if (first < 0) first = n;
-            last = n;
-            if (n == from) continue;
-            if (!passed) prev = n;
-            else if (next < 0) next = n;
+            if (node == from)
+            {
+                passed = true;
+            }
+
+            if (!IsFocusable(node))
+            {
+                continue;
+            }
+
+            if (first < 0)
+            {
+                first = node;
+            }
+
+            last = node;
+            if (node == from)
+            {
+                continue;
+            }
+
+            if (!passed)
+            {
+                prev = node;
+            }
+            else if (next < 0)
+            {
+                next = node;
+            }
         }
-        if (prev < 0) prev = last;
-        if (next < 0) next = first;
+
+        if (prev < 0)
+        {
+            prev = last;
+        }
+
+        if (next < 0)
+        {
+            next = first;
+        }
     }
 
     /// <summary>
@@ -5074,58 +7985,112 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         moved = false;
         message = default;
         bool ctrlTab = key == Keys.Tab && (modifiers & KeyModifiers.Ctrl) != 0;
-        int g, from;
+        int group, from;
         if (ctrlTab)
         {
-            g = NearestTabList();
-            if (g < 0) return false;
-            from = SelectedItem(g);
+            group = NearestTabList();
+            if (group < 0)
+            {
+                return false;
+            }
+
+            from = SelectedItem(group);
         }
         else
         {
-            if (_focused < 0 || (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) != 0) return false;
-            g = RovingGroupOf(_focused);
-            if (g < 0 || _nodes[g].Roving is Roving.List or Roving.Grid) return false;
+            if (_focused < 0 || (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) != 0)
+            {
+                return false;
+            }
+
+            group = RovingGroupOf(_focused);
+            if (group < 0 || _nodes[group].Roving is Roving.List or Roving.Grid)
+            {
+                return false;
+            }
+
             from = _focused;
         }
-        Roving kind = _nodes[g].Roving;
+
+        Roving kind = _nodes[group].Roving;
         bool forward;
         bool edge = false;
         switch (key)
         {
-            case Keys.Tab when ctrlTab: forward = (modifiers & KeyModifiers.Shift) == 0; break;
-            case Keys.Right or Keys.Left when kind == Roving.Options: return false;
-            case Keys.Down when kind == Roving.Tabs && _nodes[g].Layout.Direction == Axis.Column: forward = true; break;
-            case Keys.Up when kind == Roving.Tabs && _nodes[g].Layout.Direction == Axis.Column: forward = false; break;
-            case Keys.Right: forward = true; break;
-            case Keys.Left: forward = false; break;
-            case Keys.Down when kind is Roving.Radio or Roving.Options: forward = true; break;
-            case Keys.Up when kind is Roving.Radio or Roving.Options: forward = false; break;
-            case Keys.Home when kind != Roving.Radio: forward = false; edge = true; break;
-            case Keys.End when kind != Roving.Radio: forward = true; edge = true; break;
-            default: return false;
+            case Keys.Tab when ctrlTab:
+                forward = (modifiers & KeyModifiers.Shift) == 0;
+                break;
+            case Keys.Right or Keys.Left when kind == Roving.Options:
+                return false;
+            case Keys.Down when kind == Roving.Tabs && _nodes[group].Layout.Direction == Axis.Column:
+                forward = true;
+                break;
+            case Keys.Up when kind == Roving.Tabs && _nodes[group].Layout.Direction == Axis.Column:
+                forward = false;
+                break;
+            case Keys.Right:
+                forward = true;
+                break;
+            case Keys.Left:
+                forward = false;
+                break;
+            case Keys.Down when kind is Roving.Radio or Roving.Options:
+                forward = true;
+                break;
+            case Keys.Up when kind is Roving.Radio or Roving.Options:
+                forward = false;
+                break;
+            case Keys.Home when kind != Roving.Radio:
+                forward = false;
+                edge = true;
+                break;
+            case Keys.End when kind != Roving.Radio:
+                forward = true;
+                edge = true;
+                break;
+            default:
+                return false;
         }
+
         _now = now;
         LastCommands = 0;
-        RovingNeighbours(g, from, out int prev, out int next, out int first, out int last);
+        RovingNeighbours(group, from, out int prev, out int next, out int first, out int last);
         // A list box stops at its ends rather than wrapping round, as a list does.
-        if (kind == Roving.Options && !edge && from == (forward ? last : first)) return true;
-        // Home or End in a long virtual list box: its end row isn't realised, so scroll it in and move once it is.
-        if (kind == Roving.Options && edge && _nodes[g].Virtual)
+        if (kind == Roving.Options && !edge && from == (forward ? last : first))
         {
-            int row = forward ? _nodes[g].VCount - 1 : 0;
-            if (row >= 0 && (row < _nodes[g].VFirst || row >= _nodes[g].VEnd))
+            return true;
+        }
+        // Home or End in a long virtual list box: its end row isn't realised, so scroll it in and move once it is.
+        if (kind == Roving.Options && edge && _nodes[group].Virtual)
+        {
+            int row = forward ? _nodes[group].VCount - 1 : 0;
+            if (row >= 0 && (row < _nodes[group].VFirst || row >= _nodes[group].VEnd))
             {
-                RevealRowOf(g, row, now);
-                _edgeGroup = g;
+                RevealRowOf(group, row, now);
+                _edgeGroup = group;
                 _edgeForward = forward;
                 _edgeUntil = now + 1;
                 return true;
             }
         }
-        int target = edge ? (forward ? last : first) : (forward ? next : prev);
-        if (target < 0 || target == from && _nodes[target].Checked) return true;
-        if (!ctrlTab || RovingGroupOf(_focused < 0 ? 0 : _focused) == g) SetFocus(target);
+
+        int target = (edge, forward) switch
+        {
+            (true, true) => last,
+            (true, false) => first,
+            (false, true) => next,
+            (false, false) => prev,
+        };
+        if (target < 0 || (target == from && _nodes[target].Checked))
+        {
+            return true;
+        }
+
+        if (!ctrlTab || RovingGroupOf(_focused < 0 ? 0 : _focused) == group)
+        {
+            SetFocus(target);
+        }
+
         moved = true;
         message = _clicks[target];
         return true;
@@ -5138,48 +8103,82 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int _orphanCount;
     private bool _orphanQuiet; // the focus that went was placed by a press, so where it goes shows no ring either
 
-    private void OrphanFocus(int n)
+    private void OrphanFocus(int node)
     {
         _orphanCount = 0;
         _orphanQuiet = _quietFocus;
-        for (int a = _nodes[n].Parent; a >= 0 && _orphanCount < _orphanPaths.Length; a = _nodes[a].Parent)
-            if (_nodes[a].Alive) _orphanPaths[_orphanCount++] = _nodes[a].Path;
+        for (int ancestor = _nodes[node].Parent;
+            ancestor >= 0 && _orphanCount < _orphanPaths.Length;
+            ancestor = _nodes[ancestor].Parent)
+        {
+            if (_nodes[ancestor].Alive)
+            {
+                _orphanPaths[_orphanCount++] = _nodes[ancestor].Path;
+            }
+        }
     }
 
     private void ApplyOrphanFocus()
     {
         int count = _orphanCount;
-        if (count == 0) return;
+        if (count == 0)
+        {
+            return;
+        }
+
         _orphanCount = 0;
-        if (_focused >= 0) return; // something placed it already: a dialog shutting gives it back to its opener
+        if (_focused >= 0)
+        {
+            return; // something placed it already: a dialog shutting gives it back to its opener
+        }
+
         for (int i = 0; i < count; i++)
         {
             long path = _orphanPaths[i];
-            for (int a = 0; a < _highWater; a++)
+            for (int match = 0; match < _highWater; match++)
             {
-                if (!_nodes[a].Alive || _nodes[a].Path != path) continue;
-                int end = NextOutside(a);
-                for (int c = _nodes[a].FirstChild; c >= 0 && c != end; c = NextPreOrder(c))
+                if (!_nodes[match].Alive || _nodes[match].Path != path)
                 {
-                    if (!IsFocusable(c) || OverlayAbove(c) != OverlayAbove(a)) continue; // not into a popup that's open
-                    int g = RovingGroupOf(c);
-                    SetFocus(g >= 0 && IsInside(g, a) && RovingEntry(g) is var entry and >= 0 ? entry : c);
+                    continue;
+                }
+
+                int end = NextOutside(match);
+                for (int descendant = _nodes[match].FirstChild;
+                    descendant >= 0 && descendant != end;
+                    descendant = NextPreOrder(descendant))
+                {
+                    if (!IsFocusable(descendant) || OverlayAbove(descendant) != OverlayAbove(match))
+                    {
+                        continue; // not into a popup that's open
+                    }
+
+                    int group = RovingGroupOf(descendant);
+                    int entry = group >= 0 && IsInside(group, match) ? RovingEntry(group) : -1;
+                    SetFocus(entry >= 0 ? entry : descendant);
                     if (_orphanQuiet)
                     {
                         _quietFocus = true;
                         SyncPaint(RingOwner(_focused), interaction: true);
                     }
+
                     return;
                 }
+
                 break;
             }
         }
     }
 
-    private int OverlayAbove(int n)
+    private int OverlayAbove(int node)
     {
-        for (int a = n; a >= 0; a = _nodes[a].Parent)
-            if (_nodes[a].Overlay) return a;
+        for (int ancestor = node; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
+        {
+            if (_nodes[ancestor].Overlay)
+            {
+                return ancestor;
+            }
+        }
+
         return -1;
     }
 
@@ -5190,24 +8189,50 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // After a render: if the end row Home or End scrolled to is realised now, focus and select it.
     private void ApplyPendingEdge()
     {
-        int g = _edgeGroup;
-        if (g < 0) return;
-        if (!_nodes[g].Alive || !_nodes[g].Virtual || _now > _edgeUntil) { _edgeGroup = -1; return; }
-        int row = _edgeForward ? _nodes[g].VCount - 1 : 0;
-        if (row < _nodes[g].VFirst || row >= _nodes[g].VEnd) return;
+        int group = _edgeGroup;
+        if (group < 0)
+        {
+            return;
+        }
+
+        if (!_nodes[group].Alive || !_nodes[group].Virtual || _now > _edgeUntil)
+        {
+            _edgeGroup = -1;
+            return;
+        }
+
+        int row = _edgeForward ? _nodes[group].VCount - 1 : 0;
+        if (row < _nodes[group].VFirst || row >= _nodes[group].VEnd)
+        {
+            return;
+        }
+
         _edgeGroup = -1;
-        RovingNeighbours(g, -1, out _, out _, out int first, out int last);
+        RovingNeighbours(group, -1, out _, out _, out int first, out int last);
         int target = _edgeForward ? last : first;
-        if (target < 0) return;
+        if (target < 0)
+        {
+            return;
+        }
+
         SetFocus(target);
-        if (!_nodes[target].Checked) QueueMessage(_clicks[target]);
+        if (!_nodes[target].Checked)
+        {
+            QueueMessage(_clicks[target]);
+        }
     }
 
-    private int SelectedItem(int g)
+    private int SelectedItem(int group)
     {
-        int end = NextOutside(g);
-        for (int n = _nodes[g].FirstChild; n >= 0 && n != end; n = NextPreOrder(n))
-            if (_nodes[n].HasClick && _nodes[n].Checked) return n;
+        int end = NextOutside(group);
+        for (int node = _nodes[group].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+        {
+            if (_nodes[node].HasClick && _nodes[node].Checked)
+            {
+                return node;
+            }
+        }
+
         return -1;
     }
 
@@ -5215,16 +8240,36 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // ancestors (a tab list next to its panel), else the window's first.
     private int NearestTabList()
     {
-        for (int a = _focused; a >= 0; a = _nodes[a].Parent)
+        for (int ancestor = _focused; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
         {
-            if (_nodes[a].Roving == Roving.Tabs) return a;
-            int p = _nodes[a].Parent;
-            if (p < 0) break;
-            for (int c = _nodes[p].FirstChild; c >= 0; c = _nodes[c].NextSibling)
-                if (_nodes[c].Alive && _nodes[c].Roving == Roving.Tabs) return c;
+            if (_nodes[ancestor].Roving == Roving.Tabs)
+            {
+                return ancestor;
+            }
+
+            int parent = _nodes[ancestor].Parent;
+            if (parent < 0)
+            {
+                break;
+            }
+
+            for (int child = _nodes[parent].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+            {
+                if (_nodes[child].Alive && _nodes[child].Roving == Roving.Tabs)
+                {
+                    return child;
+                }
+            }
         }
-        for (int n = 0; n >= 0; n = NextPreOrder(n))
-            if (_nodes[n].Roving == Roving.Tabs) return n;
+
+        for (int node = 0; node >= 0; node = NextPreOrder(node))
+        {
+            if (_nodes[node].Roving == Roving.Tabs)
+            {
+                return node;
+            }
+        }
+
         return -1;
     }
 
@@ -5233,15 +8278,21 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         LastCommands = 0;
-        int n = NodeOf(visualId);
-        SetFocus(n >= 0 && IsFocusable(n) ? n : -1);
+        int node = NodeOf(visualId);
+        SetFocus(node >= 0 && IsFocusable(node) ? node : -1);
     }
 
     // Inside a dismissible popup that isn't a dialog: a menu or a context menu.
-    private bool InPopup(int n)
+    private bool InPopup(int node)
     {
-        for (int a = n; a >= 0; a = _nodes[a].Parent)
-            if (_nodes[a].Overlay) return _nodes[a].HasDismiss && !_nodes[a].Modal;
+        for (int ancestor = node; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
+        {
+            if (_nodes[ancestor].Overlay)
+            {
+                return _nodes[ancestor].HasDismiss && !_nodes[ancestor].Modal;
+            }
+        }
+
         return false;
     }
 
@@ -5250,51 +8301,98 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // The focus left the menu for somewhere other than the parked text: its selection goes.
     private void UnparkSelection()
     {
-        int p = _parkedSelection;
+        int parked = _parkedSelection;
         _parkedSelection = -1;
-        if (!_nodes[p].Alive) return;
-        if (_nodes[p].Part == ControlPart.RichText) RichBlurred(p);
-        else Send(CompositorCommand.ClearDecorations(p + 1, _now));
+        if (!_nodes[parked].Alive)
+        {
+            return;
+        }
+
+        if (_nodes[parked].Part == ControlPart.RichText)
+        {
+            RichBlurred(parked);
+        }
+        else
+        {
+            Send(CompositorCommand.ClearDecorations(parked + 1, _now));
+        }
     }
 
-    private void SetFocus(int n)
+    private void SetFocus(int node)
     {
         int old = _focused;
-        if (old == n) return;
-        _focused = n;
+        if (old == node)
+        {
+            return;
+        }
+
+        _focused = node;
         _quietFocus = false;
         _pressFocus = false;
         // Focus going into or out of a row shows or hides the row's ShowOnHover elements.
-        int leftGroup = old >= 0 && _nodes[old].Alive ? RevealGroupAt(old) : -1, enteredGroup = RevealGroupAt(n);
+        int leftGroup = old >= 0 && _nodes[old].Alive ? RevealGroupAt(old) : -1, enteredGroup = RevealGroupAt(node);
         if (leftGroup != enteredGroup)
         {
-            if (leftGroup >= 0) SyncReveals(leftGroup);
-            if (enteredGroup >= 0) SyncReveals(enteredGroup);
+            if (leftGroup >= 0)
+            {
+                SyncReveals(leftGroup);
+            }
+
+            if (enteredGroup >= 0)
+            {
+                SyncReveals(enteredGroup);
+            }
         }
+
         _semanticChanges++;
         SyncToasts();
         _stickyX = float.NaN;
         // Focus going into a menu or a context menu leaves a text's selection showing, as Qt and GTK do: only the
         // caret goes. The selection goes once the focus lands anywhere else.
-        bool toMenu = n >= 0 && InPopup(n);
-        if (_parkedSelection >= 0 && !toMenu && _parkedSelection != n) UnparkSelection();
-        if (_parkedSelection == n) _parkedSelection = -1;
+        bool toMenu = node >= 0 && InPopup(node);
+        if (_parkedSelection >= 0 && !toMenu && _parkedSelection != node)
+        {
+            UnparkSelection();
+        }
+
+        if (_parkedSelection == node)
+        {
+            _parkedSelection = -1;
+        }
+
         if (old >= 0 && _nodes[old].Alive)
         {
             SyncPaint(old, interaction: true);
-            if (RingOwner(old) != old) SyncPaint(RingOwner(old), interaction: true);
+            if (RingOwner(old) != old)
+            {
+                SyncPaint(RingOwner(old), interaction: true);
+            }
+
             FieldBlurred(old);
-            bool park = toMenu && (_editors[old] is { HasSelection: true } || (_nodes[old].Part == ControlPart.RichText && Rich(old).HasSelection));
+            bool park = toMenu
+                && (_editors[old] is { HasSelection: true }
+                    || (_nodes[old].Part == ControlPart.RichText && Rich(old).HasSelection));
             if (park)
             {
                 _parkedSelection = old;
-                if (_nodes[old].Part == ControlPart.RichText) RichParked(old);
-                else if (_nodes[old].HasSentCaret) Send(CompositorCommand.Caret(old + 1, 0, 0, 0, _now));
+                if (_nodes[old].Part == ControlPart.RichText)
+                {
+                    RichParked(old);
+                }
+                else if (_nodes[old].HasSentCaret)
+                {
+                    Send(CompositorCommand.Caret(old + 1, 0, 0, 0, _now));
+                }
+
                 _nodes[old].HasSentCaret = false; // all of it is sent again if the focus comes back
             }
             else
             {
-                if (_nodes[old].Part == ControlPart.RichText) RichBlurred(old);
+                if (_nodes[old].Part == ControlPart.RichText)
+                {
+                    RichBlurred(old);
+                }
+
                 if (_nodes[old].HasSentCaret)
                 {
                     Send(CompositorCommand.Caret(old + 1, 0, 0, 0, _now));
@@ -5303,23 +8401,48 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
             }
         }
-        if (n < 0) return;
-        SyncPaint(n, interaction: true);
-        if (RingOwner(n) != n) SyncPaint(RingOwner(n), interaction: true);
-        if (_editors[n] != null) SyncEditor(n);
-        else if (_nodes[n].Part == ControlPart.RichText) SyncRich(n);
-        RevealInScroller(n);
+
+        if (node < 0)
+        {
+            return;
+        }
+
+        SyncPaint(node, interaction: true);
+        if (RingOwner(node) != node)
+        {
+            SyncPaint(RingOwner(node), interaction: true);
+        }
+
+        if (_editors[node] != null)
+        {
+            SyncEditor(node);
+        }
+        else if (_nodes[node].Part == ControlPart.RichText)
+        {
+            SyncRich(node);
+        }
+
+        RevealInScroller(node);
     }
 
-    // Brings n into view inside the nearest scroll container.
-    private void RevealInScroller(int n)
+    // Brings node into view inside the nearest scroll container.
+    private void RevealInScroller(int node)
     {
-        for (int s = _nodes[n].Parent; s >= 0; s = _nodes[s].Parent)
+        for (int scroller = _nodes[node].Parent; scroller >= 0; scroller = _nodes[scroller].Parent)
         {
-            if (_nodes[s].Layout.Scroll == ScrollMode.None) continue;
-            RectF r = _nodes[n].Rect, origin = _nodes[s].Rect;
+            if (_nodes[scroller].Layout.Scroll == ScrollMode.None)
+            {
+                continue;
+            }
+
+            RectF rect = _nodes[node].Rect, origin = _nodes[scroller].Rect;
             const float Margin = 8;
-            Send(CompositorCommand.Reveal(s + 1, new RectF(r.X - origin.X - Margin, r.Y - origin.Y - Margin, r.Width + 2 * Margin, r.Height + 2 * Margin), _now));
+            var contentRect = new RectF(
+                rect.X - origin.X - Margin,
+                rect.Y - origin.Y - Margin,
+                rect.Width + (2 * Margin),
+                rect.Height + (2 * Margin));
+            Send(CompositorCommand.Reveal(scroller + 1, contentRect, _now));
             break;
         }
     }
@@ -5333,6 +8456,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             message = Click(_focused);
             return true;
         }
+
         message = default;
         return false;
     }
@@ -5342,11 +8466,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private WindowPart _windowAction;
 
     // A click's message, noting a caption button's part for the host (TakeWindowAction).
-    private TMsg Click(int n)
+    private TMsg Click(int node)
     {
-        WindowPart part = _nodes[n].WindowPart;
+        WindowPart part = _nodes[node].WindowPart;
         _windowAction = part > WindowPart.TitleBar ? part : WindowPart.None;
-        return _clicks[n];
+        return _clicks[node];
     }
 
     /// <summary>
@@ -5361,141 +8485,240 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     /// <summary>
-    /// <see cref="WindowPart.TitleBar"/> when a press at <paramref name="hitVisualId"/> belongs to the window's title bar:
-    /// the nearest element at or above it marked <c>WindowDrag()</c>, with nothing between that takes the press itself
-    /// (a click, focus, a drag, a context menu, text). None otherwise.
+    /// <see cref="WindowPart.TitleBar"/> when a press at <paramref name="hitVisualId"/> belongs to the window's title
+    /// bar: the nearest element at or above it marked <c>WindowDrag()</c>, with nothing between that takes the press
+    /// itself (a click, focus, a drag, a context menu, text). None otherwise.
     /// </summary>
     public WindowPart WindowPartAt(int hitVisualId)
     {
-        for (int n = NodeOf(hitVisualId); n >= 0; n = _nodes[n].Parent)
+        for (int index = NodeOf(hitVisualId); index >= 0; index = _nodes[index].Parent)
         {
-            ref Node node = ref _nodes[n];
-            if (node.WindowPart != WindowPart.None) return node.WindowPart == WindowPart.TitleBar ? WindowPart.TitleBar : WindowPart.None;
-            if (node.HasClick || node.Draggable || node.HasInput || node.HasContextMenu || node.Selectable || node.Part != ControlPart.None
-                || _editors[n] != null || IsFocusable(n))
+            ref Node node = ref _nodes[index];
+            if (node.WindowPart != WindowPart.None)
+            {
+                return node.WindowPart == WindowPart.TitleBar ? WindowPart.TitleBar : WindowPart.None;
+            }
+
+            if (node.HasClick
+                || node.Draggable
+                || node.HasInput
+                || node.HasContextMenu
+                || node.Selectable
+                || node.Part != ControlPart.None
+                || _editors[index] != null
+                || IsFocusable(index))
+            {
                 return WindowPart.None;
+            }
         }
+
         return WindowPart.None;
     }
 
     // An element's hover or press changed: repaint it and the SharesHover elements that follow it.
-    private void SyncInteraction(int n)
+    private void SyncInteraction(int node)
     {
-        SyncPaint(n, interaction: true);
-        if (_nodes[n].HasSharers) SyncSharers(n);
+        SyncPaint(node, interaction: true);
+        if (_nodes[node].HasSharers)
+        {
+            SyncSharers(node);
+        }
     }
 
     private void SyncSharers(int owner)
     {
-        for (int c = _nodes[owner].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        for (int child = _nodes[owner].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            ref Node x = ref _nodes[c];
-            if (x.Paint.SharesHover && x.HasSentPaint) SyncPaint(c, interaction: true);
-            if (!x.HasClick && !x.Paint.HasHoverFill || x.Paint.SharesHover) SyncSharers(c); // below another owner: its own
+            ref Node sharer = ref _nodes[child];
+            if (sharer.Paint.SharesHover && sharer.HasSentPaint)
+            {
+                SyncPaint(child, interaction: true);
+            }
+
+            if (!sharer.HasClick && !sharer.Paint.HasHoverFill || sharer.Paint.SharesHover)
+            {
+                SyncSharers(child); // below another owner: its own
+            }
         }
     }
 
     // ShowOnHover --------------------------------------------------------------------------------
 
-    // The nearest element at or above n that shows ShowOnHover elements, or -1.
-    private int RevealGroupAt(int n)
+    // The nearest element at or above node that shows ShowOnHover elements, or -1.
+    private int RevealGroupAt(int node)
     {
-        for (; n >= 0; n = _nodes[n].Parent)
-            if (_nodes[n].RevealGroup) return _nodes[n].Disabled ? -1 : n;
+        for (; node >= 0; node = _nodes[node].Parent)
+        {
+            if (_nodes[node].RevealGroup)
+            {
+                return _nodes[node].Disabled ? -1 : node;
+            }
+        }
+
         return -1;
     }
 
     // Shows the group's ShowOnHover elements and hides the last group's; true if it changed.
     private bool Reveal(int group)
     {
-        if (group == _revealGroup) return false;
+        if (group == _revealGroup)
+        {
+            return false;
+        }
+
         int old = _revealGroup;
         _revealGroup = group;
         _revealHandover = old >= 0 && group >= 0;
-        if (old >= 0 && _nodes[old].Alive) SyncReveals(old);
-        if (group >= 0) SyncReveals(group);
+        if (old >= 0 && _nodes[old].Alive)
+        {
+            SyncReveals(old);
+        }
+
+        if (group >= 0)
+        {
+            SyncReveals(group);
+        }
+
         return true;
     }
 
     // Repaints the ShowOnHover elements below a group, down to the next group.
     private void SyncReveals(int group)
     {
-        for (int c = _nodes[group].FirstChild; c >= 0; c = _nodes[c].NextSibling)
+        for (int child = _nodes[group].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            if ((_nodes[c].Paint.ShowOnHover || _nodes[c].Paint.HideOnHover) && _nodes[c].HasSentPaint)
-                SyncPaint(c, interaction: true);
-            if (!_nodes[c].RevealGroup) SyncReveals(c);
+            if ((_nodes[child].Paint.ShowOnHover || _nodes[child].Paint.HideOnHover) && _nodes[child].HasSentPaint)
+            {
+                SyncPaint(child, interaction: true);
+            }
+
+            if (!_nodes[child].RevealGroup)
+            {
+                SyncReveals(child);
+            }
         }
     }
 
     // A ShowOnHover element shows while its group is under the pointer or holds the focus, unless a press gave the
     // focus: a clicked action keeps it, quietly, and hides with its row once the pointer leaves.
-    private bool Revealed(int n)
+    private bool Revealed(int node)
     {
-        int group = FindUp(_nodes[n].Parent, pressable: false);
+        int group = FindUp(_nodes[node].Parent, pressable: false);
         return group >= 0 && (group == _revealGroup || _focused >= 0 && !_pressFocus && IsInside(_focused, group));
     }
 
     // Nearest ancestor-or-self that reacts to hover (pressable: false) or to a press (true). No
     // delegate: even a cached static lambda allocates its delegate on first use.
-    private int FindUp(int n, bool pressable)
+    private int FindUp(int node, bool pressable)
     {
-        for (; n >= 0; n = _nodes[n].Parent)
+        for (; node >= 0; node = _nodes[node].Parent)
         {
-            ref Node x = ref _nodes[n];
-            if (x.Disabled) return -1;
-            if (x.Paint.SharesHover) continue; // it follows the one above
-            if (x.HasClick || (pressable ? x.Paint.HasPressedFill || x.Draggable : x.Paint.HasHoverFill)) return n;
+            ref Node current = ref _nodes[node];
+            if (current.Disabled)
+            {
+                return -1;
+            }
+
+            if (current.Paint.SharesHover)
+            {
+                continue; // it follows the one above
+            }
+
+            bool lights = pressable ? current.Paint.HasPressedFill || current.Draggable : current.Paint.HasHoverFill;
+            if (current.HasClick || lights)
+            {
+                return node;
+            }
             // An edge to drag or double-click is hovered as a button is: its showOnHover line comes up.
-            if (!pressable && x.HasInput && (_inputs[n].Drag != null || _inputs[n].HasDoubleClick)) return n;
+            if (!pressable && current.HasInput && (_inputs[node].Drag != null || _inputs[node].HasDoubleClick))
+            {
+                return node;
+            }
         }
+
         return -1;
     }
 
     private int NodeOf(int visualId)
     {
-        int n = visualId - 1;
-        return n >= 0 && n < _highWater && _nodes[n].Alive ? n : -1;
+        int node = visualId - 1;
+        return node >= 0 && node < _highWater && _nodes[node].Alive ? node : -1;
     }
 
     // Inspection (tests, tooling) ----------------------------------------------------------------
 
-    /// <summary>Visual id of the child of <paramref name="parentVisualId"/> with explicit int key <paramref name="key"/>, or -1.</summary>
+    /// <summary>
+    /// Visual id of the child of <paramref name="parentVisualId"/> with explicit int key <paramref name="key"/>, or -1.
+    /// </summary>
     public int FindChild(int parentVisualId, int key) =>
-        _byKey.TryGetValue(new NodeKey(parentVisualId - 1, (1L << 62) | (uint)key), out int n) ? n + 1 : -1;
+        _byKey.TryGetValue(new NodeKey(parentVisualId - 1, (1L << 62) | (uint)key), out int node) ? node + 1 : -1;
 
-    /// <summary>Visual id of the <paramref name="index"/>-th child of <paramref name="parentVisualId"/>, or -1.</summary>
+    /// <summary>
+    /// Visual id of the <paramref name="index"/>-th child of <paramref name="parentVisualId"/>, or -1.
+    /// </summary>
     public int ChildAt(int parentVisualId, int index)
     {
-        int p = NodeOf(parentVisualId);
-        if (p < 0) return -1;
-        for (int c = _nodes[p].FirstChild; c >= 0; c = _nodes[c].NextSibling, index--)
-            if (index == 0) return c + 1;
+        int parent = NodeOf(parentVisualId);
+        if (parent < 0)
+        {
+            return -1;
+        }
+
+        for (int child = _nodes[parent].FirstChild; child >= 0; child = _nodes[child].NextSibling, index--)
+        {
+            if (index == 0)
+            {
+                return child + 1;
+            }
+        }
+
         return -1;
     }
 
     /// <summary>
-    /// The layout rectangle of the first element that is <paramref name="part"/> (a caption button, <c>Ui.WindowButtons</c>),
-    /// in logical px; false when there is none. Walks the tree without allocating.
+    /// The layout rectangle of the first element that is <paramref name="part"/> (a caption button,
+    /// <c>Ui.WindowButtons</c>), in logical px; false when there is none. Walks the tree without allocating.
     /// </summary>
     public bool TryGetWindowPartRect(WindowPart part, out RectF rect)
     {
         rect = default;
-        if (NodeCount == 0) return false;
-        for (int n = 0; n >= 0;)
+        if (NodeCount == 0)
         {
-            if (_nodes[n].WindowPart == part) { rect = _nodes[n].Rect; return true; }
-            if (_nodes[n].FirstChild >= 0) { n = _nodes[n].FirstChild; continue; }
-            while (n >= 0 && _nodes[n].NextSibling < 0) n = _nodes[n].Parent;
-            if (n >= 0) n = _nodes[n].NextSibling;
+            return false;
         }
+
+        for (int node = 0; node >= 0;)
+        {
+            if (_nodes[node].WindowPart == part)
+            {
+                rect = _nodes[node].Rect;
+                return true;
+            }
+
+            if (_nodes[node].FirstChild >= 0)
+            {
+                node = _nodes[node].FirstChild;
+                continue;
+            }
+
+            while (node >= 0 && _nodes[node].NextSibling < 0)
+            {
+                node = _nodes[node].Parent;
+            }
+
+            if (node >= 0)
+            {
+                node = _nodes[node].NextSibling;
+            }
+        }
+
         return false;
     }
 
     /// <summary>Target layout rectangle (not the animated, presented one).</summary>
     public RectF LayoutRect(int visualId)
     {
-        int n = NodeOf(visualId);
-        return n < 0 ? default : _nodes[n].Rect;
+        int node = NodeOf(visualId);
+        return node < 0 ? default : _nodes[node].Rect;
     }
 }

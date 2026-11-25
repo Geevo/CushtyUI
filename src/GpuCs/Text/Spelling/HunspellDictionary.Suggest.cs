@@ -14,29 +14,49 @@ public sealed partial class HunspellDictionary
     public string[] Suggest(ReadOnlySpan<char> word, int max = 5)
     {
         List<string> all = SuggestAll(word);
-        if (all.Count > max) all.RemoveRange(max, all.Count - max);
+        if (all.Count > max)
+        {
+            all.RemoveRange(max, all.Count - max);
+        }
+
         return [.. all];
     }
 
     internal List<string> SuggestAll(ReadOnlySpan<char> input)
     {
         var list = new List<string>();
-        if (input.IsEmpty || input.Length > MaxWordLength) return list;
-        Span<char> conv = stackalloc char[MaxWordLength * 2];
-        int cn = Convert(input, conv);
-        string word = (cn >= 0 ? conv[..cn] : input).Trim(' ').ToString();
-        int abbv = 0;
-        while (word.Length > 0 && word[^1] == '.') { word = word[..^1]; abbv++; }
-        if (word.Length == 0) return list;
+        if (input.IsEmpty || input.Length > MaxWordLength)
+        {
+            return list;
+        }
+
+        Span<char> converted = stackalloc char[MaxWordLength * 2];
+        int convertedLength = Convert(input, converted);
+        string word = (convertedLength >= 0 ? converted[..convertedLength] : input).Trim(' ').ToString();
+        int dots = 0;
+        while (word.Length > 0 && word[^1] == '.')
+        {
+            word = word[..^1];
+            dots++;
+        }
+
+        if (word.Length == 0)
+        {
+            return list;
+        }
 
         bool good = false, capWords = false;
         _ngramToo = false;
-        CapType ct = CapTypeOf(word);
-        switch (ct)
+        CapType capType = CapTypeOf(word);
+        switch (capType)
         {
             case CapType.No:
                 good |= SuggestCore(list, word);
-                if (abbv > 0) good |= SuggestCore(list, word + ".");
+                if (dots > 0)
+                {
+                    good |= SuggestCore(list, word + ".");
+                }
+
                 break;
             case CapType.Init:
                 capWords = true;
@@ -45,40 +65,74 @@ public sealed partial class HunspellDictionary
                 break;
             case CapType.HuhInit:
             case CapType.Huh:
-            {
-                if (ct == CapType.HuhInit) capWords = true;
-                good |= SuggestCore(list, word);
-                if (ct == CapType.HuhInit) good |= SuggestCore(list, char.ToLowerInvariant(word[0]) + word[1..]);
-                string lower = word.ToLowerInvariant();
-                if (Check(lower)) list.Insert(0, lower);
-                good |= SuggestCore(list, lower);
-                if (ct == CapType.HuhInit)
                 {
-                    string title = Title(lower);
-                    if (Check(title)) list.Insert(0, title);
-                    good |= SuggestCore(list, title);
+                    if (capType == CapType.HuhInit)
+                    {
+                        capWords = true;
+                    }
+
+                    good |= SuggestCore(list, word);
+                    if (capType == CapType.HuhInit)
+                    {
+                        good |= SuggestCore(list, char.ToLowerInvariant(word[0]) + word[1..]);
+                    }
+
+                    string lower = word.ToLowerInvariant();
+                    if (Check(lower))
+                    {
+                        list.Insert(0, lower);
+                    }
+
+                    good |= SuggestCore(list, lower);
+                    if (capType == CapType.HuhInit)
+                    {
+                        string title = Title(lower);
+                        if (Check(title))
+                        {
+                            list.Insert(0, title);
+                        }
+
+                        good |= SuggestCore(list, title);
+                    }
+
+                    break;
                 }
-                break;
-            }
             case CapType.All:
-            {
-                string lower = word.ToLowerInvariant();
-                good |= SuggestCore(list, lower);
-                if (_keepCase != 0 && Check(lower)) list.Insert(0, lower);
-                good |= SuggestCore(list, Title(lower));
-                for (int i = 0; i < list.Count; i++) list[i] = list[i].ToUpperInvariant();
-                break;
-            }
+                {
+                    string lower = word.ToLowerInvariant();
+                    good |= SuggestCore(list, lower);
+                    if (_keepCase != 0 && Check(lower))
+                    {
+                        list.Insert(0, lower);
+                    }
+
+                    good |= SuggestCore(list, Title(lower));
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        list[i] = list[i].ToUpperInvariant();
+                    }
+
+                    break;
+                }
         }
 
         if (!good && _maxNgramSuggestions != 0 && (list.Count == 0 || _ngramToo))
         {
-            string target = ct == CapType.No ? word : word.ToLowerInvariant();
-            if (ct is CapType.Init or CapType.HuhInit) capWords = true;
+            string target = capType == CapType.No ? word : word.ToLowerInvariant();
+            if (capType is CapType.Init or CapType.HuhInit)
+            {
+                capWords = true;
+            }
+
             int before = list.Count;
-            NgramSuggest(list, target, ct == CapType.No);
-            if (ct == CapType.All)
-                for (int i = before; i < list.Count; i++) list[i] = list[i].ToUpperInvariant();
+            NgramSuggest(list, target, capType == CapType.No);
+            if (capType == CapType.All)
+            {
+                for (int i = before; i < list.Count; i++)
+                {
+                    list[i] = list[i].ToUpperInvariant();
+                }
+            }
         }
 
         // Afo-American -> Afro-American: suggest for the wrong piece of a hyphenated word
@@ -86,67 +140,110 @@ public sealed partial class HunspellDictionary
         if (dash >= 0)
         {
             bool noDash = true;
-            foreach (string s in list) if (s.Contains('-')) { noDash = false; break; }
+            foreach (string suggestion in list)
+            {
+                if (suggestion.Contains('-'))
+                {
+                    noDash = false;
+                    break;
+                }
+            }
+
             int prev = 0;
             bool last = false;
             while (noDash && !last)
             {
-                if (dash == word.Length) last = true;
+                if (dash == word.Length)
+                {
+                    last = true;
+                }
+
                 string chunk = word[prev..dash];
                 if (chunk.Length > 0 && !Check(chunk))
                 {
                     List<string> inner = SuggestAll(chunk);
                     for (int i = inner.Count - 1; i >= 0; i--)
                     {
-                        string w = word[..prev] + inner[i] + (last ? "" : "-" + word[(dash + 1)..]);
-                        list.Insert(0, w);
+                        string split = word[..prev] + inner[i] + (last ? "" : "-" + word[(dash + 1)..]);
+                        list.Insert(0, split);
                     }
+
                     noDash = false;
                 }
+
                 if (!last)
                 {
                     prev = dash + 1;
                     dash = word.IndexOf('-', prev);
                 }
-                if (dash < 0) dash = word.Length;
+
+                if (dash < 0)
+                {
+                    dash = word.Length;
+                }
             }
         }
 
         if (capWords)
+        {
             for (int i = 0; i < list.Count; i++)
-                if (list[i].Length > 0) list[i] = char.ToUpperInvariant(list[i][0]) + list[i][1..];
+            {
+                if (list[i].Length > 0)
+                {
+                    list[i] = char.ToUpperInvariant(list[i][0]) + list[i][1..];
+                }
+            }
+        }
 
         // drop wrongly capitalised and forbidden forms
-        if (ct is CapType.Init or CapType.All)
+        if (capType is CapType.Init or CapType.All)
         {
-            int l = 0;
+            int rightCase = 0;
             for (int j = 0; j < list.Count; j++)
             {
-                string s = list[j];
-                if (!s.Contains(' ') && !Check(s))
+                string suggestion = list[j];
+                if (!suggestion.Contains(' ') && !Check(suggestion))
                 {
-                    string low = s.ToLowerInvariant();
-                    if (Check(low)) list[l++] = low;
+                    string low = suggestion.ToLowerInvariant();
+                    if (Check(low))
+                    {
+                        list[rightCase++] = low;
+                    }
                     else
                     {
-                        string t = Title(low);
-                        if (Check(t)) list[l++] = t;
+                        string title = Title(low);
+                        if (Check(title))
+                        {
+                            list[rightCase++] = title;
+                        }
                     }
                 }
-                else list[l++] = s;
+                else
+                {
+                    list[rightCase++] = suggestion;
+                }
             }
-            list.RemoveRange(l, list.Count - l);
+
+            list.RemoveRange(rightCase, list.Count - rightCase);
         }
 
         // duplicates, keeping the first
         var seen = new HashSet<string>();
-        int k = 0;
-        for (int j = 0; j < list.Count; j++) if (seen.Add(list[j])) list[k++] = list[j];
-        list.RemoveRange(k, list.Count - k);
+        int unique = 0;
+        for (int j = 0; j < list.Count; j++)
+        {
+            if (seen.Add(list[j]))
+            {
+                list[unique++] = list[j];
+            }
+        }
+
+        list.RemoveRange(unique, list.Count - unique);
         return list;
     }
 
-    private static string Title(string lower) => lower.Length == 0 ? lower : char.ToUpperInvariant(lower[0]) + lower[1..];
+    private static string Title(string lower) =>
+        lower.Length == 0 ? lower : char.ToUpperInvariant(lower[0]) + lower[1..];
 
     private bool _ngramToo;
 
@@ -155,111 +252,254 @@ public sealed partial class HunspellDictionary
         int origin = list.Count, oldSug = 0;
         bool good = false, noCompoundTwoWords = false;
         bool flagCompounds = _compoundFlag != 0 || _compoundBegin != 0;
-        for (int cpd = 0; cpd < (flagCompounds ? 2 : 1) && !noCompoundTwoWords && !good; cpd++)
+        for (int pass = 0; pass < (flagCompounds ? 2 : 1) && !noCompoundTwoWords && !good; pass++)
         {
-            bool c = cpd == 1;
-            if (c) oldSug = list.Count;
-            bool Room() => list.Count < MaxSuggestionsInternal && (!c || list.Count < oldSug + MaxCompoundSuggestions);
-            if (list.Count < MaxSuggestionsInternal) CapChars(list, word, c);
-            if (Room()) { int i = list.Count; RepChars(list, word, c); if (list.Count > i) good = true; }
-            if (Room()) { int i = list.Count; MapChars(list, word, c); if (list.Count > i) good = true; }
-            if (!c && list.Count > origin) noCompoundTwoWords = true;
-            if (good) break; // a typical misspelling (REP, MAP) was found: Hunspell offers only those
-            if (Room()) SwapChar(list, word, c);
-            if (Room()) LongSwapChar(list, word, c);
-            if (Room()) BadCharKey(list, word, c);
-            if (Room()) ExtraChar(list, word, c);
-            if (Room()) ForgotChar(list, word, c);
-            if (Room()) MoveChar(list, word, c);
-            if (Room()) BadChar(list, word, c);
-            if (Room()) DoubleTwoChars(list, word, c);
-            if (!c || (!_noSplitSuggestions && list.Count < oldSug + MaxCompoundSuggestions))
-                good = TwoWords(list, word, c, good);
+            bool compound = pass == 1;
+            if (compound)
+            {
+                oldSug = list.Count;
+            }
+
+            bool Room() =>
+                list.Count < MaxSuggestionsInternal && (!compound || list.Count < oldSug + MaxCompoundSuggestions);
+            if (list.Count < MaxSuggestionsInternal)
+            {
+                CapChars(list, word, compound);
+            }
+
+            if (Room())
+            {
+                int before = list.Count;
+                RepChars(list, word, compound);
+                if (list.Count > before)
+                {
+                    good = true;
+                }
+            }
+
+            if (Room())
+            {
+                int before = list.Count;
+                MapChars(list, word, compound);
+                if (list.Count > before)
+                {
+                    good = true;
+                }
+            }
+
+            if (!compound && list.Count > origin)
+            {
+                noCompoundTwoWords = true;
+            }
+
+            if (good)
+            {
+                break; // a typical misspelling (REP, MAP) was found: Hunspell offers only those
+            }
+
+            if (Room())
+            {
+                SwapChar(list, word, compound);
+            }
+
+            if (Room())
+            {
+                LongSwapChar(list, word, compound);
+            }
+
+            if (Room())
+            {
+                BadCharKey(list, word, compound);
+            }
+
+            if (Room())
+            {
+                ExtraChar(list, word, compound);
+            }
+
+            if (Room())
+            {
+                ForgotChar(list, word, compound);
+            }
+
+            if (Room())
+            {
+                MoveChar(list, word, compound);
+            }
+
+            if (Room())
+            {
+                BadChar(list, word, compound);
+            }
+
+            if (Room())
+            {
+                DoubleTwoChars(list, word, compound);
+            }
+
+            if (!compound || (!_noSplitSuggestions && list.Count < oldSug + MaxCompoundSuggestions))
+            {
+                good = TwoWords(list, word, compound, good);
+            }
         }
-        if (!noCompoundTwoWords && list.Count > 0) _ngramToo = true;
+
+        if (!noCompoundTwoWords && list.Count > 0)
+        {
+            _ngramToo = true;
+        }
+
         return good;
     }
 
     // Like checking, but case-sensitive, with no breaks, and refusing NOSUGGEST words.
     private bool SuggestionCheck(ReadOnlySpan<char> word, bool compound)
     {
-        if (word.IsEmpty) return false;
+        if (word.IsEmpty)
+        {
+            return false;
+        }
+
         if (compound)
         {
-            if (!HasCompound) return false;
-            int r = CompoundCheck(word, 0);
-            if (r < 0) return false;
+            if (!HasCompound)
+            {
+                return false;
+            }
+
+            int result = CompoundCheck(word, 0);
+            if (result < 0)
+            {
+                return false;
+            }
+
             int root = Find(word);
             return root < 0 || !(Has(root, _forbidden) || Has(root, _noSuggest));
         }
-        int he = Find(word);
-        if (he >= 0)
+
+        int entry = Find(word);
+        if (entry >= 0)
         {
-            if (Has(he, _forbidden) || Has(he, _noSuggest)) return false;
-            while (he >= 0 && _stems[he].FlagCount > 0 && (Has(he, _needAffix) || Has(he, OnlyUpcase) || Has(he, _onlyInCompound)))
-                he = NextHomonym(he, word);
+            if (Has(entry, _forbidden) || Has(entry, _noSuggest))
+            {
+                return false;
+            }
+
+            while (entry >= 0
+                && _stems[entry].FlagCount > 0
+                && (Has(entry, _needAffix) || Has(entry, OnlyUpcase) || Has(entry, _onlyInCompound)))
+            {
+                entry = NextHomonym(entry, word);
+            }
         }
-        if (he < 0) he = PrefixCheck(word, 0, false);
-        if (he < 0) he = SuffixCheck(word, false, null, 0, 0, false);
-        if (he < 0 && HaveContClass)
+
+        if (entry < 0)
         {
-            he = SuffixCheckTwoSfx(word, false, null, 0);
-            if (he < 0) he = PrefixCheckTwoSfx(word, 0);
+            entry = PrefixCheck(word, 0, false);
         }
-        return he >= 0 && !(Has(he, _forbidden) || Has(he, OnlyUpcase) || Has(he, _noSuggest) || Has(he, _onlyInCompound));
+
+        if (entry < 0)
+        {
+            entry = SuffixCheck(word, false, null, 0, 0, false);
+        }
+
+        if (entry < 0 && HaveContClass)
+        {
+            entry = SuffixCheckTwoSfx(word, false, null, 0);
+            if (entry < 0)
+            {
+                entry = PrefixCheckTwoSfx(word, 0);
+            }
+        }
+
+        return entry >= 0
+            && !(Has(entry, _forbidden)
+                || Has(entry, OnlyUpcase)
+                || Has(entry, _noSuggest)
+                || Has(entry, _onlyInCompound));
     }
 
     private void Test(List<string> list, ReadOnlySpan<char> candidate, bool compound)
     {
-        if (list.Count >= MaxSuggestionsInternal) return;
-        foreach (string s in list) if (candidate.SequenceEqual(s)) return;
-        if (SuggestionCheck(candidate, compound)) list.Add(candidate.ToString());
+        if (list.Count >= MaxSuggestionsInternal)
+        {
+            return;
+        }
+
+        foreach (string suggestion in list)
+        {
+            if (candidate.SequenceEqual(suggestion))
+            {
+                return;
+            }
+        }
+
+        if (SuggestionCheck(candidate, compound))
+        {
+            list.Add(candidate.ToString());
+        }
     }
 
-    private void CapChars(List<string> list, string word, bool c) => Test(list, word.ToUpperInvariant(), c);
+    private void CapChars(List<string> list, string word, bool compound) =>
+        Test(list, word.ToUpperInvariant(), compound);
 
-    private void RepChars(List<string> list, string word, bool c)
+    private void RepChars(List<string> list, string word, bool compound)
     {
-        if (word.Length < 2) return;
+        if (word.Length < 2)
+        {
+            return;
+        }
+
         foreach (Rep rep in _reps)
         {
-            for (int r = word.IndexOf(rep.Pattern, StringComparison.Ordinal); r >= 0;
-                 r = r + 1 < word.Length ? IndexFrom(word, rep.Pattern, r + 1) : -1)
+            for (int at = word.IndexOf(rep.Pattern, StringComparison.Ordinal); at >= 0;
+                 at = at + 1 < word.Length ? IndexFrom(word, rep.Pattern, at + 1) : -1)
             {
-                bool atStart = r == 0, atEnd = r + rep.Pattern.Length == word.Length;
-                if ((rep.Start && !atStart) || (rep.End && !atEnd)) continue;
-                string candidate = word[..r] + rep.Replacement + word[(r + rep.Pattern.Length)..];
-                Test(list, candidate, c);
-                // a replacement with a space: every piece must be a word
-                int sp = candidate.IndexOf(' ');
-                int prev = 0;
-                while (sp >= 0)
+                bool atStart = at == 0, atEnd = at + rep.Pattern.Length == word.Length;
+                if ((rep.Start && !atStart) || (rep.End && !atEnd))
                 {
-                    if (SuggestionCheck(candidate.AsSpan(prev, sp - prev), false))
+                    continue;
+                }
+
+                string candidate = word[..at] + rep.Replacement + word[(at + rep.Pattern.Length)..];
+                Test(list, candidate, compound);
+                // a replacement with a space: every piece must be a word
+                int space = candidate.IndexOf(' ');
+                int prev = 0;
+                while (space >= 0)
+                {
+                    if (SuggestionCheck(candidate.AsSpan(prev, space - prev), false))
                     {
                         int before = list.Count;
-                        Test(list, candidate.AsSpan(sp + 1), c);
-                        if (list.Count > before) list[^1] = candidate;
+                        Test(list, candidate.AsSpan(space + 1), compound);
+                        if (list.Count > before)
+                        {
+                            list[^1] = candidate;
+                        }
                     }
-                    prev = sp + 1;
-                    sp = candidate.IndexOf(' ', prev);
+
+                    prev = space + 1;
+                    space = candidate.IndexOf(' ', prev);
                 }
             }
         }
     }
 
-    private static int IndexFrom(string s, string p, int from)
+    private static int IndexFrom(string text, string pattern, int from)
     {
-        int i = s.IndexOf(p, from, StringComparison.Ordinal);
-        return i;
+        int found = text.IndexOf(pattern, from, StringComparison.Ordinal);
+        return found;
     }
 
-    private void MapChars(List<string> list, string word, bool c)
+    private void MapChars(List<string> list, string word, bool compound)
     {
-        if (word.Length < 2 || _maps.Count == 0) return;
+        if (word.Length < 2 || _maps.Count == 0)
+        {
+            return;
+        }
+
         _mapGroups ??= ParseMaps();
         int budget = 20000;
-        MapRelated(word, 0, new System.Text.StringBuilder(), list, c, ref budget);
+        MapRelated(word, 0, new System.Text.StringBuilder(), list, compound, ref budget);
     }
 
     private List<string[]>? _mapGroups;
@@ -267,195 +507,301 @@ public sealed partial class HunspellDictionary
     private List<string[]> ParseMaps()
     {
         var groups = new List<string[]>();
-        foreach (string m in _maps)
+        foreach (string map in _maps)
         {
             var items = new List<string>();
-            for (int i = 0; i < m.Length; i++)
+            for (int i = 0; i < map.Length; i++)
             {
-                if (m[i] == '(')
+                if (map[i] == '(')
                 {
-                    int end = m.IndexOf(')', i);
-                    if (end < 0) end = m.Length;
-                    items.Add(m[(i + 1)..end]);
+                    int end = map.IndexOf(')', i);
+                    if (end < 0)
+                    {
+                        end = map.Length;
+                    }
+
+                    items.Add(map[(i + 1)..end]);
                     i = end;
                 }
-                else if (char.IsHighSurrogate(m[i]) && i + 1 < m.Length) { items.Add(m.Substring(i, 2)); i++; }
-                else items.Add(m[i].ToString());
+                else if (char.IsHighSurrogate(map[i]) && i + 1 < map.Length)
+                {
+                    items.Add(map.Substring(i, 2));
+                    i++;
+                }
+                else
+                {
+                    items.Add(map[i].ToString());
+                }
             }
+
             groups.Add([.. items]);
         }
+
         return groups;
     }
 
-    private void MapRelated(string word, int wn, System.Text.StringBuilder candidate, List<string> list, bool c, ref int budget)
+    private void MapRelated(string word, int position, System.Text.StringBuilder candidate, List<string> list,
+        bool compound, ref int budget)
     {
-        if (--budget <= 0) return;
-        if (wn == word.Length)
+        if (--budget <= 0)
         {
-            string s = candidate.ToString();
-            if (!list.Contains(s) && SuggestionCheck(s, c) && list.Count < MaxSuggestionsInternal) list.Add(s);
             return;
         }
+
+        if (position == word.Length)
+        {
+            string suggestion = candidate.ToString();
+            if (!list.Contains(suggestion)
+                && SuggestionCheck(suggestion, compound)
+                && list.Count < MaxSuggestionsInternal)
+            {
+                list.Add(suggestion);
+            }
+
+            return;
+        }
+
         bool inMap = false;
         foreach (string[] group in _mapGroups!)
         {
             foreach (string item in group)
             {
-                if (string.CompareOrdinal(word, wn, item, 0, item.Length) != 0 || wn + item.Length > word.Length) continue;
+                if (string.CompareOrdinal(word, position, item, 0, item.Length) != 0
+                    || position + item.Length > word.Length)
+                {
+                    continue;
+                }
+
                 inMap = true;
-                int cn = candidate.Length;
+                int convertedLength = candidate.Length;
                 foreach (string other in group)
                 {
-                    candidate.Length = cn;
+                    candidate.Length = convertedLength;
                     candidate.Append(other);
-                    MapRelated(word, wn + item.Length, candidate, list, c, ref budget);
-                    if (budget <= 0) return;
+                    MapRelated(word, position + item.Length, candidate, list, compound, ref budget);
+                    if (budget <= 0)
+                    {
+                        return;
+                    }
                 }
-                candidate.Length = cn;
+
+                candidate.Length = convertedLength;
             }
         }
+
         if (!inMap)
         {
-            int cn = candidate.Length;
-            candidate.Append(word[wn]);
-            MapRelated(word, wn + 1, candidate, list, c, ref budget);
-            candidate.Length = cn;
+            int convertedLength = candidate.Length;
+            candidate.Append(word[position]);
+            MapRelated(word, position + 1, candidate, list, compound, ref budget);
+            candidate.Length = convertedLength;
         }
     }
 
-    private void SwapChar(List<string> list, string word, bool c)
+    private void SwapChar(List<string> list, string word, bool compound)
     {
-        if (word.Length < 2) return;
+        if (word.Length < 2)
+        {
+            return;
+        }
+
         Span<char> cand = stackalloc char[word.Length];
         word.CopyTo(cand);
         for (int i = 0; i < cand.Length - 1; i++)
         {
             (cand[i], cand[i + 1]) = (cand[i + 1], cand[i]);
-            Test(list, cand, c);
+            Test(list, cand, compound);
             (cand[i], cand[i + 1]) = (cand[i + 1], cand[i]);
         }
-        int n = word.Length;
-        if (n == 4 || n == 5)
+
+        int length = word.Length;
+        if (length == 4 || length == 5)
         {
-            cand[0] = word[1]; cand[1] = word[0]; cand[2] = word[2];
-            cand[n - 2] = word[n - 1]; cand[n - 1] = word[n - 2];
-            Test(list, cand, c);
-            if (n == 5)
+            cand[0] = word[1];
+            cand[1] = word[0];
+            cand[2] = word[2];
+            cand[length - 2] = word[length - 1];
+            cand[length - 1] = word[length - 2];
+            Test(list, cand, compound);
+            if (length == 5)
             {
-                cand[0] = word[0]; cand[1] = word[2]; cand[2] = word[1];
-                Test(list, cand, c);
+                cand[0] = word[0];
+                cand[1] = word[2];
+                cand[2] = word[1];
+                Test(list, cand, compound);
             }
         }
     }
 
-    private void LongSwapChar(List<string> list, string word, bool c)
+    private void LongSwapChar(List<string> list, string word, bool compound)
     {
         Span<char> cand = stackalloc char[word.Length];
         word.CopyTo(cand);
-        for (int p = 0; p < cand.Length; p++)
-            for (int q = 0; q < cand.Length; q++)
+        for (int first = 0; first < cand.Length; first++)
+        {
+            for (int second = 0; second < cand.Length; second++)
             {
-                int d = Math.Abs(q - p);
-                if (d <= 1 || d > MaxCharDistance) continue;
-                (cand[p], cand[q]) = (cand[q], cand[p]);
-                Test(list, cand, c);
-                (cand[p], cand[q]) = (cand[q], cand[p]);
+                int distance = Math.Abs(second - first);
+                if (distance <= 1 || distance > MaxCharDistance)
+                {
+                    continue;
+                }
+
+                (cand[first], cand[second]) = (cand[second], cand[first]);
+                Test(list, cand, compound);
+                (cand[first], cand[second]) = (cand[second], cand[first]);
             }
+        }
     }
 
-    private void BadCharKey(List<string> list, string word, bool c)
+    private void BadCharKey(List<string> list, string word, bool compound)
     {
         Span<char> cand = stackalloc char[word.Length];
         word.CopyTo(cand);
         for (int i = 0; i < cand.Length; i++)
         {
-            char t = cand[i];
-            char up = char.ToUpperInvariant(t);
-            if (up != t) { cand[i] = up; Test(list, cand, c); cand[i] = t; }
-            for (int loc = _key.IndexOf(t); loc >= 0; loc = loc + 1 < _key.Length ? _key.IndexOf(t, loc + 1) : -1)
+            char original = cand[i];
+            char upper = char.ToUpperInvariant(original);
+            if (upper != original)
             {
-                if (loc > 0 && _key[loc - 1] != '|') { cand[i] = _key[loc - 1]; Test(list, cand, c); }
-                if (loc + 1 < _key.Length && _key[loc + 1] != '|') { cand[i] = _key[loc + 1]; Test(list, cand, c); }
+                cand[i] = upper;
+                Test(list, cand, compound);
+                cand[i] = original;
             }
-            cand[i] = t;
+
+            for (int found = _key.IndexOf(original);
+                found >= 0;
+                found = found + 1 < _key.Length ? _key.IndexOf(original, found + 1) : -1)
+            {
+                if (found > 0 && _key[found - 1] != '|')
+                {
+                    cand[i] = _key[found - 1];
+                    Test(list, cand, compound);
+                }
+
+                if (found + 1 < _key.Length && _key[found + 1] != '|')
+                {
+                    cand[i] = _key[found + 1];
+                    Test(list, cand, compound);
+                }
+            }
+
+            cand[i] = original;
         }
     }
 
-    private void ExtraChar(List<string> list, string word, bool c)
+    private void ExtraChar(List<string> list, string word, bool compound)
     {
-        if (word.Length < 2) return;
+        if (word.Length < 2)
+        {
+            return;
+        }
+
         Span<char> cand = stackalloc char[word.Length - 1];
         for (int i = 0; i < word.Length; i++)
         {
             int index = word.Length - 1 - i;
             word.AsSpan(0, index).CopyTo(cand);
             word.AsSpan(index + 1).CopyTo(cand[index..]);
-            Test(list, cand, c);
+            Test(list, cand, compound);
         }
     }
 
-    private void ForgotChar(List<string> list, string word, bool c)
+    private void ForgotChar(List<string> list, string word, bool compound)
     {
-        if (_try.Length == 0) return;
+        if (_tryCharacters.Length == 0)
+        {
+            return;
+        }
+
         Span<char> cand = stackalloc char[word.Length + 1];
-        foreach (char t in _try)
+        foreach (char tried in _tryCharacters)
+        {
             for (int i = 0; i <= word.Length; i++)
             {
                 int index = word.Length - i;
                 word.AsSpan(0, index).CopyTo(cand);
-                cand[index] = t;
+                cand[index] = tried;
                 word.AsSpan(index).CopyTo(cand[(index + 1)..]);
-                Test(list, cand, c);
+                Test(list, cand, compound);
             }
+        }
     }
 
-    private void MoveChar(List<string> list, string word, bool c)
+    private void MoveChar(List<string> list, string word, bool compound)
     {
-        if (word.Length < 2) return;
+        if (word.Length < 2)
+        {
+            return;
+        }
+
         Span<char> cand = stackalloc char[word.Length];
-        int n = word.Length;
-        for (int p = 0; p < n; p++)
+        int length = word.Length;
+        for (int from = 0; from < length; from++)
         {
             word.CopyTo(cand);
-            for (int q = p + 1; q < n && q - p < MaxCharDistance; q++)
+            for (int to = from + 1; to < length && to - from < MaxCharDistance; to++)
             {
-                (cand[q], cand[q - 1]) = (cand[q - 1], cand[q]);
-                if (q - p < 2) continue;
-                Test(list, cand, c);
+                (cand[to], cand[to - 1]) = (cand[to - 1], cand[to]);
+                if (to - from < 2)
+                {
+                    continue;
+                }
+
+                Test(list, cand, compound);
             }
         }
-        for (int p = n - 1; p >= 0; p--)
+
+        for (int from = length - 1; from >= 0; from--)
         {
             word.CopyTo(cand);
-            for (int q = p - 1; q >= 0 && p - q < MaxCharDistance; q--)
+            for (int to = from - 1; to >= 0 && from - to < MaxCharDistance; to--)
             {
-                (cand[q], cand[q + 1]) = (cand[q + 1], cand[q]);
-                if (p - q < 2) continue;
-                Test(list, cand, c);
+                (cand[to], cand[to + 1]) = (cand[to + 1], cand[to]);
+                if (from - to < 2)
+                {
+                    continue;
+                }
+
+                Test(list, cand, compound);
             }
         }
     }
 
-    private void BadChar(List<string> list, string word, bool c)
+    private void BadChar(List<string> list, string word, bool compound)
     {
-        if (_try.Length == 0) return;
+        if (_tryCharacters.Length == 0)
+        {
+            return;
+        }
+
         Span<char> cand = stackalloc char[word.Length];
         word.CopyTo(cand);
-        foreach (char t in _try)
+        foreach (char tried in _tryCharacters)
+        {
             for (int i = cand.Length - 1; i >= 0; i--)
             {
                 char old = cand[i];
-                if (old == t) continue;
-                cand[i] = t;
-                Test(list, cand, c);
+                if (old == tried)
+                {
+                    continue;
+                }
+
+                cand[i] = tried;
+                Test(list, cand, compound);
                 cand[i] = old;
             }
+        }
     }
 
     // vacacation -> vacation
-    private void DoubleTwoChars(List<string> list, string word, bool c)
+    private void DoubleTwoChars(List<string> list, string word, bool compound)
     {
-        if (word.Length < 5) return;
+        if (word.Length < 5)
+        {
+            return;
+        }
+
         int state = 0;
         for (int i = 2; i < word.Length; i++)
         {
@@ -464,36 +810,61 @@ public sealed partial class HunspellDictionary
                 state++;
                 if (state == 3)
                 {
-                    Test(list, string.Concat(word.AsSpan(0, i - 1), word.AsSpan(i + 1)), c);
+                    Test(list, string.Concat(word.AsSpan(0, i - 1), word.AsSpan(i + 1)), compound);
                     state = 0;
                 }
             }
-            else state = 0;
+            else
+            {
+                state = 0;
+            }
         }
     }
 
     // alot -> a lot: two words run together. A pair listed in the dictionary ("a lot") wins over everything.
-    private bool TwoWords(List<string> list, string word, bool c, bool good)
+    private bool TwoWords(List<string> list, string word, bool compound, bool good)
     {
-        if (word.Length < 3) return good;
-        bool dashes = _try.Contains('a') || _try.Contains('-');
-        for (int p = 1; p < word.Length; p++)
+        if (word.Length < 3)
         {
-            string pair = string.Concat(word.AsSpan(0, p), " ", word.AsSpan(p));
-            if (!c && SuggestionCheck(pair, false))
+            return good;
+        }
+
+        bool dashes = _tryCharacters.Contains('a') || _tryCharacters.Contains('-');
+        for (int split = 1; split < word.Length; split++)
+        {
+            string pair = string.Concat(word.AsSpan(0, split), " ", word.AsSpan(split));
+            if (!compound && SuggestionCheck(pair, false))
             {
-                if (!good) { good = true; list.Clear(); }
+                if (!good)
+                {
+                    good = true;
+                    list.Clear();
+                }
+
                 list.Insert(0, pair);
             }
-            ReadOnlySpan<char> w1 = word.AsSpan(0, p), w2 = word.AsSpan(p);
-            if (!SuggestionCheck(w1, c) || !SuggestionCheck(w2, c)) continue;
-            if (!_noSplitSuggestions && !list.Contains(pair) && list.Count < MaxSuggestionsInternal) list.Add(pair);
-            if (dashes && w2.Length > 1 && w1.Length > 1)
+
+            ReadOnlySpan<char> firstWord = word.AsSpan(0, split), secondWord = word.AsSpan(split);
+            if (!SuggestionCheck(firstWord, compound) || !SuggestionCheck(secondWord, compound))
             {
-                string dashed = string.Concat(w1, "-", w2);
-                if (!list.Contains(dashed) && list.Count < MaxSuggestionsInternal) list.Add(dashed);
+                continue;
+            }
+
+            if (!_noSplitSuggestions && !list.Contains(pair) && list.Count < MaxSuggestionsInternal)
+            {
+                list.Add(pair);
+            }
+
+            if (dashes && secondWord.Length > 1 && firstWord.Length > 1)
+            {
+                string dashed = string.Concat(firstWord, "-", secondWord);
+                if (!list.Contains(dashed) && list.Count < MaxSuggestionsInternal)
+                {
+                    list.Add(dashed);
+                }
             }
         }
+
         return good;
     }
 
@@ -502,38 +873,70 @@ public sealed partial class HunspellDictionary
     private void NgramSuggest(List<string> list, string word, bool lowercase)
     {
         const int MaxRoots = 100, MaxGuess = 200;
-        int n = word.Length;
+        int length = word.Length;
         var roots = new List<(int Score, int Stem)>();
         int lowest = int.MinValue;
         for (int i = 0; i < _stemCount; i++)
         {
-            if (_stems[i].FlagCount > 0 && (Has(i, _forbidden) || Has(i, OnlyUpcase) || Has(i, _noSuggest) || Has(i, _onlyInCompound)))
+            if (_stems[i].FlagCount > 0
+                && (Has(i, _forbidden) || Has(i, OnlyUpcase) || Has(i, _noSuggest) || Has(i, _onlyInCompound)))
+            {
                 continue;
+            }
+
             ReadOnlySpan<char> stem = StemText(i);
             // as libhunspell: a lowercase typo is not offered proper nouns by likeness
-            if (lowercase && char.IsUpper(stem[0])) continue;
-            if (Math.Abs(stem.Length - n) > 4 && stem.Length < n) continue;
-            int sc = Ngram(3, word, stem, longerWorse: true, anyMismatch: false, weighted: false, lowering: false) + LeftCommon(word, stem);
-            if (roots.Count < MaxRoots) { roots.Add((sc, i)); if (roots.Count == MaxRoots) lowest = MinScore(roots); }
-            else if (sc > lowest)
+            if (lowercase && char.IsUpper(stem[0]))
+            {
+                continue;
+            }
+
+            if (Math.Abs(stem.Length - length) > 4 && stem.Length < length)
+            {
+                continue;
+            }
+
+            int score = Ngram(3, word, stem, longerWorse: true, anyMismatch: false, weighted: false, lowering: false)
+                + LeftCommon(word, stem);
+            if (roots.Count < MaxRoots)
+            {
+                roots.Add((score, i));
+                if (roots.Count == MaxRoots)
+                {
+                    lowest = MinScore(roots);
+                }
+            }
+            else if (score > lowest)
             {
                 int at = 0;
-                for (int k = 1; k < roots.Count; k++) if (roots[k].Score < roots[at].Score) at = k;
-                roots[at] = (sc, i);
+                for (int root = 1; root < roots.Count; root++)
+                {
+                    if (roots[root].Score < roots[at].Score)
+                    {
+                        at = root;
+                    }
+                }
+
+                roots[at] = (score, i);
                 lowest = MinScore(roots);
             }
         }
 
         // a threshold from the word with every fourth letter blanked out
-        int thresh = 0;
-        Span<char> mw = stackalloc char[n];
-        for (int sp = 1; sp < 4; sp++)
+        int threshold = 0;
+        Span<char> blanked = stackalloc char[length];
+        for (int space = 1; space < 4; space++)
         {
-            word.CopyTo(mw);
-            for (int k = sp; k < n; k += 4) mw[k] = '*';
-            thresh += Ngram(n, word, mw, false, anyMismatch: true, false, false);
+            word.CopyTo(blanked);
+            for (int index = space; index < length; index += 4)
+            {
+                blanked[index] = '*';
+            }
+
+            threshold += Ngram(length, word, blanked, false, anyMismatch: true, false, false);
         }
-        thresh = thresh / 3 - 1;
+
+        threshold = threshold / 3 - 1;
 
         var guesses = new List<(int Score, string Word)>();
         var forms = new List<string>();
@@ -541,171 +944,366 @@ public sealed partial class HunspellDictionary
         {
             forms.Clear();
             ExpandForGuess(stem, word, forms);
-            foreach (string f in forms)
+            foreach (string form in forms)
             {
-                int sc = Ngram(n, word, f, false, anyMismatch: true, false, lowering: true) + LeftCommon(word, f);
-                if (sc <= thresh) continue;
-                guesses.Add((sc, f));
+                int score = Ngram(length, word, form, false, anyMismatch: true, false, lowering: true)
+                    + LeftCommon(word, form);
+                if (score <= threshold)
+                {
+                    continue;
+                }
+
+                guesses.Add((score, form));
             }
         }
-        guesses.Sort((a, b) => b.Score.CompareTo(a.Score));
-        if (guesses.Count > MaxGuess) guesses.RemoveRange(MaxGuess, guesses.Count - MaxGuess);
+
+        guesses.Sort((first, second) => second.Score.CompareTo(first.Score));
+        if (guesses.Count > MaxGuess)
+        {
+            guesses.RemoveRange(MaxGuess, guesses.Count - MaxGuess);
+        }
 
         var scored = new List<(int Score, string Word)>();
-        foreach (var (_, g) in guesses)
+        foreach (var (_, guess) in guesses)
         {
-            string gl = g.ToLowerInvariant();
-            int lcs = Lcs(word, gl);
-            if (n == gl.Length && n == lcs) { scored.Add((2000, g)); break; }
-            int re = Ngram(2, word, gl, false, true, weighted: true, false) + Ngram(2, gl, word, false, true, weighted: true, false);
-            int sc = 2 * lcs - Math.Abs(n - g.Length) + LeftCommon(word, gl)
-                     + (CommonPositions(word, gl, out bool swap) ? 1 : 0) + (swap ? 10 : 0)
-                     + Ngram(4, word, gl, false, true, false, false) + re
-                     + (re < (n + g.Length) ? -1000 : 0);
-            scored.Add((sc, g));
+            string lowerGuess = guess.ToLowerInvariant();
+            int common = Lcs(word, lowerGuess);
+            if (length == lowerGuess.Length && length == common)
+            {
+                scored.Add((2000, guess));
+                break;
+            }
+
+            int bigrams = Ngram(2, word, lowerGuess, false, true, weighted: true, false)
+                + Ngram(2, lowerGuess, word, false, true, weighted: true, false);
+            int score = 2 * common - Math.Abs(length - guess.Length) + LeftCommon(word, lowerGuess)
+                     + (CommonPositions(word, lowerGuess, out bool swap) ? 1 : 0) + (swap ? 10 : 0)
+                     + Ngram(4, word, lowerGuess, false, true, false, false) + bigrams
+                     + (bigrams < (length + guess.Length) ? -1000 : 0);
+            scored.Add((score, guess));
         }
-        scored.Sort((a, b) => b.Score.CompareTo(a.Score));
+
+        scored.Sort((first, second) => second.Score.CompareTo(first.Score));
         int oldCount = list.Count;
         bool same = false;
-        foreach (var (sc, g) in scored)
+        foreach (var (sc, guess) in scored)
         {
-            if (list.Count >= oldCount + _maxNgramSuggestions || list.Count >= MaxSuggestionsInternal) break;
-            if (same && sc <= 1000) continue;
-            if (sc > 1000) same = true; // only the excellent ones, if there are any
+            if (list.Count >= oldCount + _maxNgramSuggestions || list.Count >= MaxSuggestionsInternal)
+            {
+                break;
+            }
+
+            if (same && sc <= 1000)
+            {
+                continue;
+            }
+
+            if (sc > 1000)
+            {
+                same = true; // only the excellent ones, if there are any
+            }
             else if (sc < -100)
             {
                 same = true; // nothing like it: keep just the best
-                if (list.Count > oldCount) continue;
+                if (list.Count > oldCount)
+                {
+                    continue;
+                }
             }
+
             bool unique = true;
             foreach (string prev in list)
-                if (g.Contains(prev, StringComparison.Ordinal) || !Check(g)) { unique = false; break; }
-            if (unique) list.Add(g);
+            {
+                if (guess.Contains(prev, StringComparison.Ordinal) || !Check(guess))
+                {
+                    unique = false;
+                    break;
+                }
+            }
+
+            if (unique)
+            {
+                list.Add(guess);
+            }
         }
     }
 
     private static int MinScore(List<(int Score, int Stem)> roots)
     {
-        int m = int.MaxValue;
-        foreach (var r in roots) m = Math.Min(m, r.Score);
-        return m;
+        int lowest = int.MaxValue;
+        foreach (var root in roots)
+        {
+            lowest = Math.Min(lowest, root.Score);
+        }
+
+        return lowest;
     }
 
     // The stem and its affixed forms that could match the bad word's ends.
     private void ExpandForGuess(int stem, string bad, List<string> forms)
     {
         string root = StemText(stem).ToString();
-        if (!Has(stem, _needAffix)) forms.Add(root);
-        foreach (Affix sfx in _suffixes)
+        if (!Has(stem, _needAffix))
         {
-            if (!Has(stem, sfx.Flag) || (sfx.Append.Length > 0 && !(bad.Length > sfx.Append.Length && bad.EndsWith(sfx.Append, StringComparison.Ordinal)))) continue;
-            string? f = ApplySuffix(sfx, root);
-            if (f == null || sfx.ContHas(_needAffix) || sfx.ContHas(_onlyInCompound)) continue;
-            forms.Add(f);
-            if (!sfx.Cross) continue;
-            foreach (Affix pfx in _prefixes)
+            forms.Add(root);
+        }
+
+        foreach (Affix suffix in _suffixes)
+        {
+            if (!Has(stem, suffix.Flag)
+                || (suffix.Append.Length > 0
+                    && !(bad.Length > suffix.Append.Length && bad.EndsWith(suffix.Append, StringComparison.Ordinal))))
             {
-                if (!pfx.Cross || !Has(stem, pfx.Flag)) continue;
-                if (pfx.Append.Length > 0 && !(bad.Length > pfx.Append.Length && bad.StartsWith(pfx.Append, StringComparison.Ordinal))) continue;
-                string? pf = ApplyPrefix(pfx, f);
-                if (pf != null) forms.Add(pf);
+                continue;
+            }
+
+            string? form = ApplySuffix(suffix, root);
+            if (form == null || suffix.ContHas(_needAffix) || suffix.ContHas(_onlyInCompound))
+            {
+                continue;
+            }
+
+            forms.Add(form);
+            if (!suffix.Cross)
+            {
+                continue;
+            }
+
+            foreach (Affix prefix in _prefixes)
+            {
+                if (!prefix.Cross || !Has(stem, prefix.Flag))
+                {
+                    continue;
+                }
+
+                if (prefix.Append.Length > 0
+                    && !(bad.Length > prefix.Append.Length && bad.StartsWith(prefix.Append, StringComparison.Ordinal)))
+                {
+                    continue;
+                }
+
+                string? pf = ApplyPrefix(prefix, form);
+                if (pf != null)
+                {
+                    forms.Add(pf);
+                }
             }
         }
-        foreach (Affix pfx in _prefixes)
+
+        foreach (Affix prefix in _prefixes)
         {
-            if (!Has(stem, pfx.Flag) || (pfx.Append.Length > 0 && !(bad.Length > pfx.Append.Length && bad.StartsWith(pfx.Append, StringComparison.Ordinal)))) continue;
-            string? f = ApplyPrefix(pfx, root);
-            if (f != null && !pfx.ContHas(_needAffix)) forms.Add(f);
+            if (!Has(stem, prefix.Flag)
+                || (prefix.Append.Length > 0
+                    && !(bad.Length > prefix.Append.Length && bad.StartsWith(prefix.Append, StringComparison.Ordinal))))
+            {
+                continue;
+            }
+
+            string? form = ApplyPrefix(prefix, root);
+            if (form != null && !prefix.ContHas(_needAffix))
+            {
+                forms.Add(form);
+            }
         }
     }
 
-    private static string? ApplySuffix(Affix a, string root)
+    private static string? ApplySuffix(Affix affix, string root)
     {
-        if (root.Length < a.Strip.Length || (a.Strip.Length > 0 && !root.EndsWith(a.Strip, StringComparison.Ordinal))) return null;
-        if (!SuffixCondition(a, root)) return null;
-        string s = root[..^a.Strip.Length] + a.Append;
-        return s.Length == 0 ? null : s;
+        if (root.Length < affix.Strip.Length
+            || (affix.Strip.Length > 0 && !root.EndsWith(affix.Strip, StringComparison.Ordinal)))
+        {
+            return null;
+        }
+
+        if (!SuffixCondition(affix, root))
+        {
+            return null;
+        }
+
+        string applied = root[..^affix.Strip.Length] + affix.Append;
+        return applied.Length == 0 ? null : applied;
     }
 
-    private static string? ApplyPrefix(Affix a, string root)
+    private static string? ApplyPrefix(Affix affix, string root)
     {
-        if (root.Length < a.Strip.Length || (a.Strip.Length > 0 && !root.StartsWith(a.Strip, StringComparison.Ordinal))) return null;
-        if (!PrefixCondition(a, root)) return null;
-        string s = a.Append + root[a.Strip.Length..];
-        return s.Length == 0 ? null : s;
+        if (root.Length < affix.Strip.Length
+            || (affix.Strip.Length > 0 && !root.StartsWith(affix.Strip, StringComparison.Ordinal)))
+        {
+            return null;
+        }
+
+        if (!PrefixCondition(affix, root))
+        {
+            return null;
+        }
+
+        string applied = affix.Append + root[affix.Strip.Length..];
+        return applied.Length == 0 ? null : applied;
     }
 
     /// <summary>Every form a stem makes with its affixes (for tests: the reader must accept them all).</summary>
     internal void Expand(int stem, List<string> forms)
     {
         string root = StemText(stem).ToString();
-        if (_stems[stem].FlagCount == 0 || !(Has(stem, _needAffix) || Has(stem, _onlyInCompound) || Has(stem, OnlyUpcase) || Has(stem, _forbidden)))
-            forms.Add(root);
-        if (Has(stem, _forbidden) || Has(stem, _onlyInCompound) || Has(stem, OnlyUpcase)) return;
-        foreach (Affix sfx in _suffixes)
+        if (_stems[stem].FlagCount == 0
+            || !(Has(stem, _needAffix) || Has(stem, _onlyInCompound) || Has(stem, OnlyUpcase) || Has(stem, _forbidden)))
         {
-            if (!Has(stem, sfx.Flag) || sfx.ContHas(_onlyInCompound)) continue;
-            string? f = ApplySuffix(sfx, root);
-            if (f == null) continue;
-            if (!sfx.ContHas(_needAffix)) forms.Add(f);
-            foreach (Affix s2 in _suffixes)
+            forms.Add(root);
+        }
+
+        if (Has(stem, _forbidden) || Has(stem, _onlyInCompound) || Has(stem, OnlyUpcase))
+        {
+            return;
+        }
+
+        foreach (Affix suffix in _suffixes)
+        {
+            if (!Has(stem, suffix.Flag) || suffix.ContHas(_onlyInCompound))
             {
-                if (!sfx.ContHas(s2.Flag) || s2.ContHas(_onlyInCompound)) continue;
-                string? f2 = ApplySuffix(s2, f);
-                if (f2 != null) forms.Add(f2);
+                continue;
             }
-            if (!sfx.Cross) continue;
-            foreach (Affix pfx in _prefixes)
+
+            string? form = ApplySuffix(suffix, root);
+            if (form == null)
             {
-                if (!pfx.Cross || !(Has(stem, pfx.Flag) || sfx.ContHas(pfx.Flag)) || pfx.ContHas(_onlyInCompound)) continue;
-                string? pf = ApplyPrefix(pfx, f);
-                if (pf != null) forms.Add(pf);
+                continue;
+            }
+
+            if (!suffix.ContHas(_needAffix))
+            {
+                forms.Add(form);
+            }
+
+            foreach (Affix secondSuffix in _suffixes)
+            {
+                if (!suffix.ContHas(secondSuffix.Flag) || secondSuffix.ContHas(_onlyInCompound))
+                {
+                    continue;
+                }
+
+                string? f2 = ApplySuffix(secondSuffix, form);
+                if (f2 != null)
+                {
+                    forms.Add(f2);
+                }
+            }
+
+            if (!suffix.Cross)
+            {
+                continue;
+            }
+
+            foreach (Affix prefix in _prefixes)
+            {
+                if (!prefix.Cross
+                    || !(Has(stem, prefix.Flag) || suffix.ContHas(prefix.Flag))
+                    || prefix.ContHas(_onlyInCompound))
+                {
+                    continue;
+                }
+
+                string? pf = ApplyPrefix(prefix, form);
+                if (pf != null)
+                {
+                    forms.Add(pf);
+                }
             }
         }
-        foreach (Affix pfx in _prefixes)
+
+        foreach (Affix prefix in _prefixes)
         {
-            if (!Has(stem, pfx.Flag) || pfx.ContHas(_needAffix) || pfx.ContHas(_onlyInCompound)) continue;
-            string? f = ApplyPrefix(pfx, root);
-            if (f != null) forms.Add(f);
+            if (!Has(stem, prefix.Flag) || prefix.ContHas(_needAffix) || prefix.ContHas(_onlyInCompound))
+            {
+                continue;
+            }
+
+            string? form = ApplyPrefix(prefix, root);
+            if (form != null)
+            {
+                forms.Add(form);
+            }
         }
     }
 
-    private static int Ngram(int n, ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, bool longerWorse, bool anyMismatch, bool weighted, bool lowering)
+    private static int Ngram(int gramSize, ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, bool longerWorse,
+        bool anyMismatch, bool weighted, bool lowering)
     {
         int l1 = s1.Length, l2 = s2.Length;
-        if (l2 == 0) return 0;
-        Span<char> t = stackalloc char[l2];
-        if (lowering) ToLower(s2, t);
-        else s2.CopyTo(t);
-        int score = 0;
-        for (int j = 1; j <= n; j++)
+        if (l2 == 0)
         {
-            int ns = 0;
+            return 0;
+        }
+
+        Span<char> lowered = stackalloc char[l2];
+        if (lowering)
+        {
+            ToLower(s2, lowered);
+        }
+        else
+        {
+            s2.CopyTo(lowered);
+        }
+
+        int score = 0;
+        for (int j = 1; j <= gramSize; j++)
+        {
+            int matches = 0;
             for (int i = 0; i <= l1 - j; i++)
             {
-                if (t.IndexOf(s1.Slice(i, j)) >= 0) ns++;
+                if (lowered.IndexOf(s1.Slice(i, j)) >= 0)
+                {
+                    matches++;
+                }
                 else if (weighted)
                 {
-                    ns--;
-                    if (i == 0 || i == l1 - j) ns--;
+                    matches--;
+                    if (i == 0 || i == l1 - j)
+                    {
+                        matches--;
+                    }
                 }
             }
-            score += ns;
-            if (ns < 2 && !weighted) break;
+
+            score += matches;
+            if (matches < 2 && !weighted)
+            {
+                break;
+            }
         }
+
         int pen = 0;
-        if (longerWorse) pen = l2 - l1 - 2;
-        if (anyMismatch) pen = Math.Abs(l2 - l1) - 2;
+        if (longerWorse)
+        {
+            pen = l2 - l1 - 2;
+        }
+
+        if (anyMismatch)
+        {
+            pen = Math.Abs(l2 - l1) - 2;
+        }
+
         return score - (pen > 0 ? pen : 0);
     }
 
     private static int LeftCommon(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2)
     {
-        if (s1.IsEmpty || s2.IsEmpty) return 0;
-        if (s1[0] != s2[0] && s1[0] != char.ToLowerInvariant(s2[0])) return 0;
-        int i = 1;
-        while (i < s1.Length && i < s2.Length && s1[i] == s2[i]) i++;
-        return i;
+        if (s1.IsEmpty || s2.IsEmpty)
+        {
+            return 0;
+        }
+
+        if (s1[0] != s2[0] && s1[0] != char.ToLowerInvariant(s2[0]))
+        {
+            return 0;
+        }
+
+        int common = 1;
+        while (common < s1.Length && common < s2.Length && s1[common] == s2[common])
+        {
+            common++;
+        }
+
+        return common;
     }
 
     private static bool CommonPositions(ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, out bool swap)
@@ -714,27 +1312,42 @@ public sealed partial class HunspellDictionary
         int len = Math.Min(s1.Length, s2.Length);
         for (int i = 0; i < len; i++)
         {
-            if (s1[i] == s2[i]) common++;
+            if (s1[i] == s2[i])
+            {
+                common++;
+            }
             else
             {
-                if (diff == 0) d1 = i;
-                else if (diff == 1) d2 = i;
+                if (diff == 0)
+                {
+                    d1 = i;
+                }
+                else if (diff == 1)
+                {
+                    d2 = i;
+                }
+
                 diff++;
             }
         }
+
         swap = s1.Length == s2.Length && diff == 2 && s1[d1] == s2[d2] && s1[d2] == s2[d1];
         return common > 0;
     }
 
-    private static int Lcs(ReadOnlySpan<char> a, ReadOnlySpan<char> b)
+    private static int Lcs(ReadOnlySpan<char> first, ReadOnlySpan<char> second)
     {
-        Span<int> prev = stackalloc int[b.Length + 1], cur = stackalloc int[b.Length + 1];
-        for (int i = 1; i <= a.Length; i++)
+        Span<int> prev = stackalloc int[second.Length + 1], cur = stackalloc int[second.Length + 1];
+        for (int i = 1; i <= first.Length; i++)
         {
-            for (int j = 1; j <= b.Length; j++)
-                cur[j] = a[i - 1] == b[j - 1] ? prev[j - 1] + 1 : Math.Max(prev[j], cur[j - 1]);
+            for (int j = 1; j <= second.Length; j++)
+            {
+                cur[j] = first[i - 1] == second[j - 1] ? prev[j - 1] + 1 : Math.Max(prev[j], cur[j - 1]);
+            }
+
             cur.CopyTo(prev);
         }
-        return prev[b.Length];
+
+        return prev[second.Length];
     }
 }

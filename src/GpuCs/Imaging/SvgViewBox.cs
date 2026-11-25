@@ -15,13 +15,30 @@ public static class SvgViewBox
     public static byte[]? Add(ReadOnlySpan<byte> data)
     {
         int open = data.IndexOf("<svg"u8);
-        if (open < 0 || open > 4096) return null;
+        if (open < 0 || open > 4096)
+        {
+            return null;
+        }
+
         int close = data[open..].IndexOf((byte)'>');
-        if (close < 0) return null;
+        if (close < 0)
+        {
+            return null;
+        }
+
         ReadOnlySpan<byte> tag = data.Slice(open, close);
-        if (tag.IndexOf("viewBox"u8) >= 0) return null;
-        if (!Number(tag, " width="u8, out float width) || !Number(tag, " height="u8, out float height)) return null;
-        byte[] insert = Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture, $" viewBox=\"0 0 {width} {height}\""));
+        if (tag.IndexOf("viewBox"u8) >= 0)
+        {
+            return null;
+        }
+
+        if (!Number(tag, " width="u8, out float width) || !Number(tag, " height="u8, out float height))
+        {
+            return null;
+        }
+
+        byte[] insert = Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture,
+            $" viewBox=\"0 0 {width} {height}\""));
         int at = open + 4;
         var result = new byte[data.Length + insert.Length];
         data[..at].CopyTo(result);
@@ -35,14 +52,32 @@ public static class SvgViewBox
     {
         value = 0;
         int at = tag.IndexOf(name);
-        if (at < 0 || at + name.Length >= tag.Length) return false;
+        if (at < 0 || at + name.Length >= tag.Length)
+        {
+            return false;
+        }
+
         ReadOnlySpan<byte> rest = tag[(at + name.Length)..];
         byte quote = rest[0];
-        if (quote != '"' && quote != '\'') return false;
+        if (quote != '"' && quote != '\'')
+        {
+            return false;
+        }
+
         int end = rest[1..].IndexOf(quote);
-        if (end < 0) return false;
+        if (end < 0)
+        {
+            return false;
+        }
+
         ReadOnlySpan<byte> text = rest.Slice(1, end);
-        if (text.EndsWith("px"u8)) text = text[..^2];
-        return float.TryParse(Encoding.ASCII.GetString(text), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && value > 0;
+        if (text.EndsWith("px"u8))
+        {
+            text = text[..^2];
+        }
+
+        return float.TryParse(Encoding.ASCII.GetString(text), NumberStyles.Float, CultureInfo.InvariantCulture,
+            out value)
+            && value > 0;
     }
 }

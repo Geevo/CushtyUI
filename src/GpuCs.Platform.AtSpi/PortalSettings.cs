@@ -7,45 +7,75 @@ namespace GpuCs.Platform.AtSpi;
 public static unsafe class PortalSettings
 {
     /// <summary>
-    /// A string setting, such as <c>org.gnome.desktop.wm.preferences</c> <c>button-layout</c>; null with no session bus,
+    /// A string setting, such as <c>org.gnome.desktop.wm.preferences</c> <c>button-layout</c>; null with no session
+    /// bus,
     /// no portal, no such setting or no answer within <paramref name="timeoutMs"/>.
     /// </summary>
-    public static string? ReadString(string ns, string key, int timeoutMs = 250)
+    public static string? ReadString(string settingsNamespace, string key, int timeoutMs = 250)
     {
-        try { return Read(ns, key, timeoutMs); }
-        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or ArgumentException) { return null; }
+        try
+        {
+            return Read(settingsNamespace, key, timeoutMs);
+        }
+        catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException or ArgumentException)
+        {
+            return null;
+        }
     }
 
-    private static string? Read(string ns, string key, int timeoutMs)
+    private static string? Read(string settingsNamespace, string key, int timeoutMs)
     {
-        DBus.Error err;
-        DBus.dbus_error_init(&err);
-        nint bus = DBus.dbus_bus_get_private(DBus.BusSession, &err);
-        if (bus == 0) { DBus.dbus_error_free(&err); return null; }
+        DBus.Error dbusError;
+        DBus.dbus_error_init(&dbusError);
+        nint bus = DBus.dbus_bus_get_private(DBus.BusSession, &dbusError);
+        if (bus == 0)
+        {
+            DBus.dbus_error_free(&dbusError);
+            return null;
+        }
+
         DBus.dbus_connection_set_exit_on_disconnect(bus, 0);
         try
         {
-            byte* d = DBus.Utf8("org.freedesktop.portal.Desktop"), p = DBus.Utf8("/org/freedesktop/portal/desktop"),
-                i = DBus.Utf8("org.freedesktop.portal.Settings"), m = DBus.Utf8("ReadOne");
-            nint msg = DBus.dbus_message_new_method_call(d, p, i, m);
-            DBus.Free(d); DBus.Free(p); DBus.Free(i); DBus.Free(m);
-            using (var w = new DBusWriter())
+            byte* destination = DBus.Utf8("org.freedesktop.portal.Desktop");
+            byte* path = DBus.Utf8("/org/freedesktop/portal/desktop");
+            byte* interfaceName = DBus.Utf8("org.freedesktop.portal.Settings");
+            byte* method = DBus.Utf8("ReadOne");
+            nint message = DBus.dbus_message_new_method_call(destination, path, interfaceName, method);
+            DBus.Free(destination);
+            DBus.Free(path);
+            DBus.Free(interfaceName);
+            DBus.Free(method);
+            using (var writer = new DBusWriter())
             {
-                w.Begin(msg);
-                w.String(ns);
-                w.String(key);
+                writer.Begin(message);
+                writer.String(settingsNamespace);
+                writer.String(key);
             }
-            nint reply = DBus.dbus_connection_send_with_reply_and_block(bus, msg, timeoutMs, &err);
-            DBus.dbus_message_unref(msg);
-            if (reply == 0) { DBus.dbus_error_free(&err); return null; }
+
+            nint reply = DBus.dbus_connection_send_with_reply_and_block(bus, message, timeoutMs, &dbusError);
+            DBus.dbus_message_unref(message);
+            if (reply == 0)
+            {
+                DBus.dbus_error_free(&dbusError);
+                return null;
+            }
+
             try
             {
-                using var r = new DBusReader();
-                r.Begin(reply);
-                while (r.Type == DBus.TypeVariant) r.Enter(); // ReadOne answers v; the older Read wrapped it twice
-                return r.Type == DBus.TypeString ? r.String() : null;
+                using var reader = new DBusReader();
+                reader.Begin(reply);
+                while (reader.Type == DBus.TypeVariant)
+                {
+                    reader.Enter(); // ReadOne answers v; the older Read wrapped it twice
+                }
+
+                return reader.Type == DBus.TypeString ? reader.String() : null;
             }
-            finally { DBus.dbus_message_unref(reply); }
+            finally
+            {
+                DBus.dbus_message_unref(reply);
+            }
         }
         finally
         {

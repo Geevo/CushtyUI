@@ -7,12 +7,16 @@ namespace GpuCs.UI;
 public enum WindowPart : byte
 {
     None,
-    /// <summary>Dragging it moves the window, a double click maximizes or restores it, a right click opens the window menu.</summary>
+    /// <summary>
+    /// Dragging it moves the window, a double click maximizes or restores it, a right click opens the window menu.
+    /// </summary>
     TitleBar,
     /// <summary>A click minimizes the window.</summary>
     Minimize,
     /// <summary>A click maximizes the window, or restores it when maximized.</summary>
     Maximize,
-    /// <summary>A click closes the window, as the system's close button does (the app's <c>OnCloseRequested</c> decides).</summary>
+    /// <summary>
+    /// A click closes the window, as the system's close button does (the app's <c>OnCloseRequested</c> decides).
+    /// </summary>
     Close,
 }

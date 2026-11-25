@@ -15,33 +15,28 @@ namespace GpuCs.Desktop;
 /// }
 /// </code>
 /// </summary>
-internal sealed class AppSynchronizationContext : SynchronizationContext
+internal sealed class AppSynchronizationContext(int appThread, Action wake) : SynchronizationContext
 {
     private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> _queued = new();
-    private readonly int _appThread;
-    private readonly Action _wake;
-
-    public AppSynchronizationContext(int appThread, Action wake)
-    {
-        _appThread = appThread;
-        _wake = wake;
-    }
+    private readonly int _appThread = appThread;
+    private readonly Action _wake = wake;
 
     /// <summary>Queues the rest of an awaiting method for the app thread, waking the window for it.</summary>
-    public override void Post(SendOrPostCallback d, object? state)
+    public override void Post(SendOrPostCallback callback, object? state)
     {
-        _queued.Enqueue((d, state));
+        _queued.Enqueue((callback, state));
         _wake();
     }
 
-    /// <summary>Runs <paramref name="d"/> on the app thread, waiting for it from any other.</summary>
-    public override void Send(SendOrPostCallback d, object? state)
+    /// <summary>Runs <paramref name="callback"/> on the app thread, waiting for it from any other.</summary>
+    public override void Send(SendOrPostCallback callback, object? state)
     {
         if (Environment.CurrentManagedThreadId == _appThread)
         {
-            d(state);
+            callback(state);
             return;
         }
+
         using var done = new ManualResetEventSlim();
         Exception? failure = null;
         Post(
@@ -49,7 +44,7 @@ internal sealed class AppSynchronizationContext : SynchronizationContext
             {
                 try
                 {
-                    d(state);
+                    callback(state);
                 }
 #pragma warning disable CA1031 // rethrown on the thread that sent it
                 catch (Exception error)
@@ -65,7 +60,9 @@ internal sealed class AppSynchronizationContext : SynchronizationContext
             null);
         done.Wait();
         if (failure != null)
+        {
             throw new InvalidOperationException("What was sent to the app thread failed.", failure);
+        }
     }
 
     public override SynchronizationContext CreateCopy() => this;
@@ -79,6 +76,7 @@ internal sealed class AppSynchronizationContext : SynchronizationContext
             item.Callback(item.State);
             ran = true;
         }
+
         return ran;
     }
 }

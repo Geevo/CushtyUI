@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using GpuCs.Compositing;
 using GpuCs.Diagnostics;
 using GpuCs.Graphics.WebGpu;
@@ -26,7 +27,8 @@ internal sealed class RenderLoop
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _ready = new(false);
     private volatile bool _stop;
-    private int _initialW, _initialH;
+    private int _initialWidth;
+    private int _initialHeight;
 
     public FrameStats Stats { get; } = new();
 
@@ -46,9 +48,21 @@ internal sealed class RenderLoop
 
     private volatile bool _resetStats;
     private long _presentedSize;
-    /// <summary>The size in pixels of the last frame presented (0 x 0 before the first). Read from any thread.</summary>
-    public (int Width, int Height) PresentedPixelSize { get { long v = Volatile.Read(ref _presentedSize); return ((int)(v >> 32), (int)v); } }
-    /// <summary>Asks the render thread to start <see cref="Stats"/> and <see cref="Feedback"/> over before its next frame (a live script's measure).</summary>
+    /// <summary>
+    /// The size in pixels of the last frame presented (0 x 0 before the first). Read from any thread.
+    /// </summary>
+    public (int Width, int Height) PresentedPixelSize
+    {
+        get
+        {
+            long packed = Volatile.Read(ref _presentedSize);
+            return ((int)(packed >> 32), (int)packed);
+        }
+    }
+    /// <summary>
+    /// Asks the render thread to start <see cref="Stats"/> and <see cref="Feedback"/> over before its next frame (a
+    /// live script's measure).
+    /// </summary>
     public void RequestStatsReset() => _resetStats = true;
     private bool _continuing; // the previous frame left something animating: this one continues a run
     private readonly Func<bool> _stopping;
@@ -70,9 +84,15 @@ internal sealed class RenderLoop
     public void AcknowledgePresentationChanged() => Volatile.Write(ref _presentationChangedPending, 0);
 
     /// <param name="rasterizer">Used only on the render thread (FreeType state is not shared with the shaper).</param>
-    public RenderLoop(CommandQueue queue, PresentationSnapshot snapshot, AnimationClock clock, NativeSurface surface, DesktopOptions options, IGlyphRasterizer? rasterizer)
+    public RenderLoop(
+        CommandQueue queue,
+        PresentationSnapshot snapshot,
+        AnimationClock clock,
+        NativeSurface surface,
+        DesktopOptions options,
+        IGlyphRasterizer? rasterizer)
     {
-        _glyphs = new GlyphCache(rasterizer ?? (IGlyphRasterizer)NoGlyphs.Instance); // paths need it without fonts too
+        _glyphs = new GlyphCache(rasterizer ?? NoGlyphs.Instance); // paths need it without fonts too
         _compositor = new Compositor(_glyphs);
         _queue = queue;
         _snapshot = snapshot;
@@ -83,7 +103,11 @@ internal sealed class RenderLoop
         _stopping = () => _stop; // delegates created once
         _beforeFrameStart = () =>
         {
-            if (!_snapshot.TakeWakeRequest()) return;
+            if (!_snapshot.TakeWakeRequest())
+            {
+                return;
+            }
+
             _snapshot.MarkCaughtUp();
             NotifyPresentation();
         };
@@ -92,11 +116,14 @@ internal sealed class RenderLoop
     /// <summary>Starts the thread and waits until the GPU device and surface are created.</summary>
     public void Start(int pixelWidth, int pixelHeight)
     {
-        _initialW = pixelWidth;
-        _initialH = pixelHeight;
+        _initialWidth = pixelWidth;
+        _initialHeight = pixelHeight;
         _thread.Start();
         _ready.Wait();
-        if (Error != null) throw new InvalidOperationException("Renderer initialisation failed: " + Error.Message, Error);
+        if (Error != null)
+        {
+            throw new InvalidOperationException("Renderer initialisation failed: " + Error.Message, Error);
+        }
     }
 
     public bool Stop(TimeSpan timeout)
@@ -111,22 +138,31 @@ internal sealed class RenderLoop
         WebGpuRenderer renderer;
         try
         {
-            renderer = CreateRenderer(_initialW, _initialH);
-            RendererDescription = $"{renderer.AdapterName} via Dawn/{renderer.BackendName}, {renderer.SurfaceFormatName}, present={renderer.PresentModeName}";
+            renderer = CreateRenderer(_initialWidth, _initialHeight);
+            RendererDescription = $"{renderer.AdapterName} via Dawn/{renderer.BackendName}, "
+                + $"{renderer.SurfaceFormatName}, present={renderer.PresentModeName}";
         }
-        catch (Exception e)
+        catch (Exception error)
         {
-            Error = e;
+            Error = error;
             _ready.Set();
             return;
         }
+
         _ready.Set();
         Feedback = WaylandPresentationFeedback.TryCreate(_surface);
         Dwm = OperatingSystem.IsWindows() ? DwmFramePacing.TryCreate(_surface) : null;
         _pacer = (IFramePacer?)Feedback ?? Dwm;
-        _snapshot.PaceAtFrameStart = Feedback != null && !WaylandPresentationFeedback.PacingDisabled || Dwm != null && !DwmFramePacing.PacingDisabled;
+        bool waylandPaces = Feedback != null && !WaylandPresentationFeedback.PacingDisabled;
+        bool dwmPaces = Dwm != null && !DwmFramePacing.PacingDisabled;
+        _snapshot.PaceAtFrameStart = waylandPaces || dwmPaces;
         if (_options.LiveStats && Feedback != null)
-            Console.WriteLine($"[gpu-cs] presentation feedback: wp_presentation{(WaylandPresentationFeedback.PacingDisabled ? ", pacing off (GPUCS_PACING=fifo)" : ", frames paced to it")}");
+        {
+            string pacing = WaylandPresentationFeedback.PacingDisabled
+                ? ", pacing off (GPUCS_PACING=fifo)"
+                : ", frames paced to it";
+            Console.WriteLine($"[gpu-cs] presentation feedback: wp_presentation{pacing}");
+        }
 
         try
         {
@@ -135,10 +171,10 @@ internal sealed class RenderLoop
             Feedback?.Dispose();
             Dwm?.Dispose();
         }
-        catch (Exception e)
+        catch (Exception error)
         {
-            Error = e;
-            Console.Error.WriteLine("[gpu-cs] render thread crashed: " + e);
+            Error = error;
+            Console.Error.WriteLine("[gpu-cs] render thread crashed: " + error);
         }
         finally
         {
@@ -159,8 +195,15 @@ internal sealed class RenderLoop
     /// GPUCS_TEST_DEVICE_LOSS=&lt;seconds&gt;: force a device loss (the same path a
     /// driver reset takes) after the first present that is at least this long after the previous one.
     /// </summary>
-    private static readonly double TestDeviceLossInterval =
-        double.TryParse(Environment.GetEnvironmentVariable("GPUCS_TEST_DEVICE_LOSS"), System.Globalization.CultureInfo.InvariantCulture, out double s) && s > 0 ? s : 0;
+    private static readonly double TestDeviceLossInterval = TestDeviceLossFromEnvironment();
+
+    private static double TestDeviceLossFromEnvironment()
+    {
+        string? named = Environment.GetEnvironmentVariable("GPUCS_TEST_DEVICE_LOSS");
+        bool parsed = double.TryParse(named, System.Globalization.CultureInfo.InvariantCulture, out double seconds);
+        return parsed && seconds > 0 ? seconds : 0;
+    }
+
     private long _lastForcedLoss;
     private long _recoveryStart;
 
@@ -172,8 +215,9 @@ internal sealed class RenderLoop
     /// </summary>
     private void Recover(WebGpuRenderer renderer)
     {
-        long t0 = Stopwatch.GetTimestamp();
-        Console.Error.WriteLine($"[gpu-cs] GPU device lost ({renderer.DeviceLossReason?.Split('\n')[0]}); recreating it");
+        long lossSeen = Stopwatch.GetTimestamp();
+        string? reason = renderer.DeviceLossReason?.Split('\n')[0];
+        Console.Error.WriteLine($"[gpu-cs] GPU device lost ({reason}); recreating it");
         for (int attempt = 0; ; attempt++)
         {
             try
@@ -185,14 +229,14 @@ internal sealed class RenderLoop
                 Stats.RecoveryAtlasBytes += renderer.AtlasUploadBytes - uploaded;
                 Stats.GpuTimingSupported = renderer.GpuTimingSupported;
                 Stats.DeviceLosses++;
-                _recoveryStart = t0;
+                _recoveryStart = lossSeen;
                 _compositor.Invalidate();
                 return;
             }
-            catch (Exception e) when (attempt < 7 && !_stop)
+            catch (Exception error) when (attempt < 7 && !_stop)
             {
                 int delay = 100 << attempt; // 0.1 s … 6.4 s, about 12.7 s in all
-                Console.Error.WriteLine($"[gpu-cs] device recreation failed ({e.Message}); retrying in {delay} ms");
+                Console.Error.WriteLine($"[gpu-cs] device recreation failed ({error.Message}); retrying in {delay} ms");
                 Thread.Sleep(delay);
             }
         }
@@ -241,17 +285,35 @@ internal sealed class RenderLoop
                 // Input whose commands changed nothing on screen (a wheel at the end of a list, a hover
                 // that stayed put) has no present to measure. Without this, its timestamp was charged to
                 // whatever frame came next, seconds later.
-                if (pendingInput != 0) { Stats.InputsWithoutPresent++; pendingInput = 0; }
-                if (reportFrames > 0) Report(ref reportStart, ref reportFrames, ref gen0AtReport, idle: true);
+                if (pendingInput != 0)
+                {
+                    Stats.InputsWithoutPresent++;
+                    pendingInput = 0;
+                }
+
+                if (reportFrames > 0)
+                {
+                    Report(ref reportStart, ref reportFrames, ref gen0AtReport, idle: true);
+                }
                 // Nothing to present: answer a pending wake request now rather than after a present.
                 if (_snapshot.TakeWakeRequest())
                 {
                     _snapshot.MarkCaughtUp();
                     NotifyPresentation();
                 }
-                double now0 = _clock.Now, deadline = _compositor.NextDeadline(now0);
-                if (double.IsPositiveInfinity(deadline)) _queue.WaitForWork();
-                else _queue.WaitForWork((int)Math.Clamp(Math.Ceiling((deadline - now0) * 1000), 1, int.MaxValue));
+
+                double idleNow = _clock.Now;
+                double deadline = _compositor.NextDeadline(idleNow);
+                if (double.IsPositiveInfinity(deadline))
+                {
+                    _queue.WaitForWork();
+                }
+                else
+                {
+                    double milliseconds = Math.Ceiling((deadline - idleNow) * 1000);
+                    _queue.WaitForWork((int)Math.Clamp(milliseconds, 1, int.MaxValue));
+                }
+
                 Stats.IdleWakeups++;
                 continue;
             }
@@ -267,47 +329,65 @@ internal sealed class RenderLoop
             _pacer?.Pace(_stopping, _beforeFrameStart);
 
             bool wasAnimating = _compositor.IsAnimating;
-            long tAcquire = Stopwatch.GetTimestamp();
+            long acquireStart = Stopwatch.GetTimestamp();
             FrameStatus status = renderer.BeginFrame();
             _pacer?.Acquired(Stopwatch.GetTimestamp());
             if (GpuCs.Diagnostics.ResizeTrace.Enabled)
-                GpuCs.Diagnostics.ResizeTrace.Log("render", $"acquire {status} in {Stopwatch.GetElapsedTime(tAcquire).TotalMilliseconds:F2} ms (viewport {_compositor.ViewportPixelWidth}x{_compositor.ViewportPixelHeight})");
+            {
+                double waited = Stopwatch.GetElapsedTime(acquireStart).TotalMilliseconds;
+                GpuCs.Diagnostics.ResizeTrace.Log(
+                    "render",
+                    $"acquire {status} in {waited:F2} ms "
+                        + $"(viewport {_compositor.ViewportPixelWidth}x{_compositor.ViewportPixelHeight})");
+            }
+
             if (status == FrameStatus.DeviceLost)
             {
                 Recover(renderer);
                 continue;
             }
+
             if (status != FrameStatus.Presented)
             {
                 if (_compositor.ViewportPixelWidth == 0 || _compositor.ViewportPixelHeight == 0)
+                {
                     _queue.WaitForWork(); // minimised: wait for a resize
+                }
+
                 continue;
             }
 
             // 4. Commands that arrived while we waited for vsync still make this frame.
             //    Committed batches only: this frame is already acquired and must not show half a batch.
-            long aBegin = GC.GetAllocatedBytesForCurrentThread();
+            long allocAtBegin = GC.GetAllocatedBytesForCurrentThread();
             long beforeLateDrain = pendingInput;
             pendingInput = Drain(renderer, pendingInput, committedOnly: true);
-            long aDrain = GC.GetAllocatedBytesForCurrentThread();
+            long allocAfterDrain = GC.GetAllocatedBytesForCurrentThread();
 
             // 5. Sample everything at one instant, after the wait, so motion is as fresh as possible.
             long frameStart = Stopwatch.GetTimestamp();
             double now = _clock.FromStopwatchTimestamp(frameStart);
             _compositor.Tick(now);
-            long aTick = GC.GetAllocatedBytesForCurrentThread();
+            long allocAfterTick = GC.GetAllocatedBytesForCurrentThread();
             _compositor.BuildScene(_scene, now);
-            long aBuild = GC.GetAllocatedBytesForCurrentThread();
+            long allocAfterBuild = GC.GetAllocatedBytesForCurrentThread();
             _pacer?.BeforePresent(pendingInput, _continuing);
-            BeforePresent?.Invoke(renderer.PixelWidth, renderer.PixelHeight); // the surface's, which a late resize doesn't move
+            // the surface's, which a late resize doesn't move
+            BeforePresent?.Invoke(renderer.PixelWidth, renderer.PixelHeight);
             renderer.EndFrame(_scene, _compositor.ClearColor, _compositor.Scale, _glyphs, _compositor.Images);
-            Volatile.Write(ref _presentedSize, ((long)_compositor.ViewportPixelWidth << 32) | (uint)_compositor.ViewportPixelHeight);
+            // Width in the high half, height in the low, so one write publishes both.
+            long presentedSize = ((long)_compositor.ViewportPixelWidth << 32) | (uint)_compositor.ViewportPixelHeight;
+            Volatile.Write(ref _presentedSize, presentedSize);
             _pacer?.AfterPresent(Stopwatch.GetTimestamp());
             _continuing = _compositor.IsAnimating || _compositor.IsLooping;
-            long aEnd = GC.GetAllocatedBytesForCurrentThread();
+            long allocAfterEnd = GC.GetAllocatedBytesForCurrentThread();
             _compositor.WriteSnapshot(_snapshot, now);
-            if (GpuCs.Diagnostics.ResizeTrace.Enabled) GpuCs.Diagnostics.ResizeTrace.Log("render", "presented");
-            long aSnap = GC.GetAllocatedBytesForCurrentThread();
+            if (GpuCs.Diagnostics.ResizeTrace.Enabled)
+            {
+                GpuCs.Diagnostics.ResizeTrace.Log("render", "presented");
+            }
+
+            long allocAfterSnapshot = GC.GetAllocatedBytesForCurrentThread();
             long frameEnd = Stopwatch.GetTimestamp();
             bool wake = !_snapshot.PaceAtFrameStart && _snapshot.TakeWakeRequest();
             if (_compositor.ScrollVersion != _lastScrollVersion || wake)
@@ -317,96 +397,161 @@ internal sealed class RenderLoop
             }
 
             // 6. Instrumentation (allocation-free).
-            long allocated = aSnap - allocBefore;
+            long allocated = allocAfterSnapshot - allocBefore;
             bool grew = GrowthCount(renderer) != growthsBefore;
             Stats.FramesRendered++;
             Stats.SceneQuadCapacity = _scene.Capacity;
             if (++framesEver > WarmupFrames)
             {
                 Stats.FrameAllocatedBytes += allocated;
-                if (allocated > 0) Stats.AllocatingFrames++;
+                if (allocated > 0)
+                {
+                    Stats.AllocatingFrames++;
+                }
+
                 if (allocated > 0 && grew)
                 {
                     Stats.GrowthFrames++;
                     Stats.GrowthBytes += allocated;
                 }
+
                 if (allocated > 0 && TraceAllocations)
-                    Console.WriteLine($"[alloc] frame {Stats.FramesRendered}: {allocated} B{(grew ? " (capacity growth)" : "")} | begin {aBegin - allocBefore} drain {aDrain - aBegin} " +
-                        $"tick {aTick - aDrain} build {aBuild - aTick} end {aEnd - aBuild} snapshot {aSnap - aEnd} | quads {_scene.QuadCount}/{_scene.Capacity} " +
-                        $"viewport {_compositor.ViewportPixelWidth}x{_compositor.ViewportPixelHeight}");
+                {
+                    string growth = grew ? " (capacity growth)" : "";
+                    Console.WriteLine(
+                        $"[alloc] frame {Stats.FramesRendered}: {allocated} B{growth} | "
+                            + $"begin {allocAtBegin - allocBefore} drain {allocAfterDrain - allocAtBegin} "
+                            + $"tick {allocAfterTick - allocAfterDrain} build {allocAfterBuild - allocAfterTick} "
+                            + $"end {allocAfterEnd - allocAfterBuild} snapshot {allocAfterSnapshot - allocAfterEnd} | "
+                            + $"quads {_scene.QuadCount}/{_scene.Capacity} "
+                            + $"viewport {_compositor.ViewportPixelWidth}x{_compositor.ViewportPixelHeight}");
+                }
             }
+
             Stats.CpuMs.Add((frameEnd - frameStart) * tickMs);
-            if (lastPresent != 0) Stats.IntervalMs.Add((frameEnd - lastPresent) * tickMs);
+            if (lastPresent != 0)
+            {
+                Stats.IntervalMs.Add((frameEnd - lastPresent) * tickMs);
+            }
+
             lastPresent = frameEnd;
             if (pendingInput != 0)
             {
-                // GPUCS_LAT_TRACE=1: why an input took longer than half a refresh to present (allocates; diagnostics only).
+                // GPUCS_LAT_TRACE=1: why an input took longer than half a refresh to present (allocates; diagnostics
+                // only).
                 if (LatencyTrace && (frameEnd - pendingInput) * tickMs > 9)
-                    Console.WriteLine($"[latency] {(frameEnd - pendingInput) * tickMs:F2} ms: acquire began {(tAcquire - pendingInput) * tickMs:F2} ms after the input and waited {(frameStart - tAcquire) * tickMs:F2} ms; " +
-                        $"input {(beforeLateDrain != pendingInput ? "drained after the acquire" : "drained before it")}; previous present {(_previousPresent - pendingInput) * tickMs:F2} ms; " +
-                        $"animating {wasAnimating}: {_compositor.DescribeActive(_clock.Now)}");
+                {
+                    string drained = beforeLateDrain != pendingInput
+                        ? "drained after the acquire"
+                        : "drained before it";
+                    Console.WriteLine(
+                        $"[latency] {(frameEnd - pendingInput) * tickMs:F2} ms: "
+                            + $"acquire began {(acquireStart - pendingInput) * tickMs:F2} ms after the input "
+                            + $"and waited {(frameStart - acquireStart) * tickMs:F2} ms; "
+                            + $"input {drained}; previous present {(_previousPresent - pendingInput) * tickMs:F2} ms; "
+                            + $"animating {wasAnimating}: {_compositor.DescribeActive(_clock.Now)}");
+                }
+
                 Stats.InputLatencyMs.Add((frameEnd - pendingInput) * tickMs);
                 pendingInput = 0;
             }
+
             _previousPresent = frameEnd;
-            if (double.IsNaN(FirstPresentTime)) FirstPresentTime = _clock.FromStopwatchTimestamp(frameEnd);
-            if (double.IsNaN(FirstTextPresentTime) && _compositor.LastGlyphCount > 0) FirstTextPresentTime = _clock.FromStopwatchTimestamp(frameEnd);
+            if (double.IsNaN(FirstPresentTime))
+            {
+                FirstPresentTime = _clock.FromStopwatchTimestamp(frameEnd);
+            }
+
+            if (double.IsNaN(FirstTextPresentTime) && _compositor.LastGlyphCount > 0)
+            {
+                FirstTextPresentTime = _clock.FromStopwatchTimestamp(frameEnd);
+            }
+
             if (_recoveryStart != 0)
             {
-                double ms = Stopwatch.GetElapsedTime(_recoveryStart).TotalMilliseconds;
-                Stats.RecoveryMs.Add(ms);
+                double milliseconds = Stopwatch.GetElapsedTime(_recoveryStart).TotalMilliseconds;
+                Stats.RecoveryMs.Add(milliseconds);
                 _recoveryStart = 0;
-                if (_options.LiveStats) Console.WriteLine($"[gpu-cs] renderer recreated; first present {ms:F1} ms after the loss was seen");
+                if (_options.LiveStats)
+                {
+                    Console.WriteLine(
+                        $"[gpu-cs] renderer recreated; first present {milliseconds:F1} ms after the loss was seen");
+                }
             }
+
             if (TestDeviceLossInterval > 0)
             {
-                if (_lastForcedLoss == 0) _lastForcedLoss = frameEnd;
+                if (_lastForcedLoss == 0)
+                {
+                    _lastForcedLoss = frameEnd;
+                }
                 else if ((frameEnd - _lastForcedLoss) * tickMs >= TestDeviceLossInterval * 1000)
                 {
                     _lastForcedLoss = frameEnd;
                     renderer.ForceDeviceLoss();
                 }
             }
-            if (renderer.DeviceError is { } err)
+
+            if (renderer.DeviceError is { } deviceError)
             {
-                Console.Error.WriteLine("[gpu-cs] GPU error: " + err);
-                throw new InvalidOperationException(err);
+                Console.Error.WriteLine("[gpu-cs] GPU error: " + deviceError);
+                throw new InvalidOperationException(deviceError);
             }
 
             reportFrames++;
             if (Stopwatch.GetElapsedTime(reportStart).TotalSeconds >= 1)
+            {
                 Report(ref reportStart, ref reportFrames, ref gen0AtReport, idle: false);
+            }
         }
     }
 
     // Sum of growth counters of everything the frame body can grow (cheap; no allocation).
     private int GrowthCount(WebGpuRenderer renderer) =>
-        _scene.Growths + renderer.QuadBufferGrowths + _compositor.CapacityGrowths + _snapshot.Growths + (_glyphs?.Size ?? 0) + (_glyphs?.Color?.Size ?? 0) + (_glyphs?.Growths ?? 0) + _compositor.Images.Growths;
+        _scene.Growths
+        + renderer.QuadBufferGrowths
+        + _compositor.CapacityGrowths
+        + _snapshot.Growths
+        + (_glyphs?.Size ?? 0)
+        + (_glyphs?.Color?.Size ?? 0)
+        + (_glyphs?.Growths ?? 0)
+        + _compositor.Images.Growths;
 
     private void NotifyPresentation()
     {
-        if (PresentationChanged is { } notify && Interlocked.Exchange(ref _presentationChangedPending, 1) == 0) notify();
+        if (PresentationChanged is { } notify && Interlocked.Exchange(ref _presentationChangedPending, 1) == 0)
+        {
+            notify();
+        }
     }
 
     private long Drain(WebGpuRenderer renderer, long pendingInput, bool committedOnly = false)
     {
         // Bounded: up to the commit point (or tail, under back-pressure) seen now, never chasing new commits.
         long limit = _queue.DrainLimit(committedOnly);
-        while (_queue.TryDequeue(limit, out CompositorCommand cmd))
+        while (_queue.TryDequeue(limit, out CompositorCommand command))
         {
-            _compositor.Apply(cmd);
+            _compositor.Apply(command);
             _commandsSinceReport++;
-            if (cmd.Kind == CommandKind.SetViewport)
+            if (command.Kind == CommandKind.SetViewport)
             {
-                renderer.Resize((int)cmd.Value.X, (int)cmd.Value.Y);
-                renderer.Origin = cmd.Value.W;
-                renderer.Transparent = cmd.Value.W > 0;
-                if (GpuCs.Diagnostics.ResizeTrace.Enabled) GpuCs.Diagnostics.ResizeTrace.Log("render", $"viewport {(int)cmd.Value.X}x{(int)cmd.Value.Y} applied");
+                renderer.Resize((int)command.Value.X, (int)command.Value.Y);
+                renderer.Origin = command.Value.W;
+                renderer.Transparent = command.Value.W > 0;
+                if (GpuCs.Diagnostics.ResizeTrace.Enabled)
+                {
+                    GpuCs.Diagnostics.ResizeTrace.Log(
+                        "render",
+                        $"viewport {(int)command.Value.X}x{(int)command.Value.Y} applied");
+                }
             }
             // Keep the earliest unpresented input so latency covers the oldest waiting event.
-            if (cmd.InputTimestamp != 0 && (pendingInput == 0 || cmd.InputTimestamp < pendingInput))
-                pendingInput = cmd.InputTimestamp;
+            if (command.InputTimestamp != 0 && (pendingInput == 0 || command.InputTimestamp < pendingInput))
+            {
+                pendingInput = command.InputTimestamp;
+            }
         }
+
         return pendingInput;
     }
 
@@ -427,41 +572,70 @@ internal sealed class RenderLoop
         double seconds = Stopwatch.GetElapsedTime(start).TotalSeconds;
         // Going idle after a short burst (a slider drag goes idle between moves, 180 times a second)
         // folds into the next line instead of printing one line per burst.
-        if (idle && seconds < 1) return;
+        if (idle && seconds < 1)
+        {
+            return;
+        }
+
         if (_options.LiveStats)
         {
-            int gcs = GC.CollectionCount(0) - gen0;
-            var sb = _line.Clear();
-            sb.Append("[frames] ").AppendNumber(frames, null, 4).Append(" in ").AppendNumber(seconds, "F2", 5)
+            int collections = GC.CollectionCount(0) - gen0;
+            StringBuilder text = _line.Clear();
+            text.Append("[frames] ").AppendNumber(frames, null, 4).Append(" in ").AppendNumber(seconds, "F2", 5)
               .Append("s (").AppendNumber(frames / seconds, "F1", 6).Append(" fps) | cpu ");
-            Stats.CpuMs.Compute().AppendTo(sb);
-            sb.Append(" | interval ");
-            Stats.IntervalMs.Compute().AppendTo(sb);
-            sb.Append(" | gpu µs ");
-            if (Stats.GpuTimingSupported) Stats.GpuUs.Compute().AppendTo(sb);
-            else sb.Append("unavailable");
-            sb.Append(" | alloc-frames ").AppendNumber(Stats.AllocatingFrames).Append(" | gen0 +").AppendNumber(gcs)
-              .Append(" | cmds ").AppendNumber(_commandsSinceReport).Append(" | springs ").AppendNumber(_compositor.ActiveTrackCount)
-              .Append(" | glyphs ").AppendNumber(_compositor.LastGlyphCount).Append(" culled ").AppendNumber(_compositor.LastCulledCount);
-            if (idle) sb.Append(" | -> idle");
-            sb.Append('\n');
-            WriteLine(sb);
-            if (DebugActive) Console.WriteLine("  active: " + _compositor.DescribeActive(_clock.Now));
+            Stats.CpuMs.Compute().AppendTo(text);
+            text.Append(" | interval ");
+            Stats.IntervalMs.Compute().AppendTo(text);
+            text.Append(" | gpu µs ");
+            if (Stats.GpuTimingSupported)
+            {
+                Stats.GpuUs.Compute().AppendTo(text);
+            }
+            else
+            {
+                text.Append("unavailable");
+            }
+
+            text.Append(" | alloc-frames ").AppendNumber(Stats.AllocatingFrames)
+                .Append(" | gen0 +").AppendNumber(collections)
+                .Append(" | cmds ").AppendNumber(_commandsSinceReport)
+                .Append(" | springs ").AppendNumber(_compositor.ActiveTrackCount)
+                .Append(" | glyphs ").AppendNumber(_compositor.LastGlyphCount)
+                .Append(" culled ").AppendNumber(_compositor.LastCulledCount);
+            if (idle)
+            {
+                text.Append(" | -> idle");
+            }
+
+            text.Append('\n');
+            WriteLine(text);
+            if (DebugActive)
+            {
+                Console.WriteLine("  active: " + _compositor.DescribeActive(_clock.Now));
+            }
         }
+
         start = Stopwatch.GetTimestamp();
         frames = 0;
         _commandsSinceReport = 0;
         gen0 = GC.CollectionCount(0);
     }
 
-    private void WriteLine(System.Text.StringBuilder sb)
+    private void WriteLine(System.Text.StringBuilder text)
     {
         _stdout ??= Console.OpenStandardOutput();
-        int max = System.Text.Encoding.UTF8.GetMaxByteCount(sb.Length);
-        if (_lineBytes.Length < max) _lineBytes = new byte[max];
-        int n = 0;
-        foreach (ReadOnlyMemory<char> chunk in sb.GetChunks())
-            n += System.Text.Encoding.UTF8.GetBytes(chunk.Span, _lineBytes.AsSpan(n));
-        _stdout.Write(_lineBytes, 0, n);
+        int max = System.Text.Encoding.UTF8.GetMaxByteCount(text.Length);
+        if (_lineBytes.Length < max)
+        {
+            _lineBytes = new byte[max];
+        }
+
+        int count = 0;
+        foreach (ReadOnlyMemory<char> chunk in text.GetChunks())
+        {
+            count += System.Text.Encoding.UTF8.GetBytes(chunk.Span, _lineBytes.AsSpan(count));
+        }
+
+        _stdout.Write(_lineBytes, 0, count);
     }
 }

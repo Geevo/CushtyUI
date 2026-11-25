@@ -81,7 +81,9 @@ public static class QuietFields
         bool windowDrag = false,
         bool disabled = false,
         bool busy = false,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
         => ui.NumberField(
             state,
             default(Command),
@@ -216,7 +218,9 @@ public static class QuietFields
         bool windowDrag = false,
         bool disabled = false,
         bool busy = false,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
         => ui.DateField(
             state,
             default(Command),
@@ -351,7 +355,9 @@ public static class QuietFields
         bool windowDrag = false,
         bool disabled = false,
         bool busy = false,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
         => ui.ColorField(
             state,
             default(Command),
@@ -486,7 +492,9 @@ public static class QuietFields
         bool windowDrag = false,
         bool disabled = false,
         bool busy = false,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
         => ui.Slider(
             state,
             default(Command),
@@ -621,7 +629,9 @@ public static class QuietFields
         bool windowDrag = false,
         bool disabled = false,
         bool busy = false,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
         => ui.Select(
             state, options,
             default(Command),
@@ -757,7 +767,9 @@ public static class QuietFields
         bool windowDrag = false,
         bool disabled = false,
         bool busy = false,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
         => ui.Split(
             state,
             default(Command),

@@ -20,7 +20,9 @@ public class PointerDrag
     /// <summary>Down, Move or Up.</summary>
     public DragPhase Phase { get; internal set; }
 
-    /// <summary>The pointer in the element's own space (0,0 is its top left; transforms such as a rotation are undone).</summary>
+    /// <summary>
+    /// The pointer in the element's own space (0,0 is its top left; transforms such as a rotation are undone).
+    /// </summary>
     public Vector2 Point { get; internal set; }
 
     /// <summary>The pointer in the window, in logical px.</summary>
@@ -47,7 +49,9 @@ public class PointerDrag
     /// <summary>Modifier keys held at the press.</summary>
     public KeyModifiers Modifiers { get; internal set; }
 
-    /// <summary>On Up: the drag was given up (Escape, or the window lost the pointer), not released over the window.</summary>
+    /// <summary>
+    /// On Up: the drag was given up (Escape, or the window lost the pointer), not released over the window.
+    /// </summary>
     public bool Cancelled { get; internal set; }
 
     /// <summary>True from the press until the release.</summary>
@@ -122,7 +126,10 @@ public class TextState
     internal void Set(ReadOnlySpan<char> text)
     {
         if (_chars.Length < text.Length)
+        {
             _chars = new char[Math.Max(text.Length, _chars.Length * 2)];
+        }
+
         text.CopyTo(_chars);
         _length = text.Length;
     }
@@ -134,7 +141,9 @@ public class TextState
 /// </summary>
 public class StepState
 {
-    /// <summary>Steps to move: positive towards the end (right, up, or down on a vertical stepper), negative back.</summary>
+    /// <summary>
+    /// Steps to move: positive towards the end (right, up, or down on a vertical stepper), negative back.
+    /// </summary>
     public int Steps { get; internal set; }
 
     /// <summary>Home: go to the start.</summary>
@@ -143,7 +152,10 @@ public class StepState
     /// <summary>End: go to the end.</summary>
     public bool ToEnd { get; internal set; }
 
-    /// <summary>The value a screen reader asked for, or NaN (keys and increments). <see cref="Steps"/> is the same move in whole steps.</summary>
+    /// <summary>
+    /// The value a screen reader asked for, or NaN (keys and increments). <see cref="Steps"/> is the same move in whole
+    /// steps.
+    /// </summary>
     public double Target { get; internal set; }
 
     /// <summary>Modifier keys held (Shift may mean a finer step).</summary>
@@ -155,8 +167,25 @@ public class StepState
     /// </summary>
     public double Apply(double value, double min, double max, double step)
     {
-        double v = ToStart ? min : ToEnd ? max : !double.IsNaN(Target) ? Target : value + Steps * step;
-        return Math.Clamp(v, min, Math.Max(min, max));
+        double result;
+        if (ToStart)
+        {
+            result = min;
+        }
+        else if (ToEnd)
+        {
+            result = max;
+        }
+        else if (!double.IsNaN(Target))
+        {
+            result = Target;
+        }
+        else
+        {
+            result = value + (Steps * step);
+        }
+
+        return Math.Clamp(result, min, Math.Max(min, max));
     }
 
     /// <summary>
@@ -168,7 +197,9 @@ public class StepState
     internal bool Fire() => OnStep();
 }
 
-/// <summary>The pointer moving over an element with <c>OnPointerMove</c> (at most once a frame), and leaving it.</summary>
+/// <summary>
+/// The pointer moving over an element with <c>OnPointerMove</c> (at most once a frame), and leaving it.
+/// </summary>
 public class PointerState
 {
     /// <summary>The pointer in the element's own space.</summary>
@@ -209,7 +240,9 @@ public class WheelState
     internal bool Fire() => OnWheel();
 }
 
-/// <summary>An element's input handlers and what a screen reader reads of it, kept by the builder and the tree.</summary>
+/// <summary>
+/// An element's input handlers and what a screen reader reads of it, kept by the builder and the tree.
+/// </summary>
 internal struct InputDesc<TMsg> where TMsg : struct
 {
     public bool Focusable;
@@ -223,7 +256,8 @@ internal struct InputDesc<TMsg> where TMsg : struct
     public TMsg DragMessage;
     public StepState? Step;
     public TMsg StepMessage;
-    public byte StepAxis;            // 0 both (right and up increase), 1 Row (left and right), 2 Column (up and down, down increases)
+    // 0 both (right and up increase), 1 Row (left and right), 2 Column (up and down, down increases)
+    public byte StepAxis;
     public PointerState? Move;
     public TMsg MoveMessage;
     public WheelState? Wheel;
@@ -239,6 +273,8 @@ internal struct InputDesc<TMsg> where TMsg : struct
     public byte Expanded;            // 0 not said, 1 collapsed, 2 expanded
     public byte Selected;            // 0 not said, 1 false, 2 true
 
-    /// <summary>Tab reaches it, or a press focuses it. OnKey alone doesn't: a container can take its children's keys.</summary>
+    /// <summary>
+    /// Tab reaches it, or a press focuses it. OnKey alone doesn't: a container can take its children's keys.
+    /// </summary>
     public readonly bool TakesFocus => Focusable || Step != null;
 }

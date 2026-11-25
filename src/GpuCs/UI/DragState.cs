@@ -24,8 +24,6 @@ public sealed class DragState
     /// <summary>The way the source moves: <c>Draggable(payload, axis)</c>.</summary>
     public DragAxis Axis { get; internal set; }
 
-    private readonly List<string> _files = [];
-
     /// <summary>A drag is in progress (or its drop is being handled).</summary>
     public bool Active { get; internal set; }
 
@@ -41,7 +39,10 @@ public sealed class DragState
     /// </summary>
     public Vector2 Point { get; internal set; }
 
-    /// <summary>Where in the source the pointer pressed (from its top-left corner): a preview drawn at <c>Point - Grab</c> stays under the same spot.</summary>
+    /// <summary>
+    /// Where in the source the pointer pressed (from its top-left corner): a preview drawn at <c>Point - Grab</c> stays
+    /// under the same spot.
+    /// </summary>
     public Vector2 Grab { get; internal set; }
 
     /// <summary>The source's size as presented when the drag started.</summary>
@@ -69,7 +70,7 @@ public sealed class DragState
     public bool Dropped { get; internal set; }
 
     /// <summary>Files dropped from another app (paths), while their drop message is handled.</summary>
-    public IReadOnlyList<string> Files => _files;
+    public IReadOnlyList<string> Files => FileList;
 
     /// <summary>Text dropped from another app, while its drop message is handled (null if none).</summary>
     public string? Text { get; internal set; }
@@ -77,7 +78,7 @@ public sealed class DragState
     /// <summary>The pointer is in the upper half of the target: an item dropped on a row goes before it.</summary>
     public bool InUpperHalf => TargetPoint.Y < TargetSize.Y * 0.5f;
 
-    internal List<string> FileList => _files;
+    internal List<string> FileList { get; } = [];
 
     internal void Clear()
     {
@@ -87,10 +88,24 @@ public sealed class DragState
         Point = Grab = SourceSize = TargetPoint = TargetSize = default;
         Slot = -1;
         Text = null;
-        if (_files.Count > 0) _files.Clear();
+        if (FileList.Count > 0)
+        {
+            FileList.Clear();
+        }
     }
 
-    public override string ToString() =>
-        !Active ? "no drag"
-        : $"{(External ? "external" : $"payload {Payload}")} at {Point.X:0.#},{Point.Y:0.#}{(OverTarget ? $" over target at {TargetPoint.X:0.#},{TargetPoint.Y:0.#} of {TargetSize.X:0.#}x{TargetSize.Y:0.#}" : "")}{(Dropped ? " dropped" : "")}";
+    public override string ToString()
+    {
+        if (!Active)
+        {
+            return "no drag";
+        }
+
+        string source = External ? "external" : $"payload {Payload}";
+        string target = OverTarget
+            ? $" over target at {TargetPoint.X:0.#},{TargetPoint.Y:0.#} of {TargetSize.X:0.#}x{TargetSize.Y:0.#}"
+            : "";
+        string dropped = Dropped ? " dropped" : "";
+        return $"{source} at {Point.X:0.#},{Point.Y:0.#}{target}{dropped}";
+    }
 }

@@ -18,7 +18,10 @@ public struct QuadPrimitive
     public Vector4 Clip;         // x, y, width, height
     public float BorderWidth;
     public float Opacity;
-    /// <summary><see cref="KindRect"/>, <see cref="KindGlyph"/> (an 8-bit atlas coverage mask) or <see cref="KindColorGlyph"/> (a premultiplied colour atlas image).</summary>
+    /// <summary>
+    /// <see cref="KindRect"/>, <see cref="KindGlyph"/> (an 8-bit atlas coverage mask) or <see cref="KindColorGlyph"/>
+    /// (a premultiplied colour atlas image).
+    /// </summary>
     public float Kind;
     /// <summary>
     /// Glyphs only. 0: the atlas image is drawn 1:1 at a whole-pixel origin. Otherwise the image was
@@ -26,13 +29,18 @@ public struct QuadPrimitive
     /// </summary>
     public float GlyphScale;
     /// <summary>
-    /// Index into <see cref="Scene.Transforms"/> (0 = none). With a transform, <see cref="Bounds"/> and <see cref="Clip"/> are in
-    /// the transform's own (untransformed) space, and the transform's screen clip applies as well.
+    /// Index into <see cref="Scene.Transforms"/> (0 = none). With a transform, <see cref="Bounds"/> and
+    /// <see cref="Clip"/> are in the transform's own (untransformed) space, and the transform's screen clip
+    /// applies as well.
     /// </summary>
     public float Transform;
-    /// <summary>Glass quads: index into <see cref="Scene.Glasses"/>. Liquid quads: the same, or -1 when not glass.</summary>
+    /// <summary>
+    /// Glass quads: index into <see cref="Scene.Glasses"/>. Liquid quads: the same, or -1 when not glass.
+    /// </summary>
     public float Glass;
-    /// <summary>Liquid quads: the group's first shape in <see cref="Scene.LiquidShapes"/>, and how many (up to 8).</summary>
+    /// <summary>
+    /// Liquid quads: the group's first shape in <see cref="Scene.LiquidShapes"/>, and how many (up to 8).
+    /// </summary>
     public float LiquidStart, LiquidCount;
     /// <summary>
     /// Rounds <see cref="Clip"/>'s corners (top-left, top-right, bottom-right, bottom-left; logical px): what is
@@ -42,8 +50,8 @@ public struct QuadPrimitive
 
     public const int SizeInBytes = 128;
     /// <summary>
-    /// A rounded rect with a uniform solid border of <see cref="BorderWidth"/>. With <see cref="GlyphScale"/> 1 (solid),
-    /// 2 (dashed) or 3 (dotted), the border has a width per side instead: <see cref="BorderWidth"/> the top,
+    /// A rounded rect with a uniform solid border of <see cref="BorderWidth"/>. With <see cref="GlyphScale"/> 1
+    /// (solid), 2 (dashed) or 3 (dotted), the border has a width per side instead: <see cref="BorderWidth"/> the top,
     /// <see cref="Glass"/> the right, <see cref="LiquidStart"/> the bottom and <see cref="LiquidCount"/> the left.
     /// </summary>
     public const float KindRect = 0;
@@ -56,16 +64,18 @@ public struct QuadPrimitive
     /// </summary>
     public const float KindImage = 3;
     /// <summary>
-    /// A blurred rounded-rect shadow: <see cref="Bounds"/> and <see cref="CornerRadii"/> are the casting shape (offset and
-    /// spread applied), <see cref="Background"/> its colour, <see cref="BorderWidth"/> the Gaussian sigma (logical px), and
-    /// <see cref="BorderColor"/> = (offset x, offset y, spread, 0) so the element's own box can be cut out of it.
+    /// A blurred rounded-rect shadow: <see cref="Bounds"/> and <see cref="CornerRadii"/> are the casting shape
+    /// (offset and spread applied), <see cref="Background"/> its colour, <see cref="BorderWidth"/> the Gaussian
+    /// sigma (logical px), and <see cref="BorderColor"/> = (offset x, offset y, spread, 0) so the element's own box
+    /// can be cut out of it.
     /// </summary>
     public const float KindShadow = 4;
     /// <summary>
     /// A gradient-filled rounded rect: <see cref="Background"/> to <see cref="BorderColor"/> (straight RGBA),
     /// <see cref="BorderWidth"/> the angle in radians (0 = to top, clockwise, as in CSS), <see cref="GlyphScale"/>
     /// 0 for linear, 1 for radial (from the centre to the farthest corner), 2 for radial to the edges, or 2 plus a band
-    /// width (logical px) for stripes, the two colours in turn along the angle from the rect's start. No border: one is drawn over it.
+    /// width (logical px) for stripes, the two colours in turn along the angle from the rect's start. No border: one is
+    /// drawn over it.
     /// </summary>
     public const float KindGradient = 5;
     /// <summary>
@@ -83,9 +93,10 @@ public struct QuadPrimitive
     public const float KindLiquid = 7;
     /// <summary>
     /// One segment of a plotted line, with the area under it: <see cref="CornerRadii"/> = its ends (ax, ay, bx, by;
-    /// logical px, ax &lt;= bx), <see cref="BorderWidth"/> the line's width and <see cref="Background"/> its colour, drawn
-    /// with round ends. Under it, from ax up to bx, <see cref="BorderColor"/> fills down to the baseline y in
-    /// <see cref="Glass"/>, fading to nothing there from its full alpha at the y in <see cref="GlyphScale"/> (the plot's top).
+    /// logical px, ax &lt;= bx), <see cref="BorderWidth"/> the line's width and <see cref="Background"/> its colour,
+    /// drawn with round ends. Under it, from ax up to bx, <see cref="BorderColor"/> fills down to the baseline y in
+    /// <see cref="Glass"/>, fading to nothing there from its full alpha at the y in <see cref="GlyphScale"/>
+    /// (the plot's top).
     /// </summary>
     public const float KindPlot = 8;
 

@@ -7,12 +7,11 @@ namespace GpuCs.UI;
 /// The element tree opens and closes the list itself (no message) and writes <see cref="Selected"/> when an
 /// option is picked, then delivers the select's message.
 /// </summary>
-public sealed class SelectState
+public sealed class SelectState(int selected = 0)
 {
-    public SelectState(int selected = 0) => Selected = selected;
 
     /// <summary>Index of the selected option.</summary>
-    public int Selected { get; set; }
+    public int Selected { get; set; } = selected;
 
     /// <summary>The list is open.</summary>
     public bool IsOpen { get; internal set; }
@@ -32,7 +31,11 @@ public sealed class SelectState
 }
 
 /// <summary>One option of a <see cref="Ui{TMsg}.Select"/>: a label, optionally a second line and an icon.</summary>
-public readonly record struct SelectOption(string Label, string? Secondary = null, VectorPath? Icon = null, bool Disabled = false)
+public readonly record struct SelectOption(
+    string Label,
+    string? Secondary = null,
+    VectorPath? Icon = null,
+    bool Disabled = false)
 {
     public static implicit operator SelectOption(string label) => new(label);
 }

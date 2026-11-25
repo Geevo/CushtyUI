@@ -33,9 +33,17 @@ public sealed partial class RichTextState
 
     private bool CanCoalesce(Coalesce kind, int pos, int remove)
     {
-        if (kind == Coalesce.None || _coalesce != kind || _undoCount == 0) return false;
+        if (kind == Coalesce.None || _coalesce != kind || _undoCount == 0)
+        {
+            return false;
+        }
+
         ref Edit top = ref _undo[_undoCount - 1];
-        if (top.Kind != kind || top.Group != _group || top.Other != 0) return false;
+        if (top.Kind != kind || top.Group != _group || top.Other != 0)
+        {
+            return false;
+        }
+
         return kind == Coalesce.Backward ? pos + remove == top.Pos : pos == top.Pos;
     }
 
@@ -72,15 +80,30 @@ public sealed partial class RichTextState
                 }
             }
         }
-        if (_undoCount == MaxUndo) DropOldest();
-        if (_undoCount == _undo.Length) Array.Resize(ref _undo, Math.Max(32, _undoCount * 2));
+
+        if (_undoCount == MaxUndo)
+        {
+            DropOldest();
+        }
+
+        if (_undoCount == _undo.Length)
+        {
+            Array.Resize(ref _undo, Math.Max(32, _undoCount * 2));
+        }
+
         EnsureArena(ref _undoChars, ref _undoAttrs, _undoUsed + remove);
         Array.Copy(_text, pos, _undoChars, _undoUsed, remove);
         Array.Copy(_attr, pos, _undoAttrs, _undoUsed, remove);
         _undo[_undoCount++] = new Edit
         {
-            Pos = pos, Start = _undoUsed, Length = remove, Other = insert,
-            AnchorBefore = Anchor, CaretBefore = Caret, Group = group, Kind = kind,
+            Pos = pos,
+            Start = _undoUsed,
+            Length = remove,
+            Other = insert,
+            AnchorBefore = Anchor,
+            CaretBefore = Caret,
+            Group = group,
+            Kind = kind,
         };
         _undoUsed += remove;
     }
@@ -93,18 +116,27 @@ public sealed partial class RichTextState
         Array.Copy(_undoChars, shift, _undoChars, 0, _undoUsed - shift);
         Array.Copy(_undoAttrs, shift, _undoAttrs, 0, _undoUsed - shift);
         _undoUsed -= shift;
-        for (int i = 0; i < _undoCount; i++) _undo[i].Start -= shift;
+        for (int i = 0; i < _undoCount; i++)
+        {
+            _undo[i].Start -= shift;
+        }
     }
 
-    private static void EnsureArena(ref char[] chars, ref uint[] attrs, int n)
+    private static void EnsureArena(ref char[] chars, ref uint[] attrs, int length)
     {
-        if (chars.Length >= n) return;
-        int size = Math.Max(Math.Max(n, 256), chars.Length * 2);
+        if (chars.Length >= length)
+        {
+            return;
+        }
+
+        int size = Math.Max(Math.Max(length, 256), chars.Length * 2);
         Array.Resize(ref chars, size);
         Array.Resize(ref attrs, size);
     }
 
-    /// <summary>Takes back the last step (a word of typing, a run of deletion, a formatting or block change, a paste).</summary>
+    /// <summary>
+    /// Takes back the last step (a word of typing, a run of deletion, a formatting or block change, a paste).
+    /// </summary>
     public bool Undo() => Step(ref _undo, ref _undoCount, ref _undoChars, ref _undoAttrs, ref _undoUsed,
         ref _redo, ref _redoCount, ref _redoChars, ref _redoAttrs, ref _redoUsed);
 
@@ -116,29 +148,48 @@ public sealed partial class RichTextState
     private bool Step(ref Edit[] from, ref int fromCount, ref char[] fromChars, ref uint[] fromAttrs, ref int fromUsed,
         ref Edit[] to, ref int toCount, ref char[] toChars, ref uint[] toAttrs, ref int toUsed)
     {
-        if (fromCount == 0) return false;
+        if (fromCount == 0)
+        {
+            return false;
+        }
+
         _preeditLength = 0;
         int group = from[fromCount - 1].Group;
         int anchor = Anchor, caret = Caret;
         while (fromCount > 0 && from[fromCount - 1].Group == group)
         {
-            Edit e = from[--fromCount];
-            if (toCount == to.Length) Array.Resize(ref to, Math.Max(32, toCount * 2));
-            EnsureArena(ref toChars, ref toAttrs, toUsed + e.Other);
-            Array.Copy(_text, e.Pos, toChars, toUsed, e.Other);
-            Array.Copy(_attr, e.Pos, toAttrs, toUsed, e.Other);
+            Edit edit = from[--fromCount];
+            if (toCount == to.Length)
+            {
+                Array.Resize(ref to, Math.Max(32, toCount * 2));
+            }
+
+            EnsureArena(ref toChars, ref toAttrs, toUsed + edit.Other);
+            Array.Copy(_text, edit.Pos, toChars, toUsed, edit.Other);
+            Array.Copy(_attr, edit.Pos, toAttrs, toUsed, edit.Other);
             to[toCount++] = new Edit
             {
-                Pos = e.Pos, Start = toUsed, Length = e.Other, Other = e.Length,
-                AnchorBefore = Anchor, CaretBefore = Caret, Group = group, Kind = Coalesce.None,
+                Pos = edit.Pos,
+                Start = toUsed,
+                Length = edit.Other,
+                Other = edit.Length,
+                AnchorBefore = Anchor,
+                CaretBefore = Caret,
+                Group = group,
+                Kind = Coalesce.None,
             };
-            toUsed += e.Other;
-            Splice(e.Pos, e.Other, fromChars, fromAttrs, e.Start, e.Length);
-            fromUsed = e.Start;
-            anchor = e.AnchorBefore;
-            caret = e.CaretBefore;
+            toUsed += edit.Other;
+            Splice(edit.Pos, edit.Other, fromChars, fromAttrs, edit.Start, edit.Length);
+            fromUsed = edit.Start;
+            anchor = edit.AnchorBefore;
+            caret = edit.CaretBefore;
         }
-        if (toCount > MaxUndo && ReferenceEquals(to, _undo)) DropOldest();
+
+        if (toCount > MaxUndo && ReferenceEquals(to, _undo))
+        {
+            DropOldest();
+        }
+
         Anchor = Math.Clamp(anchor, 0, Length);
         Caret = Math.Clamp(caret, 0, Length);
         _coalesce = Coalesce.None;

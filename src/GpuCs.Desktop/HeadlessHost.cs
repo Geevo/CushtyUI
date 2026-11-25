@@ -39,17 +39,28 @@ public sealed record HeadlessOptions
     /// </summary>
     public bool Accessibility { get; init; }
 
-    /// <summary>The OS's light or dark preference the windows start with (<see cref="HeadlessHost.SetSystemTheme"/> changes it).</summary>
+    /// <summary>
+    /// The OS's light or dark preference the windows start with (<see cref="HeadlessHost.SetSystemTheme"/> changes
+    /// it).
+    /// </summary>
     public SystemTheme SystemTheme { get; init; }
 
-    /// <summary>The smallest the app lets its window be (its <see cref="DesktopOptions.MinWidth"/>): <c>sweep</c> checks there.</summary>
+    /// <summary>
+    /// The smallest the app lets its window be (its <see cref="DesktopOptions.MinWidth"/>): <c>sweep</c> checks there.
+    /// </summary>
     public int MinWidth { get; init; }
     public int MinHeight { get; init; }
 
-    /// <summary>Who draws the main window's frame (<see cref="DesktopOptions.Frame"/>); a custom one's controls are <see cref="HeadlessHost.WindowControls"/>.</summary>
+    /// <summary>
+    /// Who draws the main window's frame (<see cref="DesktopOptions.Frame"/>); a custom one's controls are
+    /// <see cref="HeadlessHost.WindowControls"/>.
+    /// </summary>
     public WindowFrame Frame { get; init; }
 
-    /// <summary>The desktop's frame to draw a custom frame as (<see cref="FrameStyle.Adwaita"/>, <see cref="FrameStyle.Breeze"/>); null for this desktop's own.</summary>
+    /// <summary>
+    /// The desktop's frame to draw a custom frame as (<see cref="FrameStyle.Adwaita"/>,
+    /// <see cref="FrameStyle.Breeze"/>); null for this desktop's own.
+    /// </summary>
     public FrameStyle? FrameStyle { get; init; }
 }
 
@@ -132,11 +143,15 @@ public sealed class HeadlessTextInput : ITextInputHost
 
     public int GetClipboardHtml(ref char[] buffer) => Read(ClipboardHtml, ref buffer);
 
-    private static int Read(string s, ref char[] buffer)
+    private static int Read(string text, ref char[] buffer)
     {
-        if (buffer.Length < s.Length) buffer = new char[s.Length];
-        s.CopyTo(buffer);
-        return s.Length;
+        if (buffer.Length < text.Length)
+        {
+            buffer = new char[text.Length];
+        }
+
+        text.CopyTo(buffer);
+        return text.Length;
     }
 }
 
@@ -149,13 +164,16 @@ public sealed class HeadlessFileDialogs : IFileDialogHost
     private readonly List<(FileDialog Dialog, int Id, Action<FileDialogResult> Done)> _pending = [];
 
     /// <summary>Dialogs shown and not answered yet, oldest first.</summary>
-    public IReadOnlyList<FileDialog> Pending => _pending.ConvertAll(p => p.Dialog);
+    public IReadOnlyList<FileDialog> Pending => _pending.ConvertAll(pending => pending.Dialog);
 
     public int Count => _pending.Count;
 
-    void IFileDialogHost.Show(FileDialog dialog, int id, Action<FileDialogResult> done) => _pending.Add((dialog, id, done));
+    void IFileDialogHost.Show(FileDialog dialog, int id, Action<FileDialogResult> done) =>
+        _pending.Add((dialog, id, done));
 
-    /// <summary>Answers the oldest dialog with these paths (the first filter counts as selected); none cancels it.</summary>
+    /// <summary>
+    /// Answers the oldest dialog with these paths (the first filter counts as selected); none cancels it.
+    /// </summary>
     public FileDialog Answer(params string[] paths) => Finish(paths, null);
 
     /// <summary>The user dismissed the oldest dialog.</summary>
@@ -166,12 +184,21 @@ public sealed class HeadlessFileDialogs : IFileDialogHost
 
     private FileDialog Finish(string[] paths, string? error)
     {
-        if (_pending.Count == 0) throw new InvalidOperationException("No file dialog is open.");
-        var (dialog, id, done) = _pending[0];
+        if (_pending.Count == 0)
+        {
+            throw new InvalidOperationException("No file dialog is open.");
+        }
+
+        (FileDialog? dialog, int id, Action<FileDialogResult>? done) = _pending[0];
         _pending.RemoveAt(0);
         if (dialog.Kind != FileDialogKind.Folder && !dialog.AllowMany && paths.Length > 1)
-            throw new ArgumentException($"The dialog takes one {(dialog.Kind == FileDialogKind.Save ? "file name" : "file")}, not {paths.Length}.");
-        done(new FileDialogResult(id, paths, paths.Length > 0 && dialog.Filters.Length > 0 ? 0 : -1, error));
+        {
+            string what = dialog.Kind == FileDialogKind.Save ? "file name" : "file";
+            throw new ArgumentException($"The dialog takes one {what}, not {paths.Length}.");
+        }
+
+        int filter = paths.Length > 0 && dialog.Filters.Length > 0 ? 0 : -1;
+        done(new FileDialogResult(id, paths, filter, error));
         return dialog;
     }
 }
@@ -204,7 +231,10 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     private bool _presentationPending;
     private int _lastScrollVersion;
 
-    public HeadlessHost(DesktopApp app, HeadlessOptions? options = null) : this(app, options ?? new HeadlessOptions(), null, null) { }
+    public HeadlessHost(DesktopApp app, HeadlessOptions? options = null)
+        : this(app, options ?? new HeadlessOptions(), null, null)
+    {
+    }
 
     private HeadlessHost(DesktopApp app, HeadlessOptions options, HeadlessHost? root, AppWindow? handle)
     {
@@ -214,26 +244,50 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Clock = root?.Clock ?? new ManualAnimationClock(options.StartTime);
         Snapshot = new PresentationSnapshot();
         FileDialogs = root?.FileDialogs ?? new HeadlessFileDialogs();
-        handle ??= new AppWindow(app, new WindowOptions { Title = options.Title, Width = options.Width, Height = options.Height, Frame = options.Frame }, null, this) { IsOpen = true };
+        var mainOptions = new WindowOptions
+        {
+            Title = options.Title,
+            Width = options.Width,
+            Height = options.Height,
+            Frame = options.Frame,
+        };
+        handle ??= new AppWindow(app, mainOptions, null, this) { IsOpen = true };
         Ui = new UiContext(_queue, Snapshot, Clock)
         {
             TextInput = TextInput,
             Windows = _root,
             Window = handle,
             FileDialogs = FileDialogs,
-            UrlOpener = url => { _root._openedUrls.Add(url); return true; },
+            UrlOpener = url =>
+            {
+                _root._openedUrls.Add(url);
+                return true;
+            },
             WindowControls = WindowControls,
             Frame = handle.Options.Frame,
             FrameStyle = (root?._options ?? options).FrameStyle ?? FrameStyle.Current,
-            DeliverFileDialog = static (ui, result) => ((HeadlessHost)ui.Windows!)._dialogResults.Enqueue((ui, result)),
+            DeliverFileDialog = static (ui, result) =>
+                ((HeadlessHost)ui.Windows!)._dialogResults.Enqueue((ui, result)),
         };
-        if (root != null) Ui.SharedQuit = root.Ui.SharedQuit;
-        WindowControls.StateChanged = () => Ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged });
+        if (root != null)
+        {
+            Ui.SharedQuit = root.Ui.SharedQuit;
+        }
+
+        WindowControls.StateChanged = () =>
+            Ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged });
         handle.Ui = Ui;
         _root._windows.Add(this);
         _root._semantics.Add(handle);
-        if (root != null) root.Active = this;
-        else handle.IsActive = true;
+        if (root != null)
+        {
+            root.Active = this;
+        }
+        else
+        {
+            handle.IsActive = true;
+        }
+
         if (options.Fonts is { } fonts)
         {
             _shaper = fonts.CreateShaper();
@@ -241,24 +295,39 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             _glyphs = new GlyphCache(_rasterizer);
             Ui.Shaper = _shaper;
         }
+
         _glyphs ??= new GlyphCache(NoGlyphs.Instance); // vector paths need it without fonts too
         Compositor = new Compositor(_glyphs) { FrameStyle = Ui.FrameStyle };
         GpuCs.Imaging.ImageSource.InstallDefaultDecoder(GpuCs.Platform.Sdl3.SdlImage.TryCreate());
-        int pw = (int)MathF.Round(options.Width * options.Scale), ph = (int)MathF.Round(options.Height * options.Scale);
-        if (options.Render) _renderer = WebGpuRenderer.CreateOffscreen(pw, ph);
+        int pixelWidth = (int)MathF.Round(options.Width * options.Scale);
+        int pixelHeight = (int)MathF.Round(options.Height * options.Scale);
+        if (options.Render)
+        {
+            _renderer = WebGpuRenderer.CreateOffscreen(pixelWidth, pixelHeight);
+        }
 
-        DesktopHost.ApplySize(Ui, pw, ph, options.Scale);
+        DesktopHost.ApplySize(Ui, pixelWidth, pixelHeight, options.Scale);
         Ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
         Ui.SystemTheme = root != null ? root.Ui.SystemTheme : options.SystemTheme;
         _app.OnStart(Ui);
         Ui.Commit();
         Frame();
-        if (root == null) ApplyPending(); // windows opened from OnStart
+        if (root == null)
+        {
+            ApplyPending(); // windows opened from OnStart
+        }
+
         if (root == null && options.Accessibility && app.SemanticTree is { } tree)
-            AccessibilityBridge = AtSpiBridge.Start(_semantics, _semantics, "gpu-cs headless", static () => { }, frames: _semantics);
+        {
+            AccessibilityBridge = AtSpiBridge.Start(
+                _semantics, _semantics, "gpu-cs headless", static () => { }, frames: _semantics);
+        }
     }
 
-    /// <summary>The AT-SPI bridge when <see cref="HeadlessOptions.Accessibility"/> asked for one (it connects in the background).</summary>
+    /// <summary>
+    /// The AT-SPI bridge when <see cref="HeadlessOptions.Accessibility"/> asked for one (it connects in the
+    /// background).
+    /// </summary>
     public AtSpiBridge? AccessibilityBridge { get; }
 
     public UiContext Ui { get; }
@@ -278,8 +347,8 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     private readonly List<string> _openedUrls = [];
 
     /// <summary>
-    /// The window a user would be looking at: the last one opened (or raised, or picked with <see cref="Activate"/>);
-    /// when it closes, the one that opened it. Scripts send their commands here.
+    /// The window a user would be looking at: the last one opened (or raised, or picked with
+    /// <see cref="Activate"/>); when it closes, the one that opened it. Scripts send their commands here.
     /// </summary>
     public HeadlessHost Active
     {
@@ -287,7 +356,10 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         private set
         {
             _root._active = value;
-            foreach (HeadlessHost w in _root._windows) w.Window.IsActive = w == value;
+            foreach (HeadlessHost window in _root._windows)
+            {
+                window.Window.IsActive = window == value;
+            }
         }
     }
     private HeadlessHost? _active;
@@ -295,9 +367,16 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// <summary>Makes the window with this title <see cref="Active"/>.</summary>
     public HeadlessHost Activate(string title)
     {
-        foreach (HeadlessHost w in _root._windows)
-            if (w.Title == title) return Active = w;
-        throw new InvalidOperationException($"No window \"{title}\". Open: {string.Join(", ", _root._windows.ConvertAll(w => "\"" + w.Title + "\""))}");
+        foreach (HeadlessHost window in _root._windows)
+        {
+            if (window.Title == title)
+            {
+                return Active = window;
+            }
+        }
+
+        string open = string.Join(", ", _root._windows.ConvertAll(window => "\"" + window.Title + "\""));
+        throw new InvalidOperationException($"No window \"{title}\". Open: {open}");
     }
 
     /// <summary>File dialogs the app showed, waiting for an answer (shared by all windows).</summary>
@@ -309,10 +388,14 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public HeadlessTextInput TextInput { get; } = new();
     public GlyphCache? GlyphCache => _glyphs;
 
-    /// <summary>Glass backdrops the last rendered frame drew over, and how many of them it captured and blurred (not reused).</summary>
+    /// <summary>
+    /// Glass backdrops the last rendered frame drew over, and how many of them it captured and blurred (not reused).
+    /// </summary>
     public int LastBackdropSegments => _renderer?.LastBackdropSegments ?? 0;
     public int LastBackdropBlurs => _renderer?.LastBackdropBlurs ?? 0;
-    /// <summary>Layers the last frame drew: groups faded as one (see <see cref="GpuCs.Scene.Scene.EndLayer"/>).</summary>
+    /// <summary>
+    /// Layers the last frame drew: groups faded as one (see <see cref="GpuCs.Scene.Scene.EndLayer"/>).
+    /// </summary>
     public int LastLayers => _renderer?.LastLayers ?? 0;
     /// <summary>Render passes the last frame took: 1 without glass or layers.</summary>
     public int LastRenderPasses => _renderer?.LastPasses ?? 0;
@@ -321,7 +404,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public int FramesUnfinishedOnGpu => _renderer?.FramesUnfinished ?? 0;
 
     /// <summary>Adapter and backend of the offscreen renderer, or "none" without one.</summary>
-    public string RendererDescription => _renderer is { } r ? $"{r.AdapterName} via Dawn/{r.BackendName}" : "none";
+    public string RendererDescription => _renderer is { } renderer
+        ? $"{renderer.AdapterName} via Dawn/{renderer.BackendName}"
+        : "none";
 
     /// <summary>Frames produced so far (only frames where something changed on screen).</summary>
     public int FramesRendered { get; private set; }
@@ -344,27 +429,53 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// <c>dark (the app's own)</c> for an app whose <c>Theme</c> isn't <c>Theme.System</c>.
     /// </summary>
     // An unknown preference draws as dark (Theme.Resolve), so it says dark: what the banner says is what shot shows.
-    public string ThemeDescription => _app.FollowsSystemTheme
-        ? (Ui.SystemTheme == SystemTheme.Light ? "light" : "dark") + " (follows the system)"
-        : _app.OwnThemeIsDark is { } dark ? (dark ? "dark" : "light") + " (the app's own)" : "the app's own";
+    public string ThemeDescription
+    {
+        get
+        {
+            if (_app.FollowsSystemTheme)
+            {
+                return (Ui.SystemTheme == SystemTheme.Light ? "light" : "dark") + " (follows the system)";
+            }
 
-    /// <summary>What the app's requests missed since the last call (see <see cref="DesktopApp.RequestMisses"/>), cleared.</summary>
+            if (_app.OwnThemeIsDark is { } dark)
+            {
+                return (dark ? "dark" : "light") + " (the app's own)";
+            }
+
+            return "the app's own";
+        }
+    }
+
+    /// <summary>
+    /// What the app's requests missed since the last call (see <see cref="DesktopApp.RequestMisses"/>), cleared.
+    /// </summary>
     public IReadOnlyList<string> TakeNotes()
     {
-        if (_app.RequestMisses.Count == 0) return [];
+        if (_app.RequestMisses.Count == 0)
+        {
+            return [];
+        }
+
         string[] notes = [.. _app.RequestMisses];
         _app.RequestMisses.Clear();
         return notes;
     }
 
-    /// <summary>Whether the active app's colours follow <see cref="SetSystemTheme"/> (see <see cref="DesktopApp.FollowsSystemTheme"/>).</summary>
+    /// <summary>
+    /// Whether the active app's colours follow <see cref="SetSystemTheme"/> (see
+    /// <see cref="DesktopApp.FollowsSystemTheme"/>).
+    /// </summary>
     public bool FollowsSystemTheme => _app.FollowsSystemTheme;
 
     public void SetSystemTheme(SystemTheme theme)
     {
         HeadlessHost root = _root;
         for (int i = 0; i < root._windows.Count; i++)
-            root._windows[i].Ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.SystemThemeChanged, SystemTheme = theme });
+        {
+            var changed = new PlatformEvent { Kind = PlatformEventKind.SystemThemeChanged, SystemTheme = theme };
+            root._windows[i].Ui.PostEvent(changed);
+        }
     }
 
     /// <summary>
@@ -379,11 +490,17 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     }
 
     /// <summary>Queues an event; it is handled by the next <see cref="Pump"/>. A zero timestamp means "now".</summary>
-    public void Post(PlatformEvent ev)
+    public void Post(PlatformEvent platformEvent)
     {
-        if (ev.Kind is PlatformEventKind.PointerMove or PlatformEventKind.PointerDown or PlatformEventKind.PointerUp)
-            Pointer = new Vector2(ev.X, ev.Y);
-        Ui.PostEvent(ev);
+        if (platformEvent.Kind
+            is PlatformEventKind.PointerMove
+            or PlatformEventKind.PointerDown
+            or PlatformEventKind.PointerUp)
+        {
+            Pointer = new Vector2(platformEvent.X, platformEvent.Y);
+        }
+
+        Ui.PostEvent(platformEvent);
     }
 
     /// <summary>Where the last pointer event put the pointer (logical px).</summary>
@@ -400,15 +517,29 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         for (int round = 0; round < 8; round++)
         {
             root._wake = false;
-            while (root._dialogResults.TryDequeue(out var d))
-                if (d.Ui.Window is not { IsOpen: false }) d.Ui.Window!.App.OnFileDialog(d.Ui, d.Result);
-            for (int i = 0; i < root._windows.Count; i++) root._windows[i].PumpOne();
-            if (!root.ApplyPending() && !root._wake) break;
+            while (root._dialogResults.TryDequeue(out (UiContext Ui, FileDialogResult Result) delivery))
+            {
+                if (delivery.Ui.Window is not { IsOpen: false })
+                {
+                    delivery.Ui.Window!.App.OnFileDialog(delivery.Ui, delivery.Result);
+                }
+            }
+
+            for (int i = 0; i < root._windows.Count; i++)
+            {
+                root._windows[i].PumpOne();
+            }
+
+            if (!root.ApplyPending() && !root._wake)
+            {
+                break;
+            }
         }
     }
 
     /// <summary>The window's size as the app started it, and the smallest it allows (0 where it sets none).</summary>
-    public (int Width, int Height, int MinWidth, int MinHeight) StartSize => (_options.Width, _options.Height, _options.MinWidth, _options.MinHeight);
+    public (int Width, int Height, int MinWidth, int MinHeight) StartSize =>
+        (_options.Width, _options.Height, _options.MinWidth, _options.MinHeight);
 
     /// <summary>
     /// Managed bytes the app's thread allocated while pumping (events, <c>Update</c>, <c>Render</c>, layout, the
@@ -416,8 +547,11 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// reports. The host's own work between pumps (finding an element by name, say) isn't counted.
     /// </summary>
     public long AllocatedBytes => _root._allocated;
-    /// <summary>Of what the app's thread allocated, what the app's own <c>Render</c> allocated, every window's together.</summary>
-    public long AppRenderAllocatedBytes => _root._windows.Sum(h => h._app is IInspected i ? i.AppRenderAllocatedBytes : 0);
+    /// <summary>
+    /// Of what the app's thread allocated, what the app's own <c>Render</c> allocated, every window's together.
+    /// </summary>
+    public long AppRenderAllocatedBytes => _root._windows.Sum(
+        window => window._app is IInspected inspected ? inspected.AppRenderAllocatedBytes : 0);
     public int Pumps => _root._pumps;
     public int AllocatingPumps => _root._allocatingPumps;
     private long _allocated;
@@ -430,20 +564,36 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         _root._allocated += bytes;
         _root._pumps++;
-        if (bytes > 0) _root._allocatingPumps++;
+        if (bytes > 0)
+        {
+            _root._allocatingPumps++;
+        }
     }
 
     private void PumpOneInner()
     {
         Ui.CrossThreadWake = false; // what another thread queued is taken by OnEventsHandled below
-        while (!Ui.QuitRequested && Ui.TryTakePostedEvent(out PlatformEvent ev))
+        while (!Ui.QuitRequested && Ui.TryTakePostedEvent(out PlatformEvent platformEvent))
         {
-            if (ev.Kind == PlatformEventKind.PresentationChanged) _presentationPending = false;
-            DesktopHost.Handle(_app, Ui, in ev);
+            if (platformEvent.Kind == PlatformEventKind.PresentationChanged)
+            {
+                _presentationPending = false;
+            }
+
+            DesktopHost.Handle(_app, Ui, in platformEvent);
         }
+
         AccessibilityBridge?.Pump();
-        if (!Ui.QuitRequested) _app.OnEventsHandled(Ui);
-        if (Now >= _app.NextTimer(Ui)) _app.OnTimer(Ui);
+        if (!Ui.QuitRequested)
+        {
+            _app.OnEventsHandled(Ui);
+        }
+
+        if (Now >= _app.NextTimer(Ui))
+        {
+            _app.OnTimer(Ui);
+        }
+
         Ui.Commit();
         AccessibilityBridge?.AfterCommit();
         Frame();
@@ -455,8 +605,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     public void Resize(float width, float height)
     {
-        int pw = (int)MathF.Round(width * Ui.Scale), ph = (int)MathF.Round(height * Ui.Scale);
-        DesktopHost.ApplySize(Ui, pw, ph, Ui.Scale);
+        int pixelWidth = (int)MathF.Round(width * Ui.Scale);
+        int pixelHeight = (int)MathF.Round(height * Ui.Scale);
+        DesktopHost.ApplySize(Ui, pixelWidth, pixelHeight, Ui.Scale);
         _app.OnResize(Ui);
         Pump();
     }
@@ -489,32 +640,58 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             if (!AnyMoving())
             {
                 if (System.Diagnostics.Stopwatch.GetElapsedTime(waited).TotalSeconds > maxSeconds)
-                    throw new TimeoutException($"{GpuCs.Imaging.ImageSource.Pending} image(s) still loading after {maxSeconds} s");
+                {
+                    int loading = GpuCs.Imaging.ImageSource.Pending;
+                    throw new TimeoutException($"{loading} image(s) still loading after {maxSeconds} s");
+                }
+
                 Thread.Sleep(1);
                 Pump();
                 continue;
             }
+
             if (Now - start > maxSeconds)
+            {
                 throw new TimeoutException($"Still animating after {maxSeconds} s: {DescribeMoving()}");
+            }
+
             Clock.Set(Now + frameInterval);
             Pump();
         }
+
         return Now - start;
     }
 
     private bool AnyMoving()
     {
-        foreach (HeadlessHost w in _root._windows)
-            if (w.Compositor.IsAnimating || w.Compositor.NeedsRedraw || w.Ui.HasPostedEvents || w.Ui.CrossThreadWake) return true;
+        foreach (HeadlessHost window in _root._windows)
+        {
+            if (window.Compositor.IsAnimating
+                || window.Compositor.NeedsRedraw
+                || window.Ui.HasPostedEvents
+                || window.Ui.CrossThreadWake)
+            {
+                return true;
+            }
+        }
+
         return _root._dialogResults.Count > 0;
     }
 
     private string DescribeMoving()
     {
-        var sb = new System.Text.StringBuilder();
-        foreach (HeadlessHost w in _root._windows)
-            if (w.Compositor.IsAnimating) sb.Append(_root._windows.Count > 1 ? $"[{w.Title}] " : "").Append(w.Compositor.DescribeActive(Now)).Append(' ');
-        return sb.ToString().TrimEnd();
+        var text = new System.Text.StringBuilder();
+        foreach (HeadlessHost window in _root._windows)
+        {
+            if (window.Compositor.IsAnimating)
+            {
+                text.Append(_root._windows.Count > 1 ? $"[{window.Title}] " : "")
+                    .Append(window.Compositor.DescribeActive(Now))
+                    .Append(' ');
+            }
+        }
+
+        return text.ToString().TrimEnd();
     }
 
     // Windows ------------------------------------------------------------------------------------
@@ -523,69 +700,131 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     void IWindowSystem.Close(AppWindow window)
     {
-        if (!_toClose.Contains(window)) _toClose.Add(window);
+        if (!_toClose.Contains(window))
+        {
+            _toClose.Add(window);
+        }
     }
 
     void IWindowSystem.Wake() => _wake = true;
 
     void IWindowSystem.Raise(AppWindow window)
     {
-        if (HostOf(window) is { } w) Active = w;
+        if (HostOf(window) is { } host)
+        {
+            Active = host;
+        }
     }
 
     private HeadlessHost? HostOf(AppWindow window)
     {
-        foreach (HeadlessHost w in _windows)
-            if (w.Window == window) return w;
+        foreach (HeadlessHost host in _windows)
+        {
+            if (host.Window == window)
+            {
+                return host;
+            }
+        }
+
         return null;
     }
 
-    /// <summary>Root only: opens and closes what the last batch asked for; true if any window opened or closed.</summary>
+    /// <summary>
+    /// Root only: opens and closes what the last batch asked for; true if any window opened or closed.
+    /// </summary>
     private bool ApplyPending()
     {
         bool changed = _toClose.Count > 0 || _toOpen.Count > 0;
-        for (int i = 0; i < _toClose.Count; i++) CloseTree(_toClose[i]);
+        for (int i = 0; i < _toClose.Count; i++)
+        {
+            CloseTree(_toClose[i]);
+        }
+
         _toClose.Clear();
         for (int i = 0; i < _toOpen.Count; i++)
         {
             AppWindow handle = _toOpen[i];
-            if (!handle.IsOpen) continue;
+            if (!handle.IsOpen)
+            {
+                continue;
+            }
+
             HeadlessHost? owner = handle.Parent == null ? null : HostOf(handle.Parent);
-            if (owner == null) { handle.IsOpen = false; continue; }
-            WindowOptions o = handle.Options;
-            _ = new HeadlessHost(handle.App, _options with { Title = o.Title, Width = o.Width, Height = o.Height, Accessibility = false }, this, handle);
-            if (o.Modal)
+            if (owner == null)
+            {
+                handle.IsOpen = false;
+                continue;
+            }
+
+            WindowOptions options = handle.Options;
+            _ = new HeadlessHost(handle.App, _options with
+            {
+                Title = options.Title,
+                Width = options.Width,
+                Height = options.Height,
+                Accessibility = false,
+            }, this, handle);
+            if (options.Modal)
             {
                 owner.Window.ModalChildren++;
                 owner.Window.ModalChild = handle;
                 owner.Ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerLeave });
             }
         }
+
         _toOpen.Clear();
         return changed;
     }
 
     private void CloseTree(AppWindow handle)
     {
-        if (handle.IsMain) { Ui.Quit(); return; }
+        if (handle.IsMain)
+        {
+            Ui.Quit();
+            return;
+        }
+
         for (int i = _windows.Count - 1; i >= 0; i--)
-            if (i < _windows.Count && _windows[i].Window.Parent == handle) CloseTree(_windows[i].Window);
+        {
+            if (i < _windows.Count && _windows[i].Window.Parent == handle)
+            {
+                CloseTree(_windows[i].Window);
+            }
+        }
+
         foreach (AppWindow pending in _toOpen)
-            if (pending.Parent == handle) pending.IsOpen = false;
-        if (HostOf(handle) is not { } w) return;
-        _windows.Remove(w);
+        {
+            if (pending.Parent == handle)
+            {
+                pending.IsOpen = false;
+            }
+        }
+
+        if (HostOf(handle) is not { } host)
+        {
+            return;
+        }
+
+        _windows.Remove(host);
         _semantics.Remove(handle);
         handle.IsOpen = false;
         handle.IsActive = false;
-        w._app.OnClosed(w.Ui);
-        w.Dispose();
+        host._app.OnClosed(host.Ui);
+        host.Dispose();
         HeadlessHost? owner = handle.Parent == null ? null : HostOf(handle.Parent);
         if (handle.Options.Modal && handle.Parent is { } parent)
         {
             parent.ModalChildren--;
-            if (parent.ModalChild == handle) parent.ModalChild = null;
+            if (parent.ModalChild == handle)
+            {
+                parent.ModalChild = null;
+            }
         }
-        if (_active == w) Active = owner ?? this;
+
+        if (_active == host)
+        {
+            Active = owner ?? this;
+        }
     }
 
     /// <summary>Answers the oldest open file dialog with these paths (as the user picking them) and pumps.</summary>
@@ -616,13 +855,23 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public SampleWindow? GpuTimes
     {
         get => _renderer?.GpuTimes;
-        set { if (_renderer != null) _renderer.GpuTimes = value; }
+        set
+        {
+            if (_renderer != null)
+            {
+                _renderer.GpuTimes = value;
+            }
+        }
     }
 
-    /// <summary>Renders the current state (at the current clock time) and reads it back. Needs <see cref="HeadlessOptions.Render"/>.</summary>
+    /// <summary>
+    /// Renders the current state (at the current clock time) and reads it back. Needs
+    /// <see cref="HeadlessOptions.Render"/>.
+    /// </summary>
     public RgbaImage Capture()
     {
-        WebGpuRenderer renderer = _renderer ?? throw new InvalidOperationException("Capture needs HeadlessOptions.Render.");
+        WebGpuRenderer renderer = _renderer
+            ?? throw new InvalidOperationException("Capture needs HeadlessOptions.Render.");
         Compositor.Invalidate();
         Frame();
         var image = new RgbaImage(renderer.PixelWidth, renderer.PixelHeight);
@@ -630,21 +879,24 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         return image;
     }
 
-    /// <summary>Tests: the renderer is resized to this (pixels) after the next frame is acquired, before it is drawn.</summary>
+    /// <summary>
+    /// Tests: the renderer is resized to this (pixels) after the next frame is acquired, before it is drawn.
+    /// </summary>
     internal (int Width, int Height)? ResizeAfterAcquire;
 
     private void Frame()
     {
         long limit = _queue.DrainLimit();
-        while (_queue.TryDequeue(limit, out CompositorCommand cmd))
+        while (_queue.TryDequeue(limit, out CompositorCommand command))
         {
-            Compositor.Apply(cmd);
-            if (cmd.Kind == CommandKind.SetViewport && _renderer != null)
+            Compositor.Apply(command);
+            if (command.Kind == CommandKind.SetViewport && _renderer != null)
             {
-                _renderer.Resize((int)cmd.Value.X, (int)cmd.Value.Y);
-                _renderer.Origin = cmd.Value.W;
+                _renderer.Resize((int)command.Value.X, (int)command.Value.Y);
+                _renderer.Origin = command.Value.W;
             }
         }
+
         double now = Now;
         Compositor.CheckTimers(now);
         if (!Compositor.IsAnimating && !Compositor.IsLooping && !Compositor.NeedsRedraw)
@@ -654,15 +906,21 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
                 Snapshot.MarkCaughtUp();
                 NotifyPresentation();
             }
+
             return;
         }
+
         long before = GC.GetAllocatedBytesForCurrentThread();
         Compositor.Tick(now);
         Compositor.BuildScene(_scene, now);
         if (_renderer != null)
         {
             FrameStatus status = _renderer.BeginFrame();
-            if (status == FrameStatus.DeviceLost) throw new InvalidOperationException("GPU device lost: " + _renderer.DeviceLossReason);
+            if (status == FrameStatus.DeviceLost)
+            {
+                throw new InvalidOperationException("GPU device lost: " + _renderer.DeviceLossReason);
+            }
+
             if (status == FrameStatus.Presented)
             {
                 // The render loop drains late commands after acquiring: a resize can land between the two.
@@ -671,10 +929,16 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
                     ResizeAfterAcquire = null;
                     _renderer.Resize(size.Width, size.Height);
                 }
+
                 _renderer.EndFrame(_scene, Compositor.ClearColor, Compositor.Scale, _glyphs, Compositor.Images);
             }
-            if (_renderer.DeviceError is { } err) throw new InvalidOperationException("GPU error: " + err);
+
+            if (_renderer.DeviceError is { } deviceError)
+            {
+                throw new InvalidOperationException("GPU error: " + deviceError);
+            }
         }
+
         Compositor.WriteSnapshot(Snapshot, now);
         LastFrameAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - before;
         FramesRendered++;
@@ -688,7 +952,11 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     private void NotifyPresentation()
     {
-        if (_presentationPending) return;
+        if (_presentationPending)
+        {
+            return;
+        }
+
         _presentationPending = true;
         Ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PresentationChanged });
     }
@@ -705,8 +973,24 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public void Click(float x, float y, KeyModifiers modifiers = KeyModifiers.None, byte clicks = 1)
     {
         Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
-        Post(new PlatformEvent { Kind = PlatformEventKind.PointerDown, Button = PointerButton.Left, X = x, Y = y, Clicks = clicks, Modifiers = modifiers });
-        Post(new PlatformEvent { Kind = PlatformEventKind.PointerUp, Button = PointerButton.Left, X = x, Y = y, Clicks = clicks, Modifiers = modifiers });
+        Post(new PlatformEvent
+        {
+            Kind = PlatformEventKind.PointerDown,
+            Button = PointerButton.Left,
+            X = x,
+            Y = y,
+            Clicks = clicks,
+            Modifiers = modifiers,
+        });
+        Post(new PlatformEvent
+        {
+            Kind = PlatformEventKind.PointerUp,
+            Button = PointerButton.Left,
+            X = x,
+            Y = y,
+            Clicks = clicks,
+            Modifiers = modifiers,
+        });
         Pump();
     }
 
@@ -714,16 +998,30 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public void ContextClick(float x, float y)
     {
         Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
-        Post(new PlatformEvent { Kind = PlatformEventKind.PointerDown, Button = PointerButton.Right, X = x, Y = y, Clicks = 1 });
-        Post(new PlatformEvent { Kind = PlatformEventKind.PointerUp, Button = PointerButton.Right, X = x, Y = y, Clicks = 1 });
+        Post(new PlatformEvent
+        {
+            Kind = PlatformEventKind.PointerDown,
+            Button = PointerButton.Right,
+            X = x,
+            Y = y,
+            Clicks = 1,
+        });
+        Post(new PlatformEvent
+        {
+            Kind = PlatformEventKind.PointerUp,
+            Button = PointerButton.Right,
+            X = x,
+            Y = y,
+            Clicks = 1,
+        });
         Pump();
     }
 
     /// <summary>Right-clicks the middle of the element with this name, and settles.</summary>
     public void ContextClick(string name, Role role = Role.None)
     {
-        SemanticNode n = Find(name, role);
-        ContextClick(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+        SemanticNode node = Find(name, role);
+        ContextClick(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2));
         Settle();
     }
 
@@ -731,14 +1029,28 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public void PointerDown(float x, float y)
     {
         Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
-        Post(new PlatformEvent { Kind = PlatformEventKind.PointerDown, Button = PointerButton.Left, X = x, Y = y, Clicks = 1 });
+        Post(new PlatformEvent
+        {
+            Kind = PlatformEventKind.PointerDown,
+            Button = PointerButton.Left,
+            X = x,
+            Y = y,
+            Clicks = 1,
+        });
         Pump();
     }
 
     /// <summary>Releases the left button at (x, y), and pumps.</summary>
     public void PointerUp(float x, float y)
     {
-        Post(new PlatformEvent { Kind = PlatformEventKind.PointerUp, Button = PointerButton.Left, X = x, Y = y, Clicks = 1 });
+        Post(new PlatformEvent
+        {
+            Kind = PlatformEventKind.PointerUp,
+            Button = PointerButton.Left,
+            X = x,
+            Y = y,
+            Clicks = 1,
+        });
         Pump();
     }
 
@@ -751,31 +1063,53 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         PointerDown(x0, y0);
         for (int i = 1; i <= steps; i++)
         {
-            float t = (float)i / steps;
-            Clock.Set(Now + 1.0 / 60);
-            Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x0 + (x1 - x0) * t, Y = y0 + (y1 - y0) * t });
+            float progress = (float)i / steps;
+            Clock.Set(Now + (1.0 / 60));
+            float x = x0 + ((x1 - x0) * progress);
+            float y = y0 + ((y1 - y0) * progress);
+            Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
             Pump();
         }
-        if (release) PointerUp(x1, y1);
+
+        if (release)
+        {
+            PointerUp(x1, y1);
+        }
     }
 
     /// <summary>
     /// Drags the element named <paramref name="from"/> onto the middle of <paramref name="to"/>, and settles. With
-    /// <paramref name="release"/> false the button stays down over <paramref name="to"/> (let go with <see cref="PointerUp(float, float)"/>
-    /// at <see cref="Pointer"/>); with <paramref name="settle"/> false what the drag started is still moving.
+    /// <paramref name="release"/> false the button stays down over <paramref name="to"/> (let go with
+    /// <see cref="PointerUp(float, float)"/> at <see cref="Pointer"/>); with <paramref name="settle"/> false what the
+    /// drag started is still moving.
     /// </summary>
     public void Drag(string from, string to, bool release = true, bool settle = true)
     {
-        SemanticNode a = Find(from), b = Find(to);
-        DragTo(a.Bounds.X + a.Bounds.Width / 2, a.Bounds.Y + a.Bounds.Height / 2, b.Bounds.X + b.Bounds.Width / 2, b.Bounds.Y + b.Bounds.Height / 2, release: release);
-        if (settle) Settle();
+        SemanticNode source = Find(from);
+        SemanticNode target = Find(to);
+        DragTo(
+            source.Bounds.X + (source.Bounds.Width / 2),
+            source.Bounds.Y + (source.Bounds.Height / 2),
+            target.Bounds.X + (target.Bounds.Width / 2),
+            target.Bounds.Y + (target.Bounds.Height / 2),
+            release: release);
+        if (settle)
+        {
+            Settle();
+        }
     }
 
-    /// <summary>Files dragged in from another app and dropped at (x, y): the drop events SDL sends, then pumps.</summary>
+    /// <summary>
+    /// Files dragged in from another app and dropped at (x, y): the drop events SDL sends, then pumps.
+    /// </summary>
     public void DropFiles(float x, float y, params string[] paths)
     {
         BeginExternalDrop(x, y);
-        foreach (string path in paths) PostDropItem(PlatformEventKind.DropFile, path);
+        foreach (string path in paths)
+        {
+            PostDropItem(PlatformEventKind.DropFile, path);
+        }
+
         Post(new PlatformEvent { Kind = PlatformEventKind.DropComplete, X = x, Y = y });
         Pump();
     }
@@ -803,14 +1137,16 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         ReadOnlySpan<char> rest = item;
         do
         {
-            var ev = new PlatformEvent { Kind = kind };
-            rest = rest[ev.SetText(rest)..];
-            ev.Continued = rest.Length > 0;
-            Post(ev);
+            var platformEvent = new PlatformEvent { Kind = kind };
+            rest = rest[platformEvent.SetText(rest)..];
+            platformEvent.Continued = rest.Length > 0;
+            Post(platformEvent);
         } while (rest.Length > 0);
     }
 
-    /// <summary>A wheel or trackpad scroll at (x, y) by (dx, dy) logical px; positive dy scrolls down (content moves up).</summary>
+    /// <summary>
+    /// A wheel or trackpad scroll at (x, y) by (dx, dy) logical px; positive dy scrolls down (content moves up).
+    /// </summary>
     public void Wheel(float x, float y, float dx, float dy)
     {
         Post(new PlatformEvent { Kind = PlatformEventKind.Wheel, X = x, Y = y, DeltaX = dx, DeltaY = dy });
@@ -829,53 +1165,79 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     {
         while (text.Length > 0)
         {
-            var ev = new PlatformEvent { Kind = PlatformEventKind.TextInput };
-            int n = ev.SetText(text);
-            if (n <= 0) break;
-            Post(ev);
-            text = text[n..];
+            var platformEvent = new PlatformEvent { Kind = PlatformEventKind.TextInput };
+            int count = platformEvent.SetText(text);
+            if (count <= 0)
+            {
+                break;
+            }
+
+            Post(platformEvent);
+            text = text[count..];
         }
+
         Pump();
     }
 
     // Semantics and scripted input by name -------------------------------------------------------
 
-    private ISemanticTree Tree => _app.SemanticTree ?? throw new InvalidOperationException("The app has no semantic tree (not a UiApp).");
+    private ISemanticTree Tree => _app.SemanticTree
+        ?? throw new InvalidOperationException("The app has no semantic tree (not a UiApp).");
 
     /// <summary>The app's semantic tree as it is now presented (see <see cref="Semantics"/>).</summary>
     public IReadOnlyList<SemanticNode> Semantics() => Tree.GetSemantics();
 
-    /// <summary>Scrolls each scroller the element is in so it and <paramref name="margin"/> px round it show, and settles; its bounds after.</summary>
+    /// <summary>
+    /// Scrolls each scroller the element is in so it and <paramref name="margin"/> px round it show, and settles; its
+    /// bounds after.
+    /// </summary>
     public RectF ScrollIntoView(SemanticNode node, float margin = 8)
     {
-        if (_app is IInspected i) i.Reveal(node.VisualId, margin);
+        if (_app is IInspected inspected)
+        {
+            inspected.Reveal(node.VisualId, margin);
+        }
+
         Settle();
-        return Tree.GetSemantics().FirstOrDefault(n => n.VisualId == node.VisualId)?.Bounds ?? node.Bounds;
+        SemanticNode? after = Tree.GetSemantics().FirstOrDefault(semantic => semantic.VisualId == node.VisualId);
+        return after?.Bounds ?? node.Bounds;
     }
 
-    /// <summary>The widths the app's layout changes at, as its Render asked <see cref="Ui{TMsg}.Below"/>, smallest first.</summary>
-    public ReadOnlySpan<float> Breakpoints => _app is IInspected i ? i.Breakpoints : [];
+    /// <summary>
+    /// The widths the app's layout changes at, as its Render asked <see cref="Ui{TMsg}.Below"/>, smallest first.
+    /// </summary>
+    public ReadOnlySpan<float> Breakpoints => _app is IInspected inspected ? inspected.Breakpoints : [];
 
     /// <summary>The window's elements as the inspector reads them, with the app's file and line for each.</summary>
-    public IElementInspector Elements => _app is IInspected i ? i.Elements : throw new InvalidOperationException("The app has no element tree (not a UiApp).");
+    public IElementInspector Elements => _app is IInspected inspected
+        ? inspected.Elements
+        : throw new InvalidOperationException("The app has no element tree (not a UiApp).");
 
-    /// <summary>What a person would trip on in the window as it is now, each with the app's line (see <see cref="ElementChecks"/>).</summary>
+    /// <summary>
+    /// What a person would trip on in the window as it is now, each with the app's line (see
+    /// <see cref="ElementChecks"/>).
+    /// </summary>
     public List<ElementProblem> Check() => ElementChecks.Run(Elements, Tree.GetSemantics());
 
     /// <summary>
     /// The element tree as indented text with each element's bounds, flags and the app's file, line and method,
     /// from <paramref name="id"/> (the root by default) down <paramref name="depth"/> levels.
     /// </summary>
-    public string ElementDump(int id = 0, int depth = int.MaxValue, bool parts = false) => ElementInspection.Dump(Elements, id, depth, parts);
+    public string ElementDump(int id = 0, int depth = int.MaxValue, bool parts = false) =>
+        ElementInspection.Dump(Elements, id, depth, parts);
 
     /// <summary>The semantic tree as indented text, one element per line.</summary>
     public string Dump() => UI.Semantics.Dump(Tree.GetSemantics());
 
-    /// <summary>The semantic tree with each run of three or more hidden siblings folded to one line (the script's <c>dump</c>).</summary>
+    /// <summary>
+    /// The semantic tree with each run of three or more hidden siblings folded to one line (the script's
+    /// <c>dump</c>).
+    /// </summary>
     public string DumpFolded() => UI.Semantics.DumpFolded(Tree.GetSemantics());
 
     /// <summary>The one element with this name (and role); throws with the dump if none or several match.</summary>
-    public SemanticNode Find(string name, Role role = Role.None) => UI.Semantics.Find(Tree.GetSemantics(), name, role);
+    public SemanticNode Find(string name, Role role = Role.None) =>
+        UI.Semantics.Find(Tree.GetSemantics(), name, role);
 
     /// <summary>The element with keyboard focus, or null.</summary>
     public SemanticNode? Focused
@@ -883,8 +1245,14 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         get
         {
             int id = Tree.FocusedVisualId;
-            foreach (SemanticNode n in Tree.GetSemantics())
-                if (n.VisualId == id) return n;
+            foreach (SemanticNode node in Tree.GetSemantics())
+            {
+                if (node.VisualId == id)
+                {
+                    return node;
+                }
+            }
+
             return null;
         }
     }
@@ -895,25 +1263,33 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     public SemanticNode Click(string name, Role role = Role.None)
     {
-        SemanticNode n = Find(name, role);
-        if (!n.Is(SemanticState.Visible))
+        SemanticNode node = Find(name, role);
+        if (!node.Is(SemanticState.Visible))
         {
-            ScrollIntoView(n);
-            n = Find(name, role);
+            ScrollIntoView(node);
+            node = Find(name, role);
         }
-        if (!n.Is(SemanticState.Visible))
-            throw new InvalidOperationException($"Can't click {n.ToString().Trim()}: it isn't visible, and scrolling didn't bring it into view.");
-        Click(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
-        return n;
+
+        if (!node.Is(SemanticState.Visible))
+        {
+            throw new InvalidOperationException(
+                $"Can't click {node.ToString().Trim()}: it isn't visible, and scrolling didn't bring it into view.");
+        }
+
+        Click(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2));
+        return node;
     }
 
-    /// <summary>Double-clicks the middle of the element with this name (and role), scrolled into view as <see cref="Click(string, Role)"/> does.</summary>
+    /// <summary>
+    /// Double-clicks the middle of the element with this name (and role), scrolled into view as
+    /// <see cref="Click(string, Role)"/> does.
+    /// </summary>
     public SemanticNode DoubleClick(string name, Role role = Role.None)
     {
-        SemanticNode n = Click(name, role);
-        n = Find(name, role);
-        Click(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2, clicks: 2);
-        return n;
+        SemanticNode node = Click(name, role);
+        node = Find(name, role);
+        Click(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2), clicks: 2);
+        return node;
     }
 
     /// <summary>Presses Tab (as a user would) until the element with this name (and role) has focus.</summary>
@@ -921,16 +1297,28 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     {
         SemanticNode target = Find(name, role);
         if (!target.Is(SemanticState.Focusable))
+        {
             throw new InvalidOperationException($"{target.Role} \"{name}\" can't take focus.");
+        }
+
         for (int i = 0; i <= Semantics().Count; i++)
         {
-            if (Tree.FocusedVisualId == target.VisualId) return target;
+            if (Tree.FocusedVisualId == target.VisualId)
+            {
+                return target;
+            }
+
             Key(Keys.Tab);
         }
-        throw new InvalidOperationException($"Tab never reached {target.ToString().Trim()}: it's focusable but outside the Tab order (inert, hidden or in a closed popup?).");
+
+        throw new InvalidOperationException(
+            $"Tab never reached {target.ToString().Trim()}: it's focusable but outside the Tab order "
+                + "(inert, hidden or in a closed popup?).");
     }
 
-    /// <summary>Focuses the text field with this name, selects all its text and types <paramref name="text"/> over it.</summary>
+    /// <summary>
+    /// Focuses the text field with this name, selects all its text and types <paramref name="text"/> over it.
+    /// </summary>
     public void TypeInto(string name, string text)
     {
         Focus(name, Role.TextField);
@@ -941,7 +1329,13 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public void Dispose()
     {
         if (_root == this)
-            for (int i = _windows.Count - 1; i > 0; i--) _windows[i].Dispose();
+        {
+            for (int i = _windows.Count - 1; i > 0; i--)
+            {
+                _windows[i].Dispose();
+            }
+        }
+
         AccessibilityBridge?.Dispose();
         _renderer?.Dispose();
         _rasterizer?.Dispose();

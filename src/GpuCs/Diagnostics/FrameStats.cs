@@ -8,10 +8,15 @@ public readonly record struct Percentiles(int Count, double P50, double P95, dou
         : $"p50 {P50:F2} p95 {P95:F2} p99 {P99:F2} max {Max:F2}";
 
     /// <summary>Same text as <see cref="ToString"/>, without allocating.</summary>
-    public void AppendTo(System.Text.StringBuilder sb)
+    public void AppendTo(System.Text.StringBuilder builder)
     {
-        if (Count == 0) { sb.Append("n/a"); return; }
-        sb.Append("p50 ").AppendNumber(P50, "F2").Append(" p95 ").AppendNumber(P95, "F2")
+        if (Count == 0)
+        {
+            builder.Append("n/a");
+            return;
+        }
+
+        builder.Append("p50 ").AppendNumber(P50, "F2").Append(" p95 ").AppendNumber(P95, "F2")
           .Append(" p99 ").AppendNumber(P99, "F2").Append(" max ").AppendNumber(Max, "F2");
     }
 }
@@ -21,55 +26,77 @@ public sealed class SampleWindow(int capacity = 4096)
 {
     private readonly double[] _samples = new double[capacity];
     private readonly double[] _scratch = new double[capacity];
-    private int _count;
     private int _next;
 
-    public int Count => _count;
+    public int Count { get; private set; }
 
     public void Add(double value)
     {
         _samples[_next] = value;
         _next = (_next + 1) % _samples.Length;
-        if (_count < _samples.Length) _count++;
-    }
-
-    public void Clear() => _count = _next = 0;
-
-    public Percentiles Compute()
-    {
-        if (_count == 0) return default;
-        Span<double> s = _scratch.AsSpan(0, _count);
-        _samples.AsSpan(0, _count).CopyTo(s);
-        HeapSort(s); // Span.Sort allocated 48 B per call under NativeAOT (measured); this allocates nothing
-        return new Percentiles(_count, At(s, 0.50), At(s, 0.95), At(s, 0.99), s[^1]);
-    }
-
-    private static void HeapSort(Span<double> a)
-    {
-        int n = a.Length;
-        for (int i = n / 2 - 1; i >= 0; i--) SiftDown(a, i, n);
-        for (int end = n - 1; end > 0; end--)
+        if (Count < _samples.Length)
         {
-            (a[0], a[end]) = (a[end], a[0]);
-            SiftDown(a, 0, end);
+            Count++;
         }
     }
 
-    private static void SiftDown(Span<double> a, int root, int n)
+    public void Clear() => Count = _next = 0;
+
+    public Percentiles Compute()
+    {
+        if (Count == 0)
+        {
+            return default;
+        }
+
+        Span<double> sorted = _scratch.AsSpan(0, Count);
+        _samples.AsSpan(0, Count).CopyTo(sorted);
+        HeapSort(sorted); // Span.Sort allocated 48 B per call under NativeAOT (measured); this allocates nothing
+        return new Percentiles(Count, At(sorted, 0.50), At(sorted, 0.95), At(sorted, 0.99), sorted[^1]);
+    }
+
+    private static void HeapSort(Span<double> values)
+    {
+        int count = values.Length;
+        for (int i = (count / 2) - 1; i >= 0; i--)
+        {
+            SiftDown(values, i, count);
+        }
+
+        for (int end = count - 1; end > 0; end--)
+        {
+            (values[0], values[end]) = (values[end], values[0]);
+            SiftDown(values, 0, end);
+        }
+    }
+
+    private static void SiftDown(Span<double> heap, int root, int count)
     {
         while (true)
         {
-            int child = 2 * root + 1;
-            if (child >= n) return;
-            if (child + 1 < n && a[child + 1] > a[child]) child++;
-            if (a[root] >= a[child]) return;
-            (a[root], a[child]) = (a[child], a[root]);
+            int child = (2 * root) + 1;
+            if (child >= count)
+            {
+                return;
+            }
+
+            if (child + 1 < count && heap[child + 1] > heap[child])
+            {
+                child++;
+            }
+
+            if (heap[root] >= heap[child])
+            {
+                return;
+            }
+
+            (heap[root], heap[child]) = (heap[child], heap[root]);
             root = child;
         }
     }
 
-    private static double At(Span<double> sorted, double q) =>
-        sorted[Math.Min(sorted.Length - 1, (int)Math.Ceiling(q * sorted.Length) - 1)];
+    private static double At(Span<double> sorted, double fraction) =>
+        sorted[Math.Min(sorted.Length - 1, (int)Math.Ceiling(fraction * sorted.Length) - 1)];
 }
 
 /// <summary>Per-frame measurements gathered on the render thread.</summary>
@@ -81,7 +108,9 @@ public sealed class FrameStats
     public SampleWindow IntervalMs { get; } = new();
     /// <summary>Input event timestamp → present() returned, for frames triggered by input.</summary>
     public SampleWindow InputLatencyMs { get; } = new();
-    /// <summary>GPU time of the frame's render pass in microseconds, from timestamp queries (empty when unsupported).</summary>
+    /// <summary>
+    /// GPU time of the frame's render pass in microseconds, from timestamp queries (empty when unsupported).
+    /// </summary>
     public SampleWindow GpuUs { get; } = new();
     /// <summary>Whether the device supports timestamp queries, so <see cref="GpuUs"/> is being filled.</summary>
     public bool GpuTimingSupported;
@@ -105,7 +134,9 @@ public sealed class FrameStats
     public long IdleWakeups;
     /// <summary>Input-stamped command batches that changed nothing visible, so had no present to time.</summary>
     public long InputsWithoutPresent;
-    /// <summary>GPU devices lost and replaced, and how long the last replacement took (dispose to first present).</summary>
+    /// <summary>
+    /// GPU devices lost and replaced, and how long the last replacement took (dispose to first present).
+    /// </summary>
     public int DeviceLosses;
     /// <summary>Glyph atlas bytes uploaded while recovering from device losses, all losses together.</summary>
     public long RecoveryAtlasBytes;
@@ -117,8 +148,18 @@ public sealed class FrameStats
     /// </summary>
     public void Reset()
     {
-        CpuMs.Clear(); IntervalMs.Clear(); InputLatencyMs.Clear(); GpuUs.Clear();
-        FramesRendered = DeferredForBatch = FrameAllocatedBytes = AllocatingFrames = GrowthFrames = GrowthBytes = IdleWakeups = InputsWithoutPresent = 0;
+        CpuMs.Clear();
+        IntervalMs.Clear();
+        InputLatencyMs.Clear();
+        GpuUs.Clear();
+        FramesRendered = 0;
+        DeferredForBatch = 0;
+        FrameAllocatedBytes = 0;
+        AllocatingFrames = 0;
+        GrowthFrames = 0;
+        GrowthBytes = 0;
+        IdleWakeups = 0;
+        InputsWithoutPresent = 0;
     }
 }
 
@@ -129,12 +170,21 @@ public sealed class FrameStats
 /// </summary>
 public static class StringBuilderNumbers
 {
-    public static System.Text.StringBuilder AppendNumber<T>(this System.Text.StringBuilder sb, T value, string? format = null, int width = 0)
+    public static System.Text.StringBuilder AppendNumber<T>(
+        this System.Text.StringBuilder builder, T value, string? format = null, int width = 0)
         where T : ISpanFormattable
     {
-        Span<char> buf = stackalloc char[48];
-        if (!value.TryFormat(buf, out int n, format, System.Globalization.CultureInfo.InvariantCulture)) return sb.Append('?');
-        if (n < width) sb.Append(' ', width - n);
-        return sb.Append(buf[..n]);
+        Span<char> buffer = stackalloc char[48];
+        if (!value.TryFormat(buffer, out int written, format, System.Globalization.CultureInfo.InvariantCulture))
+        {
+            return builder.Append('?');
+        }
+
+        if (written < width)
+        {
+            builder.Append(' ', width - written);
+        }
+
+        return builder.Append(buffer[..written]);
     }
 }

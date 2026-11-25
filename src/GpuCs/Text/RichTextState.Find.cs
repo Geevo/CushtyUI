@@ -23,8 +23,16 @@ public sealed partial class RichTextState
     /// </summary>
     public bool Find(ReadOnlySpan<char> query, bool matchCase = false)
     {
-        if (query.SequenceEqual(FindQuery) && matchCase == _findCase) return MatchCount > 0;
-        if (_findQuery.Length < query.Length) _findQuery = new char[Math.Max(16, query.Length * 2)];
+        if (query.SequenceEqual(FindQuery) && matchCase == _findCase)
+        {
+            return MatchCount > 0;
+        }
+
+        if (_findQuery.Length < query.Length)
+        {
+            _findQuery = new char[Math.Max(16, query.Length * 2)];
+        }
+
         query.CopyTo(_findQuery);
         _findLength = query.Length;
         _findCase = matchCase;
@@ -45,16 +53,20 @@ public sealed partial class RichTextState
         }
     }
 
-    /// <summary>Where match <paramref name="i"/> starts; they are in order.</summary>
-    public int MatchStart(int i)
+    /// <summary>Where match <paramref name="match"/> starts; they are in order.</summary>
+    public int MatchStart(int match)
     {
         UpdateMatches();
-        if ((uint)i >= (uint)_matchCount) throw new ArgumentOutOfRangeException(nameof(i));
-        return _matches[i];
+        if ((uint)match >= (uint)_matchCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(match));
+        }
+
+        return _matches[match];
     }
 
-    /// <summary>Where match <paramref name="i"/> ends.</summary>
-    public int MatchEnd(int i) => MatchStart(i) + _findLength;
+    /// <summary>Where match <paramref name="match"/> ends.</summary>
+    public int MatchEnd(int match) => MatchStart(match) + _findLength;
 
     /// <summary>The match the selection is exactly on, or -1.</summary>
     public int CurrentMatch
@@ -62,9 +74,13 @@ public sealed partial class RichTextState
         get
         {
             UpdateMatches();
-            if (_matchCount == 0 || SelectionEnd - SelectionStart != _findLength) return -1;
-            int k = FirstMatchFrom(SelectionStart);
-            return k < _matchCount && _matches[k] == SelectionStart ? k : -1;
+            if (_matchCount == 0 || SelectionEnd - SelectionStart != _findLength)
+            {
+                return -1;
+            }
+
+            int match = FirstMatchFrom(SelectionStart);
+            return match < _matchCount && _matches[match] == SelectionStart ? match : -1;
         }
     }
 
@@ -85,16 +101,23 @@ public sealed partial class RichTextState
     }
 
     // The first match starting at or after i (MatchCount if none).
-    internal int FirstMatchFrom(int i)
+    internal int FirstMatchFrom(int index)
     {
         UpdateMatches();
         int lo = 0, hi = _matchCount;
         while (lo < hi)
         {
             int mid = (lo + hi) >>> 1;
-            if (_matches[mid] < i) lo = mid + 1;
-            else hi = mid;
+            if (_matches[mid] < index)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid;
+            }
         }
+
         return lo;
     }
 
@@ -104,30 +127,57 @@ public sealed partial class RichTextState
     private bool SelectMatch(int from, bool backward)
     {
         UpdateMatches();
-        if (_matchCount == 0) return false;
-        int k = FirstMatchFrom(from);
-        if (backward) k = k == 0 ? _matchCount - 1 : k - 1;
-        else if (k == _matchCount) k = 0;
-        Select(_matches[k], _matches[k] + _findLength);
+        if (_matchCount == 0)
+        {
+            return false;
+        }
+
+        int match = FirstMatchFrom(from);
+        if (backward)
+        {
+            match = match == 0 ? _matchCount - 1 : match - 1;
+        }
+        else if (match == _matchCount)
+        {
+            match = 0;
+        }
+
+        Select(_matches[match], _matches[match] + _findLength);
         return true;
     }
 
     private void UpdateMatches()
     {
-        if (_matchesOf == TextVersion) return;
+        if (_matchesOf == TextVersion)
+        {
+            return;
+        }
+
         _matchesOf = TextVersion;
         _findVersion++;
         _matchCount = 0;
-        if (_findLength == 0) return;
+        if (_findLength == 0)
+        {
+            return;
+        }
+
         ReadOnlySpan<char> text = Text, query = FindQuery;
-        StringComparison how = _findCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        StringComparison comparison = _findCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         for (int at = 0; at <= text.Length - query.Length;)
         {
-            int i = text[at..].IndexOf(query, how);
-            if (i < 0) break;
-            if (_matchCount == _matches.Length) Array.Resize(ref _matches, Math.Max(16, _matchCount * 2));
-            _matches[_matchCount++] = at + i;
-            at += i + query.Length;
+            int found = text[at..].IndexOf(query, comparison);
+            if (found < 0)
+            {
+                break;
+            }
+
+            if (_matchCount == _matches.Length)
+            {
+                Array.Resize(ref _matches, Math.Max(16, _matchCount * 2));
+            }
+
+            _matches[_matchCount++] = at + found;
+            at += found + query.Length;
         }
     }
 }

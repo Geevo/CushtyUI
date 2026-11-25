@@ -15,7 +15,10 @@ public sealed class UiAppStats
     /// <summary>Managed bytes allocated on the app thread by all render passes so far.</summary>
     public long RenderAllocatedBytes { get; internal set; }
 
-    /// <summary>Of <see cref="RenderAllocatedBytes"/>, what the app's own <c>Render</c> allocated (the rest is the tree: reconcile, layout, commands).</summary>
+    /// <summary>
+    /// Of <see cref="RenderAllocatedBytes"/>, what the app's own <c>Render</c> allocated (the rest is the tree:
+    /// reconcile, layout, commands).
+    /// </summary>
     public long AppRenderAllocatedBytes { get; internal set; }
 
     /// <summary>Number of render passes so far (scroll frames and springs never add to it).</summary>
@@ -27,7 +30,9 @@ public sealed class UiAppStats
     /// <summary>Hover refreshes that moved the hover to a different element.</summary>
     public int HoverChangesFromScroll { get; internal set; }
 
-    /// <summary>Re-renders caused by a virtualised list's realised window moving (scrolling a page, resizing).</summary>
+    /// <summary>
+    /// Re-renders caused by a virtualised list's realised window moving (scrolling a page, resizing).
+    /// </summary>
     public int WindowShifts { get; internal set; }
 
     /// <summary>Visual id of the element whose tooltip is shown, or -1.</summary>

@@ -19,13 +19,13 @@ public struct TransformPrimitive
 
     public const int SizeInBytes = 48;
 
-    public static TransformPrimitive From(in Matrix3x2 m, RectF screenClip)
+    public static TransformPrimitive From(in Matrix3x2 matrix, RectF screenClip)
     {
-        float det = MathF.Abs(m.M11 * m.M22 - m.M12 * m.M21);
+        float determinant = MathF.Abs((matrix.M11 * matrix.M22) - (matrix.M12 * matrix.M21));
         return new TransformPrimitive
         {
-            Linear = new Vector4(m.M11, m.M12, m.M21, m.M22),
-            Translation = new Vector4(m.M31, m.M32, MathF.Sqrt(det), 0),
+            Linear = new Vector4(matrix.M11, matrix.M12, matrix.M21, matrix.M22),
+            Translation = new Vector4(matrix.M31, matrix.M32, MathF.Sqrt(determinant), 0),
             ScreenClip = new Vector4(screenClip.X, screenClip.Y, screenClip.Width, screenClip.Height),
         };
     }

@@ -15,7 +15,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
 {
     public long Key;
     public bool HasKey;
-    public int KeyTo;           // 1 + the element a Key() on this one names: a control's outer element, when it hands back its body
+    public int KeyTo;           // 1 + the element a Key() on this one names: a control's outer element, when it
+                                // hands back its body
     public string? SourceFile;  // the app's line that described it (CallerFilePath), null for a control's inner parts
     public int SourceLine;
     public string? SourceMember; // the app's method it was described in (CallerMemberName)
@@ -55,7 +56,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool HasDismiss;
     public TMsg Dismiss;
     public string? Tooltip;
-    public SelectState? Select;     // a Select's button, list or option (SelectPart says which); Click holds its message
+    public SelectState? Select;     // a Select's button, list or option (SelectPart says which); Click holds its
+                                    // message
     public SelectPart SelectPart;
     public int OptionIndex;
     public Role Role;               // explicit or set by a control builder; None = worked out by the tree
@@ -77,7 +79,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Scrim;              // a dialog's scrim: an overlay over the whole window
     public bool Modal;              // a dialog: an overlay centred in the window, holding the keyboard and pointer
     public float DialogTop;         // DialogTop(): a dialog this far from the window's top rather than in its middle
-    public Vector4 Loop;            // looping motion run by the compositor: LoopKind, period (s), slide from, slide span
+    public Vector4 Loop;            // looping motion run by the compositor: LoopKind, period (s), slide from, slide
+                                    // span
     public bool HasProgress;        // a progress bar or spinner: Progress is 0..1, or -1 when indeterminate
     public float Progress;
     public string? Label;           // accessible name (Label(), or a text field's placeholder)
@@ -88,7 +91,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public string? Description;
     public ImageSource? Image;      // an Image: drawn in the element's box
     public ImageFit Fit;
-    public GpuCs.Imaging.VectorPath? IconPath; // an Icon: drawn in the text colour, fitted into the element's box
+    public VectorPath? IconPath; // an Icon: drawn in the text colour, fitted into the element's box
     public PlotSeries? Plot; // a Plot: its line drawn in the text colour
     public float PlotWidth, PlotArea;
     public bool Disabled;           // Disabled(): this element and its subtree take no input and are dimmed
@@ -107,9 +110,9 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool DropGap;            // DropGap(): the place a dragged item would land, left out of Drag.Slot
     public long Payload;
     public bool HasDrop;
-    public TMsg Drop;
+    public TMsg Drop;               // OnDrop(): an in-app drag released over it
     public bool HasResize;
-    public TMsg Resize;             // OnResize(): its laid-out size changed               // OnDrop(): an in-app drag released over it
+    public TMsg Resize;             // OnResize(): its laid-out size changed
     public bool HasFileDrop;
     public TMsg FileDrop;           // OnFileDrop(): files or text dropped from another app
     public bool IsParagraph;        // Paragraph(): its text is its spans' text, shaped and broken as one
@@ -122,7 +125,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public object? Control;         // that control's state (SplitState, TreeState, TableState); Click holds its message
     public float SplitPosition;     // a Split: the position it was described with (a change re-lays it out)
     public int Input;               // its handlers and screen-reader values: index + 1 in Ui.Inputs (0 = none)
-    public long RichShape;          // a rich-text editor: what its blocks were described from (RichTextState.ShapeVersion)
+    public long RichShape;          // a rich-text editor: what its blocks were described from
+                                    // (RichTextState.ShapeVersion)
     public bool HasRichLink;
     public TMsg RichLink;           // and the message Ctrl+K or Ctrl+click on a link delivers
 }
@@ -134,7 +138,9 @@ internal struct WindowShortcut<TMsg> where TMsg : struct
     public TMsg Message;
 }
 
-/// <summary>Where a <see cref="Ui{TMsg}.Popup"/> opens relative to its anchor. It flips to the other side when it doesn't fit.</summary>
+/// <summary>
+/// Where a <see cref="Ui{TMsg}.Popup"/> opens relative to its anchor. It flips to the other side when it doesn't fit.
+/// </summary>
 public enum PopupPlacement : byte
 {
     /// <summary>Under the anchor, its left edge on the anchor's.</summary>
@@ -166,11 +172,11 @@ internal static class ElementPath
 
     public static long Mix(long parent, long key)
     {
-        ulong h = (ulong)parent ^ ((ulong)key + 0x9E3779B97F4A7C15UL + ((ulong)parent << 6) + ((ulong)parent >> 2));
-        h ^= h >> 31;
-        h *= 0xBF58476D1CE4E5B9UL;
-        h ^= h >> 27;
-        return (long)h;
+        ulong hash = (ulong)parent ^ ((ulong)key + 0x9E3779B97F4A7C15UL + ((ulong)parent << 6) + ((ulong)parent >> 2));
+        hash ^= hash >> 31;
+        hash *= 0xBF58476D1CE4E5B9UL;
+        hash ^= hash >> 27;
+        return (long)hash;
     }
 }
 
@@ -215,14 +221,19 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     // The element's input slot, made on first use.
     internal ref InputDesc<TMsg> InputOf(int index)
     {
-        ref ElementDesc<TMsg> d = ref Items[index];
-        if (d.Input == 0)
+        ref ElementDesc<TMsg> desc = ref Items[index];
+        if (desc.Input == 0)
         {
-            if (InputCount == Inputs.Length) Array.Resize(ref Inputs, InputCount * 2);
+            if (InputCount == Inputs.Length)
+            {
+                Array.Resize(ref Inputs, InputCount * 2);
+            }
+
             Inputs[InputCount] = default;
-            d.Input = ++InputCount;
+            desc.Input = ++InputCount;
         }
-        return ref Inputs[d.Input - 1];
+
+        return ref Inputs[desc.Input - 1];
     }
 
     /// <summary>
@@ -239,7 +250,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     /// <summary>
     /// True while a drag is over the drop target whose <c>OnDrop</c> (or <c>OnFileDrop</c>) message is
-    /// <paramref name="dropMessage"/>: highlight it, or draw an insertion line from <see cref="DragState.TargetPoint"/>.
+    /// <paramref name="dropMessage"/>: highlight it, or draw an insertion line from
+    /// <see cref="DragState.TargetPoint"/>.
     /// </summary>
     public bool IsDragOver(TMsg dropMessage) =>
         Drag.Active && HasDragTarget && EqualityComparer<TMsg>.Default.Equals(DragTarget, dropMessage);
@@ -256,16 +268,18 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// soft accent edge. Put it among the target's children at <see cref="DropSlot"/>, with the dragged item left
     /// out, and give the target <c>Animate</c> so the others slide aside. Restyle it as any element.
     /// </summary>
-    private Element<TMsg> DropGapCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> DropGapCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> e = BoxCore();
-        ref ElementDesc<TMsg> d = ref Items[e.Index];
-        d.DropGap = true;
-        d.Role = UI.Role.Decoration;
-        Theme t = Theme;
-        return e.Size(Drag.SourceSize.X, Drag.SourceSize.Y).Radius(8).Fill(t.Accent.WithAlpha(t.IsDark ? 0.09f : 0.07f))
-            .Border(1.5f, t.Accent.WithAlpha(0.35f));
+        Element<TMsg> element = BoxCore();
+        ref ElementDesc<TMsg> desc = ref Items[element.Index];
+        desc.DropGap = true;
+        desc.Role = Role.Decoration;
+        Theme theme = Theme;
+        return element.Size(Drag.SourceSize.X, Drag.SourceSize.Y).Radius(8)
+            .Fill(theme.Accent.WithAlpha(theme.IsDark ? 0.09f : 0.07f)).Border(1.5f, theme.Accent.WithAlpha(0.35f));
     }
 
     /// <summary>
@@ -273,28 +287,30 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// Describe it (with whatever the preview should look like) while <c>Drag.Active</c>. It is never hit by the
     /// pointer, so targets under it still see the drag, and it is left out of the semantic tree.
     /// </summary>
-    private Element<TMsg> DragPreviewCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> DragPreviewCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> e = BoxCore();
-        ref ElementDesc<TMsg> d = ref Items[e.Index];
-        d.Overlay = true;
-        d.Follow = true;
-        d.HasPoint = true;
-        d.Point = Drag.Point - Drag.Grab;
-        d.Layout.Absolute = true;
-        d.Role = UI.Role.Decoration;
-        return e;
+        Element<TMsg> element = BoxCore();
+        ref ElementDesc<TMsg> desc = ref Items[element.Index];
+        desc.Overlay = true;
+        desc.Follow = true;
+        desc.HasPoint = true;
+        desc.Point = Drag.Point - Drag.Grab;
+        desc.Layout.Absolute = true;
+        desc.Role = Role.Decoration;
+        return element;
     }
 
     /// <summary>
     /// What the built-in controls draw with, and what the app's own elements can read their colours from. Set by the
-    /// host before each pass (<c>UiApp.Theme</c>, resolved against the OS for <see cref="UI.Theme.System"/>).
+    /// host before each pass (<c>UiApp.Theme</c>, resolved against the OS for <see cref="Theme.System"/>).
     /// </summary>
     public Theme Theme { get; internal set; } = Theme.Dark;
 
     /// <summary>
-    /// Reduced transparency: <c>.Glass()</c> draws the theme's solid <see cref="UI.Theme.Surface"/> instead. Set by the
+    /// Reduced transparency: <c>.Glass()</c> draws the theme's solid <see cref="Theme.Surface"/> instead. Set by the
     /// host before each pass (<c>UiApp.ReducedTransparency</c>).
     /// </summary>
     public bool ReducedTransparency { get; internal set; }
@@ -314,24 +330,48 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return Width < width;
     }
 
-    /// <summary><paramref name="narrow"/> when the window is narrower than <paramref name="at"/> (<see cref="Below"/>), else <paramref name="wide"/>.</summary>
+    /// <summary>
+    /// <paramref name="narrow"/> when the window is narrower than <paramref name="at"/> (<see cref="Below"/>), else
+    /// <paramref name="wide"/>.
+    /// </summary>
     public T ByWidth<T>(float at, T narrow, T wide) => Below(at) ? narrow : wide;
 
-    /// <summary>Three sizes: <paramref name="narrow"/> under <paramref name="at"/>, <paramref name="medium"/> under <paramref name="at2"/>, else <paramref name="wide"/>.</summary>
-    public T ByWidth<T>(float at, T narrow, float at2, T medium, T wide) => Below(at) ? narrow : Below(at2) ? medium : wide;
+    /// <summary>
+    /// Three sizes: <paramref name="narrow"/> under <paramref name="at"/>, <paramref name="medium"/> under
+    /// <paramref name="at2"/>, else <paramref name="wide"/>.
+    /// </summary>
+    public T ByWidth<T>(float at, T narrow, float at2, T medium, T wide)
+    {
+        if (Below(at))
+        {
+            return narrow;
+        }
 
-    /// <summary>The widths <see cref="Below"/> has been asked about since the window opened (up to 8), smallest first.</summary>
+        return Below(at2) ? medium : wide;
+    }
+
+    /// <summary>
+    /// The widths <see cref="Below"/> has been asked about since the window opened (up to 8), smallest first.
+    /// </summary>
     public ReadOnlySpan<float> Breakpoints => _breakpoints.AsSpan(0, _breakpointCount);
     private readonly float[] _breakpoints = new float[8];
     private int _breakpointCount;
 
     private void Remember(float width)
     {
-        int i = 0;
-        while (i < _breakpointCount && _breakpoints[i] < width) i++;
-        if (i < _breakpointCount && _breakpoints[i] == width || _breakpointCount == _breakpoints.Length) return;
-        Array.Copy(_breakpoints, i, _breakpoints, i + 1, _breakpointCount - i);
-        _breakpoints[i] = width;
+        int position = 0;
+        while (position < _breakpointCount && _breakpoints[position] < width)
+        {
+            position++;
+        }
+
+        if (position < _breakpointCount && _breakpoints[position] == width || _breakpointCount == _breakpoints.Length)
+        {
+            return;
+        }
+
+        Array.Copy(_breakpoints, position, _breakpoints, position + 1, _breakpointCount - position);
+        _breakpoints[position] = width;
         _breakpointCount++;
     }
 
@@ -347,17 +387,20 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         InputCount = 0;
         _depth = 0;
         int root = Add();
-        ref ElementDesc<TMsg> r = ref Items[root];
-        r.Layout.Width = Length.Px(width);
-        r.Layout.Height = Length.Px(height);
-        r.Path = ElementPath.Root;
+        ref ElementDesc<TMsg> rootDesc = ref Items[root];
+        rootDesc.Layout.Width = Length.Px(width);
+        rootDesc.Layout.Height = Length.Px(height);
+        rootDesc.Path = ElementPath.Root;
         _stack[_depth++] = root;
     }
 
     internal void Finish()
     {
         if (_depth != 1)
+        {
             throw new InvalidOperationException($"Unbalanced Begin()/Dispose(): {_depth - 1} element(s) left open.");
+        }
+
         ReadableText(_stack[0], Theme.Background);
     }
 
@@ -370,23 +413,38 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// backdrop isn't one colour. Also left alone: an element placed absolutely over siblings in the flow that
     /// paint, a title over a banner, as which of them is under it isn't known until layout (check judges it then).
     /// </summary>
-    private void ReadableText(int n, ColorF behind)
+    private void ReadableText(int index, ColorF behind)
     {
-        ref ElementDesc<TMsg> a = ref Items[n];
-        if (a.Disabled || a.Paint.IsGlass || a.Paint.Gradient != GradientKind.None || a.Image != null) return;
-        if (a.Paint.Fill.A > 0) behind = ColorF.Over(behind, a.Paint.Fill);
-        if (a.FirstChild < 0)
+        ref ElementDesc<TMsg> desc = ref Items[index];
+        if (desc.Disabled || desc.Paint.IsGlass || desc.Paint.Gradient != GradientKind.None || desc.Image != null)
         {
-            if (a.HasText && a.Editor == null && a.Paint.TextColor.A >= 0.99f && n != 0)
-                a.Paint.TextColor = a.Paint.TextColor.ReadableOn(behind, a.Text.Size >= 24 ? 3f : 4.5f);
             return;
         }
-        bool painted = false;
-        for (int c = a.FirstChild; c >= 0; c = Items[c].NextSibling)
+
+        if (desc.Paint.Fill.A > 0)
         {
-            ref ElementDesc<TMsg> child = ref Items[c];
+            behind = ColorF.Over(behind, desc.Paint.Fill);
+        }
+
+        if (desc.FirstChild < 0)
+        {
+            if (desc.HasText && desc.Editor == null && desc.Paint.TextColor.A >= 0.99f && index != 0)
+            {
+                desc.Paint.TextColor = desc.Paint.TextColor.ReadableOn(behind, desc.Text.Size >= 24 ? 3f : 4.5f);
+            }
+
+            return;
+        }
+
+        bool painted = false;
+        for (int childIndex = desc.FirstChild; childIndex >= 0; childIndex = Items[childIndex].NextSibling)
+        {
+            ref ElementDesc<TMsg> child = ref Items[childIndex];
             if (!(child.Layout.Absolute && painted))
-                ReadableText(c, behind);
+            {
+                ReadableText(childIndex, behind);
+            }
+
             // Only a sibling in the flow counts: decorations placed absolutely don't span what's over them.
             bool fills = child.Paint.Fill.A > 0 || child.Paint.Gradient != GradientKind.None || child.Image != null;
             painted |= fills && !child.Layout.Absolute;
@@ -396,27 +454,37 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <summary>The root element (fills the window). Style it like any other element.</summary>
     public Element<TMsg> Root => new(this, 0);
 
-    /// <summary>Adds a child to the currently open element. Defaults: column, auto size, stretch, transparent.</summary>
-    private Element<TMsg> BoxCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    /// <summary>
+    /// Adds a child to the currently open element. Defaults: column, auto size, stretch, transparent.
+    /// </summary>
+    private Element<TMsg> BoxCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return new(this, AddChild());
     }
 
-    private Element<TMsg> RowCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> RowCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return BoxCore().Direction(Axis.Row);
     }
 
-    private Element<TMsg> ColumnCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ColumnCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return BoxCore().Direction(Axis.Column);
     }
 
     /// <summary>A liquid group laid out as a row: see <see cref="Element{TMsg}.Liquid"/>.</summary>
-    public Element<TMsg> Liquid(float blend = 24, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    public Element<TMsg> Liquid(
+        float blend = 24, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return RowCore().Liquid(blend);
@@ -435,18 +503,23 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     ///     ui.Text("Notes"); ui.TextField(notes, Msg.Notes);
     /// }
     /// </code></example>
-    private Element<TMsg> GridCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> GridCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> e = BoxCore();
-        Items[e.Index].Layout.Grid = true;
-        return e;
+        Element<TMsg> element = BoxCore();
+        Items[element.Index].Layout.Grid = true;
+        return element;
     }
 
     internal int AppendTracks(ReadOnlySpan<Track> tracks)
     {
         if (TrackCount + tracks.Length > Tracks.Length)
+        {
             Array.Resize(ref Tracks, Math.Max(Tracks.Length * 2, TrackCount + tracks.Length));
+        }
+
         int start = TrackCount;
         tracks.CopyTo(Tracks.AsSpan(start));
         TrackCount += tracks.Length;
@@ -456,26 +529,35 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     internal void AppendTracks(int count, Track track)
     {
         if (TrackCount + count > Tracks.Length)
+        {
             Array.Resize(ref Tracks, Math.Max(Tracks.Length * 2, TrackCount + count));
+        }
+
         Tracks.AsSpan(TrackCount, count).Fill(track);
         TrackCount += count;
     }
 
     /// <summary>A flexible, invisible gap that takes remaining space along the parent's main axis.</summary>
-    private Element<TMsg> SpacerCore(float weight = 1, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> SpacerCore(
+        float weight = 1, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return BoxCore().Grow(weight);
     }
 
     /// <summary>A text element. Its characters are copied into the pass's arena (no allocation once warm).</summary>
-    private Element<TMsg> TextCore(string text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> TextCore(
+        string text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return Text(text.AsSpan());
     }
 
-    private Element<TMsg> TextCore(ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> TextCore(
+        ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         int start = CharCount;
@@ -491,29 +573,34 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// failed; it lays out again when it finishes. Give it a <c>Label</c>, or <c>Role(Role.Decoration)</c> if it
     /// says nothing.
     /// </summary>
-    private Element<TMsg> ImageCore(ImageSource source, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ImageCore(
+        ImageSource source, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(source);
-        Element<TMsg> e = BoxCore();
-        Items[e.Index].Image = source;
-        return e;
+        Element<TMsg> element = BoxCore();
+        Items[element.Index].Image = source;
+        return element;
     }
 
     /// <summary>
-    /// A vector icon drawn in the text colour (<c>TextColor</c>, the theme's Text unless set, animated like text), its view box fitted into the
-    /// element's box (aspect kept, centred). Its natural size is the view box size in logical px; with only a width
-    /// or a height set, the other follows the aspect ratio. Rasterized once per size on the render thread, so it is
-    /// sharp at any scale. Give it a <c>Label</c>, or <c>Role(Role.Decoration)</c> if it says nothing.
+    /// A vector icon drawn in the text colour (<c>TextColor</c>, the theme's Text unless set, animated like text), its
+    /// view box fitted into the element's box (aspect kept, centred). Its natural size is the view box size in logical
+    /// px; with only a width or a height set, the other follows the aspect ratio. Rasterized once per size on the
+    /// render thread, so it is sharp at any scale. Give it a <c>Label</c>, or <c>Role(Role.Decoration)</c> if it says
+    /// nothing.
     /// </summary>
-    private Element<TMsg> IconCore(GpuCs.Imaging.VectorPath path, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> IconCore(
+        VectorPath path, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(path);
-        Element<TMsg> e = BoxCore();
-        Items[e.Index].IconPath = path;
-        Items[e.Index].Paint.TextColor = Theme.Text; // drawn in the text colour, which a box has none of
-        return e;
+        Element<TMsg> element = BoxCore();
+        Items[element.Index].IconPath = path;
+        Items[element.Index].Paint.TextColor = Theme.Text; // drawn in the text colour, which a box has none of
+        return element;
     }
 
     /// <summary>
@@ -523,17 +610,19 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// to nothing at the bottom edge. The points are sent again only when the series changes. Give it a size, and a
     /// <c>Label</c> that says what it shows.
     /// </summary>
-    private Element<TMsg> PlotCore(PlotSeries series, float lineWidth = 2, float area = 0, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> PlotCore(
+        PlotSeries series, float lineWidth = 2, float area = 0, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(series);
-        Element<TMsg> e = BoxCore();
-        ref ElementDesc<TMsg> d = ref Items[e.Index];
-        d.Plot = series;
-        d.PlotWidth = lineWidth;
-        d.PlotArea = area;
-        d.Role = Role.Image;
-        return e;
+        Element<TMsg> element = BoxCore();
+        ref ElementDesc<TMsg> desc = ref Items[element.Index];
+        desc.Plot = series;
+        desc.PlotWidth = lineWidth;
+        desc.PlotArea = area;
+        desc.Role = Role.Image;
+        return element;
     }
 
     /// <summary>
@@ -543,7 +632,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// re-render, re-shaping only this field. Single-line unless <see cref="TextEditor.Multiline"/>,
     /// which also wraps. Give it a width (or <c>Grow</c>): an auto-width field sizes to its text.
     /// </summary>
-    private Element<TMsg> TextFieldCore(TextEditor editor, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> TextFieldCore(
+        TextEditor editor, string? placeholder = null, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return TextField(editor, placeholder, masked: false);
@@ -554,7 +645,10 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         int start = CharCount;
         ReadOnlySpan<char> text = editor.Text, preedit = editor.Preedit;
         bool showPlaceholder = text.IsEmpty && preedit.IsEmpty && !string.IsNullOrEmpty(placeholder);
-        if (showPlaceholder) AppendChars(placeholder);
+        if (showPlaceholder)
+        {
+            AppendChars(placeholder);
+        }
         else if (masked)
         {
             // A dot for each UTF-16 unit, so caret and selection indices are the same in the dots as in the text.
@@ -563,7 +657,10 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             FreeChars[..count].Fill('\u2022');
             CharCount += count;
         }
-        else if (preedit.IsEmpty) AppendChars(text);
+        else if (preedit.IsEmpty)
+        {
+            AppendChars(text);
+        }
         else
         {
             // The composition is shown inline at the caret until the IME commits it.
@@ -571,28 +668,30 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             AppendChars(preedit);
             AppendChars(text[editor.Caret..]);
         }
-        Element<TMsg> e = NewText(start);
-        ref ElementDesc<TMsg> d = ref Items[e.Index];
-        d.Editor = editor;
-        d.Masked = masked;
-        d.ShowsPlaceholder = showPlaceholder;
-        d.Role = UI.Role.TextField;
-        d.Label = placeholder; // the name until Label() or LabelledBy() gives a better one
-        d.LabelIsFallback = true;
-        d.Text.Wrap = editor.Multiline;
-        d.Text.Top = editor.Multiline;
+
+        Element<TMsg> element = NewText(start);
+        ref ElementDesc<TMsg> desc = ref Items[element.Index];
+        desc.Editor = editor;
+        desc.Masked = masked;
+        desc.ShowsPlaceholder = showPlaceholder;
+        desc.Role = Role.TextField;
+        desc.Label = placeholder; // the name until Label() or LabelledBy() gives a better one
+        desc.LabelIsFallback = true;
+        desc.Text.Wrap = editor.Multiline;
+        desc.Text.Top = editor.Multiline;
         if (editor.Multiline)
         {
             // It grows with its text; given a height or a max, it scrolls the rest, with a bar as any scroller has.
-            d.Layout.Scroll = ScrollMode.Vertical;
-            d.Layout.Scrollbar = 6;
+            desc.Layout.Scroll = ScrollMode.Vertical;
+            desc.Layout.Scrollbar = 6;
         }
-        d.Layout.Padding = Edges.Symmetric(8, 6);
-        d.Paint.Fill = Theme.Field;
-        d.Paint.BorderWidth = 1;
-        d.Paint.BorderColor = Theme.FieldBorder;
-        d.Paint.Radius = Theme.Radius;
-        return e;
+
+        desc.Layout.Padding = Edges.Symmetric(8, 6);
+        desc.Paint.Fill = Theme.Field;
+        desc.Paint.BorderWidth = 1;
+        desc.Paint.BorderColor = Theme.FieldBorder;
+        desc.Paint.Radius = Theme.Radius;
+        return element;
     }
 
     // Controls -----------------------------------------------------------------------------------
@@ -605,7 +704,13 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     private bool OnGlass()
     {
         for (int i = _depth - 1; i >= 0; i--)
-            if (Items[_stack[i]].Paint.IsGlass) return true;
+        {
+            if (Items[_stack[i]].Paint.IsGlass)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -613,9 +718,13 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     // lands with a wobble. Placed by layout like the underline; with reduced transparency it is a raised pill.
     private Element<TMsg> DropletIndicator(float radius)
     {
-        Element<TMsg> drop = BoxCore().Absolute(0, 0).Radius(radius).Animate(new SpringSpec(Theme.Spring.Duration, Math.Max(Theme.Spring.Bounce, 0.28)))
-            .Role(UI.Role.Decoration);
-        if (ReducedTransparency) return drop.Fill(Theme.IsDark ? Theme.Track : Theme.RaisedSurface);
+        Element<TMsg> drop = BoxCore().Absolute(0, 0).Radius(radius)
+            .Animate(new SpringSpec(Theme.Spring.Duration, Math.Max(Theme.Spring.Bounce, 0.28))).Role(Role.Decoration);
+        if (ReducedTransparency)
+        {
+            return drop.Fill(Theme.IsDark ? Theme.Track : Theme.RaisedSurface);
+        }
+
         GlassStyle look = Theme.Glass.Clear();
         // Lit a little over what it is on, so it reads as a lens on dark glass as on light.
         var tint = new ColorF(1, 1, 1, Theme.IsDark ? 0.10f : 0.45f);
@@ -626,10 +735,15 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     public static readonly Vector2 DropletSwell = new(1.9f, 1.45f);
 
     // A knob is glass under its solid fill: held, the fill clears and it swells into a droplet the track shows through,
-    // bent at its rim, and let go it settles back with a wobble. Opaque, it draws as a plain fill and costs no backdrop.
+    // bent at its rim, and let go it settles back with a wobble. Opaque, it draws as a plain fill and costs no
+    // backdrop.
     private Element<TMsg> Droplet(Element<TMsg> knob, bool held)
     {
-        if (ReducedTransparency) return knob;
+        if (ReducedTransparency)
+        {
+            return knob;
+        }
+
         GlassStyle look = Theme.Glass.Clear();
         BoxShadow shadow = Items[knob.Index].Paint.Shadow; // the knob's own, not glass's
         knob.Glass(look);
@@ -641,21 +755,29 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <summary>The spring a knob turns into a droplet and back on: quick, with a wobble.</summary>
     public static readonly SpringSpec DropletSpring = new(0.42, 0.32);
 
-    private Element<TMsg> Knob(Element<TMsg> knob) => Theme.KnobShadow.A > 0 ? knob.Shadow(0, 1, 2.5f, Theme.KnobShadow) : knob;
+    private Element<TMsg> Knob(Element<TMsg> knob)
+        => Theme.KnobShadow.A > 0 ? knob.Shadow(0, 1, 2.5f, Theme.KnobShadow) : knob;
 
     /// <summary>
     /// A button: its label on the theme's raised surface (<see cref="ButtonKind.Standard"/>), in the accent colour
     /// (<see cref="ButtonKind.Primary"/>), in the error colour (<see cref="ButtonKind.Destructive"/>) or as a link
-    /// (<see cref="ButtonKind.Link"/>, accent text readable on the page with no fill until hovered, still a button). Clicking it,
-    /// or Space/Enter while focused, delivers <paramref name="click"/>. Padding, size and the rest can be set after.
+    /// (<see cref="ButtonKind.Link"/>, accent text readable on the page with no fill until hovered, still a button).
+    /// Clicking it, or Space/Enter while focused, delivers <paramref name="click"/>. Padding, size and the rest can be
+    /// set after.
     /// </summary>
-    private Element<TMsg> ButtonCore(TMsg click, ReadOnlySpan<char> label, ButtonKind kind = ButtonKind.Standard, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ButtonCore(
+        TMsg click, ReadOnlySpan<char> label, ButtonKind kind = ButtonKind.Standard,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> button = Text(label).Padding(14, 7).Radius(Theme.Radius).TextAlign(GpuCs.Text.TextAlign.Center)
-            .OnClick(click).Role(UI.Role.Button);
+        Element<TMsg> button = Text(label).Padding(14, 7).Radius(Theme.Radius).TextAlign(TextAlign.Center)
+            .OnClick(click).Role(Role.Button);
         if (kind == ButtonKind.Link)
+        {
             return button.Padding(6, 4).TextColor(Theme.AccentText).HoverFill(Theme.Hover).PressedFill(Theme.Pressed);
+        }
+
         ColorF fill = kind switch
         {
             ButtonKind.Primary => Theme.AccentFill,
@@ -665,7 +787,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         // Hover and pressed darken or lighten the button's own colour (the theme's are translucent overlays).
         button.Fill(fill).HoverFill(Over(fill, Theme.Hover)).PressedFill(Over(fill, Theme.Pressed))
             .TextColor(kind == ButtonKind.Standard ? Theme.Text : Theme.OnAccent);
-        if (kind == ButtonKind.Standard) button.Border(1, Theme.Border);
+        if (kind == ButtonKind.Standard)
+        {
+            button.Border(1, Theme.Border);
+        }
+
         return button;
     }
 
@@ -675,13 +801,16 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// icon button: give it a <c>Label</c>, which names it for a screen reader and a script. <see cref="Icons"/> has
     /// the stock ones.
     /// </summary>
-    private Element<TMsg> ButtonCore(TMsg click, GpuCs.Imaging.VectorPath icon, ReadOnlySpan<char> label = default, ButtonKind kind = ButtonKind.Standard, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ButtonCore(
+        TMsg click, VectorPath icon, ReadOnlySpan<char> label = default, ButtonKind kind = ButtonKind.Standard,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(icon);
         bool bare = label.IsEmpty;
         Element<TMsg> button = RowCore().Gap(6).AlignItems(Align.Center).Padding(bare ? 7 : 10, 7).Radius(Theme.Radius)
-            .OnClick(click).Role(UI.Role.Button);
+            .OnClick(click).Role(Role.Button);
         ColorF text = Theme.Text;
         if (kind == ButtonKind.Link)
         {
@@ -697,28 +826,41 @@ public sealed partial class Ui<TMsg> where TMsg : struct
                 _ => Theme.RaisedSurface,
             };
             button.Fill(fill).HoverFill(Over(fill, Theme.Hover)).PressedFill(Over(fill, Theme.Pressed));
-            if (kind == ButtonKind.Standard) button.Border(1, Theme.Border);
-            else text = Theme.OnAccent;
+            if (kind == ButtonKind.Standard)
+            {
+                button.Border(1, Theme.Border);
+            }
+            else
+            {
+                text = Theme.OnAccent;
+            }
         }
+
         using (button.Begin())
         {
-            Icon(icon).Size(16, 16).TextColor(text).Role(UI.Role.Decoration);
-            if (!bare) Text(label).TextColor(text);
+            Icon(icon).Size(16, 16).TextColor(text).Role(Role.Decoration);
+            if (!bare)
+            {
+                Text(label).TextColor(text);
+            }
         }
+
         return button;
     }
 
-    private static ColorF Over(ColorF a, ColorF b) => ColorF.Over(a, b);
+    private static ColorF Over(ColorF under, ColorF top) => ColorF.Over(under, top);
 
     /// <summary>
     /// A checkbox with an optional label. Clicking it, or Space/Enter while focused, delivers
     /// <paramref name="toggle"/>; the app flips its state and the box animates to the new look.
     /// </summary>
-    private Element<TMsg> CheckboxCore(bool isChecked, TMsg toggle, ReadOnlySpan<char> label = default, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> CheckboxCore(
+        bool isChecked, TMsg toggle, ReadOnlySpan<char> label = default, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> row = RowCore().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(6)
-            .HoverFill(Theme.Hover).OnClick(toggle).Role(UI.Role.Checkbox, isChecked);
+            .HoverFill(Theme.Hover).OnClick(toggle).Role(Role.Checkbox, isChecked);
         using (row.Begin())
         {
             // Checked: an accent square with a drawn check mark (a path, not a glyph, so it looks the same whatever
@@ -729,10 +871,16 @@ public sealed partial class Ui<TMsg> where TMsg : struct
                 .Justify(Justify.Center).AlignItems(Align.Center).Begin())
             {
                 // Always present (clear when unchecked), so toggling only animates and creates no visuals.
-                Icon(s_checkBoxTick).Size(14, 14).TextColor(isChecked ? Theme.OnAccent : ColorF.Transparent).Role(UI.Role.Decoration);
+                Icon(CheckBoxTick).Size(14, 14).TextColor(isChecked ? Theme.OnAccent : ColorF.Transparent)
+                    .Role(Role.Decoration);
             }
-            if (!label.IsEmpty) Text(label);
+
+            if (!label.IsEmpty)
+            {
+                Text(label);
+            }
         }
+
         return row;
     }
 
@@ -741,13 +889,15 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// selected option (or the first), and the arrow keys move to the next enabled option and select it. Name it
     /// with <c>Label</c>. Use <c>using (ui.RadioGroup().Label("Size").Begin()) { ui.Radio(...); ... }</c>.
     /// </summary>
-    private Element<TMsg> RadioGroupCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> RadioGroupCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> group = ColumnCore().Gap(2);
-        ref ElementDesc<TMsg> d = ref Items[group.Index];
-        d.Role = UI.Role.RadioGroup;
-        d.Roving = Roving.Radio;
+        ref ElementDesc<TMsg> desc = ref Items[group.Index];
+        desc.Role = Role.RadioGroup;
+        desc.Roving = Roving.Radio;
         return group;
     }
 
@@ -756,11 +906,13 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// and a label. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
     /// Like every control: its state, then the message it sends, then its label.
     /// </summary>
-    private Element<TMsg> RadioCore(bool selected, TMsg select, ReadOnlySpan<char> label = default, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> RadioCore(
+        bool selected, TMsg select, ReadOnlySpan<char> label = default, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> row = RowCore().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(Theme.Radius)
-            .HoverFill(Theme.Hover).OnClick(select).Role(UI.Role.RadioButton, selected);
+            .HoverFill(Theme.Hover).OnClick(select).Role(Role.RadioButton, selected);
         using (row.Begin())
         {
             using (BoxCore().Size(18, 18).Radius(9).Animate(Theme.Spring)
@@ -769,10 +921,16 @@ public sealed partial class Ui<TMsg> where TMsg : struct
                 .Justify(Justify.Center).AlignItems(Align.Center).Begin())
             {
                 // Always present, so selecting only animates: the dot grows from the centre.
-                BoxCore().Size(8, 8).Radius(4).Fill(Theme.OnAccent).Scale(selected ? 1 : 0).Animate(Theme.Spring).Role(UI.Role.Decoration);
+                BoxCore().Size(8, 8).Radius(4).Fill(Theme.OnAccent).Scale(selected ? 1 : 0).Animate(Theme.Spring)
+                    .Role(Role.Decoration);
             }
-            if (!label.IsEmpty) Text(label);
+
+            if (!label.IsEmpty)
+            {
+                Text(label);
+            }
         }
+
         return row;
     }
 
@@ -784,28 +942,32 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <c>ScrollToRow(key, row)</c> from <c>Update</c> brings a row the app picked into view.
     /// Use <c>using (ui.ListBox(label: "Orders")) { ui.ListItem(...); ... }</c>.
     /// </summary>
-    private Element<TMsg> ListBoxCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ListBoxCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> list = ColumnCore().Gap(2);
-        ref ElementDesc<TMsg> d = ref Items[list.Index];
-        d.Role = UI.Role.ListBox;
-        d.Roving = Roving.Options;
+        ref ElementDesc<TMsg> desc = ref Items[list.Index];
+        desc.Role = Role.ListBox;
+        desc.Roving = Roving.Options;
         return list;
     }
 
     /// <summary>
     /// One item of a <see cref="ListBox"/>: a row filled with <see cref="Theme.Selection"/> when
     /// <paramref name="selected"/>, its text kept readable on it. Clicking it, or moving to it with the arrow keys,
-    /// delivers <paramref name="select"/>. Put its content inside: <c>using (ui.ListItem(i == sel, new Pick(i), key: id))</c>;
-    /// it is named by its text, or by <c>Label</c>.
+    /// delivers <paramref name="select"/>. Put its content inside:
+    /// <c>using (ui.ListItem(i == sel, new Pick(i), key: id))</c>; it is named by its text, or by <c>Label</c>.
     /// </summary>
-    private Element<TMsg> ListItemCore(bool selected, TMsg select, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ListItemCore(
+        bool selected, TMsg select, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return RowCore().Gap(8).AlignItems(Align.Center).Padding(8, 6).Radius(Theme.Radius)
             .Fill(selected ? Theme.Selection : ColorF.Transparent).HoverFill(selected ? Theme.Selection : Theme.Hover)
-            .OnClick(select).Role(UI.Role.Option, selected);
+            .OnClick(select).Role(Role.Option, selected);
     }
 
     /// <summary>
@@ -815,14 +977,18 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// or drag of the trackpad) and keeps the selected tab in view. Put the selected tab's content in a
     /// <see cref="TabPanel"/> below it. Use <c>using (ui.Tabs().Label("Sections").Begin()) { ui.Tab(...); ... }</c>.
     /// </summary>
-    private Element<TMsg> TabsCore(TabLook look = TabLook.Underline, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> TabsCore(
+        TabLook look = TabLook.Underline, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> list = look == TabLook.Sidebar ? ColumnCore().Gap(2) : RowCore().Gap(2).Scroll(ScrollMode.Horizontal);
-        ref ElementDesc<TMsg> d = ref Items[list.Index];
-        d.Role = UI.Role.TabList;
-        d.Roving = Roving.Tabs;
-        d.Droplet = look == TabLook.Droplet;
+        Element<TMsg> list = look == TabLook.Sidebar
+            ? ColumnCore().Gap(2)
+            : RowCore().Gap(2).Scroll(ScrollMode.Horizontal);
+        ref ElementDesc<TMsg> desc = ref Items[list.Index];
+        desc.Role = Role.TabList;
+        desc.Roving = Roving.Tabs;
+        desc.Droplet = look == TabLook.Droplet;
         return list;
     }
 
@@ -830,51 +996,71 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// One tab of <see cref="Tabs"/>: its label, in the text colour when <paramref name="selected"/> and muted
     /// otherwise. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
     /// </summary>
-    private Element<TMsg> TabCore(bool selected, TMsg select, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> TabCore(
+        bool selected, TMsg select, ReadOnlySpan<char> label, VectorPath? icon = null,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
-        if (parent.Roving == Roving.Tabs && parent.Layout.Direction == Axis.Column) return SidebarTab(selected, select, label, icon);
-        // The list's underline is its first child, added with its first tab (Tabs() can't add children: it isn't open yet).
+        if (parent.Roving == Roving.Tabs && parent.Layout.Direction == Axis.Column)
+        {
+            return SidebarTab(selected, select, label, icon);
+        }
+
+        // The list's underline is its first child, added with its first tab (Tabs() can't add children: it isn't open
+        // yet).
         bool droplet = parent.Droplet;
         if (parent.Roving == Roving.Tabs && parent.ChildCount == 0)
         {
             Element<TMsg> line = droplet ? DropletIndicator(999)
-                : BoxCore().Absolute(0, 0).Size(0, 2).Radius(1).Fill(Theme.Accent).Animate(Theme.Spring).Role(UI.Role.Decoration);
+                : BoxCore().Absolute(0, 0).Size(0, 2).Radius(1).Fill(Theme.Accent).Animate(Theme.Spring)
+                    .Role(Role.Decoration);
             Items[line.Index].TabIndicator = true;
         }
-        Element<TMsg> tab = BoxCore().Padding(droplet ? 16 : 12, 8).Radius(droplet ? 999 : Theme.Radius).HoverFill(Theme.Hover).OnClick(select)
-            .Role(UI.Role.Tab, selected);
+
+        Element<TMsg> tab = BoxCore().Padding(droplet ? 16 : 12, 8).Radius(droplet ? 999 : Theme.Radius)
+            .HoverFill(Theme.Hover).OnClick(select).Role(Role.Tab, selected);
         using (tab.Begin())
+        {
             Text(label).TextColor(selected ? Theme.Text : Theme.MutedText).Animate(Theme.Spring);
+        }
+
         return tab;
     }
 
     // A tab of a sidebar (Tabs(TabLook.Sidebar)): a row with its icon, filled with a tint of the accent when selected.
-    private Element<TMsg> SidebarTab(bool selected, TMsg select, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon)
+    private Element<TMsg> SidebarTab(bool selected, TMsg select, ReadOnlySpan<char> label, VectorPath? icon)
     {
-        ColorF fill = selected ? Theme.Accent.WithAlpha(Theme.IsDark ? 0.20f : 0.12f) : ColorF.Transparent;
+        float tint = Theme.IsDark ? 0.20f : 0.12f;
+        ColorF fill = selected ? Theme.Accent.WithAlpha(tint) : ColorF.Transparent;
         Element<TMsg> tab = RowCore().Gap(10).Padding(10, 9).AlignItems(Align.Center).Radius(Theme.Radius)
             .Fill(fill).HoverFill(selected ? fill : Theme.Hover).PressedFill(Theme.Pressed).OnClick(select)
-            .Role(UI.Role.Tab, selected);
+            .Role(Role.Tab, selected);
         using (tab.Begin())
         {
             if (icon != null)
-                Icon(icon).Size(16, 16).TextColor(selected ? Theme.AccentText : Theme.MutedText).Role(UI.Role.Decoration);
+            {
+                Icon(icon).Size(16, 16).TextColor(selected ? Theme.AccentText : Theme.MutedText).Role(Role.Decoration);
+            }
+
             Text(label).Bold(selected);
         }
+
         return tab;
     }
 
     /// <summary>
-    /// A card: a surface with the theme's border, corners (<see cref="Theme.CardRadius"/>) and shadow, clipping what's in
-    /// it. Its children go in a column, or a row with <c>Card(Axis.Row)</c>.
+    /// A card: a surface with the theme's border, corners (<see cref="Theme.CardRadius"/>) and shadow, clipping what's
+    /// in it. Its children go in a column, or a row with <c>Card(Axis.Row)</c>.
     /// </summary>
-    private Element<TMsg> CardCore(Axis direction = Axis.Column, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> CardCore(
+        Axis direction = Axis.Column, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        return BoxCore().Direction(direction).Radius(Theme.CardRadius).Fill(Theme.Surface).Border(1, Theme.Border).Clip()
-            .Shadow(Theme.CardShadow);
+        return BoxCore().Direction(direction).Radius(Theme.CardRadius).Fill(Theme.Surface).Border(1, Theme.Border)
+            .Clip().Shadow(Theme.CardShadow);
     }
 
     /// <summary>
@@ -882,7 +1068,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// goes: a row, its items centred, on the raised surface with a border on its inner side. The bar that offers to
     /// save changes: <c>if (changed) using (ui.ActionBar().Label("Unsaved changes").Begin()) { ... }</c>.
     /// </summary>
-    private Element<TMsg> ActionBarCore(TransitionEdge edge = TransitionEdge.Bottom, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ActionBarCore(
+        TransitionEdge edge = TransitionEdge.Bottom, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Edges border = edge switch
@@ -894,7 +1082,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         };
         bool across = edge is TransitionEdge.Top or TransitionEdge.Bottom;
         Element<TMsg> bar = RowCore().Gap(10).Padding(new Edges(24, 12, 16, 12)).AlignItems(Align.Center)
-            .Fill(Theme.RaisedSurface).Border(border, Theme.Border).Transition(UI.Transition.Slide(edge)).Role(UI.Role.Group);
+            .Fill(Theme.RaisedSurface).Border(border, Theme.Border).Transition(Transition.Slide(edge)).Role(Role.Group);
         return across ? bar.FillWidth() : bar.FillHeight();
     }
 
@@ -905,15 +1093,17 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// segments <c>Grow(1)</c> and the control a width for equal segments.
     /// Use <c>using (ui.Segmented().Label("View").Begin()) { ui.Segment(...); ... }</c>.
     /// </summary>
-    private Element<TMsg> SegmentedCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> SegmentedCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         // On glass the track is a shade over what shows through, so the droplet has something to bend.
         Element<TMsg> track = RowCore().Gap(2).Padding(2).Radius(Theme.Radius + 2)
             .Fill(OnGlass() && !ReducedTransparency ? Theme.Pressed : Over(Theme.Background, Theme.Pressed));
-        ref ElementDesc<TMsg> d = ref Items[track.Index];
-        d.Role = UI.Role.RadioGroup;
-        d.Roving = Roving.Segments;
+        ref ElementDesc<TMsg> desc = ref Items[track.Index];
+        desc.Role = Role.RadioGroup;
+        desc.Roving = Roving.Segments;
         return track;
     }
 
@@ -921,26 +1111,38 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// One segment of <see cref="Segmented"/>: its label, in the text colour when <paramref name="selected"/> and
     /// muted otherwise. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
     /// </summary>
-    private Element<TMsg> SegmentCore(bool selected, TMsg select, ReadOnlySpan<char> label, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> SegmentCore(
+        bool selected, TMsg select, ReadOnlySpan<char> label, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         // The pill is the track's first child, added with its first segment, like the tab underline.
         ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
         bool glass = OnGlass() && !ReducedTransparency;
         if (parent.Roving == Roving.Segments && parent.ChildCount == 0 && glass)
+        {
             Items[DropletIndicator(Theme.Radius).Index].TabIndicator = true;
+        }
         else if (parent.Roving == Roving.Segments && parent.ChildCount == 0)
         {
-            Element<TMsg> pill = BoxCore().Absolute(0, 0).Radius(Theme.Radius).Fill(Theme.IsDark ? Theme.Track : Theme.RaisedSurface)
-                .Animate(Theme.Spring).Role(UI.Role.Decoration);
-            if (Theme.KnobShadow.A > 0) pill.Shadow(0, 1, 2.5f, Theme.KnobShadow);
+            Element<TMsg> pill = BoxCore().Absolute(0, 0).Radius(Theme.Radius)
+                .Fill(Theme.IsDark ? Theme.Track : Theme.RaisedSurface).Animate(Theme.Spring).Role(Role.Decoration);
+            if (Theme.KnobShadow.A > 0)
+            {
+                pill.Shadow(0, 1, 2.5f, Theme.KnobShadow);
+            }
+
             Items[pill.Index].TabIndicator = true;
         }
+
         Element<TMsg> segment = BoxCore().Padding(12, 5).Radius(Theme.Radius).HoverFill(Theme.Hover).OnClick(select)
-            .AlignItems(Align.Center).Role(UI.Role.RadioButton, selected);
+            .AlignItems(Align.Center).Role(Role.RadioButton, selected);
         // On glass the droplet shows which is selected, and muted text over the shaded track fell under 4.5:1.
         using (segment.Begin())
+        {
             Text(label).TextColor(selected || glass ? Theme.Text : Theme.MutedText).Animate(Theme.Spring);
+        }
+
         return segment;
     }
 
@@ -967,13 +1169,15 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// }
     /// </code>
     /// </example>
-    private Element<TMsg> MenuBarCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> MenuBarCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> bar = RowCore().Gap(2).Padding(4, 3).Fill(Theme.Surface).AlignItems(Align.Center);
-        ref ElementDesc<TMsg> d = ref Items[bar.Index];
-        d.Role = UI.Role.MenuBar;
-        d.MenuPart = MenuPart.Bar;
+        ref ElementDesc<TMsg> desc = ref Items[bar.Index];
+        desc.Role = Role.MenuBar;
+        desc.MenuPart = MenuPart.Bar;
         return bar;
     }
 
@@ -982,16 +1186,21 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <paramref name="toggle"/>; so do Down, Enter and Space with it focused, and moving onto it while another
     /// title of the bar is open. Open its <see cref="Menu"/> with <c>Begin()</c> on the title.
     /// </summary>
-    private Element<TMsg> MenuTitleCore(bool open, TMsg toggle, ReadOnlySpan<char> label, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> MenuTitleCore(
+        bool open, TMsg toggle, ReadOnlySpan<char> label, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> title = BoxCore().Padding(10, 4).Radius(Theme.Radius).OnClick(toggle).Role(UI.Role.MenuItem)
+        Element<TMsg> title = BoxCore().Padding(10, 4).Radius(Theme.Radius).OnClick(toggle).Role(Role.MenuItem)
             .Fill(open ? Theme.Pressed : ColorF.Transparent).HoverFill(open ? Theme.Pressed : Theme.Hover);
-        ref ElementDesc<TMsg> d = ref Items[title.Index];
-        d.MenuPart = MenuPart.Title;
-        d.Expanded = open;
+        ref ElementDesc<TMsg> desc = ref Items[title.Index];
+        desc.MenuPart = MenuPart.Title;
+        desc.Expanded = open;
         using (title.Begin())
+        {
             Text(label);
+        }
+
         return title;
     }
 
@@ -1001,75 +1210,90 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// Up and Down move through its items, typing a letter moves to the next item starting with it, Escape closes
     /// it. A submenu's menu opens to the right (<see cref="PopupPlacement.Right"/>), flipping at the window's edge.
     /// </summary>
-    private Element<TMsg> MenuCore(PopupPlacement placement = PopupPlacement.Below, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> MenuCore(
+        PopupPlacement placement = PopupPlacement.Below, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> menu = PopupCore(placement).MinWidth(200)
             .Shadow(0, 6, 18, new ColorF(0, 0, 0, Theme.IsDark ? 0.45f : 0.18f));
-        ref ElementDesc<TMsg> d = ref Items[menu.Index];
-        d.MatchAnchorWidth = false;
-        d.MenuPart = MenuPart.Menu;
-        d.Role = UI.Role.Menu;
+        ref ElementDesc<TMsg> desc = ref Items[menu.Index];
+        desc.MatchAnchorWidth = false;
+        desc.MenuPart = MenuPart.Menu;
+        desc.Role = Role.Menu;
         return menu;
     }
 
     private Element<TMsg> MenuRow(TMsg click) =>
-        RowCore().Gap(MenuRowGap).Padding(10, 5).Radius(Theme.Radius - 2).HoverFill(Theme.Hover).AlignItems(Align.Center).OnClick(click);
+        RowCore().Gap(MenuRowGap).Padding(10, 5).Radius(Theme.Radius - 2).HoverFill(Theme.Hover)
+            .AlignItems(Align.Center).OnClick(click);
 
     /// <summary>
     /// A menu item: <paramref name="icon"/> if given, its label, and <paramref name="shortcut"/>'s name at the right
-    /// ("Ctrl+S"). The chord works while the menu is open; bind it with <see cref="Shortcut"/> too for when it is closed.
-    /// In a menu where any item has an icon, the labels of the items without one line up with the rest.
+    /// ("Ctrl+S"). The chord works while the menu is open; bind it with <see cref="Shortcut"/> too for when it is
+    /// closed. In a menu where any item has an icon, the labels of the items without one line up with the rest.
     /// </summary>
-    private Element<TMsg> MenuItemCore(TMsg click, ReadOnlySpan<char> label, KeyChord shortcut = default, GpuCs.Imaging.VectorPath? icon = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> MenuItemCore(
+        TMsg click, ReadOnlySpan<char> label, KeyChord shortcut = default, VectorPath? icon = null,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> item = MenuRow(click).Role(UI.Role.MenuItem).Shortcut(shortcut);
+        Element<TMsg> item = MenuRow(click).Role(Role.MenuItem).Shortcut(shortcut);
         Items[item.Index].MenuPart = MenuPart.Item;
         using (item.Begin())
         {
             MenuLabel(item.Index, label, icon);
             MenuChord(shortcut);
         }
+
         return item;
     }
 
-    /// <summary>A menu item that is checked or not, with a check mark at the right while <paramref name="isChecked"/>.</summary>
-    private Element<TMsg> MenuCheckCore(bool isChecked, TMsg toggle, ReadOnlySpan<char> label, KeyChord shortcut = default, GpuCs.Imaging.VectorPath? icon = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    /// <summary>
+    /// A menu item that is checked or not, with a check mark at the right while <paramref name="isChecked"/>.
+    /// </summary>
+    private Element<TMsg> MenuCheckCore(
+        bool isChecked, TMsg toggle, ReadOnlySpan<char> label, KeyChord shortcut = default, VectorPath? icon = null,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> item = MenuRow(toggle).Role(UI.Role.CheckMenuItem, isChecked).Shortcut(shortcut);
+        Element<TMsg> item = MenuRow(toggle).Role(Role.CheckMenuItem, isChecked).Shortcut(shortcut);
         Items[item.Index].MenuPart = MenuPart.Item;
         using (item.Begin())
         {
             MenuLabel(item.Index, label, icon);
             MenuChord(shortcut);
             // Always present (clear when unchecked), so checking only fades it in.
-            Icon(s_menuTick).Size(MenuCheckWidth, MenuCheckWidth).TextColor(isChecked ? Theme.Accent : ColorF.Transparent).Animate(Theme.Spring).Role(UI.Role.Decoration);
+            Icon(MenuTick).Size(MenuCheckWidth, MenuCheckWidth).TextColor(isChecked ? Theme.Accent : ColorF.Transparent)
+                .Animate(Theme.Spring).Role(Role.Decoration);
         }
+
         return item;
     }
 
     // Check marks are drawn, not glyphs: the bundled fonts lack U+2714, and a system font's differs by system.
-    private static readonly GpuCs.Imaging.VectorPath s_checkBoxTick =
-        GpuCs.Imaging.VectorPath.Parse("M1.6 6.7l3.2 3.2 5.8-7.6", 12).WithStroke(2.3f, GpuCs.Imaging.LineCap.Round, GpuCs.Imaging.LineJoin.Round);
-    private static readonly GpuCs.Imaging.VectorPath s_menuTick =
-        GpuCs.Imaging.VectorPath.Parse("M1.6 7.4l3.8 3.8 7.2-9.2", 14).WithStroke(2.7f, GpuCs.Imaging.LineCap.Round, GpuCs.Imaging.LineJoin.Round);
+    private static readonly VectorPath CheckBoxTick =
+        VectorPath.Parse("M1.6 6.7l3.2 3.2 5.8-7.6", 12).WithStroke(2.3f, LineCap.Round, LineJoin.Round);
+    private static readonly VectorPath MenuTick =
+        VectorPath.Parse("M1.6 7.4l3.8 3.8 7.2-9.2", 14).WithStroke(2.7f, LineCap.Round, LineJoin.Round);
 
     // Menu icons are this size, this far from their label; a check mark is this wide, this far from the shortcut.
     private const float MenuIconSize = 16, MenuIconGap = 10, MenuCheckWidth = 14, MenuRowGap = 24;
 
-    private void MenuLabel(int item, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon)
+    private void MenuLabel(int item, ReadOnlySpan<char> label, VectorPath? icon)
     {
         if (icon == null)
         {
             Text(label).Grow(1);
             return;
         }
+
         Items[item].MenuIcon = true;
         using (RowCore().Grow(1).Gap(MenuIconGap).AlignItems(Align.Center).Begin())
         {
-            Icon(icon).Size(MenuIconSize, MenuIconSize).TextColor(Theme.MutedText).Role(UI.Role.Decoration);
+            Icon(icon).Size(MenuIconSize, MenuIconSize).TextColor(Theme.MutedText).Role(Role.Decoration);
             Text(label).Grow(1);
         }
     }
@@ -1079,37 +1303,64 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     private void AlignMenu(int menu)
     {
         bool icons = false, checks = false;
-        for (int c = Items[menu].FirstChild; c >= 0; c = Items[c].NextSibling)
+        for (int item = Items[menu].FirstChild; item >= 0; item = Items[item].NextSibling)
         {
-            icons |= Items[c].MenuIcon;
-            checks |= Items[c].MenuPart == MenuPart.Item && Items[c].Role == UI.Role.CheckMenuItem;
+            icons |= Items[item].MenuIcon;
+            checks |= Items[item].MenuPart == MenuPart.Item && Items[item].Role == Role.CheckMenuItem;
         }
-        if (!icons && !checks) return;
-        for (int c = Items[menu].FirstChild; c >= 0; c = Items[c].NextSibling)
+
+        if (!icons && !checks)
         {
-            ref ElementDesc<TMsg> d = ref Items[c];
-            if (d.MenuPart is not (MenuPart.Item or MenuPart.Sub)) continue;
-            Edges e = d.Layout.Padding;
-            if (icons && !d.MenuIcon) e = e with { Left = e.Left + MenuIconSize + MenuIconGap };
-            if (checks && d.MenuPart == MenuPart.Item && d.Role != UI.Role.CheckMenuItem) e = e with { Right = e.Right + MenuCheckWidth + MenuRowGap };
-            d.Layout.Padding = e;
+            return;
+        }
+
+        for (int item = Items[menu].FirstChild; item >= 0; item = Items[item].NextSibling)
+        {
+            ref ElementDesc<TMsg> itemDesc = ref Items[item];
+            if (itemDesc.MenuPart is not (MenuPart.Item or MenuPart.Sub))
+            {
+                continue;
+            }
+
+            Edges padding = itemDesc.Layout.Padding;
+            if (icons && !itemDesc.MenuIcon)
+            {
+                padding = padding with { Left = padding.Left + MenuIconSize + MenuIconGap };
+            }
+
+            if (checks && itemDesc.MenuPart == MenuPart.Item && itemDesc.Role != Role.CheckMenuItem)
+            {
+                padding = padding with { Right = padding.Right + MenuCheckWidth + MenuRowGap };
+            }
+
+            itemDesc.Layout.Padding = padding;
         }
     }
 
     private void MenuChord(KeyChord shortcut)
     {
-        if (shortcut.IsNone) return;
+        if (shortcut.IsNone)
+        {
+            return;
+        }
+
         Span<char> name = stackalloc char[32];
-        Text(name[..shortcut.Format(name)]).TextColor(Theme.MutedText).Role(UI.Role.Decoration); // the item says its shortcut already
+        // the item says its shortcut already
+        Text(name[..shortcut.Format(name)]).TextColor(Theme.MutedText).Role(Role.Decoration);
     }
 
     /// <summary>A line between groups of menu items.</summary>
-    private Element<TMsg> MenuSeparatorCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> MenuSeparatorCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> gap = BoxCore().Padding(6, 4).Role(UI.Role.Decoration);
+        Element<TMsg> gap = BoxCore().Padding(6, 4).Role(Role.Decoration);
         using (gap.Begin())
+        {
             BoxCore().Height(1).Fill(Theme.Border);
+        }
+
         return gap;
     }
 
@@ -1119,19 +1370,27 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// another item of its menu sends the submenu's <c>OnDismiss</c>, as does Left in it. Describe its
     /// <see cref="Menu"/>(<see cref="PopupPlacement.Right"/>) inside it with <c>Begin()</c>.
     /// </summary>
-    private Element<TMsg> SubMenuCore(bool open, TMsg toggle, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> SubMenuCore(
+        bool open, TMsg toggle, ReadOnlySpan<char> label, VectorPath? icon = null,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> item = MenuRow(toggle).Role(UI.Role.MenuItem);
-        if (open) item.Fill(Theme.Hover);
-        ref ElementDesc<TMsg> d = ref Items[item.Index];
-        d.MenuPart = MenuPart.Sub;
-        d.Expanded = open;
+        Element<TMsg> item = MenuRow(toggle).Role(Role.MenuItem);
+        if (open)
+        {
+            item.Fill(Theme.Hover);
+        }
+
+        ref ElementDesc<TMsg> desc = ref Items[item.Index];
+        desc.MenuPart = MenuPart.Sub;
+        desc.Expanded = open;
         using (item.Begin())
         {
             MenuLabel(item.Index, label, icon);
-            Text("›").TextColor(Theme.MutedText).Role(UI.Role.Decoration);
+            Text("›").TextColor(Theme.MutedText).Role(Role.Decoration);
         }
+
         return item;
     }
 
@@ -1139,55 +1398,71 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     /// <summary>
     /// A dialog: a card centred in the window over a scrim that covers the rest. It is modal: presses on the scrim
-    /// go nowhere, and the keyboard stays inside it. Escape sends its <c>OnDismiss</c>. Opening it focuses its first single-line text field,
-    /// or else its <c>Default()</c> button, or else its first focusable element; Enter presses the default button; closing it
-    /// gives the focus back. Name it with <c>Label</c> or <c>LabelledBy</c> its title. Describe it while it is
-    /// open, anywhere: <c>using (ui.Dialog().OnDismiss(Msg.Cancel).Label("Rename").Begin()) { ... }</c>.
+    /// go nowhere, and the keyboard stays inside it. Escape sends its <c>OnDismiss</c>. Opening it focuses its first
+    /// single-line text field, or else its <c>Default()</c> button, or else its first focusable element; Enter presses
+    /// the default button; closing it gives the focus back. Name it with <c>Label</c> or <c>LabelledBy</c> its title.
+    /// Describe it while it is open, anywhere:
+    /// <c>using (ui.Dialog().OnDismiss(Msg.Cancel).Label("Rename").Begin()) { ... }</c>.
     /// </summary>
-    private Element<TMsg> DialogCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> DialogCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         // The scrim comes first, a sibling, so the card is drawn and hit above it.
-        Element<TMsg> scrim = BoxCore().Fill(Theme.Scrim).Role(UI.Role.Decoration);
-        ref ElementDesc<TMsg> s = ref Items[scrim.Index];
-        s.Overlay = true;
-        s.Scrim = true;
-        s.Layout.Absolute = true;
+        Element<TMsg> scrim = BoxCore().Fill(Theme.Scrim).Role(Role.Decoration);
+        ref ElementDesc<TMsg> scrimDesc = ref Items[scrim.Index];
+        scrimDesc.Overlay = true;
+        scrimDesc.Scrim = true;
+        scrimDesc.Layout.Absolute = true;
 
         Element<TMsg> card = ColumnCore().Gap(12).Padding(20).MinWidth(320).MaxWidth(480).Radius(12)
             .Fill(Theme.RaisedSurface).Border(1, Theme.Border)
             .Shadow(0, 12, 32, new ColorF(0, 0, 0, Theme.IsDark ? 0.5f : 0.22f));
-        ref ElementDesc<TMsg> d = ref Items[card.Index];
-        d.Overlay = true;
-        d.Modal = true;
-        d.Layout.Absolute = true;
-        d.Layout.Scroll = ScrollMode.Vertical; // in a window too short for it, its contents scroll
-        d.Layout.Clip = true;
-        d.Role = UI.Role.Dialog;
+        ref ElementDesc<TMsg> cardDesc = ref Items[card.Index];
+        cardDesc.Overlay = true;
+        cardDesc.Modal = true;
+        cardDesc.Layout.Absolute = true;
+        cardDesc.Layout.Scroll = ScrollMode.Vertical; // in a window too short for it, its contents scroll
+        cardDesc.Layout.Clip = true;
+        cardDesc.Role = Role.Dialog;
         return card;
     }
 
     internal const string DialogTitleKey = "gpu-cs.dialog.title", DialogTextKey = "gpu-cs.dialog.text";
 
-    /// <summary>A dialog's title: larger and bold. Names the <see cref="Dialog"/> it is in when that has no label.</summary>
-    private Element<TMsg> DialogTitleCore(ReadOnlySpan<char> title, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    /// <summary>
+    /// A dialog's title: larger and bold. Names the <see cref="Dialog"/> it is in when that has no label.
+    /// </summary>
+    private Element<TMsg> DialogTitleCore(
+        ReadOnlySpan<char> title, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return Text(title).Key(DialogTitleKey).FontSize(Theme.FontSize + 3).Bold().Wrap();
     }
 
-    /// <summary>A message box: <paramref name="title"/>, <paramref name="text"/> and an OK button that sends <paramref name="ok"/> (as does Escape).</summary>
-    private Element<TMsg> MessageBoxCore(ReadOnlySpan<char> title, ReadOnlySpan<char> text, TMsg ok, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    /// <summary>
+    /// A message box: <paramref name="title"/>, <paramref name="text"/> and an OK button that sends
+    /// <paramref name="ok"/> (as does Escape).
+    /// </summary>
+    private Element<TMsg> MessageBoxCore(
+        ReadOnlySpan<char> title, ReadOnlySpan<char> text, TMsg ok, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> dialog = DialogCore().OnDismiss(ok).Role(UI.Role.Alert).LabelledBy(DialogTitleKey).DescribedBy(DialogTextKey);
+        Element<TMsg> dialog = DialogCore().OnDismiss(ok).Role(Role.Alert).LabelledBy(DialogTitleKey)
+            .DescribedBy(DialogTextKey);
         using (dialog.Begin())
         {
             DialogTitle(title);
             Text(text).Key(DialogTextKey).Wrap().TextColor(Theme.MutedText);
             using (RowCore().Key("gpu-cs.dialog.buttons").Gap(8).Justify(Justify.End).Begin())
+            {
                 Button(ok, "OK", ButtonKind.Primary).Key(1).Default().MinWidth(80);
+            }
         }
+
         return dialog;
     }
 
@@ -1197,11 +1472,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <paramref name="confirm"/>, drawn as <paramref name="kind"/>. Enter presses the confirm button, except for a
     /// destructive one, where it presses Cancel.
     /// </summary>
-    private Element<TMsg> ConfirmCore(ReadOnlySpan<char> title, ReadOnlySpan<char> text, ReadOnlySpan<char> confirmLabel, TMsg confirm, TMsg cancel,
-        ButtonKind kind = ButtonKind.Primary, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ConfirmCore(
+        ReadOnlySpan<char> title, ReadOnlySpan<char> text, ReadOnlySpan<char> confirmLabel, TMsg confirm, TMsg cancel,
+        ButtonKind kind = ButtonKind.Primary, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> dialog = DialogCore().OnDismiss(cancel).Role(UI.Role.Alert).LabelledBy(DialogTitleKey).DescribedBy(DialogTextKey);
+        Element<TMsg> dialog = DialogCore().OnDismiss(cancel).Role(Role.Alert).LabelledBy(DialogTitleKey)
+            .DescribedBy(DialogTextKey);
         bool destructive = kind == ButtonKind.Destructive;
         using (dialog.Begin())
         {
@@ -1213,31 +1491,39 @@ public sealed partial class Ui<TMsg> where TMsg : struct
                 Button(confirm, confirmLabel, kind).Key(2).Default(!destructive).MinWidth(80);
             }
         }
+
         return dialog;
     }
 
-    /// <summary>The content of the selected <see cref="Tab"/>: a column, read out by screen readers as a tab panel.</summary>
-    private Element<TMsg> TabPanelCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    /// <summary>
+    /// The content of the selected <see cref="Tab"/>: a column, read out by screen readers as a tab panel.
+    /// </summary>
+    private Element<TMsg> TabPanelCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        return ColumnCore().Role(UI.Role.TabPanel);
+        return ColumnCore().Role(Role.TabPanel);
     }
 
     /// <summary>
     /// A progress bar, filled to <paramref name="fraction"/> (0 to 1) in the accent colour. Each new value springs
     /// in. It fills the width it is given; set one with <c>Width</c> in a row.
     /// </summary>
-    private Element<TMsg> ProgressCore(float fraction, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ProgressCore(
+        float fraction, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        float f = float.IsNaN(fraction) ? 0 : Math.Clamp(fraction, 0, 1);
-        Element<TMsg> track = ProgressTrack(f);
+        float clamped = float.IsNaN(fraction) ? 0 : Math.Clamp(fraction, 0, 1);
+        Element<TMsg> track = ProgressTrack(clamped);
         using (track.Begin())
         {
             // Grow weights rather than a scale, so the rounded ends stay round at every value.
-            BoxCore().Key(1).Grow(f).Radius(3).Fill(Theme.Accent).Animate(Theme.Spring).Role(UI.Role.Decoration);
-            BoxCore().Key(2).Grow(1 - f).Role(UI.Role.Decoration);
+            BoxCore().Key(1).Grow(clamped).Radius(3).Fill(Theme.Accent).Animate(Theme.Spring).Role(Role.Decoration);
+            BoxCore().Key(2).Grow(1 - clamped).Role(Role.Decoration);
         }
+
         return track;
     }
 
@@ -1246,50 +1532,55 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// draws frames only while it is on screen: not once removed, scrolled out, at opacity 0, or in a hidden or
     /// minimised window.
     /// </summary>
-    private Element<TMsg> ProgressCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ProgressCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> track = ProgressTrack(-1);
         using (track.Begin())
         {
-            Element<TMsg> slider = RowCore().Key(3).Absolute(0, 0).FillWidth().FillHeight().Role(UI.Role.Decoration);
+            Element<TMsg> slider = RowCore().Key(3).Absolute(0, 0).FillWidth().FillHeight().Role(Role.Decoration);
             // From fully off the left (-0.4 of the width) to fully off the right (+1.0).
-            Items[slider.Index].Loop = new Vector4((float)GpuCs.Compositing.LoopKind.Slide, 1.6f, -0.4f, 1.4f);
+            Items[slider.Index].Loop = new Vector4((float)Compositing.LoopKind.Slide, 1.6f, -0.4f, 1.4f);
             using (slider.Begin())
             {
                 BoxCore().Grow(0.4f).Radius(3).Fill(Theme.Accent);
                 BoxCore().Grow(0.6f);
             }
         }
+
         return track;
     }
 
     private Element<TMsg> ProgressTrack(float value)
     {
         Element<TMsg> track = RowCore().Height(6).MinWidth(40).Radius(3).Fill(Theme.Track).Clip();
-        ref ElementDesc<TMsg> d = ref Items[track.Index];
-        d.Role = UI.Role.ProgressBar;
-        d.HasProgress = true;
-        d.Progress = value;
+        ref ElementDesc<TMsg> desc = ref Items[track.Index];
+        desc.Role = Role.ProgressBar;
+        desc.HasProgress = true;
+        desc.Progress = value;
         return track;
     }
 
-    private static readonly GpuCs.Imaging.VectorPath s_arc =
-        GpuCs.Imaging.VectorPath.Parse("M12 3a9 9 0 1 1-9 9").WithStroke(2.5f, GpuCs.Imaging.LineCap.Round, GpuCs.Imaging.LineJoin.Round);
+    private static readonly VectorPath SpinnerArc =
+        VectorPath.Parse("M12 3a9 9 0 1 1-9 9").WithStroke(2.5f, LineCap.Round, LineJoin.Round);
 
     /// <summary>
     /// A turning arc in the accent colour (20 x 20; <c>Size</c> changes it), for waits of unknown length. Like
     /// <see cref="Progress()"/>, it draws frames only while it is on screen.
     /// </summary>
-    private Element<TMsg> SpinnerCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> SpinnerCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> spinner = Icon(s_arc).Size(20, 20).TextColor(Theme.Accent);
-        ref ElementDesc<TMsg> d = ref Items[spinner.Index];
-        d.Loop = new Vector4((float)GpuCs.Compositing.LoopKind.Spin, 0.9f, 0, 0);
-        d.Role = UI.Role.ProgressBar;
-        d.HasProgress = true;
-        d.Progress = -1;
+        Element<TMsg> spinner = Icon(SpinnerArc).Size(20, 20).TextColor(Theme.Accent);
+        ref ElementDesc<TMsg> desc = ref Items[spinner.Index];
+        desc.Loop = new Vector4((float)Compositing.LoopKind.Spin, 0.9f, 0, 0);
+        desc.Role = Role.ProgressBar;
+        desc.HasProgress = true;
+        desc.Progress = -1;
         return spinner;
     }
 
@@ -1303,16 +1594,18 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// a skeleton is on screen. It is a decoration; name what is loading on what holds it (<c>busy: true</c> on a
     /// container makes a screen reader say it's loading).
     /// </summary>
-    private Element<TMsg> SkeletonCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> SkeletonCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> block = BoxCore().Height(14).Radius(6).Fill(Theme.Track).Clip().Role(UI.Role.Decoration);
+        Element<TMsg> block = BoxCore().Height(14).Radius(6).Fill(Theme.Track).Clip().Role(Role.Decoration);
         ColorF light = Theme.IsDark ? new ColorF(1, 1, 1, 0.08f) : new ColorF(1, 1, 1, 0.6f);
         ColorF none = light.WithAlpha(0);
         using (block.Begin())
         {
-            Element<TMsg> band = RowCore().Key(1).Absolute(0, 0).Width(SkeletonBand).FillHeight().Role(UI.Role.Decoration);
-            Items[band.Index].Loop = new Vector4((float)GpuCs.Compositing.LoopKind.Sweep, SkeletonRest, 0, 0);
+            Element<TMsg> band = RowCore().Key(1).Absolute(0, 0).Width(SkeletonBand).FillHeight().Role(Role.Decoration);
+            Items[band.Index].Loop = new Vector4((float)Compositing.LoopKind.Sweep, SkeletonRest, 0, 0);
             using (band.Begin())
             {
                 BoxCore().Key(1).Grow().FillHeight().Gradient(GradientFill.Linear(none, light, 90));
@@ -1326,8 +1619,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     // How wide a skeleton's light is, in px.
     private const float SkeletonBand = 280;
 
-    private static readonly GpuCs.Imaging.VectorPath s_chevron =
-        GpuCs.Imaging.VectorPath.Parse("M7 10l5 5 5-5").WithStroke(2, GpuCs.Imaging.LineCap.Round, GpuCs.Imaging.LineJoin.Round);
+    private static readonly VectorPath ChevronDownIcon =
+        VectorPath.Parse("M7 10l5 5 5-5").WithStroke(2, LineCap.Round, LineJoin.Round);
 
     /// <summary>
     /// A dropdown: a button showing the selected option and a chevron, opening a list below it (above when there
@@ -1336,52 +1629,68 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// change the value. Picking another option sets <see cref="SelectState.Selected"/> and delivers
     /// <paramref name="changed"/>. <paramref name="options"/> is the app's array (kept, not copied).
     /// </summary>
-    private Element<TMsg> SelectCore(SelectState state, SelectOption[] options, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> SelectCore(
+        SelectState state, SelectOption[] options, TMsg changed, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(options);
         state.Options = options;
         int selected = state.Selected;
-        Element<TMsg> button = RowCore().MinHeight(30).Padding(10, 4).Gap(8).AlignItems(Align.Center).Radius(Theme.Radius)
-            .Fill(Theme.Field).Border(1, Theme.FieldBorder).OnClick(changed);
-        ref ElementDesc<TMsg> d = ref Items[button.Index];
-        d.Select = state;
-        d.SelectPart = SelectPart.Button;
-        d.Role = UI.Role.ComboBox;
+        Element<TMsg> button = RowCore().MinHeight(30).Padding(10, 4).Gap(8).AlignItems(Align.Center)
+            .Radius(Theme.Radius).Fill(Theme.Field).Border(1, Theme.FieldBorder).OnClick(changed);
+        ref ElementDesc<TMsg> desc = ref Items[button.Index];
+        desc.Select = state;
+        desc.SelectPart = SelectPart.Button;
+        desc.Role = Role.ComboBox;
         using (button.Begin())
         {
             Text((uint)selected < (uint)options.Length ? options[selected].Label : "").Key(1).Grow().Ellipsis();
-            Icon(s_chevron).Key(2).Size(16, 16).TextColor(Theme.MutedText).Role(UI.Role.Decoration);
+            Icon(ChevronDownIcon).Key(2).Size(16, 16).TextColor(Theme.MutedText).Role(Role.Decoration);
             if (state.IsOpen)
             {
                 Element<TMsg> popup = PopupCore().Key(3).Padding(0);
-                ref ElementDesc<TMsg> p = ref Items[popup.Index];
-                p.Select = state;
-                p.SelectPart = SelectPart.List;
-                p.HasDismiss = true;
-                p.Role = UI.Role.ListBox;
+                ref ElementDesc<TMsg> popupDesc = ref Items[popup.Index];
+                popupDesc.Select = state;
+                popupDesc.SelectPart = SelectPart.List;
+                popupDesc.HasDismiss = true;
+                popupDesc.Role = Role.ListBox;
                 using (popup.Begin())
                 using (ColumnCore().Key(1).Padding(4).Gap(1).MaxHeight(280).Scroll().Scrollbars().Begin())
-                    for (int i = 0; i < options.Length; i++) SelectRow(state, options[i], i, i == selected, changed);
+                {
+                    for (int i = 0; i < options.Length; i++)
+                    {
+                        SelectRow(state, options[i], i, i == selected, changed);
+                    }
+                }
             }
         }
+
         return button;
     }
 
     private void SelectRow(SelectState state, in SelectOption option, int index, bool selected, TMsg changed)
     {
-        Element<TMsg> row = RowCore().Key(index + 1).Padding(8, 5).Gap(8).AlignItems(Align.Center).Radius(MathF.Max(0, Theme.Radius - 2))
-            .Fill(selected ? Theme.Pressed : ColorF.Transparent).HoverFill(selected ? Theme.Pressed : Theme.Hover)
-            .OnClick(changed).Role(UI.Role.Option, selected);
-        ref ElementDesc<TMsg> d = ref Items[row.Index];
-        d.Select = state;
-        d.SelectPart = SelectPart.Option;
-        d.OptionIndex = index;
-        if (option.Disabled) row.Disabled();
+        Element<TMsg> row = RowCore().Key(index + 1).Padding(8, 5).Gap(8).AlignItems(Align.Center)
+            .Radius(MathF.Max(0, Theme.Radius - 2)).Fill(selected ? Theme.Pressed : ColorF.Transparent)
+            .HoverFill(selected ? Theme.Pressed : Theme.Hover).OnClick(changed).Role(Role.Option, selected);
+        ref ElementDesc<TMsg> desc = ref Items[row.Index];
+        desc.Select = state;
+        desc.SelectPart = SelectPart.Option;
+        desc.OptionIndex = index;
+        if (option.Disabled)
+        {
+            row.Disabled();
+        }
+
         using (row.Begin())
         {
-            if (option.Icon is { } icon) Icon(icon).Key(1).Size(16, 16).Role(UI.Role.Decoration);
+            if (option.Icon is { } icon)
+            {
+                Icon(icon).Key(1).Size(16, 16).Role(Role.Decoration);
+            }
+
             if (option.Secondary is { } secondary)
             {
                 using (ColumnCore().Key(2).Begin())
@@ -1390,16 +1699,26 @@ public sealed partial class Ui<TMsg> where TMsg : struct
                     Text(secondary).FontSize(Theme.FontSize - 2).TextColor(Theme.MutedText);
                 }
             }
-            else Text(option.Label).Key(3);
+            else
+            {
+                Text(option.Label).Key(3);
+            }
         }
-        if (option.Secondary != null) row.Label(option.Label); // a screen reader says the label alone
+
+        if (option.Secondary != null)
+        {
+            row.Label(option.Label); // a screen reader says the label alone
+        }
     }
 
     /// <summary>
     /// An on/off switch with an optional label; the knob slides when <paramref name="on"/> changes. A
     /// <paramref name="style"/> gives the track and knob sizes and colours other than the theme's.
     /// </summary>
-    private Element<TMsg> SwitchCore(bool on, TMsg toggle, ReadOnlySpan<char> label = default, SwitchStyle? style = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> SwitchCore(
+        bool on, TMsg toggle, ReadOnlySpan<char> label = default, SwitchStyle? style = null,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         float width = style?.Width ?? 36;
@@ -1413,7 +1732,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         float padX = MathF.Max(style is null ? 4 : 0, (24 - width) / 2);
         float padY = MathF.Max(style is null ? 3 : 0, (24 - height) / 2);
         Element<TMsg> row = RowCore().Gap(8).AlignItems(Align.Center).Padding(padX, padY).Radius(6)
-            .HoverFill(hover).OnClick(toggle).Role(UI.Role.Switch, on);
+            .HoverFill(hover).OnClick(toggle).Role(Role.Switch, on);
         using (row.Begin())
         {
             float knobX = on ? width - inset - knob : inset;
@@ -1423,8 +1742,13 @@ public sealed partial class Ui<TMsg> where TMsg : struct
                 Knob(BoxCore().Absolute(knobX, knobY).Size(knob, knob).Radius(knob / 2).Fill(knobFill)
                     .Animate(Theme.Spring));
             }
-            if (!label.IsEmpty) Text(label);
+
+            if (!label.IsEmpty)
+            {
+                Text(label);
+            }
         }
+
         return row;
     }
 
@@ -1437,22 +1761,28 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <see cref="SliderState.Value"/> and deliver <paramref name="changed"/>, at most once per presented frame.
     /// Give it a width (or <c>Grow</c>).
     /// </summary>
-    private Element<TMsg> SliderCore(SliderState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> SliderCore(
+        SliderState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        float f = state.Fraction;
-        Element<TMsg> row = RowCore().Height(SliderKnob + 4).MinWidth(SliderKnob * 4).AlignItems(Align.Center).Radius(10)
-            .OnDrag(state.Drag, changed).OnStep(state.Steps, changed).Value(state.Value, state.Min, state.Max, state.KeyStep);
+        float fraction = state.Fraction;
+        Element<TMsg> row = RowCore().Height(SliderKnob + 4).MinWidth(SliderKnob * 4).AlignItems(Align.Center)
+            .Radius(10).OnDrag(state.Drag, changed).OnStep(state.Steps, changed)
+            .Value(state.Value, state.Min, state.Max, state.KeyStep);
         using (row.Begin())
         {
-            BoxCore().Grow(f).Height(4).Radius(2).Fill(Theme.Accent);
+            BoxCore().Grow(fraction).Height(4).Radius(2).Fill(Theme.Accent);
             Droplet(Knob(BoxCore().Size(SliderKnob, SliderKnob).Radius(SliderKnob / 2).Fill(Theme.Knob)), state.Held);
-            BoxCore().Grow(1 - f).Height(4).Radius(2).Fill(Theme.Track);
+            BoxCore().Grow(1 - fraction).Height(4).Radius(2).Fill(Theme.Track);
         }
+
         return row;
     }
 
-    /// <summary>Thickness of a <see cref="Split"/>'s divider along the split, in logical px (a 1 px line in the middle).</summary>
+    /// <summary>
+    /// Thickness of a <see cref="Split"/>'s divider along the split, in logical px (a 1 px line in the middle).
+    /// </summary>
     public const float DividerSize = 6;
 
     /// <summary>
@@ -1469,53 +1799,87 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     ///     using (ui.Column().Begin()) Files();
     /// }
     /// </code></example>
-    private Element<TMsg> SplitCore(SplitState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> SplitCore(
+        SplitState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
-        Element<TMsg> e = RowCore().FillWidth().FillHeight().AlignItems(Align.Stretch);
-        ref ElementDesc<TMsg> d = ref Items[e.Index];
-        d.Part = ControlPart.Split;
-        d.Control = state;
-        d.Click = changed;
-        d.SplitPosition = state.Position;
-        return e;
+        Element<TMsg> element = RowCore().FillWidth().FillHeight().AlignItems(Align.Stretch);
+        ref ElementDesc<TMsg> desc = ref Items[element.Index];
+        desc.Part = ControlPart.Split;
+        desc.Control = state;
+        desc.Click = changed;
+        desc.SplitPosition = state.Position;
+        return element;
     }
 
     // Closing a Split: its divider goes in after the first pane.
     private void AddDivider(int split)
     {
-        ref ElementDesc<TMsg> s = ref Items[split];
-        int first = s.FirstChild;
-        if (first < 0) return;
-        bool row = s.Layout.Direction == Axis.Row;
-        var state = (SplitState)s.Control!;
+        ref ElementDesc<TMsg> splitDesc = ref Items[split];
+        int first = splitDesc.FirstChild;
+        if (first < 0)
+        {
+            return;
+        }
+
+        bool row = splitDesc.Layout.Direction == Axis.Row;
+        var state = (SplitState)splitDesc.Control!;
         state.Row = row;
-        TMsg changed = s.Click;
+        TMsg changed = splitDesc.Click;
         Element<TMsg> divider = BoxCore().Key("gpu-cs.split.divider").Direction(row ? Axis.Row : Axis.Column)
-            .Justify(UI.Justify.Center).AlignItems(Align.Stretch).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
+            .Justify(Justify.Center).AlignItems(Align.Stretch).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
             .OnDrag(state.DividerDrag, changed).OnStep(state.DividerSteps, changed, row ? Axis.Row : Axis.Column)
-            .Cursor(row ? PointerCursor.ResizeHorizontal : PointerCursor.ResizeVertical).Role(UI.Role.Separator);
-        if (row) divider.Width(DividerSize); else divider.Height(DividerSize);
+            .Cursor(row ? PointerCursor.ResizeHorizontal : PointerCursor.ResizeVertical).Role(Role.Separator);
+        if (row)
+        {
+            divider.Width(DividerSize);
+        }
+        else
+        {
+            divider.Height(DividerSize);
+        }
+
         int index = divider.Index;
-        ref ElementDesc<TMsg> d = ref Items[index];
-        d.Part = ControlPart.Divider; // laid out by the split
-        d.Control = state;
+        ref ElementDesc<TMsg> desc = ref Items[index];
+        desc.Part = ControlPart.Divider; // laid out by the split
+        desc.Control = state;
         using (divider.Begin())
         {
-            Element<TMsg> line = BoxCore().Fill(Theme.Border).Role(UI.Role.Decoration);
-            if (row) line.Width(1); else line.Height(1);
+            Element<TMsg> line = BoxCore().Fill(Theme.Border).Role(Role.Decoration);
+            if (row)
+            {
+                line.Width(1);
+            }
+            else
+            {
+                line.Height(1);
+            }
         }
-        // Move it from the end of the list to after the first pane (paths are by key, so order doesn't change identity).
-        ref ElementDesc<TMsg> sp = ref Items[split];
-        if (sp.FirstChild == index) return;
-        int before = sp.FirstChild;
-        while (Items[before].NextSibling != index) before = Items[before].NextSibling;
+
+        // Move it from the end of the list to after the first pane (paths are by key, so order doesn't change
+        // identity). Taken again: adding elements since may have grown the arena.
+        splitDesc = ref Items[split];
+        if (splitDesc.FirstChild == index)
+        {
+            return;
+        }
+
+        int before = splitDesc.FirstChild;
+        while (Items[before].NextSibling != index)
+        {
+            before = Items[before].NextSibling;
+        }
+
         Items[before].NextSibling = -1;
-        sp.LastChild = before;
+        splitDesc.LastChild = before;
         Items[index].NextSibling = Items[first].NextSibling;
         Items[first].NextSibling = index;
-        if (sp.LastChild == first) sp.LastChild = index;
+        if (splitDesc.LastChild == first)
+        {
+            splitDesc.LastChild = index;
+        }
     }
 
     /// <summary>
@@ -1536,23 +1900,25 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// }
     /// </code>
     /// </example>
-    private Element<TMsg> PopupCore(PopupPlacement placement = PopupPlacement.Below, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> PopupCore(
+        PopupPlacement placement = PopupPlacement.Below, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> e = BoxCore();
-        ref ElementDesc<TMsg> d = ref Items[e.Index];
-        d.Overlay = true;
-        d.Placement = placement;
-        d.MatchAnchorWidth = placement is PopupPlacement.Below or PopupPlacement.Above or PopupPlacement.BelowEnd
+        Element<TMsg> element = BoxCore();
+        ref ElementDesc<TMsg> desc = ref Items[element.Index];
+        desc.Overlay = true;
+        desc.Placement = placement;
+        desc.MatchAnchorWidth = placement is PopupPlacement.Below or PopupPlacement.Above or PopupPlacement.BelowEnd
             or PopupPlacement.AboveEnd;
-        d.Layout.Absolute = true;
-        d.Layout.Clip = true;
-        d.Layout.Padding = Edges.All(4);
-        d.Paint.Fill = Theme.RaisedSurface;
-        d.Paint.BorderWidth = 1;
-        d.Paint.BorderColor = Theme.Border;
-        d.Paint.Radius = 8;
-        return e;
+        desc.Layout.Absolute = true;
+        desc.Layout.Clip = true;
+        desc.Layout.Padding = Edges.All(4);
+        desc.Paint.Fill = Theme.RaisedSurface;
+        desc.Paint.BorderWidth = 1;
+        desc.Paint.BorderColor = Theme.Border;
+        desc.Paint.Radius = 8;
+        return element;
     }
 
     /// <summary>
@@ -1561,14 +1927,16 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// </summary>
     internal void TooltipBubble(string text, int anchorVisualId)
     {
-        Element<TMsg> e = PopupCore(PopupPlacement.Below).Key(TooltipKey).MaxWidth(320).Padding(8, 5).Radius(6)
+        Element<TMsg> element = PopupCore(PopupPlacement.Below).Key(TooltipKey).MaxWidth(320).Padding(8, 5).Radius(6)
             .Fill(Theme.Tooltip).Border(0, default);
-        ref ElementDesc<TMsg> d = ref Items[e.Index];
-        d.AnchorVisual = anchorVisualId;
-        d.MatchAnchorWidth = false;
-        d.Role = UI.Role.Tooltip;
-        using (e.Begin())
+        ref ElementDesc<TMsg> desc = ref Items[element.Index];
+        desc.AnchorVisual = anchorVisualId;
+        desc.MatchAnchorWidth = false;
+        desc.Role = Role.Tooltip;
+        using (element.Begin())
+        {
             Text(text).FontSize(Theme.FontSize - 1).TextColor(Theme.TooltipText).Wrap();
+        }
     }
 
     internal const string TooltipKey = "gpu-cs.tooltip";
@@ -1592,7 +1960,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// }
     /// </code>
     /// </example>
-    private Element<TMsg> ContextMenuCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ContextMenuCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return PopupCore().At(ContextPoint.X, ContextPoint.Y).MinWidth(160);
@@ -1604,50 +1974,77 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// </summary>
     public void Shortcut(int key, KeyModifiers modifiers, TMsg message)
     {
-        if (ShortcutCount == Shortcuts.Length) Array.Resize(ref Shortcuts, ShortcutCount * 2);
-        Shortcuts[ShortcutCount++] = new WindowShortcut<TMsg> { Chord = new KeyChord(key, modifiers), Message = message };
+        if (ShortcutCount == Shortcuts.Length)
+        {
+            Array.Resize(ref Shortcuts, ShortcutCount * 2);
+        }
+
+        Shortcuts[ShortcutCount++] = new WindowShortcut<TMsg>
+        {
+            Chord = new KeyChord(key, modifiers),
+            Message = message,
+        };
     }
 
-    /// <summary>The message of the first window shortcut (<see cref="Shortcut"/>) bound to this chord in the last pass (hosts).</summary>
+    /// <summary>
+    /// The message of the first window shortcut (<see cref="Shortcut"/>) bound to this chord in the last pass (hosts).
+    /// </summary>
     public bool TryShortcut(int key, KeyModifiers modifiers, out TMsg message)
     {
         for (int i = 0; i < ShortcutCount; i++)
         {
-            if (!Shortcuts[i].Chord.Matches(key, modifiers)) continue;
+            if (!Shortcuts[i].Chord.Matches(key, modifiers))
+            {
+                continue;
+            }
+
             message = Shortcuts[i].Message;
             return true;
         }
+
         message = default;
         return false;
     }
 
     /// <summary>
-    /// Formats an interpolated string into this render's text, as <see cref="Text(ref UiTextHandler{TMsg}, string, int, string)"/>
-    /// does, for a call that takes <see cref="ReadOnlySpan{T}"/> of char: <c>ui.MenuItem(add, ui.Format($"Add “{word}”"))</c>
+    /// Formats an interpolated string into this render's text, as
+    /// <see cref="Text(ref UiTextHandler{TMsg}, string, int, string)"/>
+    /// does, for a call that takes <see cref="ReadOnlySpan{T}"/> of char:
+    /// <c>ui.MenuItem(add, ui.Format($"Add “{word}”"))</c>
     /// allocates nothing where <c>$"..."</c> alone makes a string every render. The span holds until the next render.
     /// </summary>
-    public ReadOnlySpan<char> Format([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text) => Chars.AsSpan(text.Start, CharCount - text.Start);
+    public ReadOnlySpan<char> Format([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text)
+        => Chars.AsSpan(text.Start, CharCount - text.Start);
 
-    /// <summary>Formats an interpolated string straight into the arena: <c>ui.Text($"{count} items")</c> allocates nothing.</summary>
-    private Element<TMsg> TextCore([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    /// <summary>
+    /// Formats an interpolated string straight into the arena: <c>ui.Text($"{count} items")</c> allocates nothing.
+    /// </summary>
+    private Element<TMsg> TextCore(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return NewText(text.Start);
     }
 
     /// <summary>
-    /// <see cref="Text(ref UiTextHandler{TMsg}, string, int, string)"/> with numbers and dates formatted for a culture of
-    /// the app's own: <c>ui.Text(culture, $"{date:dddd d MMMM}")</c>, where <c>{date.ToString(format, culture)}</c> in a
-    /// hole makes a string every render.
+    /// <see cref="Text(ref UiTextHandler{TMsg}, string, int, string)"/> with numbers and dates formatted for a culture
+    /// of the app's own: <c>ui.Text(culture, $"{date:dddd d MMMM}")</c>, where <c>{date.ToString(format, culture)}</c>
+    /// in a hole makes a string every render.
     /// </summary>
-    private Element<TMsg> TextCore(IFormatProvider? provider, [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> TextCore(
+        IFormatProvider? provider, [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return NewText(text.Start);
     }
 
     /// <summary><see cref="Format(ref UiTextHandler{TMsg})"/> for a culture of the app's own.</summary>
-    public ReadOnlySpan<char> Format(IFormatProvider? provider, [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text) => Chars.AsSpan(text.Start, CharCount - text.Start);
+    public ReadOnlySpan<char> Format(
+        IFormatProvider? provider, [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text)
+        => Chars.AsSpan(text.Start, CharCount - text.Start);
 
     /// <summary>
     /// A paragraph of styled runs: open it with <c>Begin()</c> and describe its text as <see cref="Span(string)"/>s.
@@ -1666,22 +2063,28 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// }
     /// </code>
     /// </example>
-    private Element<TMsg> ParagraphCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ParagraphCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> e = NewText(CharCount);
-        Items[e.Index].IsParagraph = true;
-        return e;
+        Element<TMsg> element = NewText(CharCount);
+        Items[element.Index].IsParagraph = true;
+        return element;
     }
 
     /// <summary>A styled run of the enclosing <see cref="Paragraph"/>.</summary>
-    private Element<TMsg> SpanCore(string text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> SpanCore(
+        string text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return Span(text.AsSpan());
     }
 
-    private Element<TMsg> SpanCore(ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> SpanCore(
+        ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         int start = CharCount;
@@ -1690,7 +2093,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>Formats an interpolated string straight into the paragraph's text.</summary>
-    private Element<TMsg> SpanCore([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> SpanCore(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return NewSpan(text.Start);
@@ -1699,39 +2104,51 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     private Element<TMsg> NewSpan(int start)
     {
         int parent = _stack[_depth - 1];
-        if (!Items[parent].IsParagraph) throw new InvalidOperationException("Span() is only allowed directly inside a Paragraph().");
-        var e = new Element<TMsg>(this, AddChild());
-        ref ElementDesc<TMsg> d = ref Items[e.Index];
-        ref ElementDesc<TMsg> p = ref Items[parent];
-        d.HasText = true;
-        d.IsSpan = true;
-        d.TextStart = start;
-        d.TextLength = CharCount - start;
-        d.Text = p.Text;
-        d.Decoration = p.Decoration;
-        d.Paint.TextColor = p.Paint.TextColor;
-        return e;
+        if (!Items[parent].IsParagraph)
+        {
+            throw new InvalidOperationException("Span() is only allowed directly inside a Paragraph().");
+        }
+
+        var element = new Element<TMsg>(this, AddChild());
+        ref ElementDesc<TMsg> desc = ref Items[element.Index];
+        ref ElementDesc<TMsg> parentDesc = ref Items[parent];
+        desc.HasText = true;
+        desc.IsSpan = true;
+        desc.TextStart = start;
+        desc.TextLength = CharCount - start;
+        desc.Text = parentDesc.Text;
+        desc.Decoration = parentDesc.Decoration;
+        desc.Paint.TextColor = parentDesc.Paint.TextColor;
+        return element;
     }
 
     private Element<TMsg> NewText(int start)
     {
-        var e = new Element<TMsg>(this, AddChild());
-        ref ElementDesc<TMsg> d = ref Items[e.Index];
-        d.HasText = true;
-        d.TextStart = start;
-        d.TextLength = CharCount - start;
-        d.Text.Size = Theme.FontSize;
-        d.Paint.TextColor = Theme.Text;
-        return e;
+        var element = new Element<TMsg>(this, AddChild());
+        ref ElementDesc<TMsg> desc = ref Items[element.Index];
+        desc.HasText = true;
+        desc.TextStart = start;
+        desc.TextLength = CharCount - start;
+        desc.Text.Size = Theme.FontSize;
+        desc.Paint.TextColor = Theme.Text;
+        return element;
     }
 
     internal Span<char> FreeChars => Chars.AsSpan(CharCount);
 
     internal void EnsureChars(int extra)
     {
-        if (CharCount + extra <= Chars.Length) return;
+        if (CharCount + extra <= Chars.Length)
+        {
+            return;
+        }
+
         int size = Chars.Length * 2;
-        while (size < CharCount + extra) size *= 2;
+        while (size < CharCount + extra)
+        {
+            size *= 2;
+        }
+
         Array.Resize(ref Chars, size);
     }
 
@@ -1748,15 +2165,22 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     {
         int parent = _stack[_depth - 1];
         int index = Add();
-        ref ElementDesc<TMsg> p = ref Items[parent];
-        if (p.LastChild < 0) p.FirstChild = index;
-        else Items[p.LastChild].NextSibling = index;
-        p.LastChild = index;
-        ref ElementDesc<TMsg> d = ref Items[index];
-        d.Position = p.ChildCount++;
-        d.SourceFile = _sourceFile;
-        d.SourceLine = _sourceLine;
-        d.SourceMember = _sourceMember;
+        ref ElementDesc<TMsg> parentDesc = ref Items[parent];
+        if (parentDesc.LastChild < 0)
+        {
+            parentDesc.FirstChild = index;
+        }
+        else
+        {
+            Items[parentDesc.LastChild].NextSibling = index;
+        }
+
+        parentDesc.LastChild = index;
+        ref ElementDesc<TMsg> desc = ref Items[index];
+        desc.Position = parentDesc.ChildCount++;
+        desc.SourceFile = _sourceFile;
+        desc.SourceLine = _sourceLine;
+        desc.SourceMember = _sourceMember;
         _sourceFile = null;
         return index;
     }
@@ -1769,7 +2193,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     private void Source(string file, int line, string member)
     {
-        if (file.Length == 0 || file.StartsWith(FrameworkSource, StringComparison.Ordinal)) return;
+        if (file.Length == 0 || file.StartsWith(FrameworkSource, StringComparison.Ordinal))
+        {
+            return;
+        }
+
         _sourceFile = file;
         _sourceLine = line;
         _sourceMember = member;
@@ -1781,63 +2209,109 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// </summary>
     internal static readonly string FrameworkSource = FrameworkFolder();
 
-    /// <summary>The folder above the framework's <c>src</c>, which source lines are shown relative to when they're under it.</summary>
-    internal static string SourceRoot => FrameworkSource.Length == 0 ? "" : FrameworkSource[..(FrameworkSource.LastIndexOfAny(['/', '\\'], FrameworkSource.Length - 2) + 1)];
+    /// <summary>
+    /// The folder above the framework's <c>src</c>, which source lines are shown relative to when they're under it.
+    /// </summary>
+    internal static string SourceRoot
+    {
+        get
+        {
+            if (FrameworkSource.Length == 0)
+            {
+                return "";
+            }
+
+            // FrameworkSource ends in a separator: the one before it ends the folder above.
+            int parentEnd = FrameworkSource.LastIndexOfAny(['/', '\\'], FrameworkSource.Length - 2) + 1;
+            return FrameworkSource[..parentEnd];
+        }
+    }
 
     private static string FrameworkFolder([CallerFilePath] string file = "")
     {
         // .../src/GpuCs/UI/Ui.cs: three folders up, with the separator the compiler used.
         int end = file.Length;
-        for (int i = 0; i < 3 && end > 0; i++) end = file.LastIndexOfAny(['/', '\\'], end - 1);
+        for (int i = 0; i < 3 && end > 0; i++)
+        {
+            end = file.LastIndexOfAny(['/', '\\'], end - 1);
+        }
+
         return end <= 0 ? "" : file[..(end + 1)];
     }
 
     private int Add()
     {
-        if (Count == Items.Length) Array.Resize(ref Items, Items.Length * 2);
+        if (Count == Items.Length)
+        {
+            Array.Resize(ref Items, Items.Length * 2);
+        }
+
         int index = Count++;
-        ref ElementDesc<TMsg> d = ref Items[index];
-        d = default;
-        d.FirstChild = d.LastChild = d.NextSibling = -1;
-        d.Paint.Opacity = 1;
-        d.Paint.Transform = Transform2D.Identity;
+        ref ElementDesc<TMsg> desc = ref Items[index];
+        desc = default;
+        desc.FirstChild = desc.LastChild = desc.NextSibling = -1;
+        desc.Paint.Opacity = 1;
+        desc.Paint.Transform = Transform2D.Identity;
         return index;
     }
 
     internal VirtualWindow Push(int index)
     {
-        ref ElementDesc<TMsg> d = ref Items[index];
+        ref ElementDesc<TMsg> desc = ref Items[index];
         // A container opens as it's made (Open); Begin() on it after its settings were chained takes the key and the
         // virtual rows set since, as long as nothing was added to it yet.
         bool open = _depth > 1 && _stack[_depth - 1] == index;
-        if (open && d.ChildCount > 0)
-            return d.Virtual ? new VirtualWindow(d.VirtualFirst, d.VirtualEnd) : default;
+        if (open && desc.ChildCount > 0)
+        {
+            return desc.Virtual ? new VirtualWindow(desc.VirtualFirst, desc.VirtualEnd) : default;
+        }
+
         int parent = open ? _stack[_depth - 2] : _stack[_depth - 1];
         if (index != 0)
-            d.Path = ElementPath.Mix(Items[parent].Path, d.HasKey ? d.Key : d.Position);
+        {
+            desc.Path = ElementPath.Mix(Items[parent].Path, desc.HasKey ? desc.Key : desc.Position);
+        }
+
         if (!open)
         {
-            if (_depth == _stack.Length) Array.Resize(ref _stack, _stack.Length * 2);
+            if (_depth == _stack.Length)
+            {
+                Array.Resize(ref _stack, _stack.Length * 2);
+            }
+
             _stack[_depth++] = index;
         }
-        if (!d.Virtual) return default;
-        float stride = d.RowHeight + d.Layout.Gap;
-        if (d.Control is ListRows { Fresh: true } fresh && d.Layout.StickToEnd)
+
+        if (!desc.Virtual)
+        {
+            return default;
+        }
+
+        float stride = desc.RowHeight + desc.Layout.Gap;
+        if (desc.Control is ListRows { Fresh: true } fresh && desc.Layout.StickToEnd)
         {
             // Not laid out yet and starting at its end: the rows a window's height or two above the end.
-            int from = fresh.RowAt(MathF.Max(0, fresh.TopOf(fresh.Count) + fresh.Count * d.Layout.Gap - 2 * Height), d.Layout.Gap);
-            d.VirtualFirst = Math.Min(from, fresh.Count);
-            d.VirtualEnd = fresh.Count;
-            return new VirtualWindow(d.VirtualFirst, d.VirtualEnd);
+            int from = fresh.RowAt(
+                MathF.Max(
+                    0, fresh.TopOf(fresh.Count) + (fresh.Count * desc.Layout.Gap) - (2 * Height)), desc.Layout.Gap);
+            desc.VirtualFirst = Math.Min(from, fresh.Count);
+            desc.VirtualEnd = fresh.Count;
+            return new VirtualWindow(desc.VirtualFirst, desc.VirtualEnd);
         }
-        VirtualWindow? found = Windows == null ? null
-            : d.Control != null ? Windows.WindowFor(d.Control, d.VirtualCount, stride, Height)
-            : Windows.WindowFor(d.Path, d.VirtualCount, stride, Height);
-        VirtualWindow w = found
-            ?? new VirtualWindow(0, Math.Min(d.VirtualCount, (int)MathF.Ceiling(Height / stride) * 2));
-        d.VirtualFirst = w.First;
-        d.VirtualEnd = w.End;
-        return w;
+
+        VirtualWindow? found = null;
+        if (Windows != null)
+        {
+            found = desc.Control != null
+                ? Windows.WindowFor(desc.Control, desc.VirtualCount, stride, Height)
+                : Windows.WindowFor(desc.Path, desc.VirtualCount, stride, Height);
+        }
+
+        VirtualWindow window = found
+            ?? new VirtualWindow(0, Math.Min(desc.VirtualCount, (int)MathF.Ceiling(Height / stride) * 2));
+        desc.VirtualFirst = window.First;
+        desc.VirtualEnd = window.End;
+        return window;
     }
 
     // The rows on screen of a virtual list that is the open element: worked out as Begin() does, with the key and the
@@ -1850,6 +2324,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
                 "RowsOnScreen is for a list open as it's made (a Row, Column or Table in a using): ask for it "
                 + "inside its using, before anything else goes in it.");
         }
+
         return Push(index);
     }
 
@@ -1868,19 +2343,21 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             // A using round an element that never opened (a Box): its children went in its parent. Name it, not the
             // parent left open after it.
             ref ElementDesc<TMsg> shut = ref Items[index];
-            string where = shut.SourceFile == null ? "" : $" at {System.IO.Path.GetFileName(shut.SourceFile)}:{shut.SourceLine}";
+            string where = shut.SourceFile == null ? "" : $" at {Path.GetFileName(shut.SourceFile)}:{shut.SourceLine}";
             throw new InvalidOperationException(
                 $"The element{where} is in a using but doesn't open, so what's in the using went in its parent: " +
                 "make it a Row or Column, which open as they're made, or take the using away.");
         }
+
         if (_depth > 1 && _stack[_depth - 1] != index)
         {
             ref ElementDesc<TMsg> open = ref Items[_stack[_depth - 1]];
-            string where = open.SourceFile == null ? "" : $" at {System.IO.Path.GetFileName(open.SourceFile)}:{open.SourceLine}";
+            string where = open.SourceFile == null ? "" : $" at {Path.GetFileName(open.SourceFile)}:{open.SourceLine}";
             throw new InvalidOperationException(
                 $"An element{where} is still open: a Row, Column or other container holds what follows it until " +
                 "its using ends. Put it in a using, or make an empty one a Box.");
         }
+
         Pop();
     }
 
@@ -1889,22 +2366,49 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         for (int i = 1; i < _depth; i++)
         {
             if (_stack[i] == index)
+            {
                 return true;
+            }
         }
+
         return false;
     }
 
     internal void Pop()
     {
-        if (_depth <= 1) throw new InvalidOperationException("Scope disposed more times than opened.");
+        if (_depth <= 1)
+        {
+            throw new InvalidOperationException("Scope disposed more times than opened.");
+        }
+
         ControlPart part = Items[_stack[_depth - 1]].Part;
-        if (part == ControlPart.Split) AddDivider(_stack[_depth - 1]); // while it is still open
-        else if (part == ControlPart.Banner) CloseLast(_stack[_depth - 1]); // the app's actions go before its close button
-        else if (part == ControlPart.TableRow) SizeCells(_stack[_depth - 1]);
-        else if (part == ControlPart.Field) CloseField(_stack[_depth - 1]);
-        else if (Items[_stack[_depth - 1]].MenuPart == MenuPart.Menu) AlignMenu(_stack[_depth - 1]);
+        if (part == ControlPart.Split)
+        {
+            AddDivider(_stack[_depth - 1]); // while it is still open
+        }
+        else if (part == ControlPart.Banner)
+        {
+            CloseLast(_stack[_depth - 1]); // the app's actions go before its close button
+        }
+        else if (part == ControlPart.TableRow)
+        {
+            SizeCells(_stack[_depth - 1]);
+        }
+        else if (part == ControlPart.Field)
+        {
+            CloseField(_stack[_depth - 1]);
+        }
+        else if (Items[_stack[_depth - 1]].MenuPart == MenuPart.Menu)
+        {
+            AlignMenu(_stack[_depth - 1]);
+        }
+
         _depth--;
-        if (part == ControlPart.ExpanderBody && _depth > 2) _depth -= 2; // the clip and the expander, opened by Expander()
+        if (part == ControlPart.ExpanderBody && _depth > 2)
+        {
+            _depth -= 2; // the clip and the expander, opened by Expander()
+        }
+
         if (part == ControlPart.TableBody && _depth > 1)
         {
             // The table around it, which takes the name the app gave the body (what Table() returned).
@@ -1918,15 +2422,23 @@ public sealed partial class Ui<TMsg> where TMsg : struct
                 body.Label = null;
                 body.LabelLength = 0;
             }
+
             _depth--; // the table, opened by Table()
         }
-        ref ElementDesc<TMsg> d = ref Items[_stack[_depth]];
-        if (d.IsParagraph)
+
+        ref ElementDesc<TMsg> desc = ref Items[_stack[_depth]];
+        if (desc.IsParagraph)
         {
             // Its text is the spans' text, which they appended one after another.
-            for (int c = d.FirstChild; c >= 0; c = Items[c].NextSibling)
-                if (!Items[c].IsSpan) throw new InvalidOperationException("A Paragraph() holds only Span()s.");
-            d.TextLength = CharCount - d.TextStart;
+            for (int span = desc.FirstChild; span >= 0; span = Items[span].NextSibling)
+            {
+                if (!Items[span].IsSpan)
+                {
+                    throw new InvalidOperationException("A Paragraph() holds only Span()s.");
+                }
+            }
+
+            desc.TextLength = CharCount - desc.TextStart;
         }
     }
 }
@@ -1961,22 +2473,21 @@ public readonly struct ChildScope<TMsg> : IDisposable where TMsg : struct
 public readonly struct Element<TMsg> : IDisposable where TMsg : struct
 {
     private readonly Ui<TMsg> _ui;
-    private readonly int _index;
 
     internal Element(Ui<TMsg> ui, int index)
     {
         _ui = ui;
-        _index = index;
+        Index = index;
     }
 
-    private ref ElementDesc<TMsg> D => ref _ui.Items[_index];
-    internal int Index => _index;
+    private ref ElementDesc<TMsg> Desc => ref _ui.Items[Index];
+    internal int Index { get; }
 
     /// <summary>Opens this element so subsequent elements become its children, until the scope is disposed.</summary>
-    public ChildScope<TMsg> Begin() => new(_ui, _index, _ui.Push(_index));
+    public ChildScope<TMsg> Begin() => new(_ui, Index, _ui.Push(Index));
 
     /// <summary>Closes this container, opened as it was made: the end of the <c>using</c> round it.</summary>
-    public void Dispose() => _ui.Close(_index);
+    public void Dispose() => _ui.Close(Index);
 
     /// <summary>
     /// For a <see cref="Virtualize(int, float)"/> list open as it was made: the rows on screen, to describe from
@@ -1990,7 +2501,7 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// }
     /// </code>
     /// </summary>
-    public VirtualWindow RowsOnScreen => _ui.RowsOnScreen(_index);
+    public VirtualWindow RowsOnScreen => _ui.RowsOnScreen(Index);
 
     // Identity -------------------------------------------------------------------------------
 
@@ -2007,46 +2518,135 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
 
     internal Element<TMsg> SetKey(long key)
     {
-        int to = D.KeyTo;
-        ref ElementDesc<TMsg> d = ref to != 0 ? ref _ui.Items[to - 1] : ref D;
-        d.Key = key;
-        d.HasKey = true;
+        int to = Desc.KeyTo;
+        ref ElementDesc<TMsg> desc = ref to != 0 ? ref _ui.Items[to - 1] : ref Desc;
+        desc.Key = key;
+        desc.HasKey = true;
         return this;
     }
 
     // Layout ---------------------------------------------------------------------------------
 
-    public Element<TMsg> Width(Length width) { D.Layout.Width = width; return this; }
-    public Element<TMsg> Height(Length height) { D.Layout.Height = height; return this; }
-    public Element<TMsg> Size(Length width, Length height) { D.Layout.Width = width; D.Layout.Height = height; return this; }
-    public Element<TMsg> MinWidth(float v) { D.Layout.MinWidth = v; return this; }
-    public Element<TMsg> MinHeight(float v) { D.Layout.MinHeight = v; return this; }
-    public Element<TMsg> MaxWidth(float v) { D.Layout.MaxWidth = v; return this; }
-    public Element<TMsg> MaxHeight(float v) { D.Layout.MaxHeight = v; return this; }
-    public Element<TMsg> FillWidth() { D.Layout.Width = Length.Fill(); return this; }
-    public Element<TMsg> FillHeight() { D.Layout.Height = Length.Fill(); return this; }
-    public Element<TMsg> Grow(float weight = 1) { D.Layout.Grow = weight; return this; }
+    public Element<TMsg> Width(Length width)
+    {
+        Desc.Layout.Width = width;
+        return this;
+    }
+
+    public Element<TMsg> Height(Length height)
+    {
+        Desc.Layout.Height = height;
+        return this;
+    }
+
+    public Element<TMsg> Size(Length width, Length height)
+    {
+        Desc.Layout.Width = width;
+        Desc.Layout.Height = height;
+        return this;
+    }
+
+    public Element<TMsg> MinWidth(float width)
+    {
+        Desc.Layout.MinWidth = width;
+        return this;
+    }
+
+    public Element<TMsg> MinHeight(float height)
+    {
+        Desc.Layout.MinHeight = height;
+        return this;
+    }
+
+    public Element<TMsg> MaxWidth(float width)
+    {
+        Desc.Layout.MaxWidth = width;
+        return this;
+    }
+
+    public Element<TMsg> MaxHeight(float height)
+    {
+        Desc.Layout.MaxHeight = height;
+        return this;
+    }
+
+    public Element<TMsg> FillWidth()
+    {
+        Desc.Layout.Width = Length.Fill();
+        return this;
+    }
+
+    public Element<TMsg> FillHeight()
+    {
+        Desc.Layout.Height = Length.Fill();
+        return this;
+    }
+
+    public Element<TMsg> Grow(float weight = 1)
+    {
+        Desc.Layout.Grow = weight;
+        return this;
+    }
+
     /// <summary>
     /// Takes a share of its row's (or column's) room by <paramref name="weight"/> alone, whatever its content: three
-    /// cards with <c>Share()</c> are a third each, and <c>Share(2)</c> beside <c>Share()</c> two thirds. <see cref="Grow"/>
+    /// cards with <c>Share()</c> are a third each, and <c>Share(2)</c> beside <c>Share()</c> two thirds.
+    /// <see cref="Grow"/>
     /// and <see cref="FillWidth"/> start from the content's size and share only what is left, so a card with more text
     /// gets more. This is CSS's <c>flex: 1</c>, and what <c>Width(1).Grow()</c> was written for. In a column no taller
     /// than its children need, as columns stacked when narrow by <c>Direction(Axis.Column)</c>, each keeps its own
     /// height, there being no room to share.
     /// </summary>
-    public Element<TMsg> Share(float weight = 1) { D.Layout.Grow = weight; D.Layout.GrowFromZero = true; return this; }
+    public Element<TMsg> Share(float weight = 1)
+    {
+        Desc.Layout.Grow = weight;
+        Desc.Layout.GrowFromZero = true;
+        return this;
+    }
+
     /// <summary>
     /// Lets this element give way when its row (or column) is short of room, in proportion to its size and down to its
-    /// <see cref="MinWidth"/> (or <see cref="MinHeight"/>), as CSS's flex-shrink. Its <see cref="Width(float)"/> is then
-    /// where it starts: <c>.Width(200).Shrink().MinWidth(120)</c> is 200 where it fits and narrower where it doesn't.
+    /// <see cref="MinWidth"/> (or <see cref="MinHeight"/>), as CSS's flex-shrink. Its <see cref="Width(float)"/> is
+    /// then where it starts: <c>.Width(200).Shrink().MinWidth(120)</c> is 200 where it fits and narrower where it
+    /// doesn't.
     /// </summary>
-    public Element<TMsg> Shrink(bool shrink = true) { D.Layout.Shrink = shrink; return this; }
-    public Element<TMsg> Padding(float all) { D.Layout.Padding = Edges.All(all); return this; }
-    public Element<TMsg> Padding(float horizontal, float vertical) { D.Layout.Padding = Edges.Symmetric(horizontal, vertical); return this; }
-    public Element<TMsg> Padding(Edges padding) { D.Layout.Padding = padding; return this; }
+    public Element<TMsg> Shrink(bool shrink = true)
+    {
+        Desc.Layout.Shrink = shrink;
+        return this;
+    }
+
+    public Element<TMsg> Padding(float all)
+    {
+        Desc.Layout.Padding = Edges.All(all);
+        return this;
+    }
+
+    public Element<TMsg> Padding(float horizontal, float vertical)
+    {
+        Desc.Layout.Padding = Edges.Symmetric(horizontal, vertical);
+        return this;
+    }
+
+    public Element<TMsg> Padding(Edges padding)
+    {
+        Desc.Layout.Padding = padding;
+        return this;
+    }
+
     /// <summary>Padding on each side, left first as <see cref="Edges"/> takes them (not CSS's top first).</summary>
-    public Element<TMsg> Padding(float left, float top, float right, float bottom) { D.Layout.Padding = new Edges(left, top, right, bottom); return this; }
-    public Element<TMsg> Gap(float gap) { D.Layout.Gap = gap; D.Layout.RowGap = gap; return this; }
+    public Element<TMsg> Padding(float left, float top, float right, float bottom)
+    {
+        Desc.Layout.Padding = new Edges(left, top, right, bottom);
+        return this;
+    }
+
+    public Element<TMsg> Gap(float gap)
+    {
+        Desc.Layout.Gap = gap;
+        Desc.Layout.RowGap = gap;
+        return this;
+    }
 
     /// <summary>
     /// Children that don't fit flow onto more lines: a row's onto rows below, a column's into columns beside, spaced by
@@ -2056,17 +2656,29 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// six to a line go four and three, not six and one alone. Good for tiles and cards; chips and tags read fine
     /// filled line by line.
     /// </summary>
-    public Element<TMsg> WrapItems(bool wrap = true, bool balance = false) { D.Layout.Wrap = wrap; D.Layout.Balance = balance; return this; }
+    public Element<TMsg> WrapItems(bool wrap = true, bool balance = false)
+    {
+        Desc.Layout.Wrap = wrap;
+        Desc.Layout.Balance = balance;
+        return this;
+    }
 
-    /// <summary>A grid's gaps between columns and between rows; a wrapping row's between items and between lines.</summary>
-    public Element<TMsg> Gap(float column, float row) { D.Layout.Gap = column; D.Layout.RowGap = row; return this; }
+    /// <summary>
+    /// A grid's gaps between columns and between rows; a wrapping row's between items and between lines.
+    /// </summary>
+    public Element<TMsg> Gap(float column, float row)
+    {
+        Desc.Layout.Gap = column;
+        Desc.Layout.RowGap = row;
+        return this;
+    }
 
     /// <summary>A grid's column tracks, left to right.</summary>
     public Element<TMsg> Columns(params ReadOnlySpan<Track> tracks)
     {
         int start = _ui.AppendTracks(tracks);
-        D.ColumnStart = start;
-        D.ColumnCount = tracks.Length;
+        Desc.ColumnStart = start;
+        Desc.ColumnCount = tracks.Length;
         return this;
     }
 
@@ -2074,9 +2686,9 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> Columns(int count)
     {
         count = Math.Max(1, count);
-        D.ColumnStart = _ui.TrackCount;
+        Desc.ColumnStart = _ui.TrackCount;
         _ui.AppendTracks(count, Track.Fr(1));
-        D.ColumnCount = count;
+        Desc.ColumnCount = count;
         return this;
     }
 
@@ -2084,39 +2696,71 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> Rows(params ReadOnlySpan<Track> tracks)
     {
         int start = _ui.AppendTracks(tracks);
-        D.RowStart = start;
-        D.RowCount = tracks.Length;
+        Desc.RowStart = start;
+        Desc.RowCount = tracks.Length;
         return this;
     }
 
-    /// <summary>Puts this child of a grid in a cell (0-based column and row), spanning columns and rows to its right and below.</summary>
+    /// <summary>
+    /// Puts this child of a grid in a cell (0-based column and row), spanning columns and rows to its right and below.
+    /// </summary>
     public Element<TMsg> Cell(int column, int row, int columnSpan = 1, int rowSpan = 1)
     {
-        D.Layout.Column = (short)Math.Clamp(column + 1, 1, short.MaxValue);
-        D.Layout.Row = (short)Math.Clamp(row + 1, 1, short.MaxValue);
+        Desc.Layout.Column = (short)Math.Clamp(column + 1, 1, short.MaxValue);
+        Desc.Layout.Row = (short)Math.Clamp(row + 1, 1, short.MaxValue);
         return CellSpan(columnSpan, rowSpan);
     }
 
     /// <summary>Makes this child of a grid span columns and rows, in the next free cells that fit it.</summary>
     public Element<TMsg> CellSpan(int columnSpan, int rowSpan = 1)
     {
-        D.Layout.ColumnSpan = (short)Math.Clamp(columnSpan, 1, short.MaxValue);
-        D.Layout.RowSpan = (short)Math.Clamp(rowSpan, 1, short.MaxValue);
+        Desc.Layout.ColumnSpan = (short)Math.Clamp(columnSpan, 1, short.MaxValue);
+        Desc.Layout.RowSpan = (short)Math.Clamp(rowSpan, 1, short.MaxValue);
         return this;
     }
-    public Element<TMsg> Direction(Axis axis) { D.Layout.Direction = axis; return this; }
-    public Element<TMsg> AlignItems(Align align) { D.Layout.AlignItems = align; return this; }
-    public Element<TMsg> Justify(Justify justify) { D.Layout.Justify = justify; return this; }
+
+    public Element<TMsg> Direction(Axis axis)
+    {
+        Desc.Layout.Direction = axis;
+        return this;
+    }
+
+    public Element<TMsg> AlignItems(Align align)
+    {
+        Desc.Layout.AlignItems = align;
+        return this;
+    }
+
+    public Element<TMsg> Justify(Justify justify)
+    {
+        Desc.Layout.Justify = justify;
+        return this;
+    }
 
     /// <summary>
     /// Places this element across its parent's main axis itself, over the parent's <c>AlignItems</c>: a block
     /// centred in a column, say. Not stretched and sized by its content, it is no wider than the parent.
     /// </summary>
-    public Element<TMsg> AlignSelf(Align align) { D.Layout.AlignSelf = align; return this; }
-    public Element<TMsg> Center() { D.Layout.AlignItems = Align.Center; D.Layout.Justify = UI.Justify.Center; return this; }
+    public Element<TMsg> AlignSelf(Align align)
+    {
+        Desc.Layout.AlignSelf = align;
+        return this;
+    }
+
+    public Element<TMsg> Center()
+    {
+        Desc.Layout.AlignItems = Align.Center;
+        Desc.Layout.Justify = UI.Justify.Center;
+        return this;
+    }
 
     /// <summary>Removes the element from flow and places it at (x, y) within the parent's padding box.</summary>
-    public Element<TMsg> Absolute(float x, float y) { D.Layout.Absolute = true; D.Layout.Offset = new Vector2(x, y); return this; }
+    public Element<TMsg> Absolute(float x, float y)
+    {
+        Desc.Layout.Absolute = true;
+        Desc.Layout.Offset = new Vector2(x, y);
+        return this;
+    }
 
     /// <summary>
     /// Removes the element from flow and pins it to its parent's padding box: <paramref name="x"/> and
@@ -2126,23 +2770,33 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Pin(Align x, Align y, float dx = 0, float dy = 0)
     {
-        ref LayoutStyle l = ref D.Layout;
-        l.Absolute = true;
-        l.PinX = x;
-        l.PinY = y;
-        l.Offset = new Vector2(dx, dy);
+        ref LayoutStyle layout = ref Desc.Layout;
+        layout.Absolute = true;
+        layout.PinX = x;
+        layout.PinY = y;
+        layout.Offset = new Vector2(dx, dy);
         return this;
     }
 
     // Paint ----------------------------------------------------------------------------------
 
-    public Element<TMsg> Fill(ColorF color) { D.Paint.Fill = color; return this; }
-    public Element<TMsg> Radius(float radius) { D.Paint.Radius = radius; return this; }
+    public Element<TMsg> Fill(ColorF color)
+    {
+        Desc.Paint.Fill = color;
+        return this;
+    }
+
+    public Element<TMsg> Radius(float radius)
+    {
+        Desc.Paint.Radius = radius;
+        return this;
+    }
+
     public Element<TMsg> Border(float width, ColorF color)
     {
-        D.Paint.BorderWidth = width;
-        D.Paint.BorderColor = color;
-        D.Paint.BorderSides = default;
+        Desc.Paint.BorderWidth = width;
+        Desc.Paint.BorderColor = color;
+        Desc.Paint.BorderSides = default;
         return this;
     }
 
@@ -2153,18 +2807,36 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> Border(Edges widths, ColorF color)
     {
         float max = MathF.Max(MathF.Max(widths.Left, widths.Top), MathF.Max(widths.Right, widths.Bottom));
-        ref PaintStyle p = ref D.Paint;
-        p.BorderWidth = MathF.Max(0, max);
-        p.BorderColor = color;
-        p.BorderSides = max <= 0 ? default
-            : new System.Numerics.Vector4(MathF.Max(0, widths.Top) / max, MathF.Max(0, widths.Right) / max, MathF.Max(0, widths.Bottom) / max, MathF.Max(0, widths.Left) / max);
-        if (p.BorderSides == System.Numerics.Vector4.One) p.BorderSides = default;
+        ref PaintStyle paint = ref Desc.Paint;
+        paint.BorderWidth = MathF.Max(0, max);
+        paint.BorderColor = color;
+        paint.BorderSides = max <= 0
+            ? default
+            : new Vector4(
+                MathF.Max(0, widths.Top) / max,
+                MathF.Max(0, widths.Right) / max,
+                MathF.Max(0, widths.Bottom) / max,
+                MathF.Max(0, widths.Left) / max);
+        if (paint.BorderSides == Vector4.One)
+        {
+            paint.BorderSides = default;
+        }
+
         return this;
     }
 
     /// <summary>The border's line: solid (the default), dashed or dotted.</summary>
-    public Element<TMsg> BorderLine(BorderLine line) { D.Paint.BorderLine = line; return this; }
-    public Element<TMsg> Opacity(float opacity) { D.Paint.Opacity = opacity; return this; }
+    public Element<TMsg> BorderLine(BorderLine line)
+    {
+        Desc.Paint.BorderLine = line;
+        return this;
+    }
+
+    public Element<TMsg> Opacity(float opacity)
+    {
+        Desc.Paint.Opacity = opacity;
+        return this;
+    }
 
     /// <summary>
     /// Shows this element only while the pointer is over the row it belongs to (the nearest element above it with a
@@ -2172,13 +2844,21 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// or a mail row, the line down a sidebar's edge. It fades in and out, stays in the accessibility tree and can
     /// still be reached with Tab.
     /// </summary>
-    public Element<TMsg> ShowOnHover() { D.Paint.ShowOnHover = true; return this; }
+    public Element<TMsg> ShowOnHover()
+    {
+        Desc.Paint.ShowOnHover = true;
+        return this;
+    }
 
     /// <summary>
     /// Hides this element while the pointer is over its row or the focus is inside it, the other way round from
     /// <see cref="ShowOnHover"/>: a row's time that its actions take the place of. It fades as they do.
     /// </summary>
-    public Element<TMsg> HideOnHover() { D.Paint.HideOnHover = true; return this; }
+    public Element<TMsg> HideOnHover()
+    {
+        Desc.Paint.HideOnHover = true;
+        return this;
+    }
 
     /// <summary>
     /// Takes its hover and press from the nearest element above it that reacts to them (a button, a clickable row):
@@ -2186,27 +2866,62 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// pointer over it is over that one. For a part of a control that changes with it, such as the circle inside a
     /// caption button that is smaller than the button's box.
     /// </summary>
-    public Element<TMsg> SharesHover() { D.Paint.SharesHover = true; return this; }
+    public Element<TMsg> SharesHover()
+    {
+        Desc.Paint.SharesHover = true;
+        return this;
+    }
 
-    /// <summary>Hover and press feedback on this element changes in one frame, not on gpu-cs's feedback curves.</summary>
-    public Element<TMsg> InstantFeedback() { D.Paint.Feedback = FeedbackMotion.Instant; return this; }
+    /// <summary>
+    /// Hover and press feedback on this element changes in one frame, not on gpu-cs's feedback curves.
+    /// </summary>
+    public Element<TMsg> InstantFeedback()
+    {
+        Desc.Paint.Feedback = FeedbackMotion.Instant;
+        return this;
+    }
 
     /// <summary>
     /// Changes to this element's paint (fill, colours, opacity), hover and press included, move on
     /// <paramref name="spring"/> rather than gpu-cs's own curves; its layout doesn't. For a native control's own
     /// transition, as libadwaita's 200 ms on a window control's circle.
     /// </summary>
-    public Element<TMsg> PaintSpring(SpringSpec spring) { D.Paint.Feedback = FeedbackMotion.Spring; D.Paint.FeedbackSpring = spring; return this; }
+    public Element<TMsg> PaintSpring(SpringSpec spring)
+    {
+        Desc.Paint.Feedback = FeedbackMotion.Spring;
+        Desc.Paint.FeedbackSpring = spring;
+        return this;
+    }
+
     // Transforms: drawn only, never laid out. The element and everything inside it move, scale and turn
     // together; hit testing, sliders, text fields and selection follow. They animate with the element's spring.
 
     /// <summary>Moves the element by (x, y) logical px after layout.</summary>
-    public Element<TMsg> Translate(float x, float y) { D.Paint.Transform = D.Paint.Transform with { TranslateX = x, TranslateY = y }; return this; }
+    public Element<TMsg> Translate(float x, float y)
+    {
+        Desc.Paint.Transform = Desc.Paint.Transform with { TranslateX = x, TranslateY = y };
+        return this;
+    }
+
     /// <summary>Scales the element about its transform origin (the centre by default).</summary>
-    public Element<TMsg> Scale(float scale) { D.Paint.Transform = D.Paint.Transform with { ScaleX = scale, ScaleY = scale }; return this; }
-    public Element<TMsg> Scale(float scaleX, float scaleY) { D.Paint.Transform = D.Paint.Transform with { ScaleX = scaleX, ScaleY = scaleY }; return this; }
+    public Element<TMsg> Scale(float scale)
+    {
+        Desc.Paint.Transform = Desc.Paint.Transform with { ScaleX = scale, ScaleY = scale };
+        return this;
+    }
+
+    public Element<TMsg> Scale(float scaleX, float scaleY)
+    {
+        Desc.Paint.Transform = Desc.Paint.Transform with { ScaleX = scaleX, ScaleY = scaleY };
+        return this;
+    }
+
     /// <summary>Rotates the element clockwise by <paramref name="degrees"/> about its transform origin.</summary>
-    public Element<TMsg> Rotate(float degrees) { D.Paint.Transform = D.Paint.Transform with { Rotate = degrees }; return this; }
+    public Element<TMsg> Rotate(float degrees)
+    {
+        Desc.Paint.Transform = Desc.Paint.Transform with { Rotate = degrees };
+        return this;
+    }
 
     /// <summary>
     /// Turns the element and what is in it a full turn every <paramref name="secondsPerTurn"/>, run by the compositor
@@ -2217,9 +2932,10 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Spin(float secondsPerTurn, bool turning = true)
     {
-        D.Loop = new Vector4((float)GpuCs.Compositing.LoopKind.Spin, MathF.Max(0.05f, secondsPerTurn), turning ? 0 : 1, 0);
+        Desc.Loop = new Vector4((float)Compositing.LoopKind.Spin, MathF.Max(0.05f, secondsPerTurn), turning ? 0 : 1, 0);
         return this;
     }
+
     /// <summary>
     /// Lifts the element by <paramref name="height"/> of its own height and sets it down again once every
     /// <paramref name="period"/> seconds, <paramref name="delay"/> of a period late (typing dots take turns with
@@ -2227,15 +2943,39 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Bounce(float period, float height = 0.8f, float delay = 0)
     {
-        D.Loop = new Vector4((float)GpuCs.Compositing.LoopKind.Bounce, MathF.Max(0.05f, period), delay, height);
+        Desc.Loop = new Vector4((float)Compositing.LoopKind.Bounce, MathF.Max(0.05f, period), delay, height);
         return this;
     }
-    /// <summary>The point scaling and rotation are about, as fractions of the element's size: (0, 0) top left, (0.5, 0.5) the centre (default).</summary>
-    public Element<TMsg> TransformOrigin(float x, float y) { D.Paint.Transform = D.Paint.Transform with { OriginX = x, OriginY = y }; return this; }
-    public Element<TMsg> Transform(in Transform2D transform) { D.Paint.Transform = transform; return this; }
 
-    public Element<TMsg> HoverFill(ColorF color) { D.Paint.HoverFill = color; D.Paint.HasHoverFill = true; return this; }
-    public Element<TMsg> PressedFill(ColorF color) { D.Paint.PressedFill = color; D.Paint.HasPressedFill = true; return this; }
+    /// <summary>
+    /// The point scaling and rotation are about, as fractions of the element's size: (0, 0) top left, (0.5, 0.5) the
+    /// centre (default).
+    /// </summary>
+    public Element<TMsg> TransformOrigin(float x, float y)
+    {
+        Desc.Paint.Transform = Desc.Paint.Transform with { OriginX = x, OriginY = y };
+        return this;
+    }
+
+    public Element<TMsg> Transform(in Transform2D transform)
+    {
+        Desc.Paint.Transform = transform;
+        return this;
+    }
+
+    public Element<TMsg> HoverFill(ColorF color)
+    {
+        Desc.Paint.HoverFill = color;
+        Desc.Paint.HasHoverFill = true;
+        return this;
+    }
+
+    public Element<TMsg> PressedFill(ColorF color)
+    {
+        Desc.Paint.PressedFill = color;
+        Desc.Paint.HasPressedFill = true;
+        return this;
+    }
 
     /// <summary>
     /// A drop shadow (CSS box-shadow): offset, blur radius and colour in logical px, and a spread that grows the shape.
@@ -2243,11 +2983,15 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Shadow(float offsetX, float offsetY, float blur, ColorF color, float spread = 0)
     {
-        D.Paint.Shadow = new BoxShadow(offsetX, offsetY, blur, color, spread);
+        Desc.Paint.Shadow = new BoxShadow(offsetX, offsetY, blur, color, spread);
         return this;
     }
 
-    public Element<TMsg> Shadow(in BoxShadow shadow) { D.Paint.Shadow = shadow; return this; }
+    public Element<TMsg> Shadow(in BoxShadow shadow)
+    {
+        Desc.Paint.Shadow = shadow;
+        return this;
+    }
 
     /// <summary>
     /// The look of something picked up, for what a <c>DragPreview</c> holds: a little larger, edged in the accent,
@@ -2255,19 +2999,25 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Lifted()
     {
-        Theme t = _ui.Theme;
-        return Scale(1.03f).Border(1, t.Accent.WithAlpha(0.45f)).Shadow(0, 14, 30, new ColorF(0, 0, 0, t.IsDark ? 0.5f : 0.16f));
+        Theme theme = _ui.Theme;
+        return Scale(1.03f).Border(1, theme.Accent.WithAlpha(0.45f))
+            .Shadow(0, 14, 30, new ColorF(0, 0, 0, theme.IsDark ? 0.5f : 0.16f));
     }
 
     /// <summary>
-    /// Makes the element a liquid group: its children's boxes (the first <see cref="Compositing.Compositor.MaxLiquidShapes"/>)
-    /// are drawn as one shape. Where two come within <paramref name="blend"/> logical px of each other they grow a
-    /// neck and run together, and they come apart the same way as they move away; each keeps its own springs. The
-    /// shape is filled with the children's fills, shading from one to the next across a neck, or drawn as glass
-    /// when the group has <c>Glass()</c> (then the children's fills are its tint). The group draws no box of its
-    /// own, and the children's shadows and borders are not drawn; their contents are, over the shape.
+    /// Makes the element a liquid group: its children's boxes (the first
+    /// <see cref="Compositing.Compositor.MaxLiquidShapes"/>) are drawn as one shape. Where two come within
+    /// <paramref name="blend"/> logical px of each other they grow a neck and run together, and they come apart the
+    /// same way as they move away; each keeps its own springs. The shape is filled with the children's fills, shading
+    /// from one to the next across a neck, or drawn as glass when the group has <c>Glass()</c> (then the children's
+    /// fills are its tint). The group draws no box of its own, and the children's shadows and borders are not drawn;
+    /// their contents are, over the shape.
     /// </summary>
-    public Element<TMsg> Liquid(float blend = 24) { D.Paint.LiquidBlend = MathF.Max(0.01f, blend); return this; }
+    public Element<TMsg> Liquid(float blend = 24)
+    {
+        Desc.Paint.LiquidBlend = MathF.Max(0.01f, blend);
+        return this;
+    }
 
     /// <summary>
     /// Draws the element as glass in the theme's look (<see cref="Theme.Glass"/>): what is behind it shows through,
@@ -2284,12 +3034,24 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// fade out over it and the new one's fade in. The two can be anywhere in the tree. Without a match, the
     /// element just comes or goes.
     /// </summary>
-    public Element<TMsg> Morph(int key) { D.Paint.Morph = ElementKeys.Of(key); return this; }
+    public Element<TMsg> Morph(int key)
+    {
+        Desc.Paint.Morph = ElementKeys.Of(key);
+        return this;
+    }
 
     /// <inheritdoc cref="Morph(int)"/>
-    public Element<TMsg> Morph(string key) { D.Paint.Morph = ElementKeys.Of(key); return this; }
+    public Element<TMsg> Morph(string key)
+    {
+        Desc.Paint.Morph = ElementKeys.Of(key);
+        return this;
+    }
 
-    internal Element<TMsg> SetMorph(long key) { D.Paint.Morph = key; return this; }
+    internal Element<TMsg> SetMorph(long key)
+    {
+        Desc.Paint.Morph = key;
+        return this;
+    }
 
     /// <summary>
     /// How the element replaces the one with the same morph key (see <see cref="Morph(int)"/>), in place of the
@@ -2297,48 +3059,57 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// Give it to both (the new one's decides) and give their parent <c>Clip</c>, so neither moves over what is
     /// beside them. With reduced motion, or when nothing animates, the new one is there at once.
     /// </summary>
-    public Element<TMsg> Transition(in Transition transition) { D.Transition = transition; return this; }
+    public Element<TMsg> Transition(in Transition transition)
+    {
+        Desc.Transition = transition;
+        return this;
+    }
 
     /// <summary>Draws the element as glass with its own look (see <see cref="Glass()"/>).</summary>
     public Element<TMsg> Glass(in GlassStyle style)
     {
         if (_ui.ReducedTransparency)
         {
-            D.Paint.Fill = _ui.Theme.Surface;
-            D.Paint.IsGlass = false;
+            Desc.Paint.Fill = _ui.Theme.Surface;
+            Desc.Paint.IsGlass = false;
         }
         else
         {
-            D.Paint.Fill = style.Tint;
-            D.Paint.IsGlass = true;
-            D.Paint.Glass = style;
-            D.Paint.GlassText = _ui.Theme.Text;
+            Desc.Paint.Fill = style.Tint;
+            Desc.Paint.IsGlass = true;
+            Desc.Paint.Glass = style;
+            Desc.Paint.GlassText = _ui.Theme.Text;
         }
-        if (D.Paint.Shadow.IsNone) D.Paint.Shadow = style.Shadow;
+
+        if (Desc.Paint.Shadow.IsNone)
+        {
+            Desc.Paint.Shadow = style.Shadow;
+        }
+
         return this;
     }
 
     /// <summary>
-    /// Fills with a linear gradient from <paramref name="from"/> to <paramref name="to"/>. The angle is in degrees as in
-    /// CSS: 0 runs bottom to top, 90 left to right, 180 (the default) top to bottom; the ends reach the corners.
+    /// Fills with a linear gradient from <paramref name="from"/> to <paramref name="to"/>. The angle is in degrees as
+    /// in CSS: 0 runs bottom to top, 90 left to right, 180 (the default) top to bottom; the ends reach the corners.
     /// </summary>
     public Element<TMsg> LinearGradient(ColorF from, ColorF to, float angleDegrees = 180)
     {
-        D.Paint.Fill = from;
-        D.Paint.Gradient = GradientKind.Linear;
-        D.Paint.GradientTo = to;
-        D.Paint.GradientAngle = angleDegrees;
+        Desc.Paint.Fill = from;
+        Desc.Paint.Gradient = GradientKind.Linear;
+        Desc.Paint.GradientTo = to;
+        Desc.Paint.GradientAngle = angleDegrees;
         return this;
     }
 
     /// <summary>Fills with a gradient or stripes: <c>.Gradient(GradientFill.Linear(from, to, 90))</c>.</summary>
     public Element<TMsg> Gradient(GradientFill gradient)
     {
-        D.Paint.Fill = gradient.From;
-        D.Paint.Gradient = gradient.Kind;
-        D.Paint.GradientTo = gradient.To;
-        D.Paint.GradientAngle = gradient.Angle;
-        D.Paint.StripeWidth = gradient.Width;
+        Desc.Paint.Fill = gradient.From;
+        Desc.Paint.Gradient = gradient.Kind;
+        Desc.Paint.GradientTo = gradient.To;
+        Desc.Paint.GradientAngle = gradient.Angle;
+        Desc.Paint.StripeWidth = gradient.Width;
         return this;
     }
 
@@ -2348,10 +3119,10 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> RadialGradient(ColorF inner, ColorF outer, bool toEdges = false)
     {
-        D.Paint.Fill = inner;
-        D.Paint.Gradient = toEdges ? GradientKind.RadialToEdges : GradientKind.Radial;
-        D.Paint.GradientTo = outer;
-        D.Paint.GradientAngle = 0;
+        Desc.Paint.Fill = inner;
+        Desc.Paint.Gradient = toEdges ? GradientKind.RadialToEdges : GradientKind.Radial;
+        Desc.Paint.GradientTo = outer;
+        Desc.Paint.GradientAngle = 0;
         return this;
     }
 
@@ -2363,29 +3134,42 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Stripes(ColorF first, ColorF second, float width, float angleDegrees = 180)
     {
-        D.Paint.Fill = first;
-        D.Paint.Gradient = GradientKind.Stripes;
-        D.Paint.GradientTo = second;
-        D.Paint.GradientAngle = angleDegrees;
-        D.Paint.StripeWidth = width;
+        Desc.Paint.Fill = first;
+        Desc.Paint.Gradient = GradientKind.Stripes;
+        Desc.Paint.GradientTo = second;
+        Desc.Paint.GradientAngle = angleDegrees;
+        Desc.Paint.StripeWidth = width;
         return this;
     }
 
     /// <summary>Clips descendants to this element's bounds.</summary>
-    public Element<TMsg> Clip() { D.Layout.Clip = true; return this; }
+    public Element<TMsg> Clip()
+    {
+        Desc.Layout.Clip = true;
+        return this;
+    }
 
     /// <summary>
     /// Makes this a scroll container. Wheel/trackpad scrolling runs on the render thread (the app is
     /// not called per scroll frame); content along the scroll axes doesn't size the element, so give
     /// it a fixed size or let it grow.
     /// </summary>
-    public Element<TMsg> Scroll(ScrollMode mode = ScrollMode.Vertical) { D.Layout.Scroll = mode; D.Layout.Clip = mode != ScrollMode.None || D.Layout.Clip; return this; }
+    public Element<TMsg> Scroll(ScrollMode mode = ScrollMode.Vertical)
+    {
+        Desc.Layout.Scroll = mode;
+        Desc.Layout.Clip = mode != ScrollMode.None || Desc.Layout.Clip;
+        return this;
+    }
 
     /// <summary>
     /// Shows overlay scrollbars on the axes whose content overflows. The compositor draws the thumb
     /// from the presented offset every frame; dragging it, or clicking the track to page, needs no re-render.
     /// </summary>
-    public Element<TMsg> Scrollbars(float thickness = 6) { D.Layout.Scrollbar = MathF.Max(0, thickness); return this; }
+    public Element<TMsg> Scrollbars(float thickness = 6)
+    {
+        Desc.Layout.Scrollbar = MathF.Max(0, thickness);
+        return this;
+    }
 
     /// <summary>
     /// Makes this a vertically scrolling list of <paramref name="count"/> rows, each
@@ -2403,13 +3187,13 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// </example>
     public Element<TMsg> Virtualize(int count, float rowHeight)
     {
-        ref ElementDesc<TMsg> d = ref D;
-        d.Virtual = true;
-        d.VirtualCount = Math.Max(0, count);
-        d.RowHeight = MathF.Max(1, rowHeight);
-        d.Layout.Scroll = ScrollMode.Vertical;
-        d.Layout.Clip = true;
-        d.Layout.Direction = Axis.Column;
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.Virtual = true;
+        desc.VirtualCount = Math.Max(0, count);
+        desc.RowHeight = MathF.Max(1, rowHeight);
+        desc.Layout.Scroll = ScrollMode.Vertical;
+        desc.Layout.Clip = true;
+        desc.Layout.Direction = Axis.Column;
         return this;
     }
 
@@ -2432,9 +3216,9 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     {
         ArgumentNullException.ThrowIfNull(rows);
         Virtualize(rows.Count, rows.Estimate);
-        ref ElementDesc<TMsg> d = ref D;
-        d.Control = rows;
-        d.Change = edges;
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.Control = rows;
+        desc.Change = edges;
         return this;
     }
 
@@ -2443,76 +3227,155 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// chat, a log, a terminal. Scrolled up to read, it stays where it is. A <see cref="Virtualize(ListRows, TMsg)"/>
     /// list also starts at its end.
     /// </summary>
-    public Element<TMsg> StickToEnd(bool on = true) { D.Layout.StickToEnd = on; return this; }
+    public Element<TMsg> StickToEnd(bool on = true)
+    {
+        Desc.Layout.StickToEnd = on;
+        return this;
+    }
 
     /// <summary>
     /// For a <see cref="Virtualize"/> list: rows that start a group (a month, a letter) get
-    /// <paramref name="headerHeight"/> more room above them for a heading. <paramref name="rows"/> holds their indices in
-    /// ascending order, the first <paramref name="count"/> of it; the list keeps a copy. Each of those rows is
+    /// <paramref name="headerHeight"/> more room above them for a heading. <paramref name="rows"/> holds their indices
+    /// in ascending order, the first <paramref name="count"/> of it; the list keeps a copy. Each of those rows is
     /// arranged <c>rowHeight + headerHeight</c> tall: describe the heading at its top and the row under it. Finding a
     /// row's place costs a binary search, so a long list with many groups scrolls as a plain one does.
     /// </summary>
     public Element<TMsg> VirtualHeaders(int[] rows, int count, float headerHeight)
     {
-        ref ElementDesc<TMsg> d = ref D;
-        d.HeaderRows = rows;
-        d.HeaderCount = Math.Clamp(count, 0, rows.Length);
-        d.HeaderHeight = MathF.Max(0, headerHeight);
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.HeaderRows = rows;
+        desc.HeaderCount = Math.Clamp(count, 0, rows.Length);
+        desc.HeaderHeight = MathF.Max(0, headerHeight);
         return this;
     }
 
     // Text -----------------------------------------------------------------------------------
 
-    public Element<TMsg> FontSize(float size) { D.Text.Size = size; return this; }
-    public Element<TMsg> Font(FontId font) { D.Text.Font = font; return this; }
+    public Element<TMsg> FontSize(float size)
+    {
+        Desc.Text.Size = size;
+        return this;
+    }
+
+    public Element<TMsg> Font(FontId font)
+    {
+        Desc.Text.Font = font;
+        return this;
+    }
+
     /// <summary>The bold face of the element's font (bold italic if it is italic).</summary>
     /// <summary>Bold text; <c>Bold(false)</c> leaves it as it is, for text that is bold only sometimes.</summary>
-    public Element<TMsg> Bold(bool on = true) { if (on) D.Text.Font = D.Text.Font.WithBold(); return this; }
+    public Element<TMsg> Bold(bool on = true) { if (on) { Desc.Text.Font = Desc.Text.Font.WithBold(); } return this; }
+
     /// <summary>The italic face of the element's font (bold italic if it is bold).</summary>
-    public Element<TMsg> Italic() { D.Text.Font = D.Text.Font.WithItalic(); return this; }
-    /// <summary>Underlines a <c>ui.Span</c>'s text, in its colour, at the font's underline position and thickness. Only spans draw it
-    /// so far: on a <c>ui.Text</c> it does nothing yet, so put the words in a <c>ui.Paragraph</c> with a <c>ui.Span</c>.</summary>
-    public Element<TMsg> Underline(bool on = true) { D.Decoration = on ? D.Decoration | TextDecoration.Underline : D.Decoration & ~TextDecoration.Underline; return this; }
+    public Element<TMsg> Italic()
+    {
+        Desc.Text.Font = Desc.Text.Font.WithItalic();
+        return this;
+    }
+
+    /// <summary>Underlines a <c>ui.Span</c>'s text, in its colour, at the font's underline position and thickness. Only
+    /// spans draw it so far: on a <c>ui.Text</c> it does nothing yet, so put the words in a <c>ui.Paragraph</c> with a
+    /// <c>ui.Span</c>.</summary>
+    public Element<TMsg> Underline(bool on = true)
+    {
+        Desc.Decoration = on ? Desc.Decoration | TextDecoration.Underline : Desc.Decoration & ~TextDecoration.Underline;
+        return this;
+    }
+
     /// <summary>Strikes the text through, in its colour, at the font's strikeout position and thickness.</summary>
-    public Element<TMsg> Strikethrough(bool on = true) { D.Decoration = on ? D.Decoration | TextDecoration.Strikethrough : D.Decoration & ~TextDecoration.Strikethrough; return this; }
+    public Element<TMsg> Strikethrough(bool on = true)
+    {
+        Desc.Decoration = on
+            ? Desc.Decoration | TextDecoration.Strikethrough
+            : Desc.Decoration & ~TextDecoration.Strikethrough;
+        return this;
+    }
 
     /// <summary>
     /// Makes the text inside this element selectable: drag, double-click a word, triple-click a paragraph, Shift+click
-    /// and Shift+arrows; Ctrl+A selects all of it and Ctrl+C copies. One selection can run across its labels and paragraphs.
+    /// and Shift+arrows; Ctrl+A selects all of it and Ctrl+C copies. One selection can run across its labels and
+    /// paragraphs.
     /// </summary>
-    public Element<TMsg> Selectable(bool on = true) { D.Selectable = on; return this; }
+    public Element<TMsg> Selectable(bool on = true)
+    {
+        Desc.Selectable = on;
+        return this;
+    }
 
     /// <summary>
     /// A box around a text field and what goes with it (a search icon, a hint, a clear button): when the field directly
     /// inside it has focus, the box draws the focus ring instead of the field. Give the field no border of its own.
     /// </summary>
-    public Element<TMsg> RingsFocus(bool on = true) { D.RingsFocus = on; return this; }
+    public Element<TMsg> RingsFocus(bool on = true)
+    {
+        Desc.RingsFocus = on;
+        return this;
+    }
 
     /// <summary>
     /// With false, the element draws no focus ring when it has the focus, as CSS's <c>outline-none</c>: a text field
     /// set in a larger box, a chat app's message box, whose caret already shows where typing goes. Keep the ring on
     /// anything without a caret, or a keyboard user can't tell where the focus is.
     /// </summary>
-    public Element<TMsg> FocusRing(bool shown = true) { D.NoFocusRing = !shown; return this; }
-    public Element<TMsg> TextColor(ColorF color) { D.Paint.TextColor = color; return this; }
-    public Element<TMsg> TextAlign(TextAlign align) { D.Text.Align = align; return this; }
+    public Element<TMsg> FocusRing(bool shown = true)
+    {
+        Desc.NoFocusRing = !shown;
+        return this;
+    }
+
+    public Element<TMsg> TextColor(ColorF color)
+    {
+        Desc.Paint.TextColor = color;
+        return this;
+    }
+
+    public Element<TMsg> TextAlign(TextAlign align)
+    {
+        Desc.Text.Align = align;
+        return this;
+    }
+
     /// <summary>
     /// Text wraps at spaces to the element's width or max width. On a row or column, which has no text of its own, its
-    /// items wrap onto more lines, as <see cref="WrapItems"/>: <c>ui.Row().Gap(8).Wrap()</c> is a row of chips that wraps.
+    /// items wrap onto more lines, as <see cref="WrapItems"/>: <c>ui.Row().Gap(8).Wrap()</c> is a row of chips that
+    /// wraps.
     /// </summary>
     public Element<TMsg> Wrap(bool wrap = true)
     {
-        ref ElementDesc<TMsg> d = ref D;
-        if (d.HasText || d.IsParagraph) d.Text.Wrap = wrap;
-        else d.Layout.Wrap = wrap;
+        ref ElementDesc<TMsg> desc = ref Desc;
+        if (desc.HasText || desc.IsParagraph)
+        {
+            desc.Text.Wrap = wrap;
+        }
+        else
+        {
+            desc.Layout.Wrap = wrap;
+        }
+
         return this;
     }
+
     /// <summary>Truncates lines that don't fit the arranged width with "…".</summary>
-    public Element<TMsg> Ellipsis(bool ellipsis = true) { D.Text.Ellipsis = ellipsis; return this; }
+    public Element<TMsg> Ellipsis(bool ellipsis = true)
+    {
+        Desc.Text.Ellipsis = ellipsis;
+        return this;
+    }
+
     /// <summary>Line height as a multiple of the font size (0 = the font's own).</summary>
-    public Element<TMsg> LineHeight(float multiple) { D.Text.LineHeight = multiple; return this; }
+    public Element<TMsg> LineHeight(float multiple)
+    {
+        Desc.Text.LineHeight = multiple;
+        return this;
+    }
+
     /// <summary>Logical px added after each character, as CSS's <c>letter-spacing</c> (negative tightens).</summary>
-    public Element<TMsg> LetterSpacing(float px) { D.Text.LetterSpacing = px; return this; }
+    public Element<TMsg> LetterSpacing(float px)
+    {
+        Desc.Text.LetterSpacing = px;
+        return this;
+    }
 
     // Behaviour ------------------------------------------------------------------------------
 
@@ -2522,45 +3385,89 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// (see <see cref="ElementTree{TMsg}.Motion"/>); this picks another spring, or brings motion back inside a
     /// <see cref="Snap"/>. It also holds while the pointer drags, which otherwise snaps what moves.
     /// </summary>
-    public Element<TMsg> Animate(in SpringSpec spring) { D.Spring = spring; D.Animated = true; D.Snap = false; return this; }
+    public Element<TMsg> Animate(in SpringSpec spring)
+    {
+        Desc.Spring = spring;
+        Desc.Animated = true;
+        Desc.Snap = false;
+        return this;
+    }
 
     /// <summary>
     /// Changes to this element's bounds and paint, and its descendants', take effect at once instead of
     /// springing. For content that follows something live (a ticking value, a chart fed every frame). An
     /// <see cref="Animate"/> inside brings motion back for that part.
     /// </summary>
-    public Element<TMsg> Snap() { D.Snap = true; D.Animated = false; return this; }
-
-    /// <summary>Message delivered to the app's Update when this element is clicked (pressed and released over it).</summary>
-    public Element<TMsg> OnClick(TMsg message) { D.Click = message; D.HasClick = true; return this; }
-
-    /// <summary>For a <c>TextField</c>: delivered after each edit the user makes to its text (typing, deleting, pasting,
-    /// undo), not when the app sets the text. A search box reads the new text here to filter as it is typed.</summary>
-    public Element<TMsg> OnChange(TMsg message) { D.Change = message; D.HasChange = true; return this; }
-
-    /// <summary>For a <see cref="Ui{TMsg}.Popup"/>: message delivered when the user presses outside it or presses Escape.</summary>
-    public Element<TMsg> OnDismiss(TMsg message) { D.Dismiss = message; D.HasDismiss = true; return this; }
+    public Element<TMsg> Snap()
+    {
+        Desc.Snap = true;
+        Desc.Animated = false;
+        return this;
+    }
 
     /// <summary>
-    /// The button Enter presses in its <c>Dialog</c>, wherever the focus is (unless on another button). It has the focus
-    /// when the dialog opens. Outside a dialog, Enter presses it while no dialog or popup is open: the OK of a window
-    /// used as a dialog.
+    /// Message delivered to the app's Update when this element is clicked (pressed and released over it).
     /// </summary>
-    public Element<TMsg> Default(bool isDefault = true) { D.IsDefault = isDefault; return this; }
+    public Element<TMsg> OnClick(TMsg message)
+    {
+        Desc.Click = message;
+        Desc.HasClick = true;
+        return this;
+    }
+
+    /// <summary>For a <c>TextField</c>: delivered after each edit the user makes to its text (typing, deleting,
+    /// pasting, undo), not when the app sets the text. A search box reads the new text here to filter as it is
+    /// typed.</summary>
+    public Element<TMsg> OnChange(TMsg message)
+    {
+        Desc.Change = message;
+        Desc.HasChange = true;
+        return this;
+    }
+
+    /// <summary>
+    /// For a <see cref="Ui{TMsg}.Popup"/>: message delivered when the user presses outside it or presses Escape.
+    /// </summary>
+    public Element<TMsg> OnDismiss(TMsg message)
+    {
+        Desc.Dismiss = message;
+        Desc.HasDismiss = true;
+        return this;
+    }
+
+    /// <summary>
+    /// The button Enter presses in its <c>Dialog</c>, wherever the focus is (unless on another button). It has the
+    /// focus when the dialog opens. Outside a dialog, Enter presses it while no dialog or popup is open: the OK of a
+    /// window used as a dialog.
+    /// </summary>
+    public Element<TMsg> Default(bool isDefault = true)
+    {
+        Desc.IsDefault = isDefault;
+        return this;
+    }
 
     /// <summary>
     /// Marks a field's value as wrong: its border turns <see cref="Theme.Error"/>, a screen reader hears it as invalid
-    /// with <paramref name="message"/> as its description, and <c>check</c> and <c>find</c> say invalid. Null clears it.
+    /// with <paramref name="message"/> as its description, and <c>check</c> and <c>find</c> say invalid. Null clears
+    /// it.
     /// <see cref="Ui{TMsg}.Field"/> does this and shows the message under the field.
     /// </summary>
     public Element<TMsg> Error(string? message)
     {
-        ref ElementDesc<TMsg> d = ref D;
-        d.Invalid = message != null;
-        if (message == null) return this;
-        d.Paint.BorderColor = _ui.Theme.Error;
-        d.Paint.BorderWidth = MathF.Max(1, d.Paint.BorderWidth);
-        if (message.Length > 0) d.Description = message;
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.Invalid = message != null;
+        if (message == null)
+        {
+            return this;
+        }
+
+        desc.Paint.BorderColor = _ui.Theme.Error;
+        desc.Paint.BorderWidth = MathF.Max(1, desc.Paint.BorderWidth);
+        if (message.Length > 0)
+        {
+            desc.Description = message;
+        }
+
         return this;
     }
 
@@ -2569,24 +3476,37 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// and for the Menu key or Shift+F10 while it or something in it has keyboard focus. Open a
     /// <see cref="Ui{TMsg}.ContextMenu"/> in response: <see cref="Ui{TMsg}.ContextPoint"/> is set first.
     /// </summary>
-    public Element<TMsg> OnContextMenu(TMsg message) { D.ContextMenu = message; D.HasContextMenu = true; return this; }
+    public Element<TMsg> OnContextMenu(TMsg message)
+    {
+        Desc.ContextMenu = message;
+        Desc.HasContextMenu = true;
+        return this;
+    }
 
     // Custom controls: focus, keys, pointer, steps and what a screen reader reads ----------------------------
 
-    private ref InputDesc<TMsg> In => ref _ui.InputOf(_index);
+    private ref InputDesc<TMsg> In => ref _ui.InputOf(Index);
 
     /// <summary>
     /// Makes the element a Tab stop that a press focuses, with the focus ring shown for the keyboard. <c>OnStep</c>
     /// does this too; <c>OnKey</c> doesn't (a container can take the keys of what is focused inside it).
     /// </summary>
-    public Element<TMsg> Focusable(bool focusable = true) { In.Focusable = focusable; return this; }
+    public Element<TMsg> Focusable(bool focusable = true)
+    {
+        In.Focusable = focusable;
+        return this;
+    }
 
     /// <summary>
     /// A press on this element, or on anything inside it, leaves the focus where it was: a formatting toolbar's
     /// buttons act on the editor's selection without taking the caret away. A menu opened from here gives the focus
     /// back when it closes. Keyboard users still reach the buttons with Tab.
     /// </summary>
-    public Element<TMsg> KeepsFocus(bool keeps = true) { In.KeepsFocus = keeps; return this; }
+    public Element<TMsg> KeepsFocus(bool keeps = true)
+    {
+        In.KeepsFocus = keeps;
+        return this;
+    }
 
     /// <summary>
     /// For a <c>TextField</c> or <c>RichTextEditor</c>: misspelled words get a wavy line, checked with the app's
@@ -2594,13 +3514,23 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// alone until the caret leaves it. Never for a password field. <c>SpellingAt</c> on the editor gives the
     /// word under a point with its suggestions, for the field's context menu.
     /// </summary>
-    public Element<TMsg> Spellcheck(bool on = true) { D.Spellcheck = on; return this; }
+    public Element<TMsg> Spellcheck(bool on = true)
+    {
+        Desc.Spellcheck = on;
+        return this;
+    }
 
     /// <summary>
     /// Tab order: elements with a positive index come first, lowest first, then the rest in document order. A
     /// negative index takes the focus from a press (or a screen reader) but Tab skips it. Makes the element focusable.
     /// </summary>
-    public Element<TMsg> TabIndex(int index) { ref InputDesc<TMsg> i = ref In; i.TabIndex = index; i.Focusable = true; return this; }
+    public Element<TMsg> TabIndex(int index)
+    {
+        ref InputDesc<TMsg> input = ref In;
+        input.TabIndex = index;
+        input.Focusable = true;
+        return this;
+    }
 
     /// <summary>
     /// Delivers <paramref name="message"/> for each key pressed while this element, or anything inside it, has the
@@ -2613,9 +3543,9 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> OnKey(KeyState key, TMsg message)
     {
         ArgumentNullException.ThrowIfNull(key);
-        ref InputDesc<TMsg> i = ref In;
-        i.Key = key;
-        i.KeyMessage = message;
+        ref InputDesc<TMsg> input = ref In;
+        input.Key = key;
+        input.KeyMessage = message;
         return this;
     }
 
@@ -2629,9 +3559,9 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> OnText(TextState text, TMsg message)
     {
         ArgumentNullException.ThrowIfNull(text);
-        ref InputDesc<TMsg> i = ref In;
-        i.Text = text;
-        i.TextMessage = message;
+        ref InputDesc<TMsg> input = ref In;
+        input.Text = text;
+        input.TextMessage = message;
         return this;
     }
 
@@ -2643,9 +3573,9 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> OnDrag(PointerDrag drag, TMsg message)
     {
         ArgumentNullException.ThrowIfNull(drag);
-        ref InputDesc<TMsg> i = ref In;
-        i.Drag = drag;
-        i.DragMessage = message;
+        ref InputDesc<TMsg> input = ref In;
+        input.Drag = drag;
+        input.DragMessage = message;
         return this;
     }
 
@@ -2659,48 +3589,58 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> OnStep(StepState step, TMsg message, Axis? axis = null)
     {
         ArgumentNullException.ThrowIfNull(step);
-        ref InputDesc<TMsg> i = ref In;
-        i.Step = step;
-        i.StepMessage = message;
-        i.StepAxis = axis switch { Axis.Row => 1, Axis.Column => 2, _ => 0 };
+        ref InputDesc<TMsg> input = ref In;
+        input.Step = step;
+        input.StepMessage = message;
+        input.StepAxis = axis switch { Axis.Row => 1, Axis.Column => 2, _ => 0 };
         return this;
     }
 
-    /// <summary>Delivers <paramref name="message"/> as the pointer moves over the element (at most once a frame), and once when it leaves.</summary>
+    /// <summary>
+    /// Delivers <paramref name="message"/> as the pointer moves over the element (at most once a frame), and once when
+    /// it leaves.
+    /// </summary>
     public Element<TMsg> OnPointerMove(PointerState pointer, TMsg message)
     {
         ArgumentNullException.ThrowIfNull(pointer);
-        ref InputDesc<TMsg> i = ref In;
-        i.Move = pointer;
-        i.MoveMessage = message;
+        ref InputDesc<TMsg> input = ref In;
+        input.Move = pointer;
+        input.MoveMessage = message;
         return this;
     }
 
-    /// <summary>Delivers <paramref name="message"/> for a wheel or touchpad scroll over the element, instead of scrolling what is around it.</summary>
+    /// <summary>
+    /// Delivers <paramref name="message"/> for a wheel or touchpad scroll over the element, instead of scrolling what
+    /// is around it.
+    /// </summary>
     public Element<TMsg> OnWheel(WheelState wheel, TMsg message)
     {
         ArgumentNullException.ThrowIfNull(wheel);
-        ref InputDesc<TMsg> i = ref In;
-        i.Wheel = wheel;
-        i.WheelMessage = message;
+        ref InputDesc<TMsg> input = ref In;
+        input.Wheel = wheel;
+        input.WheelMessage = message;
         return this;
     }
 
-    /// <summary>Delivers <paramref name="message"/> on the second press of a double click (the first press is a press as usual).</summary>
+    /// <summary>
+    /// Delivers <paramref name="message"/> on the second press of a double click (the first press is a press as usual).
+    /// </summary>
     public Element<TMsg> OnDoubleClick(TMsg message)
     {
-        ref InputDesc<TMsg> i = ref In;
-        i.HasDoubleClick = true;
-        i.DoubleClick = message;
+        ref InputDesc<TMsg> input = ref In;
+        input.HasDoubleClick = true;
+        input.DoubleClick = message;
         return this;
     }
 
-    /// <summary>The pointer's shape over this element and its children (unless one sets its own), and while it is dragged.</summary>
+    /// <summary>
+    /// The pointer's shape over this element and its children (unless one sets its own), and while it is dragged.
+    /// </summary>
     public Element<TMsg> Cursor(PointerCursor cursor)
     {
-        ref InputDesc<TMsg> i = ref In;
-        i.HasCursor = true;
-        i.Cursor = cursor;
+        ref InputDesc<TMsg> input = ref In;
+        input.HasCursor = true;
+        input.Cursor = cursor;
         return this;
     }
 
@@ -2710,40 +3650,67 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Value(double value, double min, double max, double step = 0)
     {
-        ref InputDesc<TMsg> i = ref In;
-        i.HasValue = true;
-        i.Value = value;
-        i.Min = min;
-        i.Max = max;
-        i.ValueStep = step > 0 ? step : (max - min) / 100;
+        ref InputDesc<TMsg> input = ref In;
+        input.HasValue = true;
+        input.Value = value;
+        input.Min = min;
+        input.Max = max;
+        input.ValueStep = step > 0 ? step : (max - min) / 100;
         return this;
     }
 
-    /// <summary>The value as words, such as "3 of 5 stars". Keep the string in app state; don't build it here.</summary>
-    public Element<TMsg> ValueText(string? text) { In.ValueText = text; return this; }
+    /// <summary>
+    /// The value as words, such as "3 of 5 stars". Keep the string in app state; don't build it here.
+    /// </summary>
+    public Element<TMsg> ValueText(string? text)
+    {
+        In.ValueText = text;
+        return this;
+    }
 
     /// <summary>Read as checked, unchecked, or (null) mixed.</summary>
-    public Element<TMsg> Checked(bool? isChecked) { In.Checked = isChecked switch { true => 2, false => 1, null => 3 }; return this; }
+    public Element<TMsg> Checked(bool? isChecked)
+    {
+        In.Checked = isChecked switch { true => 2, false => 1, null => 3 };
+        return this;
+    }
 
     /// <summary>
     /// Read as expanded or collapsed. A screen reader's expand or collapse is a click on the element when it is in the
     /// other state.
     /// </summary>
-    public Element<TMsg> Expanded(bool expanded) { In.Expanded = expanded ? (byte)2 : (byte)1; return this; }
+    public Element<TMsg> Expanded(bool expanded)
+    {
+        In.Expanded = expanded ? (byte)2 : (byte)1;
+        return this;
+    }
 
     /// <summary>Read as selected or not (an option, a row, a star).</summary>
-    public Element<TMsg> Selected(bool selected) { In.Selected = selected ? (byte)2 : (byte)1; return this; }
+    public Element<TMsg> Selected(bool selected)
+    {
+        In.Selected = selected ? (byte)2 : (byte)1;
+        return this;
+    }
 
     /// <summary>
-    /// Sends this element's <c>OnClick</c> message when <paramref name="key"/> with exactly <paramref name="modifiers"/>
+    /// Sends this element's <c>OnClick</c> message when <paramref name="key"/> with exactly
+    /// <paramref name="modifiers"/>
     /// is pressed anywhere in the window (not on key repeat, not while the element is disabled). While a text field
     /// has focus only chords with Ctrl, Alt or Super, or a function key, are shortcuts; while a menu is open only
     /// the menu's own shortcuts work. Reported to screen readers as the element's key binding.
     /// </summary>
-    public Element<TMsg> Shortcut(int key, KeyModifiers modifiers = KeyModifiers.None) { D.Shortcut = new KeyChord(key, modifiers); return this; }
+    public Element<TMsg> Shortcut(int key, KeyModifiers modifiers = KeyModifiers.None)
+    {
+        Desc.Shortcut = new KeyChord(key, modifiers);
+        return this;
+    }
 
     /// <inheritdoc cref="Shortcut(int, KeyModifiers)"/>
-    public Element<TMsg> Shortcut(KeyChord chord) { D.Shortcut = chord; return this; }
+    public Element<TMsg> Shortcut(KeyChord chord)
+    {
+        Desc.Shortcut = chord;
+        return this;
+    }
 
     /// <summary>
     /// In a window with a custom frame (<c>WindowFrame.Custom</c>), the element moves the window as the system's title
@@ -2751,14 +3718,22 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// window menu. What inside it takes a click, focus or a drag of its own keeps it. <see cref="Ui{TMsg}.TitleBar"/>
     /// is a row with it; use it for a bar of another shape, a sidebar's top or a tab strip's empty end.
     /// </summary>
-    public Element<TMsg> WindowDrag() { D.WindowPart = WindowPart.TitleBar; return this; }
+    public Element<TMsg> WindowDrag()
+    {
+        Desc.WindowPart = WindowPart.TitleBar;
+        return this;
+    }
 
     /// <summary>
     /// Places a dialog this far from the window's top, centred across it, rather than in the window's middle: a
     /// command palette's place, which stays put as its results come and go. Kept <c>DialogMargin</c> from the
     /// bottom; in a window too short for it, it moves up.
     /// </summary>
-    public Element<TMsg> DialogTop(float top) { D.DialogTop = top; return this; }
+    public Element<TMsg> DialogTop(float top)
+    {
+        Desc.DialogTop = top;
+        return this;
+    }
 
     /// <summary>
     /// The look of a dialog's scrim, the cover over the rest of the window: its colour, and how much what's under it
@@ -2767,9 +3742,12 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Scrim(ColorF fill, float blur = 0)
     {
-        if (_index == 0 || !_ui.Items[_index - 1].Scrim)
+        if (Index == 0 || !_ui.Items[Index - 1].Scrim)
+        {
             throw new InvalidOperationException("Scrim() is for a dialog, whose scrim comes just before it.");
-        ref ElementDesc<TMsg> scrim = ref _ui.Items[_index - 1];
+        }
+
+        ref ElementDesc<TMsg> scrim = ref _ui.Items[Index - 1];
         scrim.Paint.Fill = fill;
         if (blur > 0 && !_ui.ReducedTransparency)
         {
@@ -2777,6 +3755,7 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
             scrim.Paint.Glass = new GlassStyle { Tint = fill, Blur = blur, Saturation = 1 };
             scrim.Paint.GlassText = _ui.Theme.Text;
         }
+
         return this;
     }
 
@@ -2790,9 +3769,9 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Draggable(long payload, DragAxis axis = DragAxis.Both)
     {
-        D.Draggable = true;
-        D.Payload = payload;
-        D.DragAxis = axis;
+        Desc.Draggable = true;
+        Desc.Payload = payload;
+        Desc.DragAxis = axis;
         return this;
     }
 
@@ -2801,58 +3780,109 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// that isn't a target itself) sends <paramref name="message"/>, with <see cref="Ui{TMsg}.Drag"/> describing
     /// the drop while <c>Update</c> runs. Not while disabled.
     /// </summary>
-    public Element<TMsg> OnDrop(TMsg message) { D.Drop = message; D.HasDrop = true; return this; }
+    public Element<TMsg> OnDrop(TMsg message)
+    {
+        Desc.Drop = message;
+        Desc.HasDrop = true;
+        return this;
+    }
 
     /// <summary>
     /// <paramref name="message"/> is sent after a layout gives this element a size other than the one last reported
     /// (its first layout included): read it with <c>Tree.TryGetLaidOutBounds</c> to fit the content to it, as a toolbar
-    /// putting what doesn't fit under More (<c>TryGetBounds</c> still gives the size on screen from before). The app describes again after it, before the frame is shown.
+    /// putting what doesn't fit under More (<c>TryGetBounds</c> still gives the size on screen from before). The app
+    /// describes again after it, before the frame is shown.
     /// </summary>
-    public Element<TMsg> OnResize(TMsg message) { D.Resize = message; D.HasResize = true; return this; }
+    public Element<TMsg> OnResize(TMsg message)
+    {
+        Desc.Resize = message;
+        Desc.HasResize = true;
+        return this;
+    }
 
     /// <summary>
     /// Makes the element a target for files or text dragged in from another app: <paramref name="message"/> is sent
     /// on the drop, with <see cref="DragState.Files"/> or <see cref="DragState.Text"/> holding what was dropped.
     /// </summary>
-    public Element<TMsg> OnFileDrop(TMsg message) { D.FileDrop = message; D.HasFileDrop = true; return this; }
+    public Element<TMsg> OnFileDrop(TMsg message)
+    {
+        Desc.FileDrop = message;
+        Desc.HasFileDrop = true;
+        return this;
+    }
 
-    /// <summary>For a <see cref="Ui{TMsg}.Popup"/>: opens at this window point (logical px) rather than beside its anchor.</summary>
-    public Element<TMsg> At(float x, float y) { D.HasPoint = true; D.Point = new Vector2(x, y); D.MatchAnchorWidth = false; return this; }
+    /// <summary>
+    /// For a <see cref="Ui{TMsg}.Popup"/>: opens at this window point (logical px) rather than beside its anchor.
+    /// </summary>
+    public Element<TMsg> At(float x, float y)
+    {
+        Desc.HasPoint = true;
+        Desc.Point = new Vector2(x, y);
+        Desc.MatchAnchorWidth = false;
+        return this;
+    }
 
     /// <summary>
     /// Turns the element and everything in it off: clicks, hover, presses, drags, typing and assistive
-    /// actions are ignored, Tab skips it, it loses focus, and it is dimmed by the theme's <see cref="UI.Theme.DisabledOpacity"/>.
-    /// Tooltips still show. Reported as disabled in the semantic tree.
+    /// actions are ignored, Tab skips it, it loses focus, and it is dimmed by the theme's
+    /// <see cref="Theme.DisabledOpacity"/>. Tooltips still show. Reported as disabled in the semantic tree.
     /// </summary>
-    public Element<TMsg> Disabled(bool disabled = true) { D.Disabled = disabled; return this; }
+    public Element<TMsg> Disabled(bool disabled = true)
+    {
+        Desc.Disabled = disabled;
+        return this;
+    }
 
     /// <summary>What this element holds is still loading (skeletons stand in for it): a screen reader says so, as
     /// for <c>aria-busy</c>.</summary>
-    public Element<TMsg> Busy(bool busy = true) { D.Busy = busy; return this; }
+    public Element<TMsg> Busy(bool busy = true)
+    {
+        Desc.Busy = busy;
+        return this;
+    }
 
     /// <summary>For an <see cref="Ui{TMsg}.Image"/>: how the image is fitted into the element's box.</summary>
-    public Element<TMsg> Fit(ImageFit fit) { D.Fit = fit; return this; }
+    public Element<TMsg> Fit(ImageFit fit)
+    {
+        Desc.Fit = fit;
+        return this;
+    }
 
     /// <summary>
     /// Text shown in a bubble below this element after the pointer rests on it for <c>UiApp.TooltipDelay</c>; null
     /// for none, so one only some sizes need reads <c>.Tooltip(narrow ? name : null)</c>.
     /// </summary>
-    public Element<TMsg> Tooltip(string? text) { D.Tooltip = text; return this; }
+    public Element<TMsg> Tooltip(string? text)
+    {
+        Desc.Tooltip = text;
+        return this;
+    }
 
     // Semantics ------------------------------------------------------------------------------
 
     /// <summary>
     /// Sets what the element is for accessibility and tools, overriding the role worked out from how it was
-    /// built. <paramref name="isChecked"/> is the state of a checkbox or switch. <see cref="UI.Role.Decoration"/>
+    /// built. <paramref name="isChecked"/> is the state of a checkbox or switch. <see cref="Role.Decoration"/>
     /// leaves the element and its subtree out of the semantic tree.
     /// </summary>
-    public Element<TMsg> Role(Role role, bool isChecked = false) { D.Role = role; D.Checked = isChecked; return this; }
+    public Element<TMsg> Role(Role role, bool isChecked = false)
+    {
+        Desc.Role = role;
+        Desc.Checked = isChecked;
+        return this;
+    }
 
     /// <summary>
     /// The element's accessible name, used instead of its text: for icon-only buttons, or a field described by
     /// a label elsewhere. Pass a string the app keeps (a literal or a field): it is stored, not copied.
     /// </summary>
-    public Element<TMsg> Label(string label) { D.Label = label; D.LabelLength = 0; D.LabelIsFallback = false; return this; }
+    public Element<TMsg> Label(string label)
+    {
+        Desc.Label = label;
+        Desc.LabelLength = 0;
+        Desc.LabelIsFallback = false;
+        return this;
+    }
 
     /// <summary>
     /// The accessible name from a span, copied into this render: a name with a value in it, one per row,
@@ -2862,12 +3892,16 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     {
         int start = _ui.CharCount;
         _ui.AppendChars(label);
-        ref ElementDesc<TMsg> d = ref D;
-        d.Label = null;
-        d.LabelStart = start;
-        d.LabelLength = label.Length;
-        d.LabelIsFallback = false;
-        if (label.IsEmpty) d.Label = "";
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.Label = null;
+        desc.LabelStart = start;
+        desc.LabelLength = label.Length;
+        desc.LabelIsFallback = false;
+        if (label.IsEmpty)
+        {
+            desc.Label = "";
+        }
+
         return this;
     }
 
@@ -2876,28 +3910,50 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// switch. The nearest element with that key counts: the first inside this one's parent, else inside its
     /// grandparent, and so on, so each copy of a component finds its own. <see cref="Label"/> wins.
     /// </summary>
-    public Element<TMsg> LabelledBy(int key) { D.LabelledBy = ElementKeys.Of(key); return this; }
+    public Element<TMsg> LabelledBy(int key)
+    {
+        Desc.LabelledBy = ElementKeys.Of(key);
+        return this;
+    }
 
     /// <inheritdoc cref="LabelledBy(int)"/>
-    public Element<TMsg> LabelledBy(string key) { D.LabelledBy = ElementKeys.Of(key); return this; }
+    public Element<TMsg> LabelledBy(string key)
+    {
+        Desc.LabelledBy = ElementKeys.Of(key);
+        return this;
+    }
 
     /// <summary>
     /// Described by another element's text (ARIA <c>aria-describedby</c>): the hint under a field, the
     /// explanation beside a switch. Found as <see cref="LabelledBy(int)"/> finds its element.
     /// </summary>
-    public Element<TMsg> DescribedBy(int key) { D.DescribedBy = ElementKeys.Of(key); return this; }
+    public Element<TMsg> DescribedBy(int key)
+    {
+        Desc.DescribedBy = ElementKeys.Of(key);
+        return this;
+    }
 
     /// <inheritdoc cref="DescribedBy(int)"/>
-    public Element<TMsg> DescribedBy(string key) { D.DescribedBy = ElementKeys.Of(key); return this; }
+    public Element<TMsg> DescribedBy(string key)
+    {
+        Desc.DescribedBy = ElementKeys.Of(key);
+        return this;
+    }
 
     /// <summary>
     /// What a screen reader says after the name and role, for a hint that isn't on screen. Beats
     /// <see cref="DescribedBy(int)"/>; without either, a tooltip describes the element.
     /// </summary>
-    public Element<TMsg> Description(string description) { D.Description = description; return this; }
+    public Element<TMsg> Description(string description)
+    {
+        Desc.Description = description;
+        return this;
+    }
 }
 
-/// <summary>How element keys are stored: an int key and a string key never collide with each other or with positions.</summary>
+/// <summary>
+/// How element keys are stored: an int key and a string key never collide with each other or with positions.
+/// </summary>
 internal static class ElementKeys
 {
     public static long Of(int key) => (1L << 62) | (uint)key;
@@ -2906,15 +3962,17 @@ internal static class ElementKeys
 
     public static long Of(string key)
     {
-        ulong h = 14695981039346656037UL; // FNV-1a 64
-        foreach (char c in key) { h ^= c; h *= 1099511628211UL; }
-        return (long)((2UL << 62) | (h & 0x3FFF_FFFF_FFFF_FFFFUL));
+        ulong hash = 14695981039346656037UL; // FNV-1a 64
+        foreach (char character in key)
+        { hash ^= character; hash *= 1099511628211UL; }
+
+        return (long)((2UL << 62) | (hash & 0x3FFF_FFFF_FFFF_FFFFUL));
     }
 }
 
 /// <summary>Formats <c>ui.Text($"...")</c> directly into the <see cref="Ui{TMsg}"/> character arena.</summary>
 [InterpolatedStringHandler]
-public ref struct UiTextHandler<TMsg> where TMsg : struct
+public readonly ref struct UiTextHandler<TMsg> where TMsg : struct
 {
     private readonly Ui<TMsg> _ui;
     private readonly IFormatProvider? _provider;
@@ -2924,22 +3982,25 @@ public ref struct UiTextHandler<TMsg> where TMsg : struct
     {
         _ui = ui;
         Start = ui.CharCount;
-        ui.EnsureChars(literalLength + formattedCount * 8);
+        ui.EnsureChars(literalLength + (formattedCount * 8));
     }
 
-    public UiTextHandler(int literalLength, int formattedCount, Ui<TMsg> ui, IFormatProvider? provider) : this(literalLength, formattedCount, ui)
-        => _provider = provider;
+    public UiTextHandler(int literalLength, int formattedCount, Ui<TMsg> ui, IFormatProvider? provider)
+        : this(literalLength, formattedCount, ui)
+    {
+        _provider = provider;
+    }
 
-    public void AppendLiteral(string value) => _ui.AppendChars(value);
-    public void AppendFormatted(string? value) => _ui.AppendChars(value);
-    public void AppendFormatted(ReadOnlySpan<char> value) => _ui.AppendChars(value);
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    public readonly void AppendLiteral(string value) => _ui.AppendChars(value);
+    public readonly void AppendFormatted(string? value) => _ui.AppendChars(value);
+    public readonly void AppendFormatted(ReadOnlySpan<char> value) => _ui.AppendChars(value);
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void AppendFormatted<T>(T value) => AppendFormatted(value, null);
 
     // AggressiveOptimization: the box-free `is ISpanFormattable` pattern relies on the optimising
     // compiler; tier-0 JIT code would box every value type (24 bytes each). NativeAOT is unaffected.
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
-    public void AppendFormatted<T>(T value, string? format)
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    public readonly void AppendFormatted<T>(T value, string? format)
     {
         // Value types implementing ISpanFormattable (numbers, dates, ...) format without boxing.
         if (value is ISpanFormattable)
@@ -2951,9 +4012,12 @@ public ref struct UiTextHandler<TMsg> where TMsg : struct
                     _ui.CharCount += written;
                     return;
                 }
+
                 _ui.GrowChars();
             }
         }
-        _ui.AppendChars(value is IFormattable f ? f.ToString(format, _provider) : value?.ToString());
+
+        _ui.AppendChars(
+            value is IFormattable formattable ? formattable.ToString(format, _provider) : value?.ToString());
     }
 }

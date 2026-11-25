@@ -16,12 +16,23 @@ public static class Links
     {
         // Untrimmed, as the desktop would be given it: " file:..." is not a web page with a space before it.
         if (string.IsNullOrWhiteSpace(address) || char.IsWhiteSpace(address[0]) || char.IsWhiteSpace(address[^1]))
-            return false;
-        foreach (char c in address)
         {
-            if (char.IsControl(c)) return false;
+            return false;
         }
-        if (!Uri.TryCreate(address, UriKind.Absolute, out Uri? uri)) return false;
+
+        foreach (char character in address)
+        {
+            if (char.IsControl(character))
+            {
+                return false;
+            }
+        }
+
+        if (!Uri.TryCreate(address, UriKind.Absolute, out Uri? uri))
+        {
+            return false;
+        }
+
         return uri.Scheme switch
         {
             "http" or "https" => uri.Host.Length > 0 && !uri.IsUnc,

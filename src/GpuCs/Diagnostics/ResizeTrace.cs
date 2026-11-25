@@ -11,12 +11,19 @@ public static class ResizeTrace
 {
     public static readonly bool Enabled = Environment.GetEnvironmentVariable("GPUCS_TRACE_RESIZE") == "1";
     private static readonly long Start = Stopwatch.GetTimestamp();
-    private static readonly object Gate = new();
+    private static readonly Lock Gate = new();
 
     public static void Log(string thread, string message)
     {
-        if (!Enabled) return;
-        double ms = Stopwatch.GetElapsedTime(Start).TotalMilliseconds;
-        lock (Gate) Console.WriteLine($"[resize] {ms,9:F1} ms {thread,-6} {message}");
+        if (!Enabled)
+        {
+            return;
+        }
+
+        double milliseconds = Stopwatch.GetElapsedTime(Start).TotalMilliseconds;
+        lock (Gate)
+        {
+            Console.WriteLine($"[resize] {milliseconds,9:F1} ms {thread,-6} {message}");
+        }
     }
 }

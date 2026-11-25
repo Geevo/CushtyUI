@@ -54,7 +54,9 @@ public sealed partial class Ui<TMsg>
     /// editor draws them, the text selectable and copied with Ctrl+C. Read the state once (from Markdown, say) and
     /// keep it; each render draws it again without reading anything.
     /// </summary>
-    private Element<TMsg> RichTextCore(RichTextState state, RichTextStyle style = default, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> RichTextCore(
+        RichTextState state, RichTextStyle style = default, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         ArgumentNullException.ThrowIfNull(state);
         Source(callerFile, callerLine, callerMember);
@@ -65,14 +67,15 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> root = ColumnCore().Selectable().FillWidth();
         using (root.Begin())
         {
-            RichBlockKind before = (RichBlockKind)255;
-            for (int b = 0; b < state.BlockCount; b++)
+            var before = (RichBlockKind)255;
+            for (int blockIndex = 0; blockIndex < state.BlockCount; blockIndex++)
             {
-                RichBlock block = state.Block(b);
-                RichBlockRow(state, b, block, before, in style, size, color, linkColor, null, editable: false);
+                RichBlock block = state.Block(blockIndex);
+                RichBlockRow(state, blockIndex, block, before, in style, size, color, linkColor, null, editable: false);
                 before = block.Kind;
             }
         }
+
         return root;
     }
 
@@ -82,12 +85,27 @@ public sealed partial class Ui<TMsg>
     /// rather than wrapping, with a scrollbar that shows when one does. A page that wants a header over it (the
     /// language, a copy button) puts this in its own card with <c>fill</c> and <c>padding</c> set to none.
     /// </summary>
-    private Element<TMsg> CodeBlockCore(string code, string language = "", RichTextStyle style = default, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> CodeBlockCore(
+        string code, string language = "", RichTextStyle style = default, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         ArgumentNullException.ThrowIfNull(code);
         Source(callerFile, callerLine, callerMember);
         style = style.WithFaces();
-        float size = style.CodeSize > 0 ? style.CodeSize : style.Size > 0 ? style.Size : Theme.FontSize;
+        float size;
+        if (style.CodeSize > 0)
+        {
+            size = style.CodeSize;
+        }
+        else if (style.Size > 0)
+        {
+            size = style.Size;
+        }
+        else
+        {
+            size = Theme.FontSize;
+        }
+
         CodeColors colors = style.Syntax.IsSet ? style.Syntax : CodeColors.For(Theme);
         Element<TMsg> root = ColumnCore()
             .FillWidth()
@@ -113,11 +131,15 @@ public sealed partial class Ui<TMsg>
                     AppendChars(code.AsSpan(at, length));
                     Element<TMsg> span = NewSpan(start);
                     if (kind != CodeToken.Plain)
+                    {
                         span.TextColor(colors.Of(kind));
+                    }
+
                     at += length;
                 }
             }
         }
+
         return root;
     }
 
@@ -125,7 +147,9 @@ public sealed partial class Ui<TMsg>
     /// A table read from Markdown: a header row in bold, a rule under it and between rows, each cell's inline
     /// marks kept. Columns share the width by how much each holds, as a browser's table does.
     /// </summary>
-    private Element<TMsg> MarkdownTableCore(MarkdownTable table, RichTextStyle style = default, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> MarkdownTableCore(
+        MarkdownTable table, RichTextStyle style = default, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         ArgumentNullException.ThrowIfNull(table);
         Source(callerFile, callerLine, callerMember);
@@ -135,15 +159,21 @@ public sealed partial class Ui<TMsg>
         ColorF linkColor = style.LinkColor.A > 0 ? style.LinkColor : Theme.Accent;
         ColorF rule = style.RuleColor.A > 0 ? style.RuleColor : Theme.Border;
         Span<Track> tracks = stackalloc Track[Math.Min(table.ColumnCount, 32)];
-        for (int c = 0; c < tracks.Length; c++)
-            tracks[c] = Track.Fr(ColumnWeight(table, c));
-        Element<TMsg> root = ColumnCore().FillWidth().Selectable().Role(UI.Role.Table);
+        for (int column = 0; column < tracks.Length; column++)
+        {
+            tracks[column] = Track.Fr(ColumnWeight(table, column));
+        }
+
+        Element<TMsg> root = ColumnCore().FillWidth().Selectable().Role(Role.Table);
         using (root.Begin())
         {
             TableLine(table.Header, -1, table, tracks, in style, size, color, linkColor, rule, header: true);
-            for (int r = 0; r < table.Rows.Count; r++)
-                TableLine(table.Rows[r], r, table, tracks, in style, size, color, linkColor, rule, header: false);
+            for (int row = 0; row < table.Rows.Count; row++)
+            {
+                TableLine(table.Rows[row], row, table, tracks, in style, size, color, linkColor, rule, header: false);
+            }
         }
+
         return root;
     }
 
@@ -153,36 +183,45 @@ public sealed partial class Ui<TMsg>
     {
         int most = table.Header[column].Length;
         // A for loop: foreach over the IReadOnlyList would box its enumerator, a column at a time, every render.
-        for (int r = 0; r < table.Rows.Count; r++)
-            most = Math.Max(most, table.Rows[r][column].Length);
+        for (int row = 0; row < table.Rows.Count; row++)
+        {
+            most = Math.Max(most, table.Rows[row][column].Length);
+        }
+
         return most + 4;
     }
 
     private void TableLine(IReadOnlyList<RichTextState> cells, int row, MarkdownTable table, ReadOnlySpan<Track> tracks,
         in RichTextStyle style, float size, ColorF color, ColorF linkColor, ColorF rule, bool header)
     {
-        Element<TMsg> line = GridCore().Key(row + 1).FillWidth().Columns(tracks).Role(UI.Role.TableRow)
+        Element<TMsg> line = GridCore().Key(row + 1).FillWidth().Columns(tracks).Role(Role.TableRow)
             .Border(new Edges(0, 0, 0, 1), rule);
         using (line.Begin())
         {
-            for (int c = 0; c < tracks.Length; c++)
+            for (int column = 0; column < tracks.Length; column++)
             {
-                RichTextState cell = cells[c];
+                RichTextState cell = cells[column];
                 Element<TMsg> para = ParagraphCore()
-                    .Key(c)
+                    .Key(column)
                     .Wrap()
                     .Padding(new Edges(0, 8, 12, 8))
-                    .TextAlign(table.Alignments[c])
+                    .TextAlign(table.Alignments[column])
                     .Font(header ? style.Bold : style.Regular)
                     .FontSize(size)
                     .TextColor(color)
-                    .Role(header ? UI.Role.ColumnHeader : UI.Role.TableCell);
+                    .Role(header ? Role.ColumnHeader : Role.TableCell);
                 if (style.LineHeight > 0)
+                {
                     para.LineHeight(style.LineHeight);
+                }
+
                 using (para.Begin())
                 {
                     if (cell.BlockCount > 0)
-                        RichSpans(cell, 0, cell.Block(0), header ? style with { Regular = style.Bold } : style, linkColor);
+                    {
+                        RichSpans(
+                            cell, 0, cell.Block(0), header ? style with { Regular = style.Bold } : style, linkColor);
+                    }
                 }
             }
         }
@@ -193,7 +232,9 @@ public sealed partial class Ui<TMsg>
     /// <see cref="CodeBlock"/> and its tables as <see cref="MarkdownTable"/>, a paragraph's space apart. A page
     /// that draws its own code blocks or tables goes through <see cref="MarkdownDocument.Parts"/> itself.
     /// </summary>
-    private Element<TMsg> MarkdownCore(MarkdownDocument document, RichTextStyle style = default, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> MarkdownCore(
+        MarkdownDocument document, RichTextStyle style = default, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         ArgumentNullException.ThrowIfNull(document);
         Source(callerFile, callerLine, callerMember);
@@ -214,6 +255,7 @@ public sealed partial class Ui<TMsg>
                 drawn.Key(i);
             }
         }
+
         return root;
     }
 }

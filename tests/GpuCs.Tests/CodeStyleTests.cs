@@ -7,7 +7,7 @@ public class CodeStyleTests
 {
     private const int MaxColumns = 120;
 
-    private static readonly string[] Rewritten = ["samples/Gallery"];
+    private static readonly string[] Rewritten = ["samples/Gallery", "src"];
 
     [Test]
     public async Task RewrittenCodeKeepsItsLinesTo120Columns()
@@ -47,8 +47,9 @@ public class CodeStyleTests
     {
         foreach (string file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
         {
-            string relative = Path.GetRelativePath(folder, file).Replace('\\', '/');
-            bool generated = relative.StartsWith("obj/") || relative.StartsWith("bin/");
+            // A build's output at any depth: src holds a project a folder, each with its own obj and bin.
+            string[] parts = Path.GetRelativePath(folder, file).Replace('\\', '/').Split('/');
+            bool generated = parts.Contains("obj") || parts.Contains("bin");
             if (!generated)
             {
                 yield return file;

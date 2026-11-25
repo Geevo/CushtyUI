@@ -2,10 +2,14 @@ using System.Globalization;
 
 namespace GpuCs.Text;
 
-/// <summary>Caret movements that need no layout (the element tree handles visual lines: Up/Down, Home/End in multi-line fields).</summary>
+/// <summary>
+/// Caret movements that need no layout (the element tree handles visual lines: Up/Down, Home/End in multi-line fields).
+/// </summary>
 public enum CaretMove : byte { Left, Right, WordLeft, WordRight, Start, End }
 
-/// <summary>Which characters a <see cref="TextEditor"/> takes (typed, pasted or dropped); others are left out.</summary>
+/// <summary>
+/// Which characters a <see cref="TextEditor"/> takes (typed, pasted or dropped); others are left out.
+/// </summary>
 public enum TextFilter : byte
 {
     /// <summary>Anything.</summary>
@@ -23,9 +27,9 @@ public enum TextFilter : byte
 /// to the focused one. Every buffer is reused, so editing allocates nothing once its buffers have
 /// reached their high-water marks.
 /// </summary>
-public sealed class TextEditor
+public sealed class TextEditor(int capacity = 64)
 {
-    private char[] _text;
+    private char[] _text = new char[Math.Max(16, capacity)];
     private int _length;
     private char[] _preedit = new char[16];
     private int _preeditLength;
@@ -49,8 +53,6 @@ public sealed class TextEditor
     /// <summary>Undo steps kept; the oldest are forgotten beyond this.</summary>
     public const int MaxUndo = 500;
 
-    public TextEditor(int capacity = 64) => _text = new char[Math.Max(16, capacity)];
-
     public TextEditor(string text) : this(text.Length * 2) => SetText(text);
 
     /// <summary>The text (a view of a reused buffer: copy it if you keep it).</summary>
@@ -65,7 +67,11 @@ public sealed class TextEditor
     {
         get
         {
-            if (_value == null || _valueVersion != TextVersion) (_value, _valueVersion) = (_length == 0 ? "" : new string(Text), TextVersion);
+            if (_value == null || _valueVersion != TextVersion)
+            {
+                (_value, _valueVersion) = (_length == 0 ? "" : new string(Text), TextVersion);
+            }
+
             return _value;
         }
         set => SetText(value);
@@ -79,23 +85,42 @@ public sealed class TextEditor
 
     /// <summary>
     /// The misspelled word at (or just before) <paramref name="index"/>, with up to five suggestions; null if that
-    /// word is spelled right, or the field isn't checked. For a context menu: pass the caret, or the index under the press.
+    /// word is spelled right, or the field isn't checked. For a context menu: pass the caret, or the index under the
+    /// press.
     /// </summary>
     public Misspelling? SpellingAt(int index)
     {
-        if (SpellMarks?.Checker is not { } checker) return null;
-        int k = SpellMarks.MarkAt(index);
-        if (k < 0) return null;
-        int a = SpellMarks.StartOf(k), e = SpellMarks.EndOf(k);
-        if (e > _length) return null;
-        ReadOnlySpan<char> word = Text[a..e];
-        return new Misspelling(a, e, word.ToString(), checker.Suggest(word));
+        if (SpellMarks?.Checker is not { } checker)
+        {
+            return null;
+        }
+
+        int mark = SpellMarks.MarkAt(index);
+        if (mark < 0)
+        {
+            return null;
+        }
+
+        int markStart = SpellMarks.StartOf(mark), markEnd = SpellMarks.EndOf(mark);
+        if (markEnd > _length)
+        {
+            return null;
+        }
+
+        ReadOnlySpan<char> word = Text[markStart..markEnd];
+        return new Misspelling(markStart, markEnd, word.ToString(), checker.Suggest(word));
     }
 
-    /// <summary>Replaces a misspelled word with <paramref name="replacement"/> (a suggestion), as one undo step.</summary>
+    /// <summary>
+    /// Replaces a misspelled word with <paramref name="replacement"/> (a suggestion), as one undo step.
+    /// </summary>
     public void ReplaceSpelling(in Misspelling misspelling, string replacement)
     {
-        if (misspelling.End > _length || !Text[misspelling.Start..misspelling.End].SequenceEqual(misspelling.Word)) return;
+        if (misspelling.End > _length || !Text[misspelling.Start..misspelling.End].SequenceEqual(misspelling.Word))
+        {
+            return;
+        }
+
         _coalesce = false;
         Replace(misspelling.Start, misspelling.End - misspelling.Start, replacement, typing: false);
         _coalesce = false;
@@ -115,7 +140,9 @@ public sealed class TextEditor
     /// <summary>Cursor inside the composition (UTF-16 index into <see cref="Preedit"/>).</summary>
     public int PreeditCursor { get; private set; }
 
-    /// <summary>Newlines are kept (Enter inserts one). Single-line fields turn pasted line breaks into spaces.</summary>
+    /// <summary>
+    /// Newlines are kept (Enter inserts one). Single-line fields turn pasted line breaks into spaces.
+    /// </summary>
     public bool Multiline { get; set; }
 
     /// <summary>
@@ -144,7 +171,11 @@ public sealed class TextEditor
         get => _keepsUndo;
         set
         {
-            if (value == _keepsUndo) return;
+            if (value == _keepsUndo)
+            {
+                return;
+            }
+
             _keepsUndo = value;
             if (!value)
             {
@@ -160,11 +191,11 @@ public sealed class TextEditor
     /// <summary>Which characters typing and pasting put in (<see cref="SetText"/> takes anything).</summary>
     public TextFilter Filter { get; set; }
 
-    /// <summary>True if <paramref name="c"/> passes <paramref name="filter"/>.</summary>
-    public static bool Accepts(TextFilter filter, char c) => filter switch
+    /// <summary>True if <paramref name="character"/> passes <paramref name="filter"/>.</summary>
+    public static bool Accepts(TextFilter filter, char character) => filter switch
     {
-        TextFilter.Number => char.IsAsciiDigit(c) || c is '-' or '+' or '.' or ',' or '\u2212',
-        TextFilter.Hex => char.IsAsciiHexDigit(c) || c == '#',
+        TextFilter.Number => char.IsAsciiDigit(character) || character is '-' or '+' or '.' or ',' or '\u2212',
+        TextFilter.Hex => char.IsAsciiHexDigit(character) || character == '#',
         _ => true,
     };
 
@@ -197,7 +228,11 @@ public sealed class TextEditor
     {
         index = Math.Clamp(index, 0, _length);
         int anchor = extend ? Anchor : index;
-        if (index == Caret && anchor == Anchor) return;
+        if (index == Caret && anchor == Anchor)
+        {
+            return;
+        }
+
         Caret = index;
         Anchor = anchor;
         _coalesce = false;
@@ -217,7 +252,11 @@ public sealed class TextEditor
     /// <summary>Selects the word (or run of spaces/punctuation) around <paramref name="index"/>.</summary>
     public void SelectWord(int index)
     {
-        if (_length == 0) return;
+        if (_length == 0)
+        {
+            return;
+        }
+
         (int start, int end) = WordAt(_text.AsSpan(0, _length), index);
         Select(start, end);
     }
@@ -230,6 +269,7 @@ public sealed class TextEditor
             MoveTo(move == CaretMove.Left ? SelectionStart : SelectionEnd);
             return;
         }
+
         MoveTo(Target(move), extend);
     }
 
@@ -249,99 +289,179 @@ public sealed class TextEditor
     // No allocation: StringInfo's span overload walks the text in place.
     private const int GraphemeWindow = 512;
 
-    private int NextStop(int i) => NextStop(_text.AsSpan(0, _length), i);
+    private int NextStop(int index) => NextStop(_text.AsSpan(0, _length), index);
 
-    private int PreviousStop(int i) => PreviousStop(_text.AsSpan(0, _length), i);
+    private int PreviousStop(int index) => PreviousStop(_text.AsSpan(0, _length), index);
 
-    /// <summary>The grapheme cluster boundary after <paramref name="i"/> in <paramref name="text"/>.</summary>
-    public static int NextStop(ReadOnlySpan<char> text, int i) =>
-        i >= text.Length ? text.Length : i + Math.Max(1, StringInfo.GetNextTextElementLength(text[i..]));
+    /// <summary>The grapheme cluster boundary after <paramref name="index"/> in <paramref name="text"/>.</summary>
+    public static int NextStop(ReadOnlySpan<char> text, int index) =>
+        index >= text.Length ? text.Length : index + Math.Max(1, StringInfo.GetNextTextElementLength(text[index..]));
 
-    /// <summary>The grapheme cluster boundary before <paramref name="i"/> in <paramref name="text"/>.</summary>
-    public static int PreviousStop(ReadOnlySpan<char> text, int i)
+    /// <summary>The grapheme cluster boundary before <paramref name="index"/> in <paramref name="text"/>.</summary>
+    public static int PreviousStop(ReadOnlySpan<char> text, int index)
     {
-        if (i <= 0) return 0;
-        if (i > text.Length) i = text.Length;
+        if (index <= 0)
+        {
+            return 0;
+        }
+
+        if (index > text.Length)
+        {
+            index = text.Length;
+        }
         // Boundaries are found scanning forward from a known one: the start of the line (or of a window
         // before i, so a huge paragraph doesn't cost O(n) per key; a cluster longer than the window
         // is then stepped through in pieces).
-        int from = Math.Max(0, i - GraphemeWindow);
-        int newline = text[from..(i - 1)].LastIndexOf('\n');
-        if (newline >= 0) from += newline + 1;
-        else if (from > 0 && char.IsLowSurrogate(text[from])) from++;
+        int from = Math.Max(0, index - GraphemeWindow);
+        int newline = text[from..(index - 1)].LastIndexOf('\n');
+        if (newline >= 0)
+        {
+            from += newline + 1;
+        }
+        else if (from > 0 && char.IsLowSurrogate(text[from]))
+        {
+            from++;
+        }
+
         int stop = from;
         while (true)
         {
             int next = stop + Math.Max(1, StringInfo.GetNextTextElementLength(text[stop..]));
-            if (next >= i) return stop;
+            if (next >= index)
+            {
+                return stop;
+            }
+
             stop = next;
         }
     }
 
-    /// <summary>The grapheme cluster boundary nearest at or before <paramref name="i"/> (i itself if it is one).</summary>
-    public static int SnapStop(ReadOnlySpan<char> text, int i)
+    /// <summary>
+    /// The grapheme cluster boundary nearest at or before <paramref name="index"/> (i itself if it is one).
+    /// </summary>
+    public static int SnapStop(ReadOnlySpan<char> text, int index)
     {
-        if (i <= 0) return 0;
-        if (i >= text.Length) return text.Length;
-        int before = PreviousStop(text, i);
-        return NextStop(text, before) == i ? i : before;
+        if (index <= 0)
+        {
+            return 0;
+        }
+
+        if (index >= text.Length)
+        {
+            return text.Length;
+        }
+
+        int before = PreviousStop(text, index);
+        return NextStop(text, before) == index ? index : before;
     }
 
     /// <summary>The word (or run of spaces/punctuation) around <paramref name="index"/>, within its line.</summary>
     public static (int Start, int End) WordAt(ReadOnlySpan<char> text, int index)
     {
-        if (text.IsEmpty) return (0, 0);
+        if (text.IsEmpty)
+        {
+            return (0, 0);
+        }
+
         index = Math.Clamp(index, 0, text.Length);
         int at = index == text.Length ? index - 1 : index;
         int kind = Kind(text[at]);
         int start = at, end = at + 1;
-        while (start > 0 && Kind(text[start - 1]) == kind && text[start - 1] != '\n') start--;
-        while (end < text.Length && Kind(text[end]) == kind && text[end] != '\n') end++;
+        while (start > 0 && Kind(text[start - 1]) == kind && text[start - 1] != '\n')
+        {
+            start--;
+        }
+
+        while (end < text.Length && Kind(text[end]) == kind && text[end] != '\n')
+        {
+            end++;
+        }
+
         return (start, end);
     }
 
-    /// <summary>Start of the word before <paramref name="i"/> (skipping spaces first), like Ctrl+Left.</summary>
-    public static int WordStart(ReadOnlySpan<char> text, int i)
+    /// <summary>Start of the word before <paramref name="index"/> (skipping spaces first), like Ctrl+Left.</summary>
+    public static int WordStart(ReadOnlySpan<char> text, int index)
     {
-        while (i > 0 && Kind(text[i - 1]) == 0) i--;
-        if (i == 0) return 0;
-        int kind = Kind(text[i - 1]);
-        while (i > 0 && Kind(text[i - 1]) == kind) i--;
-        return i;
+        while (index > 0 && Kind(text[index - 1]) == 0)
+        {
+            index--;
+        }
+
+        if (index == 0)
+        {
+            return 0;
+        }
+
+        int kind = Kind(text[index - 1]);
+        while (index > 0 && Kind(text[index - 1]) == kind)
+        {
+            index--;
+        }
+
+        return index;
     }
 
-    /// <summary>End of the word after <paramref name="i"/> (skipping spaces first), like Ctrl+Right.</summary>
-    public static int WordEnd(ReadOnlySpan<char> text, int i)
+    /// <summary>End of the word after <paramref name="index"/> (skipping spaces first), like Ctrl+Right.</summary>
+    public static int WordEnd(ReadOnlySpan<char> text, int index)
     {
-        while (i < text.Length && Kind(text[i]) == 0) i++;
-        if (i == text.Length) return text.Length;
-        int kind = Kind(text[i]);
-        while (i < text.Length && Kind(text[i]) == kind) i++;
-        return i;
+        while (index < text.Length && Kind(text[index]) == 0)
+        {
+            index++;
+        }
+
+        if (index == text.Length)
+        {
+            return text.Length;
+        }
+
+        int kind = Kind(text[index]);
+        while (index < text.Length && Kind(text[index]) == kind)
+        {
+            index++;
+        }
+
+        return index;
     }
 
     // Backspace removes the previous cluster, except that a trailing combining mark goes on its own
     // (e + U+0301, a Devanagari vowel sign), so typing a mark and then Backspace takes back just
     // the mark. Variation selectors and the keycap mark stay part of their emoji.
-    private int BackspaceStop(int i)
+    private int BackspaceStop(int index)
     {
-        int stop = PreviousStop(i);
-        if (i - stop < 2) return stop;
-        int last = char.IsLowSurrogate(_text[i - 1]) && char.IsHighSurrogate(_text[i - 2]) ? i - 2 : i - 1;
-        int cp = i - last == 2 ? char.ConvertToUtf32(_text[last], _text[last + 1]) : _text[last];
-        bool mark = CharUnicodeInfo.GetUnicodeCategory(cp) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
-        bool emojiPart = cp is (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0100 and <= 0xE01EF) or 0x20E3;
+        int stop = PreviousStop(index);
+        if (index - stop < 2)
+        {
+            return stop;
+        }
+
+        int last = char.IsLowSurrogate(_text[index - 1]) && char.IsHighSurrogate(_text[index - 2])
+            ? index - 2
+            : index - 1;
+        int codePoint = index - last == 2 ? char.ConvertToUtf32(_text[last], _text[last + 1]) : _text[last];
+        bool mark = CharUnicodeInfo.GetUnicodeCategory(codePoint) is UnicodeCategory.NonSpacingMark
+            or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
+        bool emojiPart = codePoint is (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0100 and <= 0xE01EF) or 0x20E3;
         return mark && !emojiPart ? last : stop;
     }
 
     // 0 = space, 1 = word character, 2 = punctuation/symbol.
-    private static int Kind(char c) => char.IsWhiteSpace(c) ? 0 : char.IsLetterOrDigit(c) || c == '_' || char.IsSurrogate(c) ? 1 : 2;
+    private static int Kind(char character)
+    {
+        if (char.IsWhiteSpace(character))
+        {
+            return 0;
+        }
 
-    /// <summary>Start of the word before <paramref name="i"/> (skipping spaces first), like Ctrl+Left.</summary>
-    public int WordStart(int i) => WordStart(_text.AsSpan(0, _length), i);
+        bool word = char.IsLetterOrDigit(character) || character == '_' || char.IsSurrogate(character);
+        return word ? 1 : 2;
+    }
 
-    /// <summary>End of the word after <paramref name="i"/> (skipping spaces first), like Ctrl+Right.</summary>
-    public int WordEnd(int i) => WordEnd(_text.AsSpan(0, _length), i);
+    /// <summary>Start of the word before <paramref name="index"/> (skipping spaces first), like Ctrl+Left.</summary>
+    public int WordStart(int index) => WordStart(_text.AsSpan(0, _length), index);
+
+    /// <summary>End of the word after <paramref name="index"/> (skipping spaces first), like Ctrl+Right.</summary>
+    public int WordEnd(int index) => WordEnd(_text.AsSpan(0, _length), index);
 
     // Editing ----------------------------------------------------------------------------------
 
@@ -351,47 +471,98 @@ public sealed class TextEditor
         if (Filter != TextFilter.None && text.Length > 0)
         {
             Span<char> kept = text.Length <= 256 ? stackalloc char[text.Length] : new char[text.Length];
-            int n = 0;
-            foreach (char c in text) if (Accepts(Filter, c)) kept[n++] = c;
-            if (n == 0) return; // nothing of it goes in: the selection stays
-            InsertCore(kept[..n]);
+            int keptLength = 0;
+            foreach (char character in text)
+            {
+                if (Accepts(Filter, character))
+                {
+                    kept[keptLength++] = character;
+                }
+            }
+
+            if (keptLength == 0)
+            {
+                return; // nothing of it goes in: the selection stays
+            }
+
+            InsertCore(kept[..keptLength]);
             return;
         }
+
         InsertCore(text);
     }
 
     private void InsertCore(ReadOnlySpan<char> text)
     {
-        if (text.IsEmpty && !HasSelection) return;
+        if (text.IsEmpty && !HasSelection)
+        {
+            return;
+        }
+
         int start = SelectionStart, removed = SelectionEnd - start;
         int room = MaxLength - (_length - removed);
-        if (room <= 0 && removed == 0) return;
+        if (room <= 0 && removed == 0)
+        {
+            return;
+        }
+
         Replace(start, removed, text.Length > room ? text[..Math.Max(0, room)] : text, typing: true);
     }
 
-    /// <summary>Backspace: deletes the selection, else the character (or with <paramref name="word"/>, the word) before the caret.</summary>
+    /// <summary>
+    /// Backspace: deletes the selection, else the character (or with <paramref name="word"/>, the word) before the
+    /// caret.
+    /// </summary>
     public void DeleteBackward(bool word = false)
     {
-        if (HasSelection) { Replace(SelectionStart, SelectionEnd - SelectionStart, default, typing: false); return; }
+        if (HasSelection)
+        {
+            Replace(SelectionStart, SelectionEnd - SelectionStart, default, typing: false);
+            return;
+        }
+
         int from = word ? WordStart(Caret) : BackspaceStop(Caret);
-        if (from == Caret) return;
+        if (from == Caret)
+        {
+            return;
+        }
+
         Replace(from, Caret - from, default, typing: false, deleting: !word);
     }
 
     /// <summary>Delete: deletes the selection, else the character (or word) after the caret.</summary>
     public void DeleteForward(bool word = false)
     {
-        if (HasSelection) { Replace(SelectionStart, SelectionEnd - SelectionStart, default, typing: false); return; }
+        if (HasSelection)
+        {
+            Replace(SelectionStart, SelectionEnd - SelectionStart, default, typing: false);
+            return;
+        }
+
         int to = word ? WordEnd(Caret) : NextStop(Caret);
-        if (to == Caret) return;
+        if (to == Caret)
+        {
+            return;
+        }
+
         Replace(Caret, to - Caret, default, typing: false, deleting: !word);
     }
 
-    /// <summary>Sets the IME composition (shown at the caret, replacing the selection on commit). Empty ends it.</summary>
+    /// <summary>
+    /// Sets the IME composition (shown at the caret, replacing the selection on commit). Empty ends it.
+    /// </summary>
     public void SetPreedit(ReadOnlySpan<char> text, int cursor)
     {
-        if (text.SequenceEqual(Preedit) && cursor == PreeditCursor) return;
-        if (_preedit.Length < text.Length) _preedit = new char[Math.Max(_preedit.Length * 2, text.Length)];
+        if (text.SequenceEqual(Preedit) && cursor == PreeditCursor)
+        {
+            return;
+        }
+
+        if (_preedit.Length < text.Length)
+        {
+            _preedit = new char[Math.Max(_preedit.Length * 2, text.Length)];
+        }
+
         text.CopyTo(_preedit);
         _preeditLength = text.Length;
         PreeditCursor = Math.Clamp(cursor < 0 ? text.Length : cursor, 0, text.Length);
@@ -402,16 +573,20 @@ public sealed class TextEditor
     {
         int insertLength = insert.Length; // single-line: line breaks become spaces (same length)
         // Record for undo (before mutating).
-        if (KeepsUndo) Record(start, removeLength, insert, typing, deleting);
+        if (KeepsUndo)
+        {
+            Record(start, removeLength, insert, typing, deleting);
+        }
 
         EnsureCapacity(_length - removeLength + insertLength);
         int tail = _length - (start + removeLength);
         Array.Copy(_text, start + removeLength, _text, start + insertLength, tail);
         for (int i = 0; i < insertLength; i++)
         {
-            char c = insert[i];
-            _text[start + i] = !Multiline && (c == '\n' || c == '\r') ? ' ' : c;
+            char character = insert[i];
+            _text[start + i] = !Multiline && (character == '\n' || character == '\r') ? ' ' : character;
         }
+
         _length = _length - removeLength + insertLength;
         Caret = Anchor = start + insertLength;
         Changed(text: true);
@@ -424,9 +599,14 @@ public sealed class TextEditor
         if (_editCount > 0)
         {
             ref Edit last = ref _edits[_editCount - 1];
-            bool atTop = last.InsertedStart + last.InsertedLength == _undoTop || last.RemovedStart + last.RemovedLength == _undoTop;
+            bool atTop = last.InsertedStart + last.InsertedLength == _undoTop
+                || last.RemovedStart + last.RemovedLength == _undoTop;
             // Typing: extends the last insertion if it continues it and doesn't start a new word.
-            if (_coalesce && typing && last.Typing && removeLength == 0 && last.InsertedStart + last.InsertedLength == _undoTop
+            if (_coalesce
+                && typing
+                && last.Typing
+                && removeLength == 0
+                && last.InsertedStart + last.InsertedLength == _undoTop
                 && start == last.Pos + last.InsertedLength && !StartsWord(insert, start))
             {
                 AppendUndo(insert);
@@ -440,13 +620,15 @@ public sealed class TextEditor
                 if (start + removeLength == last.Pos) // Backspace: prepend
                 {
                     EnsureUndo(removeLength);
-                    Array.Copy(_undoChars, last.RemovedStart, _undoChars, last.RemovedStart + removeLength, last.RemovedLength);
+                    Array.Copy(_undoChars, last.RemovedStart, _undoChars, last.RemovedStart + removeLength,
+                        last.RemovedLength);
                     _text.AsSpan(start, removeLength).CopyTo(_undoChars.AsSpan(last.RemovedStart));
                     _undoTop += removeLength;
                     last.RemovedLength += removeLength;
                     last.Pos = start;
                     return;
                 }
+
                 if (start == last.Pos) // Delete: append
                 {
                     AppendUndo(_text.AsSpan(start, removeLength));
@@ -455,25 +637,32 @@ public sealed class TextEditor
                 }
             }
         }
+
         if (_editCount == _edits.Length)
         {
-            if (_editCount >= MaxUndo) DropOldest(_editCount / 2);
-            else Array.Resize(ref _edits, _edits.Length * 2);
+            if (_editCount >= MaxUndo)
+            {
+                DropOldest(_editCount / 2);
+            }
+            else
+            {
+                Array.Resize(ref _edits, _edits.Length * 2);
+            }
         }
         // Make room first: compacting while the new entry is half written would copy its unwritten
         // (or a recycled slot's stale) character ranges.
         EnsureUndo(removeLength + insert.Length);
-        ref Edit e = ref _edits[_editCount++];
-        e.Pos = start;
-        e.CaretBefore = Caret;
-        e.AnchorBefore = Anchor;
-        e.Typing = typing;
-        e.Deleting = deleting;
-        e.RemovedStart = _undoTop;
-        e.RemovedLength = removeLength;
+        ref Edit edit = ref _edits[_editCount++];
+        edit.Pos = start;
+        edit.CaretBefore = Caret;
+        edit.AnchorBefore = Anchor;
+        edit.Typing = typing;
+        edit.Deleting = deleting;
+        edit.RemovedStart = _undoTop;
+        edit.RemovedLength = removeLength;
         AppendUndo(_text.AsSpan(start, removeLength));
-        e.InsertedStart = _undoTop;
-        e.InsertedLength = insert.Length;
+        edit.InsertedStart = _undoTop;
+        edit.InsertedLength = insert.Length;
         AppendUndo(insert);
         _coalesce = typing || deleting;
     }
@@ -491,9 +680,16 @@ public sealed class TextEditor
 
     private void EnsureUndo(int extra)
     {
-        if (_undoTop + extra <= _undoChars.Length) return;
+        if (_undoTop + extra <= _undoChars.Length)
+        {
+            return;
+        }
+
         Compact();
-        if (_undoTop + extra > _undoChars.Length) Array.Resize(ref _undoChars, Math.Max(_undoChars.Length * 2, _undoTop + extra));
+        if (_undoTop + extra > _undoChars.Length)
+        {
+            Array.Resize(ref _undoChars, Math.Max(_undoChars.Length * 2, _undoTop + extra));
+        }
     }
 
     // Packs the characters of live edits (drops those of a discarded redo branch).
@@ -502,14 +698,15 @@ public sealed class TextEditor
         int top = 0;
         for (int i = 0; i < _editCount; i++)
         {
-            ref Edit e = ref _edits[i];
-            Array.Copy(_undoChars, e.RemovedStart, _undoChars, top, e.RemovedLength);
-            e.RemovedStart = top;
-            top += e.RemovedLength;
-            Array.Copy(_undoChars, e.InsertedStart, _undoChars, top, e.InsertedLength);
-            e.InsertedStart = top;
-            top += e.InsertedLength;
+            ref Edit edit = ref _edits[i];
+            Array.Copy(_undoChars, edit.RemovedStart, _undoChars, top, edit.RemovedLength);
+            edit.RemovedStart = top;
+            top += edit.RemovedLength;
+            Array.Copy(_undoChars, edit.InsertedStart, _undoChars, top, edit.InsertedLength);
+            edit.InsertedStart = top;
+            top += edit.InsertedLength;
         }
+
         _undoTop = top;
     }
 
@@ -522,11 +719,15 @@ public sealed class TextEditor
 
     public bool Undo()
     {
-        if (!CanUndo) return false;
-        ref Edit e = ref _edits[_editCount - _undone - 1];
-        Splice(e.Pos, e.InsertedLength, _undoChars.AsSpan(e.RemovedStart, e.RemovedLength));
-        Caret = e.CaretBefore;
-        Anchor = e.AnchorBefore;
+        if (!CanUndo)
+        {
+            return false;
+        }
+
+        ref Edit edit = ref _edits[_editCount - _undone - 1];
+        Splice(edit.Pos, edit.InsertedLength, _undoChars.AsSpan(edit.RemovedStart, edit.RemovedLength));
+        Caret = edit.CaretBefore;
+        Anchor = edit.AnchorBefore;
         _undone++;
         _coalesce = false;
         Changed(text: true);
@@ -535,10 +736,14 @@ public sealed class TextEditor
 
     public bool Redo()
     {
-        if (!CanRedo) return false;
-        ref Edit e = ref _edits[_editCount - _undone];
-        Splice(e.Pos, e.RemovedLength, _undoChars.AsSpan(e.InsertedStart, e.InsertedLength));
-        Caret = Anchor = e.Pos + e.InsertedLength;
+        if (!CanRedo)
+        {
+            return false;
+        }
+
+        ref Edit edit = ref _edits[_editCount - _undone];
+        Splice(edit.Pos, edit.RemovedLength, _undoChars.AsSpan(edit.InsertedStart, edit.InsertedLength));
+        Caret = Anchor = edit.Pos + edit.InsertedLength;
         _undone--;
         _coalesce = false;
         Changed(text: true);
@@ -550,19 +755,30 @@ public sealed class TextEditor
         EnsureCapacity(_length - removeLength + insert.Length);
         Array.Copy(_text, start + removeLength, _text, start + insert.Length, _length - start - removeLength);
         insert.CopyTo(_text.AsSpan(start));
-        if (!Multiline) _text.AsSpan(start, insert.Length).Replace('\n', ' ');
+        if (!Multiline)
+        {
+            _text.AsSpan(start, insert.Length).Replace('\n', ' ');
+        }
+
         _length += insert.Length - removeLength;
     }
 
     private void EnsureCapacity(int length)
     {
-        if (_text.Length >= length) return;
+        if (_text.Length >= length)
+        {
+            return;
+        }
+
         Array.Resize(ref _text, Math.Max(_text.Length * 2, length));
     }
 
     private void Changed(bool text)
     {
         Version++;
-        if (text) TextVersion++;
+        if (text)
+        {
+            TextVersion++;
+        }
     }
 }

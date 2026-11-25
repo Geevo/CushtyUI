@@ -10,7 +10,9 @@ public enum FileDialogKind : byte
     Folder,
 }
 
-/// <summary>A filter in an open or save dialog: a name and file extensions separated by ';' ("png;jpg"), or "*".</summary>
+/// <summary>
+/// A filter in an open or save dialog: a name and file extensions separated by ';' ("png;jpg"), or "*".
+/// </summary>
 public readonly record struct FileFilter(string Name, string Pattern);
 
 /// <summary>What a native file dialog asks for.</summary>

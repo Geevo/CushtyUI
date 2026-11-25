@@ -21,11 +21,13 @@ public static class DevTools
     /// Whether they're on without being asked for, as in <c>dotnet build</c> and <c>dotnet run</c>: the inspector's
     /// shortcut works. A published build needs <c>GPUCS_DEVTOOLS=1</c> in the environment.
     /// </summary>
-    public static bool IsOn => IsEnabled && s_on;
-
-    private static readonly bool s_on = !AppContext.TryGetSwitch("GpuCs.DevTools.AskFirst", out bool ask) || !ask
+    public static bool IsOn { get => IsEnabled && field; } = !AskFirst
         || Environment.GetEnvironmentVariable("GPUCS_DEVTOOLS") is "1" or "true";
 
+    // Set in published builds, where the tools wait to be asked for.
+    private static bool AskFirst => AppContext.TryGetSwitch("GpuCs.DevTools.AskFirst", out bool ask) && ask;
+
     /// <summary>What a build without them says when asked for them.</summary>
-    public const string NotInThisBuild = "gpu-cs's developer tools aren't in this build (it was built with -p:GpuCsDevTools=false).";
+    public const string NotInThisBuild =
+        "gpu-cs's developer tools aren't in this build (it was built with -p:GpuCsDevTools=false).";
 }

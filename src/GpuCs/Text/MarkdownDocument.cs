@@ -8,7 +8,9 @@ public enum MarkdownPartKind : byte
     /// <summary>Paragraphs, headings, lists and quotes, in <see cref="MarkdownPart.Rich"/>.</summary>
     Rich,
 
-    /// <summary>A fenced code block: <see cref="MarkdownPart.Code"/> and its <see cref="MarkdownPart.Language"/>.</summary>
+    /// <summary>
+    /// A fenced code block: <see cref="MarkdownPart.Code"/> and its <see cref="MarkdownPart.Language"/>.
+    /// </summary>
     Code,
 
     /// <summary>A GitHub table: <see cref="MarkdownPart.Table"/>.</summary>
@@ -106,27 +108,30 @@ public sealed class MarkdownDocument
     {
         string[] lines = markdown.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         var rich = new StringBuilder();
-        int i = 0;
-        while (i < lines.Length)
+        int lineIndex = 0;
+        while (lineIndex < lines.Length)
         {
-            string line = lines[i];
+            string line = lines[lineIndex];
             if (FenceOpening(line, out char fence, out int fenceLength, out int indent, out string language))
             {
-                i = ReadFence(lines, i + 1, fence, fenceLength, indent, out string code);
+                lineIndex = ReadFence(lines, lineIndex + 1, fence, fenceLength, indent, out string code);
                 FlushRich(rich);
                 _parts.Add(MarkdownPart.OfCode(code, language));
                 continue;
             }
-            if (i + 1 < lines.Length && !InParagraph(lines, i)
-                && TableStart(line, lines[i + 1], out TextAlign[]? aligns) && Fits(Cells(line), aligns!.Length))
+
+            if (lineIndex + 1 < lines.Length && !InParagraph(lines, lineIndex)
+                && TableStart(line, lines[lineIndex + 1], out TextAlign[]? aligns) && Fits(Cells(line), aligns!.Length))
             {
                 FlushRich(rich);
-                i = ReadTable(lines, i, aligns!);
+                lineIndex = ReadTable(lines, lineIndex, aligns!);
                 continue;
             }
+
             rich.Append(line).Append('\n');
-            i++;
+            lineIndex++;
         }
+
         FlushRich(rich);
     }
 
@@ -137,13 +142,16 @@ public sealed class MarkdownDocument
             rich.Clear();
             return;
         }
+
         _parts.Add(MarkdownPart.OfRich(RichTextState.FromMarkdown(rich.ToString().TrimEnd('\n'))));
         rich.Clear();
     }
 
     // A table may not start in the middle of a paragraph's lines, as GitHub reads it.
-    private static bool InParagraph(string[] lines, int i) =>
-        i > 0 && !string.IsNullOrWhiteSpace(lines[i - 1]) && !lines[i - 1].TrimStart().StartsWith('#');
+    private static bool InParagraph(string[] lines, int lineIndex) =>
+        lineIndex > 0
+            && !string.IsNullOrWhiteSpace(lines[lineIndex - 1])
+            && !lines[lineIndex - 1].TrimStart().StartsWith('#');
 
     // ---- Fenced code ----
 
@@ -154,46 +162,70 @@ public sealed class MarkdownDocument
         language = "";
         indent = 0;
         while (indent < line.Length && line[indent] == ' ')
+        {
             indent++;
+        }
+
         if (indent > 3 || indent >= line.Length || line[indent] is not ('`' or '~'))
+        {
             return false;
+        }
+
         fence = line[indent];
         int at = indent;
         while (at < line.Length && line[at] == fence)
+        {
             at++;
+        }
+
         length = at - indent;
         if (length < 3)
+        {
             return false;
+        }
+
         string info = line[at..].Trim();
         if (fence == '`' && info.Contains('`'))
+        {
             return false;
+        }
+
         int space = info.IndexOfAny([' ', '\t', '{']);
         language = space < 0 ? info : info[..space];
         return true;
     }
 
-    private static int ReadFence(string[] lines, int i, char fence, int fenceLength, int indent, out string code)
+    private static int ReadFence(string[] lines, int lineIndex, char fence, int fenceLength, int indent,
+        out string code)
     {
         var text = new StringBuilder();
-        for (; i < lines.Length; i++)
+        for (; lineIndex < lines.Length; lineIndex++)
         {
-            string line = lines[i];
+            string line = lines[lineIndex];
             string trimmed = line.TrimStart(' ');
             if (line.Length - trimmed.Length <= 3 && trimmed.Length >= fenceLength
                 && trimmed.AsSpan().TrimEnd().IndexOfAnyExcept(fence) < 0 && trimmed.TrimEnd().Length >= fenceLength)
             {
-                i++;
+                lineIndex++;
                 break;
             }
+
             int drop = 0;
             while (drop < indent && drop < line.Length && line[drop] == ' ')
+            {
                 drop++;
+            }
+
             if (text.Length > 0)
+            {
                 text.Append('\n');
+            }
+
             text.Append(line, drop, line.Length - drop);
         }
+
         code = text.ToString();
-        return i;
+        return lineIndex;
     }
 
     // ---- Tables ----
@@ -202,75 +234,98 @@ public sealed class MarkdownDocument
     {
         aligns = null;
         if (!header.Contains('|'))
+        {
             return false;
+        }
+
         List<string> marks = Cells(delimiter);
         if (marks.Count == 0 || marks.Count != Cells(header).Count)
-            return false;
-        aligns = new TextAlign[marks.Count];
-        for (int c = 0; c < marks.Count; c++)
         {
-            string mark = marks[c];
+            return false;
+        }
+
+        aligns = new TextAlign[marks.Count];
+        for (int column = 0; column < marks.Count; column++)
+        {
+            string mark = marks[column];
             string dashes = mark.Trim(':');
             if (dashes.Length == 0 || dashes.AsSpan().IndexOfAnyExcept('-') >= 0)
+            {
                 return false;
+            }
+
             bool left = mark.StartsWith(':');
             bool right = mark.EndsWith(':');
-            aligns[c] = (left, right) switch
+            aligns[column] = (left, right) switch
             {
                 (true, true) => TextAlign.Center,
                 (false, true) => TextAlign.End,
                 _ => TextAlign.Start,
             };
         }
+
         return true;
     }
 
-    private int ReadTable(string[] lines, int i, TextAlign[] aligns)
+    private int ReadTable(string[] lines, int lineIndex, TextAlign[] aligns)
     {
-        RichTextState[] header = Row(Cells(lines[i]), aligns.Length);
+        RichTextState[] header = Row(Cells(lines[lineIndex]), aligns.Length);
         var rows = new List<RichTextState[]>();
-        i += 2;
-        while (i < lines.Length && !string.IsNullOrWhiteSpace(lines[i]) && lines[i].Contains('|'))
+        lineIndex += 2;
+        while (lineIndex < lines.Length
+            && !string.IsNullOrWhiteSpace(lines[lineIndex])
+            && lines[lineIndex].Contains('|'))
         {
-            List<string> cells = Cells(lines[i]);
+            List<string> cells = Cells(lines[lineIndex]);
             if (!Fits(cells, aligns.Length))
+            {
                 break;
+            }
+
             rows.Add(Row(cells, aligns.Length));
-            i++;
+            lineIndex++;
         }
+
         _parts.Add(MarkdownPart.OfTable(new MarkdownTable(aligns, header, rows)));
-        return i;
+        return lineIndex;
     }
 
     // Whether a row's cells fit the budget, padded or cut to so many columns.
     private bool Fits(List<string> cells, int columns)
     {
         if (_slots + columns > MaxSlots)
-            return false;
-        int written = 0;
-        for (int c = 0; c < columns && c < cells.Count; c++)
         {
-            if (cells[c].Length > 0)
-                written++;
+            return false;
         }
+
+        int written = 0;
+        for (int column = 0; column < columns && column < cells.Count; column++)
+        {
+            if (cells[column].Length > 0)
+            {
+                written++;
+            }
+        }
+
         return _cells + written <= MaxCells;
     }
 
     private RichTextState[] Row(List<string> cells, int columns)
     {
         var row = new RichTextState[columns];
-        for (int c = 0; c < columns; c++)
+        for (int column = 0; column < columns; column++)
         {
-            if (c < cells.Count && cells[c].Length > 0)
+            if (column < cells.Count && cells[column].Length > 0)
             {
-                row[c] = RichTextState.FromMarkdown(cells[c]);
+                row[column] = RichTextState.FromMarkdown(cells[column]);
                 _cells++;
             }
             else
             {
-                row[c] = _emptyCell ??= RichTextState.FromMarkdown("");
+                row[column] = _emptyCell ??= RichTextState.FromMarkdown("");
             }
         }
+
         _slots += columns;
         return row;
     }
@@ -280,30 +335,42 @@ public sealed class MarkdownDocument
         var cells = new List<string>();
         string row = line.Trim();
         if (row.StartsWith('|'))
+        {
             row = row[1..];
+        }
+
         if (row.EndsWith('|') && !row.EndsWith("\\|"))
+        {
             row = row[..^1];
+        }
+
         var cell = new StringBuilder();
         int ticks = 0;
         for (int at = 0; at < row.Length; at++)
         {
-            char ch = row[at];
-            if (ch == '\\' && at + 1 < row.Length && row[at + 1] == '|')
+            char character = row[at];
+            if (character == '\\' && at + 1 < row.Length && row[at + 1] == '|')
             {
                 cell.Append('|');
                 at++;
                 continue;
             }
-            if (ch == '`')
+
+            if (character == '`')
+            {
                 ticks ^= 1;
-            if (ch == '|' && ticks == 0)
+            }
+
+            if (character == '|' && ticks == 0)
             {
                 cells.Add(cell.ToString().Trim());
                 cell.Clear();
                 continue;
             }
-            cell.Append(ch);
+
+            cell.Append(character);
         }
+
         cells.Add(cell.ToString().Trim());
         return cells;
     }

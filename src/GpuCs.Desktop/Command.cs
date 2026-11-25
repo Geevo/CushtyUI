@@ -42,12 +42,16 @@ public readonly struct Command : IEquatable<Command>
         where TTarget : class
         => new(target, handler, Calls<TTarget>.Plain, 0, null);
 
-    /// <summary>A command that calls <paramref name="handler"/> on <paramref name="target"/> with the window's context.</summary>
+    /// <summary>
+    /// A command that calls <paramref name="handler"/> on <paramref name="target"/> with the window's context.
+    /// </summary>
     public static Command Of<TTarget>(TTarget target, Action<TTarget, UiContext> handler)
         where TTarget : class
         => new(target, handler, Calls<TTarget>.WithContext, 0, null);
 
-    /// <summary>A command that calls <paramref name="handler"/> on <paramref name="target"/> with <paramref name="value"/>.</summary>
+    /// <summary>
+    /// A command that calls <paramref name="handler"/> on <paramref name="target"/> with <paramref name="value"/>.
+    /// </summary>
     public static Command Of<TTarget, TValue>(TTarget target, Action<TTarget, TValue> handler, TValue value)
         where TTarget : class
     {
@@ -55,7 +59,10 @@ public readonly struct Command : IEquatable<Command>
         return new(target, handler, Calls<TTarget, TValue>.Plain, bits, reference);
     }
 
-    /// <summary>A command that calls <paramref name="handler"/> on <paramref name="target"/> with the window's context and <paramref name="value"/>.</summary>
+    /// <summary>
+    /// A command that calls <paramref name="handler"/> on <paramref name="target"/> with the window's context and
+    /// <paramref name="value"/>.
+    /// </summary>
     public static Command Of<TTarget, TValue>(TTarget target, Action<TTarget, UiContext, TValue> handler, TValue value)
         where TTarget : class
     {
@@ -81,11 +88,16 @@ public readonly struct Command : IEquatable<Command>
     public void Invoke(UiContext ui, object app)
     {
         if (_handler == null)
+        {
             return;
+        }
+
         _invoke!(_target ?? app, _handler, _value, _reference, ui);
     }
 
-    /// <summary>The value the command carries, read back as <typeparamref name="TValue"/> (a test, a drop target).</summary>
+    /// <summary>
+    /// The value the command carries, read back as <typeparamref name="TValue"/> (a test, a drop target).
+    /// </summary>
     public TValue Value<TValue>()
     {
         if (!RuntimeHelpers.IsReferenceOrContainsReferences<TValue>())
@@ -93,6 +105,7 @@ public readonly struct Command : IEquatable<Command>
             long bits = _value;
             return Unsafe.As<long, TValue>(ref bits);
         }
+
         return (TValue)_reference!;
     }
 
@@ -101,11 +114,21 @@ public readonly struct Command : IEquatable<Command>
         if (RuntimeHelpers.IsReferenceOrContainsReferences<TValue>())
         {
             if (typeof(TValue).IsValueType)
-                throw new ArgumentException($"A command's value is a value type without references, or a reference; {typeof(TValue).Name} is a struct holding references.");
+            {
+                throw new ArgumentException(
+                    "A command's value is a value type without references, or a reference; "
+                        + $"{typeof(TValue).Name} is a struct holding references.");
+            }
+
             return (0, value);
         }
+
         if (Unsafe.SizeOf<TValue>() > sizeof(long))
-            throw new ArgumentException($"A command's value is up to 8 bytes; {typeof(TValue).Name} is {Unsafe.SizeOf<TValue>()}.");
+        {
+            throw new ArgumentException(
+                $"A command's value is up to 8 bytes; {typeof(TValue).Name} is {Unsafe.SizeOf<TValue>()}.");
+        }
+
         long bits = 0;
         Unsafe.As<long, TValue>(ref bits) = value;
         return (bits, null);
@@ -134,7 +157,10 @@ public readonly struct Command : IEquatable<Command>
         private static TValue Unpack(long bits, object? reference)
         {
             if (RuntimeHelpers.IsReferenceOrContainsReferences<TValue>())
+            {
                 return (TValue)reference!;
+            }
+
             return Unsafe.As<long, TValue>(ref bits);
         }
     }
@@ -161,7 +187,9 @@ public readonly struct Command : IEquatable<Command>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class CommandAttribute : Attribute;
 
-/// <summary>An app whose messages are <see cref="Command"/>s: each is called as it comes, and the window renders again.</summary>
+/// <summary>
+/// An app whose messages are <see cref="Command"/>s: each is called as it comes, and the window renders again.
+/// </summary>
 public abstract class UiApp : UiApp<Command>
 {
     protected sealed override void Update(UiContext ui, Command command) => command.Invoke(ui, this);

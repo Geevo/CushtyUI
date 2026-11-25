@@ -18,21 +18,33 @@ internal static unsafe class WaylandViewport
     private const string Wl = "libwayland-client.so.0";
     private const uint SetDestination = 2; // wp_viewport.set_destination(int width, int height)
 
-    [DllImport(Wl)] private static extern uint wl_proxy_get_version(nint proxy);
-    [DllImport(Wl)] private static extern nint wl_proxy_marshal_array_flags(nint proxy, uint opcode, void* iface, uint version, uint flags, int* args);
+    [DllImport(Wl)]
+    private static extern uint wl_proxy_get_version(nint proxy);
+
+    [DllImport(Wl)]
+    private static extern nint wl_proxy_marshal_array_flags(
+        nint proxy, uint opcode, void* iface, uint version, uint flags, int* args);
 
     /// <summary>The logical size SDL would give a buffer of these pixels at this density (it makes the buffer
     /// <c>round(logical * density)</c>, which this inverts for a density of 1 or more).</summary>
     public static (int Width, int Height) Logical(int pixelWidth, int pixelHeight, float density)
     {
-        if (!(density > 0)) density = 1;
+        if (!(density > 0))
+        {
+            density = 1;
+        }
+
         return ((int)MathF.Round(pixelWidth / density), (int)MathF.Round(pixelHeight / density));
     }
 
     /// <summary>Sets the destination of <paramref name="viewport"/> for the next commit. Any thread.</summary>
     public static void Set(nint viewport, int width, int height)
     {
-        if (viewport == 0 || width <= 0 || height <= 0) return;
+        if (viewport == 0 || width <= 0 || height <= 0)
+        {
+            return;
+        }
+
         // wl_argument is 8 bytes; two ints, each in its own.
         long* args = stackalloc long[2];
         args[0] = width;

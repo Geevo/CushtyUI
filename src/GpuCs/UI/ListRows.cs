@@ -16,7 +16,6 @@ public sealed class ListRows
 {
     private float[] _heights;   // measured heights; NaN until measured
     private float[] _sums;      // Fenwick tree over each row's height (measured or the estimate)
-    private int _count;
 
     /// <summary>Rows taken as <paramref name="estimate"/> logical px tall until each is measured.</summary>
     public ListRows(float estimate, int capacity = 64)
@@ -30,7 +29,7 @@ public sealed class ListRows
     public float Estimate { get; }
 
     /// <summary>The number of rows.</summary>
-    public int Count => _count;
+    public int Count { get; private set; }
 
     /// <summary>Changes whenever rows come or go.</summary>
     public int Version { get; private set; }
@@ -54,12 +53,14 @@ public sealed class ListRows
     // Set until the list is first laid out: then it starts at its end if it sticks to its end.
     internal bool Fresh = true;
 
-    /// <summary>Forgets every row and its height and starts again with <paramref name="count"/> rows (another chat).</summary>
+    /// <summary>
+    /// Forgets every row and its height and starts again with <paramref name="count"/> rows (another chat).
+    /// </summary>
     public void Reset(int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         EnsureCapacity(count);
-        _count = count;
+        Count = count;
         _heights.AsSpan(0, count).Fill(float.NaN);
         Rebuild();
         AnchorRow = -1;
@@ -71,21 +72,42 @@ public sealed class ListRows
     }
 
     /// <summary>Adds <paramref name="count"/> rows at the end (new messages).</summary>
-    public void Add(int count = 1) => Insert(_count, count);
+    public void Add(int count = 1) => Insert(Count, count);
 
-    /// <summary>Inserts <paramref name="count"/> rows before row <paramref name="at"/> (0: older history at the top).</summary>
+    /// <summary>
+    /// Inserts <paramref name="count"/> rows before row <paramref name="at"/> (0: older history at the top).
+    /// </summary>
     public void Insert(int at, int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
-        if ((uint)at > (uint)_count) throw new ArgumentOutOfRangeException(nameof(at));
-        if (count == 0) return;
-        bool grew = EnsureCapacity(_count + count);
-        Array.Copy(_heights, at, _heights, at + count, _count - at);
+        if ((uint)at > (uint)Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(at));
+        }
+
+        if (count == 0)
+        {
+            return;
+        }
+
+        bool grew = EnsureCapacity(Count + count);
+        Array.Copy(_heights, at, _heights, at + count, Count - at);
         _heights.AsSpan(at, count).Fill(float.NaN);
-        _count += count;
-        if (at == _count - count && !grew) AddSums(at, count); // at the end: no row moves
-        else Rebuild();
-        if (AnchorRow >= at) AnchorRow += count;
+        Count += count;
+        if (at == Count - count && !grew)
+        {
+            AddSums(at, count); // at the end: no row moves
+        }
+        else
+        {
+            Rebuild();
+        }
+
+        if (AnchorRow >= at)
+        {
+            AnchorRow += count;
+        }
+
         Version++;
     }
 
@@ -93,42 +115,74 @@ public sealed class ListRows
     public void Remove(int at, int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
-        if ((uint)at > (uint)_count || count > _count - at) throw new ArgumentOutOfRangeException(nameof(at));
-        if (count == 0) return;
-        Array.Copy(_heights, at + count, _heights, at, _count - at - count);
-        _count -= count;
+        if ((uint)at > (uint)Count || count > Count - at)
+        {
+            throw new ArgumentOutOfRangeException(nameof(at));
+        }
+
+        if (count == 0)
+        {
+            return;
+        }
+
+        Array.Copy(_heights, at + count, _heights, at, Count - at - count);
+        Count -= count;
         Rebuild();
-        if (AnchorRow >= at + count) AnchorRow -= count;
-        else if (AnchorRow >= at) { AnchorRow = Math.Min(at, _count - 1); AnchorWithin = 0; }
+        if (AnchorRow >= at + count)
+        {
+            AnchorRow -= count;
+        }
+        else if (AnchorRow >= at)
+        {
+            AnchorRow = Math.Min(at, Count - 1);
+            AnchorWithin = 0;
+        }
+
         Version++;
     }
 
     /// <summary>Row <paramref name="row"/>'s height: measured, or the estimate until then.</summary>
-    public float HeightOf(int row) => (uint)row < (uint)_count && !float.IsNaN(_heights[row]) ? _heights[row] : Estimate;
+    public float HeightOf(int row) => (uint)row < (uint)Count && !float.IsNaN(_heights[row]) ? _heights[row] : Estimate;
 
     /// <summary>Whether row <paramref name="row"/> has been laid out and measured.</summary>
-    public bool IsMeasured(int row) => (uint)row < (uint)_count && !float.IsNaN(_heights[row]);
+    public bool IsMeasured(int row) => (uint)row < (uint)Count && !float.IsNaN(_heights[row]);
 
     /// <summary>The height of the rows before <paramref name="row"/>, gaps not counted.</summary>
     public float TopOf(int row)
     {
         float sum = 0;
-        for (int i = Math.Clamp(row, 0, _count); i > 0; i -= i & -i) sum += _sums[i];
+        for (int i = Math.Clamp(row, 0, Count); i > 0; i -= i & -i)
+        {
+            sum += _sums[i];
+        }
+
         return sum;
     }
 
     /// <summary>All the rows' height, gaps not counted.</summary>
-    public float Total => TopOf(_count);
+    public float Total => TopOf(Count);
 
     // Measured at layout; true if the height changed.
     internal bool Measure(int row, float height)
     {
-        if ((uint)row >= (uint)_count) return false;
+        if ((uint)row >= (uint)Count)
+        {
+            return false;
+        }
+
         float old = HeightOf(row);
         _heights[row] = height;
-        if (old == height) return false;
+        if (old == height)
+        {
+            return false;
+        }
+
         float delta = height - old;
-        for (int i = row + 1; i <= _count; i += i & -i) _sums[i] += delta;
+        for (int i = row + 1; i <= Count; i += i & -i)
+        {
+            _sums[i] += delta;
+        }
+
         return true;
     }
 
@@ -138,43 +192,66 @@ public sealed class ListRows
     /// </summary>
     public int RowAt(float y, float gap = 0)
     {
-        if (_count == 0) return 0;
+        if (Count == 0)
+        {
+            return 0;
+        }
+
         if (gap == 0)
         {
             // Fenwick descent: the most rows whose heights add up to no more than y.
-            int pos = 0;
+            int position = 0;
             float rest = y;
-            for (int step = HighestBit(_count); step > 0; step >>= 1)
+            for (int step = HighestBit(Count); step > 0; step >>= 1)
             {
-                int next = pos + step;
-                if (next <= _count && _sums[next] <= rest)
+                int next = position + step;
+                if (next <= Count && _sums[next] <= rest)
                 {
-                    pos = next;
+                    position = next;
                     rest -= _sums[next];
                 }
             }
-            return Math.Min(pos, _count - 1);
+
+            return Math.Min(position, Count - 1);
         }
-        int lo = 0, hi = _count - 1;
-        while (lo < hi)
+
+        int low = 0;
+        int high = Count - 1;
+        while (low < high)
         {
-            int mid = (lo + hi + 1) >>> 1;
-            if (TopOf(mid) + mid * gap <= y) lo = mid; else hi = mid - 1;
+            int mid = (low + high + 1) >>> 1;
+            if (TopOf(mid) + (mid * gap) <= y)
+            {
+                low = mid;
+            }
+            else
+            {
+                high = mid - 1;
+            }
         }
-        return lo;
+
+        return low;
     }
 
-    private static int HighestBit(int n)
+    private static int HighestBit(int count)
     {
-        int b = 1;
-        while (b * 2 <= n) b *= 2;
-        return b;
+        int bit = 1;
+        while (bit * 2 <= count)
+        {
+            bit *= 2;
+        }
+
+        return bit;
     }
 
     // True if it grew: the sums are new and must be built again.
     private bool EnsureCapacity(int count)
     {
-        if (count <= _heights.Length) return false;
+        if (count <= _heights.Length)
+        {
+            return false;
+        }
+
         int size = Math.Max(count, _heights.Length * 2);
         Array.Resize(ref _heights, size);
         _sums = new float[size + 1];
@@ -186,21 +263,28 @@ public sealed class ListRows
         // New rows at the end: each Fenwick node covering them gets its range again.
         for (int i = from + 1; i <= from + count; i++)
         {
-            float v = 0;
+            float sum = 0;
             int low = i - (i & -i);
-            for (int j = low; j < i; j++) v += HeightOf(j);
-            _sums[i] = v;
+            for (int j = low; j < i; j++)
+            {
+                sum += HeightOf(j);
+            }
+
+            _sums[i] = sum;
         }
     }
 
     private void Rebuild()
     {
-        _sums.AsSpan(0, _count + 1).Clear();
-        for (int i = 1; i <= _count; i++)
+        _sums.AsSpan(0, Count + 1).Clear();
+        for (int i = 1; i <= Count; i++)
         {
             _sums[i] += HeightOf(i - 1);
             int parent = i + (i & -i);
-            if (parent <= _count) _sums[parent] += _sums[i];
+            if (parent <= Count)
+            {
+                _sums[parent] += _sums[i];
+            }
         }
     }
 }

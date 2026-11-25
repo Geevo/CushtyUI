@@ -19,11 +19,11 @@ public abstract class AnimationClock
 public sealed class SystemAnimationClock : AnimationClock
 {
     private readonly long _epoch = Stopwatch.GetTimestamp();
-    private static readonly double s_tickToSeconds = 1.0 / Stopwatch.Frequency;
+    private static readonly double TickToSeconds = 1.0 / Stopwatch.Frequency;
 
-    public override double Now => (Stopwatch.GetTimestamp() - _epoch) * s_tickToSeconds;
+    public override double Now => (Stopwatch.GetTimestamp() - _epoch) * TickToSeconds;
 
-    public override double FromStopwatchTimestamp(long timestamp) => (timestamp - _epoch) * s_tickToSeconds;
+    public override double FromStopwatchTimestamp(long timestamp) => (timestamp - _epoch) * TickToSeconds;
 }
 
 /// <summary>Deterministic clock for tests and offline rendering. Advanced explicitly.</summary>

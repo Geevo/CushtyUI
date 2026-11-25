@@ -7,7 +7,10 @@ public enum PlatformEventKind : byte
     None,
     Quit,
     CloseRequested,
-    /// <summary>Pixel size and/or DPI scale changed. <see cref="PlatformEvent.Width"/>/<see cref="PlatformEvent.Height"/> are physical pixels.</summary>
+    /// <summary>
+    /// Pixel size and/or DPI scale changed. <see cref="PlatformEvent.Width"/>/<see cref="PlatformEvent.Height"/> are
+    /// physical pixels.
+    /// </summary>
     Resized,
     PointerMove,
     PointerDown,
@@ -17,7 +20,10 @@ public enum PlatformEventKind : byte
     KeyUp,
     Hidden,
     Shown,
-    /// <summary>Wheel or trackpad scroll at (X, Y); <see cref="PlatformEvent.DeltaX"/>/<see cref="PlatformEvent.DeltaY"/> are logical px (positive = content moves up/left).</summary>
+    /// <summary>
+    /// Wheel or trackpad scroll at (X, Y); <see cref="PlatformEvent.DeltaX"/>/<see cref="PlatformEvent.DeltaY"/> are
+    /// logical px (positive = content moves up/left).
+    /// </summary>
     Wheel,
     /// <summary>
     /// Sent by the host when the render thread moved content on its own (scrolling), so what is under the
@@ -25,15 +31,19 @@ public enum PlatformEventKind : byte
     /// </summary>
     PresentationChanged,
     /// <summary>
-    /// The platform needs a frame at the current size (<see cref="PlatformEvent.Width"/>/<see cref="PlatformEvent.Height"/>
-    /// in physical pixels). Hosts present one even when nothing changed; interactive resizes stall without it.
+    /// The platform needs a frame at the current size (<see cref="PlatformEvent.Width"/>/
+    /// <see cref="PlatformEvent.Height"/> in physical pixels). Hosts present one even when nothing changed; interactive
+    /// resizes stall without it.
     /// </summary>
     Exposed,
-    /// <summary>Committed text (typing, an IME commit, a dead-key result): <see cref="PlatformEvent.GetText"/>. Only while text input is on.</summary>
+    /// <summary>
+    /// Committed text (typing, an IME commit, a dead-key result): <see cref="PlatformEvent.GetText"/>. Only while text
+    /// input is on.
+    /// </summary>
     TextInput,
     /// <summary>
-    /// IME composition in progress: <see cref="PlatformEvent.GetText"/> is the whole uncommitted string (empty = composition ended)
-    /// and <see cref="PlatformEvent.EditCursor"/> the cursor inside it.
+    /// IME composition in progress: <see cref="PlatformEvent.GetText"/> is the whole uncommitted string (empty =
+    /// composition ended) and <see cref="PlatformEvent.EditCursor"/> the cursor inside it.
     /// </summary>
     TextEditing,
     /// <summary>The window got keyboard focus (it is the active window).</summary>
@@ -50,17 +60,22 @@ public enum PlatformEventKind : byte
     /// <summary>The drag from another app is at (X, Y).</summary>
     DropPosition,
     /// <summary>
-    /// A dropped file's path (<see cref="PlatformEvent.GetText"/>). Paths longer than <see cref="PlatformEvent.MaxText"/>
-    /// arrive in pieces: <see cref="PlatformEvent.Continued"/> says more of the same path follows.
+    /// A dropped file's path (<see cref="PlatformEvent.GetText"/>). Paths longer than
+    /// <see cref="PlatformEvent.MaxText"/> arrive in pieces: <see cref="PlatformEvent.Continued"/> says more of the
+    /// same path follows.
     /// </summary>
     DropFile,
     /// <summary>Dropped text, in pieces like <see cref="DropFile"/>.</summary>
     DropText,
-    /// <summary>The drag from another app ended: dropped (after its DropFile/DropText events) or left the window.</summary>
+    /// <summary>
+    /// The drag from another app ended: dropped (after its DropFile/DropText events) or left the window.
+    /// </summary>
     DropComplete,
     /// <summary>The window is now on another display (or, on Wayland, on its first one once shown).</summary>
     DisplayChanged,
-    /// <summary>The OS switched between light and dark (<see cref="PlatformEvent.SystemTheme"/>). Sent to every window.</summary>
+    /// <summary>
+    /// The OS switched between light and dark (<see cref="PlatformEvent.SystemTheme"/>). Sent to every window.
+    /// </summary>
     SystemThemeChanged,
     /// <summary>
     /// The window was maximized or restored, or became active or inactive: what a title bar the app draws itself
@@ -78,7 +93,9 @@ public enum PointerButton : byte { None = 0, Left = 1, Middle = 2, Right = 3 }
 public struct PlatformEvent
 {
     public PlatformEventKind Kind;
-    /// <summary>The window the event belongs to (0: none, or the only one). Hosts with several windows route by it.</summary>
+    /// <summary>
+    /// The window the event belongs to (0: none, or the only one). Hosts with several windows route by it.
+    /// </summary>
     public uint WindowId;
     public PointerButton Button;
     public bool Repeat;
@@ -89,7 +106,8 @@ public struct PlatformEvent
     public float Scale;
     /// <summary>
     /// Resized and Exposed: physical px of transparent margin round the window on each side, part of its surface,
-    /// where a window with its own frame draws its shadow. <see cref="Width"/> and <see cref="Height"/> are the window's.
+    /// where a window with its own frame draws its shadow. <see cref="Width"/> and <see cref="Height"/> are the
+    /// window's.
     /// </summary>
     public int Inset;
     /// <summary>Platform key code (SDL keycode for the SDL backend; letters are lower-case ASCII).</summary>
@@ -101,14 +119,21 @@ public struct PlatformEvent
     public long Timestamp;
     /// <summary>Click count of a <see cref="PlatformEventKind.PointerDown"/> (2 = double click, 3 = triple).</summary>
     public byte Clicks;
-    /// <summary>Cursor inside a <see cref="PlatformEventKind.TextEditing"/> composition (UTF-16 index; -1 = at its end).</summary>
+    /// <summary>
+    /// Cursor inside a <see cref="PlatformEventKind.TextEditing"/> composition (UTF-16 index; -1 = at its end).
+    /// </summary>
     public int EditCursor;
-    /// <summary>For <see cref="PlatformEventKind.DropFile"/>/<see cref="PlatformEventKind.DropText"/>: more of the same item follows in the next event.</summary>
+    /// <summary>
+    /// For <see cref="PlatformEventKind.DropFile"/>/<see cref="PlatformEventKind.DropText"/>: more of the same item
+    /// follows in the next event.
+    /// </summary>
     public bool Continued;
     /// <summary>For <see cref="PlatformEventKind.SystemThemeChanged"/>: the OS's preference now.</summary>
-    public GpuCs.UI.SystemTheme SystemTheme;
+    public UI.SystemTheme SystemTheme;
 
-    /// <summary>Characters carried inline, so text events allocate nothing. Longer commits arrive as several events.</summary>
+    /// <summary>
+    /// Characters carried inline, so text events allocate nothing. Longer commits arrive as several events.
+    /// </summary>
     public const int MaxText = 64;
     public EventText Text;
     public int TextLength;
@@ -116,17 +141,26 @@ public struct PlatformEvent
     [InlineArray(MaxText)]
     public struct EventText { private char _c; }
 
-    /// <summary>The text of a <see cref="PlatformEventKind.TextInput"/>/<see cref="PlatformEventKind.TextEditing"/> event.</summary>
-    public static ReadOnlySpan<char> GetText(in PlatformEvent ev) => ((ReadOnlySpan<char>)ev.Text)[..ev.TextLength];
+    /// <summary>
+    /// The text of a <see cref="PlatformEventKind.TextInput"/>/<see cref="PlatformEventKind.TextEditing"/> event.
+    /// </summary>
+    public static ReadOnlySpan<char> GetText(in PlatformEvent input) =>
+        ((ReadOnlySpan<char>)input.Text)[..input.TextLength];
 
-    /// <summary>Copies up to <see cref="MaxText"/> characters in (not splitting a surrogate pair); returns how many were taken.</summary>
+    /// <summary>
+    /// Copies up to <see cref="MaxText"/> characters in (not splitting a surrogate pair); returns how many were taken.
+    /// </summary>
     public int SetText(ReadOnlySpan<char> text)
     {
-        int n = Math.Min(text.Length, MaxText);
-        if (n < text.Length && n > 0 && char.IsHighSurrogate(text[n - 1])) n--;
-        text[..n].CopyTo(Text);
-        TextLength = n;
-        return n;
+        int count = Math.Min(text.Length, MaxText);
+        if (count < text.Length && count > 0 && char.IsHighSurrogate(text[count - 1]))
+        {
+            count--;
+        }
+
+        text[..count].CopyTo(Text);
+        TextLength = count;
+        return count;
     }
 }
 
@@ -136,17 +170,28 @@ public struct PlatformEvent
 /// </summary>
 public interface ITextInputHost
 {
-    /// <summary>Starts delivering <see cref="PlatformEventKind.TextInput"/>/<see cref="PlatformEventKind.TextEditing"/> (and shows an on-screen keyboard where there is one).</summary>
+    /// <summary>
+    /// Starts delivering <see cref="PlatformEventKind.TextInput"/>/<see cref="PlatformEventKind.TextEditing"/> (and
+    /// shows an on-screen keyboard where there is one).
+    /// </summary>
     void StartTextInput();
     void StopTextInput();
-    /// <summary>The focused field's area and the caret's x offset in it, in logical px: the IME puts its candidate window there.</summary>
+    /// <summary>
+    /// The focused field's area and the caret's x offset in it, in logical px: the IME puts its candidate window there.
+    /// </summary>
     void SetTextInputArea(RectF area, float caretX);
     void SetClipboardText(ReadOnlySpan<char> text);
-    /// <summary>Reads the clipboard into <paramref name="buffer"/> (grown if needed); returns the length, 0 if empty.</summary>
+    /// <summary>
+    /// Reads the clipboard into <paramref name="buffer"/> (grown if needed); returns the length, 0 if empty.
+    /// </summary>
     int GetClipboardText(ref char[] buffer);
-    /// <summary>Puts plain text and HTML on the clipboard together (apps that read HTML take it, others the text).</summary>
+    /// <summary>
+    /// Puts plain text and HTML on the clipboard together (apps that read HTML take it, others the text).
+    /// </summary>
     void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) => SetClipboardText(text);
-    /// <summary>Reads HTML from the clipboard into <paramref name="buffer"/>; returns the length, 0 when there is none.</summary>
+    /// <summary>
+    /// Reads HTML from the clipboard into <paramref name="buffer"/>; returns the length, 0 when there is none.
+    /// </summary>
     int GetClipboardHtml(ref char[] buffer) => 0;
     /// <summary>The pointer's shape over the window.</summary>
     void SetCursor(PointerCursor cursor) { }
@@ -164,7 +209,9 @@ public enum PointerCursor : byte
     ResizeVertical,
     /// <summary>A pointing hand, over a link or something that acts on a click.</summary>
     Pointer,
-    /// <summary>An open hand, over something that can be picked up and dragged (the pointing hand where the system has none).</summary>
+    /// <summary>
+    /// An open hand, over something that can be picked up and dragged (the pointing hand where the system has none).
+    /// </summary>
     Grab,
     /// <summary>A closed hand, while something is dragged (the move arrows where the system has none).</summary>
     Grabbing,
@@ -214,19 +261,33 @@ public static class Keys
     public const int Menu = Mask | 118;
 
     // Letters and digits are their lower-case ASCII codes, whatever Shift or the keyboard layout.
-    public const int A = 'a', B = 'b', C = 'c', D = 'd', E = 'e', F = 'f', G = 'g', H = 'h', I = 'i', J = 'j', K = 'k', L = 'l', M = 'm';
-    public const int N = 'n', O = 'o', P = 'p', Q = 'q', R = 'r', S = 's', T = 't', U = 'u', V = 'v', W = 'w', X = 'x', Y = 'y', Z = 'z';
+    public const int A = 'a', B = 'b', C = 'c', D = 'd', E = 'e', F = 'f', G = 'g', H = 'h', I = 'i';
+    public const int J = 'j', K = 'k', L = 'l', M = 'm', N = 'n', O = 'o', P = 'p', Q = 'q', R = 'r';
+    public const int S = 's', T = 't', U = 'u', V = 'v', W = 'w', X = 'x', Y = 'y', Z = 'z';
     public const int D0 = '0', D1 = '1', D2 = '2', D3 = '3', D4 = '4', D5 = '5', D6 = '6', D7 = '7', D8 = '8', D9 = '9';
 
     /// <summary>True for F1–F12.</summary>
-    public static bool IsFunctionKey(int key) => key >= F1 && key <= F12;
+    public static bool IsFunctionKey(int key) => key is >= F1 and <= F12;
 
     /// <summary>A short English name for a key code: "S", "F5", "Delete", "PageUp", "/".</summary>
     public static string Name(int key) => key switch
     {
-        Tab => "Tab", Enter => "Enter", Escape => "Escape", Space => "Space", Backspace => "Backspace",
-        Delete => "Delete", KeypadEnter => "Enter", Insert => "Insert", Right => "Right", Left => "Left",
-        Down => "Down", Up => "Up", Home => "Home", End => "End", PageUp => "PageUp", PageDown => "PageDown",
+        Tab => "Tab",
+        Enter => "Enter",
+        Escape => "Escape",
+        Space => "Space",
+        Backspace => "Backspace",
+        Delete => "Delete",
+        KeypadEnter => "Enter",
+        Insert => "Insert",
+        Right => "Right",
+        Left => "Left",
+        Down => "Down",
+        Up => "Up",
+        Home => "Home",
+        End => "End",
+        PageUp => "PageUp",
+        PageDown => "PageDown",
         Application or Menu => "Menu",
         >= F1 and <= F12 => "F" + (key - F1 + 1),
         >= 'a' and <= 'z' => ((char)(key - 32)).ToString(),
@@ -248,13 +309,33 @@ public readonly record struct KeyChord(int Key, KeyModifiers Modifiers = KeyModi
     /// <summary>"Ctrl+Shift+S": for a menu row or a tooltip. Allocates; keep the result.</summary>
     public override string ToString()
     {
-        if (Key == 0) return "";
-        string s = "";
-        if ((Modifiers & KeyModifiers.Ctrl) != 0) s += "Ctrl+";
-        if ((Modifiers & KeyModifiers.Alt) != 0) s += "Alt+";
-        if ((Modifiers & KeyModifiers.Shift) != 0) s += "Shift+";
-        if ((Modifiers & KeyModifiers.Meta) != 0) s += "Super+";
-        return s + Keys.Name(Key);
+        if (Key == 0)
+        {
+            return "";
+        }
+
+        string text = "";
+        if ((Modifiers & KeyModifiers.Ctrl) != 0)
+        {
+            text += "Ctrl+";
+        }
+
+        if ((Modifiers & KeyModifiers.Alt) != 0)
+        {
+            text += "Alt+";
+        }
+
+        if ((Modifiers & KeyModifiers.Shift) != 0)
+        {
+            text += "Shift+";
+        }
+
+        if ((Modifiers & KeyModifiers.Meta) != 0)
+        {
+            text += "Super+";
+        }
+
+        return text + Keys.Name(Key);
     }
 
     /// <summary>
@@ -263,28 +344,52 @@ public readonly record struct KeyChord(int Key, KeyModifiers Modifiers = KeyModi
     /// </summary>
     public int Format(Span<char> destination)
     {
-        if (Key == 0) return 0;
-        int n = 0;
-        if ((Modifiers & KeyModifiers.Ctrl) != 0) n = Append(destination, n, "Ctrl+");
-        if ((Modifiers & KeyModifiers.Alt) != 0) n = Append(destination, n, "Alt+");
-        if ((Modifiers & KeyModifiers.Shift) != 0) n = Append(destination, n, "Shift+");
-        if ((Modifiers & KeyModifiers.Meta) != 0) n = Append(destination, n, "Super+");
+        if (Key == 0)
+        {
+            return 0;
+        }
+
+        int length = 0;
+        if ((Modifiers & KeyModifiers.Ctrl) != 0)
+        {
+            length = Append(destination, length, "Ctrl+");
+        }
+
+        if ((Modifiers & KeyModifiers.Alt) != 0)
+        {
+            length = Append(destination, length, "Alt+");
+        }
+
+        if ((Modifiers & KeyModifiers.Shift) != 0)
+        {
+            length = Append(destination, length, "Shift+");
+        }
+
+        if ((Modifiers & KeyModifiers.Meta) != 0)
+        {
+            length = Append(destination, length, "Super+");
+        }
+
         switch (Key)
         {
             case >= Keys.F1 and <= Keys.F12:
-                destination[n++] = 'F';
-                int f = Key - Keys.F1 + 1;
-                if (f >= 10) destination[n++] = '1';
-                destination[n++] = (char)('0' + f % 10);
-                return n;
+                destination[length++] = 'F';
+                int number = Key - Keys.F1 + 1;
+                if (number >= 10)
+                {
+                    destination[length++] = '1';
+                }
+
+                destination[length++] = (char)('0' + (number % 10));
+                return length;
             case >= 'a' and <= 'z':
-                destination[n++] = (char)(Key - 32);
-                return n;
+                destination[length++] = (char)(Key - 32);
+                return length;
             case > 0x20 and < 0x7F and not Keys.Delete:
-                destination[n++] = (char)Key;
-                return n;
+                destination[length++] = (char)Key;
+                return length;
             default:
-                return Append(destination, n, Keys.Name(Key)); // the named keys are literals: no allocation
+                return Append(destination, length, Keys.Name(Key)); // the named keys are literals: no allocation
         }
     }
 
@@ -297,20 +402,45 @@ public readonly record struct KeyChord(int Key, KeyModifiers Modifiers = KeyModi
     /// <summary>GTK accelerator syntax, as AT-SPI reports key bindings: "&lt;Control&gt;&lt;Shift&gt;s".</summary>
     public string ToAccelerator()
     {
-        if (Key == 0) return "";
-        string s = "";
-        if ((Modifiers & KeyModifiers.Ctrl) != 0) s += "<Control>";
-        if ((Modifiers & KeyModifiers.Alt) != 0) s += "<Alt>";
-        if ((Modifiers & KeyModifiers.Shift) != 0) s += "<Shift>";
-        if ((Modifiers & KeyModifiers.Meta) != 0) s += "<Super>";
+        if (Key == 0)
+        {
+            return "";
+        }
+
+        string text = "";
+        if ((Modifiers & KeyModifiers.Ctrl) != 0)
+        {
+            text += "<Control>";
+        }
+
+        if ((Modifiers & KeyModifiers.Alt) != 0)
+        {
+            text += "<Alt>";
+        }
+
+        if ((Modifiers & KeyModifiers.Shift) != 0)
+        {
+            text += "<Shift>";
+        }
+
+        if ((Modifiers & KeyModifiers.Meta) != 0)
+        {
+            text += "<Super>";
+        }
+
         string name = Key switch
         {
             >= 'a' and <= 'z' or >= '0' and <= '9' => ((char)Key).ToString(),
             Keys.Enter or Keys.KeypadEnter => "Return",
-            Keys.Escape => "Escape", Keys.Tab => "Tab", Keys.Space => "space", Keys.Backspace => "BackSpace",
-            Keys.PageUp => "Page_Up", Keys.PageDown => "Page_Down", Keys.Application or Keys.Menu => "Menu",
+            Keys.Escape => "Escape",
+            Keys.Tab => "Tab",
+            Keys.Space => "space",
+            Keys.Backspace => "BackSpace",
+            Keys.PageUp => "Page_Up",
+            Keys.PageDown => "Page_Down",
+            Keys.Application or Keys.Menu => "Menu",
             _ => Keys.Name(Key),
         };
-        return s + name;
+        return text + name;
     }
 }

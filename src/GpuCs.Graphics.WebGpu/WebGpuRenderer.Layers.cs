@@ -10,7 +10,7 @@ namespace GpuCs.Graphics.WebGpu;
 // and drawn (a scissor), so a small group costs little however big the window. A frame without layers draws as before.
 public sealed unsafe partial class WebGpuRenderer
 {
-    private const int LayerDepths = GpuCs.Scene.Scene.MaxLayerDepth;
+    private const int LayerDepths = Scene.Scene.MaxLayerDepth;
 
     private struct Pass
     {
@@ -21,18 +21,21 @@ public sealed unsafe partial class WebGpuRenderer
         public int Backdrop;       // a glass segment to capture after the pass, or -1
     }
 
-    private struct OpenLayer { public int End; }
+    private struct OpenLayer
+    {
+        public int End;
+    }
 
     // Index d: the texture layers of depth d draw into (1 to LayerDepths; 0 unused).
-    private readonly TextureHandle[] _layerTexH = new TextureHandle[LayerDepths + 1];
-    private readonly TextureViewHandle[] _layerTexViewH = new TextureViewHandle[LayerDepths + 1];
+    private readonly TextureHandle[] _layerTextures = new TextureHandle[LayerDepths + 1];
+    private readonly TextureViewHandle[] _layerViews = new TextureViewHandle[LayerDepths + 1];
     // Index d: what quads drawn at depth d bind, the layer texture of depth d + 1 at binding 10 (0 is _bindGroupH).
-    private readonly BindGroupHandle[] _layerBindH = new BindGroupHandle[LayerDepths + 1];
-    private uint _layerW, _layerH;
+    private readonly BindGroupHandle[] _layerBindGroups = new BindGroupHandle[LayerDepths + 1];
+    private uint _layerWidth, _layerHeight;
     private int _layerDepths;
-    private TextureHandle _noLayerH;
-    private TextureViewHandle _noLayerViewH;
-    private RenderPipelineHandle _clearPipelineH;
+    private TextureHandle _noLayerTexture;
+    private TextureViewHandle _noLayerView;
+    private RenderPipelineHandle _clearPipeline;
     private Pass[] _passes = new Pass[8];
     private LayerSpan[] _layerOrder = new LayerSpan[8];
     private readonly OpenLayer[] _openLayers = new OpenLayer[LayerDepths + 1];
@@ -54,81 +57,139 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
 fn fs_main() -> @location(0) vec4f {
     return vec4f(0.0);
 }
+
 """;
 
     private void CreateLayerBasics()
     {
         // Until a frame has a layer, binding 10 is a 1x1 placeholder, so the quad shader's bindings stay valid.
-        _noLayerH = CreateTexture2D(1, 1, 1, _format, TextureUsage.TextureBinding);
-        _noLayerViewH = WebGPU_FFI.TextureCreateView(_noLayerH, null);
+        _noLayerTexture = CreateTexture2D(1, 1, 1, _format, TextureUsage.TextureBinding);
+        _noLayerView = WebGPU_FFI.TextureCreateView(_noLayerTexture, null);
 
-        // A layer's area is cleared with a triangle over the whole target, cut by the scissor, written without blending.
+        // A layer's area is cleared with a triangle over the whole target, cut by the scissor, written without
+        // blending.
         byte[] code = System.Text.Encoding.UTF8.GetBytes(ClearShader);
         ShaderModuleHandle module;
-        fixed (byte* c = code)
+        fixed (byte* codeBytes = code)
         {
-            var wgsl = new ShaderSourceWGSLFFI { Chain = new ChainedStruct { SType = SType.ShaderSourceWGSL }, Code = new StringViewFFI { Data = c, Length = (nuint)code.Length } };
-            var desc = new ShaderModuleDescriptorFFI { NextInChain = &wgsl.Chain };
-            module = WebGPU_FFI.DeviceCreateShaderModule(_deviceH, &desc);
+            var wgsl = new ShaderSourceWGSLFFI
+            {
+                Chain = new ChainedStruct { SType = SType.ShaderSourceWGSL },
+                Code = new StringViewFFI { Data = codeBytes, Length = (nuint)code.Length },
+            };
+            var descriptor = new ShaderModuleDescriptorFFI { NextInChain = &wgsl.Chain };
+            module = WebGPU_FFI.DeviceCreateShaderModule(_device, &descriptor);
         }
+
         var target = new ColorTargetStateFFI { Format = _format, WriteMask = ColorWriteMask.All };
-        byte* vsMain = stackalloc byte[] { (byte)'v', (byte)'s', (byte)'_', (byte)'m', (byte)'a', (byte)'i', (byte)'n', 0 };
-        byte* fsMain = stackalloc byte[] { (byte)'f', (byte)'s', (byte)'_', (byte)'m', (byte)'a', (byte)'i', (byte)'n', 0 };
-        var fragment = new FragmentStateFFI { Module = module, EntryPoint = StringViewFFI.CreateNullTerminated(fsMain), TargetCount = 1, Targets = &target };
+        byte* vertexEntry = stackalloc byte[]
+        {
+            (byte)'v', (byte)'s', (byte)'_', (byte)'m', (byte)'a', (byte)'i', (byte)'n', 0,
+        };
+        byte* fragmentEntry = stackalloc byte[]
+        {
+            (byte)'f', (byte)'s', (byte)'_', (byte)'m', (byte)'a', (byte)'i', (byte)'n', 0,
+        };
+        var fragment = new FragmentStateFFI
+        {
+            Module = module,
+            EntryPoint = StringViewFFI.CreateNullTerminated(fragmentEntry),
+            TargetCount = 1,
+            Targets = &target,
+        };
         var pipeline = new RenderPipelineDescriptorFFI
         {
-            Vertex = new VertexStateFFI { Module = module, EntryPoint = StringViewFFI.CreateNullTerminated(vsMain) },
-            Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.CCW, CullMode = CullMode.None },
+            Vertex = new VertexStateFFI
+            {
+                Module = module,
+                EntryPoint = StringViewFFI.CreateNullTerminated(vertexEntry),
+            },
+            Primitive = new PrimitiveState
+            {
+                Topology = PrimitiveTopology.TriangleList,
+                FrontFace = FrontFace.CCW,
+                CullMode = CullMode.None,
+            },
             Multisample = new MultisampleState { Count = 1, Mask = 0xFFFFFFFF },
             Fragment = &fragment,
         };
-        _clearPipelineH = WebGPU_FFI.DeviceCreateRenderPipeline(_deviceH, &pipeline);
+        _clearPipeline = WebGPU_FFI.DeviceCreateRenderPipeline(_device, &pipeline);
         WebGPU_FFI.ShaderModuleRelease(module);
     }
 
     /// <summary>Makes layer textures down to <paramref name="depths"/> for the current size.</summary>
     private void EnsureLayerTextures(int depths)
     {
-        if (_layerW != _width || _layerH != _height) ReleaseLayerTextures();
-        if (depths <= _layerDepths) return;
-        _layerW = _width;
-        _layerH = _height;
-        for (int d = _layerDepths + 1; d <= depths; d++)
+        if (_layerWidth != _width || _layerHeight != _height)
         {
-            _layerTexH[d] = CreateTexture2D(_width, _height, 1, _format, TextureUsage.TextureBinding | TextureUsage.RenderAttachment);
-            _layerTexViewH[d] = WebGPU_FFI.TextureCreateView(_layerTexH[d], null);
+            ReleaseLayerTextures();
         }
+
+        if (depths <= _layerDepths)
+        {
+            return;
+        }
+
+        _layerWidth = _width;
+        _layerHeight = _height;
+        for (int layerDepth = _layerDepths + 1; layerDepth <= depths; layerDepth++)
+        {
+            _layerTextures[layerDepth] = CreateTexture2D(
+                _width, _height, 1, _format, TextureUsage.TextureBinding | TextureUsage.RenderAttachment);
+            _layerViews[layerDepth] = WebGPU_FFI.TextureCreateView(_layerTextures[layerDepth], null);
+        }
+
         _layerDepths = depths;
         RebuildBindGroup();
     }
 
     private void ReleaseLayerTextures()
     {
-        for (int d = 1; d <= LayerDepths; d++) Release(ref _layerTexH[d], ref _layerTexViewH[d]);
+        for (int layerDepth = 1; layerDepth <= LayerDepths; layerDepth++)
+        {
+            Release(ref _layerTextures[layerDepth], ref _layerViews[layerDepth]);
+        }
+
         _layerDepths = 0;
-        _layerW = _layerH = 0;
+        _layerWidth = _layerHeight = 0;
         RebuildBindGroup();
     }
 
     private void ReleaseLayerBindGroups()
     {
-        for (int d = 1; d <= LayerDepths; d++) Release(ref _layerBindH[d]);
+        for (int layerDepth = 1; layerDepth <= LayerDepths; layerDepth++)
+        {
+            Release(ref _layerBindGroups[layerDepth]);
+        }
     }
 
     private void ReleaseLayers()
     {
         ReleaseLayerBindGroups();
-        for (int d = 1; d <= LayerDepths; d++) Release(ref _layerTexH[d], ref _layerTexViewH[d]);
+        for (int layerDepth = 1; layerDepth <= LayerDepths; layerDepth++)
+        {
+            Release(ref _layerTextures[layerDepth], ref _layerViews[layerDepth]);
+        }
+
         _layerDepths = 0;
-        _layerW = _layerH = 0;
-        Release(ref _noLayerH, ref _noLayerViewH);
-        if ((nuint)_clearPipelineH != 0) { _clearPipelineH.Release(); _clearPipelineH = default; }
+        _layerWidth = _layerHeight = 0;
+        Release(ref _noLayerTexture, ref _noLayerView);
+        if ((nuint)_clearPipeline != 0)
+        {
+            _clearPipeline.Release();
+            _clearPipeline = default;
+        }
     }
 
     // What binding 10 holds for quads drawn at depth d: the texture of the layers drawn into them.
-    private TextureViewHandle LayerSource(int d) => d + 1 <= _layerDepths ? _layerTexViewH[d + 1] : _noLayerViewH;
+    // Insertion order for layers: by start, and of two starting together the one ending later (the outer) first.
+    private static bool StartsAfter(in LayerSpan layer, in LayerSpan other)
+        => layer.Start > other.Start || (layer.Start == other.Start && layer.End < other.End);
 
-    private BindGroupHandle BindGroupAt(int depth) => depth == 0 ? _bindGroupH : _layerBindH[depth];
+    private TextureViewHandle LayerSource(int layerDepth)
+        => layerDepth + 1 <= _layerDepths ? _layerViews[layerDepth + 1] : _noLayerView;
+
+    private BindGroupHandle BindGroupAt(int depth) => depth == 0 ? _bindGroup : _layerBindGroups[depth];
 
     /// <summary>
     /// Splits the frame into passes: one on the window, plus, for each layer, one into its texture and one going on
@@ -137,76 +198,106 @@ fn fs_main() -> @location(0) vec4f {
     private int PlanPasses(ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<LayerSpan> layers, int segments)
     {
         // The scene lists layers as they ended (inner first); drawing needs them as they start (outer first).
-        int n = layers.Length;
-        if (_layerOrder.Length < n) Array.Resize(ref _layerOrder, Math.Max(n, _layerOrder.Length * 2));
-        layers.CopyTo(_layerOrder);
-        for (int i = 1; i < n; i++)
+        int layerCount = layers.Length;
+        if (_layerOrder.Length < layerCount)
         {
-            LayerSpan x = _layerOrder[i];
-            int j = i - 1;
-            while (j >= 0 && (_layerOrder[j].Start > x.Start || (_layerOrder[j].Start == x.Start && _layerOrder[j].End < x.End)))
-            {
-                _layerOrder[j + 1] = _layerOrder[j];
-                j--;
-            }
-            _layerOrder[j + 1] = x;
+            Array.Resize(ref _layerOrder, Math.Max(layerCount, _layerOrder.Length * 2));
         }
 
-        int count = 0, depth = 0, maxDepth = 0, pos = 0, li = 0, si = 0;
+        layers.CopyTo(_layerOrder);
+        for (int i = 1; i < layerCount; i++)
+        {
+            LayerSpan span = _layerOrder[i];
+            int previous = i - 1;
+            while (previous >= 0 && StartsAfter(_layerOrder[previous], span))
+            {
+                _layerOrder[previous + 1] = _layerOrder[previous];
+                previous--;
+            }
+
+            _layerOrder[previous + 1] = span;
+        }
+
+        int count = 0, depth = 0, maxDepth = 0, position = 0, nextLayer = 0, nextSegment = 0;
         Begin(ref count, 0, 0, clear: true, area: -1);
         while (true)
         {
-            int layerStart = li < n ? _layerOrder[li].Start : int.MaxValue;
+            int layerStart = nextLayer < layerCount ? _layerOrder[nextLayer].Start : int.MaxValue;
             int layerEnd = depth > 0 ? _openLayers[depth].End : int.MaxValue;
-            int glass = depth == 0 && si < segments ? _segments[si].Start : int.MaxValue;
+            int glass = depth == 0 && nextSegment < segments ? _segments[nextSegment].Start : int.MaxValue;
             int next = Math.Min(layerStart, Math.Min(layerEnd, glass));
-            if (next == int.MaxValue) break;
+            if (next == int.MaxValue)
+            {
+                break;
+            }
+
             _passes[count - 1].End = next;
-            pos = next;
+            position = next;
             if (next == layerEnd)
             {
                 // The layer is drawn: go on where it is drawn into, starting with its composite quad.
                 depth--;
-                Begin(ref count, depth, pos, clear: false, area: depth > 0 ? _openLayers[depth].End : -1);
+                Begin(ref count, depth, position, clear: false, area: depth > 0 ? _openLayers[depth].End : -1);
             }
             else if (next == layerStart)
             {
-                LayerSpan l = _layerOrder[li++];
+                LayerSpan opened = _layerOrder[nextLayer++];
                 depth++;
                 maxDepth = Math.Max(maxDepth, depth);
-                _openLayers[depth] = new OpenLayer { End = l.End };
-                Begin(ref count, depth, pos, clear: true, area: l.End);
+                _openLayers[depth] = new OpenLayer { End = opened.End };
+                Begin(ref count, depth, position, clear: true, area: opened.End);
             }
             else
             {
-                _passes[count - 1].Backdrop = si++;
-                Begin(ref count, 0, pos, clear: false, area: -1);
+                _passes[count - 1].Backdrop = nextSegment++;
+                Begin(ref count, 0, position, clear: false, area: -1);
             }
         }
+
         _passes[count - 1].End = quads.Length;
-        if (maxDepth > 0) EnsureLayerTextures(maxDepth);
+        if (maxDepth > 0)
+        {
+            EnsureLayerTextures(maxDepth);
+        }
+
         return count;
     }
 
     private void Begin(ref int count, int target, int start, bool clear, int area)
     {
-        if (count == _passes.Length) Array.Resize(ref _passes, _passes.Length * 2);
-        _passes[count++] = new Pass { Target = target, Start = start, End = start, Clear = clear, Area = area, Backdrop = -1 };
+        if (count == _passes.Length)
+        {
+            Array.Resize(ref _passes, _passes.Length * 2);
+        }
+
+        _passes[count++] = new Pass
+        {
+            Target = target,
+            Start = start,
+            End = start,
+            Clear = clear,
+            Area = area,
+            Backdrop = -1,
+        };
     }
 
-    /// <summary>A layer's area in the target's pixels, from its composite quad's bounds: what its pass clears and draws.</summary>
-    private void LayerScissor(in QuadPrimitive composite, float scale, out uint x, out uint y, out uint w, out uint h)
+    /// <summary>
+    /// A layer's area in the target's pixels, from its composite quad's bounds: what its pass clears and draws.
+    /// </summary>
+    private void LayerScissor(
+        in QuadPrimitive composite, float scale, out uint x, out uint y, out uint width, out uint height)
     {
-        float x0 = MathF.Floor(composite.Bounds.X * scale + _origin), y0 = MathF.Floor(composite.Bounds.Y * scale + _origin);
-        float x1 = MathF.Ceiling((composite.Bounds.X + composite.Bounds.Z) * scale + _origin);
-        float y1 = MathF.Ceiling((composite.Bounds.Y + composite.Bounds.W) * scale + _origin);
+        float x0 = MathF.Floor((composite.Bounds.X * scale) + Origin), y0 = MathF.Floor(
+            (composite.Bounds.Y * scale) + Origin);
+        float x1 = MathF.Ceiling(((composite.Bounds.X + composite.Bounds.Z) * scale) + Origin);
+        float y1 = MathF.Ceiling(((composite.Bounds.Y + composite.Bounds.W) * scale) + Origin);
         x0 = Math.Clamp(x0, 0, _width);
         y0 = Math.Clamp(y0, 0, _height);
         x1 = Math.Clamp(x1, x0, _width);
         y1 = Math.Clamp(y1, y0, _height);
         x = (uint)x0;
         y = (uint)y0;
-        w = (uint)(x1 - x0);
-        h = (uint)(y1 - y0);
+        width = (uint)(x1 - x0);
+        height = (uint)(y1 - y0);
     }
 }

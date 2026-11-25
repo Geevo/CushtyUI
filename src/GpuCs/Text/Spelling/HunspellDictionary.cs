@@ -52,7 +52,7 @@ public sealed partial class HunspellDictionary
         public Cond[] Conds = [];
         public ushort[] Cont = [];
         public bool HasCont => Cont.Length > 0;
-        public bool ContHas(ushort f) => f != 0 && Array.IndexOf(Cont, f) >= 0;
+        public bool ContHas(ushort flag) => flag != 0 && Array.IndexOf(Cont, flag) >= 0;
     }
 
     private readonly struct Cond(string? set, bool negate, char literal)
@@ -60,7 +60,8 @@ public sealed partial class HunspellDictionary
         public readonly string? Set = set; // null: a literal (or '.' for any)
         public readonly bool Negate = negate;
         public readonly char Literal = literal;
-        public bool Matches(char c) => Set == null ? Literal == '.' || Literal == c : Set.Contains(c) != Negate;
+        public bool Matches(char character) =>
+            Set == null ? Literal == '.' || Literal == character : Set.Contains(character) != Negate;
     }
 
     private enum FlagMode : byte { Char, Long, Num, Utf8 }
@@ -71,7 +72,8 @@ public sealed partial class HunspellDictionary
     private ushort _compoundFlag, _compoundBegin, _compoundMiddle, _compoundEnd, _compoundPermit;
     private int _compoundMin = 3, _compoundWordMax = int.MaxValue;
     private bool _checkCompoundDup, _checkCompoundCase, _checkCompoundTriple, _fullStrip;
-    private readonly List<ushort[][]> _compoundRules = []; // each element: the flags it accepts; a null entry follows a starred one
+    // each element: the flags it accepts; a null entry follows a starred one
+    private readonly List<ushort[][]> _compoundRules = [];
     private readonly List<byte[]> _compoundRuleQuant = []; // 0 once, 1 '*', 2 '?'
     private readonly HashSet<ushort> _compoundRuleFlags = [];
     private bool HasCompound => _compoundFlag != 0 || _compoundBegin != 0 || _compoundRules.Count > 0;
@@ -81,7 +83,7 @@ public sealed partial class HunspellDictionary
     private readonly List<Rep> _reps = [];
     private readonly List<string> _maps = [];
     private string _key = "qwertyuiop|asdfghjkl|zxcvbnm";
-    private string _try = "";
+    private string _tryCharacters = "";
     private int _maxNgramSuggestions = 4;
     private bool _noSplitSuggestions;
 
@@ -112,50 +114,85 @@ public sealed partial class HunspellDictionary
     /// <summary>Reads a dictionary from two streams (an app can ship its own dictionary as resources).</summary>
     public static HunspellDictionary Load(Stream aff, Stream dic)
     {
-        var d = new HunspellDictionary();
+        var dictionary = new HunspellDictionary();
         byte[] affBytes = ReadAll(aff);
         string set = FindSet(affBytes);
-        d.Encoding = set;
+        dictionary.Encoding = set;
         Func<byte[], string> decode = Decoder(set);
-        d.ReadAff(decode(affBytes));
-        d.ReadDic(decode(ReadAll(dic)));
-        return d;
+        dictionary.ReadAff(decode(affBytes));
+        dictionary.ReadDic(decode(ReadAll(dic)));
+        return dictionary;
     }
 
-    private static byte[] ReadAll(Stream s)
+    private static byte[] ReadAll(Stream stream)
     {
-        if (s is MemoryStream m && m.TryGetBuffer(out ArraySegment<byte> seg)) return seg.ToArray();
-        using var ms = new MemoryStream();
-        s.CopyTo(ms);
-        return ms.ToArray();
+        if (stream is MemoryStream memory && memory.TryGetBuffer(out ArraySegment<byte> segment))
+        {
+            return [.. segment];
+        }
+
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return copy.ToArray();
     }
 
     private static string FindSet(byte[] aff)
     {
-        int i = 0;
-        while (i < aff.Length)
+        int position = 0;
+        while (position < aff.Length)
         {
-            int end = Array.IndexOf(aff, (byte)'\n', i);
-            if (end < 0) end = aff.Length;
-            int a = i;
-            if (end - a >= 3 && aff[a] == 0xEF && aff[a + 1] == 0xBB && aff[a + 2] == 0xBF) a += 3;
-            if (end - a > 4 && aff[a] == 'S' && aff[a + 1] == 'E' && aff[a + 2] == 'T' && (aff[a + 3] == ' ' || aff[a + 3] == '\t'))
-                return System.Text.Encoding.ASCII.GetString(aff, a + 4, end - a - 4).Trim();
-            i = end + 1;
+            int end = Array.IndexOf(aff, (byte)'\n', position);
+            if (end < 0)
+            {
+                end = aff.Length;
+            }
+
+            int lineStart = position;
+            if (end - lineStart >= 3
+                && aff[lineStart] == 0xEF
+                && aff[lineStart + 1] == 0xBB
+                && aff[lineStart + 2] == 0xBF)
+            {
+                lineStart += 3;
+            }
+
+            if (end - lineStart > 4
+                && aff[lineStart] == 'S'
+                && aff[lineStart + 1] == 'E'
+                && aff[lineStart + 2] == 'T'
+                && (aff[lineStart + 3] == ' ' || aff[lineStart + 3] == '\t'))
+            {
+                return System.Text.Encoding.ASCII.GetString(aff, lineStart + 4, end - lineStart - 4).Trim();
+            }
+
+            position = end + 1;
         }
+
         return "ISO8859-1";
     }
 
     private static Func<byte[], string> Decoder(string set)
     {
         string name = set.ToUpperInvariant().Replace("ISO-8859", "ISO8859").Replace("ISO_8859", "ISO8859");
-        if (name is "UTF-8" or "UTF8") return b => System.Text.Encoding.UTF8.GetString(b).TrimStart('﻿');
-        string? upper = name == "ISO8859-1" ? null : HunspellCodePages.UpperHalf(name);
-        if (upper == null) return b => System.Text.Encoding.Latin1.GetString(b);
-        return b =>
+        if (name is "UTF-8" or "UTF8")
         {
-            var chars = new char[b.Length];
-            for (int i = 0; i < b.Length; i++) chars[i] = b[i] < 0x80 ? (char)b[i] : upper[b[i] - 0x80];
+            return bytes => System.Text.Encoding.UTF8.GetString(bytes).TrimStart('﻿');
+        }
+
+        string? upper = name == "ISO8859-1" ? null : HunspellCodePages.UpperHalf(name);
+        if (upper == null)
+        {
+            return System.Text.Encoding.Latin1.GetString;
+        }
+
+        return bytes =>
+        {
+            var chars = new char[bytes.Length];
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                chars[i] = bytes[i] < 0x80 ? (char)bytes[i] : upper[bytes[i] - 0x80];
+            }
+
             return new string(chars);
         };
     }
@@ -165,74 +202,181 @@ public sealed partial class HunspellDictionary
     private void ReadAff(string text)
     {
         var lines = text.Split('\n');
-        for (int li = 0; li < lines.Length; li++)
+        for (int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
         {
-            string line = lines[li].TrimEnd('\r');
-            if (line.Length == 0 || line[0] == '#') continue;
-            string[] f = Fields(line);
-            if (f.Length == 0) continue;
-            string arg = f.Length > 1 ? f[1] : "";
-            switch (f[0])
+            string line = lines[lineIndex].TrimEnd('\r');
+            if (line.Length == 0 || line[0] == '#')
+            {
+                continue;
+            }
+
+            string[] fields = Fields(line);
+            if (fields.Length == 0)
+            {
+                continue;
+            }
+
+            string argument = fields.Length > 1 ? fields[1] : "";
+            switch (fields[0])
             {
                 case "FLAG":
-                    _flagMode = arg switch { "long" => FlagMode.Long, "num" => FlagMode.Num, "UTF-8" => FlagMode.Utf8, _ => FlagMode.Char };
+                    _flagMode = argument switch
+                    {
+                        "long" => FlagMode.Long,
+                        "num" => FlagMode.Num,
+                        "UTF-8" => FlagMode.Utf8,
+                        _ => FlagMode.Char,
+                    };
                     break;
                 case "AF":
-                    if (_aliasesExpected < 0 && int.TryParse(arg, out int n)) { _aliasesExpected = n; break; }
-                    _aliases.Add(Sorted(ParseFlags(arg)));
+                    if (_aliasesExpected < 0 && int.TryParse(argument, out int count))
+                    {
+                        _aliasesExpected = count;
+                        break;
+                    }
+
+                    _aliases.Add(Sorted(ParseFlags(argument)));
                     break;
-                case "TRY": _try = arg; break;
-                case "KEY": _key = arg; break;
-                case "WORDCHARS": WordChars = arg; break;
-                case "NOSUGGEST": _noSuggest = OneFlag(arg); break;
-                case "FORBIDDENWORD": _forbidden = OneFlag(arg); break;
-                case "NEEDAFFIX" or "PSEUDOROOT": _needAffix = OneFlag(arg); break;
-                case "KEEPCASE": _keepCase = OneFlag(arg); break;
-                case "ONLYINCOMPOUND": _onlyInCompound = OneFlag(arg); break;
-                case "COMPOUNDFLAG": _compoundFlag = OneFlag(arg); break;
-                case "COMPOUNDBEGIN": _compoundBegin = OneFlag(arg); break;
-                case "COMPOUNDMIDDLE": _compoundMiddle = OneFlag(arg); break;
-                case "COMPOUNDEND" or "COMPOUNDLAST": _compoundEnd = OneFlag(arg); break;
-                case "COMPOUNDPERMITFLAG": _compoundPermit = OneFlag(arg); break;
-                case "COMPOUNDMIN": if (int.TryParse(arg, out int cm)) _compoundMin = Math.Max(1, cm); break;
-                case "COMPOUNDWORDMAX": if (int.TryParse(arg, out int wm)) _compoundWordMax = wm; break;
-                case "CHECKCOMPOUNDDUP": _checkCompoundDup = true; break;
-                case "CHECKCOMPOUNDCASE": _checkCompoundCase = true; break;
-                case "CHECKCOMPOUNDTRIPLE": _checkCompoundTriple = true; break;
-                case "FULLSTRIP": _fullStrip = true; break;
-                case "MAXNGRAMSUGS": if (int.TryParse(arg, out int mx)) _maxNgramSuggestions = mx; break;
-                case "NOSPLITSUGS": _noSplitSuggestions = true; break;
+                case "TRY":
+                    _tryCharacters = argument;
+                    break;
+                case "KEY":
+                    _key = argument;
+                    break;
+                case "WORDCHARS":
+                    WordChars = argument;
+                    break;
+                case "NOSUGGEST":
+                    _noSuggest = OneFlag(argument);
+                    break;
+                case "FORBIDDENWORD":
+                    _forbidden = OneFlag(argument);
+                    break;
+                case "NEEDAFFIX" or "PSEUDOROOT":
+                    _needAffix = OneFlag(argument);
+                    break;
+                case "KEEPCASE":
+                    _keepCase = OneFlag(argument);
+                    break;
+                case "ONLYINCOMPOUND":
+                    _onlyInCompound = OneFlag(argument);
+                    break;
+                case "COMPOUNDFLAG":
+                    _compoundFlag = OneFlag(argument);
+                    break;
+                case "COMPOUNDBEGIN":
+                    _compoundBegin = OneFlag(argument);
+                    break;
+                case "COMPOUNDMIDDLE":
+                    _compoundMiddle = OneFlag(argument);
+                    break;
+                case "COMPOUNDEND" or "COMPOUNDLAST":
+                    _compoundEnd = OneFlag(argument);
+                    break;
+                case "COMPOUNDPERMITFLAG":
+                    _compoundPermit = OneFlag(argument);
+                    break;
+                case "COMPOUNDMIN":
+                    if (int.TryParse(argument, out int minimum))
+                    {
+                        _compoundMin = Math.Max(1, minimum);
+                    }
+
+                    break;
+                case "COMPOUNDWORDMAX":
+                    if (int.TryParse(argument, out int maximum))
+                    {
+                        _compoundWordMax = maximum;
+                    }
+
+                    break;
+                case "CHECKCOMPOUNDDUP":
+                    _checkCompoundDup = true;
+                    break;
+                case "CHECKCOMPOUNDCASE":
+                    _checkCompoundCase = true;
+                    break;
+                case "CHECKCOMPOUNDTRIPLE":
+                    _checkCompoundTriple = true;
+                    break;
+                case "FULLSTRIP":
+                    _fullStrip = true;
+                    break;
+                case "MAXNGRAMSUGS":
+                    if (int.TryParse(argument, out int suggestions))
+                    {
+                        _maxNgramSuggestions = suggestions;
+                    }
+
+                    break;
+                case "NOSPLITSUGS":
+                    _noSplitSuggestions = true;
+                    break;
                 case "COMPOUNDRULE":
-                    if (f.Length > 1 && int.TryParse(arg, out _) && !_compoundRuleCountSeen) { _compoundRuleCountSeen = true; break; }
-                    ParseCompoundRule(arg);
+                    if (fields.Length > 1 && int.TryParse(argument, out _) && !_compoundRuleCountSeen)
+                    {
+                        _compoundRuleCountSeen = true;
+                        break;
+                    }
+
+                    ParseCompoundRule(argument);
                     break;
                 case "ICONV":
-                    if (f.Length > 2) _iconv.Add((f[1], f[2].Replace('_', ' ')));
+                    if (fields.Length > 2)
+                    {
+                        _iconv.Add((fields[1], fields[2].Replace('_', ' ')));
+                    }
+
                     break;
                 case "BREAK":
-                    if (!_breakSeen) { _breakSeen = true; _breaks.Clear(); if (int.TryParse(arg, out _)) break; }
-                    _breaks.Add(arg);
+                    if (!_breakSeen)
+                    {
+                        _breakSeen = true;
+                        _breaks.Clear();
+                        if (int.TryParse(argument, out _))
+                        {
+                            break;
+                        }
+                    }
+
+                    _breaks.Add(argument);
                     break;
                 case "REP":
-                    if (f.Length > 2)
+                    if (fields.Length > 2)
                     {
-                        string pat = f[1], rep = f[2].Replace('_', ' ');
-                        bool start = pat.StartsWith('^'), end = pat.EndsWith('$') && pat.Length > 1;
-                        if (start) pat = pat[1..];
-                        if (end) pat = pat[..^1];
-                        if (pat.Length > 0) _reps.Add(new Rep(pat.Replace('_', ' '), rep, start, end));
+                        string pattern = fields[1], replacement = fields[2].Replace('_', ' ');
+                        bool start = pattern.StartsWith('^'), end = pattern.EndsWith('$') && pattern.Length > 1;
+                        if (start)
+                        {
+                            pattern = pattern[1..];
+                        }
+
+                        if (end)
+                        {
+                            pattern = pattern[..^1];
+                        }
+
+                        if (pattern.Length > 0)
+                        {
+                            _reps.Add(new Rep(pattern.Replace('_', ' '), replacement, start, end));
+                        }
                     }
+
                     break;
                 case "MAP":
-                    if (f.Length > 1 && !int.TryParse(arg, out _)) _maps.Add(arg);
+                    if (fields.Length > 1 && !int.TryParse(argument, out _))
+                    {
+                        _maps.Add(argument);
+                    }
+
                     break;
                 case "PFX" or "SFX":
-                    li = ReadAffixGroup(lines, li, f, f[0] == "PFX");
+                    lineIndex = ReadAffixGroup(lines, lineIndex, fields, fields[0] == "PFX");
                     break;
             }
         }
         // a few dictionaries list ICONV pairs longest-first; match longest first regardless
-        _iconv.Sort((a, b) => b.From.Length.CompareTo(a.From.Length));
+        _iconv.Sort((first, second) => second.From.Length.CompareTo(first.From.Length));
         _pfxLookup = _prefixByAppend.GetAlternateLookup<ReadOnlySpan<char>>();
         _sfxLookup = _suffixByAppend.GetAlternateLookup<ReadOnlySpan<char>>();
     }
@@ -242,69 +386,120 @@ public sealed partial class HunspellDictionary
 
     private static string[] Fields(string line) => line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
 
-    private int ReadAffixGroup(string[] lines, int li, string[] head, bool prefix)
+    private int ReadAffixGroup(string[] lines, int lineIndex, string[] head, bool prefix)
     {
-        if (head.Length < 4 || !int.TryParse(head[3], out int count)) return li;
+        if (head.Length < 4 || !int.TryParse(head[3], out int count))
+        {
+            return lineIndex;
+        }
+
         ushort flag = OneFlag(head[1]);
         bool cross = head[2] == "Y";
         var byAppend = prefix ? _prefixByAppend : _suffixByAppend;
         List<Affix> list = prefix ? _prefixes : _suffixes;
         var pending = new Dictionary<string, List<int>>();
         int read = 0;
-        while (read < count && li + 1 < lines.Length)
+        while (read < count && lineIndex + 1 < lines.Length)
         {
-            string line = lines[++li].TrimEnd('\r');
-            if (line.Length == 0 || line[0] == '#') continue;
-            string[] f = Fields(line);
+            string line = lines[++lineIndex].TrimEnd('\r');
+            if (line.Length == 0 || line[0] == '#')
+            {
+                continue;
+            }
+
+            string[] fields = Fields(line);
             read++;
-            if (f.Length < 4 || f[0] != head[0]) continue;
-            var a = new Affix { Flag = flag, Cross = cross, Prefix = prefix };
-            a.Strip = f[2] == "0" ? "" : f[2];
-            string add = f[3];
+            if (fields.Length < 4 || fields[0] != head[0])
+            {
+                continue;
+            }
+
+            var affix = new Affix { Flag = flag, Cross = cross, Prefix = prefix };
+            affix.Strip = fields[2] == "0" ? "" : fields[2];
+            string add = fields[3];
             int slash = add.IndexOf('/');
             if (slash >= 0)
             {
-                a.Cont = Sorted(FlagsOrAlias(add[(slash + 1)..]));
+                affix.Cont = Sorted(FlagsOrAlias(add[(slash + 1)..]));
                 add = add[..slash];
-                foreach (ushort c in a.Cont) _contClasses.Add(c);
+                foreach (ushort contClass in affix.Cont)
+                {
+                    _contClasses.Add(contClass);
+                }
             }
-            a.Append = add == "0" ? "" : add;
+
+            affix.Append = add == "0" ? "" : add;
             // A rule taking or adding more than a word can hold never applies, and its length sizes buffers on
             // the stack: one of 100,000 characters overflowed it.
-            if (a.Strip.Length > MaxWordLength || a.Append.Length > MaxWordLength) continue;
-            a.Conds = ParseCondition(f.Length > 4 ? f[4] : ".");
-            if (a.Conds.Length == 1 && a.Conds[0].Set == null && a.Conds[0].Literal == '.') a.Conds = [];
-            list.Add(a);
-            _maxStrip = Math.Max(_maxStrip, a.Strip.Length);
-            if (prefix) _maxPrefixAppend = Math.Max(_maxPrefixAppend, a.Append.Length);
-            else _maxSuffixAppend = Math.Max(_maxSuffixAppend, a.Append.Length);
-            if (!pending.TryGetValue(a.Append, out var idx)) pending[a.Append] = idx = [];
-            idx.Add(list.Count - 1);
+            if (affix.Strip.Length > MaxWordLength || affix.Append.Length > MaxWordLength)
+            {
+                continue;
+            }
+
+            affix.Conds = ParseCondition(fields.Length > 4 ? fields[4] : ".");
+            if (affix.Conds.Length == 1 && affix.Conds[0].Set == null && affix.Conds[0].Literal == '.')
+            {
+                affix.Conds = [];
+            }
+
+            list.Add(affix);
+            _maxStrip = Math.Max(_maxStrip, affix.Strip.Length);
+            if (prefix)
+            {
+                _maxPrefixAppend = Math.Max(_maxPrefixAppend, affix.Append.Length);
+            }
+            else
+            {
+                _maxSuffixAppend = Math.Max(_maxSuffixAppend, affix.Append.Length);
+            }
+
+            if (!pending.TryGetValue(affix.Append, out var index))
+            {
+                pending[affix.Append] = index = [];
+            }
+
+            index.Add(list.Count - 1);
         }
+
         foreach (var (key, idx) in pending)
         {
-            if (byAppend.TryGetValue(key, out int[]? old)) byAppend[key] = [.. old, .. idx];
-            else byAppend[key] = [.. idx];
+            if (byAppend.TryGetValue(key, out int[]? old))
+            {
+                byAppend[key] = [.. old, .. idx];
+            }
+            else
+            {
+                byAppend[key] = [.. idx];
+            }
         }
-        return li;
+
+        return lineIndex;
     }
 
-    private static Cond[] ParseCondition(string s)
+    private static Cond[] ParseCondition(string condition)
     {
         var conds = new List<Cond>();
-        for (int i = 0; i < s.Length; i++)
+        for (int i = 0; i < condition.Length; i++)
         {
-            if (s[i] == '[')
+            if (condition[i] == '[')
             {
-                int end = s.IndexOf(']', i + 1);
-                if (end < 0) end = s.Length;
-                bool neg = i + 1 < s.Length && s[i + 1] == '^';
-                string set = s[(i + (neg ? 2 : 1))..end];
-                conds.Add(new Cond(set, neg, '\0'));
+                int end = condition.IndexOf(']', i + 1);
+                if (end < 0)
+                {
+                    end = condition.Length;
+                }
+
+                bool negated = i + 1 < condition.Length && condition[i + 1] == '^';
+                string set = condition[(i + (negated ? 2 : 1))..end];
+                conds.Add(new Cond(set, negated, '\0'));
                 i = end;
             }
-            else conds.Add(new Cond(null, false, s[i]));
+            else
+            {
+                conds.Add(new Cond(null, false, condition[i]));
+            }
         }
+
         return [.. conds];
     }
 
@@ -312,73 +507,122 @@ public sealed partial class HunspellDictionary
     {
         var elems = new List<ushort[]>();
         var quants = new List<byte>();
-        int i = 0;
-        while (i < rule.Length)
+        int position = 0;
+        while (position < rule.Length)
         {
-            char c = rule[i];
-            if (c == '*' || c == '?') { if (quants.Count > 0) quants[^1] = c == '*' ? (byte)1 : (byte)2; i++; continue; }
-            ushort[] accepts;
-            if (c == '(')
+            char character = rule[position];
+            if (character == '*' || character == '?')
             {
-                int end = rule.IndexOf(')', i);
-                if (end < 0) end = rule.Length;
-                accepts = ParseFlags(rule[(i + 1)..end]);
-                i = end + 1;
+                if (quants.Count > 0)
+                {
+                    quants[^1] = character == '*' ? (byte)1 : (byte)2;
+                }
+
+                position++;
+                continue;
             }
-            else if (_flagMode == FlagMode.Long && i + 1 < rule.Length) { accepts = [(ushort)((rule[i] << 8) | rule[i + 1])]; i += 2; }
-            else if (_flagMode == FlagMode.Num) { accepts = [OneFlag(rule[i..])]; i = rule.Length; }
-            else { accepts = [rule[i]]; i++; }
+
+            ushort[] accepts;
+            if (character == '(')
+            {
+                int end = rule.IndexOf(')', position);
+                if (end < 0)
+                {
+                    end = rule.Length;
+                }
+
+                accepts = ParseFlags(rule[(position + 1)..end]);
+                position = end + 1;
+            }
+            else if (_flagMode == FlagMode.Long && position + 1 < rule.Length)
+            {
+                accepts = [(ushort)((rule[position] << 8) | rule[position + 1])];
+                position += 2;
+            }
+            else if (_flagMode == FlagMode.Num)
+            {
+                accepts = [OneFlag(rule[position..])];
+                position = rule.Length;
+            }
+            else
+            {
+                accepts = [rule[position]];
+                position++;
+            }
+
             elems.Add(accepts);
             quants.Add(0);
-            foreach (ushort a in accepts) _compoundRuleFlags.Add(a);
+            foreach (ushort accepted in accepts)
+            {
+                _compoundRuleFlags.Add(accepted);
+            }
         }
+
         _compoundRules.Add([.. elems]);
         _compoundRuleQuant.Add([.. quants]);
     }
 
-    private ushort OneFlag(string s)
+    private ushort OneFlag(string text)
     {
-        ushort[] f = ParseFlags(s);
-        return f.Length > 0 ? f[0] : (ushort)0;
+        ushort[] flags = ParseFlags(text);
+        return flags.Length > 0 ? flags[0] : (ushort)0;
     }
 
-    private ushort[] FlagsOrAlias(string s)
+    private ushort[] FlagsOrAlias(string text)
     {
-        if (_aliases.Count > 0 && int.TryParse(s, out int ai))
-            return ai >= 1 && ai <= _aliases.Count ? _aliases[ai - 1] : [];
-        return ParseFlags(s);
+        if (_aliases.Count > 0 && int.TryParse(text, out int alias))
+        {
+            return alias >= 1 && alias <= _aliases.Count ? _aliases[alias - 1] : [];
+        }
+
+        return ParseFlags(text);
     }
 
-    private ushort[] ParseFlags(string s)
+    private ushort[] ParseFlags(string text)
     {
         switch (_flagMode)
         {
             case FlagMode.Long:
-            {
-                var r = new ushort[s.Length / 2];
-                for (int i = 0; i < r.Length; i++) r[i] = (ushort)((s[2 * i] << 8) | s[2 * i + 1]);
-                return r;
-            }
+                {
+                    var flags = new ushort[text.Length / 2];
+                    for (int i = 0; i < flags.Length; i++)
+                    {
+                        flags[i] = (ushort)((text[2 * i] << 8) | text[2 * i + 1]);
+                    }
+
+                    return flags;
+                }
             case FlagMode.Num:
-            {
-                var parts = s.Split(',', StringSplitOptions.RemoveEmptyEntries);
-                var r = new List<ushort>(parts.Length);
-                foreach (string p in parts) if (ushort.TryParse(p.Trim(), out ushort v)) r.Add(v);
-                return [.. r];
-            }
+                {
+                    var parts = text.Split(',', StringSplitOptions.RemoveEmptyEntries);
+                    var flags = new List<ushort>(parts.Length);
+                    foreach (string part in parts)
+                    {
+                        if (ushort.TryParse(part.Trim(), out ushort flag))
+                        {
+                            flags.Add(flag);
+                        }
+                    }
+
+                    return [.. flags];
+                }
             default:
-            {
-                var r = new ushort[s.Length];
-                for (int i = 0; i < s.Length; i++) r[i] = s[i];
-                return r;
-            }
+                {
+                    var flags = new ushort[text.Length];
+                    for (int i = 0; i < text.Length; i++)
+                    {
+                        flags[i] = text[i];
+                    }
+
+                    return flags;
+                }
         }
     }
 
-    private static ushort[] Sorted(ushort[] f)
+    private static ushort[] Sorted(ushort[] flags)
     {
-        Array.Sort(f);
-        return f;
+        Array.Sort(flags);
+        return flags;
     }
 
     // ---- .dic ----
@@ -390,7 +634,11 @@ public sealed partial class HunspellDictionary
         while (pos < text.Length)
         {
             int end = text.IndexOf('\n', pos);
-            if (end < 0) end = text.Length;
+            if (end < 0)
+            {
+                end = text.Length;
+            }
+
             ReadOnlySpan<char> line = text.AsSpan(pos, end - pos).TrimEnd('\r');
             pos = end + 1;
             if (lineNo++ == 0)
@@ -404,74 +652,150 @@ public sealed partial class HunspellDictionary
                 _tails = new int[_buckets.Length];
                 continue;
             }
-            if (line.IsEmpty || line[0] == '\t' || line[0] == '#' && line.Length > 1 && line[1] == ' ') continue;
+
+            if (line.IsEmpty || line[0] == '\t' || line[0] == '#' && line.Length > 1 && line[1] == ' ')
+            {
+                continue;
+            }
             // The morphological fields start at a tab, or at a space before a "xx:" field.
             int cut = line.IndexOf('\t');
             if (cut < 0)
             {
                 for (int i = 1; i + 3 < line.Length; i++)
-                    if (line[i] == ' ' && line[i + 3] == ':' && line[i + 1] != ' ' && line[i + 2] != ' ') { cut = i; break; }
+                {
+                    if (line[i] == ' ' && line[i + 3] == ':' && line[i + 1] != ' ' && line[i + 2] != ' ')
+                    {
+                        cut = i;
+                        break;
+                    }
+                }
             }
-            if (cut >= 0) line = line[..cut].TrimEnd(' ');
+
+            if (cut >= 0)
+            {
+                line = line[..cut].TrimEnd(' ');
+            }
             // word/flags, with "\/" for a slash in the word
             int slash = -1;
-            for (int i = 1; i < line.Length; i++) if (line[i] == '/' && line[i - 1] != '\\') { slash = i; break; }
+            for (int i = 1; i < line.Length; i++)
+            {
+                if (line[i] == '/' && line[i - 1] != '\\')
+                {
+                    slash = i;
+                    break;
+                }
+            }
+
             ReadOnlySpan<char> word = slash >= 0 ? line[..slash] : line;
             ushort[] flags = slash >= 0 ? Sorted(FlagsOrAlias(line[(slash + 1)..].Trim().ToString())) : [];
-            string w = word.Contains("\\/", StringComparison.Ordinal) ? word.ToString().Replace("\\/", "/") : word.ToString();
-            if (_iconv.Count > 0 && w.Length > 0) w = ApplyIconv(w);
-            if (w.Length == 0 || w.Length > MaxWordLength) continue;
-            AddStem(w, flags);
-            AddHiddenCapitalised(w, flags);
+            string stem = word.Contains("\\/", StringComparison.Ordinal)
+                ? word.ToString().Replace("\\/", "/")
+                : word.ToString();
+            if (_iconv.Count > 0 && stem.Length > 0)
+            {
+                stem = ApplyIconv(stem);
+            }
+
+            if (stem.Length == 0 || stem.Length > MaxWordLength)
+            {
+                continue;
+            }
+
+            AddStem(stem, flags);
+            AddHiddenCapitalised(stem, flags);
         }
+
         _tails = [];
     }
 
-    private string ApplyIconv(string w)
+    private string ApplyIconv(string word)
     {
-        Span<char> buf = stackalloc char[MaxWordLength * 2];
-        int n = Convert(w, buf);
-        return n < 0 ? w : new string(buf[..n]);
+        Span<char> buffer = stackalloc char[MaxWordLength * 2];
+        int length = Convert(word, buffer);
+        return length < 0 ? word : new string(buffer[..length]);
     }
 
     private int[] _tails = [];
 
-    private static int NextPow2(int v)
+    private static int NextPow2(int value)
     {
-        int p = 1;
-        while (p < v) p <<= 1;
-        return p;
+        int power = 1;
+        while (power < value)
+        {
+            power <<= 1;
+        }
+
+        return power;
     }
 
     // As libhunspell: a hidden capitalised form is dropped if the word is already there, and a real word
     // takes over a hidden form of the same spelling (so "CD/SM" and "Cd" make no "Cds").
     private void AddStem(string word, ushort[] flags, bool hidden = false)
     {
-        for (int h = _buckets.Length == 0 ? -1 : Find(word); h >= 0; h = NextHomonym(h, word))
+        for (int homonym = _buckets.Length == 0 ? -1 : Find(word); homonym >= 0; homonym = NextHomonym(homonym, word))
         {
-            if (hidden) return;
-            if (Has(h, OnlyUpcase))
+            if (hidden)
             {
-                if (_flagCount + flags.Length > _flagPool.Length) Array.Resize(ref _flagPool, Math.Max(_flagPool.Length * 2, _flagCount + flags.Length));
+                return;
+            }
+
+            if (Has(homonym, OnlyUpcase))
+            {
+                if (_flagCount + flags.Length > _flagPool.Length)
+                {
+                    Array.Resize(ref _flagPool, Math.Max(_flagPool.Length * 2, _flagCount + flags.Length));
+                }
+
                 flags.CopyTo(_flagPool.AsSpan(_flagCount));
-                _stems[h].Flags = _flagCount;
-                _stems[h].FlagCount = (ushort)flags.Length;
+                _stems[homonym].Flags = _flagCount;
+                _stems[homonym].FlagCount = (ushort)flags.Length;
                 _flagCount += flags.Length;
                 return;
             }
         }
-        if (_charCount + word.Length > _chars.Length) Array.Resize(ref _chars, Math.Max(_chars.Length * 2, _charCount + word.Length));
+
+        if (_charCount + word.Length > _chars.Length)
+        {
+            Array.Resize(ref _chars, Math.Max(_chars.Length * 2, _charCount + word.Length));
+        }
+
         word.CopyTo(_chars.AsSpan(_charCount));
-        if (_flagCount + flags.Length > _flagPool.Length) Array.Resize(ref _flagPool, Math.Max(_flagPool.Length * 2, _flagCount + flags.Length));
+        if (_flagCount + flags.Length > _flagPool.Length)
+        {
+            Array.Resize(ref _flagPool, Math.Max(_flagPool.Length * 2, _flagCount + flags.Length));
+        }
+
         flags.CopyTo(_flagPool.AsSpan(_flagCount));
-        if (_stemCount == _stems.Length) Array.Resize(ref _stems, _stems.Length * 2);
-        if (_stemCount * 2 > _buckets.Length) Rehash();
-        int b = (int)(Hash(word) & (uint)(_buckets.Length - 1));
-        _stems[_stemCount] = new Stem { Start = _charCount, Length = (ushort)word.Length, Flags = _flagCount, FlagCount = (ushort)flags.Length, Next = -1 };
+        if (_stemCount == _stems.Length)
+        {
+            Array.Resize(ref _stems, _stems.Length * 2);
+        }
+
+        if (_stemCount * 2 > _buckets.Length)
+        {
+            Rehash();
+        }
+
+        int bucket = (int)(Hash(word) & (uint)(_buckets.Length - 1));
+        _stems[_stemCount] = new Stem
+        {
+            Start = _charCount,
+            Length = (ushort)word.Length,
+            Flags = _flagCount,
+            FlagCount = (ushort)flags.Length,
+            Next = -1
+        };
         // homonyms keep the file's order: append at the chain's end
-        if (_buckets[b] < 0) _buckets[b] = _stemCount;
-        else _stems[_tails[b]].Next = _stemCount;
-        _tails[b] = _stemCount;
+        if (_buckets[bucket] < 0)
+        {
+            _buckets[bucket] = _stemCount;
+        }
+        else
+        {
+            _stems[_tails[bucket]].Next = _stemCount;
+        }
+
+        _tails[bucket] = _stemCount;
         _stemCount++;
         _charCount += word.Length;
         _flagCount += flags.Length;
@@ -485,53 +809,89 @@ public sealed partial class HunspellDictionary
         for (int i = 0; i < _stemCount; i++)
         {
             _stems[i].Next = -1;
-            int b = (int)(Hash(StemText(i)) & (uint)(_buckets.Length - 1));
-            if (_buckets[b] < 0) _buckets[b] = i;
-            else _stems[_tails[b]].Next = i;
-            _tails[b] = i;
+            int bucket = (int)(Hash(StemText(i)) & (uint)(_buckets.Length - 1));
+            if (_buckets[bucket] < 0)
+            {
+                _buckets[bucket] = i;
+            }
+            else
+            {
+                _stems[_tails[bucket]].Next = i;
+            }
+
+            _tails[bucket] = i;
         }
     }
 
     // Mixed case words (OpenOffice, McDonald) and capitals with affixes (CIA/M) also match in capitals:
     // a hidden Title Case form that only an all-capitals word may use, as libhunspell adds.
-    private void AddHiddenCapitalised(string w, ushort[] flags)
+    private void AddHiddenCapitalised(string word, ushort[] flags)
     {
-        CapType ct = CapTypeOf(w);
-        if (!(ct is CapType.Huh or CapType.HuhInit || (ct == CapType.All && flags.Length > 0))) return;
-        if (Array.IndexOf(flags, _forbidden) >= 0) return;
-        var f2 = new ushort[flags.Length + 1];
-        flags.CopyTo(f2, 0);
-        f2[^1] = OnlyUpcase;
-        Array.Sort(f2);
-        var chars = w.ToLowerInvariant().ToCharArray();
+        CapType capType = CapTypeOf(word);
+        if (!(capType is CapType.Huh or CapType.HuhInit || (capType == CapType.All && flags.Length > 0)))
+        {
+            return;
+        }
+
+        if (Array.IndexOf(flags, _forbidden) >= 0)
+        {
+            return;
+        }
+
+        var withUpcase = new ushort[flags.Length + 1];
+        flags.CopyTo(withUpcase, 0);
+        withUpcase[^1] = OnlyUpcase;
+        Array.Sort(withUpcase);
+        var chars = word.ToLowerInvariant().ToCharArray();
         chars[0] = char.ToUpperInvariant(chars[0]);
-        AddStem(new string(chars), f2, hidden: true);
+        AddStem(new string(chars), withUpcase, hidden: true);
     }
 
-    private static uint Hash(ReadOnlySpan<char> s)
+    private static uint Hash(ReadOnlySpan<char> text)
     {
-        uint h = 2166136261;
-        foreach (char c in s) h = (h ^ c) * 16777619;
-        return h;
+        uint hash = 2166136261;
+        foreach (char character in text)
+        {
+            hash = (hash ^ character) * 16777619;
+        }
+
+        return hash;
     }
 
-    private ReadOnlySpan<char> StemText(int i) => _chars.AsSpan(_stems[i].Start, _stems[i].Length);
-    private ReadOnlySpan<ushort> StemFlags(int i) => _flagPool.AsSpan(_stems[i].Flags, _stems[i].FlagCount);
+    private ReadOnlySpan<char> StemText(int stem) => _chars.AsSpan(_stems[stem].Start, _stems[stem].Length);
+    private ReadOnlySpan<ushort> StemFlags(int stem) => _flagPool.AsSpan(_stems[stem].Flags, _stems[stem].FlagCount);
 
-    private bool Has(int stem, ushort flag) => flag != 0 && _stems[stem].FlagCount > 0 && StemFlags(stem).BinarySearch(flag) >= 0;
+    private bool Has(int stem, ushort flag) =>
+        flag != 0 && _stems[stem].FlagCount > 0 && StemFlags(stem).BinarySearch(flag) >= 0;
 
     private int Find(ReadOnlySpan<char> word)
     {
-        if (_buckets.Length == 0) return -1;
+        if (_buckets.Length == 0)
+        {
+            return -1;
+        }
+
         for (int i = _buckets[(int)(Hash(word) & (uint)(_buckets.Length - 1))]; i >= 0; i = _stems[i].Next)
-            if (_stems[i].Length == word.Length && StemText(i).SequenceEqual(word)) return i;
+        {
+            if (_stems[i].Length == word.Length && StemText(i).SequenceEqual(word))
+            {
+                return i;
+            }
+        }
+
         return -1;
     }
 
-    private int NextHomonym(int i, ReadOnlySpan<char> word)
+    private int NextHomonym(int stem, ReadOnlySpan<char> word)
     {
-        for (i = _stems[i].Next; i >= 0; i = _stems[i].Next)
-            if (_stems[i].Length == word.Length && StemText(i).SequenceEqual(word)) return i;
+        for (stem = _stems[stem].Next; stem >= 0; stem = _stems[stem].Next)
+        {
+            if (_stems[stem].Length == word.Length && StemText(stem).SequenceEqual(word))
+            {
+                return stem;
+            }
+        }
+
         return -1;
     }
 
@@ -542,57 +902,99 @@ public sealed partial class HunspellDictionary
 
     private enum CapType : byte { No, Init, All, Huh, HuhInit }
 
-    private static CapType CapTypeOf(ReadOnlySpan<char> w)
+    private static CapType CapTypeOf(ReadOnlySpan<char> word)
     {
         int upper = 0, letters = 0;
-        foreach (char c in w)
+        foreach (char character in word)
         {
-            if (char.IsUpper(c)) upper++;
-            if (char.ToLowerInvariant(c) != char.ToUpperInvariant(c)) letters++;
+            if (char.IsUpper(character))
+            {
+                upper++;
+            }
+
+            if (char.ToLowerInvariant(character) != char.ToUpperInvariant(character))
+            {
+                letters++;
+            }
         }
-        if (upper == 0) return CapType.No;
-        bool first = char.IsUpper(w[0]);
-        if (first && upper == 1) return CapType.Init;
-        if (upper == letters) return CapType.All;
+
+        if (upper == 0)
+        {
+            return CapType.No;
+        }
+
+        bool first = char.IsUpper(word[0]);
+        if (first && upper == 1)
+        {
+            return CapType.Init;
+        }
+
+        if (upper == letters)
+        {
+            return CapType.All;
+        }
+
         return first ? CapType.HuhInit : CapType.Huh;
     }
 
     private static void ToLower(ReadOnlySpan<char> src, Span<char> dst)
     {
-        for (int i = 0; i < src.Length; i++) dst[i] = char.ToLowerInvariant(src[i]);
+        for (int i = 0; i < src.Length; i++)
+        {
+            dst[i] = char.ToLowerInvariant(src[i]);
+        }
     }
 
     private static void ToTitle(ReadOnlySpan<char> src, Span<char> dst)
     {
         ToLower(src, dst);
-        if (dst.Length > 0) dst[0] = char.ToUpperInvariant(dst[0]);
+        if (dst.Length > 0)
+        {
+            dst[0] = char.ToUpperInvariant(dst[0]);
+        }
     }
 
     // ICONV, longest match first. Returns the new length, or -1 if nothing changed.
-    private int Convert(ReadOnlySpan<char> w, Span<char> dst)
+    private int Convert(ReadOnlySpan<char> word, Span<char> dst)
     {
-        if (_iconv.Count == 0) return -1;
+        if (_iconv.Count == 0)
+        {
+            return -1;
+        }
+
         bool changed = false;
-        int n = 0;
-        for (int i = 0; i < w.Length;)
+        int length = 0;
+        for (int i = 0; i < word.Length;)
         {
             bool hit = false;
             foreach (var (from, to) in _iconv)
             {
-                if (from.Length > 0 && w[i..].StartsWith(from, StringComparison.Ordinal) && n + to.Length <= dst.Length)
+                if (from.Length > 0
+                    && word[i..].StartsWith(from, StringComparison.Ordinal)
+                    && length + to.Length <= dst.Length)
                 {
-                    to.CopyTo(dst[n..]);
-                    n += to.Length;
+                    to.CopyTo(dst[length..]);
+                    length += to.Length;
                     i += from.Length;
                     hit = changed = true;
                     break;
                 }
             }
-            if (hit) continue;
-            if (n >= dst.Length) return -1;
-            dst[n++] = w[i++];
+
+            if (hit)
+            {
+                continue;
+            }
+
+            if (length >= dst.Length)
+            {
+                return -1;
+            }
+
+            dst[length++] = word[i++];
         }
-        return changed ? n : -1;
+
+        return changed ? length : -1;
     }
 
     // ---- checking ----
@@ -602,175 +1004,327 @@ public sealed partial class HunspellDictionary
 
     private bool Spell(ReadOnlySpan<char> input, int depth)
     {
-        if (input.IsEmpty || input.Length > MaxWordLength) return false;
-        Span<char> conv = stackalloc char[MaxWordLength * 2];
-        int cn = Convert(input, conv);
-        ReadOnlySpan<char> word = cn >= 0 ? conv[..cn] : input;
+        if (input.IsEmpty || input.Length > MaxWordLength)
+        {
+            return false;
+        }
+
+        Span<char> converted = stackalloc char[MaxWordLength * 2];
+        int convertedLength = Convert(input, converted);
+        ReadOnlySpan<char> word = convertedLength >= 0 ? converted[..convertedLength] : input;
         word = word.Trim(' ');
-        int abbv = 0;
-        while (word.Length > 0 && word[^1] == '.') { word = word[..^1]; abbv++; }
-        if (word.IsEmpty) return false;
-        if (IsNumber(word)) return true;
+        int dots = 0;
+        while (word.Length > 0 && word[^1] == '.')
+        {
+            word = word[..^1];
+            dots++;
+        }
+
+        if (word.IsEmpty)
+        {
+            return false;
+        }
+
+        if (IsNumber(word))
+        {
+            return true;
+        }
 
         bool forbidden = false;
-        int rv = -1;
-        CapType ct = CapTypeOf(word);
-        Span<char> buf = stackalloc char[word.Length + 1];
-        Span<char> buf2 = stackalloc char[word.Length + 1];
-        switch (ct)
+        int result = -1;
+        CapType capType = CapTypeOf(word);
+        Span<char> buffer = stackalloc char[word.Length + 1];
+        Span<char> lowerBuffer = stackalloc char[word.Length + 1];
+        switch (capType)
         {
             case CapType.No:
             case CapType.Huh:
             case CapType.HuhInit:
-                rv = CheckWord(word, ref forbidden, initCap: false);
-                if (rv < 0 && abbv > 0 && !forbidden) rv = CheckWord(WithDot(word, buf), ref forbidden, false);
+                result = CheckWord(word, ref forbidden, initCap: false);
+                if (result < 0 && dots > 0 && !forbidden)
+                {
+                    result = CheckWord(WithDot(word, buffer), ref forbidden, false);
+                }
+
                 break;
             case CapType.All:
-                rv = CheckWord(word, ref forbidden, false);
-                if (rv >= 0) break;
-                if (abbv > 0 && !forbidden) { rv = CheckWord(WithDot(word, buf), ref forbidden, false); if (rv >= 0) break; }
-                goto case CapType.Init;
-            case CapType.Init:
-            {
-                Span<char> lower = buf2[..word.Length];
-                ToLower(word, lower);
-                Span<char> title = buf[..word.Length];
-                ToTitle(word, title);
-                bool f = false;
-                rv = CheckWord(title, ref f, initCap: ct == CapType.Init);
-                if (f) { forbidden = true; rv = -1; break; }
-                if (rv >= 0 && Has(rv, _keepCase) && ct == CapType.All) rv = -1;
-                if (rv >= 0) break;
-                rv = CheckWord(lower, ref forbidden, false);
-                if (rv < 0 && abbv > 0 && !forbidden)
+                result = CheckWord(word, ref forbidden, false);
+                if (result >= 0)
                 {
-                    Span<char> ld = stackalloc char[word.Length + 1];
-                    rv = CheckWord(WithDot(lower, ld), ref forbidden, false);
-                    if (rv < 0)
+                    break;
+                }
+
+                if (dots > 0 && !forbidden)
+                {
+                    result = CheckWord(WithDot(word, buffer), ref forbidden, false);
+                    if (result >= 0)
                     {
-                        rv = CheckWord(WithDot(title, ld), ref forbidden, ct == CapType.Init);
-                        if (rv >= 0 && Has(rv, _keepCase) && ct == CapType.All) rv = -1;
                         break;
                     }
                 }
-                if (rv >= 0 && Has(rv, _keepCase)) rv = -1;
-                break;
-            }
+
+                goto case CapType.Init;
+            case CapType.Init:
+                {
+                    Span<char> lower = lowerBuffer[..word.Length];
+                    ToLower(word, lower);
+                    Span<char> title = buffer[..word.Length];
+                    ToTitle(word, title);
+                    bool titleForbidden = false;
+                    result = CheckWord(title, ref titleForbidden, initCap: capType == CapType.Init);
+                    if (titleForbidden)
+                    {
+                        forbidden = true;
+                        result = -1;
+                        break;
+                    }
+
+                    if (result >= 0 && Has(result, _keepCase) && capType == CapType.All)
+                    {
+                        result = -1;
+                    }
+
+                    if (result >= 0)
+                    {
+                        break;
+                    }
+
+                    result = CheckWord(lower, ref forbidden, false);
+                    if (result < 0 && dots > 0 && !forbidden)
+                    {
+                        Span<char> withDot = stackalloc char[word.Length + 1];
+                        result = CheckWord(WithDot(lower, withDot), ref forbidden, false);
+                        if (result < 0)
+                        {
+                            result = CheckWord(WithDot(title, withDot), ref forbidden, capType == CapType.Init);
+                            if (result >= 0 && Has(result, _keepCase) && capType == CapType.All)
+                            {
+                                result = -1;
+                            }
+
+                            break;
+                        }
+                    }
+
+                    if (result >= 0 && Has(result, _keepCase))
+                    {
+                        result = -1;
+                    }
+
+                    break;
+                }
         }
-        if (rv >= 0) return true;
-        if (forbidden || depth > 8) return false;
+
+        if (result >= 0)
+        {
+            return true;
+        }
+
+        if (forbidden || depth > 8)
+        {
+            return false;
+        }
+
         return CheckBreaks(word, depth);
     }
 
-    private static Span<char> WithDot(ReadOnlySpan<char> w, Span<char> buf)
+    private static Span<char> WithDot(ReadOnlySpan<char> word, Span<char> buffer)
     {
-        w.CopyTo(buf);
-        buf[w.Length] = '.';
-        return buf[..(w.Length + 1)];
+        word.CopyTo(buffer);
+        buffer[word.Length] = '.';
+        return buffer[..(word.Length + 1)];
     }
 
     // Digits with single separators between them (1,000.50, 2023-11-15) are always right.
-    private static bool IsNumber(ReadOnlySpan<char> w)
+    private static bool IsNumber(ReadOnlySpan<char> word)
     {
-        bool sep = false;
-        for (int i = 0; i < w.Length; i++)
+        bool separator = false;
+        for (int i = 0; i < word.Length; i++)
         {
-            char c = w[i];
-            if (c >= '0' && c <= '9') sep = false;
-            else if (c is ',' or '.' or '-')
+            char character = word[i];
+            if (character >= '0' && character <= '9')
             {
-                if (sep || i == 0) return false;
-                sep = true;
+                separator = false;
             }
-            else return false;
+            else if (character is ',' or '.' or '-')
+            {
+                if (separator || i == 0)
+                {
+                    return false;
+                }
+
+                separator = true;
+            }
+            else
+            {
+                return false;
+            }
         }
-        return !sep;
+
+        return !separator;
     }
 
-    private bool CheckBreaks(ReadOnlySpan<char> w, int depth)
+    private bool CheckBreaks(ReadOnlySpan<char> word, int depth)
     {
-        if (_breaks.Count == 0) return false;
-        int nbr = 0;
-        foreach (string b in _breaks)
+        if (_breaks.Count == 0)
         {
-            ReadOnlySpan<char> p = b.AsSpan().Trim("^$");
-            if (p.Length == 0) continue;
-            for (int at = w.IndexOf(p, StringComparison.Ordinal); at >= 0; at = NextIndex(w, p, at)) nbr++;
+            return false;
         }
-        if (nbr >= 10) return false;
-        foreach (string b in _breaks)
+
+        int breaks = 0;
+        foreach (string pattern in _breaks)
         {
-            if (b.Length > 1 && b[0] == '^')
+            ReadOnlySpan<char> trimmed = pattern.AsSpan().Trim("^$");
+            if (trimmed.Length == 0)
             {
-                ReadOnlySpan<char> p = b.AsSpan(1);
-                if (w.StartsWith(p, StringComparison.Ordinal) && w.Length > p.Length && Spell(w[p.Length..], depth + 1)) return true;
+                continue;
             }
-            if (b.Length > 1 && b[^1] == '$')
+
+            for (int at = word.IndexOf(trimmed, StringComparison.Ordinal); at >= 0; at = NextIndex(word, trimmed, at))
             {
-                ReadOnlySpan<char> p = b.AsSpan(0, b.Length - 1);
-                if (w.EndsWith(p, StringComparison.Ordinal) && w.Length > p.Length && Spell(w[..^p.Length], depth + 1)) return true;
+                breaks++;
             }
         }
-        foreach (string b in _breaks)
+
+        if (breaks >= 10)
         {
-            if (b.Length == 0 || b[0] == '^' || b[^1] == '$') continue;
-            int found = w.IndexOf(b, StringComparison.Ordinal);
-            if (found > 0 && found < w.Length - b.Length)
+            return false;
+        }
+
+        foreach (string pattern in _breaks)
+        {
+            if (pattern.Length > 1 && pattern[0] == '^')
             {
-                if (!Spell(w[(found + b.Length)..], depth + 1)) continue;
-                if (Spell(w[..found], depth + 1)) return true;
-                int last = w.LastIndexOf(b, StringComparison.Ordinal);
-                if (last > found && last < w.Length - b.Length)
+                ReadOnlySpan<char> prefix = pattern.AsSpan(1);
+                if (word.StartsWith(prefix, StringComparison.Ordinal)
+                    && word.Length > prefix.Length
+                    && Spell(word[prefix.Length..], depth + 1))
                 {
-                    if (!Spell(w[(last + b.Length)..], depth + 1)) continue;
-                    if (Spell(w[..last], depth + 1)) return true;
+                    return true;
+                }
+            }
+
+            if (pattern.Length > 1 && pattern[^1] == '$')
+            {
+                ReadOnlySpan<char> suffix = pattern.AsSpan(0, pattern.Length - 1);
+                if (word.EndsWith(suffix, StringComparison.Ordinal)
+                    && word.Length > suffix.Length
+                    && Spell(word[..^suffix.Length], depth + 1))
+                {
+                    return true;
                 }
             }
         }
+
+        foreach (string pattern in _breaks)
+        {
+            if (pattern.Length == 0 || pattern[0] == '^' || pattern[^1] == '$')
+            {
+                continue;
+            }
+
+            int found = word.IndexOf(pattern, StringComparison.Ordinal);
+            if (found > 0 && found < word.Length - pattern.Length)
+            {
+                if (!Spell(word[(found + pattern.Length)..], depth + 1))
+                {
+                    continue;
+                }
+
+                if (Spell(word[..found], depth + 1))
+                {
+                    return true;
+                }
+
+                int last = word.LastIndexOf(pattern, StringComparison.Ordinal);
+                if (last > found && last < word.Length - pattern.Length)
+                {
+                    if (!Spell(word[(last + pattern.Length)..], depth + 1))
+                    {
+                        continue;
+                    }
+
+                    if (Spell(word[..last], depth + 1))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
         return false;
     }
 
-    private static int NextIndex(ReadOnlySpan<char> w, ReadOnlySpan<char> p, int at)
+    private static int NextIndex(ReadOnlySpan<char> word, ReadOnlySpan<char> pattern, int at)
     {
-        int next = w[(at + 1)..].IndexOf(p, StringComparison.Ordinal);
+        int next = word[(at + 1)..].IndexOf(pattern, StringComparison.Ordinal);
         return next < 0 ? -1 : at + 1 + next;
     }
 
     // A word as written, with its affixes, or as a compound. Returns the root's stem, or -1.
     private int CheckWord(ReadOnlySpan<char> word, ref bool forbidden, bool initCap)
     {
-        int he = Find(word);
-        if (he >= 0)
+        int entry = Find(word);
+        if (entry >= 0)
         {
-            if (Has(he, _forbidden)) { forbidden = true; return -1; }
-            while (he >= 0 && _stems[he].FlagCount > 0
-                   && (Has(he, _needAffix) || Has(he, _onlyInCompound) || (initCap && Has(he, OnlyUpcase))))
-                he = NextHomonym(he, word);
-        }
-        if (he < 0)
-        {
-            he = AffixCheck(word, 0, inCompound: false);
-            if (he >= 0 && (Has(he, _onlyInCompound) || (initCap && Has(he, OnlyUpcase)))) he = -1;
-            if (he >= 0)
+            if (Has(entry, _forbidden))
             {
-                if (Has(he, _forbidden)) { forbidden = true; return -1; }
+                forbidden = true;
+                return -1;
+            }
+
+            while (entry >= 0 && _stems[entry].FlagCount > 0
+                   && (Has(entry, _needAffix) || Has(entry, _onlyInCompound) || (initCap && Has(entry, OnlyUpcase))))
+            {
+                entry = NextHomonym(entry, word);
+            }
+        }
+
+        if (entry < 0)
+        {
+            entry = AffixCheck(word, 0, inCompound: false);
+            if (entry >= 0 && (Has(entry, _onlyInCompound) || (initCap && Has(entry, OnlyUpcase))))
+            {
+                entry = -1;
+            }
+
+            if (entry >= 0)
+            {
+                if (Has(entry, _forbidden))
+                {
+                    forbidden = true;
+                    return -1;
+                }
             }
             else if (HasCompound)
             {
-                he = CompoundCheck(word, 0);
+                entry = CompoundCheck(word, 0);
             }
         }
-        return he;
+
+        return entry;
     }
 
     private int AffixCheck(ReadOnlySpan<char> word, ushort needFlag, bool inCompound)
     {
-        int rv = PrefixCheck(word, needFlag, inCompound);
-        if (rv >= 0) return rv;
-        rv = SuffixCheck(word, cross: false, null, 0, needFlag, inCompound);
-        if (rv >= 0 || !HaveContClass) return rv;
-        rv = SuffixCheckTwoSfx(word, cross: false, null, needFlag);
-        if (rv >= 0) return rv;
+        int result = PrefixCheck(word, needFlag, inCompound);
+        if (result >= 0)
+        {
+            return result;
+        }
+
+        result = SuffixCheck(word, cross: false, null, 0, needFlag, inCompound);
+        if (result >= 0 || !HaveContClass)
+        {
+            return result;
+        }
+
+        result = SuffixCheckTwoSfx(word, cross: false, null, needFlag);
+        if (result >= 0)
+        {
+            return result;
+        }
+
         return PrefixCheckTwoSfx(word, needFlag);
     }
 
@@ -779,150 +1333,292 @@ public sealed partial class HunspellDictionary
         int max = Math.Min(_maxPrefixAppend, word.Length);
         for (int len = 0; len <= max; len++)
         {
-            if (!_pfxLookup.TryGetValue(word[..len], out int[]? rules)) continue;
-            foreach (int ri in rules)
+            if (!_pfxLookup.TryGetValue(word[..len], out int[]? rules))
             {
-                Affix pe = _prefixes[ri];
-                if (!inCompound && pe.ContHas(_onlyInCompound)) continue;
-                int rv = PrefixCheckWord(pe, word, needFlag, inCompound);
-                if (rv >= 0) return rv;
+                continue;
+            }
+
+            foreach (int rule in rules)
+            {
+                Affix prefix = _prefixes[rule];
+                if (!inCompound && prefix.ContHas(_onlyInCompound))
+                {
+                    continue;
+                }
+
+                int result = PrefixCheckWord(prefix, word, needFlag, inCompound);
+                if (result >= 0)
+                {
+                    return result;
+                }
             }
         }
+
         return -1;
     }
 
-    private int PrefixCheckWord(Affix pe, ReadOnlySpan<char> word, ushort needFlag, bool inCompound)
+    private int PrefixCheckWord(Affix prefix, ReadOnlySpan<char> word, ushort needFlag, bool inCompound)
     {
-        int tmpl = word.Length - pe.Append.Length;
-        if (!((tmpl > 0 || (tmpl == 0 && _fullStrip)) && tmpl + pe.Strip.Length >= pe.Conds.Length)) return -1;
-        Span<char> tmp = stackalloc char[tmpl + pe.Strip.Length];
-        pe.Strip.CopyTo(tmp);
-        word[pe.Append.Length..].CopyTo(tmp[pe.Strip.Length..]);
-        if (!PrefixCondition(pe, tmp)) return -1;
-        for (int he = Find(tmp); he >= 0; he = NextHomonym(he, tmp))
+        int stemLength = word.Length - prefix.Append.Length;
+        if (!((stemLength > 0 || (stemLength == 0 && _fullStrip))
+            && stemLength + prefix.Strip.Length >= prefix.Conds.Length))
         {
-            if (Has(he, pe.Flag) && !pe.ContHas(_needAffix)
-                && (needFlag == 0 || Has(he, needFlag) || pe.ContHas(needFlag)))
-                return he;
+            return -1;
         }
-        if (pe.Cross)
+
+        Span<char> stem = stackalloc char[stemLength + prefix.Strip.Length];
+        prefix.Strip.CopyTo(stem);
+        word[prefix.Append.Length..].CopyTo(stem[prefix.Strip.Length..]);
+        if (!PrefixCondition(prefix, stem))
         {
-            int he = SuffixCheck(tmp, cross: true, pe, 0, needFlag, inCompound);
-            if (he >= 0) return he;
+            return -1;
         }
+
+        for (int entry = Find(stem); entry >= 0; entry = NextHomonym(entry, stem))
+        {
+            if (Has(entry, prefix.Flag) && !prefix.ContHas(_needAffix)
+                && (needFlag == 0 || Has(entry, needFlag) || prefix.ContHas(needFlag)))
+            {
+                return entry;
+            }
+        }
+
+        if (prefix.Cross)
+        {
+            int entry = SuffixCheck(stem, cross: true, prefix, 0, needFlag, inCompound);
+            if (entry >= 0)
+            {
+                return entry;
+            }
+        }
+
         return -1;
     }
 
-    private static bool PrefixCondition(Affix a, ReadOnlySpan<char> stem)
+    private static bool PrefixCondition(Affix affix, ReadOnlySpan<char> stem)
     {
-        if (a.Conds.Length > stem.Length) return false;
-        for (int i = 0; i < a.Conds.Length; i++) if (!a.Conds[i].Matches(stem[i])) return false;
+        if (affix.Conds.Length > stem.Length)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < affix.Conds.Length; i++)
+        {
+            if (!affix.Conds[i].Matches(stem[i]))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
-    private static bool SuffixCondition(Affix a, ReadOnlySpan<char> stem)
+    private static bool SuffixCondition(Affix affix, ReadOnlySpan<char> stem)
     {
-        int n = a.Conds.Length;
-        if (n > stem.Length) return false;
-        int off = stem.Length - n;
-        for (int i = 0; i < n; i++) if (!a.Conds[i].Matches(stem[off + i])) return false;
+        int count = affix.Conds.Length;
+        if (count > stem.Length)
+        {
+            return false;
+        }
+
+        int off = stem.Length - count;
+        for (int i = 0; i < count; i++)
+        {
+            if (!affix.Conds[i].Matches(stem[off + i]))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
-    private int SuffixCheck(ReadOnlySpan<char> word, bool cross, Affix? ppfx, ushort cclass, ushort needFlag, bool inCompound)
+    private int SuffixCheck(ReadOnlySpan<char> word, bool cross, Affix? outerPrefix, ushort contClass, ushort needFlag,
+        bool inCompound)
     {
         int max = Math.Min(_maxSuffixAppend, word.Length);
         for (int len = 0; len <= max; len++)
         {
-            if (!_sfxLookup.TryGetValue(word[^len..], out int[]? rules)) continue;
-            foreach (int ri in rules)
+            if (!_sfxLookup.TryGetValue(word[^len..], out int[]? rules))
             {
-                Affix se = _suffixes[ri];
-                if (cclass != 0 && !se.HasCont) continue;
-                if (!inCompound && se.ContHas(_onlyInCompound)) continue;
-                if (!(cclass != 0 || !se.ContHas(_needAffix) || (ppfx != null && !ppfx.ContHas(_needAffix)))) continue;
-                int rv = SuffixCheckWord(se, word, cross, ppfx, cclass, needFlag, inCompound ? (ushort)0 : _onlyInCompound);
-                if (rv >= 0) return rv;
+                continue;
+            }
+
+            foreach (int rule in rules)
+            {
+                Affix suffix = _suffixes[rule];
+                if (contClass != 0 && !suffix.HasCont)
+                {
+                    continue;
+                }
+
+                if (!inCompound && suffix.ContHas(_onlyInCompound))
+                {
+                    continue;
+                }
+
+                if (!(contClass != 0
+                    || !suffix.ContHas(_needAffix)
+                    || (outerPrefix != null && !outerPrefix.ContHas(_needAffix))))
+                {
+                    continue;
+                }
+
+                int result = SuffixCheckWord(suffix, word, cross, outerPrefix, contClass, needFlag,
+                    inCompound ? (ushort)0 : _onlyInCompound);
+                if (result >= 0)
+                {
+                    return result;
+                }
             }
         }
+
         return -1;
     }
 
-    private int SuffixCheckWord(Affix se, ReadOnlySpan<char> word, bool cross, Affix? ep, ushort cclass, ushort needFlag, ushort badFlag)
+    private int SuffixCheckWord(Affix suffix, ReadOnlySpan<char> word, bool cross, Affix? outerPrefix,
+        ushort contClass, ushort needFlag, ushort badFlag)
     {
-        if (cross && !se.Cross) return -1;
-        int tmpl = word.Length - se.Append.Length;
-        if (!((tmpl > 0 || (tmpl == 0 && _fullStrip)) && tmpl + se.Strip.Length >= se.Conds.Length)) return -1;
-        Span<char> tmp = stackalloc char[tmpl + se.Strip.Length];
-        word[..tmpl].CopyTo(tmp);
-        se.Strip.CopyTo(tmp[tmpl..]);
-        if (!SuffixCondition(se, tmp)) return -1;
-        for (int he = Find(tmp); he >= 0; he = NextHomonym(he, tmp))
+        if (cross && !suffix.Cross)
         {
-            if ((Has(he, se.Flag) || (ep != null && ep.ContHas(se.Flag)))
-                && (!cross || (ep != null && Has(he, ep.Flag)) || (ep != null && se.ContHas(ep.Flag)))
-                && (cclass == 0 || se.ContHas(cclass))
-                && (badFlag == 0 || !Has(he, badFlag))
-                && (needFlag == 0 || Has(he, needFlag) || se.ContHas(needFlag)))
-                return he;
+            return -1;
         }
+
+        int stemLength = word.Length - suffix.Append.Length;
+        if (!((stemLength > 0 || (stemLength == 0 && _fullStrip))
+            && stemLength + suffix.Strip.Length >= suffix.Conds.Length))
+        {
+            return -1;
+        }
+
+        Span<char> stem = stackalloc char[stemLength + suffix.Strip.Length];
+        word[..stemLength].CopyTo(stem);
+        suffix.Strip.CopyTo(stem[stemLength..]);
+        if (!SuffixCondition(suffix, stem))
+        {
+            return -1;
+        }
+
+        for (int entry = Find(stem); entry >= 0; entry = NextHomonym(entry, stem))
+        {
+            if ((Has(entry, suffix.Flag) || (outerPrefix != null && outerPrefix.ContHas(suffix.Flag)))
+                && (!cross
+                    || (outerPrefix != null && Has(entry, outerPrefix.Flag))
+                    || (outerPrefix != null && suffix.ContHas(outerPrefix.Flag)))
+                && (contClass == 0 || suffix.ContHas(contClass))
+                && (badFlag == 0 || !Has(entry, badFlag))
+                && (needFlag == 0 || Has(entry, needFlag) || suffix.ContHas(needFlag)))
+            {
+                return entry;
+            }
+        }
+
         return -1;
     }
 
-    private int SuffixCheckTwoSfx(ReadOnlySpan<char> word, bool cross, Affix? ppfx, ushort needFlag)
+    private int SuffixCheckTwoSfx(ReadOnlySpan<char> word, bool cross, Affix? outerPrefix, ushort needFlag)
     {
         int max = Math.Min(_maxSuffixAppend, word.Length);
         for (int len = 0; len <= max; len++)
         {
-            if (!_sfxLookup.TryGetValue(word[^len..], out int[]? rules)) continue;
-            foreach (int ri in rules)
+            if (!_sfxLookup.TryGetValue(word[^len..], out int[]? rules))
             {
-                Affix se = _suffixes[ri];
-                if (!_contClasses.Contains(se.Flag)) continue;
-                int rv = SuffixCheckTwoSfxWord(se, word, cross, ppfx, needFlag);
-                if (rv >= 0) return rv;
+                continue;
+            }
+
+            foreach (int rule in rules)
+            {
+                Affix suffix = _suffixes[rule];
+                if (!_contClasses.Contains(suffix.Flag))
+                {
+                    continue;
+                }
+
+                int result = SuffixCheckTwoSfxWord(suffix, word, cross, outerPrefix, needFlag);
+                if (result >= 0)
+                {
+                    return result;
+                }
             }
         }
+
         return -1;
     }
 
-    private int SuffixCheckTwoSfxWord(Affix se, ReadOnlySpan<char> word, bool cross, Affix? ppfx, ushort needFlag)
+    private int SuffixCheckTwoSfxWord(Affix suffix, ReadOnlySpan<char> word, bool cross, Affix? outerPrefix,
+        ushort needFlag)
     {
-        if (cross && !se.Cross) return -1;
-        int tmpl = word.Length - se.Append.Length;
-        if (!(tmpl > 0 && tmpl + se.Strip.Length >= se.Conds.Length)) return -1;
-        Span<char> tmp = stackalloc char[tmpl + se.Strip.Length];
-        word[..tmpl].CopyTo(tmp);
-        se.Strip.CopyTo(tmp[tmpl..]);
-        if (!SuffixCondition(se, tmp)) return -1;
-        if (ppfx != null)
-            return se.ContHas(ppfx.Flag)
-                ? SuffixCheck(tmp, false, null, se.Flag, needFlag, false)
-                : SuffixCheck(tmp, cross, ppfx, se.Flag, needFlag, false);
-        return SuffixCheck(tmp, false, null, se.Flag, needFlag, false);
+        if (cross && !suffix.Cross)
+        {
+            return -1;
+        }
+
+        int stemLength = word.Length - suffix.Append.Length;
+        if (!(stemLength > 0 && stemLength + suffix.Strip.Length >= suffix.Conds.Length))
+        {
+            return -1;
+        }
+
+        Span<char> stem = stackalloc char[stemLength + suffix.Strip.Length];
+        word[..stemLength].CopyTo(stem);
+        suffix.Strip.CopyTo(stem[stemLength..]);
+        if (!SuffixCondition(suffix, stem))
+        {
+            return -1;
+        }
+
+        if (outerPrefix != null)
+        {
+            return suffix.ContHas(outerPrefix.Flag)
+                ? SuffixCheck(stem, false, null, suffix.Flag, needFlag, false)
+                : SuffixCheck(stem, cross, outerPrefix, suffix.Flag, needFlag, false);
+        }
+
+        return SuffixCheck(stem, false, null, suffix.Flag, needFlag, false);
     }
 
     private int PrefixCheckTwoSfx(ReadOnlySpan<char> word, ushort needFlag)
     {
         int max = Math.Min(_maxPrefixAppend, word.Length);
-        Span<char> tmp = stackalloc char[word.Length + _maxStrip];
+        Span<char> stemBuffer = stackalloc char[word.Length + _maxStrip];
         for (int len = 0; len <= max; len++)
         {
-            if (!_pfxLookup.TryGetValue(word[..len], out int[]? rules)) continue;
-            foreach (int ri in rules)
+            if (!_pfxLookup.TryGetValue(word[..len], out int[]? rules))
             {
-                Affix pe = _prefixes[ri];
-                if (!pe.Cross) continue;
-                int tmpl = word.Length - pe.Append.Length;
-                if (!((tmpl > 0 || (tmpl == 0 && _fullStrip)) && tmpl + pe.Strip.Length >= pe.Conds.Length)) continue;
-                pe.Strip.CopyTo(tmp);
-                word[pe.Append.Length..].CopyTo(tmp[pe.Strip.Length..]);
-                Span<char> stem = tmp[..(tmpl + pe.Strip.Length)];
-                if (!PrefixCondition(pe, stem)) continue;
-                int rv = SuffixCheckTwoSfx(stem, cross: true, pe, needFlag);
-                if (rv >= 0) return rv;
+                continue;
+            }
+
+            foreach (int rule in rules)
+            {
+                Affix prefix = _prefixes[rule];
+                if (!prefix.Cross)
+                {
+                    continue;
+                }
+
+                int stemLength = word.Length - prefix.Append.Length;
+                if (!((stemLength > 0 || (stemLength == 0 && _fullStrip))
+                    && stemLength + prefix.Strip.Length >= prefix.Conds.Length))
+                {
+                    continue;
+                }
+
+                prefix.Strip.CopyTo(stemBuffer);
+                word[prefix.Append.Length..].CopyTo(stemBuffer[prefix.Strip.Length..]);
+                Span<char> stem = stemBuffer[..(stemLength + prefix.Strip.Length)];
+                if (!PrefixCondition(prefix, stem))
+                {
+                    continue;
+                }
+
+                int result = SuffixCheckTwoSfx(stem, cross: true, prefix, needFlag);
+                if (result >= 0)
+                {
+                    return result;
+                }
             }
         }
+
         return -1;
     }
 
@@ -939,73 +1635,147 @@ public sealed partial class HunspellDictionary
         if (_compoundRules.Count > 0)
         {
             Span<int> parts = stackalloc int[Math.Min(word.Length, 32) + 1];
-            int r = RuleCompound(word, 0, parts, 0, ref budget);
-            if (r >= 0) return r;
+            int result = RuleCompound(word, 0, parts, 0, ref budget);
+            if (result >= 0)
+            {
+                return result;
+            }
         }
-        if (_compoundFlag == 0 && _compoundBegin == 0) return -1;
+
+        if (_compoundFlag == 0 && _compoundBegin == 0)
+        {
+            return -1;
+        }
+
         return FlagCompound(word, 0, default, ref budget);
     }
 
     // COMPOUNDRULE: split into roots whose flags spell out one of the rules.
     private int RuleCompound(ReadOnlySpan<char> word, int at, Span<int> parts, int count, ref int budget)
     {
-        if (count >= parts.Length) return -1;
+        if (count >= parts.Length)
+        {
+            return -1;
+        }
+
         for (int end = at + _compoundMin; end <= word.Length; end++)
         {
-            if (--budget < 0) return -1;
-            ReadOnlySpan<char> piece = word[at..end];
-            for (int he = Find(piece); he >= 0; he = NextHomonym(he, piece))
+            if (--budget < 0)
             {
-                if (Has(he, _forbidden) || !HasAnyRuleFlag(he)) continue;
-                parts[count] = he;
+                return -1;
+            }
+
+            ReadOnlySpan<char> piece = word[at..end];
+            for (int entry = Find(piece); entry >= 0; entry = NextHomonym(entry, piece))
+            {
+                if (Has(entry, _forbidden) || !HasAnyRuleFlag(entry))
+                {
+                    continue;
+                }
+
+                parts[count] = entry;
                 if (end == word.Length)
                 {
-                    if (count + 1 >= 2 && MatchesAnyRule(parts[..(count + 1)], ref budget)) return he;
+                    if (count + 1 >= 2 && MatchesAnyRule(parts[..(count + 1)], ref budget))
+                    {
+                        return entry;
+                    }
                 }
                 else
                 {
-                    int r = RuleCompound(word, end, parts, count + 1, ref budget);
-                    if (r >= 0) return r;
+                    int result = RuleCompound(word, end, parts, count + 1, ref budget);
+                    if (result >= 0)
+                    {
+                        return result;
+                    }
                 }
             }
         }
+
         return -1;
     }
 
-    private bool HasAnyRuleFlag(int he)
+    private bool HasAnyRuleFlag(int entry)
     {
-        foreach (ushort f in StemFlags(he)) if (_compoundRuleFlags.Contains(f)) return true;
+        foreach (ushort flag in StemFlags(entry))
+        {
+            if (_compoundRuleFlags.Contains(flag))
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
     private bool MatchesAnyRule(ReadOnlySpan<int> parts, ref int budget)
     {
-        for (int r = 0; r < _compoundRules.Count; r++)
-            if (MatchRule(_compoundRules[r], _compoundRuleQuant[r], 0, parts, ref budget)) return true;
+        for (int rule = 0; rule < _compoundRules.Count; rule++)
+        {
+            if (MatchRule(_compoundRules[rule], _compoundRuleQuant[rule], 0, parts, ref budget))
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
-    private bool MatchRule(ushort[][] elems, byte[] quant, int e, ReadOnlySpan<int> parts, ref int budget)
+    private bool MatchRule(ushort[][] elems, byte[] quant, int element, ReadOnlySpan<int> parts, ref int budget)
     {
-        if (--budget < 0) return false;
-        if (e == elems.Length) return parts.IsEmpty;
-        bool Accepts(int he)
+        if (--budget < 0)
         {
-            foreach (ushort f in elems[e]) if (Has(he, f)) return true;
             return false;
         }
-        switch (quant[e])
+
+        if (element == elems.Length)
+        {
+            return parts.IsEmpty;
+        }
+
+        bool Accepts(int entry)
+        {
+            foreach (ushort flag in elems[element])
+            {
+                if (Has(entry, flag))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        switch (quant[element])
         {
             case 1: // zero or more
-                if (MatchRule(elems, quant, e + 1, parts, ref budget)) return true;
+                if (MatchRule(elems, quant, element + 1, parts, ref budget))
+                {
+                    return true;
+                }
+
                 for (int i = 0; i < parts.Length && Accepts(parts[i]); i++)
-                    if (MatchRule(elems, quant, e + 1, parts[(i + 1)..], ref budget)) return true;
+                {
+                    if (MatchRule(elems, quant, element + 1, parts[(i + 1)..], ref budget))
+                    {
+                        return true;
+                    }
+                }
+
                 return false;
             case 2: // zero or one
-                if (MatchRule(elems, quant, e + 1, parts, ref budget)) return true;
-                return !parts.IsEmpty && Accepts(parts[0]) && MatchRule(elems, quant, e + 1, parts[1..], ref budget);
+                if (MatchRule(elems, quant, element + 1, parts, ref budget))
+                {
+                    return true;
+                }
+
+                return !parts.IsEmpty
+                    && Accepts(parts[0])
+                    && MatchRule(elems, quant, element + 1, parts[1..], ref budget);
             default:
-                return !parts.IsEmpty && Accepts(parts[0]) && MatchRule(elems, quant, e + 1, parts[1..], ref budget);
+                return !parts.IsEmpty
+                    && Accepts(parts[0])
+                    && MatchRule(elems, quant, element + 1, parts[1..], ref budget);
         }
     }
 
@@ -1013,26 +1783,62 @@ public sealed partial class HunspellDictionary
     private int FlagCompound(ReadOnlySpan<char> word, int wordNum, ReadOnlySpan<char> previous, ref int budget)
     {
         int min = _compoundMin;
-        if (word.Length < min * 2 || wordNum >= _compoundWordMax) return -1; // not wordNum + 2 > max + 1: unset, max is int.MaxValue
+        if (word.Length < min * 2 || wordNum >= _compoundWordMax)
+        {
+            return -1; // not wordNum + 2 > max + 1: unset, max is int.MaxValue
+        }
+
         for (int i = min; i <= word.Length - min; i++)
         {
-            if (--budget < 0) return -1;
+            if (--budget < 0)
+            {
+                return -1;
+            }
+
             ReadOnlySpan<char> first = word[..i], rest = word[i..];
             if (_checkCompoundTriple && i >= 2 && word[i - 1] == word[i]
-                && (word[i - 2] == word[i - 1] || (i + 1 < word.Length && word[i + 1] == word[i]))) continue;
-            if (_checkCompoundCase && (char.IsUpper(word[i]) || char.IsUpper(word[i - 1])) && word[i] != '-' && word[i - 1] != '-') continue;
+                && (word[i - 2] == word[i - 1] || (i + 1 < word.Length && word[i + 1] == word[i])))
+            {
+                continue;
+            }
+
+            if (_checkCompoundCase
+                && (char.IsUpper(word[i]) || char.IsUpper(word[i - 1]))
+                && word[i] != '-'
+                && word[i - 1] != '-')
+            {
+                continue;
+            }
+
             ushort beginFlag = wordNum == 0 ? _compoundBegin : _compoundMiddle;
-            int p1 = CompoundPart(first, _compoundFlag, beginFlag, wordNum == 0 ? PartKind.First : PartKind.Middle);
-            if (p1 < 0) continue;
-            if (_checkCompoundDup && !previous.IsEmpty && previous.SequenceEqual(first)) continue;
+            int firstPart = CompoundPart(first, _compoundFlag, beginFlag,
+                wordNum == 0 ? PartKind.First : PartKind.Middle);
+            if (firstPart < 0)
+            {
+                continue;
+            }
+
+            if (_checkCompoundDup && !previous.IsEmpty && previous.SequenceEqual(first))
+            {
+                continue;
+            }
+
             if (wordNum + 2 <= _compoundWordMax)
             {
-                int p2 = CompoundPart(rest, _compoundFlag, _compoundEnd, PartKind.Last);
-                if (p2 >= 0 && !(_checkCompoundDup && first.SequenceEqual(rest))) return p2;
+                int lastPart = CompoundPart(rest, _compoundFlag, _compoundEnd, PartKind.Last);
+                if (lastPart >= 0 && !(_checkCompoundDup && first.SequenceEqual(rest)))
+                {
+                    return lastPart;
+                }
             }
+
             int deeper = FlagCompound(rest, wordNum + 1, first, ref budget);
-            if (deeper >= 0) return deeper;
+            if (deeper >= 0)
+            {
+                return deeper;
+            }
         }
+
         return -1;
     }
 
@@ -1040,20 +1846,43 @@ public sealed partial class HunspellDictionary
 
     private int CompoundPart(ReadOnlySpan<char> piece, ushort any, ushort positional, PartKind kind)
     {
-        for (int he = Find(piece); he >= 0; he = NextHomonym(he, piece))
+        for (int entry = Find(piece); entry >= 0; entry = NextHomonym(entry, piece))
         {
-            if (Has(he, _forbidden) || Has(he, _needAffix)) continue;
-            if (Has(he, any) || Has(he, positional)) return he;
+            if (Has(entry, _forbidden) || Has(entry, _needAffix))
+            {
+                continue;
+            }
+
+            if (Has(entry, any) || Has(entry, positional))
+            {
+                return entry;
+            }
         }
         // an affixed part: a prefix on the first, a suffix on the last (the other way only with COMPOUNDPERMITFLAG)
         foreach (ushort need in (ReadOnlySpan<ushort>)[any, positional])
         {
-            if (need == 0) continue;
-            int rv = -1;
-            if (kind != PartKind.Last || _compoundPermit != 0) rv = PrefixCheck(piece, need, inCompound: true);
-            if (rv < 0 && (kind == PartKind.Last || _compoundPermit != 0)) rv = SuffixCheck(piece, false, null, 0, need, inCompound: true);
-            if (rv >= 0 && !Has(rv, _forbidden)) return rv;
+            if (need == 0)
+            {
+                continue;
+            }
+
+            int result = -1;
+            if (kind != PartKind.Last || _compoundPermit != 0)
+            {
+                result = PrefixCheck(piece, need, inCompound: true);
+            }
+
+            if (result < 0 && (kind == PartKind.Last || _compoundPermit != 0))
+            {
+                result = SuffixCheck(piece, false, null, 0, need, inCompound: true);
+            }
+
+            if (result >= 0 && !Has(result, _forbidden))
+            {
+                return result;
+            }
         }
+
         return -1;
     }
 }

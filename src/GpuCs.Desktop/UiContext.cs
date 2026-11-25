@@ -37,7 +37,9 @@ public sealed class UiContext : ICompositorSink
     public float Height { get; internal set; }
     public float Scale { get; internal set; } = 1;
 
-    /// <summary>The OS's light or dark preference, kept current by the host (<c>UiApp.Theme = Theme.System</c> follows it).</summary>
+    /// <summary>
+    /// The OS's light or dark preference, kept current by the host (<c>UiApp.Theme = Theme.System</c> follows it).
+    /// </summary>
     public GpuCs.UI.SystemTheme SystemTheme { get; set; }
 
     /// <summary>Reduced-motion preference: when true, animated property changes snap instead.</summary>
@@ -53,7 +55,10 @@ public sealed class UiContext : ICompositorSink
     public void Quit() => _quit.Value = true;
 
     /// <summary>Shared by the windows of one app, so a quit in any of them ends the loop.</summary>
-    internal sealed class QuitFlag { public bool Value; }
+    internal sealed class QuitFlag
+    {
+        public bool Value;
+    }
     internal QuitFlag SharedQuit { get => _quit; set => _quit = value; }
 
     // Windows ------------------------------------------------------------------------------------
@@ -79,8 +84,14 @@ public sealed class UiContext : ICompositorSink
     /// <summary>Closes this window after the current batch of events. For the main window that quits.</summary>
     public void CloseWindow()
     {
-        if (Window != null) Window.Close();
-        else Quit();
+        if (Window != null)
+        {
+            Window.Close();
+        }
+        else
+        {
+            Quit();
+        }
     }
 
     /// <summary>
@@ -107,13 +118,18 @@ public sealed class UiContext : ICompositorSink
 
     // The window's frame ----------------------------------------------------------------------------
 
-    /// <summary>What the window's own controls do (minimize, maximize, move, the window menu); null where the host has none.</summary>
+    /// <summary>
+    /// What the window's own controls do (minimize, maximize, move, the window menu); null where the host has none.
+    /// </summary>
     internal IWindowControls? WindowControls { get; set; }
 
     /// <summary>Who draws this window's frame: the system, or the app (<see cref="WindowFrame.Custom"/>).</summary>
     public WindowFrame Frame { get; internal set; }
 
-    /// <summary>How the desktop draws a window's frame and caption buttons, which a custom frame follows (<see cref="FrameStyle.Current"/>).</summary>
+    /// <summary>
+    /// How the desktop draws a window's frame and caption buttons, which a custom frame follows
+    /// (<see cref="FrameStyle.Current"/>).
+    /// </summary>
     public FrameStyle FrameStyle { get; internal set; } = FrameStyle.Current;
 
     /// <summary>The window is maximized.</summary>
@@ -152,7 +168,8 @@ public sealed class UiContext : ICompositorSink
     /// </summary>
     public int ShowFileDialog(GpuCs.Platform.FileDialog dialog)
     {
-        GpuCs.Platform.IFileDialogHost host = FileDialogs ?? throw new InvalidOperationException("This host has no file dialogs.");
+        GpuCs.Platform.IFileDialogHost host = FileDialogs
+            ?? throw new InvalidOperationException("This host has no file dialogs.");
         int id = Interlocked.Increment(ref s_dialogIds);
         host.Show(dialog, id, result => DeliverFileDialog?.Invoke(this, result));
         return id;
@@ -176,7 +193,11 @@ public sealed class UiContext : ICompositorSink
 
     public void Send(CompositorCommand command)
     {
-        if (ReducedMotion) command.SpringDuration = 0;
+        if (ReducedMotion)
+        {
+            command.SpringDuration = 0;
+        }
+
         command.InputTimestamp = _inputTimestamp;
         _queue.Enqueue(command);
     }
@@ -190,26 +211,40 @@ public sealed class UiContext : ICompositorSink
     /// Queues a synthetic input event, handled by the host exactly like an OS event (hit testing,
     /// dispatch, latency stamping). Intended for benchmarks and automation. A zero timestamp means "now".
     /// </summary>
-    public void PostEvent(PlatformEvent ev)
+    public void PostEvent(PlatformEvent platformEvent)
     {
-        if (ev.Timestamp == 0) ev.Timestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (platformEvent.Timestamp == 0)
+        {
+            platformEvent.Timestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+        }
+
         if (_postedCount == _posted.Length)
         {
             var bigger = new PlatformEvent[_posted.Length * 2];
-            for (int i = 0; i < _postedCount; i++) bigger[i] = _posted[(_postedHead + i) % _posted.Length];
+            for (int i = 0; i < _postedCount; i++)
+            {
+                bigger[i] = _posted[(_postedHead + i) % _posted.Length];
+            }
+
             _posted = bigger;
             _postedHead = 0;
         }
-        _posted[(_postedHead + _postedCount) % _posted.Length] = ev;
+
+        _posted[(_postedHead + _postedCount) % _posted.Length] = platformEvent;
         _postedCount++;
     }
 
     internal bool HasPostedEvents => _postedCount > 0;
 
-    internal bool TryTakePostedEvent(out PlatformEvent ev)
+    internal bool TryTakePostedEvent(out PlatformEvent platformEvent)
     {
-        if (_postedCount == 0) { ev = default; return false; }
-        ev = _posted[_postedHead];
+        if (_postedCount == 0)
+        {
+            platformEvent = default;
+            return false;
+        }
+
+        platformEvent = _posted[_postedHead];
         _postedHead = (_postedHead + 1) % _posted.Length;
         _postedCount--;
         return true;
@@ -224,10 +259,13 @@ public sealed class UiContext : ICompositorSink
     public void Animate(int id, VisualProperty property, Vector4 value, in SpringSpec spring) =>
         Send(CompositorCommand.Animate(id, property, value, spring, Now));
 
-    public void SetBounds(int id, RectF r) => Set(id, VisualProperty.Bounds, new Vector4(r.X, r.Y, r.Width, r.Height));
-    public void AnimateBounds(int id, RectF r, in SpringSpec spring) => Animate(id, VisualProperty.Bounds, new Vector4(r.X, r.Y, r.Width, r.Height), spring);
-    public void SetFill(int id, ColorF c) => Set(id, VisualProperty.Fill, c.ToVector4());
-    public void AnimateFill(int id, ColorF c, in SpringSpec spring) => Animate(id, VisualProperty.Fill, c.ToVector4(), spring);
+    public void SetBounds(int id, RectF bounds)
+        => Set(id, VisualProperty.Bounds, new Vector4(bounds.X, bounds.Y, bounds.Width, bounds.Height));
+    public void AnimateBounds(int id, RectF bounds, in SpringSpec spring)
+        => Animate(id, VisualProperty.Bounds, new Vector4(bounds.X, bounds.Y, bounds.Width, bounds.Height), spring);
+    public void SetFill(int id, ColorF colour) => Set(id, VisualProperty.Fill, colour.ToVector4());
+    public void AnimateFill(int id, ColorF colour, in SpringSpec spring)
+        => Animate(id, VisualProperty.Fill, colour.ToVector4(), spring);
 
     public void SetBackground(ColorF color) => Send(CompositorCommand.Background(color, Now));
 
@@ -239,7 +277,9 @@ public sealed class UiContext : ICompositorSink
     /// <summary>Top-most visual under a logical-pixel point, as last presented on screen; -1 if none.</summary>
     public int HitTest(float x, float y) => _snapshot.HitTest(x, y);
 
-    /// <summary>Like <see cref="HitTest(float, float)"/>, skipping the visuals in <paramref name="skip"/> (drag previews).</summary>
+    /// <summary>
+    /// Like <see cref="HitTest(float, float)"/>, skipping the visuals in <paramref name="skip"/> (drag previews).
+    /// </summary>
     public int HitTest(float x, float y, ReadOnlySpan<int> skip) => _snapshot.HitTest(x, y, skip);
 
     internal PresentationSnapshot Snapshot => _snapshot;

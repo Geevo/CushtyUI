@@ -7,7 +7,9 @@ namespace GpuCs.UI;
 // Trees and tables: virtualised rows over the app's data, with the keys and selection the element tree runs.
 public sealed partial class Ui<TMsg>
 {
-    /// <summary>Height of a <see cref="TreeView"/> or <see cref="Table"/> row, and of a table's header, in logical px.</summary>
+    /// <summary>
+    /// Height of a <see cref="TreeView"/> or <see cref="Table"/> row, and of a table's header, in logical px.
+    /// </summary>
     public const float ListRowHeight = 28;
 
     private const float TreeIndent = 16;
@@ -15,9 +17,9 @@ public sealed partial class Ui<TMsg>
     // Where a column's resize edge sits from its title's end: 6 px wide, its line 1 px in from the column's edge.
     private const float EdgeX = 8; // the title's padding: its edge at the column's
 
-    private static readonly VectorPath s_chevronRight =
+    private static readonly VectorPath ChevronRightIcon =
         VectorPath.Parse("M10 7l5 5-5 5").WithStroke(2, LineCap.Round, LineJoin.Round);
-    private static readonly VectorPath s_chevronUp =
+    private static readonly VectorPath ChevronUpIcon =
         VectorPath.Parse("M7 14l5-5 5 5").WithStroke(2, LineCap.Round, LineJoin.Round);
 
     /// <summary>
@@ -30,7 +32,9 @@ public sealed partial class Ui<TMsg>
     /// data and flattens it again. Fills its parent. When the rows carry <see cref="TreeRow.Id"/>s, opening a row
     /// slides its children out from under it and the rows below make room; closing tucks them back.
     /// </summary>
-    private Element<TMsg> TreeViewCore(TreeState state, TreeRow[] rows, int count, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> TreeViewCore(
+        TreeState state, TreeRow[] rows, int count, TMsg changed, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
@@ -38,48 +42,87 @@ public sealed partial class Ui<TMsg>
         count = Math.Clamp(count, 0, rows.Length);
         state.Rows = rows;
         state.Count = count;
-        if (state.Selected >= count) state.Selected = count - 1;
-        Element<TMsg> list = ColumnCore().FillWidth().Grow().Padding(4).Virtualize(count, MathF.Max(1, state.RowHeight)).Scrollbars();
+        if (state.Selected >= count)
+        {
+            state.Selected = count - 1;
+        }
+
+        Element<TMsg> list = ColumnCore().FillWidth().Grow().Padding(4).Virtualize(count, MathF.Max(1, state.RowHeight))
+            .Scrollbars();
         // Rows matched by position would slide another row's label into each place, so only rows with ids move.
-        if (count > 0 && rows[0].Id >= 0) list.Animate(Theme.Spring);
-        else list.Snap();
-        ref ElementDesc<TMsg> d = ref Items[list.Index];
-        d.Part = ControlPart.Tree;
-        d.Control = state;
-        d.Click = changed;
-        d.Roving = Roving.List;
-        d.Role = UI.Role.Tree;
+        if (count > 0 && rows[0].Id >= 0)
+        {
+            list.Animate(Theme.Spring);
+        }
+        else
+        {
+            list.Snap();
+        }
+
+        ref ElementDesc<TMsg> desc = ref Items[list.Index];
+        desc.Part = ControlPart.Tree;
+        desc.Control = state;
+        desc.Click = changed;
+        desc.Roving = Roving.List;
+        desc.Role = Role.Tree;
         using (ChildScope<TMsg> window = list.Begin())
-            for (int i = window.First; i < window.End; i++) TreeItem(state, in rows[i], i, changed);
+        {
+            for (int i = window.First; i < window.End; i++)
+            {
+                TreeItem(state, in rows[i], i, changed);
+            }
+        }
+
         return list;
     }
 
     private void TreeItem(TreeState state, in TreeRow row, int index, TMsg changed)
     {
         bool selected = index == state.Selected;
-        Element<TMsg> item = RowCore().Key(row.Id >= 0 ? row.Id : index).Padding(new Edges(0, 0, 8, 0)).Gap(4).AlignItems(Align.Center)
-            .Radius(MathF.Max(0, Theme.Radius - 2)).Fill(selected ? Theme.Selection : ColorF.Transparent)
-            .HoverFill(selected ? Theme.Selection : Theme.Hover).OnClick(changed).Role(UI.Role.TreeItem, selected);
-        ref ElementDesc<TMsg> d = ref Items[item.Index];
-        d.Part = ControlPart.TreeRow;
-        d.Control = state;
-        d.OptionIndex = index;
-        d.Expanded = row.HasChildren && row.Expanded;
+        Element<TMsg> item = RowCore().Key(row.Id >= 0 ? row.Id : index).Padding(new Edges(0, 0, 8, 0)).Gap(4)
+            .AlignItems(Align.Center).Radius(MathF.Max(0, Theme.Radius - 2))
+            .Fill(selected ? Theme.Selection : ColorF.Transparent).HoverFill(selected ? Theme.Selection : Theme.Hover)
+            .OnClick(changed).Role(Role.TreeItem, selected);
+        ref ElementDesc<TMsg> desc = ref Items[item.Index];
+        desc.Part = ControlPart.TreeRow;
+        desc.Control = state;
+        desc.OptionIndex = index;
+        desc.Expanded = row.HasChildren && row.Expanded;
         using (item.Begin())
         {
             // The chevron's target is everything before it, the row's full height: the arrow alone is small.
-            Element<TMsg> chevron = RowCore().Key(1).Width(4 + row.Depth * TreeIndent + 16).FillHeight().AlignItems(Align.Center)
-                .Justify(Justify.End).Role(UI.Role.Decoration);
-            ref ElementDesc<TMsg> c = ref Items[chevron.Index];
-            c.Part = ControlPart.TreeChevron;
-            c.Control = state;
-            c.OptionIndex = index;
+            Element<TMsg> chevron = RowCore().Key(1).Width(4 + (row.Depth * TreeIndent) + 16).FillHeight()
+                .AlignItems(Align.Center).Justify(Justify.End).Role(Role.Decoration);
+            ref ElementDesc<TMsg> chevronDesc = ref Items[chevron.Index];
+            chevronDesc.Part = ControlPart.TreeChevron;
+            chevronDesc.Control = state;
+            chevronDesc.OptionIndex = index;
             if (row.HasChildren)
+            {
                 using (chevron.Begin())
-                    if (row.Id >= 0) Icon(s_chevronRight).Key(1).Size(16, 16).TextColor(Theme.MutedText).Rotate(row.Expanded ? 90 : 0); // it turns
-                    else Icon(row.Expanded ? s_chevron : s_chevronRight).Key(1).Size(16, 16).TextColor(Theme.MutedText);
-            if (row.Icon is { } icon) Icon(icon).Key(2).Size(16, 16).TextColor(row.IconColor ?? Theme.MutedText).Role(UI.Role.Decoration);
-            if (row.Detail is null) Text(row.Label).Key(3).Grow().Ellipsis();
+                {
+                    if (row.Id >= 0)
+                    {
+                        Icon(ChevronRightIcon).Key(1).Size(16, 16).TextColor(Theme.MutedText)
+                            .Rotate(row.Expanded ? 90 : 0); // it turns
+                    }
+                    else
+                    {
+                        Icon(row.Expanded ? ChevronDownIcon : ChevronRightIcon).Key(1).Size(16, 16)
+                            .TextColor(Theme.MutedText);
+                    }
+                }
+            }
+
+            if (row.Icon is { } icon)
+            {
+                Icon(icon).Key(2).Size(16, 16).TextColor(row.IconColor ?? Theme.MutedText).Role(Role.Decoration);
+            }
+
+            if (row.Detail is null)
+            {
+                Text(row.Label).Key(3).Grow().Ellipsis();
+            }
             else
             {
                 Text(row.Label).Key(3).Ellipsis();
@@ -91,11 +134,11 @@ public sealed partial class Ui<TMsg>
     /// <summary>
     /// A table: a header with each of <paramref name="state"/>'s columns, and below it <paramref name="count"/> rows of
     /// which only those near the viewport are described. Open it with <c>Begin()</c> (always) and describe rows
-    /// <c>First</c> to <c>End</c> with <see cref="TableRow"/>, one element per column in each. Clicking a sortable title
-    /// sorts by it (again: the other way); dragging a title's right edge resizes its column. A click selects a row,
-    /// Ctrl+click adds or removes one, Shift+click selects a range, a double click activates; from the keyboard, Up,
-    /// Down, Home, End, Page Up and Page Down move (Shift extends, Ctrl moves without selecting, Ctrl+Space toggles),
-    /// Ctrl+A selects all and Enter activates. Every change sets <see cref="TableState.Action"/> and
+    /// <c>First</c> to <c>End</c> with <see cref="TableRow"/>, one element per column in each. Clicking a sortable
+    /// title sorts by it (again: the other way); dragging a title's right edge resizes its column. A click selects a
+    /// row, Ctrl+click adds or removes one, Shift+click selects a range, a double click activates; from the keyboard,
+    /// Up, Down, Home, End, Page Up and Page Down move (Shift extends, Ctrl moves without selecting, Ctrl+Space
+    /// toggles), Ctrl+A selects all and Enter activates. Every change sets <see cref="TableState.Action"/> and
     /// <see cref="TableState.Target"/> and delivers <paramref name="changed"/>. Fills its parent.
     /// </summary>
     /// <example><code>
@@ -107,77 +150,134 @@ public sealed partial class Ui<TMsg>
     ///             ui.Text($"{files[r].Size} KB");
     ///         }
     /// </code></example>
-    private Element<TMsg> TableCore(TableState state, int count, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> TableCore(
+        TableState state, int count, TMsg changed, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
         state.SetCount(count);
-        Element<TMsg> table = ColumnCore().FillWidth().Clip().Role(UI.Role.Table);
-        if (!state.FitRows) table.Grow();
-        ref ElementDesc<TMsg> t = ref Items[table.Index];
-        t.Part = ControlPart.Table;
-        t.Control = state;
+        Element<TMsg> table = ColumnCore().FillWidth().Clip().Role(Role.Table);
+        if (!state.FitRows)
+        {
+            table.Grow();
+        }
+
+        ref ElementDesc<TMsg> tableDesc = ref Items[table.Index];
+        tableDesc.Part = ControlPart.Table;
+        tableDesc.Control = state;
         Push(table.Index); // closed with the body, when the app's Begin() on it is disposed
 
         bool sideways = state.ScrollSideways;
         // The header clips; its titles sit in a row as wide as the columns, which moves sideways with the body.
-        Element<TMsg> header = RowCore().Key("gpu-cs.table.header").FillWidth().Height(ListRowHeight).Fill(Theme.Surface).Clip();
+        Element<TMsg> header = RowCore().Key("gpu-cs.table.header").FillWidth().Height(ListRowHeight)
+            .Fill(Theme.Surface).Clip();
         Items[header.Index].Part = ControlPart.TableHeader;
         using (header.Begin())
         {
-            Element<TMsg> titles = RowCore().Key(1).FillWidth().FillHeight().Padding(4, 0).Role(UI.Role.TableRow);
-            if (sideways) titles.MinWidth(state.TotalWidth + 8);
+            Element<TMsg> titles = RowCore().Key(1).FillWidth().FillHeight().Padding(4, 0).Role(Role.TableRow);
+            if (sideways)
+            {
+                titles.MinWidth(state.TotalWidth + 8);
+            }
+
             using (titles.Begin())
             {
                 TableColumn[] columns = state.Columns;
-                for (int c = 0; c < columns.Length; c++) HeaderCell(state, c, changed);
+                for (int column = 0; column < columns.Length; column++)
+                {
+                    HeaderCell(state, column, changed);
+                }
             }
         }
-        BoxCore().Key("gpu-cs.table.rule").Height(1).FillWidth().Fill(Theme.Border).Role(UI.Role.Decoration);
+
+        BoxCore().Key("gpu-cs.table.rule").Height(1).FillWidth().Fill(Theme.Border).Role(Role.Decoration);
 
         float rowHeight = MathF.Max(1, state.RowHeight);
-        Element<TMsg> body = ColumnCore().Key("gpu-cs.table.body").FillWidth().Padding(4).Virtualize(state.Count, rowHeight).Scrollbars();
-        if (state.FitRows) body.Height(state.Count * rowHeight + 8);
-        else body.Grow();
-        if (sideways) body.Scroll(ScrollMode.Both);
-        ref ElementDesc<TMsg> b = ref Items[body.Index];
-        b.Part = ControlPart.TableBody;
-        b.Control = state;
-        b.Click = changed;
-        if (state.Selectable) b.Roving = Roving.List;
-        b.Role = UI.Role.Group;
-        b.KeyTo = table.Index + 1;
+        Element<TMsg> body = ColumnCore().Key("gpu-cs.table.body").FillWidth().Padding(4)
+            .Virtualize(state.Count, rowHeight).Scrollbars();
+        if (state.FitRows)
+        {
+            body.Height((state.Count * rowHeight) + 8);
+        }
+        else
+        {
+            body.Grow();
+        }
+
+        if (sideways)
+        {
+            body.Scroll(ScrollMode.Both);
+        }
+
+        ref ElementDesc<TMsg> bodyDesc = ref Items[body.Index];
+        bodyDesc.Part = ControlPart.TableBody;
+        bodyDesc.Control = state;
+        bodyDesc.Click = changed;
+        if (state.Selectable)
+        {
+            bodyDesc.Roving = Roving.List;
+        }
+
+        bodyDesc.Role = Role.Group;
+        bodyDesc.KeyTo = table.Index + 1;
         return body;
     }
 
     private void HeaderCell(TableState state, int column, TMsg changed)
     {
-        TableColumn col = state.Columns[column];
+        TableColumn definition = state.Columns[column];
         float width = state.Widths[column];
         bool sorted = state.SortColumn == column;
-        Element<TMsg> cell = RowCore().Key(column).Width(width).Padding(8, 0).Gap(4).AlignItems(Align.Center).Role(UI.Role.ColumnHeader);
+        Element<TMsg> cell = RowCore().Key(column).Width(width).Padding(8, 0).Gap(4).AlignItems(Align.Center)
+            .Role(Role.ColumnHeader);
         ShrinkToFit(state, column, ref Items[cell.Index].Layout);
-        if (col.Share > 0) cell.Grow(col.Share);
-        if (col.Sortable) cell.HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(changed);
-        ref ElementDesc<TMsg> d = ref Items[cell.Index];
-        d.Part = ControlPart.Header;
-        d.Control = state;
-        d.OptionIndex = column;
-        d.Label = col.Header;
-        if (sorted) d.Description = state.SortDescending ? "sorted descending" : "sorted ascending";
+        if (definition.Share > 0)
+        {
+            cell.Grow(definition.Share);
+        }
+
+        if (definition.Sortable)
+        {
+            cell.HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(changed);
+        }
+
+        ref ElementDesc<TMsg> desc = ref Items[cell.Index];
+        desc.Part = ControlPart.Header;
+        desc.Control = state;
+        desc.OptionIndex = column;
+        desc.Label = definition.Header;
+        if (sorted)
+        {
+            desc.Description = state.SortDescending ? "sorted descending" : "sorted ascending";
+        }
+
         using (cell.Begin())
         {
-            if (col.Align == TextAlign.End) Spacer().Key(4);
-            Text(col.Header).Key(1).Bold().FontSize(Theme.FontSize - 1).TextColor(Theme.MutedText).Ellipsis()
-                .TextAlign(col.Align).Grow(col.Align == TextAlign.End ? 0 : 1);
-            if (sorted) Icon(state.SortDescending ? s_chevron : s_chevronUp).Key(2).Size(14, 14).TextColor(Theme.MutedText);
-            Element<TMsg> edge = BoxCore().Key(3).Pin(Align.End, Align.Start, EdgeX, 0).Size(6, ListRowHeight).Role(UI.Role.Decoration);
-            ref ElementDesc<TMsg> e = ref Items[edge.Index];
-            e.Part = ControlPart.ColumnEdge;
-            e.Control = state;
-            e.OptionIndex = column;
-            e.Click = changed;
-            using (edge.Begin()) BoxCore().Key(1).Absolute(5, 6).Size(1, ListRowHeight - 12).Fill(Theme.Border);
+            if (definition.Align == TextAlign.End)
+            {
+                Spacer().Key(4);
+            }
+
+            Text(definition.Header).Key(1).Bold().FontSize(Theme.FontSize - 1).TextColor(Theme.MutedText).Ellipsis()
+                .TextAlign(definition.Align).Grow(definition.Align == TextAlign.End ? 0 : 1);
+            if (sorted)
+            {
+                Icon(state.SortDescending ? ChevronDownIcon : ChevronUpIcon).Key(2).Size(14, 14)
+                    .TextColor(Theme.MutedText);
+            }
+
+            Element<TMsg> edge = BoxCore().Key(3).Pin(Align.End, Align.Start, EdgeX, 0).Size(6, ListRowHeight)
+                .Role(Role.Decoration);
+            ref ElementDesc<TMsg> edgeDesc = ref Items[edge.Index];
+            edgeDesc.Part = ControlPart.ColumnEdge;
+            edgeDesc.Control = state;
+            edgeDesc.OptionIndex = column;
+            edgeDesc.Click = changed;
+            using (edge.Begin())
+            {
+                BoxCore().Key(1).Absolute(5, 6).Size(1, ListRowHeight - 12).Fill(Theme.Border);
+            }
         }
     }
 
@@ -186,21 +286,36 @@ public sealed partial class Ui<TMsg>
     /// row of an icon and text); each is given its column's width, padding and alignment, and read as a cell.
     /// </summary>
     [Keyed]
-    private Element<TMsg> TableRowCore(TableState state, int row, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> TableRowCore(
+        TableState state, int row, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
         ref ElementDesc<TMsg> body = ref Items[_stack[_depth - 1]];
-        if (body.Part != ControlPart.TableBody) throw new InvalidOperationException("TableRow() goes inside a Table()'s Begin().");
+        if (body.Part != ControlPart.TableBody)
+        {
+            throw new InvalidOperationException("TableRow() goes inside a Table()'s Begin().");
+        }
+
         bool selected = state.Selectable && state.IsSelected(row);
-        Element<TMsg> item = RowCore().Key(row).Height(MathF.Max(1, state.RowHeight)).AlignItems(Align.Center).Radius(MathF.Max(0, Theme.Radius - 2))
-            .Fill(selected ? Theme.Selection : ColorF.Transparent).Role(UI.Role.TableRow, selected);
-        if (state.Selectable) item.HoverFill(selected ? Theme.Selection : Theme.Hover).OnClick(body.Click);
-        if (state.ScrollSideways) item.MinWidth(state.TotalWidth);
-        ref ElementDesc<TMsg> d = ref Items[item.Index];
-        d.Part = ControlPart.TableRow;
-        d.Control = state;
-        d.OptionIndex = row;
+        Element<TMsg> item = RowCore().Key(row).Height(MathF.Max(1, state.RowHeight)).AlignItems(Align.Center)
+            .Radius(MathF.Max(0, Theme.Radius - 2)).Fill(selected ? Theme.Selection : ColorF.Transparent)
+            .Role(Role.TableRow, selected);
+        if (state.Selectable)
+        {
+            item.HoverFill(selected ? Theme.Selection : Theme.Hover).OnClick(body.Click);
+        }
+
+        if (state.ScrollSideways)
+        {
+            item.MinWidth(state.TotalWidth);
+        }
+
+        ref ElementDesc<TMsg> desc = ref Items[item.Index];
+        desc.Part = ControlPart.TableRow;
+        desc.Control = state;
+        desc.OptionIndex = row;
         return item;
     }
 
@@ -208,7 +323,11 @@ public sealed partial class Ui<TMsg>
     // proportion to its width, down to its MinWidth, the titles and the cells alike so they stay over each other.
     private static void ShrinkToFit(TableState state, int column, ref LayoutStyle layout)
     {
-        if (state.ScrollSideways) return;
+        if (state.ScrollSideways)
+        {
+            return;
+        }
+
         layout.Shrink = true;
         layout.MinWidth = MathF.Min(state.Columns[column].MinWidth, state.Widths[column]);
     }
@@ -218,21 +337,31 @@ public sealed partial class Ui<TMsg>
     {
         var state = (TableState)Items[row].Control!;
         int column = 0;
-        for (int c = Items[row].FirstChild; c >= 0 && column < state.Widths.Length; c = Items[c].NextSibling, column++)
+        for (int child = Items[row].FirstChild;
+             child >= 0 && column < state.Widths.Length;
+             child = Items[child].NextSibling, column++)
         {
-            ref ElementDesc<TMsg> cell = ref Items[c];
+            ref ElementDesc<TMsg> cell = ref Items[child];
             cell.Layout.Width = Length.Px(state.Widths[column]);
             cell.Layout.Grow = state.Columns[column].Share;
             cell.Layout.GrowFromZero = false;
             ShrinkToFit(state, column, ref cell.Layout);
-            if (cell.Layout.Padding == default) cell.Layout.Padding = Edges.Symmetric(8, 0);
+            if (cell.Layout.Padding == default)
+            {
+                cell.Layout.Padding = Edges.Symmetric(8, 0);
+            }
+
             cell.Layout.Clip = true;
             if (cell.HasText)
             {
                 cell.Text.Ellipsis = true;
                 cell.Text.Align = state.Columns[column].Align;
             }
-            if (cell.Role == UI.Role.None) cell.Role = UI.Role.TableCell;
+
+            if (cell.Role == Role.None)
+            {
+                cell.Role = Role.TableCell;
+            }
         }
     }
 }

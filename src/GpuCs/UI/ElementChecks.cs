@@ -9,14 +9,25 @@ namespace GpuCs.UI;
 /// for a control's inner part, the control).
 /// </summary>
 public sealed record ElementProblem(
-    string Code, int Id, string Element, string Message, string Fix, string? SourceFile, int SourceLine, string? SourceMember)
+    string Code,
+    int Id,
+    string Element,
+    string Message,
+    string Fix,
+    string? SourceFile,
+    int SourceLine,
+    string? SourceMember)
 {
     /// <summary>"Pages/Chat.cs:612", or "(no source line)".</summary>
-    public string Where => SourceFile != null ? $"{ElementInspection.ShortPath(SourceFile)}:{SourceLine}" : "(no source line)";
+    public string Where =>
+        SourceFile != null ? $"{ElementInspection.ShortPath(SourceFile)}:{SourceLine}" : "(no source line)";
 
     /// <summary>One line, the way a compiler reports: where, code, element, what's wrong, the fix.</summary>
-    public override string ToString() =>
-        $"{Where}: {Code}: {Element}{(SourceMember is { Length: > 0 } m ? $" (in {m})" : "")} {Message} Fix: {Fix}";
+    public override string ToString()
+    {
+        string inMember = SourceMember is { Length: > 0 } member ? $" (in {member})" : "";
+        return $"{Where}: {Code}: {Element}{inMember} {Message} Fix: {Fix}";
+    }
 }
 
 /// <summary>
@@ -54,15 +65,34 @@ public static class ElementChecks
     {
         var problems = new List<ElementProblem>();
         int root = tree.InspectRoot;
-        if (root < 0 || !tree.TryInspect(root, out ElementInfo rootInfo)) return problems;
+        if (root < 0 || !tree.TryInspect(root, out ElementInfo rootInfo))
+        {
+            return problems;
+        }
+
         if (semantics != null)
-            foreach (SemanticNode n in Semantics.FindUnnamed(semantics))
-                if (tree.TryInspect(n.VisualId - 1, out ElementInfo info))
+        {
+            foreach (SemanticNode node in Semantics.FindUnnamed(semantics))
+            {
+                if (tree.TryInspect(node.VisualId - 1, out ElementInfo info))
+                {
                     problems.Add(Problem(tree, info, "unnamed", "has no name a screen reader could say.",
                         "give it text, .Label(\"...\") or .LabelledBy(key) of the text that names it."));
-        var ctx = new Walk(tree, problems, rootInfo.Bounds);
-        ctx.Visit(rootInfo, clip: -1, clipBounds: rootInfo.Bounds, visible: rootInfo.Bounds, background: tree.InspectBackground, background2: tree.InspectBackground, opacity: 1, reported: false);
-        ctx.SmallTargets();
+                }
+            }
+        }
+
+        var walk = new Walk(tree, problems, rootInfo.Bounds);
+        walk.Visit(
+            rootInfo,
+            clip: -1,
+            clipBounds: rootInfo.Bounds,
+            visible: rootInfo.Bounds,
+            background: tree.InspectBackground,
+            background2: tree.InspectBackground,
+            opacity: 1,
+            reported: false);
+        walk.SmallTargets();
         return problems;
     }
 
@@ -78,130 +108,248 @@ public static class ElementChecks
             // With a dialog open, what's behind it takes no clicks: only the dialog's own controls are targets.
             bool modal = false;
             foreach ((int id, _, _) in Targets)
+            {
                 modal |= InModal(id);
+            }
+
             if (modal)
+            {
                 Targets.RemoveAll(target => !InModal(target.Id));
-            foreach ((int id, RectF b, RectF hit) in Targets)
+            }
+
+            foreach ((int id, RectF bounds, RectF hit) in Targets)
             {
                 // A row half scrolled out of view is as big as it was: judge its size whole.
-                if (b.Width >= MinTarget - 0.5f && b.Height >= MinTarget - 0.5f) continue;
-                int crowded = -1;
-                foreach ((int otherId, RectF whole, RectF o) in Targets)
+                if (bounds.Width >= MinTarget - 0.5f && bounds.Height >= MinTarget - 0.5f)
                 {
-                    if (otherId == id || Inside(id, otherId) || Inside(otherId, id)) continue;
-                    bool small = whole.Width < MinTarget - 0.5f || whole.Height < MinTarget - 0.5f;
-                    float d = small ? Distance(hit.Center, o.Center) : DistanceToRect(hit.Center, o);
-                    if (d < (small ? MinTarget : MinTarget / 2)) { crowded = otherId; break; }
+                    continue;
                 }
-                if (crowded < 0 || !tree.TryInspect(id, out ElementInfo e) || !tree.TryInspect(crowded, out ElementInfo near)) continue;
-                problems.Add(Problem(tree, e, "small-target",
-                    $"is {b.Width:0} x {b.Height:0} px, under {MinTarget:0} x {MinTarget:0}, and close to {ElementInspection.Describe(in near)}.",
-                    "give it Padding() or a MinWidth()/MinHeight() so it takes clicks over at least 24 x 24, or more space around it."));
+
+                int crowded = -1;
+                foreach ((int otherId, RectF whole, RectF otherHit) in Targets)
+                {
+                    if (otherId == id || Inside(id, otherId) || Inside(otherId, id))
+                    {
+                        continue;
+                    }
+
+                    bool small = whole.Width < MinTarget - 0.5f || whole.Height < MinTarget - 0.5f;
+                    float distance = small
+                        ? Distance(hit.Center, otherHit.Center)
+                        : DistanceToRect(hit.Center, otherHit);
+                    if (distance < (small ? MinTarget : MinTarget / 2))
+                    {
+                        crowded = otherId;
+                        break;
+                    }
+                }
+
+                if (crowded < 0
+                    || !tree.TryInspect(id, out ElementInfo element)
+                    || !tree.TryInspect(crowded, out ElementInfo near))
+                {
+                    continue;
+                }
+
+                problems.Add(Problem(
+                    tree,
+                    element,
+                    "small-target",
+                    $"is {bounds.Width:0} x {bounds.Height:0} px, under {MinTarget:0} x {MinTarget:0}, "
+                        + $"and close to {ElementInspection.Describe(in near)}.",
+                    "give it Padding() or a MinWidth()/MinHeight() so it takes clicks over at least 24 x 24, "
+                        + "or more space around it."));
             }
         }
 
         private bool InModal(int id)
         {
-            for (int p = id; p >= 0 && tree.TryInspect(p, out ElementInfo e); p = e.Parent)
-                if ((e.Flags & ElementFlags.Modal) != 0) return true;
+            for (int node = id; node >= 0 && tree.TryInspect(node, out ElementInfo element); node = element.Parent)
+            {
+                if ((element.Flags & ElementFlags.Modal) != 0)
+                {
+                    return true;
+                }
+            }
+
             return false;
         }
 
         private bool Inside(int id, int ancestor)
         {
-            for (int p = id; p >= 0 && tree.TryInspect(p, out ElementInfo e); p = e.Parent)
-                if (p == ancestor) return true;
+            for (int node = id; node >= 0 && tree.TryInspect(node, out ElementInfo element); node = element.Parent)
+            {
+                if (node == ancestor)
+                {
+                    return true;
+                }
+            }
+
             return false;
         }
 
-        private static bool InDecoration(IElementInspector tree, in ElementInfo e)
+        private static bool InDecoration(IElementInspector tree, in ElementInfo element)
         {
-            if (e.Role == Role.Decoration) return true;
-            for (int p = e.Parent; p >= 0 && tree.TryInspect(p, out ElementInfo up); p = up.Parent)
-                if (up.Role == Role.Decoration) return true;
+            if (element.Role == Role.Decoration)
+            {
+                return true;
+            }
+
+            for (int node = element.Parent; node >= 0 && tree.TryInspect(node, out ElementInfo up); node = up.Parent)
+            {
+                if (up.Role == Role.Decoration)
+                {
+                    return true;
+                }
+            }
+
             return false;
         }
 
-        private static float Distance(System.Numerics.Vector2 a, System.Numerics.Vector2 b) => (a - b).Length();
+        private static float Distance(System.Numerics.Vector2 from, System.Numerics.Vector2 to) => (from - to).Length();
 
-        private static float DistanceToRect(System.Numerics.Vector2 p, RectF r)
+        private static float DistanceToRect(System.Numerics.Vector2 point, RectF rect)
         {
-            float dx = MathF.Max(MathF.Max(r.X - p.X, 0), p.X - r.Right), dy = MathF.Max(MathF.Max(r.Y - p.Y, 0), p.Y - r.Bottom);
-            return MathF.Sqrt(dx * dx + dy * dy);
+            float dx = MathF.Max(MathF.Max(rect.X - point.X, 0), point.X - rect.Right);
+            float dy = MathF.Max(MathF.Max(rect.Y - point.Y, 0), point.Y - rect.Bottom);
+            return MathF.Sqrt((dx * dx) + (dy * dy));
         }
 
         // background2 is what's behind at the far end of a gradient (else the same as background): text over a gradient
         // has to read against both ends.
-        public void Visit(in ElementInfo e, int clip, RectF clipBounds, RectF visible, ColorF background, ColorF background2, float opacity, bool reported)
+        public void Visit(
+            in ElementInfo element,
+            int clip,
+            RectF clipBounds,
+            RectF visible,
+            ColorF background,
+            ColorF background2,
+            float opacity,
+            bool reported)
         {
-            opacity *= e.Paint.Opacity;
-            if (opacity <= 0.01f || e.Bounds.Width <= 0 || e.Bounds.Height <= 0) return; // not seen: nothing to trip on
-            bool popup = (e.Flags & ElementFlags.Popup) != 0;
-            if (popup) { clip = -1; clipBounds = window; visible = window; } // over everything, out of its owner's clip
+            opacity *= element.Paint.Opacity;
+            if (opacity <= 0.01f || element.Bounds.Width <= 0 || element.Bounds.Height <= 0)
+            {
+                return; // not seen: nothing to trip on
+            }
+
+            bool popup = (element.Flags & ElementFlags.Popup) != 0;
+            if (popup)
+            {
+                clip = -1;
+                clipBounds = window;
+                visible = window; // over everything, out of its owner's clip
+            }
 
             // Content past the box that clips it, or past the window with nothing to scroll it there. A box that
             // runs over with nothing in it to read or use (a glow, empty space) is fine. Role.Decoration only hides an
             // element from a screen reader: what it shows is checked like anything else. A child of something already
             // reported is part of the same problem.
-            if (!reported && e.Id != 0 && (e.Flags & ElementFlags.Inert) == 0)
+            if (!reported && element.Id != 0 && (element.Flags & ElementFlags.Inert) == 0)
             {
-                float over = OverflowingContent(tree, e, clipBounds);
+                float over = OverflowingContent(tree, element, clipBounds);
                 if (over > 1)
                 {
                     reported = true;
                     if (clip < 0)
-                        problems.Add(Problem(tree, e, "off-window", $"runs {over:0} px past the window's edge.",
-                            "let it shrink or wrap (Grow(), Width(Length.Fill()), Wrap()), or put it in a Scroll() area."));
+                    {
+                        problems.Add(Problem(
+                            tree,
+                            element,
+                            "off-window",
+                            $"runs {over:0} px past the window's edge.",
+                            "let it shrink or wrap (Grow(), Width(Length.Fill()), Wrap()), "
+                                + "or put it in a Scroll() area."));
+                    }
                     else if (tree.TryInspect(clip, out ElementInfo box))
-                        problems.Add(Problem(tree, e, "cut-off", $"is cut off by {ElementInspection.Describe(in box)}{At(box)} by {over:0} px.",
+                    {
+                        problems.Add(Problem(
+                            tree,
+                            element,
+                            "cut-off",
+                            $"is cut off by {ElementInspection.Describe(in box)}{At(box)} by {over:0} px.",
                             "make the box big enough, let it scroll (Scroll()), or let the content shrink or wrap."));
+                    }
                 }
             }
 
             ColorF behind = background;
-            if (e.Paint.Gradient != GradientKind.None)
+            if (element.Paint.Gradient != GradientKind.None)
             {
-                background = ColorF.Over(background, e.Paint.Fill with { A = e.Paint.Fill.A * opacity });
-                background2 = ColorF.Over(background2, e.Paint.GradientTo with { A = e.Paint.GradientTo.A * opacity });
+                background = ColorF.Over(background, element.Paint.Fill with { A = element.Paint.Fill.A * opacity });
+                ColorF farEnd = element.Paint.GradientTo with { A = element.Paint.GradientTo.A * opacity };
+                background2 = ColorF.Over(background2, farEnd);
             }
-            else if (e.Paint.Fill.A > 0)
+            else if (element.Paint.Fill.A > 0)
             {
-                background = ColorF.Over(background, e.Paint.Fill with { A = e.Paint.Fill.A * opacity });
-                background2 = ColorF.Over(background2, e.Paint.Fill with { A = e.Paint.Fill.A * opacity });
+                background = ColorF.Over(background, element.Paint.Fill with { A = element.Paint.Fill.A * opacity });
+                background2 = ColorF.Over(background2, element.Paint.Fill with { A = element.Paint.Fill.A * opacity });
             }
-            if (e.Id != 0) Children(e, behind, background);
 
-            bool disabled = (e.Flags & ElementFlags.Disabled) != 0;
-            if ((e.Flags & ElementFlags.Text) != 0 && e.Text is { Length: > 0 } && !IsEditor(e.Role))
+            if (element.Id != 0)
             {
-                Edges pad = e.Layout.Padding;
-                float w = e.LayoutBounds.Width - pad.Left - pad.Right, h = e.LayoutBounds.Height - pad.Top - pad.Bottom;
-                bool wide = e.TextWidth > w + 1 && (e.Flags & ElementFlags.Ellipsis) == 0;
-                bool tall = e.TextHeight > h + 1;
+                Children(element, behind, background);
+            }
+
+            bool disabled = (element.Flags & ElementFlags.Disabled) != 0;
+            if ((element.Flags & ElementFlags.Text) != 0 && element.Text is { Length: > 0 } && !IsEditor(element.Role))
+            {
+                Edges pad = element.Layout.Padding;
+                float innerWidth = element.LayoutBounds.Width - pad.Left - pad.Right;
+                float innerHeight = element.LayoutBounds.Height - pad.Top - pad.Bottom;
+                bool wide = element.TextWidth > innerWidth + 1 && (element.Flags & ElementFlags.Ellipsis) == 0;
+                bool tall = element.TextHeight > innerHeight + 1;
                 if (wide || tall)
-                    problems.Add(Problem(tree, e, "text-fit",
-                        wide ? $"is {e.TextWidth:0} px wide in a {w:0} px box." : $"is {e.TextHeight:0} px tall in a {h:0} px box.",
-                        wide ? "let it wrap (Wrap()), end in … (Ellipsis()), or give it room (Grow(), a wider Width())."
-                             : "let its box grow to fit it (no fixed Height()), or make the text shorter or smaller."));
+                {
+                    string message = wide
+                        ? $"is {element.TextWidth:0} px wide in a {innerWidth:0} px box."
+                        : $"is {element.TextHeight:0} px tall in a {innerHeight:0} px box.";
+                    string fix = wide
+                        ? "let it wrap (Wrap()), end in … (Ellipsis()), or give it room (Grow(), a wider Width())."
+                        : "let its box grow to fit it (no fixed Height()), or make the text shorter or smaller.";
+                    problems.Add(Problem(tree, element, "text-fit", message, fix));
+                }
                 // Fits only by ending in … after a letter or two, or by wrapping a word to a line: squeezed by its
                 // neighbours rather than laid out for. Short labels ("OK", "3") are left alone.
-                else if (e.Text.Length > 3 && e.FontSize > 0 && w < e.FontSize * 2.5f
-                         && ((e.Flags & ElementFlags.Ellipsis) != 0 && e.TextWidth > w + 1 || e.TextHeight > e.FontSize * 2.6f))
-                    problems.Add(Problem(tree, e, "squeezed",
-                        $"is squeezed into a {w:0} px wide box{((e.Flags & ElementFlags.Ellipsis) != 0 ? ", ending in … after a letter or two" : ", a word or two a line")}.",
-                        "give it room: a Width() or MinWidth() on it or its column, Grow() on it, or less beside it at this size."));
-
-                if (!disabled && e.Paint.TextColor.A > 0)
+                else if (element.Text.Length > 3
+                    && element.FontSize > 0
+                    && innerWidth < element.FontSize * 2.5f
+                    && (((element.Flags & ElementFlags.Ellipsis) != 0 && element.TextWidth > innerWidth + 1)
+                        || element.TextHeight > element.FontSize * 2.6f))
                 {
-                    ColorF ink = e.Paint.TextColor with { A = e.Paint.TextColor.A * opacity };
-                    ColorF fg = ColorF.Over(background, ink), fg2 = ColorF.Over(background2, ink);
-                    double ratio = fg.Contrast(background), ratio2 = fg2.Contrast(background2);
+                    string how = (element.Flags & ElementFlags.Ellipsis) != 0
+                        ? ", ending in … after a letter or two"
+                        : ", a word or two a line";
+                    problems.Add(Problem(
+                        tree,
+                        element,
+                        "squeezed",
+                        $"is squeezed into a {innerWidth:0} px wide box{how}.",
+                        "give it room: a Width() or MinWidth() on it or its column, Grow() on it, "
+                            + "or less beside it at this size."));
+                }
+
+                if (!disabled && element.Paint.TextColor.A > 0)
+                {
+                    ColorF ink = element.Paint.TextColor with { A = element.Paint.TextColor.A * opacity };
+                    ColorF shown = ColorF.Over(background, ink);
+                    ColorF shown2 = ColorF.Over(background2, ink);
+                    double ratio = shown.Contrast(background);
+                    double ratio2 = shown2.Contrast(background2);
                     ColorF under = ratio2 < ratio ? background2 : background;
                     ratio = Math.Min(ratio, ratio2);
-                    double need = e.FontSize >= 24 ? 3 : 4.5;
+                    double need = element.FontSize >= 24 ? 3 : 4.5;
                     if (ratio < need - 0.05)
-                        problems.Add(Problem(tree, e, "contrast", $"is {ratio:0.0}:1 against what's behind it, under {need}:1 ({e.Paint.TextColor} on {under with { A = 1 }}{(background2 != background ? ", where its gradient is lightest or darkest" : "")}).",
+                    {
+                        string where = background2 != background ? ", where its gradient is lightest or darkest" : "";
+                        problems.Add(Problem(
+                            tree,
+                            element,
+                            "contrast",
+                            $"is {ratio:0.0}:1 against what's behind it, under {need}:1 "
+                                + $"({element.Paint.TextColor} on {under with { A = 1 }}{where}).",
                             "use the theme's Text or MutedText colour, or a darker or lighter one."));
+                    }
                 }
             }
 
@@ -209,54 +357,107 @@ public static class ElementChecks
             // non-text contrast) is hard to see, and one with no colour at all isn't drawn.
             // Left out: a hover-only icon, which sits on a hover fill, and a control's own parts (a checkbox's mark is
             // clear until checked), which the app didn't describe.
-            if ((e.Flags & ElementFlags.Icon) != 0 && !disabled && (e.Flags & ElementFlags.ShowOnHover) == 0 && e.SourceFile != null)
+            if ((element.Flags & ElementFlags.Icon) != 0
+                && !disabled
+                && (element.Flags & ElementFlags.ShowOnHover) == 0
+                && element.SourceFile != null)
             {
-                ColorF ink = e.Paint.TextColor with { A = e.Paint.TextColor.A * opacity };
-                ColorF fg = ColorF.Over(background, ink), fg2 = ColorF.Over(background2, ink);
-                double ratio = Math.Min(fg.Contrast(background), fg2.Contrast(background2));
-                if (e.Paint.TextColor.A < 0.01f)
-                    problems.Add(Problem(tree, e, "contrast", "has no colour, so it draws nothing.",
-                        "give it one: .TextColor(t.Text) or t.MutedText (an icon inside a Button takes the button's)."));
+                ColorF ink = element.Paint.TextColor with { A = element.Paint.TextColor.A * opacity };
+                ColorF shown = ColorF.Over(background, ink);
+                ColorF shown2 = ColorF.Over(background2, ink);
+                double ratio = Math.Min(shown.Contrast(background), shown2.Contrast(background2));
+                if (element.Paint.TextColor.A < 0.01f)
+                {
+                    problems.Add(Problem(
+                        tree,
+                        element,
+                        "contrast",
+                        "has no colour, so it draws nothing.",
+                        "give it one: .TextColor(t.Text) or t.MutedText "
+                            + "(an icon inside a Button takes the button's)."));
+                }
                 // A decoration (itself or the tile it sits on) says nothing a person needs, which WCAG exempts.
-                else if (ratio < 2.95 && !InDecoration(tree, in e))
-                    problems.Add(Problem(tree, e, "contrast", $"is {ratio:0.0}:1 against what's behind it, under 3:1 for an icon ({e.Paint.TextColor} on {(fg2.Contrast(background2) < fg.Contrast(background) ? background2 : background) with { A = 1 }}).",
+                else if (ratio < 2.95 && !InDecoration(tree, in element))
+                {
+                    ColorF under = shown2.Contrast(background2) < shown.Contrast(background) ? background2 : background;
+                    problems.Add(Problem(
+                        tree,
+                        element,
+                        "contrast",
+                        $"is {ratio:0.0}:1 against what's behind it, under 3:1 for an icon "
+                            + $"({element.Paint.TextColor} on {under with { A = 1 }}).",
                         "use the theme's Text or MutedText colour, or a darker or lighter one."));
+                }
             }
 
             // A target is where it can be hit: what a scroller or a clipping box hides of it can't be.
-            RectF hit = Intersect(visible, e.Bounds);
-            if (!disabled && IsTarget(e) && hit.Width > 0 && hit.Height > 0) Targets.Add((e.Id, e.Bounds, hit));
-
-            bool clips = (e.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) != 0;
-            // A scroller's content may run past it: that's what scrolling is for. Nothing inside it is cut off by it.
-            int childClip = clips ? e.Id : clip;
-            RectF childBounds = clips ? Intersect(clipBounds, e.Bounds) : clipBounds;
-            bool scrolls = (e.Flags & ElementFlags.Scrolls) != 0;
-            for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
+            RectF hit = Intersect(visible, element.Bounds);
+            if (!disabled && IsTarget(element) && hit.Width > 0 && hit.Height > 0)
             {
-                if (!tree.TryInspect(c, out ElementInfo child))
+                Targets.Add((element.Id, element.Bounds, hit));
+            }
+
+            bool clips = (element.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) != 0;
+            // A scroller's content may run past it: that's what scrolling is for. Nothing inside it is cut off by it.
+            int childClip = clips ? element.Id : clip;
+            RectF childBounds = clips ? Intersect(clipBounds, element.Bounds) : clipBounds;
+            bool scrolls = (element.Flags & ElementFlags.Scrolls) != 0;
+            for (int childId = tree.InspectFirstChild(element.Id);
+                childId >= 0;
+                childId = tree.InspectNextSibling(childId))
+            {
+                if (!tree.TryInspect(childId, out ElementInfo child))
+                {
                     continue;
-                ColorF under = background, under2 = background2;
+                }
+
+                ColorF under = background;
+                ColorF under2 = background2;
                 if (child.Layout.Absolute)
-                    SiblingsUnder(e.Id, c, child.Bounds, opacity, ref under, ref under2);
-                Visit(child, childClip, scrolls ? Infinite : childBounds, clips ? Intersect(visible, e.Bounds) : visible, under, under2, opacity, reported);
+                {
+                    SiblingsUnder(element.Id, childId, child.Bounds, opacity, ref under, ref under2);
+                }
+
+                RectF childClipBounds = scrolls ? Infinite : childBounds;
+                RectF childVisible = clips ? Intersect(visible, element.Bounds) : visible;
+                Visit(child, childClip, childClipBounds, childVisible, under, under2, opacity, reported);
             }
         }
 
         // An element placed absolutely is drawn over the siblings before it, not only its parent: a title over a
         // banner reads against the banner. The siblings in the flow under its middle count, in the order they're
         // drawn; others placed absolutely are decorations, as ReadableText takes them.
-        private void SiblingsUnder(int parent, int child, RectF bounds, float opacity, ref ColorF background, ref ColorF background2)
+        private void SiblingsUnder(
+            int parent,
+            int child,
+            RectF bounds,
+            float opacity,
+            ref ColorF background,
+            ref ColorF background2)
         {
-            float x = bounds.X + bounds.Width / 2, y = bounds.Y + bounds.Height / 2;
-            for (int c = tree.InspectFirstChild(parent); c >= 0 && c != child; c = tree.InspectNextSibling(c))
+            float x = bounds.X + (bounds.Width / 2);
+            float y = bounds.Y + (bounds.Height / 2);
+            for (int siblingId = tree.InspectFirstChild(parent);
+                siblingId >= 0 && siblingId != child;
+                siblingId = tree.InspectNextSibling(siblingId))
             {
-                if (!tree.TryInspect(c, out ElementInfo sibling) || sibling.Paint.Fill.A <= 0 || sibling.Layout.Absolute)
+                if (!tree.TryInspect(siblingId, out ElementInfo sibling)
+                    || sibling.Paint.Fill.A <= 0
+                    || sibling.Layout.Absolute)
+                {
                     continue;
+                }
+
                 RectF box = sibling.Bounds;
-                if (x < box.X || x >= box.Right || y < box.Y || y >= box.Bottom) continue;
+                if (x < box.X || x >= box.Right || y < box.Y || y >= box.Bottom)
+                {
+                    continue;
+                }
+
                 float alpha = opacity * sibling.Paint.Opacity;
-                ColorF far = sibling.Paint.Gradient != GradientKind.None ? sibling.Paint.GradientTo : sibling.Paint.Fill;
+                ColorF far = sibling.Paint.Gradient != GradientKind.None
+                    ? sibling.Paint.GradientTo
+                    : sibling.Paint.Fill;
                 background = ColorF.Over(background, sibling.Paint.Fill with { A = sibling.Paint.Fill.A * alpha });
                 background2 = ColorF.Over(background2, far with { A = far.A * alpha });
             }
@@ -265,17 +466,34 @@ public static class ElementChecks
 
     // How far the element's content (text, a control, an image) reaches past the box; 0 when it all fits. Its
     // descendants count where it doesn't clip them itself.
-    private static float OverflowingContent(IElementInspector tree, in ElementInfo e, RectF box)
+    private static float OverflowingContent(IElementInspector tree, in ElementInfo element, RectF box)
     {
         // A popup floats over the page, not clipped by the box it was described in nor sitting in it: a menu opening
         // from a button in a card runs past the card as it should.
-        if (e.Paint.Opacity <= 0.01f || e.Bounds.Width <= 0 || e.Bounds.Height <= 0 || (e.Flags & ElementFlags.Popup) != 0)
+        if (element.Paint.Opacity <= 0.01f
+            || element.Bounds.Width <= 0
+            || element.Bounds.Height <= 0
+            || (element.Flags & ElementFlags.Popup) != 0)
+        {
             return 0;
-        bool content = (e.Flags & (ElementFlags.Text | ElementFlags.Clickable)) != 0 || Semantics.NeedsName(e.Role);
-        float over = content ? Over(e.Bounds, box) : 0;
-        if ((e.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) != 0) return over;
-        for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
-            if (tree.TryInspect(c, out ElementInfo child)) over = MathF.Max(over, OverflowingContent(tree, child, box));
+        }
+
+        bool content = (element.Flags & (ElementFlags.Text | ElementFlags.Clickable)) != 0
+            || Semantics.NeedsName(element.Role);
+        float over = content ? Over(element.Bounds, box) : 0;
+        if ((element.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) != 0)
+        {
+            return over;
+        }
+
+        for (int childId = tree.InspectFirstChild(element.Id); childId >= 0; childId = tree.InspectNextSibling(childId))
+        {
+            if (tree.TryInspect(childId, out ElementInfo child))
+            {
+                over = MathF.Max(over, OverflowingContent(tree, child, box));
+            }
+        }
+
         return over;
     }
 
@@ -285,17 +503,45 @@ public static class ElementChecks
     {
         private readonly List<ElementInfo> _kids = [];
 
-        private void Children(in ElementInfo e, ColorF behind, ColorF background)
+        private void Children(in ElementInfo element, ColorF behind, ColorF background)
         {
             _kids.Clear();
-            for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
-                if (tree.TryInspect(c, out ElementInfo child) && child.Paint.Opacity > 0.01f) _kids.Add(child);
-            if (_kids.Count == 0) return;
-            if ((e.Flags & ElementFlags.Virtual) == 0) Unkeyed();
-            if (e.Layout.Wrap && e.Layout.Direction == Axis.Row) LoneItem(e);
-            if (e.Layout.Grid) CellFill();
-            if (e.Layout.Direction == Axis.Column && !e.Layout.Wrap && _kids.Count >= 3) Columns();
-            Card(e, behind, background);
+            for (int childId = tree.InspectFirstChild(element.Id);
+                childId >= 0;
+                childId = tree.InspectNextSibling(childId))
+            {
+                if (tree.TryInspect(childId, out ElementInfo child) && child.Paint.Opacity > 0.01f)
+                {
+                    _kids.Add(child);
+                }
+            }
+
+            if (_kids.Count == 0)
+            {
+                return;
+            }
+
+            if ((element.Flags & ElementFlags.Virtual) == 0)
+            {
+                Unkeyed();
+            }
+
+            if (element.Layout.Wrap && element.Layout.Direction == Axis.Row)
+            {
+                LoneItem(element);
+            }
+
+            if (element.Layout.Grid)
+            {
+                CellFill();
+            }
+
+            if (element.Layout.Direction == Axis.Column && !element.Layout.Wrap && _kids.Count >= 3)
+            {
+                Columns();
+            }
+
+            Card(element, behind, background);
         }
 
         // A table's header: the row just above two or more rows from one line (a loop), as wide as them, with as many
@@ -306,62 +552,142 @@ public static class ElementChecks
             for (int i = 0; i + 2 < _kids.Count; i++)
             {
                 ElementInfo first = _kids[i + 1];
-                if (!TableRow(first, out int cells) || first.SourceFile == null) continue;
-                // A divider between the header and the rows is allowed.
-                if (Cells(first.Id) == 0 && i + 3 < _kids.Count) continue;
-                ElementInfo second = _kids[i + 2];
-                if (second.SourceLine != first.SourceLine || second.SourceFile != first.SourceFile) continue;
-                ElementInfo head = _kids[i];
-                if (Cells(head.Id) == 0 && head.Bounds.Height <= 2 && i > 0) head = _kids[i - 1];
-                if (!TableRow(head, out int headCells) || headCells != cells || head.SourceLine == first.SourceLine && head.SourceFile == first.SourceFile
-                    || MathF.Abs(head.Bounds.X - first.Bounds.X) > 1 || MathF.Abs(head.Bounds.Width - first.Bounds.Width) > 1)
-                    continue;
-                List<RectF> top = CellBounds(head.Id), row = CellBounds(first.Id);
-                int texts = 0, aligned = 0, off = -1;
-                for (int c = 0; c < cells; c++)
+                if (!TableRow(first, out int cells) || first.SourceFile == null)
                 {
-                    if (tree.TryInspect(CellId(head.Id, c), out ElementInfo k) && (k.Flags & ElementFlags.Text) != 0) texts++;
-                    RectF x = top[c], y = row[c];
-                    if (MathF.Abs(x.X - y.X) <= 1.5f || MathF.Abs(x.Right - y.Right) <= 1.5f || MathF.Abs(x.X + x.Width / 2 - (y.X + y.Width / 2)) <= 1.5f) aligned++;
-                    else if (off < 0) off = c;
+                    continue;
                 }
-                if (off < 0 || aligned == 0 || texts * 2 < cells) return;
+                // A divider between the header and the rows is allowed.
+                if (Cells(first.Id) == 0 && i + 3 < _kids.Count)
+                {
+                    continue;
+                }
+
+                ElementInfo second = _kids[i + 2];
+                if (second.SourceLine != first.SourceLine || second.SourceFile != first.SourceFile)
+                {
+                    continue;
+                }
+
+                ElementInfo head = _kids[i];
+                if (Cells(head.Id) == 0 && head.Bounds.Height <= 2 && i > 0)
+                {
+                    head = _kids[i - 1];
+                }
+
+                if (!TableRow(head, out int headCells)
+                    || headCells != cells
+                    || (head.SourceLine == first.SourceLine && head.SourceFile == first.SourceFile)
+                    || MathF.Abs(head.Bounds.X - first.Bounds.X) > 1
+                    || MathF.Abs(head.Bounds.Width - first.Bounds.Width) > 1)
+                {
+                    continue;
+                }
+
+                List<RectF> top = CellBounds(head.Id);
+                List<RectF> row = CellBounds(first.Id);
+                int texts = 0;
+                int aligned = 0;
+                int off = -1;
+                for (int column = 0; column < cells; column++)
+                {
+                    if (tree.TryInspect(CellId(head.Id, column), out ElementInfo cellInfo)
+                        && (cellInfo.Flags & ElementFlags.Text) != 0)
+                    {
+                        texts++;
+                    }
+
+                    RectF headCell = top[column];
+                    RectF rowCell = row[column];
+                    bool leftsMeet = MathF.Abs(headCell.X - rowCell.X) <= 1.5f;
+                    bool rightsMeet = MathF.Abs(headCell.Right - rowCell.Right) <= 1.5f;
+                    bool centresMeet = MathF.Abs(headCell.Center.X - rowCell.Center.X) <= 1.5f;
+                    if (leftsMeet || rightsMeet || centresMeet)
+                    {
+                        aligned++;
+                    }
+                    else if (off < 0)
+                    {
+                        off = column;
+                    }
+                }
+
+                if (off < 0 || aligned == 0 || texts * 2 < cells)
+                {
+                    return;
+                }
+
                 ElementInfo at = tree.TryInspect(CellId(head.Id, off), out ElementInfo cell) ? cell : head;
-                problems.Add(Problem(tree, at, "columns",
-                    System.FormattableString.Invariant($"is column {off + 1} of a table's header, at x {top[off].X:0} to {top[off].Right:0}, where the rows of {ElementInspection.ShortPath(first.SourceFile)}:{first.SourceLine} under it have it at {row[off].X:0} to {row[off].Right:0}: they don't line up."),
-                    "size each column alike in the header and the rows (the same Width(), or Share() with the same weights), or lay the table out as a Grid()."));
+                string rows = ElementInspection.ShortPath(first.SourceFile);
+                string inHeader = FormattableString.Invariant(
+                    $"is column {off + 1} of a table's header, at x {top[off].X:0} to {top[off].Right:0}, ");
+                float rowStart = row[off].X;
+                float rowEnd = row[off].Right;
+                string inRows = FormattableString.Invariant(
+                    $"where the rows of {rows}:{first.SourceLine} under it have it at {rowStart:0} to {rowEnd:0}");
+                problems.Add(Problem(
+                    tree,
+                    at,
+                    "columns",
+                    inHeader + inRows + ": they don't line up.",
+                    "size each column alike in the header and the rows (the same Width(), or Share() with the same "
+                        + "weights), or lay the table out as a Grid()."));
                 return;
             }
         }
 
-        private bool TableRow(in ElementInfo k, out int cells)
+        private bool TableRow(in ElementInfo row, out int cells)
         {
             cells = 0;
-            if (k.Layout.Direction != Axis.Row || k.Layout.Wrap || k.Layout.Absolute) return false;
-            cells = Cells(k.Id);
+            if (row.Layout.Direction != Axis.Row || row.Layout.Wrap || row.Layout.Absolute)
+            {
+                return false;
+            }
+
+            cells = Cells(row.Id);
             return cells >= 3;
         }
 
         private int Cells(int row)
         {
-            int n = 0;
-            for (int c = tree.InspectFirstChild(row); c >= 0; c = tree.InspectNextSibling(c))
-                if (tree.TryInspect(c, out ElementInfo k) && !k.Layout.Absolute && k.Paint.Opacity > 0.01f) n++;
-            return n;
+            int count = 0;
+            for (int child = tree.InspectFirstChild(row); child >= 0; child = tree.InspectNextSibling(child))
+            {
+                if (tree.TryInspect(child, out ElementInfo kid) && !kid.Layout.Absolute && kid.Paint.Opacity > 0.01f)
+                {
+                    count++;
+                }
+            }
+
+            return count;
         }
 
         private List<RectF> CellBounds(int row)
         {
             var list = new List<RectF>();
-            for (int c = tree.InspectFirstChild(row); c >= 0; c = tree.InspectNextSibling(c))
-                if (tree.TryInspect(c, out ElementInfo k) && !k.Layout.Absolute && k.Paint.Opacity > 0.01f) list.Add(k.Bounds);
+            for (int child = tree.InspectFirstChild(row); child >= 0; child = tree.InspectNextSibling(child))
+            {
+                if (tree.TryInspect(child, out ElementInfo kid) && !kid.Layout.Absolute && kid.Paint.Opacity > 0.01f)
+                {
+                    list.Add(kid.Bounds);
+                }
+            }
+
             return list;
         }
 
         private int CellId(int row, int index)
         {
-            for (int c = tree.InspectFirstChild(row); c >= 0; c = tree.InspectNextSibling(c))
-                if (tree.TryInspect(c, out ElementInfo k) && !k.Layout.Absolute && k.Paint.Opacity > 0.01f && index-- == 0) return c;
+            for (int child = tree.InspectFirstChild(row); child >= 0; child = tree.InspectNextSibling(child))
+            {
+                if (tree.TryInspect(child, out ElementInfo kid)
+                    && !kid.Layout.Absolute
+                    && kid.Paint.Opacity > 0.01f
+                    && index-- == 0)
+                {
+                    return child;
+                }
+            }
+
             return row;
         }
 
@@ -369,161 +695,304 @@ public static class ElementChecks
         {
             for (int i = 0; i < _kids.Count; i++)
             {
-                ElementInfo a = _kids[i];
-                if (a.SourceFile == null || a.KeyText.Length > 0) continue;
+                ElementInfo kid = _kids[i];
+                if (kid.SourceFile == null || kid.KeyText.Length > 0)
+                {
+                    continue;
+                }
+
                 int same = 0;
                 bool first = true;
                 for (int j = 0; j < _kids.Count; j++)
                 {
-                    ElementInfo b = _kids[j];
-                    if (b.SourceLine != a.SourceLine || b.SourceFile != a.SourceFile) continue;
-                    if (b.KeyText.Length > 0) { same = 0; break; } // keyed from the same line: the app chose
-                    if (j < i) first = false;
+                    ElementInfo other = _kids[j];
+                    if (other.SourceLine != kid.SourceLine || other.SourceFile != kid.SourceFile)
+                    {
+                        continue;
+                    }
+
+                    if (other.KeyText.Length > 0)
+                    {
+                        same = 0;
+                        break; // keyed from the same line: the app chose
+                    }
+
+                    if (j < i)
+                    {
+                        first = false;
+                    }
+
                     same++;
                 }
+
                 if (same >= 3 && first)
-                    problems.Add(Problem(tree, a, "unkeyed",
-                        $"and {same - 1} siblings come from one line with no Key(): when one is added, removed or moved, the rest take its state (focus, hover, text, motion) by place.",
+                {
+                    problems.Add(Problem(
+                        tree,
+                        kid,
+                        "unkeyed",
+                        $"and {same - 1} siblings come from one line with no Key(): when one is added, removed or "
+                            + "moved, the rest take its state (focus, hover, text, motion) by place.",
                         "give each .Key(id) with something of the item's own (an id, a name), not its index."));
+                }
             }
         }
 
         private const float TileHeight = 40;
 
-        private void LoneItem(in ElementInfo e)
+        private void LoneItem(in ElementInfo element)
         {
-            if (_kids.Count < 4) return;
-            int lines = 1, firstLine = 0, lastLine = 0;
-            float top = _kids[0].Bounds.Y;
-            foreach (ElementInfo k in _kids)
+            if (_kids.Count < 4)
             {
-                if (k.Layout.Absolute) continue;
-                if (k.Bounds.Y > top + 1)
+                return;
+            }
+
+            int lines = 1;
+            int firstLine = 0;
+            int lastLine = 0;
+            float top = _kids[0].Bounds.Y;
+            foreach (ElementInfo kid in _kids)
+            {
+                if (kid.Layout.Absolute)
                 {
-                    if (lines == 1) firstLine = lastLine;
+                    continue;
+                }
+
+                if (kid.Bounds.Y > top + 1)
+                {
+                    if (lines == 1)
+                    {
+                        firstLine = lastLine;
+                    }
+
                     lines++;
                     lastLine = 0;
-                    top = k.Bounds.Y;
+                    top = kid.Bounds.Y;
                 }
+
                 lastLine++;
             }
-            if (lines == 1) return;
-            if (lines == 2) firstLine = _kids.Count - lastLine;
+
+            if (lines == 1)
+            {
+                return;
+            }
+
+            if (lines == 2)
+            {
+                firstLine = _kids.Count - lastLine;
+            }
             // Tiles, not words: chips, tags and buttons wrap as text does, and one alone on a line reads fine.
             // A caption after them is text, not a tile.
-            if (lastLine == 1 && firstLine >= 3 && _kids[^1].Bounds.Height >= TileHeight && _kids[0].Bounds.Height >= TileHeight
-                && (_kids[^1].Flags & ElementFlags.Text) == 0 && !e.Layout.Balance)
-                problems.Add(Problem(tree, _kids[^1], "lone-item",
-                    $"is alone on the last line of {ElementInspection.Describe(in e)}{At(e)}, under lines of {firstLine}.",
-                    "balance the lines (WrapItems(balance: true)), use a Grid() of Fr columns, or let the items Grow() to fill each line."));
+            if (lastLine == 1
+                && firstLine >= 3
+                && _kids[^1].Bounds.Height >= TileHeight
+                && _kids[0].Bounds.Height >= TileHeight
+                && (_kids[^1].Flags & ElementFlags.Text) == 0
+                && !element.Layout.Balance)
+            {
+                problems.Add(Problem(
+                    tree,
+                    _kids[^1],
+                    "lone-item",
+                    $"is alone on the last line of {ElementInspection.Describe(in element)}{At(element)}, "
+                        + $"under lines of {firstLine}.",
+                    "balance the lines (WrapItems(balance: true)), use a Grid() of Fr columns, "
+                        + "or let the items Grow() to fill each line."));
+            }
         }
 
         private void CellFill()
         {
             float widest = 0;
-            foreach (ElementInfo k in _kids)
-                if (k.Layout.ColumnSpan <= 1 && !k.Layout.Absolute) widest = MathF.Max(widest, k.Bounds.Width);
-            foreach (ElementInfo k in _kids)
-                if (k.Layout.Width.Kind == SizeKind.Fixed && k.Layout.ColumnSpan <= 1 && k.Bounds.Width < widest * 0.85f)
-                    problems.Add(Problem(tree, k, "cell-fill",
-                        $"is {k.Bounds.Width:0} px wide (its Width({k.Layout.Width.Value:0})) in a grid whose cells are {widest:0} px.",
+            foreach (ElementInfo kid in _kids)
+            {
+                if (kid.Layout.ColumnSpan <= 1 && !kid.Layout.Absolute)
+                {
+                    widest = MathF.Max(widest, kid.Bounds.Width);
+                }
+            }
+
+            foreach (ElementInfo kid in _kids)
+            {
+                if (kid.Layout.Width.Kind == SizeKind.Fixed
+                    && kid.Layout.ColumnSpan <= 1
+                    && kid.Bounds.Width < widest * 0.85f)
+                {
+                    problems.Add(Problem(
+                        tree,
+                        kid,
+                        "cell-fill",
+                        $"is {kid.Bounds.Width:0} px wide (its Width({kid.Layout.Width.Value:0})) "
+                            + $"in a grid whose cells are {widest:0} px.",
                         "drop the Width() and let the cell size it (FillWidth()), or MaxWidth() it."));
+                }
+            }
         }
 
         // A box drawn apart from what's behind it (its own fill or a border) whose text starts at its very edge.
-        private void Card(in ElementInfo e, ColorF behind, ColorF background)
+        private void Card(in ElementInfo element, ColorF behind, ColorF background)
         {
-            // Rules over and under a row, or beside a quote (borders on two opposite sides at most) draw lines, not a box:
-            // text runs to the row's ends as a table's does.
-            System.Numerics.Vector4 sides = e.Paint.BorderSides;
+            // Rules over and under a row, or beside a quote (borders on two opposite sides at most) draw lines, not a
+            // box: text runs to the row's ends as a table's does.
+            System.Numerics.Vector4 sides = element.Paint.BorderSides;
             bool ruleOnly = sides != default && (sides.Y == 0 && sides.W == 0 || sides.X == 0 && sides.Z == 0);
-            bool drawn = e.Paint.BorderWidth > 0 && e.Paint.BorderColor.A > 0.1f && !ruleOnly
-                || e.Paint.Fill.A > 0.1f && background.Contrast(behind) > 1.08;
-            if (!drawn || e.Bounds.Width < 48 || e.Bounds.Height < 24 || (e.Flags & ElementFlags.Clickable) != 0 || IsEditor(e.Role)) return;
+            bool drawn = element.Paint.BorderWidth > 0 && element.Paint.BorderColor.A > 0.1f && !ruleOnly
+                || element.Paint.Fill.A > 0.1f && background.Contrast(behind) > 1.08;
+            if (!drawn
+                || element.Bounds.Width < 48
+                || element.Bounds.Height < 24
+                || (element.Flags & ElementFlags.Clickable) != 0
+                || IsEditor(element.Role))
+            {
+                return;
+            }
             // Past the edge of a box that doesn't clip: drawn over the box's border and what's beside it. A box that
             // clips or scrolls is cut-off's.
-            if ((e.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) == 0)
-                foreach (ElementInfo k in _kids)
+            if ((element.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) == 0)
+            {
+                foreach (ElementInfo kid in _kids)
                 {
-                    if (k.Layout.Absolute || (k.Flags & ElementFlags.Popup) != 0) continue;
-                    float over = OverflowingContent(tree, k, e.Bounds);
+                    if (kid.Layout.Absolute || (kid.Flags & ElementFlags.Popup) != 0)
+                    {
+                        continue;
+                    }
+
+                    float over = OverflowingContent(tree, kid, element.Bounds);
                     if (over > 1)
                     {
-                        ElementInfo at = Spiller(k, e.Bounds) is int sp && tree.TryInspect(sp, out ElementInfo inner) ? inner : k;
-                        problems.Add(Problem(tree, at, "spills",
-                            $"runs {over:0} px past the edge of {ElementInspection.Describe(in e)}{At(e)}, which it sits on.",
-                            "let it wrap (Wrap()) or shrink (Shrink(), Ellipsis()), or give the box more room at this size."));
+                        ElementInfo at = kid;
+                        if (Spiller(kid, element.Bounds) is int spiller
+                            && tree.TryInspect(spiller, out ElementInfo inner))
+                        {
+                            at = inner;
+                        }
+
+                        problems.Add(Problem(
+                            tree,
+                            at,
+                            "spills",
+                            $"runs {over:0} px past the edge of {ElementInspection.Describe(in element)}{At(element)}, "
+                                + "which it sits on.",
+                            "let it wrap (Wrap()) or shrink (Shrink(), Ellipsis()), "
+                                + "or give the box more room at this size."));
                         return;
                     }
                 }
+            }
+
             int text = -1;
-            float inset = TextInset(e.Id, e.Bounds, depth: 0, Band(e), ref text);
+            float inset = TextInset(element.Id, element.Bounds, depth: 0, Band(element), ref text);
             if (inset < 2 && tree.TryInspect(text, out ElementInfo near))
-                problems.Add(Problem(tree, e, "no-padding",
+            {
+                problems.Add(Problem(tree, element, "no-padding",
                     $"has {ElementInspection.Describe(in near)}{At(near)} {MathF.Max(0, inset):0} px from its edge.",
                     "give it Padding() (12 to 16 is usual for a card), or the text a margin of its own."));
+            }
         }
 
         // The innermost text or control that runs past the box: the one to wrap or shrink.
-        private int? Spiller(in ElementInfo e, RectF box)
+        private int? Spiller(in ElementInfo element, RectF box)
         {
-            for (int c = tree.InspectFirstChild(e.Id); c >= 0; c = tree.InspectNextSibling(c))
-                if (tree.TryInspect(c, out ElementInfo k) && OverflowingContent(tree, k, box) > 1)
-                    return (k.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) != 0 ? k.Id : Spiller(k, box) ?? k.Id;
+            for (int child = tree.InspectFirstChild(element.Id); child >= 0; child = tree.InspectNextSibling(child))
+            {
+                if (tree.TryInspect(child, out ElementInfo kid) && OverflowingContent(tree, kid, box) > 1)
+                {
+                    // One that clips its own content is the one; else the innermost inside it, else it.
+                    if ((kid.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) != 0)
+                    {
+                        return kid.Id;
+                    }
+
+                    return Spiller(kid, box) ?? kid.Id;
+                }
+            }
+
             return null;
         }
 
         // A row filled without a border as wide as the column it's in, one of a stack of lines: a diff's added line, a
         // highlighted row. Its text runs to its top and bottom as the line before and after it does; only its ends
         // need room.
-        private bool Band(in ElementInfo e)
+        private bool Band(in ElementInfo element)
         {
-            if (e.Paint.BorderWidth > 0 && e.Paint.BorderColor.A > 0.1f || !tree.TryInspect(e.Parent, out ElementInfo column))
+            if ((element.Paint.BorderWidth > 0 && element.Paint.BorderColor.A > 0.1f)
+                || !tree.TryInspect(element.Parent, out ElementInfo column))
+            {
                 return false;
+            }
+
             Edges pad = column.Layout.Padding;
-            return e.Layout.Direction == Axis.Row && column.Layout.Direction == Axis.Column && !column.Layout.Wrap
-                && MathF.Abs(e.Bounds.X - (column.Bounds.X + pad.Left)) < 1
-                && MathF.Abs(e.Bounds.Right - (column.Bounds.Right - pad.Right)) < 1;
+            return element.Layout.Direction == Axis.Row && column.Layout.Direction == Axis.Column && !column.Layout.Wrap
+                && MathF.Abs(element.Bounds.X - (column.Bounds.X + pad.Left)) < 1
+                && MathF.Abs(element.Bounds.Right - (column.Bounds.Right - pad.Right)) < 1;
         }
 
-        // How close any text drawn inside comes to the box's left, top or right edge (a band's left or right): where its glyphs start, past
-        // its own padding. Stops at boxes drawn on their own (a nested card judges its own text).
+        // How close any text drawn inside comes to the box's left, top or right edge (a band's left or right): where
+        // its glyphs start, past its own padding. Stops at boxes drawn on their own (a nested card judges its own
+        // text).
         private float TextInset(int id, RectF box, int depth, bool band, ref int text)
         {
             float least = float.MaxValue;
-            if (depth > 6) return least;
-            for (int c = tree.InspectFirstChild(id); c >= 0; c = tree.InspectNextSibling(c))
+            if (depth > 6)
             {
-                if (!tree.TryInspect(c, out ElementInfo k) || k.Paint.Opacity <= 0.01f || k.Layout.Absolute) continue;
-                if (k.Paint.Fill.A > 0.1f || k.Paint.BorderWidth > 0 || (k.Flags & (ElementFlags.Clickable | ElementFlags.Scrolls)) != 0) continue;
-                if ((k.Flags & ElementFlags.Text) != 0 && k.Text is { Length: > 0 } && k.TextWidth > 0)
+                return least;
+            }
+
+            for (int child = tree.InspectFirstChild(id); child >= 0; child = tree.InspectNextSibling(child))
+            {
+                if (!tree.TryInspect(child, out ElementInfo kid) || kid.Paint.Opacity <= 0.01f || kid.Layout.Absolute)
                 {
-                    Edges p = k.Layout.Padding;
+                    continue;
+                }
+
+                if (kid.Paint.Fill.A > 0.1f
+                    || kid.Paint.BorderWidth > 0
+                    || (kid.Flags & (ElementFlags.Clickable | ElementFlags.Scrolls)) != 0)
+                {
+                    continue;
+                }
+
+                if ((kid.Flags & ElementFlags.Text) != 0 && kid.Text is { Length: > 0 } && kid.TextWidth > 0)
+                {
+                    Edges padding = kid.Layout.Padding;
                     // Where its glyphs start: a right-aligned line number's are at the end of its box, not its left.
-                    float room = k.Bounds.Width - p.Left - p.Right - k.TextWidth;
-                    float shift = k.TextAlign switch
+                    float room = kid.Bounds.Width - padding.Left - padding.Right - kid.TextWidth;
+                    float shift = kid.TextAlign switch
                     {
                         TextAlign.End => MathF.Max(0, room),
                         TextAlign.Center => MathF.Max(0, room / 2),
                         _ => 0,
                     };
-                    float left = k.Bounds.X + p.Left + shift - box.X;
-                    float inset = band ? left : MathF.Min(left, k.Bounds.Y + p.Top - box.Y);
+                    float left = kid.Bounds.X + padding.Left + shift - box.X;
+                    float inset = band ? left : MathF.Min(left, kid.Bounds.Y + padding.Top - box.Y);
                     // Right-aligned text ends at its box's right. Text ending past it, a long line in a view scrolling
                     // sideways, is cut off or spills, which other checks judge, not text at the edge.
-                    float end = k.Bounds.Right - p.Right;
+                    float end = kid.Bounds.Right - padding.Right;
                     bool atRight = end >= box.Right - 0.5f && end <= box.Right + 0.5f;
-                    if (atRight && k.TextWidth >= k.Bounds.Width - p.Left - p.Right - 1)
-                        inset = MathF.Min(inset, box.Right - (k.Bounds.Right - p.Right));
-                    if (inset < least) { least = inset; text = k.Id; }
+                    if (atRight && kid.TextWidth >= kid.Bounds.Width - padding.Left - padding.Right - 1)
+                    {
+                        inset = MathF.Min(inset, box.Right - (kid.Bounds.Right - padding.Right));
+                    }
+
+                    if (inset < least)
+                    {
+                        least = inset;
+                        text = kid.Id;
+                    }
                 }
                 else
                 {
-                    int t = -1;
-                    float inset = TextInset(k.Id, box, depth + 1, band, ref t);
-                    if (inset < least) { least = inset; text = t; }
+                    int innerText = -1;
+                    float inset = TextInset(kid.Id, box, depth + 1, band, ref innerText);
+                    if (inset < least)
+                    {
+                        least = inset;
+                        text = innerText;
+                    }
                 }
             }
+
             return least;
         }
     }
@@ -531,34 +1000,65 @@ public static class ElementChecks
     private static readonly RectF Infinite = new(-1e9f, -1e9f, 2e9f, 2e9f);
 
     // How far the rect reaches past the box on its worst side.
-    private static float Over(RectF r, RectF box) =>
-        MathF.Max(MathF.Max(box.X - r.X, box.Y - r.Y), MathF.Max(r.Right - box.Right, r.Bottom - box.Bottom));
+    private static float Over(RectF rect, RectF box) =>
+        MathF.Max(
+            MathF.Max(box.X - rect.X, box.Y - rect.Y),
+            MathF.Max(rect.Right - box.Right, rect.Bottom - box.Bottom));
 
-    private static RectF Intersect(RectF a, RectF b)
+    private static RectF Intersect(RectF first, RectF second)
     {
-        float x = MathF.Max(a.X, b.X), y = MathF.Max(a.Y, b.Y);
-        return new RectF(x, y, MathF.Max(0, MathF.Min(a.Right, b.Right) - x), MathF.Max(0, MathF.Min(a.Bottom, b.Bottom) - y));
+        float x = MathF.Max(first.X, second.X);
+        float y = MathF.Max(first.Y, second.Y);
+        float width = MathF.Max(0, MathF.Min(first.Right, second.Right) - x);
+        float height = MathF.Max(0, MathF.Min(first.Bottom, second.Bottom) - y);
+        return new RectF(x, y, width, height);
     }
 
     // Text boxes scroll their own text.
-    private static bool IsEditor(Role role) => role is Role.TextField or Role.PasswordText or Role.SpinButton or Role.ComboBox;
+    private static bool IsEditor(Role role) =>
+        role is Role.TextField or Role.PasswordText or Role.SpinButton or Role.ComboBox;
 
     // What a pointer has to land on: a control with a role a person acts on, or anything that takes a click.
     // A link in a paragraph is as tall as its line, which WCAG allows.
     // A text field's box takes the click, not the text inside it.
-    private static bool IsTarget(in ElementInfo e) =>
-        e.Role is not (Role.Link or Role.Image or Role.Dialog or Role.Alert) && !IsEditor(e.Role)
-        && (Semantics.NeedsName(e.Role) || (e.Flags & ElementFlags.Clickable) != 0 && e.Role != Role.None);
+    private static bool IsTarget(in ElementInfo element) =>
+        element.Role is not (Role.Link or Role.Image or Role.Dialog or Role.Alert) && !IsEditor(element.Role)
+        && (Semantics.NeedsName(element.Role)
+            || ((element.Flags & ElementFlags.Clickable) != 0 && element.Role != Role.None));
 
     private static string At(in ElementInfo box) =>
         box.SourceFile != null ? $" ({ElementInspection.ShortPath(box.SourceFile)}:{box.SourceLine})" : "";
 
-    private static ElementProblem Problem(IElementInspector tree, in ElementInfo e, string code, string message, string fix)
+    private static ElementProblem Problem(
+        IElementInspector tree,
+        in ElementInfo element,
+        string code,
+        string message,
+        string fix)
     {
         // A control's inner part says where the control was described.
-        ElementInfo at = e;
-        for (int p = e.Parent; at.SourceFile == null && p >= 0 && tree.TryInspect(p, out ElementInfo up); p = up.Parent) at = up;
-        string element = at.Id == e.Id ? ElementInspection.Describe(in e) : $"{ElementInspection.Describe(in e)} in {ElementInspection.Describe(in at)}";
-        return new ElementProblem(code, e.Id, element, message, fix, at.SourceFile, at.SourceLine, at.SourceMember);
+        ElementInfo at = element;
+        for (int node = element.Parent;
+            at.SourceFile == null && node >= 0 && tree.TryInspect(node, out ElementInfo up);
+            node = up.Parent)
+        {
+            at = up;
+        }
+
+        string description = ElementInspection.Describe(in element);
+        if (at.Id != element.Id)
+        {
+            description = $"{description} in {ElementInspection.Describe(in at)}";
+        }
+
+        return new ElementProblem(
+            code,
+            element.Id,
+            description,
+            message,
+            fix,
+            at.SourceFile,
+            at.SourceLine,
+            at.SourceMember);
     }
 }

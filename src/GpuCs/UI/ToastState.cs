@@ -27,7 +27,8 @@ public readonly record struct Toast(int Id, string Text, NoticeKind Kind, string
 /// <see cref="Target"/> and delivers the stack's message. Showing, closing and timing out allocate nothing once the
 /// toast list has grown (the strings are the app's).
 /// </summary>
-public sealed class ToastState
+/// <param name="maxVisible">How many toasts show at once: the newest; older ones wait (their time doesn't run).</param>
+public sealed class ToastState(int maxVisible = 3)
 {
     internal struct Entry
     {
@@ -40,17 +41,13 @@ public sealed class ToastState
     }
 
     private Entry[] _entries = new Entry[8];
-    private int _count;
     private int _nextId = 1;
 
     /// <summary>Seconds a leaving toast takes to shrink and fade before it is gone.</summary>
     internal const double LeaveSeconds = 0.3;
 
-    /// <param name="maxVisible">How many toasts show at once: the newest; older ones wait (their time doesn't run).</param>
-    public ToastState(int maxVisible = 3) => MaxVisible = Math.Max(1, maxVisible);
-
     /// <summary>How many toasts show at once.</summary>
-    public int MaxVisible { get; }
+    public int MaxVisible { get; } = Math.Max(1, maxVisible);
 
     /// <summary>What happened last: an action, a close or a timeout, to the toast <see cref="Target"/>.</summary>
     public ToastEvent Event { get; internal set; }
@@ -66,9 +63,13 @@ public sealed class ToastState
     public int Show(string text, NoticeKind kind = NoticeKind.Info, string? action = null, double timeout = 5)
     {
         ArgumentNullException.ThrowIfNull(text);
-        if (_count == _entries.Length) Array.Resize(ref _entries, _count * 2);
+        if (Count == _entries.Length)
+        {
+            Array.Resize(ref _entries, Count * 2);
+        }
+
         int id = _nextId++;
-        _entries[_count++] = new Entry
+        _entries[Count++] = new Entry
         {
             Toast = new Toast(id, text, kind, action, kind == NoticeKind.Error ? 0 : timeout),
             Deadline = double.NaN,
@@ -78,13 +79,19 @@ public sealed class ToastState
         return id;
     }
 
-    /// <summary>Closes the toast <paramref name="id"/> (it shrinks away) without an event; false if it isn't showing.</summary>
+    /// <summary>
+    /// Closes the toast <paramref name="id"/> (it shrinks away) without an event; false if it isn't showing.
+    /// </summary>
     public bool Dismiss(int id)
     {
-        int i = IndexOf(id);
-        if (i < 0 || _entries[i].Leaving) return false;
-        _entries[i].Leaving = true;
-        _entries[i].LeaveAt = double.NaN; // set by the tree, which keeps the time
+        int index = IndexOf(id);
+        if (index < 0 || _entries[index].Leaving)
+        {
+            return false;
+        }
+
+        _entries[index].Leaving = true;
+        _entries[index].LeaveAt = double.NaN; // set by the tree, which keeps the time
         Version++;
         return true;
     }
@@ -93,10 +100,11 @@ public sealed class ToastState
     public bool Contains(int id) => IndexOf(id) >= 0;
 
     /// <summary>Toasts held, waiting and leaving ones included.</summary>
-    public int Count => _count;
+    public int Count { get; private set; }
 
     /// <summary>The toast at <paramref name="index"/> (0 is the oldest).</summary>
-    public Toast this[int index] => (uint)index < (uint)_count ? _entries[index].Toast : throw new ArgumentOutOfRangeException(nameof(index));
+    public Toast this[int index] =>
+        (uint)index < (uint)Count ? _entries[index].Toast : throw new ArgumentOutOfRangeException(nameof(index));
 
     internal int Version;
     internal bool Paused;
@@ -105,8 +113,14 @@ public sealed class ToastState
 
     private int IndexOf(int id)
     {
-        for (int i = 0; i < _count; i++)
-            if (_entries[i].Toast.Id == id) return i;
+        for (int i = 0; i < Count; i++)
+        {
+            if (_entries[i].Toast.Id == id)
+            {
+                return i;
+            }
+        }
+
         return -1;
     }
 
@@ -114,11 +128,19 @@ public sealed class ToastState
     internal int FirstShown()
     {
         int live = 0;
-        for (int i = _count - 1; i >= 0; i--)
+        for (int i = Count - 1; i >= 0; i--)
         {
-            if (_entries[i].Leaving) continue;
-            if (++live > MaxVisible) return i + 1;
+            if (_entries[i].Leaving)
+            {
+                continue;
+            }
+
+            if (++live > MaxVisible)
+            {
+                return i + 1;
+            }
         }
+
         return 0;
     }
 
@@ -126,12 +148,16 @@ public sealed class ToastState
     internal double NextDue()
     {
         double due = double.PositiveInfinity;
-        for (int i = 0; i < _count; i++)
+        for (int i = 0; i < Count; i++)
         {
-            ref Entry e = ref _entries[i];
-            double t = e.Leaving ? e.LeaveAt : e.Deadline;
-            if (t < due) due = t; // NaN compares false
+            ref Entry entry = ref _entries[i];
+            double dueAt = entry.Leaving ? entry.LeaveAt : entry.Deadline;
+            if (dueAt < due)
+            {
+                due = dueAt; // NaN compares false
+            }
         }
+
         return due;
     }
 
@@ -144,45 +170,74 @@ public sealed class ToastState
         if (paused != Paused)
         {
             Paused = paused;
-            for (int i = 0; i < _count; i++)
+            for (int i = 0; i < Count; i++)
             {
-                ref Entry e = ref _entries[i];
-                if (e.Leaving || double.IsNaN(e.Deadline)) continue;
+                ref Entry entry = ref _entries[i];
+                if (entry.Leaving || double.IsNaN(entry.Deadline))
+                {
+                    continue;
+                }
+
                 if (paused)
                 {
-                    e.Remaining = double.IsPositiveInfinity(e.Deadline) ? e.Remaining : Math.Max(0, e.Deadline - now);
-                    e.Deadline = double.PositiveInfinity;
+                    entry.Remaining = double.IsPositiveInfinity(entry.Deadline)
+                        ? entry.Remaining
+                        : Math.Max(0, entry.Deadline - now);
+                    entry.Deadline = double.PositiveInfinity;
                 }
-                else if (!double.IsNaN(e.Remaining))
+                else if (!double.IsNaN(entry.Remaining))
                 {
-                    e.Deadline = now + Math.Max(e.Remaining, 1.0); // a moment to read it after the pointer leaves
-                    e.Remaining = double.NaN;
+                    // A moment to read it after the pointer leaves.
+                    entry.Deadline = now + Math.Max(entry.Remaining, 1.0);
+                    entry.Remaining = double.NaN;
                 }
             }
         }
-        for (int i = 0; i < _count; i++)
+
+        for (int i = 0; i < Count; i++)
         {
-            ref Entry e = ref _entries[i];
-            if (e.Leaving)
+            ref Entry entry = ref _entries[i];
+            if (entry.Leaving)
             {
-                if (double.IsNaN(e.LeaveAt)) e.LeaveAt = now + LeaveSeconds;
+                if (double.IsNaN(entry.LeaveAt))
+                {
+                    entry.LeaveAt = now + LeaveSeconds;
+                }
+
                 continue;
             }
-            if (i < first) continue; // waiting: its time hasn't started
-            if (!e.Entered)
+
+            if (i < first)
             {
-                e.Entered = true;
+                continue; // waiting: its time hasn't started
+            }
+
+            if (!entry.Entered)
+            {
+                entry.Entered = true;
                 entered = true;
             }
-            if (!double.IsNaN(e.Deadline)) continue;
-            if (e.Toast.Timeout <= 0) e.Deadline = double.PositiveInfinity;
+
+            if (!double.IsNaN(entry.Deadline))
+            {
+                continue;
+            }
+
+            if (entry.Toast.Timeout <= 0)
+            {
+                entry.Deadline = double.PositiveInfinity;
+            }
             else if (paused)
             {
-                e.Deadline = double.PositiveInfinity;
-                e.Remaining = e.Toast.Timeout;
+                entry.Deadline = double.PositiveInfinity;
+                entry.Remaining = entry.Toast.Timeout;
             }
-            else e.Deadline = now + e.Toast.Timeout;
+            else
+            {
+                entry.Deadline = now + entry.Toast.Timeout;
+            }
         }
+
         return entered;
     }
 
@@ -192,45 +247,65 @@ public sealed class ToastState
     {
         bool timedOut = false;
         changed = false;
-        int w = 0;
-        for (int i = 0; i < _count; i++)
+        int kept = 0;
+        for (int i = 0; i < Count; i++)
         {
-            ref Entry e = ref _entries[i];
-            if (e.Leaving && e.LeaveAt <= now)
+            ref Entry entry = ref _entries[i];
+            if (entry.Leaving && entry.LeaveAt <= now)
             {
                 changed = true;
                 continue; // removed
             }
-            if (!e.Leaving && e.Deadline <= now)
+
+            if (!entry.Leaving && entry.Deadline <= now)
             {
-                e.Leaving = true;
-                e.LeaveAt = now + LeaveSeconds;
+                entry.Leaving = true;
+                entry.LeaveAt = now + LeaveSeconds;
                 if (!timedOut)
                 {
                     Event = ToastEvent.TimedOut;
-                    Target = e.Toast.Id;
+                    Target = entry.Toast.Id;
                 }
+
                 timedOut = true;
                 changed = true;
             }
-            _entries[w++] = e;
+
+            _entries[kept++] = entry;
         }
-        for (int i = w; i < _count; i++) _entries[i] = default;
-        _count = w;
-        if (changed) Version++;
+
+        for (int i = kept; i < Count; i++)
+        {
+            _entries[i] = default;
+        }
+
+        Count = kept;
+        if (changed)
+        {
+            Version++;
+        }
+
         return timedOut;
     }
 
     // A toast's action or close button was pressed: it leaves and the app hears which.
     internal void Pressed(int id, bool action, double now)
     {
-        int i = IndexOf(id);
-        if (i < 0) return;
+        int index = IndexOf(id);
+        if (index < 0)
+        {
+            return;
+        }
+
         Event = action ? ToastEvent.Action : ToastEvent.Closed;
         Target = id;
-        if (_entries[i].Leaving) return;
-        _entries[i].Leaving = true;
-        _entries[i].LeaveAt = now + LeaveSeconds;
+        if (_entries[index].Leaving)
+        {
+            return;
+        }
+
+        _entries[index].Leaving = true;
+        _entries[index].LeaveAt = now + LeaveSeconds;
         Version++;
     }
 }

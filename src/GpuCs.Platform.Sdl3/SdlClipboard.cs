@@ -17,11 +17,19 @@ internal static unsafe class SdlClipboard
 
     private static void EnsureTypes()
     {
-        if (s_types != null) return;
+        if (s_types != null)
+        {
+            return;
+        }
+
         // HTML first: apps take the first type they understand. The rest are what SDL_SetClipboardText offers.
         string[] names = ["text/html", "text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "TEXT", "STRING"];
         s_types = (byte**)NativeMemory.Alloc((nuint)(TypeCount * sizeof(byte*)));
-        for (int i = 0; i < TypeCount; i++) s_types[i] = (byte*)Marshal.StringToCoTaskMemUTF8(names[i]);
+        for (int i = 0; i < TypeCount; i++)
+        {
+            s_types[i] = (byte*)Marshal.StringToCoTaskMemUTF8(names[i]);
+        }
+
         s_htmlType = s_types[0];
     }
 
@@ -34,9 +42,10 @@ internal static unsafe class SdlClipboard
             capacity = Math.Max(capacity * 2, Math.Max(needed, 256));
             buffer = (byte*)NativeMemory.Alloc(capacity);
         }
-        int n = Encoding.UTF8.GetBytes(chars, new Span<byte>(buffer, (int)capacity));
-        buffer[n] = 0;
-        length = (nuint)n;
+
+        int written = Encoding.UTF8.GetBytes(chars, new Span<byte>(buffer, (int)capacity));
+        buffer[written] = 0;
+        length = (nuint)written;
     }
 
     /// <summary>Puts <paramref name="text"/> and <paramref name="html"/> on the clipboard together.</summary>
@@ -51,7 +60,12 @@ internal static unsafe class SdlClipboard
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void* Provide(void* userdata, byte* mimeType, nuint* size)
     {
-        if (mimeType == null) { *size = 0; return null; } // SDL announcing a clear
+        if (mimeType == null)
+        {
+            *size = 0;
+            return null;
+        } // SDL announcing a clear
+
         bool html = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(mimeType).SequenceEqual("text/html"u8);
         *size = html ? s_htmlLength : s_textLength;
         return html ? s_html : s_text;
@@ -61,32 +75,57 @@ internal static unsafe class SdlClipboard
     public static int GetHtml(ref char[] buffer)
     {
         EnsureTypes();
-        if (Sdl.SDL_HasClipboardData(s_htmlType) == 0) return 0;
+        if (Sdl.SDL_HasClipboardData(s_htmlType) == 0)
+        {
+            return 0;
+        }
+
         nuint size;
-        byte* p = (byte*)Sdl.SDL_GetClipboardData(s_htmlType, &size);
-        if (p == null) return 0;
+        byte* data = (byte*)Sdl.SDL_GetClipboardData(s_htmlType, &size);
+        if (data == null)
+        {
+            return 0;
+        }
+
         try
         {
-            var bytes = new ReadOnlySpan<byte>(p, (int)size);
+            var bytes = new ReadOnlySpan<byte>(data, (int)size);
             // Some browsers put UTF-16 with a byte-order mark here.
             if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
             {
                 ReadOnlySpan<char> chars = MemoryMarshal.Cast<byte, char>(bytes[2..]);
-                if (buffer.Length < chars.Length) buffer = new char[chars.Length];
+                if (buffer.Length < chars.Length)
+                {
+                    buffer = new char[chars.Length];
+                }
+
                 chars.CopyTo(buffer);
-                int n = chars.IndexOf('\0');
-                return n < 0 ? chars.Length : n;
+                int end = chars.IndexOf('\0');
+                return end < 0 ? chars.Length : end;
             }
-            if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF) bytes = bytes[3..];
-            int z = bytes.IndexOf((byte)0);
-            if (z >= 0) bytes = bytes[..z];
+
+            if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+            {
+                bytes = bytes[3..];
+            }
+
+            int terminator = bytes.IndexOf((byte)0);
+            if (terminator >= 0)
+            {
+                bytes = bytes[..terminator];
+            }
+
             int needed = Encoding.UTF8.GetMaxCharCount(bytes.Length);
-            if (buffer.Length < needed) buffer = new char[Math.Max(buffer.Length * 2, needed)];
+            if (buffer.Length < needed)
+            {
+                buffer = new char[Math.Max(buffer.Length * 2, needed)];
+            }
+
             return Encoding.UTF8.GetChars(bytes, buffer);
         }
         finally
         {
-            Sdl.SDL_free(p);
+            Sdl.SDL_free(data);
         }
     }
 }

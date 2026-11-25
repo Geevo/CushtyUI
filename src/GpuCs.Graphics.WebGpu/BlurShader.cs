@@ -38,6 +38,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     if (p.sigma <= 0.0) {
         return textureSampleLevel(src, samp, in.position.xy * 2.0 * p.inv_src, 0.0);
     }
+
     let uv = in.position.xy * p.inv_src;
     let step = p.dir * p.inv_src;
     let k = -0.5 / (p.sigma * p.sigma);
@@ -49,10 +50,13 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
         let w1 = exp((i + 1.0) * (i + 1.0) * k);
         let w = w0 + w1;
         let o = (i * w0 + (i + 1.0) * w1) / w;
-        sum += (textureSampleLevel(src, samp, uv + step * o, 0.0) + textureSampleLevel(src, samp, uv - step * o, 0.0)) * w;
+        sum += (textureSampleLevel(src, samp, uv + step * o, 0.0)
+            + textureSampleLevel(src, samp, uv - step * o, 0.0)) * w;
         total += 2.0 * w;
     }
+
     return sum / total;
 }
+
 """;
 }

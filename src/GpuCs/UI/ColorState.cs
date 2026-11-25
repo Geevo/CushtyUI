@@ -58,18 +58,45 @@ public sealed class ColorState : IFieldPopup, ICommitField
     public bool Set(ColorF color)
     {
         // NaN passes Math.Clamp unchanged: a colour or value with one in it (from a screen reader, say) is refused.
-        if (float.IsNaN(color.R) || float.IsNaN(color.G) || float.IsNaN(color.B) || float.IsNaN(color.A)) return false;
-        ColorF before = Color;
-        float r = Math.Clamp(color.R, 0, 1), g = Math.Clamp(color.G, 0, 1), b = Math.Clamp(color.B, 0, 1);
-        float max = MathF.Max(r, MathF.Max(g, b)), min = MathF.Min(r, MathF.Min(g, b)), d = max - min;
-        if (d > 0)
+        if (float.IsNaN(color.R) || float.IsNaN(color.G) || float.IsNaN(color.B) || float.IsNaN(color.A))
         {
-            float h = max == r ? (g - b) / d : max == g ? 2 + (b - r) / d : 4 + (r - g) / d;
-            h *= 60;
-            if (h < 0) h += 360;
-            HueSlider.Value = h;
+            return false;
         }
-        Saturation = max > 0 ? d / max : 0;
+
+        ColorF before = Color;
+        float red = Math.Clamp(color.R, 0, 1);
+        float green = Math.Clamp(color.G, 0, 1);
+        float blue = Math.Clamp(color.B, 0, 1);
+        float max = MathF.Max(red, MathF.Max(green, blue));
+        float min = MathF.Min(red, MathF.Min(green, blue));
+        float chroma = max - min;
+        if (chroma > 0)
+        {
+            // The hue's sixth of the circle, from whichever channel is largest.
+            float hue;
+            if (max == red)
+            {
+                hue = (green - blue) / chroma;
+            }
+            else if (max == green)
+            {
+                hue = 2 + ((blue - red) / chroma);
+            }
+            else
+            {
+                hue = 4 + ((red - green) / chroma);
+            }
+
+            hue *= 60;
+            if (hue < 0)
+            {
+                hue += 360;
+            }
+
+            HueSlider.Value = hue;
+        }
+
+        Saturation = max > 0 ? chroma / max : 0;
         Brightness = max;
         AlphaSlider.Value = HasAlpha ? color.A : 1;
         ShowHex();
@@ -79,10 +106,18 @@ public sealed class ColorState : IFieldPopup, ICommitField
     // The saturation and brightness square.
     internal bool SetSv(float saturation, float brightness)
     {
-        if (float.IsNaN(saturation) || float.IsNaN(brightness)) return false;
+        if (float.IsNaN(saturation) || float.IsNaN(brightness))
+        {
+            return false;
+        }
+
         saturation = Math.Clamp(saturation, 0, 1);
         brightness = Math.Clamp(brightness, 0, 1);
-        if (saturation == Saturation && brightness == Brightness) return false;
+        if (saturation == Saturation && brightness == Brightness)
+        {
+            return false;
+        }
+
         Saturation = saturation;
         Brightness = brightness;
         ShowHex();
@@ -92,7 +127,11 @@ public sealed class ColorState : IFieldPopup, ICommitField
     /// <summary>Reads the hex text: a colour sets it; anything else puts the hex of the colour back.</summary>
     public bool Commit()
     {
-        if (TryParseHex(Hex.Text, HasAlpha, out ColorF c)) return Set(c);
+        if (TryParseHex(Hex.Text, HasAlpha, out ColorF parsed))
+        {
+            return Set(parsed);
+        }
+
         ShowHex();
         return false;
     }
@@ -100,31 +139,40 @@ public sealed class ColorState : IFieldPopup, ICommitField
     // Before each render: the sliders move the colour without the state knowing, so the hex follows here.
     internal void SyncHex()
     {
-        if (Color != _hexFor) ShowHex();
+        if (Color != _hexFor)
+        {
+            ShowHex();
+        }
     }
 
     internal void ShowHex()
     {
         _hexFor = Color;
         Span<char> text = stackalloc char[9];
-        int n = WriteHex(Color, HasAlpha, text);
-        if (!Hex.Text.SequenceEqual(text[..n])) Hex.SetText(text[..n]);
+        int length = WriteHex(Color, HasAlpha, text);
+        if (!Hex.Text.SequenceEqual(text[..length]))
+        {
+            Hex.SetText(text[..length]);
+        }
     }
 
-    /// <summary>Writes #RRGGBB (or #RRGGBBAA) into <paramref name="dest"/> (9 chars at most); returns the length.</summary>
-    public static int WriteHex(ColorF c, bool alpha, Span<char> dest)
+    /// <summary>
+    /// Writes #RRGGBB (or #RRGGBBAA) into <paramref name="dest"/> (9 chars at most); returns the length.
+    /// </summary>
+    public static int WriteHex(ColorF color, bool alpha, Span<char> dest)
     {
         const string Digits = "0123456789ABCDEF";
         dest[0] = '#';
-        int n = 1;
-        Span<float> parts = [c.R, c.G, c.B, c.A];
+        int length = 1;
+        Span<float> parts = [color.R, color.G, color.B, color.A];
         for (int i = 0; i < (alpha ? 4 : 3); i++)
         {
-            int v = (int)MathF.Round(Math.Clamp(parts[i], 0, 1) * 255);
-            dest[n++] = Digits[v >> 4];
-            dest[n++] = Digits[v & 15];
+            int level = (int)MathF.Round(Math.Clamp(parts[i], 0, 1) * 255);
+            dest[length++] = Digits[level >> 4];
+            dest[length++] = Digits[level & 15];
         }
-        return n;
+
+        return length;
     }
 
     /// <summary>Reads #RGB, #RRGGBB or (with <paramref name="alpha"/>) #RRGGBBAA, with or without the #.</summary>
@@ -132,56 +180,73 @@ public sealed class ColorState : IFieldPopup, ICommitField
     {
         color = default;
         text = text.Trim();
-        if (text.StartsWith("#")) text = text[1..];
-        Span<int> v = stackalloc int[4];
-        v[3] = 255;
+        if (text.StartsWith("#"))
+        {
+            text = text[1..];
+        }
+
+        Span<int> channels = stackalloc int[4];
+        channels[3] = 255;
         if (text.Length == 3)
         {
             for (int i = 0; i < 3; i++)
             {
-                int d = HexDigit(text[i]);
-                if (d < 0) return false;
-                v[i] = d * 17;
+                int digit = HexDigit(text[i]);
+                if (digit < 0)
+                {
+                    return false;
+                }
+
+                channels[i] = digit * 17;
             }
         }
         else if (text.Length == 6 || (alpha && text.Length == 8))
         {
             for (int i = 0; i < text.Length / 2; i++)
             {
-                int hi = HexDigit(text[2 * i]), lo = HexDigit(text[2 * i + 1]);
-                if (hi < 0 || lo < 0) return false;
-                v[i] = hi * 16 + lo;
+                int high = HexDigit(text[2 * i]);
+                int low = HexDigit(text[(2 * i) + 1]);
+                if (high < 0 || low < 0)
+                {
+                    return false;
+                }
+
+                channels[i] = (high * 16) + low;
             }
         }
-        else return false;
-        color = new ColorF(v[0] / 255f, v[1] / 255f, v[2] / 255f, v[3] / 255f);
+        else
+        {
+            return false;
+        }
+
+        color = new ColorF(channels[0] / 255f, channels[1] / 255f, channels[2] / 255f, channels[3] / 255f);
         return true;
     }
 
-    private static int HexDigit(char c) => c switch
+    private static int HexDigit(char character) => character switch
     {
-        >= '0' and <= '9' => c - '0',
-        >= 'a' and <= 'f' => c - 'a' + 10,
-        >= 'A' and <= 'F' => c - 'A' + 10,
+        >= '0' and <= '9' => character - '0',
+        >= 'a' and <= 'f' => character - 'a' + 10,
+        >= 'A' and <= 'F' => character - 'A' + 10,
         _ => -1,
     };
 
     /// <summary>A colour from hue (degrees), saturation and brightness (0 to 1).</summary>
     public static ColorF FromHsv(float hue, float saturation, float brightness, float alpha = 1)
     {
-        float h = (hue % 360 + 360) % 360 / 60;
-        float c = brightness * saturation;
-        float x = c * (1 - MathF.Abs(h % 2 - 1));
-        float m = brightness - c;
-        (float r, float g, float b) = (int)h switch
+        float sector = ((hue % 360) + 360) % 360 / 60;
+        float chroma = brightness * saturation;
+        float middle = chroma * (1 - MathF.Abs((sector % 2) - 1));
+        float minimum = brightness - chroma;
+        (float red, float green, float blue) = (int)sector switch
         {
-            0 => (c, x, 0f),
-            1 => (x, c, 0f),
-            2 => (0f, c, x),
-            3 => (0f, x, c),
-            4 => (x, 0f, c),
-            _ => (c, 0f, x),
+            0 => (chroma, middle, 0f),
+            1 => (middle, chroma, 0f),
+            2 => (0f, chroma, middle),
+            3 => (0f, middle, chroma),
+            4 => (middle, 0f, chroma),
+            _ => (chroma, 0f, middle),
         };
-        return new ColorF(r + m, g + m, b + m, alpha);
+        return new ColorF(red + minimum, green + minimum, blue + minimum, alpha);
     }
 }

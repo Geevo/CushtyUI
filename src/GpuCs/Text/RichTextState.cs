@@ -2,7 +2,10 @@ using System.Globalization;
 
 namespace GpuCs.Text;
 
-/// <summary>Inline formatting of rich text. <see cref="Link"/> is set where a run has an address (see <see cref="RichTextState.LinkAt"/>).</summary>
+/// <summary>
+/// Inline formatting of rich text. <see cref="Link"/> is set where a run has an address (see <see
+/// cref="RichTextState.LinkAt"/>).
+/// </summary>
 [Flags]
 public enum RichMark : byte { None = 0, Bold = 1, Italic = 2, Underline = 4, Strikethrough = 8, Code = 16, Link = 32 }
 
@@ -17,18 +20,22 @@ public readonly record struct RichBlock(RichBlockKind Kind, int Level = 0)
     /// <summary>1 to 3 for a heading, 0 for any other block.</summary>
     public int HeadingLevel => IsHeading ? Kind - RichBlockKind.Heading1 + 1 : 0;
     /// <summary>The heading kind for a level, 1 to 3 (deeper levels are 3).</summary>
-    public static RichBlockKind Heading(int level) => (RichBlockKind)((int)RichBlockKind.Heading1 + Math.Clamp(level, 1, 3) - 1);
+    public static RichBlockKind Heading(int level) =>
+        (RichBlockKind)((int)RichBlockKind.Heading1 + Math.Clamp(level, 1, 3) - 1);
 }
 
 /// <summary>Whether a mark is on across the selection (or for what is typed next), off, or on for part of it.</summary>
 public enum RichMarkState : byte { Off, On, Mixed }
 
-/// <summary>Why a rich text editor sent its link message: Ctrl+K (edit the link here), or Ctrl+click on one (open it).</summary>
+/// <summary>
+/// Why a rich text editor sent its link message: Ctrl+K (edit the link here), or Ctrl+click on one (open it).
+/// </summary>
 public enum RichLinkAction : byte { None, Edit, Open }
 
 /// <summary>
 /// An app-owned rich text document with its caret, selection, IME composition and undo history: paragraphs,
-/// headings at three levels, bullet and numbered list items with levels, quotes and code blocks, holding text with bold, italic,
+/// headings at three levels, bullet and numbered list items with levels, quotes and code blocks, holding text with
+/// bold, italic,
 /// underline, strikethrough, code and links. Shown and edited by <c>ui.RichTextEditor</c>.
 /// <para>
 /// It is stored flat: one character buffer in which each block ends with '\n' (the last one too, hidden), a
@@ -87,16 +94,21 @@ public sealed partial class RichTextState
 
     // Attributes ---------------------------------------------------------------------------------
 
-    private static uint Terminator(RichBlockKind kind, int level, int id) => (uint)kind | (uint)Math.Clamp(level, 0, MaxLevel) << 3 | (uint)(id & 0xFFFFFF) << 7;
-    private static RichBlockKind KindOf(uint a) => (RichBlockKind)(a & 7);
-    private static int LevelOf(uint a) => (int)(a >> 3 & 15);
-    private static int IdOf(uint a) => (int)(a >> 7);
-    private static uint WithBlock(uint a, RichBlockKind kind, int level) => Terminator(kind, level, IdOf(a));
-    private static int LinkOf(uint a) => (int)(a >> LinkShift);
-    private static RichMark MarksOf(uint a) => (RichMark)(a & MarkBits) | (LinkOf(a) != 0 ? RichMark.Link : 0);
+    private static uint Terminator(RichBlockKind kind, int level, int id) =>
+        (uint)kind | (uint)Math.Clamp(level, 0, MaxLevel) << 3 | (uint)(id & 0xFFFFFF) << 7;
+    private static RichBlockKind KindOf(uint attr) => (RichBlockKind)(attr & 7);
+    private static int LevelOf(uint attr) => (int)(attr >> 3 & 15);
+    private static int IdOf(uint attr) => (int)(attr >> 7);
+    private static uint WithBlock(uint attr, RichBlockKind kind, int level) => Terminator(kind, level, IdOf(attr));
+    private static int LinkOf(uint attr) => (int)(attr >> LinkShift);
+    private static RichMark MarksOf(uint attr) => (RichMark)(attr & MarkBits) | (LinkOf(attr) != 0 ? RichMark.Link : 0);
     private uint NewTerminator(RichBlockKind kind, int level)
     {
-        if (_nextId >= 0xFFFFFF) _nextId = 1;
+        if (_nextId >= 0xFFFFFF)
+        {
+            _nextId = 1;
+        }
+
         return Terminator(kind, level, _nextId++);
     }
 
@@ -113,15 +125,16 @@ public sealed partial class RichTextState
     public int TextVersion { get; private set; }
 
     public int BlockCount => _blockCount;
-    /// <summary>The index of block <paramref name="b"/>'s first character.</summary>
-    public int BlockStart(int b) => b == 0 ? 0 : _blockEnd[b - 1] + 1;
-    /// <summary>The index just after block <paramref name="b"/>'s last character (where its '\n' is).</summary>
-    public int BlockEnd(int b) => _blockEnd[b];
-    public RichBlock Block(int b) => new(KindOf(_attr[_blockEnd[b]]), LevelOf(_attr[_blockEnd[b]]));
+    /// <summary>The index of block <paramref name="block"/>'s first character.</summary>
+    public int BlockStart(int block) => block == 0 ? 0 : _blockEnd[block - 1] + 1;
+    /// <summary>The index just after block <paramref name="block"/>'s last character (where its '\n' is).</summary>
+    public int BlockEnd(int block) => _blockEnd[block];
+    public RichBlock Block(int block) => new(KindOf(_attr[_blockEnd[block]]), LevelOf(_attr[_blockEnd[block]]));
     /// <summary>A number that stays with a block while it is edited (for keys).</summary>
-    public int BlockId(int b) => IdOf(_attr[_blockEnd[b]]);
-    /// <summary>Block <paramref name="b"/>'s text (line breaks are U+2028).</summary>
-    public ReadOnlySpan<char> BlockText(int b) => _text.AsSpan(BlockStart(b), _blockEnd[b] - BlockStart(b));
+    public int BlockId(int block) => IdOf(_attr[_blockEnd[block]]);
+    /// <summary>Block <paramref name="block"/>'s text (line breaks are U+2028).</summary>
+    public ReadOnlySpan<char> BlockText(int block) =>
+        _text.AsSpan(BlockStart(block), _blockEnd[block] - BlockStart(block));
 
     /// <summary>The block holding <paramref name="index"/> (an index at a block's end is in that block).</summary>
     public int BlockOf(int index)
@@ -130,9 +143,16 @@ public sealed partial class RichTextState
         while (lo < hi)
         {
             int mid = (lo + hi) >> 1;
-            if (_blockEnd[mid] < index) lo = mid + 1;
-            else hi = mid;
+            if (_blockEnd[mid] < index)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid;
+            }
         }
+
         return lo;
     }
 
@@ -140,7 +160,8 @@ public sealed partial class RichTextState
     public RichBlock BlockAt(int index) => Block(BlockOf(Math.Clamp(index, 0, Length)));
 
     /// <summary>The marks of the character at <paramref name="index"/>.</summary>
-    public RichMark MarksAt(int index) => (uint)index < (uint)Length && _text[index] != BlockSeparator ? MarksOf(_attr[index]) : RichMark.None;
+    public RichMark MarksAt(int index) =>
+        (uint)index < (uint)Length && _text[index] != BlockSeparator ? MarksOf(_attr[index]) : RichMark.None;
 
     /// <summary>The address of the link at <paramref name="index"/> (or just before it, at its end), or null.</summary>
     public string? LinkAt(int index)
@@ -151,20 +172,44 @@ public sealed partial class RichTextState
 
     private int LinkIdAt(int index)
     {
-        if ((uint)index < (uint)Length && _text[index] != BlockSeparator && LinkOf(_attr[index]) is var a and not 0) return a;
-        if (index > 0 && index <= Length && _text[index - 1] != BlockSeparator) return LinkOf(_attr[index - 1]);
+        if ((uint)index < (uint)Length && _text[index] != BlockSeparator && LinkOf(_attr[index]) is var link and not 0)
+        {
+            return link;
+        }
+
+        if (index > 0 && index <= Length && _text[index - 1] != BlockSeparator)
+        {
+            return LinkOf(_attr[index - 1]);
+        }
+
         return 0;
     }
 
-    /// <summary>The run of characters around <paramref name="index"/> sharing its link, or (index, index) for none.</summary>
+    /// <summary>
+    /// The run of characters around <paramref name="index"/> sharing its link, or (index, index) for none.
+    /// </summary>
     public (int Start, int End) LinkRange(int index)
     {
         int id = LinkIdAt(index);
-        if (id == 0) return (index, index);
-        int at = (uint)index < (uint)Length && _text[index] != BlockSeparator && LinkOf(_attr[index]) == id ? index : index - 1;
+        if (id == 0)
+        {
+            return (index, index);
+        }
+
+        int at = (uint)index < (uint)Length && _text[index] != BlockSeparator && LinkOf(_attr[index]) == id
+            ? index
+            : index - 1;
         int start = at, end = at + 1;
-        while (start > 0 && _text[start - 1] != BlockSeparator && LinkOf(_attr[start - 1]) == id) start--;
-        while (end < Length && _text[end] != BlockSeparator && LinkOf(_attr[end]) == id) end++;
+        while (start > 0 && _text[start - 1] != BlockSeparator && LinkOf(_attr[start - 1]) == id)
+        {
+            start--;
+        }
+
+        while (end < Length && _text[end] != BlockSeparator && LinkOf(_attr[end]) == id)
+        {
+            end++;
+        }
+
         return (start, end);
     }
 
@@ -203,9 +248,17 @@ public sealed partial class RichTextState
     public void MoveTo(int index, bool extend = false)
     {
         index = Math.Clamp(index, 0, Length);
-        if (Caret == index && (extend || Anchor == index)) return;
+        if (Caret == index && (extend || Anchor == index))
+        {
+            return;
+        }
+
         Caret = index;
-        if (!extend) Anchor = index;
+        if (!extend)
+        {
+            Anchor = index;
+        }
+
         Moved();
     }
 
@@ -213,7 +266,11 @@ public sealed partial class RichTextState
     {
         anchor = Math.Clamp(anchor, 0, Length);
         caret = Math.Clamp(caret, 0, Length);
-        if (Anchor == anchor && Caret == caret) return;
+        if (Anchor == anchor && Caret == caret)
+        {
+            return;
+        }
+
         Anchor = anchor;
         Caret = caret;
         Moved();
@@ -224,17 +281,17 @@ public sealed partial class RichTextState
     /// <summary>The word (or run of spaces or punctuation) at <paramref name="index"/>, within its block.</summary>
     public void SelectWord(int index)
     {
-        int b = BlockOf(Math.Clamp(index, 0, Length));
-        int start = BlockStart(b);
-        (int a, int e) = TextEditor.WordAt(_text.AsSpan(start, _blockEnd[b] - start), index - start);
-        Select(start + a, start + e);
+        int block = BlockOf(Math.Clamp(index, 0, Length));
+        int start = BlockStart(block);
+        (int wordStart, int wordEnd) = TextEditor.WordAt(_text.AsSpan(start, _blockEnd[block] - start), index - start);
+        Select(start + wordStart, start + wordEnd);
     }
 
     /// <summary>The whole block at <paramref name="index"/> (a triple click).</summary>
     public void SelectBlock(int index)
     {
-        int b = BlockOf(Math.Clamp(index, 0, Length));
-        Select(BlockStart(b), _blockEnd[b]);
+        int block = BlockOf(Math.Clamp(index, 0, Length));
+        Select(BlockStart(block), _blockEnd[block]);
     }
 
     public void Move(CaretMove move, bool extend = false)
@@ -245,6 +302,7 @@ public sealed partial class RichTextState
             MoveTo(move == CaretMove.Left ? SelectionStart : SelectionEnd);
             return;
         }
+
         int to = move switch
         {
             CaretMove.Left => TextEditor.PreviousStop(text, Caret),
@@ -264,11 +322,21 @@ public sealed partial class RichTextState
         Version++;
     }
 
-    /// <summary>Sets the IME's composition (shown at the caret, typed over the selection when committed). Empty ends it.</summary>
+    /// <summary>
+    /// Sets the IME's composition (shown at the caret, typed over the selection when committed). Empty ends it.
+    /// </summary>
     public void SetPreedit(ReadOnlySpan<char> text, int cursor)
     {
-        if (text.SequenceEqual(Preedit) && cursor == PreeditCursor) return;
-        if (_preedit.Length < text.Length) _preedit = new char[Math.Max(_preedit.Length * 2, text.Length)];
+        if (text.SequenceEqual(Preedit) && cursor == PreeditCursor)
+        {
+            return;
+        }
+
+        if (_preedit.Length < text.Length)
+        {
+            _preedit = new char[Math.Max(_preedit.Length * 2, text.Length)];
+        }
+
         text.CopyTo(_preedit);
         _preeditLength = text.Length;
         PreeditCursor = Math.Clamp(cursor < 0 ? text.Length : cursor, 0, text.Length);
@@ -282,15 +350,24 @@ public sealed partial class RichTextState
     // it, at the block's start). A link carries on only inside it, not past its end.
     private uint TypingAttr()
     {
-        if (_hasPending) return _pending;
-        int c = Caret, b = BlockOf(c), start = BlockStart(b), end = _blockEnd[b];
-        if (c > start)
+        if (_hasPending)
         {
-            uint a = _attr[c - 1];
-            if (LinkOf(a) != 0 && (c >= end || LinkOf(_attr[c]) != LinkOf(a))) a &= MarkBits;
-            return a;
+            return _pending;
         }
-        return c < end ? _attr[c] & MarkBits : 0;
+
+        int caret = Caret, block = BlockOf(caret), start = BlockStart(block), end = _blockEnd[block];
+        if (caret > start)
+        {
+            uint attr = _attr[caret - 1];
+            if (LinkOf(attr) != 0 && (caret >= end || LinkOf(_attr[caret]) != LinkOf(attr)))
+            {
+                attr &= MarkBits;
+            }
+
+            return attr;
+        }
+
+        return caret < end ? _attr[caret] & MarkBits : 0;
     }
 
     /// <summary>
@@ -299,15 +376,34 @@ public sealed partial class RichTextState
     /// </summary>
     public RichMarkState MarkState(RichMark mark)
     {
-        if (!HasSelection) return (MarksOf(TypingAttr()) & mark) != 0 ? RichMarkState.On : RichMarkState.Off;
+        if (!HasSelection)
+        {
+            return (MarksOf(TypingAttr()) & mark) != 0 ? RichMarkState.On : RichMarkState.Off;
+        }
+
         bool on = false, off = false;
         for (int i = SelectionStart; i < SelectionEnd; i++)
         {
-            if (_text[i] == BlockSeparator) continue;
-            if ((MarksOf(_attr[i]) & mark) != 0) on = true;
-            else off = true;
-            if (on && off) return RichMarkState.Mixed;
+            if (_text[i] == BlockSeparator)
+            {
+                continue;
+            }
+
+            if ((MarksOf(_attr[i]) & mark) != 0)
+            {
+                on = true;
+            }
+            else
+            {
+                off = true;
+            }
+
+            if (on && off)
+            {
+                return RichMarkState.Mixed;
+            }
         }
+
         return on ? RichMarkState.On : RichMarkState.Off;
     }
 
@@ -318,21 +414,32 @@ public sealed partial class RichTextState
     public void ToggleMark(RichMark mark)
     {
         uint bits = (uint)mark & MarkBits;
-        if (bits == 0) return;
+        if (bits == 0)
+        {
+            return;
+        }
+
         if (!HasSelection)
         {
-            uint a = TypingAttr();
-            _pending = (a & bits) != 0 ? a & ~bits : a | bits;
+            uint attr = TypingAttr();
+            _pending = (attr & bits) != 0 ? attr & ~bits : attr | bits;
             _hasPending = true;
             Version++;
             return;
         }
+
         bool remove = MarkState(mark) == RichMarkState.On;
-        int s = SelectionStart, e = SelectionEnd;
-        BeginRewrite(s, e);
+        int selectionStart = SelectionStart, selectionEnd = SelectionEnd;
+        BeginRewrite(selectionStart, selectionEnd);
         for (int i = 0; i < _scratchLength; i++)
-            if (_scratchChars[i] != BlockSeparator) _scratchAttrs[i] = remove ? _scratchAttrs[i] & ~bits : _scratchAttrs[i] | bits;
-        EndRewrite(s, e, keepSelection: true);
+        {
+            if (_scratchChars[i] != BlockSeparator)
+            {
+                _scratchAttrs[i] = remove ? _scratchAttrs[i] & ~bits : _scratchAttrs[i] | bits;
+            }
+        }
+
+        EndRewrite(selectionStart, selectionEnd, keepSelection: true);
     }
 
     /// <summary>Removes the marks and links in the selection (with none, from what is typed next).</summary>
@@ -345,25 +452,45 @@ public sealed partial class RichTextState
             Version++;
             return;
         }
-        int s = SelectionStart, e = SelectionEnd;
-        BeginRewrite(s, e);
+
+        int selectionStart = SelectionStart, selectionEnd = SelectionEnd;
+        BeginRewrite(selectionStart, selectionEnd);
         for (int i = 0; i < _scratchLength; i++)
-            if (_scratchChars[i] != BlockSeparator) _scratchAttrs[i] = 0;
-        EndRewrite(s, e, keepSelection: true);
+        {
+            if (_scratchChars[i] != BlockSeparator)
+            {
+                _scratchAttrs[i] = 0;
+            }
+        }
+
+        EndRewrite(selectionStart, selectionEnd, keepSelection: true);
     }
 
     private int InternLink(string address)
     {
         if (_linkIds != null)
         {
-            if (_linkIds.TryGetValue(address, out int known)) return known;
+            if (_linkIds.TryGetValue(address, out int known))
+            {
+                return known;
+            }
         }
         else
         {
             for (int i = 0; i < _linkCount; i++)
-                if (_links[i] == address || string.Equals(_links[i], address, StringComparison.Ordinal)) return i + 1;
+            {
+                if (_links[i] == address || string.Equals(_links[i], address, StringComparison.Ordinal))
+                {
+                    return i + 1;
+                }
+            }
         }
-        if (_linkCount == _links.Length) Array.Resize(ref _links, _linkCount * 2);
+
+        if (_linkCount == _links.Length)
+        {
+            Array.Resize(ref _links, _linkCount * 2);
+        }
+
         _links[_linkCount++] = address;
         if (_linkIds != null)
         {
@@ -373,8 +500,11 @@ public sealed partial class RichTextState
         {
             _linkIds = new Dictionary<string, int>(StringComparer.Ordinal);
             for (int i = 0; i < _linkCount; i++)
+            {
                 _linkIds.TryAdd(_links[i]!, i + 1);
+            }
         }
+
         return _linkCount;
     }
 
@@ -384,27 +514,47 @@ public sealed partial class RichTextState
     /// </summary>
     public void SetLink(string? address)
     {
-        if (address != null && address.Length == 0) address = null;
-        int s = SelectionStart, e = SelectionEnd;
+        if (address != null && address.Length == 0)
+        {
+            address = null;
+        }
+
+        int rangeStart = SelectionStart, rangeEnd = SelectionEnd;
         if (!HasSelection)
         {
-            (s, e) = LinkRange(Caret);
-            if (s == e)
+            (rangeStart, rangeEnd) = LinkRange(Caret);
+            if (rangeStart == rangeEnd)
             {
-                if (address == null) return;
-                uint a = (TypingAttr() & MarkBits) | (uint)InternLink(address) << LinkShift;
+                if (address == null)
+                {
+                    return;
+                }
+
+                uint attr = (TypingAttr() & MarkBits) | (uint)InternLink(address) << LinkShift;
                 EnsureScratch(address.Length);
-                for (int i = 0; i < address.Length; i++) { _scratchChars[i] = address[i] == '\n' ? ' ' : address[i]; _scratchAttrs[i] = a; }
+                for (int i = 0; i < address.Length; i++)
+                {
+                    _scratchChars[i] = address[i] == '\n' ? ' ' : address[i];
+                    _scratchAttrs[i] = attr;
+                }
+
                 _scratchLength = address.Length;
                 ReplaceSelectionWithScratch(Coalesce.None);
                 return;
             }
         }
+
         uint link = address == null ? 0 : (uint)InternLink(address) << LinkShift;
-        BeginRewrite(s, e);
+        BeginRewrite(rangeStart, rangeEnd);
         for (int i = 0; i < _scratchLength; i++)
-            if (_scratchChars[i] != BlockSeparator) _scratchAttrs[i] = (_scratchAttrs[i] & MarkBits) | link;
-        EndRewrite(s, e, keepSelection: HasSelection);
+        {
+            if (_scratchChars[i] != BlockSeparator)
+            {
+                _scratchAttrs[i] = (_scratchAttrs[i] & MarkBits) | link;
+            }
+        }
+
+        EndRewrite(rangeStart, rangeEnd, keepSelection: HasSelection);
     }
 
     // Blocks -------------------------------------------------------------------------------------------
@@ -415,61 +565,105 @@ public sealed partial class RichTextState
     /// </summary>
     public void ToggleBlock(RichBlockKind kind)
     {
-        int b0 = BlockOf(SelectionStart), b1 = BlockOf(SelectionEnd);
+        int firstBlock = BlockOf(SelectionStart), lastBlock = BlockOf(SelectionEnd);
         bool all = true;
-        for (int b = b0; b <= b1; b++) all &= Block(b).Kind == kind;
+        for (int block = firstBlock; block <= lastBlock; block++)
+        {
+            all &= Block(block).Kind == kind;
+        }
+
         RichBlockKind to = all ? RichBlockKind.Paragraph : kind;
-        SetBlocks(b0, b1, to, keepLevel: true, delta: 0);
+        SetBlocks(firstBlock, lastBlock, to, keepLevel: true, delta: 0);
     }
 
     /// <summary>Makes the blocks the selection touches <paramref name="block"/>.</summary>
     public void SetBlock(RichBlock block)
     {
-        int b0 = BlockOf(SelectionStart), b1 = BlockOf(SelectionEnd);
-        SetBlocks(b0, b1, block.Kind, keepLevel: false, delta: block.Level);
+        int firstBlock = BlockOf(SelectionStart), lastBlock = BlockOf(SelectionEnd);
+        SetBlocks(firstBlock, lastBlock, block.Kind, keepLevel: false, delta: block.Level);
     }
 
     /// <summary>One level deeper for the list items the selection touches. False if none is a list item.</summary>
     public bool Indent() => ChangeLevel(1);
 
-    /// <summary>One level out for the list items the selection touches; from the outermost, out of the list. False if none is a list item.</summary>
+    /// <summary>
+    /// One level out for the list items the selection touches; from the outermost, out of the list. False if none is a
+    /// list item.
+    /// </summary>
     public bool Outdent() => ChangeLevel(-1);
 
     private bool ChangeLevel(int by)
     {
-        int b0 = BlockOf(SelectionStart), b1 = BlockOf(SelectionEnd);
+        int firstBlock = BlockOf(SelectionStart), lastBlock = BlockOf(SelectionEnd);
         bool any = false;
-        for (int b = b0; b <= b1; b++) any |= Block(b).IsList;
-        if (!any) return false;
-        int s = BlockStart(b0), e = _blockEnd[b1] + 1;
-        BeginRewrite(s, e);
+        for (int block = firstBlock; block <= lastBlock; block++)
+        {
+            any |= Block(block).IsList;
+        }
+
+        if (!any)
+        {
+            return false;
+        }
+
+        int rangeStart = BlockStart(firstBlock), rangeEnd = _blockEnd[lastBlock] + 1;
+        BeginRewrite(rangeStart, rangeEnd);
         for (int i = 0; i < _scratchLength; i++)
         {
-            if (_scratchChars[i] != BlockSeparator) continue;
-            uint a = _scratchAttrs[i];
-            RichBlockKind k = KindOf(a);
-            if (k is not (RichBlockKind.Bullet or RichBlockKind.Numbered)) continue;
-            int level = LevelOf(a) + by;
-            _scratchAttrs[i] = level < 0 ? WithBlock(a, RichBlockKind.Paragraph, 0) : WithBlock(a, k, Math.Min(level, MaxLevel));
+            if (_scratchChars[i] != BlockSeparator)
+            {
+                continue;
+            }
+
+            uint attr = _scratchAttrs[i];
+            RichBlockKind kind = KindOf(attr);
+            if (kind is not (RichBlockKind.Bullet or RichBlockKind.Numbered))
+            {
+                continue;
+            }
+
+            int level = LevelOf(attr) + by;
+            _scratchAttrs[i] = level < 0
+                ? WithBlock(attr, RichBlockKind.Paragraph, 0)
+                : WithBlock(attr, kind, Math.Min(level, MaxLevel));
         }
-        EndRewrite(s, e, keepSelection: true);
+
+        EndRewrite(rangeStart, rangeEnd, keepSelection: true);
         return true;
     }
 
-    private void SetBlocks(int b0, int b1, RichBlockKind kind, bool keepLevel, int delta)
+    private void SetBlocks(int firstBlock, int lastBlock, RichBlockKind kind, bool keepLevel, int delta)
     {
         bool list = kind is RichBlockKind.Bullet or RichBlockKind.Numbered;
-        int s = BlockStart(b0), e = _blockEnd[b1] + 1;
-        BeginRewrite(s, e);
+        int rangeStart = BlockStart(firstBlock), rangeEnd = _blockEnd[lastBlock] + 1;
+        BeginRewrite(rangeStart, rangeEnd);
         for (int i = 0; i < _scratchLength; i++)
         {
-            if (_scratchChars[i] != BlockSeparator) continue;
-            uint a = _scratchAttrs[i];
-            bool wasList = KindOf(a) is RichBlockKind.Bullet or RichBlockKind.Numbered;
-            int level = !list ? 0 : keepLevel ? (wasList ? LevelOf(a) : 0) : delta;
-            _scratchAttrs[i] = WithBlock(a, kind, level);
+            if (_scratchChars[i] != BlockSeparator)
+            {
+                continue;
+            }
+
+            uint attr = _scratchAttrs[i];
+            bool wasList = KindOf(attr) is RichBlockKind.Bullet or RichBlockKind.Numbered;
+            int level;
+            if (!list)
+            {
+                level = 0;
+            }
+            else if (keepLevel)
+            {
+                level = wasList ? LevelOf(attr) : 0;
+            }
+            else
+            {
+                level = delta;
+            }
+
+            _scratchAttrs[i] = WithBlock(attr, kind, level);
         }
-        EndRewrite(s, e, keepSelection: true);
+
+        EndRewrite(rangeStart, rangeEnd, keepSelection: true);
     }
 
     // Editing ------------------------------------------------------------------------------------------
@@ -480,31 +674,57 @@ public sealed partial class RichTextState
     /// </summary>
     public void Insert(ReadOnlySpan<char> text)
     {
-        if (text.IsEmpty) return;
-        uint a = TypingAttr();
+        if (text.IsEmpty)
+        {
+            return;
+        }
+
+        uint attr = TypingAttr();
         uint block = _attr[_blockEnd[BlockOf(SelectionStart)]];
         EnsureScratch(text.Length);
-        int n = 0;
+        int count = 0;
         bool blocks = false;
         for (int i = 0; i < text.Length; i++)
         {
-            char c = text[i];
-            if (c == '\r') { if (i + 1 < text.Length && text[i + 1] == '\n') continue; c = '\n'; }
-            if (c == '\n')
+            char character = text[i];
+            if (character == '\r')
             {
-                _scratchChars[n] = BlockSeparator;
-                _scratchAttrs[n++] = NewTerminator(KindOf(block), LevelOf(block));
-                a &= MarkBits; // a link doesn't run on into the next block
+                if (i + 1 < text.Length && text[i + 1] == '\n')
+                {
+                    continue;
+                }
+
+                character = '\n';
+            }
+
+            if (character == '\n')
+            {
+                _scratchChars[count] = BlockSeparator;
+                _scratchAttrs[count++] = NewTerminator(KindOf(block), LevelOf(block));
+                attr &= MarkBits; // a link doesn't run on into the next block
                 blocks = true;
                 continue;
             }
-            if (c == '\0') continue;
-            _scratchChars[n] = c;
-            _scratchAttrs[n++] = a;
+
+            if (character == '\0')
+            {
+                continue;
+            }
+
+            _scratchChars[count] = character;
+            _scratchAttrs[count++] = attr;
         }
-        _scratchLength = n;
-        if (n > 0) ReplaceSelectionWithScratch(blocks ? Coalesce.None : Coalesce.Typing);
-        if (MarkdownShortcuts && n == 1 && !blocks) Shortcut(text[^1]);
+
+        _scratchLength = count;
+        if (count > 0)
+        {
+            ReplaceSelectionWithScratch(blocks ? Coalesce.None : Coalesce.Typing);
+        }
+
+        if (MarkdownShortcuts && count == 1 && !blocks)
+        {
+            Shortcut(text[^1]);
+        }
     }
 
     /// <summary>A line break inside the block (Shift+Enter).</summary>
@@ -521,18 +741,23 @@ public sealed partial class RichTextState
     public void SplitBlock()
     {
         int group = NextGroup();
-        if (HasSelection) DeleteRange(SelectionStart, SelectionEnd, group);
-        int c = Caret, b = BlockOf(c), start = BlockStart(b), end = _blockEnd[b];
+        if (HasSelection)
+        {
+            DeleteRange(SelectionStart, SelectionEnd, group);
+        }
+
+        int caret = Caret, block = BlockOf(caret), start = BlockStart(block), end = _blockEnd[block];
         uint term = _attr[end];
         RichBlockKind kind = KindOf(term);
         if (start == end && kind != RichBlockKind.Paragraph && kind != RichBlockKind.Code)
         {
-            SetBlocksGrouped(b, RichBlockKind.Paragraph, 0, group);
+            SetBlocksGrouped(block, RichBlockKind.Paragraph, 0, group);
             return;
         }
+
         if (kind == RichBlockKind.Code)
         {
-            if (c == end && c > start && _text[c - 1] == LineBreak)
+            if (caret == end && caret > start && _text[caret - 1] == LineBreak)
             {
                 // From an empty last line: the line goes, and a paragraph follows the code.
                 EnsureScratch(2);
@@ -541,21 +766,26 @@ public sealed partial class RichTextState
                 _scratchChars[1] = BlockSeparator;
                 _scratchAttrs[1] = NewTerminator(RichBlockKind.Paragraph, 0);
                 _scratchLength = 2;
-                Replace(c - 1, 2, group, Coalesce.None, caretAfter: c);
+                Replace(caret - 1, 2, group, Coalesce.None, caretAfter: caret);
                 return;
             }
+
             Span<char> one = [LineBreak];
             InsertGrouped(one, group);
             return;
         }
-        uint marks = c > start ? _attr[c - 1] & MarkBits : 0;
+
+        uint marks = caret > start ? _attr[caret - 1] & MarkBits : 0;
         EnsureScratch(1);
         _scratchChars[0] = BlockSeparator;
         _scratchAttrs[0] = NewTerminator(kind, LevelOf(term));
         _scratchLength = 1;
-        Replace(c, 0, group, Coalesce.None, caretAfter: c + 1);
+        Replace(caret, 0, group, Coalesce.None, caretAfter: caret + 1);
         // From a heading's end, the text goes on in a paragraph.
-        if (kind >= RichBlockKind.Heading1 && c == end) SetBlocksGrouped(b + 1, RichBlockKind.Paragraph, 0, group);
+        if (kind >= RichBlockKind.Heading1 && caret == end)
+        {
+            SetBlocksGrouped(block + 1, RichBlockKind.Paragraph, 0, group);
+        }
         // What is typed in the new block carries on the marks before the split (not a link).
         _pending = marks;
         _hasPending = marks != 0;
@@ -573,30 +803,42 @@ public sealed partial class RichTextState
             DeleteRange(SelectionStart, SelectionEnd, NextGroup());
             return;
         }
-        int c = Caret, b = BlockOf(c), start = BlockStart(b);
-        if (c == start)
+
+        int caret = Caret, blockIndex = BlockOf(caret), start = BlockStart(blockIndex);
+        if (caret == start)
         {
-            RichBlock block = Block(b);
+            RichBlock block = Block(blockIndex);
             if (block.IsList)
             {
-                SetBlocksGrouped(b, block.Level > 0 ? block.Kind : RichBlockKind.Paragraph, Math.Max(0, block.Level - 1), NextGroup());
+                SetBlocksGrouped(blockIndex, block.Level > 0 ? block.Kind : RichBlockKind.Paragraph,
+                    Math.Max(0, block.Level - 1), NextGroup());
                 return;
             }
+
             if (block.Kind != RichBlockKind.Paragraph)
             {
-                SetBlocksGrouped(b, RichBlockKind.Paragraph, 0, NextGroup());
+                SetBlocksGrouped(blockIndex, RichBlockKind.Paragraph, 0, NextGroup());
                 return;
             }
-            if (b == 0) return;
-            DeleteRange(c - 1, c, NextGroup());
+
+            if (blockIndex == 0)
+            {
+                return;
+            }
+
+            DeleteRange(caret - 1, caret, NextGroup());
             return;
         }
-        ReadOnlySpan<char> text = _text.AsSpan(start, c - start);
-        int to = start + (word ? TextEditor.WordStart(text, c - start) : BackspaceStop(text, c - start));
-        DeleteSimple(to, c, Coalesce.Backward);
+
+        ReadOnlySpan<char> text = _text.AsSpan(start, caret - start);
+        int to = start + (word ? TextEditor.WordStart(text, caret - start) : BackspaceStop(text, caret - start));
+        DeleteSimple(to, caret, Coalesce.Backward);
     }
 
-    /// <summary>Delete: the selection, or the character (Ctrl: the word) after the caret; at a block's end the next block joins it.</summary>
+    /// <summary>
+    /// Delete: the selection, or the character (Ctrl: the word) after the caret; at a block's end the next block joins
+    /// it.
+    /// </summary>
     public void DeleteForward(bool word = false)
     {
         if (HasSelection)
@@ -604,28 +846,41 @@ public sealed partial class RichTextState
             DeleteRange(SelectionStart, SelectionEnd, NextGroup());
             return;
         }
-        int c = Caret, b = BlockOf(c), end = _blockEnd[b];
-        if (c == end)
+
+        int caret = Caret, block = BlockOf(caret), end = _blockEnd[block];
+        if (caret == end)
         {
-            if (b == _blockCount - 1) return;
-            DeleteRange(c, c + 1, NextGroup());
+            if (block == _blockCount - 1)
+            {
+                return;
+            }
+
+            DeleteRange(caret, caret + 1, NextGroup());
             return;
         }
-        int start = BlockStart(b);
+
+        int start = BlockStart(block);
         ReadOnlySpan<char> text = _text.AsSpan(start, end - start);
-        int to = start + (word ? TextEditor.WordEnd(text, c - start) : TextEditor.NextStop(text, c - start));
-        DeleteSimple(c, to, Coalesce.Forward);
+        int to = start + (word ? TextEditor.WordEnd(text, caret - start) : TextEditor.NextStop(text, caret - start));
+        DeleteSimple(caret, to, Coalesce.Forward);
     }
 
     // Backspace removes the previous cluster, except that a trailing combining mark goes on its own (as TextEditor).
-    private static int BackspaceStop(ReadOnlySpan<char> text, int i)
+    private static int BackspaceStop(ReadOnlySpan<char> text, int index)
     {
-        int stop = TextEditor.PreviousStop(text, i);
-        if (i - stop < 2) return stop;
-        int last = char.IsLowSurrogate(text[i - 1]) && char.IsHighSurrogate(text[i - 2]) ? i - 2 : i - 1;
-        int cp = i - last == 2 ? char.ConvertToUtf32(text[last], text[last + 1]) : text[last];
-        bool mark = CharUnicodeInfo.GetUnicodeCategory(cp) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
-        bool emojiPart = cp is (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0100 and <= 0xE01EF) or 0x20E3;
+        int stop = TextEditor.PreviousStop(text, index);
+        if (index - stop < 2)
+        {
+            return stop;
+        }
+
+        int last = char.IsLowSurrogate(text[index - 1]) && char.IsHighSurrogate(text[index - 2])
+            ? index - 2
+            : index - 1;
+        int codePoint = index - last == 2 ? char.ConvertToUtf32(text[last], text[last + 1]) : text[last];
+        bool mark = CharUnicodeInfo.GetUnicodeCategory(codePoint) is UnicodeCategory.NonSpacingMark
+            or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
+        bool emojiPart = codePoint is (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0100 and <= 0xE01EF) or 0x20E3;
         return mark && !emojiPart ? last : stop;
     }
 
@@ -636,12 +891,26 @@ public sealed partial class RichTextState
         EnsureCapacity(text.Length + 1);
         for (int i = 0; i < text.Length; i++)
         {
-            char c = text[i];
-            if (c == '\r') { if (i + 1 < text.Length && text[i + 1] == '\n') continue; c = '\n'; }
-            if (c == '\0') continue;
-            _text[_length] = c;
-            _attr[_length++] = c == '\n' ? NewTerminator(RichBlockKind.Paragraph, 0) : 0;
+            char character = text[i];
+            if (character == '\r')
+            {
+                if (i + 1 < text.Length && text[i + 1] == '\n')
+                {
+                    continue;
+                }
+
+                character = '\n';
+            }
+
+            if (character == '\0')
+            {
+                continue;
+            }
+
+            _text[_length] = character;
+            _attr[_length++] = character == '\n' ? NewTerminator(RichBlockKind.Paragraph, 0) : 0;
         }
+
         _text[_length] = BlockSeparator;
         _attr[_length++] = NewTerminator(RichBlockKind.Paragraph, 0);
         Reset();
@@ -663,17 +932,22 @@ public sealed partial class RichTextState
 
     private void InsertGrouped(ReadOnlySpan<char> text, int group)
     {
-        uint a = TypingAttr();
+        uint attr = TypingAttr();
         EnsureScratch(text.Length);
-        for (int i = 0; i < text.Length; i++) { _scratchChars[i] = text[i]; _scratchAttrs[i] = a; }
+        for (int i = 0; i < text.Length; i++)
+        {
+            _scratchChars[i] = text[i];
+            _scratchAttrs[i] = attr;
+        }
+
         _scratchLength = text.Length;
-        int c = SelectionStart;
-        Replace(c, SelectionEnd - c, group, Coalesce.None, caretAfter: c + text.Length);
+        int start = SelectionStart;
+        Replace(start, SelectionEnd - start, group, Coalesce.None, caretAfter: start + text.Length);
     }
 
-    private void SetBlocksGrouped(int b, RichBlockKind kind, int level, int group)
+    private void SetBlocksGrouped(int block, RichBlockKind kind, int level, int group)
     {
-        int end = _blockEnd[b];
+        int end = _blockEnd[block];
         int caret = Caret, anchor = Anchor;
         EnsureScratch(1);
         _scratchChars[0] = BlockSeparator;
@@ -683,81 +957,114 @@ public sealed partial class RichTextState
         Select(anchor, caret);
     }
 
-    // Deletes [a, b) inside one block, coalescing runs of Backspace or Delete.
-    private void DeleteSimple(int a, int b, Coalesce kind)
+    // Deletes [start, end) inside one block, coalescing runs of Backspace or Delete.
+    private void DeleteSimple(int start, int end, Coalesce kind)
     {
-        if (b <= a) return;
+        if (end <= start)
+        {
+            return;
+        }
+
         _scratchLength = 0;
-        Replace(a, b - a, CanCoalesce(kind, a, b - a) ? _group : NextGroup(), kind, caretAfter: a);
+        Replace(start, end - start, CanCoalesce(kind, start, end - start) ? _group : NextGroup(), kind,
+            caretAfter: start);
     }
 
-    // Deletes [a, b), which may cross blocks: what is left of the last block joins the first, which keeps its
+    // Deletes [start, end), which may cross blocks: what is left of the last block joins the first, which keeps its
     // kind (its '\n' takes the place of the last one's).
-    private void DeleteRange(int a, int b, int group)
+    private void DeleteRange(int start, int end, int group)
     {
-        if (b <= a) return;
-        int first = _text.AsSpan(a, b - a).IndexOf(BlockSeparator);
+        if (end <= start)
+        {
+            return;
+        }
+
+        int first = _text.AsSpan(start, end - start).IndexOf(BlockSeparator);
         if (first < 0)
         {
             _scratchLength = 0;
-            Replace(a, b - a, group, Coalesce.None, caretAfter: a);
+            Replace(start, end - start, group, Coalesce.None, caretAfter: start);
             return;
         }
-        uint keep = _attr[a + first];
-        int t = _blockEnd[BlockOf(b)];
-        int rest = t - b;
+
+        uint keep = _attr[start + first];
+        int terminator = _blockEnd[BlockOf(end)];
+        int rest = terminator - end;
         EnsureScratch(rest + 1);
-        Array.Copy(_text, b, _scratchChars, 0, rest);
-        Array.Copy(_attr, b, _scratchAttrs, 0, rest);
+        Array.Copy(_text, end, _scratchChars, 0, rest);
+        Array.Copy(_attr, end, _scratchAttrs, 0, rest);
         _scratchChars[rest] = BlockSeparator;
         _scratchAttrs[rest] = keep;
         _scratchLength = rest + 1;
-        Replace(a, t + 1 - a, group, Coalesce.None, caretAfter: a);
+        Replace(start, terminator + 1 - start, group, Coalesce.None, caretAfter: start);
     }
 
     // Puts the scratch text over the selection: an insert spanning blocks, as for a paste.
     private void ReplaceSelectionWithScratch(Coalesce kind)
     {
-        int s = SelectionStart, e = SelectionEnd;
-        int group = kind == Coalesce.Typing && CanCoalesceTyping(s, e) ? _group : NextGroup();
-        if (e > s && _text.AsSpan(s, e - s).Contains(BlockSeparator))
+        int selectionStart = SelectionStart, selectionEnd = SelectionEnd;
+        int group = kind == Coalesce.Typing && CanCoalesceTyping(selectionStart, selectionEnd) ? _group : NextGroup();
+        if (selectionEnd > selectionStart
+            && _text.AsSpan(selectionStart, selectionEnd - selectionStart).Contains(BlockSeparator))
         {
             // Deleting across blocks first keeps the first block's kind; then the text goes in.
             CopyScratchAside();
-            DeleteRange(s, e, group);
+            DeleteRange(selectionStart, selectionEnd, group);
             RestoreScratch();
-            e = s;
+            selectionEnd = selectionStart;
             kind = Coalesce.None;
         }
-        int n = _scratchLength;
-        Replace(s, e - s, group, kind, caretAfter: s + n);
+
+        int length = _scratchLength;
+        Replace(selectionStart, selectionEnd - selectionStart, group, kind, caretAfter: selectionStart + length);
     }
 
-    private bool CanCoalesceTyping(int s, int e)
+    private bool CanCoalesceTyping(int start, int end)
     {
-        if (_coalesce != Coalesce.Typing || e != s || _undoCount == 0) return false;
+        if (_coalesce != Coalesce.Typing || end != start || _undoCount == 0)
+        {
+            return false;
+        }
+
         ref Edit top = ref _undo[_undoCount - 1];
-        if (top.Pos + top.Other != s) return false;
+        if (top.Pos + top.Other != start)
+        {
+            return false;
+        }
         // A new word starts a new step: typing a non-space after a space.
-        return !(_scratchLength > 0 && !char.IsWhiteSpace(_scratchChars[0]) && s > 0 && char.IsWhiteSpace(_text[s - 1]));
+        return !(_scratchLength > 0
+            && !char.IsWhiteSpace(_scratchChars[0])
+            && start > 0
+            && char.IsWhiteSpace(_text[start - 1]));
     }
 
-    // Formatting rewrite: copy [s, e) to scratch, change attributes there, write it back as one step.
-    private void BeginRewrite(int s, int e)
+    // Formatting rewrite: copy [start, end) to scratch, change attributes there, write it back as one step.
+    private void BeginRewrite(int start, int end)
     {
-        EnsureScratch(e - s);
-        Array.Copy(_text, s, _scratchChars, 0, e - s);
-        Array.Copy(_attr, s, _scratchAttrs, 0, e - s);
-        _scratchLength = e - s;
+        EnsureScratch(end - start);
+        Array.Copy(_text, start, _scratchChars, 0, end - start);
+        Array.Copy(_attr, start, _scratchAttrs, 0, end - start);
+        _scratchLength = end - start;
     }
 
-    private void EndRewrite(int s, int e, bool keepSelection)
+    private void EndRewrite(int start, int end, bool keepSelection)
     {
-        if (_attr.AsSpan(s, e - s).SequenceEqual(_scratchAttrs.AsSpan(0, e - s))) return;
+        if (_attr.AsSpan(start, end - start).SequenceEqual(_scratchAttrs.AsSpan(0, end - start)))
+        {
+            return;
+        }
+
         int anchor = Anchor, caret = Caret;
-        Replace(s, e - s, NextGroup(), Coalesce.None, caretAfter: -1);
-        if (keepSelection) Select(anchor, caret);
-        else MoveTo(caret);
+        Replace(start, end - start, NextGroup(), Coalesce.None, caretAfter: -1);
+        if (keepSelection)
+        {
+            Select(anchor, caret);
+        }
+        else
+        {
+            MoveTo(caret);
+        }
+
         Version++;
     }
 
@@ -769,10 +1076,14 @@ public sealed partial class RichTextState
     private uint[] _asideAttrs = new uint[64];
     private int _asideLength;
 
-    private void EnsureScratch(int n)
+    private void EnsureScratch(int length)
     {
-        if (_scratchChars.Length >= n) return;
-        int size = Math.Max(n, _scratchChars.Length * 2);
+        if (_scratchChars.Length >= length)
+        {
+            return;
+        }
+
+        int size = Math.Max(length, _scratchChars.Length * 2);
         Array.Resize(ref _scratchChars, size);
         Array.Resize(ref _scratchAttrs, size);
     }
@@ -785,6 +1096,7 @@ public sealed partial class RichTextState
             Array.Resize(ref _asideChars, size);
             Array.Resize(ref _asideAttrs, size);
         }
+
         Array.Copy(_scratchChars, _asideChars, _scratchLength);
         Array.Copy(_scratchAttrs, _asideAttrs, _scratchLength);
         _asideLength = _scratchLength;
@@ -798,10 +1110,14 @@ public sealed partial class RichTextState
         _scratchLength = _asideLength;
     }
 
-    private void EnsureCapacity(int n)
+    private void EnsureCapacity(int length)
     {
-        if (_text.Length >= n) return;
-        int size = Math.Max(n, _text.Length * 2);
+        if (_text.Length >= length)
+        {
+            return;
+        }
+
+        int size = Math.Max(length, _text.Length * 2);
         Array.Resize(ref _text, size);
         Array.Resize(ref _attr, size);
     }
@@ -811,8 +1127,16 @@ public sealed partial class RichTextState
         _blockCount = 0;
         for (int i = 0; i < _length; i++)
         {
-            if (_text[i] != BlockSeparator) continue;
-            if (_blockCount == _blockEnd.Length) Array.Resize(ref _blockEnd, _blockCount * 2);
+            if (_text[i] != BlockSeparator)
+            {
+                continue;
+            }
+
+            if (_blockCount == _blockEnd.Length)
+            {
+                Array.Resize(ref _blockEnd, _blockCount * 2);
+            }
+
             _blockEnd[_blockCount++] = i;
         }
     }
@@ -836,6 +1160,7 @@ public sealed partial class RichTextState
             Caret = Math.Clamp(Caret, 0, Length);
             Anchor = Math.Clamp(Anchor, 0, Length);
         }
+
         _coalesce = kind;
         Version++;
         TextVersion++;
@@ -844,7 +1169,8 @@ public sealed partial class RichTextState
     // Writes chars and attrs over [pos, pos + remove) and keeps the block table.
     private void Splice(int pos, int remove, char[] chars, uint[] attrs, int offset, int insert)
     {
-        bool structural = _text.AsSpan(pos, remove).Contains(BlockSeparator) || chars.AsSpan(offset, insert).Contains(BlockSeparator);
+        bool structural = _text.AsSpan(pos, remove).Contains(BlockSeparator)
+            || chars.AsSpan(offset, insert).Contains(BlockSeparator);
         EnsureCapacity(_length - remove + insert);
         int tail = _length - (pos + remove);
         Array.Copy(_text, pos + remove, _text, pos + insert, tail);
@@ -852,12 +1178,20 @@ public sealed partial class RichTextState
         Array.Copy(chars, offset, _text, pos, insert);
         Array.Copy(attrs, offset, _attr, pos, insert);
         _length += insert - remove;
-        if (structural) RebuildBlocks();
+        if (structural)
+        {
+            RebuildBlocks();
+        }
         else
         {
             int delta = insert - remove;
             if (delta != 0)
-                for (int b = BlockOf(pos); b < _blockCount; b++) _blockEnd[b] += delta;
+            {
+                for (int block = BlockOf(pos); block < _blockCount; block++)
+                {
+                    _blockEnd[block] += delta;
+                }
+            }
         }
     }
 }

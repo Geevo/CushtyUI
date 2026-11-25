@@ -16,7 +16,11 @@ internal sealed class WindowSemantics : ISemanticTree, ISemanticActions, IWindow
     public void Add(AppWindow window)
     {
         int slot = 0;
-        while (SlotTaken(slot)) slot++;
+        while (SlotTaken(slot))
+        {
+            slot++;
+        }
+
         window.Slot = slot;
         _windows.Add(window);
         _structure++;
@@ -24,13 +28,22 @@ internal sealed class WindowSemantics : ISemanticTree, ISemanticActions, IWindow
 
     public void Remove(AppWindow window)
     {
-        if (_windows.Remove(window)) _structure++;
+        if (_windows.Remove(window))
+        {
+            _structure++;
+        }
     }
 
     private bool SlotTaken(int slot)
     {
-        foreach (AppWindow w in _windows)
-            if (w.Slot == slot) return true;
+        foreach (AppWindow window in _windows)
+        {
+            if (window.Slot == slot)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -38,8 +51,14 @@ internal sealed class WindowSemantics : ISemanticTree, ISemanticActions, IWindow
     {
         get
         {
-            foreach (AppWindow w in _windows)
-                if (w.IsActive) return w;
+            foreach (AppWindow window in _windows)
+            {
+                if (window.IsActive)
+                {
+                    return window;
+                }
+            }
+
             return null;
         }
     }
@@ -48,27 +67,37 @@ internal sealed class WindowSemantics : ISemanticTree, ISemanticActions, IWindow
     {
         var all = new List<SemanticNode>();
         AppWindow? active = Active;
-        foreach (AppWindow w in _windows)
+        foreach (AppWindow window in _windows)
         {
-            if (w.App.SemanticTree is not { } tree) continue;
-            IReadOnlyList<SemanticNode> nodes = tree.GetSemantics();
-            int at = all.Count, offset = w.Slot << SlotShift;
-            bool focusHere = active == null || active == w; // only the active window's focus is the focus
-            foreach (SemanticNode n in nodes)
+            if (window.App.SemanticTree is not { } tree)
             {
-                bool root = n.Parent < 0;
-                all.Add(n with
+                continue;
+            }
+
+            IReadOnlyList<SemanticNode> nodes = tree.GetSemantics();
+            int at = all.Count;
+            int offset = window.Slot << SlotShift;
+            bool focusHere = active == null || active == window; // only the active window's focus is the focus
+            foreach (SemanticNode node in nodes)
+            {
+                bool root = node.Parent < 0;
+                all.Add(node with
                 {
-                    VisualId = n.VisualId + offset,
-                    Parent = root ? -1 : n.Parent + at,
-                    Name = root && n.Name.Length == 0 ? w.Title : n.Name,
-                    State = focusHere ? n.State : n.State & ~SemanticState.Focused,
-                    LabelledBy = n.LabelledBy == 0 ? 0 : n.LabelledBy + offset,
-                    DescribedBy = n.DescribedBy == 0 ? 0 : n.DescribedBy + offset,
+                    VisualId = node.VisualId + offset,
+                    Parent = root ? -1 : node.Parent + at,
+                    Name = root && node.Name.Length == 0 ? window.Title : node.Name,
+                    State = focusHere ? node.State : node.State & ~SemanticState.Focused,
+                    LabelledBy = node.LabelledBy == 0 ? 0 : node.LabelledBy + offset,
+                    DescribedBy = node.DescribedBy == 0 ? 0 : node.DescribedBy + offset,
                 });
             }
-            if (nodes.Count > 0) w.FrameId = nodes[0].VisualId + offset;
+
+            if (nodes.Count > 0)
+            {
+                window.FrameId = nodes[0].VisualId + offset;
+            }
         }
+
         return all;
     }
 
@@ -76,10 +105,14 @@ internal sealed class WindowSemantics : ISemanticTree, ISemanticActions, IWindow
     {
         get
         {
-            AppWindow? w = Active ?? (_windows.Count > 0 ? _windows[0] : null);
-            if (w?.App.SemanticTree is not { } tree) return -1;
+            AppWindow? window = Active ?? (_windows.Count > 0 ? _windows[0] : null);
+            if (window?.App.SemanticTree is not { } tree)
+            {
+                return -1;
+            }
+
             int id = tree.FocusedVisualId;
-            return id < 0 ? -1 : id + (w.Slot << SlotShift);
+            return id < 0 ? -1 : id + (window.Slot << SlotShift);
         }
     }
 
@@ -87,10 +120,15 @@ internal sealed class WindowSemantics : ISemanticTree, ISemanticActions, IWindow
     {
         get
         {
-            long v = _structure;
-            foreach (AppWindow w in _windows)
-                v = v * 1_000_003 + (w.App.SemanticTree?.SemanticVersion ?? 0) + (w.IsActive ? 7 : 0);
-            return v;
+            long structure = _structure;
+            foreach (AppWindow window in _windows)
+            {
+                // A prime spreads each window's part of the version; being active counts too.
+                long version = window.App.SemanticTree?.SemanticVersion ?? 0;
+                structure = (structure * 1_000_003) + version + (window.IsActive ? 7 : 0);
+            }
+
+            return structure;
         }
     }
 
@@ -98,8 +136,14 @@ internal sealed class WindowSemantics : ISemanticTree, ISemanticActions, IWindow
 
     public (int X, int Y) FrameOrigin(int frameVisualId)
     {
-        foreach (AppWindow w in _windows)
-            if (w.FrameId == frameVisualId) return w.Origin;
+        foreach (AppWindow window in _windows)
+        {
+            if (window.FrameId == frameVisualId)
+            {
+                return window.Origin;
+            }
+        }
+
         return default;
     }
 
@@ -107,8 +151,14 @@ internal sealed class WindowSemantics : ISemanticTree, ISemanticActions, IWindow
     {
         local = visualId & LocalMask;
         int slot = visualId >> SlotShift;
-        foreach (AppWindow w in _windows)
-            if (w.Slot == slot) return w.App.SemanticActions;
+        foreach (AppWindow window in _windows)
+        {
+            if (window.Slot == slot)
+            {
+                return window.App.SemanticActions;
+            }
+        }
+
         return null;
     }
 
@@ -116,8 +166,10 @@ internal sealed class WindowSemantics : ISemanticTree, ISemanticActions, IWindow
     public bool Activate(int visualId) => ActionsFor(visualId, out int id)?.Activate(id) ?? false;
     public bool SetValue(int visualId, double value) => ActionsFor(visualId, out int id)?.SetValue(id, value) ?? false;
     public bool SetText(int visualId, string text) => ActionsFor(visualId, out int id)?.SetText(id, text) ?? false;
-    public bool ReplaceText(int visualId, int start, int end, string text) => ActionsFor(visualId, out int id)?.ReplaceText(id, start, end, text) ?? false;
-    public bool Select(int visualId, int anchor, int caret) => ActionsFor(visualId, out int id)?.Select(id, anchor, caret) ?? false;
+    public bool ReplaceText(int visualId, int start, int end, string text)
+        => ActionsFor(visualId, out int id)?.ReplaceText(id, start, end, text) ?? false;
+    public bool Select(int visualId, int anchor, int caret)
+        => ActionsFor(visualId, out int id)?.Select(id, anchor, caret) ?? false;
     public bool Step(int visualId, int steps) => ActionsFor(visualId, out int id)?.Step(id, steps) ?? false;
     public bool Expand(int visualId, bool expand) => ActionsFor(visualId, out int id)?.Expand(id, expand) ?? false;
 }

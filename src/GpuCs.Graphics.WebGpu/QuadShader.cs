@@ -20,8 +20,13 @@ struct Quad {
     background: vec4f,   // straight rgba
     border_color: vec4f, // straight rgba
     clip: vec4f,         // logical x, y, w, h
-    params: vec4f,       // border width (rects with sides: top), opacity, kind (0 rect, 1 glyph, 2 colour glyph, 3 image, 4 shadow, 5 gradient, 6 glass, 7 liquid, 8 plot, 9 layer), glyph scale (0 = 1:1); rects: border line (0 uniform solid, 1 sided solid, 2 dashed, 3 dotted)
-    extra: vec4f,        // transform index (0 = none), glass index (liquid: -1 when not glass), liquid first shape, count; rects with a border line: right, bottom, left border widths
+    // params: border width (rects with sides: top), opacity, kind (0 rect, 1 glyph, 2 colour glyph, 3 image,
+    // 4 shadow, 5 gradient, 6 glass, 7 liquid, 8 plot, 9 layer), glyph scale (0 = 1:1); rects: border line
+    // (0 uniform solid, 1 sided solid, 2 dashed, 3 dotted).
+    params: vec4f,
+    // extra: transform index (0 = none), glass index (liquid: -1 when not glass), liquid first shape, count;
+    // rects with a border line: right, bottom, left border widths.
+    extra: vec4f,
     clip_radii: vec4f,   // the clip's corners rounded (tl, tr, br, bl; logical px), 0 = square
 };
 
@@ -85,6 +90,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     if (q.params.z > 3.5 && q.params.z < 4.5) {
         fringe = ceil(3.0 * q.params.x * s) + 1.0; // a shadow reaches 3 sigma past its shape
     }
+
     // Glyph origins were snapped to whole physical pixels on the CPU; bounds * scale only recovers that
     // up to float error, so round it back (the fragment stage indexes texels from the same value).
     let ti = u32(q.extra.x);
@@ -104,12 +110,14 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
         if (q.params.z > 3.5 && q.params.z < 4.5) {
             reach = vec2f(ceil(3.0 * q.params.x * s));
         }
+
         let f = reach + vec2f(1.0) / stretch;
         let local = q.bounds.xy * s - f + corner * (q.bounds.zw * s + 2.0 * f);
         let l = local / s;
         pixel = (l.x * t.linear.xy + l.y * t.linear.zw + t.translation.xy) * s;
         out.local = local;
     }
+
     let ndc = (pixel + globals.origin) / globals.viewport * 2.0 - 1.0;
     out.position = vec4f(ndc.x, -ndc.y, 0.0, 1.0);
     out.pixel = pixel;
@@ -128,6 +136,7 @@ fn glyph_texel(t: texture_2d<f32>, base: vec2i, size: vec2i, i: vec2i) -> vec4f 
     if (any(i < vec2i(0)) || any(i >= size)) {
         return vec4f(0.0);
     }
+
     return textureLoad(t, base + i, 0);
 }
 
@@ -146,6 +155,7 @@ fn corner_radius(q: Quad, p: vec2f, half_size: vec2f, s: f32) -> f32 {
     if (p.y < 0.0) {
         r = select(q.radii.x, q.radii.y, p.x >= 0.0);   // top: tl / tr
     }
+
     return min(r * s, min(half_size.x, half_size.y));
 }
 
@@ -197,6 +207,7 @@ fn box_shadow(p: vec2f, half_size: vec2f, sigma: f32, corner: f32) -> f32 {
         value += shadow_x(p.x, p.y - y, sigma, corner, half_size) * gaussian(y, sigma) * step;
         y += step;
     }
+
     return value;
 }
 
@@ -255,12 +266,14 @@ fn glass_body(g: Glass, tint: vec4f, pixel: vec2f, dist: f32, n: vec2f, s: f32, 
     } else {
         b = sample_backdrop(pixel + off, layer);
     }
+
     let lum = dot(b.rgb, vec3f(0.2126, 0.7152, 0.0722));
     b = vec4f(clamp(mix(vec3f(lum), b.rgb, g.look.x), vec3f(0.0), vec3f(b.a)), b.a);
     var color = tint + b * (1.0 - tint.a);
     if (layer < 0) {
         color = vec4f(tint.rgb / max(tint.a, 1e-4), 1.0); // no backdrop: the tint, opaque
     }
+
     // Light on the rounded rim, from the upper left: a specular glint where the rim faces it, a weaker one on the
     // far side (light that came through the glass), both gathered at the corners facing it and away from it, and a
     // sheen all round where the rim is steep (it reflects more there).
@@ -293,6 +306,7 @@ fn glass_body(g: Glass, tint: vec4f, pixel: vec2f, dist: f32, n: vec2f, s: f32, 
                 lin = vec3f(1.0) - (vec3f(1.0) - lin) * ((1.0 - lmin) / max(1.0 - l, 1e-4));
             }
         }
+
         color = mix(before, vec4f(to_srgb(clamp(lin, vec3f(0.0), vec3f(1.0))) * color.a, color.a), keep);
     }
 
@@ -311,6 +325,7 @@ fn shade_glass(q: Quad, pixel: vec2f, at: vec2f, aa: f32, s: f32, ti: u32) -> ve
     if (coverage <= 0.0) {
         discard;
     }
+
     let g = glasses[u32(q.extra.y)];
     let e = 0.5;
     let grad = vec2f(
@@ -327,6 +342,7 @@ fn shade_glass(q: Quad, pixel: vec2f, at: vec2f, aa: f32, s: f32, ti: u32) -> ve
         let border = vec4f(q.border_color.rgb * q.border_color.a, q.border_color.a) * border_t;
         color = border + color * (1.0 - border.a);
     }
+
     color = vec4f(clamp(color.rgb + vec3f(dither(pixel)) * color.a, vec3f(0.0), vec3f(color.a)), color.a);
     return color * (coverage * q.params.y);
 }
@@ -336,6 +352,7 @@ fn smin(a: f32, b: f32, k: f32) -> f32 {
     if (k <= 0.0) {
         return min(a, b);
     }
+
     let h = max(k - abs(a - b), 0.0) / k;
     return min(a, b) - h * h * k * 0.25;
 }
@@ -354,6 +371,7 @@ fn liquid_sdf(q: Quad, at: vec2f, s: f32) -> f32 {
     for (var i = 1u; i < count; i++) {
         d = smin(d, liquid_shape_sdf(liquids[start + i], at, s), k);
     }
+
     return d;
 }
 
@@ -369,10 +387,12 @@ fn shade_liquid(q: Quad, pixel: vec2f, at: vec2f, aa: f32, s: f32, ti: u32) -> v
         d = select(smin(d, di, k), di, i == 0u);
         dmin = min(dmin, di);
     }
+
     let coverage = clamp(0.5 - d * aa, 0.0, 1.0);
     if (coverage <= 0.0) {
         discard;
     }
+
     // Each shape's fill counts by how near it is, so a neck shades from one colour to the other.
     let falloff = max(k * 0.3, s);
     var fill = vec4f(0.0);
@@ -384,6 +404,7 @@ fn shade_liquid(q: Quad, pixel: vec2f, at: vec2f, aa: f32, s: f32, ti: u32) -> v
         fill += vec4f(l.fill.rgb * a, a) * w;
         total += w;
     }
+
     fill = fill / max(total, 1e-6);
     var color = fill;
     if (q.extra.y >= 0.0) {
@@ -394,6 +415,7 @@ fn shade_liquid(q: Quad, pixel: vec2f, at: vec2f, aa: f32, s: f32, ti: u32) -> v
         let n = grad / max(length(grad), 1e-6);
         color = glass_body(glasses[u32(q.extra.y)], fill, pixel, d, n, s, ti);
     }
+
     color = vec4f(clamp(color.rgb + vec3f(dither(pixel)) * color.a, vec3f(0.0), vec3f(color.a)), color.a);
     return color * (coverage * q.params.y);
 }
@@ -419,10 +441,12 @@ fn shade_plot(q: Quad, at: vec2f, aa: f32, s: f32) -> vec4f {
         let fade = clamp((base - at.y) / max(base - q.params.w * s, 1e-4), 0.0, 1.0);
         area = under * fade * q.border_color.a;
     }
+
     let c = vec4f(q.background.rgb * line, line) + vec4f(q.border_color.rgb * area, area) * (1.0 - line);
     if (c.a <= 0.0) {
         discard;
     }
+
     return c * q.params.y;
 }
 
@@ -433,6 +457,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     if (all(q.clip_radii == vec4f(0.0))) {
         return color;
     }
+
     // A rounded clip: cut to the rounded rect, anti-aliased like a box's own edge.
     let s = globals.scale;
     var aa = 1.0;
@@ -440,17 +465,20 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     if (ti != 0u) {
         aa = transforms[ti].translation.z;
     }
+
     let half_size = q.clip.zw * s * 0.5;
     let p = in.local - (q.clip.xy * s + half_size);
     var r = select(q.clip_radii.w, q.clip_radii.z, p.x >= 0.0);
     if (p.y < 0.0) {
         r = select(q.clip_radii.x, q.clip_radii.y, p.x >= 0.0);
     }
+
     r = min(r * s, min(half_size.x, half_size.y));
     let coverage = clamp(0.5 - rounded_box_sdf(p, half_size, r) * aa, 0.0, 1.0);
     if (coverage <= 0.0) {
         discard;
     }
+
     return color * coverage;
 }
 
@@ -467,6 +495,7 @@ fn shade(in: VsOut) -> vec4f {
     if (any(at < clip_min) || any(at >= clip_max)) {
         discard;
     }
+
     if (ti != 0u) {
         let t = transforms[ti];
         aa = t.translation.z;
@@ -481,12 +510,15 @@ fn shade(in: VsOut) -> vec4f {
         // A layer: its texture, texel for pixel, faded once.
         return textureLoad(layer, vec2i(in.position.xy), 0) * q.params.y;
     }
+
     if (q.params.z > 7.5) {
         return shade_plot(q, at, aa, s);
     }
+
     if (q.params.z > 6.5) {
         return shade_liquid(q, in.pixel, at, aa, s, ti);
     }
+
     if (q.params.z > 5.5) {
         return shade_glass(q, in.pixel, at, aa, s, ti);
     }
@@ -500,6 +532,7 @@ fn shade(in: VsOut) -> vec4f {
             if (coverage <= 0.0) {
                 discard;
             }
+
             var t: f32;
             if (q.params.w > 2.5) {
                 // Stripes: bands of the two colours in turn along the angle, counted from the rect's start edge.
@@ -514,6 +547,7 @@ fn shade(in: VsOut) -> vec4f {
                 let len = abs(2.0 * half_size.x * dir.x) + abs(2.0 * half_size.y * dir.y);
                 t = dot(p, dir) / max(len, 1e-4) + 0.5;
             }
+
             t = clamp(t, 0.0, 1.0);
             let a = vec4f(q.background.rgb * q.background.a, q.background.a);
             let b = vec4f(q.border_color.rgb * q.border_color.a, q.border_color.a);
@@ -521,6 +555,7 @@ fn shade(in: VsOut) -> vec4f {
             c = vec4f(clamp(c.rgb + vec3f(dither(in.pixel)) * c.a, vec3f(0.0), vec3f(c.a)), c.a);
             return c * (coverage * q.params.y);
         }
+
         // Shadow, cut out under the element's own box (the casting shape minus offset and spread).
         let sigma = q.params.x * s;
         let corner = corner_radius(q, p, half_size, s);
@@ -530,15 +565,20 @@ fn shade(in: VsOut) -> vec4f {
         } else {
             a = box_shadow(p, half_size, sigma, corner);
         }
+
         let spread = q.border_color.z * s;
         let box_half = max(half_size - vec2f(spread), vec2f(0.0));
         let bp = p + q.border_color.xy * s;
         let box_corner = max(corner - spread, 0.0);
-        let inside = clamp(0.5 - rounded_box_sdf(bp, box_half, min(box_corner, min(box_half.x, box_half.y))) * aa, 0.0, 1.0);
+        let inside = clamp(
+            0.5 - rounded_box_sdf(bp, box_half, min(box_corner, min(box_half.x, box_half.y))) * aa,
+            0.0,
+            1.0);
         a = a * (1.0 - inside) * q.background.a * q.params.y;
         if (a <= 0.0) {
             discard;
         }
+
         return vec4f(q.background.rgb * a, a);
     }
 
@@ -550,6 +590,7 @@ fn shade(in: VsOut) -> vec4f {
         if (coverage <= 0.0) {
             discard;
         }
+
         let t = (at - q.bounds.xy * s) / (q.bounds.zw * s);
         let c = image_sample(q.border_color, q.border_color.xy + t * q.border_color.zw);
         return c * (coverage * q.params.y * q.background.a);
@@ -566,12 +607,15 @@ fn shade(in: VsOut) -> vec4f {
             if (c.a <= 0.0) {
                 discard;
             }
+
             return c;
         }
+
         let a = glyph_bilinear(atlas, base, size, uv).r * q.background.a * q.params.y;
         if (a <= 0.0) {
             discard;
         }
+
         return vec4f(q.background.rgb * a, a);
     }
 
@@ -579,19 +623,25 @@ fn shade(in: VsOut) -> vec4f {
         // Glyph: one atlas texel per physical pixel. Index from the fragment's own pixel (the exact
         // centre, x.5) minus the rounded origin, all in integers: an interpolated varying can land just
         // below a texel boundary and floor() would then read the neighbouring atlas column.
-        let local = clamp(vec2i(in.position.xy) - vec2i(round(globals.origin)) - vec2i(round(q.bounds.xy * s)), vec2i(0), vec2i(q.radii.zw) - vec2i(1));
+        let local = clamp(
+            vec2i(in.position.xy) - vec2i(round(globals.origin)) - vec2i(round(q.bounds.xy * s)),
+            vec2i(0),
+            vec2i(q.radii.zw) - vec2i(1));
         if (q.params.z > 1.5) {
             // Colour glyph: its own colours, faded by the text alpha and opacity.
             let c = textureLoad(color_atlas, vec2i(q.radii.xy) + local, 0) * (q.background.a * q.params.y);
             if (c.a <= 0.0) {
                 discard;
             }
+
             return c;
         }
+
         let a = textureLoad(atlas, vec2i(q.radii.xy) + local, 0).r * q.background.a * q.params.y;
         if (a <= 0.0) {
             discard;
         }
+
         return vec4f(q.background.rgb * a, a);
     }
 
@@ -613,6 +663,7 @@ fn shade(in: VsOut) -> vec4f {
         color = border + color * (1.0 - border.a);
         return color * (coverage * q.params.y);
     }
+
     let border_width = q.params.x * s;
     if (border_width > 0.0) {
         let inner = rounded_box_sdf(p, half_size - vec2f(border_width), max(r - border_width, 0.0));
@@ -639,6 +690,7 @@ fn sided_border(q: Quad, p: vec2f, half_size: vec2f, r: f32, s: f32, aa: f32) ->
     if (line < 1.5 || t <= 0.0) {
         return t;
     }
+
     // The side the pixel is on: the one it is deepest into, for its width.
     let d = vec4f(p.y + half_size.y, half_size.x - p.x, half_size.y - p.y, p.x + half_size.x); // from each edge
     let k = select(d / max(w, vec4f(1e-4)), vec4f(1e9), w <= vec4f(0.0));
@@ -659,9 +711,11 @@ fn sided_border(q: Quad, p: vec2f, half_size: vec2f, r: f32, s: f32, aa: f32) ->
     if (line < 2.5) {
         return t * clamp(min(f, half_period - f) + 0.5, 0.0, 1.0);
     }
+
     let across = d[side] - width * 0.5;
     let dist = length(vec2f(f - half_period * 0.5, across));
     return t * clamp(min(half_period, width) * 0.5 - dist + 0.5, 0.0, 1.0);
 }
+
 """;
 }

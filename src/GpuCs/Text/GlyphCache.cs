@@ -4,7 +4,8 @@ namespace GpuCs.Text;
 /// Where a rasterized glyph lives in the atlas. Empty glyphs (spaces) have zero size. Colour glyphs
 /// (<see cref="Color"/>) live in the colour page (premultiplied BGRA), the rest in the coverage page.
 /// </summary>
-public readonly record struct GlyphEntry(ushort X, ushort Y, ushort Width, ushort Height, short Left, short Top, bool Color = false);
+public readonly record struct GlyphEntry(ushort X, ushort Y, ushort Width, ushort Height, short Left, short Top,
+    bool Color = false);
 
 /// <summary>
 /// One shelf-packed CPU-side atlas texture with a dirty region for upload. Grows by doubling up to
@@ -67,44 +68,64 @@ public sealed class AtlasPage
     private const int Pad = 1;
 
     /// <summary>Whether a glyph of this size fits in an empty page at the maximum size.</summary>
-    internal bool CanEverFit(int w, int h) => w + Pad <= MaxSize && h + Pad <= MaxSize;
+    internal bool CanEverFit(int width, int height) => width + Pad <= MaxSize && height + Pad <= MaxSize;
 
-    internal bool Allocate(int w, int h, out int x, out int y)
+    internal bool Allocate(int width, int height, out int x, out int y)
     {
         while (true)
         {
-            if (w + Pad > Size || h + Pad > Size)
+            if (width + Pad > Size || height + Pad > Size)
             {
-                if (!Grow()) { x = y = 0; return false; }
+                if (!Grow())
+                {
+                    x = y = 0;
+                    return false;
+                }
+
                 continue;
             }
-            if (_shelfX + w + Pad > Size)
+
+            if (_shelfX + width + Pad > Size)
             {
                 _shelfY += _shelfHeight;
                 _shelfX = 0;
                 _shelfHeight = 0;
             }
-            if (_shelfY + h + Pad > Size)
+
+            if (_shelfY + height + Pad > Size)
             {
-                if (!Grow()) { x = y = 0; return false; }
+                if (!Grow())
+                {
+                    x = y = 0;
+                    return false;
+                }
+
                 continue;
             }
+
             x = _shelfX;
             y = _shelfY;
-            _shelfX += w + Pad;
-            _shelfHeight = Math.Max(_shelfHeight, h + Pad);
+            _shelfX += width + Pad;
+            _shelfHeight = Math.Max(_shelfHeight, height + Pad);
             return true;
         }
     }
 
     private bool Grow()
     {
-        if (Size >= MaxSize) return false;
+        if (Size >= MaxSize)
+        {
+            return false;
+        }
+
         int size = Size * 2;
-        int bpp = BytesPerPixel;
-        byte[] pixels = new byte[size * size * bpp];
+        int bytesPerPixel = BytesPerPixel;
+        byte[] pixels = new byte[size * size * bytesPerPixel];
         for (int row = 0; row < Size; row++)
-            Buffer.BlockCopy(Pixels, row * Size * bpp, pixels, row * size * bpp, Size * bpp);
+        {
+            Buffer.BlockCopy(Pixels, row * Size * bytesPerPixel, pixels, row * size * bytesPerPixel,
+                Size * bytesPerPixel);
+        }
         // Existing shelves keep their coordinates; new space opens to the right and below.
         // Continue packing below the used area so old shelves are not revisited.
         _shelfY += _shelfHeight;
@@ -125,12 +146,18 @@ public sealed class AtlasPage
         ResetDirty();
     }
 
-    /// <summary>Copies tightly packed rows (<paramref name="width"/> × <see cref="BytesPerPixel"/> bytes each) to (x, y).</summary>
+    /// <summary>
+    /// Copies tightly packed rows (<paramref name="width"/> × <see cref="BytesPerPixel"/> bytes each) to (x, y).
+    /// </summary>
     internal void Blit(ReadOnlySpan<byte> pixels, int width, int height, int x, int y)
     {
         int rowBytes = width * BytesPerPixel;
         for (int row = 0; row < height; row++)
-            pixels.Slice(row * rowBytes, rowBytes).CopyTo(Pixels.AsSpan(((y + row) * Size + x) * BytesPerPixel, rowBytes));
+        {
+            pixels.Slice(row * rowBytes, rowBytes)
+                .CopyTo(Pixels.AsSpan(((y + row) * Size + x) * BytesPerPixel, rowBytes));
+        }
+
         _dirtyX0 = Math.Min(_dirtyX0, x);
         _dirtyY0 = Math.Min(_dirtyY0, y);
         _dirtyX1 = Math.Max(_dirtyX1, x + width);
@@ -139,14 +166,16 @@ public sealed class AtlasPage
 
     internal void Blit(in GlyphImage image, int x, int y)
     {
-        int bpp = BytesPerPixel;
+        int bytesPerPixel = BytesPerPixel;
         int pitch = Math.Abs(image.Pitch);
-        int rowBytes = image.Width * bpp;
+        int rowBytes = image.Width * bytesPerPixel;
         for (int row = 0; row < image.Height; row++)
         {
             int srcRow = image.Pitch >= 0 ? row : image.Height - 1 - row;
-            image.Pixels.Slice(srcRow * pitch, rowBytes).CopyTo(Pixels.AsSpan(((y + row) * Size + x) * bpp, rowBytes));
+            image.Pixels.Slice(srcRow * pitch, rowBytes)
+                .CopyTo(Pixels.AsSpan(((y + row) * Size + x) * bytesPerPixel, rowBytes));
         }
+
         _dirtyX0 = Math.Min(_dirtyX0, x);
         _dirtyY0 = Math.Min(_dirtyY0, y);
         _dirtyX1 = Math.Max(_dirtyX1, x + image.Width);
@@ -160,27 +189,20 @@ public sealed class AtlasPage
 /// that is created on the first colour glyph. Memory is bounded: pages grow by doubling up to their
 /// maximum, then both are cleared and refilled from what is on screen.
 /// </summary>
-public sealed class GlyphCache
+public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 512, int maxSize = 4096,
+    int colorInitialSize = 256, int colorMaxSize = 2048)
 {
     /// <summary>Horizontal subpixel positions per physical pixel.</summary>
     public const int SubpixelBins = 4;
 
     private readonly record struct Key(int Font, uint Glyph, int SizeQ, int Bin);
 
-    private readonly IGlyphRasterizer _rasterizer;
+    private readonly IGlyphRasterizer _rasterizer = rasterizer;
     private readonly Dictionary<Key, GlyphEntry> _entries = new(1024);
-    private readonly int _colorInitialSize, _colorMaxSize;
-
-    public GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 512, int maxSize = 4096, int colorInitialSize = 256, int colorMaxSize = 2048)
-    {
-        _rasterizer = rasterizer;
-        Gray = new AtlasPage(1, initialSize, maxSize);
-        _colorInitialSize = colorInitialSize;
-        _colorMaxSize = colorMaxSize;
-    }
+    private readonly int _colorInitialSize = colorInitialSize, _colorMaxSize = colorMaxSize;
 
     /// <summary>The R8 coverage page.</summary>
-    public AtlasPage Gray { get; }
+    public AtlasPage Gray { get; } = new AtlasPage(1, initialSize, maxSize);
 
     /// <summary>The premultiplied BGRA page, or null before the first colour glyph.</summary>
     public AtlasPage? Color { get; private set; }
@@ -212,7 +234,7 @@ public sealed class GlyphCache
 
     public int GlyphCount => _entries.Count;
 
-    private readonly Dictionary<(int Path, int ScaleQ), GlyphEntry> _paths = new();
+    private readonly Dictionary<(int Path, int ScaleQ), GlyphEntry> _paths = [];
     private GpuCs.Imaging.PathRasterizer? _pathRasterizer;
 
     /// <summary>Vector paths rasterized and cached (one per path and size).</summary>
@@ -226,31 +248,48 @@ public sealed class GlyphCache
     public GlyphEntry GetPath(int pathId, float scale)
     {
         var key = (pathId, (int)MathF.Round(scale * 64));
-        if (_paths.TryGetValue(key, out GlyphEntry entry)) return entry;
+        if (_paths.TryGetValue(key, out GlyphEntry entry))
+        {
+            return entry;
+        }
+
         entry = default;
         if (GpuCs.Imaging.VectorPath.Find(pathId) is { } path && key.Item2 > 0)
         {
             _pathRasterizer ??= new GpuCs.Imaging.PathRasterizer();
-            GpuCs.Imaging.PathRasterizer r = _pathRasterizer;
-            if (r.Rasterize(path, key.Item2 / 64f, out int left, out int top))
+            GpuCs.Imaging.PathRasterizer rasterizer = _pathRasterizer;
+            if (rasterizer.Rasterize(path, key.Item2 / 64f, out int left, out int top))
             {
-                if (!Gray.CanEverFit(r.Width, r.Height)) Oversized++;
+                if (!Gray.CanEverFit(rasterizer.Width, rasterizer.Height))
+                {
+                    Oversized++;
+                }
                 else
                 {
-                    if (!Gray.Allocate(r.Width, r.Height, out int x, out int y))
+                    if (!Gray.Allocate(rasterizer.Width, rasterizer.Height, out int x, out int y))
                     {
                         Clear();
-                        if (!Gray.Allocate(r.Width, r.Height, out x, out y))
+                        if (!Gray.Allocate(rasterizer.Width, rasterizer.Height, out x, out y))
+                        {
                             throw new InvalidOperationException("Path did not fit an empty atlas page.");
+                        }
                     }
-                    Gray.Blit(r.Coverage.AsSpan(0, r.Width * r.Height), r.Width, r.Height, x, y);
-                    entry = new GlyphEntry((ushort)x, (ushort)y, (ushort)r.Width, (ushort)r.Height, (short)left, (short)-top);
+
+                    Gray.Blit(rasterizer.Coverage.AsSpan(0, rasterizer.Width * rasterizer.Height), rasterizer.Width,
+                        rasterizer.Height, x, y);
+                    entry = new GlyphEntry((ushort)x, (ushort)y, (ushort)rasterizer.Width, (ushort)rasterizer.Height,
+                        (short)left, (short)-top);
                 }
             }
         }
+
         int capacity = _paths.Capacity;
         _paths[key] = entry;
-        if (_paths.Capacity != capacity) _lookupGrowths++;
+        if (_paths.Capacity != capacity)
+        {
+            _lookupGrowths++;
+        }
+
         return entry;
     }
 
@@ -258,9 +297,14 @@ public sealed class GlyphCache
     public GlyphEntry Get(FontId font, uint glyph, float pixelSize, int bin)
     {
         var key = new Key(font.Value, glyph, (int)MathF.Round(pixelSize * 64), bin);
-        if (_entries.TryGetValue(key, out GlyphEntry entry)) return entry;
+        if (_entries.TryGetValue(key, out GlyphEntry entry))
+        {
+            return entry;
+        }
 
-        if (!_rasterizer.TryRasterize(font, glyph, key.SizeQ / 64f, bin / (float)SubpixelBins, out GlyphImage image) || image.Width == 0 || image.Height == 0)
+        if (!_rasterizer.TryRasterize(font, glyph, key.SizeQ / 64f, bin / (float)SubpixelBins, out GlyphImage image)
+            || image.Width == 0
+            || image.Height == 0)
         {
             entry = default;
         }
@@ -282,20 +326,30 @@ public sealed class GlyphCache
                     // Bounded memory: start over. Callers detect this via Resets and rebuild the frame.
                     Clear();
                     if (!page.Allocate(image.Width, image.Height, out x, out y))
+                    {
                         throw new InvalidOperationException("Glyph did not fit an empty atlas page.");
+                    }
                 }
+
                 page.Blit(image, x, y);
-                entry = new GlyphEntry((ushort)x, (ushort)y, (ushort)image.Width, (ushort)image.Height, (short)image.Left, (short)image.Top, image.Color);
+                entry = new GlyphEntry((ushort)x, (ushort)y, (ushort)image.Width, (ushort)image.Height,
+                    (short)image.Left, (short)image.Top, image.Color);
             }
         }
+
         int capacity = _entries.Capacity;
         _entries[key] = entry;
-        if (_entries.Capacity != capacity) _lookupGrowths++;
+        if (_entries.Capacity != capacity)
+        {
+            _lookupGrowths++;
+        }
+
         return entry;
     }
 
     /// <summary>Returns the coverage page's region changed since the last call (texel rect), if any.</summary>
-    public bool TryTakeDirty(out int x, out int y, out int width, out int height) => Gray.TryTakeDirty(out x, out y, out width, out height);
+    public bool TryTakeDirty(out int x, out int y, out int width, out int height) =>
+        Gray.TryTakeDirty(out x, out y, out width, out height);
 
     private void Clear()
     {

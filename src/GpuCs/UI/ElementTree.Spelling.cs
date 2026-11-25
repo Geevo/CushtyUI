@@ -13,24 +13,33 @@ public sealed partial class ElementTree<TMsg>
     private int[] _spellRoots = new int[8];
     private int _spellRootCount;
     private int _spellPass;
-    private ISpellChecker? _spelling;
 
-    /// <summary>The checker for fields marked <c>Spellcheck</c>; null checks nothing. Setting it checks them again.</summary>
+    /// <summary>
+    /// The checker for fields marked <c>Spellcheck</c>; null checks nothing. Setting it checks them again.
+    /// </summary>
     public ISpellChecker? Spelling
     {
-        get => _spelling;
+        get;
         set
         {
-            if (ReferenceEquals(_spelling, value)) return;
-            _spelling = value;
+            if (ReferenceEquals(field, value))
+            {
+                return;
+            }
+
+            field = value;
             SyncSpelling(typed: false, force: true);
         }
     }
 
-    private void AddSpellRoot(int n)
+    private void AddSpellRoot(int node)
     {
-        if (_spellRootCount == _spellRoots.Length) Array.Resize(ref _spellRoots, _spellRootCount * 2);
-        _spellRoots[_spellRootCount++] = n;
+        if (_spellRootCount == _spellRoots.Length)
+        {
+            Array.Resize(ref _spellRoots, _spellRootCount * 2);
+        }
+
+        _spellRoots[_spellRootCount++] = node;
     }
 
     /// <summary>When the spelling timer wants to run: now while there is checking left to do, else never.</summary>
@@ -38,14 +47,30 @@ public sealed partial class ElementTree<TMsg>
     {
         get
         {
-            if (_spellRootCount == 0) return double.PositiveInfinity;
+            if (_spellRootCount == 0)
+            {
+                return double.PositiveInfinity;
+            }
+
             for (int i = 0; i < _spellRootCount; i++)
             {
-                int n = _spellRoots[i];
-                if (!_nodes[n].Alive || !_nodes[n].Spellcheck) return 0; // to drop it
-                if (SpellMarksOf(n) is { Pending: true }) return 0;
-                if (_spelling != null && SpellKey(n) != _nodes[n].SpellKey) return 0;
+                int root = _spellRoots[i];
+                if (!_nodes[root].Alive || !_nodes[root].Spellcheck)
+                {
+                    return 0; // to drop it
+                }
+
+                if (SpellMarksOf(root) is { Pending: true })
+                {
+                    return 0;
+                }
+
+                if (Spelling != null && SpellKey(root) != _nodes[root].SpellKey)
+                {
+                    return 0;
+                }
             }
+
             return double.PositiveInfinity;
         }
     }
@@ -57,187 +82,355 @@ public sealed partial class ElementTree<TMsg>
         SyncSpelling(typed: false, force: false);
     }
 
-    private SpellMarks? SpellMarksOf(int n) =>
-        _editors[n] is { } ed ? ed.SpellMarks : _controls[n] is RichTextState s ? s.SpellMarks : null;
+    private SpellMarks? SpellMarksOf(int node)
+    {
+        if (_editors[node] is { } editor)
+        {
+            return editor.SpellMarks;
+        }
+
+        if (_controls[node] is RichTextState rich)
+        {
+            return rich.SpellMarks;
+        }
+
+        return null;
+    }
 
     // What a root's marks depend on besides the checker's answers: its text, caret, composition and focus.
-    private int SpellKey(int n)
+    private int SpellKey(int node)
     {
-        bool focused = n == _focused;
-        if (_editors[n] is { } ed)
-            return HashCode.Combine(ed.Version, ed.SpellMarks?.Version ?? -1, focused, _spelling?.Version ?? 0);
-        if (_controls[n] is RichTextState s)
-            return HashCode.Combine(s.Version, s.ShapeVersion, s.SpellMarks?.Version ?? -1, focused, _spelling?.Version ?? 0, _richShapes[n]);
+        bool focused = node == _focused;
+        if (_editors[node] is { } editor)
+        {
+            return HashCode.Combine(editor.Version, editor.SpellMarks?.Version ?? -1, focused, Spelling?.Version ?? 0);
+        }
+
+        if (_controls[node] is RichTextState rich)
+        {
+            return HashCode.Combine(
+                rich.Version,
+                rich.ShapeVersion,
+                rich.SpellMarks?.Version ?? -1,
+                focused,
+                Spelling?.Version ?? 0,
+                _richShapes[node]);
+        }
+
         return 0;
     }
 
     private void SyncSpelling(bool typed, bool force)
     {
-        if (_spellRootCount == 0) return;
+        if (_spellRootCount == 0)
+        {
+            return;
+        }
+
         _spellPass++;
-        int w = 0;
+        int kept = 0;
         for (int i = 0; i < _spellRootCount; i++)
         {
-            int n = _spellRoots[i];
-            ref Node node = ref _nodes[n];
+            int root = _spellRoots[i];
+            ref Node node = ref _nodes[root];
             if (!node.Alive || !node.Spellcheck || node.SpellPass == _spellPass)
             {
-                if (node.Alive && node.SpellPass != _spellPass) ClearSpelling(n);
+                if (node.Alive && node.SpellPass != _spellPass)
+                {
+                    ClearSpelling(root);
+                }
+
                 continue; // dropped (or listed twice)
             }
+
             node.SpellPass = _spellPass;
-            _spellRoots[w++] = n;
-            if (_spelling == null) { ClearSpelling(n); continue; }
-            int key = SpellKey(n);
-            if (!force && key == node.SpellKey && SpellMarksOf(n) is not { Pending: true }) continue;
-            bool focused = n == _focused;
-            if (_editors[n] is { } ed)
+            _spellRoots[kept++] = root;
+            if (Spelling == null)
             {
-                SpellMarks marks = ed.SpellMarks ??= new SpellMarks();
-                if (marks.Update(ed.Text, focused ? ed.Caret : -1, typed && focused, _spelling)) _semanticChanges++;
-                if (SpellHashOf(n) != node.SpellHash) SendSelectRects(n);
+                ClearSpelling(root);
+                continue;
             }
-            else if (_controls[n] is RichTextState s)
+
+            int key = SpellKey(root);
+            if (!force && key == node.SpellKey && SpellMarksOf(root) is not { Pending: true })
             {
-                if (!RichCurrent(n)) { node.SpellKey = key; continue; } // its blocks are from before the edit
-                SpellMarks marks = s.SpellMarks ??= new SpellMarks();
-                marks.Skip ??= s.IsCode;
-                if (marks.Update(s.Text, focused ? s.Caret : -1, typed && focused, _spelling)) _semanticChanges++;
-                MapRich(n);
-                for (int b = 0; b < _richMapCount; b++)
+                continue;
+            }
+
+            bool focused = root == _focused;
+            if (_editors[root] is { } editor)
+            {
+                SpellMarks marks = editor.SpellMarks ??= new SpellMarks();
+                if (marks.Update(editor.Text, focused ? editor.Caret : -1, typed && focused, Spelling))
                 {
-                    int p = _richMap[b];
-                    if (p >= 0 && SpellHashOf(p) != _nodes[p].SpellHash) SendSelectRects(p);
+                    _semanticChanges++;
+                }
+
+                if (SpellHashOf(root) != node.SpellHash)
+                {
+                    SendSelectRects(root);
                 }
             }
-            _nodes[n].SpellKey = SpellKey(n);
+            else if (_controls[root] is RichTextState rich)
+            {
+                if (!RichCurrent(root))
+                {
+                    node.SpellKey = key;
+                    continue; // its blocks are from before the edit
+                }
+
+                SpellMarks marks = rich.SpellMarks ??= new SpellMarks();
+                marks.Skip ??= rich.IsCode;
+                if (marks.Update(rich.Text, focused ? rich.Caret : -1, typed && focused, Spelling))
+                {
+                    _semanticChanges++;
+                }
+
+                MapRich(root);
+                for (int block = 0; block < _richMapCount; block++)
+                {
+                    int paragraph = _richMap[block];
+                    if (paragraph >= 0 && SpellHashOf(paragraph) != _nodes[paragraph].SpellHash)
+                    {
+                        SendSelectRects(paragraph);
+                    }
+                }
+            }
+
+            _nodes[root].SpellKey = SpellKey(root);
         }
-        _spellRootCount = w;
+
+        _spellRootCount = kept;
     }
 
     // A root that stopped checking: its marks go, and so do their squiggles.
-    private void ClearSpelling(int n)
+    private void ClearSpelling(int node)
     {
-        if (SpellMarksOf(n) is { Count: > 0 }) _semanticChanges++;
-        if (_editors[n] is { } ed) ed.SpellMarks = null;
-        else if (_controls[n] is RichTextState s) s.SpellMarks = null;
-        else return;
-        if (_nodes[n].SpellHash != 0) SendSelectRects(n);
-        if (_controls[n] is RichTextState && _nodes[n].Part == ControlPart.RichText)
+        if (SpellMarksOf(node) is { Count: > 0 })
         {
-            MapRich(n);
-            for (int b = 0; b < _richMapCount; b++)
+            _semanticChanges++;
+        }
+
+        if (_editors[node] is { } editor)
+        {
+            editor.SpellMarks = null;
+        }
+        else if (_controls[node] is RichTextState rich)
+        {
+            rich.SpellMarks = null;
+        }
+        else
+        {
+            return;
+        }
+
+        if (_nodes[node].SpellHash != 0)
+        {
+            SendSelectRects(node);
+        }
+
+        if (_controls[node] is RichTextState && _nodes[node].Part == ControlPart.RichText)
+        {
+            MapRich(node);
+            for (int block = 0; block < _richMapCount; block++)
             {
-                int p = _richMap[b];
-                if (p >= 0 && _nodes[p].SpellHash != 0) SendSelectRects(p);
+                int paragraph = _richMap[block];
+                if (paragraph >= 0 && _nodes[paragraph].SpellHash != 0)
+                {
+                    SendSelectRects(paragraph);
+                }
             }
         }
     }
 
     /// <summary>
-    /// The misspellings shown on text node <paramref name="n"/>: its marks, the part of the text it shows
+    /// The misspellings shown on text node <paramref name="index"/>: its marks, the part of the text it shows
     /// [<paramref name="from"/>, <paramref name="to"/>) with <paramref name="origin"/> at its display index 0, and a
     /// composition of <paramref name="pre"/> characters at <paramref name="caret"/>. False if it shows none.
     /// </summary>
-    private bool SpellSource(int n, out SpellMarks marks, out int from, out int to, out int origin, out int caret, out int pre)
+    private bool SpellSource(
+        int index,
+        out SpellMarks marks,
+        out int from,
+        out int to,
+        out int origin,
+        out int caret,
+        out int pre)
     {
         marks = null!;
         from = to = origin = caret = pre = 0;
-        ref Node node = ref _nodes[n];
-        if (node.ShowsPlaceholder || _spelling == null) return false;
-        if (_editors[n] is { } ed)
+        ref Node node = ref _nodes[index];
+        if (node.ShowsPlaceholder || Spelling == null)
         {
-            if (!node.Spellcheck || ed.SpellMarks is not { Count: > 0 } m) return false;
-            marks = m;
-            to = ed.Text.Length;
-            caret = ed.Caret;
-            pre = ed.Preedit.Length;
+            return false;
+        }
+
+        if (_editors[index] is { } editor)
+        {
+            if (!node.Spellcheck || editor.SpellMarks is not { Count: > 0 } editorMarks)
+            {
+                return false;
+            }
+
+            marks = editorMarks;
+            to = editor.Text.Length;
+            caret = editor.Caret;
+            pre = editor.Preedit.Length;
             return true;
         }
-        if (node.Part != ControlPart.RichBlock) return false;
-        int root = RichRootAbove(n);
-        if (root < 0 || !_nodes[root].Spellcheck || Rich(root).SpellMarks is not { Count: > 0 } rm || !RichCurrent(root)) return false;
-        RichTextState s = Rich(root);
-        int b = node.OptionIndex;
-        if ((uint)b >= (uint)s.BlockCount) return false;
-        marks = rm;
-        from = origin = s.BlockStart(b);
-        to = s.BlockEnd(b);
-        caret = s.Caret;
-        pre = s.BlockOf(s.Caret) == b ? s.Preedit.Length : 0;
+
+        if (node.Part != ControlPart.RichBlock)
+        {
+            return false;
+        }
+
+        int root = RichRootAbove(index);
+        if (root < 0
+            || !_nodes[root].Spellcheck
+            || Rich(root).SpellMarks is not { Count: > 0 } richMarks
+            || !RichCurrent(root))
+        {
+            return false;
+        }
+
+        RichTextState rich = Rich(root);
+        int block = node.OptionIndex;
+        if ((uint)block >= (uint)rich.BlockCount)
+        {
+            return false;
+        }
+
+        marks = richMarks;
+        from = origin = rich.BlockStart(block);
+        to = rich.BlockEnd(block);
+        caret = rich.Caret;
+        pre = rich.BlockOf(rich.Caret) == block ? rich.Preedit.Length : 0;
         return true;
     }
 
     // Where the marks of node n are in its displayed text, folded into one number (0: none).
-    private int SpellHashOf(int n)
+    private int SpellHashOf(int node)
     {
-        if (!SpellSource(n, out SpellMarks marks, out int from, out int to, out int origin, out int caret, out int pre)) return 0;
-        int h = 17;
-        bool any = false;
-        for (int k = 0; k < marks.Count; k++)
+        if (!SpellSource(
+            node, out SpellMarks marks, out int from, out int to, out int origin, out int caret, out int pre))
         {
-            int a = marks.StartOf(k), e = marks.EndOf(k);
-            if (e <= from || a >= to) continue;
-            any = true;
-            h = unchecked(h * 31 + SpellDisplay(a, origin, caret, pre, start: true));
-            h = unchecked(h * 31 + SpellDisplay(e, origin, caret, pre, start: false));
+            return 0;
         }
-        return any ? h | 1 : 0;
+
+        int hash = 17;
+        bool any = false;
+        for (int mark = 0; mark < marks.Count; mark++)
+        {
+            int markStart = marks.StartOf(mark);
+            int markEnd = marks.EndOf(mark);
+            if (markEnd <= from || markStart >= to)
+            {
+                continue;
+            }
+
+            any = true;
+            hash = unchecked((hash * 31) + SpellDisplay(markStart, origin, caret, pre, start: true));
+            hash = unchecked((hash * 31) + SpellDisplay(markEnd, origin, caret, pre, start: false));
+        }
+
+        return any ? hash | 1 : 0;
     }
 
     // An index of the text as an index of what is shown: the composition sits at the caret.
-    private static int SpellDisplay(int i, int origin, int caret, int pre, bool start) =>
-        i - origin + (pre > 0 && (start ? i >= caret : i > caret) ? pre : 0);
+    private static int SpellDisplay(int index, int origin, int caret, int pre, bool start)
+    {
+        // A start at the caret goes after the composition; an end at the caret stays before it.
+        bool pastCaret = start ? index >= caret : index > caret;
+        int shift = pre > 0 && pastCaret ? pre : 0;
+        return index - origin + shift;
+    }
 
     /// <summary>
-    /// Node n's squiggles: on each line, each stretch of a misspelled word's glyphs, as a wavy line under it. Counts
-    /// them, or with <paramref name="send"/> sends them; records what was sent.
+    /// Text node <paramref name="index"/>'s squiggles: on each line, each stretch of a misspelled word's glyphs, as
+    /// a wavy line under it. Counts them, or with <paramref name="send"/> sends them; records what was sent.
     /// </summary>
-    private int SpellRects(int n, TextLayout layout, bool send)
+    private int SpellRects(int index, TextLayout layout, bool send)
     {
-        if (!SpellSource(n, out SpellMarks marks, out int from, out int to, out int origin, out int caret, out int pre))
+        if (!SpellSource(
+            index, out SpellMarks marks, out int from, out int to, out int origin, out int caret, out int pre))
         {
-            if (send) _nodes[n].SpellHash = 0;
+            if (send)
+            {
+                _nodes[index].SpellHash = 0;
+            }
+
             return 0;
         }
-        ref Node node = ref _nodes[n];
+
+        ref Node node = ref _nodes[index];
         int length = layout.Text.Length;
         Vector4 box = node.SentTextBox;
         float dy = layout.PlaceOffsetY(box.W);
         ReadOnlySpan<TextLine> lines = layout.Lines;
         ReadOnlySpan<LayoutGlyph> glyphs = layout.Glyphs;
         TextStyle style = layout.Style;
-        DecorationMetrics m = Shaper!.GetDecorationMetrics(style.Font, style.Size);
-        float below = MathF.Max(1, m.UnderlineOffset - m.UnderlineThickness * 0.5f);
+        DecorationMetrics metrics = Shaper!.GetDecorationMetrics(style.Font, style.Size);
+        float below = MathF.Max(1, metrics.UnderlineOffset - (metrics.UnderlineThickness * 0.5f));
         int rects = 0;
-        for (int k = 0; k < marks.Count; k++)
+        for (int mark = 0; mark < marks.Count; mark++)
         {
-            int ma = marks.StartOf(k), me = marks.EndOf(k);
-            if (me <= from || ma >= to) continue;
-            int a = Math.Clamp(SpellDisplay(ma, origin, caret, pre, start: true), 0, length);
-            int b = Math.Clamp(SpellDisplay(me, origin, caret, pre, start: false), a, length);
-            if (b <= a) continue;
-            for (int l = 0; l < lines.Length; l++)
+            int markStart = marks.StartOf(mark);
+            int markEnd = marks.EndOf(mark);
+            if (markEnd <= from || markStart >= to)
             {
-                ref readonly TextLine line = ref lines[l];
-                if (b <= line.CharStart || a >= line.CharEnd) continue;
-                float align = layout.AlignOffset(l, box.Z);
+                continue;
+            }
+
+            int displayStart = Math.Clamp(SpellDisplay(markStart, origin, caret, pre, start: true), 0, length);
+            int displayEnd = Math.Clamp(SpellDisplay(markEnd, origin, caret, pre, start: false), displayStart, length);
+            if (displayEnd <= displayStart)
+            {
+                continue;
+            }
+
+            for (int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
+            {
+                ref readonly TextLine line = ref lines[lineIndex];
+                if (displayEnd <= line.CharStart || displayStart >= line.CharEnd)
+                {
+                    continue;
+                }
+
+                float align = layout.AlignOffset(lineIndex, box.Z);
                 float y = box.Y + dy + line.Baseline + below;
                 for (int i = line.Start; i < line.Start + line.Count;)
                 {
-                    if (!Selected(glyphs[i].Cluster, a, b, in line)) { i++; continue; }
-                    float x0 = glyphs[i].X, x1 = x0 + glyphs[i].Advance;
-                    for (i++; i < line.Start + line.Count && Selected(glyphs[i].Cluster, a, b, in line); i++)
+                    if (!Selected(glyphs[i].Cluster, displayStart, displayEnd, in line))
+                    {
+                        i++;
+                        continue;
+                    }
+
+                    float x0 = glyphs[i].X;
+                    float x1 = x0 + glyphs[i].Advance;
+                    int lineEnd = line.Start + line.Count;
+                    for (i++; i < lineEnd && Selected(glyphs[i].Cluster, displayStart, displayEnd, in line); i++)
                     {
                         x0 = MathF.Min(x0, glyphs[i].X);
                         x1 = MathF.Max(x1, glyphs[i].X + glyphs[i].Advance);
                     }
-                    if (send) Send(CompositorCommand.Rect(n + 1, CommandKind.SpellRect, box.X + align + x0, y, x1 - x0, 3, _now));
+
+                    if (send)
+                    {
+                        float left = box.X + align + x0;
+                        Send(CompositorCommand.Rect(index + 1, CommandKind.SpellRect, left, y, x1 - x0, 3, _now));
+                    }
+
                     rects++;
                 }
             }
         }
-        if (send) node.SpellHash = rects > 0 ? SpellHashOf(n) : 0;
+
+        if (send)
+        {
+            node.SpellHash = rects > 0 ? SpellHashOf(index) : 0;
+        }
+
         return rects;
     }
 
@@ -245,25 +438,52 @@ public sealed partial class ElementTree<TMsg>
     /// A text's formatting runs with its misspelled words folded in, for assistive technology (AT-SPI's
     /// invalid:spelling): runs split where a misspelling starts or ends. <paramref name="runs"/> unchanged if none.
     /// </summary>
-    private List<TextAttributeRun>? SpellRuns(int n, List<TextAttributeRun>? runs, int length)
+    private List<TextAttributeRun>? SpellRuns(int node, List<TextAttributeRun>? runs, int length)
     {
-        if (!_nodes[n].Spellcheck || _spelling == null || SpellMarksOf(n) is not { Count: > 0 } marks) return runs;
+        if (!_nodes[node].Spellcheck || Spelling == null || SpellMarksOf(node) is not { Count: > 0 } marks)
+        {
+            return runs;
+        }
+
         var result = new List<TextAttributeRun>();
-        int r = 0, k = 0, count = runs?.Count ?? 0;
-        int i = 0;
-        while (i < length)
+        int run = 0;
+        int mark = 0;
+        int count = runs?.Count ?? 0;
+        int position = 0;
+        while (position < length)
         {
             // what applies at i, and the next index where that changes
-            while (r < count && runs![r].End <= i) r++;
-            while (k < marks.Count && marks.EndOf(k) <= i) k++;
-            RichMark m = r < count && runs![r].Start <= i ? runs[r].Marks : RichMark.None;
-            bool wrong = k < marks.Count && marks.StartOf(k) <= i;
+            while (run < count && runs![run].End <= position)
+            {
+                run++;
+            }
+
+            while (mark < marks.Count && marks.EndOf(mark) <= position)
+            {
+                mark++;
+            }
+
+            RichMark richMarks = run < count && runs![run].Start <= position ? runs[run].Marks : RichMark.None;
+            bool wrong = mark < marks.Count && marks.StartOf(mark) <= position;
             int next = length;
-            if (r < count) next = Math.Min(next, runs![r].Start > i ? runs[r].Start : runs[r].End);
-            if (k < marks.Count) next = Math.Min(next, marks.StartOf(k) > i ? marks.StartOf(k) : marks.EndOf(k));
-            if (m != RichMark.None || wrong) result.Add(new TextAttributeRun(i, next, m, wrong));
-            i = next;
+            if (run < count)
+            {
+                next = Math.Min(next, runs![run].Start > position ? runs[run].Start : runs[run].End);
+            }
+
+            if (mark < marks.Count)
+            {
+                next = Math.Min(next, marks.StartOf(mark) > position ? marks.StartOf(mark) : marks.EndOf(mark));
+            }
+
+            if (richMarks != RichMark.None || wrong)
+            {
+                result.Add(new TextAttributeRun(position, next, richMarks, wrong));
+            }
+
+            position = next;
         }
+
         return result;
     }
 
@@ -276,33 +496,53 @@ public sealed partial class ElementTree<TMsg>
     {
         _now = now;
         int hit = NodeOf(hitVisualId);
-        int n = EditorAbove(hit);
-        if (n >= 0)
+        int node = EditorAbove(hit);
+        if (node >= 0)
         {
-            TextEditor ed = _editors[n]!;
-            int index = EditorIndexAt(n, x, y, snapshot);
-            if (_focused == n && ed.HasSelection && index >= ed.SelectionStart && index <= ed.SelectionEnd) return true;
+            TextEditor editor = _editors[node]!;
+            int index = EditorIndexAt(node, x, y, snapshot);
+            if (_focused == node
+                && editor.HasSelection
+                && index >= editor.SelectionStart
+                && index <= editor.SelectionEnd)
+            {
+                return true;
+            }
+
             ClearTextSelection();
-            SetFocus(n);
-            ed.MoveTo(index);
+            SetFocus(node);
+            editor.MoveTo(index);
             _stickyX = float.NaN;
-            SyncEditor(n);
+            SyncEditor(node);
             SyncSpelling(typed: false, force: false);
             return true;
         }
+
         int root = RichRootAbove(hit);
-        if (root < 0) return false;
-        RichTextState s = Rich(root);
+        if (root < 0)
+        {
+            return false;
+        }
+
+        RichTextState rich = Rich(root);
         int at = RichIndexAt(root, x, y, snapshot);
-        if (_focused == root && s.HasSelection && at >= s.SelectionStart && at <= s.SelectionEnd) return true;
+        if (_focused == root && rich.HasSelection && at >= rich.SelectionStart && at <= rich.SelectionEnd)
+        {
+            return true;
+        }
+
         ClearTextSelection();
-        int version = s.Version;
+        int version = rich.Version;
         SetFocus(root);
-        s.MoveTo(at);
+        rich.MoveTo(at);
         _stickyX = float.NaN;
         SyncRich(root);
         SyncSpelling(typed: false, force: false);
-        if (s.Version != version) QueueMessage(_clicks[root]);
+        if (rich.Version != version)
+        {
+            QueueMessage(_clicks[root]);
+        }
+
         return true;
     }
 }

@@ -5,11 +5,15 @@ namespace GpuCs.UI;
 /// <summary>Main axis of a container.</summary>
 public enum Axis : byte { Column, Row }
 
-/// <summary>Cross-axis placement of children. <see cref="Stretch"/> (default) fills the cross axis for auto-sized children.</summary>
+/// <summary>
+/// Cross-axis placement of children. <see cref="Stretch"/> (default) fills the cross axis for auto-sized children.
+/// </summary>
 public enum Align : byte { Stretch, Start, Center, End }
 
 /// <summary>Main-axis distribution of free space when no child grows.</summary>
-/// <summary>How <c>Tabs</c> shows the selected tab: an underline that slides under it, or a glass droplet over it.</summary>
+/// <summary>
+/// How <c>Tabs</c> shows the selected tab: an underline that slides under it, or a glass droplet over it.
+/// </summary>
 /// <summary>
 /// How <c>Tabs</c> look: a row with an underline under the selected tab, a row with a droplet over it, or a sidebar,
 /// a column of tabs with icons, the selected one filled.
@@ -28,7 +32,10 @@ public enum SizeKind : byte
     Auto,
     /// <summary>Fixed size in logical pixels.</summary>
     Fixed,
-    /// <summary>Take a share (weighted by <see cref="Length.Value"/>) of the parent's remaining space; on the cross axis, fill it.</summary>
+    /// <summary>
+    /// Take a share (weighted by <see cref="Length.Value"/>) of the parent's remaining space; on the cross axis, fill
+    /// it.
+    /// </summary>
     Fill,
 }
 
@@ -52,7 +59,7 @@ public readonly record struct Length(SizeKind Kind, float Value)
 /// <summary>Insets in logical pixels.</summary>
 public readonly record struct Edges(float Left, float Top, float Right, float Bottom)
 {
-    public static Edges All(float v) => new(v, v, v, v);
+    public static Edges All(float size) => new(size, size, size, size);
 
     /// <summary>The same on every side: <c>padding: 12</c>.</summary>
     public static implicit operator Edges(float all) => All(all);
@@ -64,11 +71,16 @@ public readonly record struct Edges(float Left, float Top, float Right, float Bo
     public float Horizontal => Left + Right;
     public float Vertical => Top + Bottom;
 
-    /// <summary>"8 all round", "4 top and bottom, 12 left and right", else each side, as an inspector shows them.</summary>
+    /// <summary>
+    /// "8 all round", "4 top and bottom, 12 left and right", else each side, as an inspector shows them.
+    /// </summary>
     public override string ToString()
     {
         if (Left == Right && Top == Bottom)
+        {
             return Left == Top ? $"{Left:0.##} all round" : $"{Top:0.##} top and bottom, {Left:0.##} left and right";
+        }
+
         return $"top {Top:0.##}, right {Right:0.##}, bottom {Bottom:0.##}, left {Left:0.##}";
     }
 }
@@ -88,7 +100,10 @@ public record struct LayoutStyle
     public float Gap;
     /// <summary>Weight for taking remaining space along the parent's main axis (0 = don't grow).</summary>
     public float Grow;
-    /// <summary>Grows from nothing rather than from its content's size, so growing siblings split the line by weight alone (<c>Share</c>).</summary>
+    /// <summary>
+    /// Grows from nothing rather than from its content's size, so growing siblings split the line by weight alone
+    /// (<c>Share</c>).
+    /// </summary>
     public bool GrowFromZero;
     /// <summary>
     /// Gives way along the parent's main axis when the line is short of room, in proportion to its size and down to
@@ -98,7 +113,8 @@ public record struct LayoutStyle
     public Axis Direction;
     public Align AlignItems;
     /// <summary>This child's own cross-axis placement, over its parent's <see cref="AlignItems"/> (null: the parent's).
-    /// Not stretched, an auto-sized child is as wide as its content but no wider than the parent, as CSS fits it.</summary>
+    /// Not stretched, an auto-sized child is as wide as its content but no wider than the parent, as CSS fits
+    /// it.</summary>
     public Align? AlignSelf;
     public Justify Justify;
     /// <summary>Taken out of flow and placed at <see cref="Offset"/> inside the parent's padding box.</summary>
@@ -113,7 +129,9 @@ public record struct LayoutStyle
     public bool Clip;
     /// <summary>Scroll axes; content along them doesn't size the element. Implies <see cref="Clip"/>.</summary>
     public ScrollMode Scroll;
-    /// <summary>Overlay scrollbar thickness on overflowing scroll axes (0 = none). Drawn and moved by the compositor.</summary>
+    /// <summary>
+    /// Overlay scrollbar thickness on overflowing scroll axes (0 = none). Drawn and moved by the compositor.
+    /// </summary>
     public float Scrollbar;
     /// <summary>Scrolled to the bottom, a scroll container stays there as its content grows (a chat, a log).</summary>
     public bool StickToEnd;
@@ -122,7 +140,9 @@ public record struct LayoutStyle
     /// <summary>Children that don't fit flow onto more lines (rows of a row, columns of a column), <see cref="RowGap"/>
     /// apart. It asks for the length of one line and shrinks like wrapping text.</summary>
     public bool Wrap;
-    /// <summary>Wrapped lines evenly filled (as CSS's text-wrap: balance): as short as they can be in as few lines.</summary>
+    /// <summary>
+    /// Wrapped lines evenly filled (as CSS's text-wrap: balance): as short as they can be in as few lines.
+    /// </summary>
     public bool Balance;
     /// <summary>A grid's gap between rows (<see cref="Gap"/> is between columns).</summary>
     public float RowGap;
@@ -155,8 +175,9 @@ public readonly record struct BoxShadow(float OffsetX, float OffsetY, float Blur
     public bool IsNone => Color.A <= 0;
 }
 
-/// <summary>A fill's gradient. <see cref="Radial"/> reaches its outer colour at the corners, <see cref="RadialToEdges"/>
-/// at the edges (an ellipse touching each side), so a round element fades out with no rim.</summary>
+/// <summary>A fill's gradient. <see cref="Radial"/> reaches its outer colour at the corners, <see
+/// cref="RadialToEdges"/> at the edges (an ellipse touching each side), so a round element fades out with no
+/// rim.</summary>
 public enum GradientKind : byte { None, Linear, Radial, RadialToEdges, Stripes }
 
 /// <summary>
@@ -171,7 +192,9 @@ public enum ButtonKind : byte { Standard, Primary, Destructive, Link }
 /// </summary>
 public readonly record struct GlassStyle
 {
-    /// <summary>Laid over the blurred backdrop; its alpha is how much (the element's fill, so it animates and hovers).</summary>
+    /// <summary>
+    /// Laid over the blurred backdrop; its alpha is how much (the element's fill, so it animates and hovers).
+    /// </summary>
     public ColorF Tint { get; init; }
     /// <summary>Gaussian blur of the backdrop (sigma).</summary>
     public float Blur { get; init; }
@@ -225,21 +248,50 @@ public readonly record struct GlassStyle
 /// about the origin (fractions of the element's size, 0.5 = centre), then translated, all in logical px and degrees
 /// (clockwise). Nested transforms compose.
 /// </summary>
-public readonly record struct Transform2D(float TranslateX, float TranslateY, float ScaleX, float ScaleY, float Rotate, float OriginX = 0.5f, float OriginY = 0.5f)
+public readonly record struct Transform2D(
+    float TranslateX,
+    float TranslateY,
+    float ScaleX,
+    float ScaleY,
+    float Rotate,
+    float OriginX = 0.5f,
+    float OriginY = 0.5f)
 {
     public static Transform2D Identity => new(0, 0, 1, 1, 0);
 
     public bool IsIdentity => TranslateX == 0 && TranslateY == 0 && ScaleX == 1 && ScaleY == 1 && Rotate == 0;
 
-    /// <summary>What it does, "none" for the identity: "move 4, 0  scale 1.03  rotate 90°", as an inspector shows it.</summary>
+    /// <summary>
+    /// What it does, "none" for the identity: "move 4, 0  scale 1.03  rotate 90°", as an inspector shows it.
+    /// </summary>
     public override string ToString()
     {
-        if (IsIdentity) return "none";
+        if (IsIdentity)
+        {
+            return "none";
+        }
+
         var parts = new List<string>(3);
-        if (TranslateX != 0 || TranslateY != 0) parts.Add($"move {TranslateX:0.##}, {TranslateY:0.##}");
-        if (ScaleX != 1 || ScaleY != 1) parts.Add(ScaleX == ScaleY ? $"scale {ScaleX:0.###}" : $"scale {ScaleX:0.###} × {ScaleY:0.###}");
-        if (Rotate != 0) parts.Add($"rotate {Rotate:0.##}°");
-        if ((ScaleX != 1 || ScaleY != 1 || Rotate != 0) && (OriginX != 0.5f || OriginY != 0.5f)) parts.Add($"about {OriginX:0.##}, {OriginY:0.##}");
+        if (TranslateX != 0 || TranslateY != 0)
+        {
+            parts.Add($"move {TranslateX:0.##}, {TranslateY:0.##}");
+        }
+
+        if (ScaleX != 1 || ScaleY != 1)
+        {
+            parts.Add(ScaleX == ScaleY ? $"scale {ScaleX:0.###}" : $"scale {ScaleX:0.###} × {ScaleY:0.###}");
+        }
+
+        if (Rotate != 0)
+        {
+            parts.Add($"rotate {Rotate:0.##}°");
+        }
+
+        if ((ScaleX != 1 || ScaleY != 1 || Rotate != 0) && (OriginX != 0.5f || OriginY != 0.5f))
+        {
+            parts.Add($"about {OriginX:0.##}, {OriginY:0.##}");
+        }
+
         return string.Join("  ", parts);
     }
 }
@@ -248,13 +300,18 @@ public readonly record struct Transform2D(float TranslateX, float TranslateY, fl
 public enum BorderLine : byte
 {
     Solid,
-    /// <summary>Dashes three times as long as the border is wide, with gaps as long, fitted to end at each corner.</summary>
+    /// <summary>
+    /// Dashes three times as long as the border is wide, with gaps as long, fitted to end at each corner.
+    /// </summary>
     Dashed,
     /// <summary>Round dots as wide as the border, a dot's width apart, fitted to end at each corner.</summary>
     Dotted,
 }
 
-/// <summary>How an element's hover and press feedback moves (see <c>Element.InstantFeedback</c> and <c>Element.FeedbackSpring</c>).</summary>
+/// <summary>
+/// How an element's hover and press feedback moves (see <c>Element.InstantFeedback</c> and
+/// <c>Element.FeedbackSpring</c>).
+/// </summary>
 public enum FeedbackMotion : byte
 {
     /// <summary>gpu-cs's feedback curves: quick where the pointer goes, eased on and off from nothing.</summary>
@@ -275,7 +332,7 @@ public record struct PaintStyle
     /// Each side's share of <see cref="BorderWidth"/>: top, right, bottom, left, from 0 to 1. All zero (the default)
     /// draws every side at the full width. Set by <c>Border(Edges, ColorF)</c>.
     /// </summary>
-    public System.Numerics.Vector4 BorderSides;
+    public Vector4 BorderSides;
     public BorderLine BorderLine;
     public float Radius;
     public float Opacity;
@@ -298,9 +355,12 @@ public record struct PaintStyle
     /// <see cref="PressedFill"/> show while that one is hovered or pressed. Set by <c>SharesHover</c>.
     /// </summary>
     public bool SharesHover;
-    /// <summary>How hover and press feedback moves on this element; <see cref="FeedbackSpring"/> with <see cref="FeedbackMotion.Spring"/>.</summary>
+    /// <summary>
+    /// How hover and press feedback moves on this element; <see cref="FeedbackSpring"/> with <see
+    /// cref="FeedbackMotion.Spring"/>.
+    /// </summary>
     public FeedbackMotion Feedback;
-    public GpuCs.Motion.SpringSpec FeedbackSpring;
+    public Motion.SpringSpec FeedbackSpring;
     /// <summary>Glyph colour of text elements.</summary>
     public ColorF TextColor;
     public BoxShadow Shadow;
@@ -313,7 +373,10 @@ public record struct PaintStyle
     public float StripeWidth;
     /// <summary>Drawn transform (see <see cref="Transform2D"/>); identity by default.</summary>
     public Transform2D Transform;
-    /// <summary>Drawn as glass (<see cref="Glass"/>, tinted by <see cref="Fill"/>), its contrast kept against <see cref="GlassText"/>.</summary>
+    /// <summary>
+    /// Drawn as glass (<see cref="Glass"/>, tinted by <see cref="Fill"/>), its contrast kept against <see
+    /// cref="GlassText"/>.
+    /// </summary>
     public bool IsGlass;
     public GlassStyle Glass;
     public ColorF GlassText;
@@ -375,7 +438,10 @@ public readonly record struct GradientFill(
 /// <summary>An element's key, <c>key: row.Id</c> or <c>key: "header"</c>: which one it is among its siblings.</summary>
 public readonly struct ElementKey
 {
-    private ElementKey(long value) => Value = value;
+    private ElementKey(long value)
+    {
+        Value = value;
+    }
 
     internal long Value { get; }
 

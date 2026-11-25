@@ -53,7 +53,11 @@ public record struct RichTextStyle
     // A style made with `default` rather than `new()` has every face 0, the regular one: give it the four.
     internal readonly RichTextStyle WithFaces()
     {
-        if (Regular != default || Bold != default || Italic != default) return this;
+        if (Regular != default || Bold != default || Italic != default)
+        {
+            return this;
+        }
+
         return this with
         {
             Regular = FontId.Regular,
@@ -65,9 +69,19 @@ public record struct RichTextStyle
 
     internal readonly FontId Face(RichMark marks)
     {
-        if ((marks & RichMark.Code) != 0 && Code is { } code) return code;
+        if ((marks & RichMark.Code) != 0 && Code is { } code)
+        {
+            return code;
+        }
+
         bool bold = (marks & RichMark.Bold) != 0, italic = (marks & RichMark.Italic) != 0;
-        return bold ? italic ? BoldItalic : Bold : italic ? Italic : Regular;
+        return (bold, italic) switch
+        {
+            (true, true) => BoldItalic,
+            (true, false) => Bold,
+            (false, true) => Italic,
+            (false, false) => Regular,
+        };
     }
 }
 
@@ -90,20 +104,27 @@ public sealed partial class Ui<TMsg>
     /// Ctrl+click on a link, set <see cref="RichTextState.LinkAction"/> and deliver <paramref name="link"/>.
     /// It scrolls; give it a height (or <c>Grow</c>). Without one it is four lines tall.
     /// </summary>
-    private Element<TMsg> RichTextEditorCore(RichTextState state, TMsg changed, TMsg link, RichTextStyle style = default, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> RichTextEditorCore(
+        RichTextState state, TMsg changed, TMsg link, RichTextStyle style = default, string? placeholder = null,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return RichTextEditor(state, changed, link, hasLink: true, style, placeholder);
     }
 
     /// <inheritdoc cref="RichTextEditor(RichTextState, TMsg, TMsg, RichTextStyle, string?)"/>
-    private Element<TMsg> RichTextEditorCore(RichTextState state, TMsg changed, RichTextStyle style = default, string? placeholder = null, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> RichTextEditorCore(
+        RichTextState state, TMsg changed, RichTextStyle style = default, string? placeholder = null,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return RichTextEditor(state, changed, default, hasLink: false, style, placeholder);
     }
 
-    private Element<TMsg> RichTextEditor(RichTextState state, TMsg changed, TMsg link, bool hasLink, RichTextStyle style, string? placeholder)
+    private Element<TMsg> RichTextEditor(
+        RichTextState state, TMsg changed, TMsg link, bool hasLink, RichTextStyle style, string? placeholder)
     {
         ArgumentNullException.ThrowIfNull(state);
         style = style.WithFaces();
@@ -111,144 +132,235 @@ public sealed partial class Ui<TMsg>
         ColorF color = style.Color.A > 0 ? style.Color : Theme.Text;
         ColorF linkColor = style.LinkColor.A > 0 ? style.LinkColor : Theme.Accent;
 
-        Element<TMsg> root = ColumnCore().Scroll().Scrollbars().MinHeight(MathF.Ceiling(size * 1.35f) * 4 + 20).Padding(12, 10).Fill(Theme.Field).Border(1, Theme.FieldBorder).Radius(Theme.Radius);
-        ref ElementDesc<TMsg> d = ref Items[root.Index];
-        d.Part = ControlPart.RichText;
-        d.Control = state;
-        d.Click = changed;
-        d.Role = UI.Role.TextField;
-        d.Label = placeholder;
-        d.LabelIsFallback = true;
-        d.RichShape = state.ShapeVersion;
-        d.RichLink = link;
-        d.HasRichLink = hasLink;
+        Element<TMsg> root = ColumnCore().Scroll().Scrollbars().MinHeight((MathF.Ceiling(size * 1.35f) * 4) + 20)
+            .Padding(12, 10).Fill(Theme.Field).Border(1, Theme.FieldBorder).Radius(Theme.Radius);
+        ref ElementDesc<TMsg> desc = ref Items[root.Index];
+        desc.Part = ControlPart.RichText;
+        desc.Control = state;
+        desc.Click = changed;
+        desc.Role = Role.TextField;
+        desc.Label = placeholder;
+        desc.LabelIsFallback = true;
+        desc.RichShape = state.ShapeVersion;
+        desc.RichLink = link;
+        desc.HasRichLink = hasLink;
         bool showPlaceholder = state.IsEmpty && state.Preedit.IsEmpty && !string.IsNullOrEmpty(placeholder);
         using (root.Begin())
         {
-            RichBlockKind before = (RichBlockKind)255;
-            for (int b = 0; b < state.BlockCount; b++)
+            var before = (RichBlockKind)255;
+            string? shownPlaceholder = showPlaceholder ? placeholder : null;
+            for (int blockIndex = 0; blockIndex < state.BlockCount; blockIndex++)
             {
-                RichBlock block = state.Block(b);
-                RichBlockRow(state, b, block, before, in style, size, color, linkColor, showPlaceholder ? placeholder : null,
+                RichBlock block = state.Block(blockIndex);
+                RichBlockRow(
+                    state, blockIndex, block, before, in style, size, color, linkColor, shownPlaceholder,
                     editable: true);
                 before = block.Kind;
             }
         }
+
         return root;
     }
 
-    private void RichBlockRow(RichTextState state, int b, RichBlock block, RichBlockKind before, in RichTextStyle style,
+    private void RichBlockRow(
+        RichTextState state, int blockIndex, RichBlock block, RichBlockKind before, in RichTextStyle style,
         float size, ColorF color, ColorF linkColor, string? placeholder, bool editable)
     {
         // Space above: none at the top, a little between items of one list, more between other blocks.
         float listSpace = style.ListSpace > 0 ? style.ListSpace : 2;
         float blockSpace = size * (style.BlockSpace > 0 ? style.BlockSpace : 0.6f);
-        float top = b == 0 ? 0 : block.IsList && (before is RichBlockKind.Bullet or RichBlockKind.Numbered) ? listSpace
-            : block.Kind == RichBlockKind.Quote && before == RichBlockKind.Quote ? 4
-            : block.IsHeading ? size * (0.4f + 0.6f * RichHeadingScale(block.HeadingLevel)) : blockSpace;
+        float top;
+        if (blockIndex == 0)
+        {
+            top = 0;
+        }
+        else if (block.IsList && (before is RichBlockKind.Bullet or RichBlockKind.Numbered))
+        {
+            top = listSpace;
+        }
+        else if (block.Kind == RichBlockKind.Quote && before == RichBlockKind.Quote)
+        {
+            top = 4;
+        }
+        else if (block.IsHeading)
+        {
+            top = size * (0.4f + (0.6f * RichHeadingScale(block.HeadingLevel)));
+        }
+        else
+        {
+            top = blockSpace;
+        }
+
         float indent = block.IsList ? block.Level * RichIndent : 0;
-        Element<TMsg> row = RowCore().Key(state.BlockId(b)).Padding(new Edges(indent, top, 0, 0)).AlignItems(Align.Start);
+        Element<TMsg> row = RowCore().Key(state.BlockId(blockIndex)).Padding(new Edges(indent, top, 0, 0))
+            .AlignItems(Align.Start);
         using (row.Begin())
         {
             if (block.Kind == RichBlockKind.Numbered)
-                Text($"{state.ListNumber(b)}.").Key(1).Width(RichIndent).Padding(new Edges(0, 0, 6, 0)).TextAlign(TextAlign.End)
-                    .Font(style.Regular).FontSize(size).TextColor(color).Role(UI.Role.Decoration);
+            {
+                Text($"{state.ListNumber(blockIndex)}.").Key(1).Width(RichIndent).Padding(new Edges(0, 0, 6, 0))
+                    .TextAlign(TextAlign.End).Font(style.Regular).FontSize(size).TextColor(color).Role(Role.Decoration);
+            }
             else if (block.Kind == RichBlockKind.Bullet)
             {
                 // Drawn, not a glyph: a dot, a ring, a square by level, centred on the first line.
                 float dot = MathF.Round(size * 0.36f);
-                using (RowCore().Key(1).Width(RichIndent).Height(MathF.Round(size * (style.LineHeight > 0 ? style.LineHeight : 1.36f))).AlignItems(Align.Center).Justify(Justify.End)
-                    .Padding(new Edges(0, 0, 8, 0)).Role(UI.Role.Decoration).Begin())
+                float lineHeight = style.LineHeight > 0 ? style.LineHeight : 1.36f;
+                using (RowCore().Key(1).Width(RichIndent).Height(MathF.Round(size * lineHeight))
+                    .AlignItems(Align.Center).Justify(Justify.End)
+                    .Padding(new Edges(0, 0, 8, 0)).Role(Role.Decoration).Begin())
                 {
                     Element<TMsg> bullet = BoxCore().Key(1).Size(dot, dot);
                     switch (block.Level % 3)
                     {
-                        case 0: bullet.Radius(dot / 2).Fill(color); break;
-                        case 1: bullet.Radius(dot / 2).Border(1, color); break;
-                        default: bullet.Fill(color); break;
+                        case 0:
+                            bullet.Radius(dot / 2).Fill(color);
+                            break;
+                        case 1:
+                            bullet.Radius(dot / 2).Border(1, color);
+                            break;
+                        default:
+                            bullet.Fill(color);
+                            break;
                     }
                 }
             }
             else if (block.Kind == RichBlockKind.Quote)
             {
-                BoxCore().Key(2).Width(3).FillHeight().Radius(1.5f).Fill(style.RuleColor.A > 0 ? style.RuleColor : Theme.Border).Role(UI.Role.Decoration);
+                BoxCore().Key(2).Width(3).FillHeight().Radius(1.5f)
+                    .Fill(style.RuleColor.A > 0 ? style.RuleColor : Theme.Border).Role(Role.Decoration);
                 BoxCore().Key(3).Width(10);
             }
-            Element<TMsg> para = ParagraphCore().Key(4).Wrap().Grow().Font(style.Regular).FontSize(size).TextColor(color);
+
+            Element<TMsg> para = ParagraphCore().Key(4).Wrap().Grow().Font(style.Regular).FontSize(size)
+                .TextColor(color);
             if (style.LineHeight > 0 && !block.IsHeading)
+            {
                 para.LineHeight(style.LineHeight);
+            }
+
             if (editable)
             {
-                ref ElementDesc<TMsg> p = ref Items[para.Index];
-                p.Part = ControlPart.RichBlock;
-                p.OptionIndex = b;
+                ref ElementDesc<TMsg> paraDesc = ref Items[para.Index];
+                paraDesc.Part = ControlPart.RichBlock;
+                paraDesc.OptionIndex = blockIndex;
             }
+
             if (block.Kind == RichBlockKind.Code)
             {
-                para.Font(style.Code ?? style.Regular).Fill(style.CodeFill.A > 0 ? style.CodeFill : Theme.Hover).Radius(4).Padding(8, 6);
+                para.Font(style.Code ?? style.Regular).Fill(style.CodeFill.A > 0 ? style.CodeFill : Theme.Hover)
+                    .Radius(4).Padding(8, 6);
             }
-            else if (block.Kind == RichBlockKind.Quote) para.TextColor(style.QuoteColor.A > 0 ? style.QuoteColor : Theme.MutedText);
-            else if (block.IsHeading) para.Font(style.Bold).FontSize(MathF.Round(size * RichHeadingScale(block.HeadingLevel)));
+            else if (block.Kind == RichBlockKind.Quote)
+            {
+                para.TextColor(style.QuoteColor.A > 0 ? style.QuoteColor : Theme.MutedText);
+            }
+            else if (block.IsHeading)
+            {
+                para.Font(style.Bold).FontSize(MathF.Round(size * RichHeadingScale(block.HeadingLevel)));
+            }
+
             using (para.Begin())
             {
                 if (placeholder != null)
                 {
                     Items[para.Index].ShowsPlaceholder = true;
-                    Span(placeholder).TextColor(color with { A = color.A * ElementTree<TMsg>.PlaceholderAlpha }); // as a text field dims it
+                    // as a text field dims it
+                    Span(placeholder).TextColor(color with { A = color.A * ElementTree<TMsg>.PlaceholderAlpha });
                 }
-                else RichSpans(state, b, block, in style, linkColor);
+                else
+                {
+                    RichSpans(state, blockIndex, block, in style, linkColor);
+                }
             }
         }
     }
 
     // One span per run of equal attributes; the composition, at the caret, gets one of its own.
-    private void RichSpans(RichTextState state, int b, RichBlock block, in RichTextStyle style, ColorF linkColor)
+    private void RichSpans(
+        RichTextState state, int blockIndex, RichBlock block, in RichTextStyle style, ColorF linkColor)
     {
-        int start = state.BlockStart(b), end = state.BlockEnd(b);
+        int start = state.BlockStart(blockIndex), end = state.BlockEnd(blockIndex);
         ReadOnlySpan<char> text = state.RawText;
         ReadOnlySpan<char> preedit = state.Preedit;
-        int composeAt = !preedit.IsEmpty && state.BlockOf(state.Caret) == b ? state.Caret : -1;
+        int composeAt = !preedit.IsEmpty && state.BlockOf(state.Caret) == blockIndex ? state.Caret : -1;
         bool code = block.Kind == RichBlockKind.Code;
         RichMark heading = block.IsHeading ? RichMark.Bold : RichMark.None; // a heading is set bold
-        int i = start;
-        while (i < end || i == composeAt)
+        int runStart = start;
+        while (runStart < end || runStart == composeAt)
         {
-            if (i == composeAt)
+            if (runStart == composeAt)
             {
                 RichSpan(preedit, (state.TypingMarks & ~RichMark.Link) | heading, 0, in style, linkColor, code, state);
                 composeAt = -1;
-                if (i == end) break;
+                if (runStart == end)
+                {
+                    break;
+                }
             }
-            uint attr = state.AttrAt(i);
-            int j = i + 1;
-            while (j < end && state.AttrAt(j) == attr && j != composeAt) j++;
-            RichSpan(text[i..j], RichTextState.Marks(attr) | heading, RichTextState.LinkId(attr), in style, linkColor, code, state);
-            i = j;
+
+            uint attr = state.AttrAt(runStart);
+            int runEnd = runStart + 1;
+            while (runEnd < end && state.AttrAt(runEnd) == attr && runEnd != composeAt)
+            {
+                runEnd++;
+            }
+
+            RichSpan(
+                text[runStart..runEnd], RichTextState.Marks(attr) | heading, RichTextState.LinkId(attr), in style,
+                linkColor, code, state);
+            runStart = runEnd;
         }
     }
 
-    private void RichSpan(ReadOnlySpan<char> chars, RichMark marks, int link, in RichTextStyle style, ColorF linkColor, bool codeBlock, RichTextState state)
+    private void RichSpan(
+        ReadOnlySpan<char> chars, RichMark marks, int link, in RichTextStyle style, ColorF linkColor, bool codeBlock,
+        RichTextState state)
     {
         int start = CharCount;
         AppendChars(chars);
         Span<char> written = Chars.AsSpan(start, chars.Length);
         written.Replace(RichTextState.LineBreak, '\n'); // a line break inside the block
         Element<TMsg> span = NewSpan(start);
-        if (codeBlock && style.Code is { } mono) span.Font(mono);
-        else span.Font(style.Face(marks));
+        if (codeBlock && style.Code is { } mono)
+        {
+            span.Font(mono);
+        }
+        else
+        {
+            span.Font(style.Face(marks));
+        }
+
         if ((marks & RichMark.Code) != 0 && !codeBlock)
         {
             span.Fill(style.InlineCodeFill.A > 0 ? style.InlineCodeFill : Theme.Hover)
                 .Radius(style.InlineCodeRadius > 0 ? style.InlineCodeRadius : 3);
             if (style.InlineCodePadding != default)
+            {
                 span.Padding(style.InlineCodePadding);
+            }
+
             if (style.CodeSize > 0)
+            {
                 span.FontSize(style.CodeSize);
+            }
         }
+
         TextDecoration deco = TextDecoration.None;
-        if ((marks & RichMark.Underline) != 0 || link != 0) deco |= TextDecoration.Underline;
-        if ((marks & RichMark.Strikethrough) != 0) deco |= TextDecoration.Strikethrough;
+        if ((marks & RichMark.Underline) != 0 || link != 0)
+        {
+            deco |= TextDecoration.Underline;
+        }
+
+        if ((marks & RichMark.Strikethrough) != 0)
+        {
+            deco |= TextDecoration.Strikethrough;
+        }
+
         Items[span.Index].Decoration = deco;
-        if (link != 0) span.TextColor(linkColor);
+        if (link != 0)
+        {
+            span.TextColor(linkColor);
+        }
     }
 }

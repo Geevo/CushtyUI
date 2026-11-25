@@ -1,22 +1,39 @@
 using System.Globalization;
 using System.Text;
 using GpuCs.Platform;
-using GpuCs.UI;
 using GpuCs.Text;
+using GpuCs.UI;
 
 namespace GpuCs.Platform.AtSpi;
 
 // The objects: requests from clients, answered from the semantic tree, and change events.
 public sealed unsafe partial class AtSpiBridge
 {
-    private const string Accessible = "org.a11y.atspi.Accessible", Application = "org.a11y.atspi.Application",
-        Component = "org.a11y.atspi.Component", ActionIface = "org.a11y.atspi.Action", ValueIface = "org.a11y.atspi.Value",
-        TextIface = "org.a11y.atspi.Text", EditableText = "org.a11y.atspi.EditableText",
-        Hypertext = "org.a11y.atspi.Hypertext", Hyperlink = "org.a11y.atspi.Hyperlink",
-        Properties = "org.freedesktop.DBus.Properties", EventObject = "org.a11y.atspi.Event.Object";
+    private const string Accessible = "org.a11y.atspi.Accessible";
+    private const string Application = "org.a11y.atspi.Application";
+    private const string Component = "org.a11y.atspi.Component";
+    private const string ActionIface = "org.a11y.atspi.Action";
+    private const string ValueIface = "org.a11y.atspi.Value";
+    private const string TextIface = "org.a11y.atspi.Text";
+    private const string EditableText = "org.a11y.atspi.EditableText";
+    private const string Hypertext = "org.a11y.atspi.Hypertext";
+    private const string Hyperlink = "org.a11y.atspi.Hyperlink";
+    private const string Properties = "org.freedesktop.DBus.Properties";
+    private const string EventObject = "org.a11y.atspi.Event.Object";
 
     [Flags]
-    private enum Ifaces : ushort { Accessible = 1, Application = 2, Component = 4, Action = 8, Value = 16, Text = 32, EditableText = 64, Hypertext = 128, Hyperlink = 256 }
+    private enum Ifaces : ushort
+    {
+        Accessible = 1,
+        Application = 2,
+        Component = 4,
+        Action = 8,
+        Value = 16,
+        Text = 32,
+        EditableText = 64,
+        Hypertext = 128,
+        Hyperlink = 256,
+    }
 
     /// <summary>The semantic tree read once, with lookups by visual id and children per element.</summary>
     private sealed class View
@@ -36,34 +53,43 @@ public sealed unsafe partial class AtSpiBridge
             IndexInParent = new int[nodes.Count];
             for (int i = 0; i < nodes.Count; i++)
             {
-                SemanticNode n = nodes[i];
-                Index[n.VisualId] = i;
-                if (n.Is(SemanticState.Focused)) Focused = i;
-                if (n.Parent < 0)
+                SemanticNode node = nodes[i];
+                Index[node.VisualId] = i;
+                if (node.Is(SemanticState.Focused))
+                {
+                    Focused = i;
+                }
+
+                if (node.Parent < 0)
                 {
                     IndexInParent[i] = Roots.Count;
                     Roots.Add(i);
                     continue;
                 }
-                List<int> siblings = Children[n.Parent] ??= [];
+
+                List<int> siblings = Children[node.Parent] ??= [];
                 IndexInParent[i] = siblings.Count;
                 siblings.Add(i);
             }
         }
 
-        public int ChildCount(int i) => i < 0 ? Roots.Count : Children[i]?.Count ?? 0;
+        public int ChildCount(int index) => index < 0 ? Roots.Count : Children[index]?.Count ?? 0;
 
-        public int Child(int i, int k)
+        public int Child(int index, int position)
         {
-            List<int>? c = i < 0 ? Roots : Children[i];
-            return c != null && (uint)k < (uint)c.Count ? c[k] : -2;
+            List<int>? children = index < 0 ? Roots : Children[index];
+            return children != null && (uint)position < (uint)children.Count ? children[position] : -2;
         }
 
         /// <summary>The window an element is in (its root).</summary>
-        public int RootOf(int i)
+        public int RootOf(int index)
         {
-            while (Nodes[i].Parent >= 0) i = Nodes[i].Parent;
-            return i;
+            while (Nodes[index].Parent >= 0)
+            {
+                index = Nodes[index].Parent;
+            }
+
+            return index;
         }
     }
 
@@ -72,13 +98,17 @@ public sealed unsafe partial class AtSpiBridge
 
     private View BuildView()
     {
-        var v = new View(_tree.GetSemantics());
-        if (v.Nodes.Count > 0) _mainFrameId = v.Nodes[0].VisualId;
-        return v;
+        var view = new View(_tree.GetSemantics());
+        if (view.Nodes.Count > 0)
+        {
+            ActiveFrameNow = view.Nodes[0].VisualId;
+        }
+
+        return view;
     }
 
     /// <summary>Visual id of the active window, or -1.</summary>
-    private int ActiveFrameNow => _frames?.ActiveFrame ?? (_active ? _mainFrameId : -1);
+    private int ActiveFrameNow { get => _frames?.ActiveFrame ?? (WindowActive ? field : -1); set; } = -1;
 
     private View CurrentView() => _view ??= BuildView();
 
@@ -87,169 +117,260 @@ public sealed unsafe partial class AtSpiBridge
         public string Name { get; } = name;
     }
 
-    private static string PathOf(View v, int i) => i < 0 ? RootPath : NodePrefix + v.Nodes[i].VisualId.ToString(CultureInfo.InvariantCulture);
+    private static string PathOf(View view, int index)
+        => index < 0 ? RootPath : NodePrefix + view.Nodes[index].VisualId.ToString(CultureInfo.InvariantCulture);
 
-    private void WriteRef(View v, int i)
+    private void WriteRef(View view, int index)
     {
-        if (i == -2) _w.Reference("", NullPath);
-        else _w.Reference(_bus, PathOf(v, i));
+        if (index == -2)
+        {
+            _writer.Reference("", NullPath);
+        }
+        else
+        {
+            _writer.Reference(BusName, PathOf(view, index));
+        }
     }
 
     // Requests ---------------------------------------------------------------------------------------
 
-    private int OnMessage(nint msg)
+    private int OnMessage(nint message)
     {
-        int type = DBus.dbus_message_get_type(msg);
-        string iface = DBus.Str(DBus.dbus_message_get_interface(msg)) ?? "";
-        string member = DBus.Str(DBus.dbus_message_get_member(msg)) ?? "";
+        int type = DBus.dbus_message_get_type(message);
+        string interfaceName = DBus.Str(DBus.dbus_message_get_interface(message)) ?? "";
+        string member = DBus.Str(DBus.dbus_message_get_member(message)) ?? "";
         if (type == DBus.MessageSignal)
         {
-            if (iface == "org.a11y.atspi.Registry") OnRegistrySignal(msg, member);
+            if (interfaceName == "org.a11y.atspi.Registry")
+            {
+                OnRegistrySignal(message, member);
+            }
+
             return DBus.HandlerNotYetHandled;
         }
-        if (type != DBus.MessageMethodCall) return DBus.HandlerNotYetHandled;
-        string path = DBus.Str(DBus.dbus_message_get_path(msg)) ?? "";
+
+        if (type != DBus.MessageMethodCall)
+        {
+            return DBus.HandlerNotYetHandled;
+        }
+
+        string path = DBus.Str(DBus.dbus_message_get_path(message)) ?? "";
         RequestsHandled++;
-        if (_trace) Console.Error.WriteLine($"[gpu-cs] accessibility: {path} {iface}.{member}({DBus.Str(DBus.dbus_message_get_signature(msg))})");
+        if (_trace)
+        {
+            string? signature = DBus.Str(DBus.dbus_message_get_signature(message));
+            Console.Error.WriteLine($"[gpu-cs] accessibility: {path} {interfaceName}.{member}({signature})");
+        }
+
         nint reply = 0;
-        string? errorName = null, errorText = null;
+        string? errorName = null;
+        string? errorText = null;
         try
         {
-            reply = Handle(msg, path, iface, member);
-            if (reply == 0) (errorName, errorText) = ("org.freedesktop.DBus.Error.UnknownMethod", $"no {iface}.{member} on {path}");
+            reply = Handle(message, path, interfaceName, member);
+            if (reply == 0)
+            {
+                errorName = "org.freedesktop.DBus.Error.UnknownMethod";
+                errorText = $"no {interfaceName}.{member} on {path}";
+            }
         }
-        catch (DBusErrorException e) { (errorName, errorText) = (e.Name, e.Message); }
-        catch (ArgumentException e) { (errorName, errorText) = ("org.freedesktop.DBus.Error.InvalidArgs", e.Message); }
-        catch (Exception e) { (errorName, errorText) = ("org.freedesktop.DBus.Error.Failed", e.Message); }
+        catch (DBusErrorException error)
+        {
+            (errorName, errorText) = (error.Name, error.Message);
+        }
+        catch (ArgumentException error)
+        {
+            (errorName, errorText) = ("org.freedesktop.DBus.Error.InvalidArgs", error.Message);
+        }
+        catch (Exception error)
+        {
+            (errorName, errorText) = ("org.freedesktop.DBus.Error.Failed", error.Message);
+        }
+
         if (errorName != null)
         {
-            if (reply != 0) DBus.dbus_message_unref(reply);
-            if (_trace) Console.Error.WriteLine($"[gpu-cs] accessibility:   error {errorName}: {errorText}");
-            byte* n = DBus.Utf8(errorName), t = DBus.Utf8(errorText ?? "");
-            reply = DBus.dbus_message_new_error(msg, n, t);
-            DBus.Free(n);
-            DBus.Free(t);
+            if (reply != 0)
+            {
+                DBus.dbus_message_unref(reply);
+            }
+
+            if (_trace)
+            {
+                Console.Error.WriteLine($"[gpu-cs] accessibility:   error {errorName}: {errorText}");
+            }
+
+            byte* errorNameText = DBus.Utf8(errorName), errorMessageText = DBus.Utf8(errorText ?? "");
+            reply = DBus.dbus_message_new_error(message, errorNameText, errorMessageText);
+            DBus.Free(errorNameText);
+            DBus.Free(errorMessageText);
         }
-        if (DBus.dbus_message_get_no_reply(msg) == 0) DBus.dbus_connection_send(_connection, reply, null);
+
+        if (DBus.dbus_message_get_no_reply(message) == 0)
+        {
+            DBus.dbus_connection_send(_connection, reply, null);
+        }
+
         DBus.dbus_message_unref(reply);
         return DBus.HandlerHandled;
     }
 
-    private void OnRegistrySignal(nint msg, string member)
+    private void OnRegistrySignal(nint message, string member)
     {
-        _r.Begin(msg);
+        _reader.Begin(message);
         if (member == "EventListenerRegistered")
         {
-            string bus = _r.String(), ev = _r.String();
+            string bus = _reader.String(), ev = _reader.String();
             _listeners.Add((bus, ev));
         }
         else if (member == "EventListenerDeregistered")
         {
-            string bus = _r.String(), ev = _r.String();
+            string bus = _reader.String(), ev = _reader.String();
             // When a client leaves, the registry sends one signal with an empty event: all of that bus's listeners.
             for (int i = _listeners.Count - 1; i >= 0; i--)
+            {
                 if (_listeners[i].Bus == bus && (ev.Length == 0 || _listeners[i].Event == ev))
                 {
                     _listeners.RemoveAt(i);
-                    if (ev.Length != 0) break;
+                    if (ev.Length != 0)
+                    {
+                        break;
+                    }
                 }
+            }
         }
-        bool was = _listening;
-        _listening = _listeners.Count > 0;
-        if (_listening && !was)
+
+        bool was = Listening;
+        Listening = _listeners.Count > 0;
+        if (Listening && !was)
         {
             // Start from what is there now; changes from here on are announced.
             _published = BuildView();
             _publishedVersion = _tree.SemanticVersion;
             _activeFrameSent = int.MinValue; // announce the windows' state to the newcomer
         }
-        if (!_listening) _published = null;
-        if (_trace) Console.Error.WriteLine($"[gpu-cs] accessibility: {member}, {_listeners.Count} listeners");
+
+        if (!Listening)
+        {
+            _published = null;
+        }
+
+        if (_trace)
+        {
+            Console.Error.WriteLine($"[gpu-cs] accessibility: {member}, {_listeners.Count} listeners");
+        }
     }
 
-    private nint NewReply(nint msg)
+    private nint NewReply(nint message)
     {
-        nint reply = DBus.dbus_message_new_method_return(msg);
-        _w.Begin(reply);
+        nint reply = DBus.dbus_message_new_method_return(message);
+        _writer.Begin(reply);
         return reply;
     }
 
-    private nint Handle(nint msg, string path, string iface, string member)
+    private nint Handle(nint message, string path, string interfaceName, string member)
     {
-        _r.Begin(msg);
-        if (iface == "org.freedesktop.DBus.Introspectable" && member == "Introspect")
+        _reader.Begin(message);
+        if (interfaceName == "org.freedesktop.DBus.Introspectable" && member == "Introspect")
         {
-            nint reply = NewReply(msg);
-            _w.String(Introspection);
+            nint reply = NewReply(message);
+            _writer.String(Introspection);
             return reply;
         }
+
         if (path == "/org/a11y/atspi/cache")
         {
-            if (member != "GetItems") return 0;
-            nint reply = NewReply(msg);
-            _w.EmptyArray("((so)(so)(so)iiassusau)");
+            if (member != "GetItems")
+            {
+                return 0;
+            }
+
+            nint reply = NewReply(message);
+            _writer.EmptyArray("((so)(so)(so)iiassusau)");
             return reply;
         }
-        View v = CurrentView();
+
+        View view = CurrentView();
         bool hyperlink = path.StartsWith(HyperlinkPrefix, StringComparison.Ordinal);
-        int i = hyperlink ? ResolveHyperlink(v, path) : Resolve(v, path);
-        Ifaces has = hyperlink ? Ifaces.Hyperlink : InterfacesOf(v, i);
-        if (iface == Properties)
+        int index = hyperlink ? ResolveHyperlink(view, path) : Resolve(view, path);
+        Ifaces has = hyperlink ? Ifaces.Hyperlink : InterfacesOf(view, index);
+        if (interfaceName == Properties)
         {
-            string target = member is "Get" or "GetAll" or "Set" ? _r.String() : "";
-            if (!Has(has, target)) throw new DBusErrorException("org.freedesktop.DBus.Error.UnknownInterface", $"{path} has no {target}");
+            string target = member is "Get" or "GetAll" or "Set" ? _reader.String() : "";
+            if (!Has(has, target))
+            {
+                throw new DBusErrorException("org.freedesktop.DBus.Error.UnknownInterface", $"{path} has no {target}");
+            }
+
             return member switch
             {
-                "Get" => PropertyGet(msg, v, i, target, _r.String()),
-                "GetAll" => PropertyGetAll(msg, v, i, target),
-                "Set" => PropertySet(msg, v, i, target, _r.String()),
+                "Get" => PropertyGet(message, view, index, target, _reader.String()),
+                "GetAll" => PropertyGetAll(message, view, index, target),
+                "Set" => PropertySet(message, view, index, target, _reader.String()),
                 _ => 0,
             };
         }
-        if (!Has(has, iface)) return 0;
-        return iface switch
+
+        if (!Has(has, interfaceName))
         {
-            Accessible => HandleAccessible(msg, v, i, member),
+            return 0;
+        }
+
+        return interfaceName switch
+        {
+            Accessible => HandleAccessible(message, view, index, member),
             Application => member switch
             {
-                "GetLocale" => StringReply(msg, Locale),
-                "GetApplicationBusAddress" => StringReply(msg, ""), // no peer-to-peer connections
+                "GetLocale" => StringReply(message, Locale),
+                "GetApplicationBusAddress" => StringReply(message, ""), // no peer-to-peer connections
                 _ => 0,
             },
-            Component => HandleComponent(msg, v, i, member),
-            ActionIface => HandleAction(msg, v, i, member),
-            TextIface => HandleText(msg, v, i, member),
-            EditableText => HandleEditable(msg, v, i, member),
-            Hypertext => HandleHypertext(msg, v, i, member),
-            Hyperlink => HandleHyperlink(msg, v, i, member),
+            Component => HandleComponent(message, view, index, member),
+            ActionIface => HandleAction(message, view, index, member),
+            TextIface => HandleText(message, view, index, member),
+            EditableText => HandleEditable(message, view, index, member),
+            Hypertext => HandleHypertext(message, view, index, member),
+            Hyperlink => HandleHyperlink(message, view, index, member),
             _ => 0,
         };
     }
 
-    private const string Introspection = """
-        <!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
-        <node><interface name="org.a11y.atspi.Accessible"/><interface name="org.a11y.atspi.Component"/><interface name="org.freedesktop.DBus.Properties"/></node>
-        """;
+    private const string Introspection =
+        "<!DOCTYPE node PUBLIC \"-//freedesktop//DTD D-BUS Object Introspection 1.0//EN\" "
+        + "\"http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd\">\n"
+        + "<node><interface name=\"org.a11y.atspi.Accessible\"/><interface name=\"org.a11y.atspi.Component\"/>"
+        + "<interface name=\"org.freedesktop.DBus.Properties\"/></node>";
 
-    private static int Resolve(View v, string path)
+    private static int Resolve(View view, string path)
     {
-        if (path == RootPath) return -1;
+        if (path == RootPath)
+        {
+            return -1;
+        }
+
         if (path.StartsWith(NodePrefix, StringComparison.Ordinal)
             && int.TryParse(path.AsSpan(NodePrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int id)
-            && v.Index.TryGetValue(id, out int i))
-            return i;
+            && view.Index.TryGetValue(id, out int index))
+        {
+            return index;
+        }
+
         throw new DBusErrorException("org.freedesktop.DBus.Error.UnknownObject", $"{path} is gone");
     }
 
-    private static int ResolveHyperlink(View v, string path)
+    private static int ResolveHyperlink(View view, string path)
     {
-        if (int.TryParse(path.AsSpan(HyperlinkPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int id)
-            && v.Index.TryGetValue(id, out int i) && v.Nodes[i].Role == Role.Link)
-            return i;
+        ReadOnlySpan<char> digits = path.AsSpan(HyperlinkPrefix.Length);
+        if (int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out int id)
+            && view.Index.TryGetValue(id, out int index)
+            && view.Nodes[index].Role == Role.Link)
+        {
+            return index;
+        }
+
         throw new DBusErrorException("org.freedesktop.DBus.Error.UnknownObject", $"{path} is gone");
     }
 
-    private static bool Has(Ifaces has, string iface) => iface switch
+    private static bool Has(Ifaces has, string interfaceName) => interfaceName switch
     {
         Accessible => (has & Ifaces.Accessible) != 0,
         Application => (has & Ifaces.Application) != 0,
@@ -263,59 +384,108 @@ public sealed unsafe partial class AtSpiBridge
         _ => false,
     };
 
-    private static Ifaces InterfacesOf(View v, int i)
+    private static Ifaces InterfacesOf(View view, int index)
     {
-        if (i < 0) return Ifaces.Accessible | Ifaces.Application;
-        var has = Ifaces.Accessible | Ifaces.Component;
-        SemanticNode n = v.Nodes[i];
-        switch (n.Role)
+        if (index < 0)
         {
-            case Role.Slider or Role.ProgressBar or Role.Separator: has |= Ifaces.Value; break;
+            return Ifaces.Accessible | Ifaces.Application;
+        }
+
+        Ifaces has = Ifaces.Accessible | Ifaces.Component;
+        SemanticNode node = view.Nodes[index];
+        switch (node.Role)
+        {
+            case Role.Slider or Role.ProgressBar or Role.Separator:
+                has |= Ifaces.Value;
+                break;
             case Role.TextField or Role.PasswordText:
                 has |= Ifaces.Text | Ifaces.EditableText;
-                if (LinkCount(v, i) > 0) has |= Ifaces.Hypertext; // a rich editor's links
+                if (LinkCount(view, index) > 0)
+                {
+                    has |= Ifaces.Hypertext; // a rich editor's links
+                }
+
                 break;
-            case Role.SpinButton: has |= Ifaces.Value | Ifaces.Text | Ifaces.EditableText; break;
-            case Role.Text: has |= Ifaces.Text; if (LinkCount(v, i) > 0) has |= Ifaces.Hypertext; break;
-            case Role.ComboBox: has |= Ifaces.Text; break; // its value, read as the displayed text
+            case Role.SpinButton:
+                has |= Ifaces.Value | Ifaces.Text | Ifaces.EditableText;
+                break;
+            case Role.Text:
+                has |= Ifaces.Text;
+                if (LinkCount(view, index) > 0)
+                {
+                    has |= Ifaces.Hypertext;
+                }
+
+                break;
+            case Role.ComboBox:
+                has |= Ifaces.Text;
+                break; // its value, read as the displayed text
         }
-        if (ActionCount(v, i) > 0) has |= Ifaces.Action;
+
+        if (ActionCount(view, index) > 0)
+        {
+            has |= Ifaces.Action;
+        }
+
         return has;
     }
 
-    private static readonly string Locale = (Environment.GetEnvironmentVariable("LC_ALL") is { Length: > 0 } a ? a
-        : Environment.GetEnvironmentVariable("LANG") is { Length: > 0 } l ? l : "C").Split('.')[0];
+    private static readonly string Locale = ReadLocale();
 
-    private nint StringReply(nint msg, string s)
+    // LC_ALL, else LANG, else "C", without its encoding (en_GB.UTF-8 is en_GB).
+    private static string ReadLocale()
     {
-        nint reply = NewReply(msg);
-        _w.String(s);
+        string locale = "C";
+        if (Environment.GetEnvironmentVariable("LC_ALL") is { Length: > 0 } all)
+        {
+            locale = all;
+        }
+        else if (Environment.GetEnvironmentVariable("LANG") is { Length: > 0 } lang)
+        {
+            locale = lang;
+        }
+
+        return locale.Split('.')[0];
+    }
+
+    private nint StringReply(nint message, string text)
+    {
+        nint reply = NewReply(message);
+        _writer.String(text);
         return reply;
     }
 
-    private nint BoolReply(nint msg, bool b)
+    private nint BoolReply(nint message, bool value)
     {
-        nint reply = NewReply(msg);
-        _w.Bool(b);
+        nint reply = NewReply(message);
+        _writer.Bool(value);
         return reply;
     }
 
-    private nint IntReply(nint msg, int value)
+    private nint IntReply(nint message, int value)
     {
-        nint reply = NewReply(msg);
-        _w.Int32(value);
+        nint reply = NewReply(message);
+        _writer.Int32(value);
         return reply;
     }
 
     // Roles and states ----------------------------------------------------------------------------
 
-    private static (uint Role, string Name) RoleOf(View v, int i)
+    private static (uint Role, string Name) RoleOf(View view, int index)
     {
-        if (i < 0) return (75, "application");
-        SemanticNode n = v.Nodes[i];
-        bool inList = n.Parent >= 0 && v.Nodes[n.Parent].Role == Role.List;
-        if (inList && n.Role is Role.Text or Role.Button or Role.Group) return (32, "list item");
-        return n.Role switch
+        if (index < 0)
+        {
+            return (75, "application");
+        }
+
+        SemanticNode node = view.Nodes[index];
+        bool inList = node.Parent >= 0 && view.Nodes[node.Parent].Role == Role.List;
+        if (inList && node.Role is Role.Text or Role.Button or Role.Group)
+        {
+            return (32, "list item");
+        }
+
+        return node.Role switch
         {
             Role.Window => (23, "frame"),
             Role.Text => (29, "label"),
@@ -365,66 +535,168 @@ public sealed unsafe partial class AtSpiBridge
     }
 
     // AT-SPI state numbers.
-    private const int Active = 1, Busy = 3, Checkable = 41, Checked = 4, Collapsed = 5, Editable = 7, Enabled = 8, Expandable = 9,
-        Expanded = 10, Focusable = 11, Focused = 12, Horizontal = 14, Pressed = 20, Selectable = 22, Selected = 23, Sensitive = 24,
-        Showing = 25, SingleLine = 26, Visible = 30, Indeterminate = 32, MultiLine = 17, IsDefault = 39, SelectableText = 38, HasPopup = 42, ReadOnly = 43, InvalidEntry = 36, Modal = 16;
+    private const int Active = 1;
+    private const int Busy = 3;
+    private const int Checkable = 41;
+    private const int Checked = 4;
+    private const int Collapsed = 5;
+    private const int Editable = 7;
+    private const int Enabled = 8;
+    private const int Expandable = 9;
+    private const int Expanded = 10;
+    private const int Focusable = 11;
+    private const int Focused = 12;
+    private const int Horizontal = 14;
+    private const int Pressed = 20;
+    private const int Selectable = 22;
+    private const int Selected = 23;
+    private const int Sensitive = 24;
+    private const int Showing = 25;
+    private const int SingleLine = 26;
+    private const int Visible = 30;
+    private const int Indeterminate = 32;
+    private const int MultiLine = 17;
+    private const int IsDefault = 39;
+    private const int SelectableText = 38;
+    private const int HasPopup = 42;
+    private const int ReadOnly = 43;
+    private const int InvalidEntry = 36;
+    private const int Modal = 16;
 
-    private ulong StatesOf(View v, int i)
+    private ulong StatesOf(View view, int index)
     {
-        if (i < 0) return 0;
-        SemanticNode n = v.Nodes[i];
-        ulong s = n.Is(SemanticState.Disabled) ? 0 : Bit(Enabled) | Bit(Sensitive);
-        if (n.Is(SemanticState.Busy)) s |= Bit(Busy);
-        if (n.Is(SemanticState.Invalid) && n.Role != Role.Image) s |= Bit(InvalidEntry);
-        if (n.Is(SemanticState.Visible)) s |= Bit(Visible) | Bit(Showing);
-        if (n.Is(SemanticState.Focusable)) s |= Bit(Focusable);
-        if (n.Is(SemanticState.Focused)) s |= Bit(Focused);
-        if (n.Is(SemanticState.Pressed)) s |= Bit(Pressed);
-        if (n.Is(SemanticState.SelectableText)) s |= Bit(SelectableText);
-        if (n.Is(SemanticState.Default)) s |= Bit(IsDefault);
-        switch (n.Role)
+        if (index < 0)
+        {
+            return 0;
+        }
+
+        SemanticNode node = view.Nodes[index];
+        ulong states = node.Is(SemanticState.Disabled) ? 0 : Bit(Enabled) | Bit(Sensitive);
+        if (node.Is(SemanticState.Busy))
+        {
+            states |= Bit(Busy);
+        }
+
+        if (node.Is(SemanticState.Invalid) && node.Role != Role.Image)
+        {
+            states |= Bit(InvalidEntry);
+        }
+
+        if (node.Is(SemanticState.Visible))
+        {
+            states |= Bit(Visible) | Bit(Showing);
+        }
+
+        if (node.Is(SemanticState.Focusable))
+        {
+            states |= Bit(Focusable);
+        }
+
+        if (node.Is(SemanticState.Focused))
+        {
+            states |= Bit(Focused);
+        }
+
+        if (node.Is(SemanticState.Pressed))
+        {
+            states |= Bit(Pressed);
+        }
+
+        if (node.Is(SemanticState.SelectableText))
+        {
+            states |= Bit(SelectableText);
+        }
+
+        if (node.Is(SemanticState.Default))
+        {
+            states |= Bit(IsDefault);
+        }
+
+        switch (node.Role)
         {
             case Role.Window:
-                s |= Bit(Visible) | Bit(Showing);
-                if (n.VisualId == ActiveFrameNow) s |= Bit(Active);
+                states |= Bit(Visible) | Bit(Showing);
+                if (node.VisualId == ActiveFrameNow)
+                {
+                    states |= Bit(Active);
+                }
+
                 break;
             case Role.Checkbox or Role.Switch or Role.RadioButton or Role.CheckMenuItem:
-                s |= Bit(Checkable);
-                if (n.Is(SemanticState.Checked)) s |= Bit(Checked);
+                states |= Bit(Checkable);
+                if (node.Is(SemanticState.Checked))
+                {
+                    states |= Bit(Checked);
+                }
+
                 break;
-            case Role.Tab or Role.Option or Role.TableRow or Role.TableCell when n.Role is not (Role.TableRow or Role.TableCell) || n.Is(SemanticState.Focusable):
-                s |= Bit(Selectable);
-                if (n.Is(SemanticState.Selected)) s |= Bit(Selected);
+            case Role.Tab or Role.Option or Role.TableRow or Role.TableCell
+                when node.Role is not (Role.TableRow or Role.TableCell) || node.Is(SemanticState.Focusable):
+                states |= Bit(Selectable);
+                if (node.Is(SemanticState.Selected))
+                {
+                    states |= Bit(Selected);
+                }
+
                 break;
             case Role.TreeItem:
-                s |= Bit(Selectable);
-                if (n.Is(SemanticState.Selected)) s |= Bit(Selected);
-                if (n.Is(SemanticState.Expandable)) s |= Bit(Expandable) | Bit(n.Is(SemanticState.Expanded) ? Expanded : Collapsed);
+                states |= Bit(Selectable);
+                if (node.Is(SemanticState.Selected))
+                {
+                    states |= Bit(Selected);
+                }
+
+                if (node.Is(SemanticState.Expandable))
+                {
+                    states |= Bit(Expandable) | Bit(node.Is(SemanticState.Expanded) ? Expanded : Collapsed);
+                }
+
                 break;
-            case Role.Button when n.Is(SemanticState.Expandable): // an expander's header
-                s |= Bit(Expandable) | Bit(n.Is(SemanticState.Expanded) ? Expanded : Collapsed);
+            case Role.Button when node.Is(SemanticState.Expandable): // an expander's header
+                states |= Bit(Expandable) | Bit(node.Is(SemanticState.Expanded) ? Expanded : Collapsed);
                 break;
             case Role.ComboBox:
-            case Role.MenuItem when n.Is(SemanticState.Expandable):
-                s |= Bit(Expandable) | Bit(HasPopup) | Bit(n.Is(SemanticState.Expanded) ? Expanded : Collapsed);
+            case Role.MenuItem when node.Is(SemanticState.Expandable):
+                states |= Bit(Expandable) | Bit(HasPopup) | Bit(node.Is(SemanticState.Expanded) ? Expanded : Collapsed);
                 break;
             case Role.ProgressBar:
-                s |= Bit(ReadOnly) | Bit(Horizontal);
-                if (n.Value == null) s |= Bit(Indeterminate);
+                states |= Bit(ReadOnly) | Bit(Horizontal);
+                if (node.Value == null)
+                {
+                    states |= Bit(Indeterminate);
+                }
+
                 break;
             case Role.TextField or Role.SpinButton or Role.PasswordText:
-                s |= Bit(Editable) | Bit(n.MultiLine ? MultiLine : SingleLine) | Bit(SelectableText);
+                states |= Bit(Editable) | Bit(node.MultiLine ? MultiLine : SingleLine) | Bit(SelectableText);
                 break;
             case Role.Slider:
-                s |= Bit(Horizontal);
+                states |= Bit(Horizontal);
                 break;
         }
+
         // An app's own control says these itself (Checked(null), Expanded, Selected).
-        if (n.Is(SemanticState.Mixed)) s |= Bit(Checkable) | Bit(Indeterminate);
-        if (n.Is(SemanticState.Expandable)) s |= Bit(Expandable) | Bit(n.Is(SemanticState.Expanded) ? Expanded : Collapsed);
-        if (n.Is(SemanticState.Selected)) s |= Bit(Selectable) | Bit(Selected);
-        if (n.Is(SemanticState.Modal)) s |= Bit(Modal);
-        return s;
+        if (node.Is(SemanticState.Mixed))
+        {
+            states |= Bit(Checkable) | Bit(Indeterminate);
+        }
+
+        if (node.Is(SemanticState.Expandable))
+        {
+            states |= Bit(Expandable) | Bit(node.Is(SemanticState.Expanded) ? Expanded : Collapsed);
+        }
+
+        if (node.Is(SemanticState.Selected))
+        {
+            states |= Bit(Selectable) | Bit(Selected);
+        }
+
+        if (node.Is(SemanticState.Modal))
+        {
+            states |= Bit(Modal);
+        }
+
+        return states;
     }
 
     private static ulong Bit(int state) => 1UL << state;
@@ -434,40 +706,71 @@ public sealed unsafe partial class AtSpiBridge
 
     // A node's actions: the one a click does, then expand and collapse for an expandable one, or increment and
     // decrement for a slider.
-    private static int ActionCount(View v, int i)
+    private static int ActionCount(View view, int index)
     {
-        if (i < 0) return 0;
-        SemanticNode n = v.Nodes[i];
-        int count = PrimaryAction(n) != null ? 1 : 0;
-        if (n.Is(SemanticState.Expandable) && n.Role is not (Role.ComboBox or Role.TreeItem)) count += 2;
-        if (n.Role == Role.Slider) count += 2;
+        if (index < 0)
+        {
+            return 0;
+        }
+
+        SemanticNode node = view.Nodes[index];
+        int count = PrimaryAction(node) != null ? 1 : 0;
+        if (node.Is(SemanticState.Expandable) && node.Role is not (Role.ComboBox or Role.TreeItem))
+        {
+            count += 2;
+        }
+
+        if (node.Role == Role.Slider)
+        {
+            count += 2;
+        }
+
         return count;
     }
 
-    private static string? ActionAt(View v, int i, int k)
+    private static string? ActionAt(View view, int index, int action)
     {
-        if (i < 0 || k < 0) return null;
-        SemanticNode n = v.Nodes[i];
-        string? primary = PrimaryAction(n);
+        if (index < 0 || action < 0)
+        {
+            return null;
+        }
+
+        SemanticNode node = view.Nodes[index];
+        string? primary = PrimaryAction(node);
         if (primary != null)
         {
-            if (k == 0) return primary;
-            k--;
+            if (action == 0)
+            {
+                return primary;
+            }
+
+            action--;
         }
-        if (n.Is(SemanticState.Expandable) && n.Role is not (Role.ComboBox or Role.TreeItem))
+
+        if (node.Is(SemanticState.Expandable) && node.Role is not (Role.ComboBox or Role.TreeItem))
         {
-            if (k < 2) return k == 0 ? "expand" : "collapse";
-            k -= 2;
+            if (action < 2)
+            {
+                return action == 0 ? "expand" : "collapse";
+            }
+
+            action -= 2;
         }
-        if (n.Role == Role.Slider && k < 2) return k == 0 ? "increment" : "decrement";
+
+        if (node.Role == Role.Slider && action < 2)
+        {
+            return action == 0 ? "increment" : "decrement";
+        }
+
         return null;
     }
 
-    private static string? PrimaryAction(SemanticNode n) => n.Role switch
+    private static string? PrimaryAction(SemanticNode node) => node.Role switch
     {
         Role.Checkbox or Role.Switch => "toggle",
         Role.Button or Role.MenuItem or Role.RadioButton or Role.Tab or Role.Option or Role.TreeItem => "click",
-        Role.TableRow or Role.ColumnHeader or Role.TableCell when n.Is(SemanticState.Focusable) => "click", // not a header row, nor a fixed title; a calendar day
+        // not a header row, nor a fixed title; a calendar day
+        Role.TableRow or Role.ColumnHeader or Role.TableCell when node.Is(SemanticState.Focusable) => "click",
         Role.CheckMenuItem => "toggle",
         Role.ComboBox => "press",
         Role.Link => "jump",
@@ -475,145 +778,188 @@ public sealed unsafe partial class AtSpiBridge
     };
 
     // The window is named after the app (its title) unless it has a label.
-    private string NameOf(SemanticNode? n) => n == null || (n.Role == Role.Window && n.Name.Length == 0) ? _appName : n.Name;
+    private string NameOf(SemanticNode? node)
+        => node == null || (node.Role == Role.Window && node.Name.Length == 0) ? _appName : node.Name;
 
-    private static string TextOf(SemanticNode n) => n.Role is Role.TextField or Role.SpinButton or Role.PasswordText or Role.ComboBox ? n.Value ?? "" : n.Name;
+    private static string TextOf(SemanticNode node)
+        => node.Role is Role.TextField or Role.SpinButton or Role.PasswordText or Role.ComboBox
+            ? node.Value ?? ""
+            : node.Name;
 
     // Accessible -------------------------------------------------------------------------------------
 
-    private nint HandleAccessible(nint msg, View v, int i, string member)
+    private nint HandleAccessible(nint message, View view, int index, string member)
     {
         switch (member)
         {
             case "GetChildren":
-            {
-                nint reply = NewReply(msg);
-                _w.Open(DBus.TypeArray, "(so)");
-                for (int k = 0, count = v.ChildCount(i); k < count; k++) WriteRef(v, v.Child(i, k));
-                _w.Close();
-                return reply;
-            }
+                {
+                    nint reply = NewReply(message);
+                    _writer.Open(DBus.TypeArray, "(so)");
+                    for (int position = 0, count = view.ChildCount(index); position < count; position++)
+                    {
+                        WriteRef(view, view.Child(index, position));
+                    }
+
+                    _writer.Close();
+                    return reply;
+                }
             case "GetChildAtIndex":
-            {
-                int k = _r.Int32();
-                nint reply = NewReply(msg);
-                WriteRef(v, v.Child(i, k));
-                return reply;
-            }
-            case "GetIndexInParent": return IntReply(msg, i < 0 ? -1 : v.IndexInParent[i]);
+                {
+                    int position = _reader.Int32();
+                    nint reply = NewReply(message);
+                    WriteRef(view, view.Child(index, position));
+                    return reply;
+                }
+            case "GetIndexInParent":
+                return IntReply(message, index < 0 ? -1 : view.IndexInParent[index]);
             case "GetRole":
-            {
-                nint reply = NewReply(msg);
-                _w.UInt32(RoleOf(v, i).Role);
-                return reply;
-            }
-            case "GetRoleName" or "GetLocalizedRoleName": return StringReply(msg, RoleOf(v, i).Name);
+                {
+                    nint reply = NewReply(message);
+                    _writer.UInt32(RoleOf(view, index).Role);
+                    return reply;
+                }
+            case "GetRoleName" or "GetLocalizedRoleName":
+                return StringReply(message, RoleOf(view, index).Name);
             case "GetState":
-            {
-                ulong s = StatesOf(v, i);
-                nint reply = NewReply(msg);
-                _w.Open(DBus.TypeArray, "u");
-                _w.UInt32((uint)s);
-                _w.UInt32((uint)(s >> 32));
-                _w.Close();
-                return reply;
-            }
+                {
+                    ulong states = StatesOf(view, index);
+                    nint reply = NewReply(message);
+                    _writer.Open(DBus.TypeArray, "u");
+                    _writer.UInt32((uint)states);
+                    _writer.UInt32((uint)(states >> 32));
+                    _writer.Close();
+                    return reply;
+                }
             case "GetAttributes":
-            {
-                nint reply = NewReply(msg);
-                _w.Open(DBus.TypeArray, "{ss}");
-                _w.Open(DBus.TypeDictEntry);
-                _w.String("toolkit");
-                _w.String("gpu-cs");
-                _w.Close();
-                if (i >= 0 && v.Nodes[i].Key is int key)
                 {
-                    _w.Open(DBus.TypeDictEntry);
-                    _w.String("id");
-                    _w.String(key.ToString(CultureInfo.InvariantCulture));
-                    _w.Close();
+                    nint reply = NewReply(message);
+                    _writer.Open(DBus.TypeArray, "{ss}");
+                    _writer.Open(DBus.TypeDictEntry);
+                    _writer.String("toolkit");
+                    _writer.String("gpu-cs");
+                    _writer.Close();
+                    if (index >= 0 && view.Nodes[index].Key is int key)
+                    {
+                        _writer.Open(DBus.TypeDictEntry);
+                        _writer.String("id");
+                        _writer.String(key.ToString(CultureInfo.InvariantCulture));
+                        _writer.Close();
+                    }
+
+                    if (index >= 0 && view.Nodes[index].Level > 0)
+                    {
+                        _writer.Open(DBus.TypeDictEntry);
+                        _writer.String("level");
+                        _writer.String(view.Nodes[index].Level.ToString(CultureInfo.InvariantCulture));
+                        _writer.Close();
+                    }
+
+                    _writer.Close();
+                    return reply;
                 }
-                if (i >= 0 && v.Nodes[i].Level > 0)
-                {
-                    _w.Open(DBus.TypeDictEntry);
-                    _w.String("level");
-                    _w.String(v.Nodes[i].Level.ToString(CultureInfo.InvariantCulture));
-                    _w.Close();
-                }
-                _w.Close();
-                return reply;
-            }
             case "GetApplication":
-            {
-                nint reply = NewReply(msg);
-                _w.Reference(_bus, RootPath);
-                return reply;
-            }
+                {
+                    nint reply = NewReply(message);
+                    _writer.Reference(BusName, RootPath);
+                    return reply;
+                }
             case "GetInterfaces":
-            {
-                Ifaces has = InterfacesOf(v, i);
-                nint reply = NewReply(msg);
-                _w.Open(DBus.TypeArray, "s");
-                foreach (string name in (ReadOnlySpan<string>)[Accessible, Application, Component, ActionIface, ValueIface, TextIface, EditableText, Hypertext, Hyperlink])
-                    if (Has(has, name)) _w.String(name);
-                _w.Close();
-                return reply;
-            }
+                {
+                    Ifaces has = InterfacesOf(view, index);
+                    nint reply = NewReply(message);
+                    _writer.Open(DBus.TypeArray, "s");
+                    ReadOnlySpan<string> names =
+                    [
+                        Accessible, Application, Component, ActionIface, ValueIface, TextIface, EditableText,
+                        Hypertext, Hyperlink,
+                    ];
+                    foreach (string name in names)
+                    {
+                        if (Has(has, name))
+                        {
+                            _writer.String(name);
+                        }
+                    }
+
+                    _writer.Close();
+                    return reply;
+                }
             case "GetRelationSet":
-            {
-                nint reply = NewReply(msg);
-                _w.Open(DBus.TypeArray, "(ua(so))");
-                if (i >= 0) WriteRelations(v, i);
-                _w.Close();
-                return reply;
-            }
-            default: return 0;
+                {
+                    nint reply = NewReply(message);
+                    _writer.Open(DBus.TypeArray, "(ua(so))");
+                    if (index >= 0)
+                    {
+                        WriteRelations(view, index);
+                    }
+
+                    _writer.Close();
+                    return reply;
+                }
+            default:
+                return 0;
         }
     }
 
     // AT-SPI relation types.
-    private const uint LabelFor = 1, LabelledBy = 2, DescriptionFor = 17, DescribedBy = 18;
+    private const uint LabelFor = 1;
+    private const uint LabelledBy = 2;
+    private const uint DescriptionFor = 17;
+    private const uint DescribedBy = 18;
 
-    /// <summary>LabelledBy() and DescribedBy() both ways: this node's targets, and the nodes that point at it.</summary>
-    private void WriteRelations(View v, int i)
+    /// <summary>
+    /// LabelledBy() and DescribedBy() both ways: this node's targets, and the nodes that point at it.
+    /// </summary>
+    private void WriteRelations(View view, int index)
     {
-        SemanticNode n = v.Nodes[i];
-        Relation(v, LabelledBy, n.LabelledBy);
-        Relation(v, DescribedBy, n.DescribedBy);
-        Reverse(v, LabelFor, n.VisualId, static x => x.LabelledBy);
-        Reverse(v, DescriptionFor, n.VisualId, static x => x.DescribedBy);
+        SemanticNode node = view.Nodes[index];
+        Relation(view, LabelledBy, node.LabelledBy);
+        Relation(view, DescribedBy, node.DescribedBy);
+        Reverse(view, LabelFor, node.VisualId, static x => x.LabelledBy);
+        Reverse(view, DescriptionFor, node.VisualId, static x => x.DescribedBy);
     }
 
-    private void Relation(View v, uint type, int visualId)
+    private void Relation(View view, uint type, int visualId)
     {
-        if (visualId == 0 || !v.Index.TryGetValue(visualId, out int target)) return; // not in the tree (a decoration)
-        _w.Open(DBus.TypeStruct, null);
-        _w.UInt32(type);
-        _w.Open(DBus.TypeArray, "(so)");
-        WriteRef(v, target);
-        _w.Close();
-        _w.Close();
+        if (visualId == 0 || !view.Index.TryGetValue(visualId, out int target))
+        {
+            return; // not in the tree (a decoration)
+        }
+
+        _writer.Open(DBus.TypeStruct, null);
+        _writer.UInt32(type);
+        _writer.Open(DBus.TypeArray, "(so)");
+        WriteRef(view, target);
+        _writer.Close();
+        _writer.Close();
     }
 
-    private void Reverse(View v, uint type, int visualId, Func<SemanticNode, int> points)
+    private void Reverse(View view, uint type, int visualId, Func<SemanticNode, int> points)
     {
         bool open = false;
-        for (int k = 0; k < v.Nodes.Count; k++)
+        for (int other = 0; other < view.Nodes.Count; other++)
         {
-            if (points(v.Nodes[k]) != visualId) continue;
+            if (points(view.Nodes[other]) != visualId)
+            {
+                continue;
+            }
+
             if (!open)
             {
-                _w.Open(DBus.TypeStruct, null);
-                _w.UInt32(type);
-                _w.Open(DBus.TypeArray, "(so)");
+                _writer.Open(DBus.TypeStruct, null);
+                _writer.UInt32(type);
+                _writer.Open(DBus.TypeArray, "(so)");
                 open = true;
             }
-            WriteRef(v, k);
+
+            WriteRef(view, other);
         }
+
         if (open)
         {
-            _w.Close();
-            _w.Close();
+            _writer.Close();
+            _writer.Close();
         }
     }
 
@@ -632,655 +978,1051 @@ public sealed unsafe partial class AtSpiBridge
         [Hyperlink] = ["NAnchors", "StartIndex", "EndIndex"],
     };
 
-    private nint PropertyGet(nint msg, View v, int i, string iface, string name)
+    private nint PropertyGet(nint message, View view, int index, string interfaceName, string name)
     {
-        nint reply = NewReply(msg);
-        if (!WriteProperty(v, i, iface, name))
+        nint reply = NewReply(message);
+        if (!WriteProperty(view, index, interfaceName, name))
         {
             DBus.dbus_message_unref(reply);
-            throw new DBusErrorException("org.freedesktop.DBus.Error.UnknownProperty", $"no property {iface}.{name}");
+            throw new DBusErrorException(
+                "org.freedesktop.DBus.Error.UnknownProperty", $"no property {interfaceName}.{name}");
         }
+
         return reply;
     }
 
-    private nint PropertyGetAll(nint msg, View v, int i, string iface)
+    private nint PropertyGetAll(nint message, View view, int index, string interfaceName)
     {
-        nint reply = NewReply(msg);
-        _w.Open(DBus.TypeArray, "{sv}");
-        if (PropertyNames.TryGetValue(iface, out string[]? names))
+        nint reply = NewReply(message);
+        _writer.Open(DBus.TypeArray, "{sv}");
+        if (PropertyNames.TryGetValue(interfaceName, out string[]? names))
+        {
             foreach (string name in names)
             {
-                _w.Open(DBus.TypeDictEntry);
-                _w.String(name);
-                WriteProperty(v, i, iface, name);
-                _w.Close();
+                _writer.Open(DBus.TypeDictEntry);
+                _writer.String(name);
+                WriteProperty(view, index, interfaceName, name);
+                _writer.Close();
             }
-        _w.Close();
+        }
+
+        _writer.Close();
         return reply;
     }
 
-    private bool WriteProperty(View v, int i, string iface, string name)
+    private bool WriteProperty(View view, int index, string interfaceName, string name)
     {
-        SemanticNode? n = i >= 0 ? v.Nodes[i] : null;
-        switch (iface, name)
+        SemanticNode? node = index >= 0 ? view.Nodes[index] : null;
+        switch (interfaceName, name)
         {
-            case (Accessible, "Name"): _w.VariantString(NameOf(n)); return true;
-            case (Accessible, "Description"): _w.VariantString(n?.Description ?? ""); return true;
-            case (Accessible, "HelpText"): _w.VariantString(""); return true;
-            case (Accessible, "Locale"): _w.VariantString(Locale); return true;
-            case (Accessible, "AccessibleId"): _w.VariantString(n?.Key is int key ? key.ToString(CultureInfo.InvariantCulture) : ""); return true;
-            case (Accessible, "ChildCount"): _w.VariantInt32(v.ChildCount(i)); return true;
+            case (Accessible, "Name"):
+                _writer.VariantString(NameOf(node));
+                return true;
+            case (Accessible, "Description"):
+                _writer.VariantString(node?.Description ?? "");
+                return true;
+            case (Accessible, "HelpText"):
+                _writer.VariantString("");
+                return true;
+            case (Accessible, "Locale"):
+                _writer.VariantString(Locale);
+                return true;
+            case (Accessible, "AccessibleId"):
+                _writer.VariantString(node?.Key is int key ? key.ToString(CultureInfo.InvariantCulture) : "");
+                return true;
+            case (Accessible, "ChildCount"):
+                _writer.VariantInt32(view.ChildCount(index));
+                return true;
             case (Accessible, "Parent"):
-                if (n == null) _w.VariantReference(_desktopBus, _desktopPath);
-                else _w.VariantReference(_bus, n.Parent < 0 ? RootPath : PathOf(v, n.Parent));
+                if (node == null)
+                {
+                    _writer.VariantReference(_desktopBus, _desktopPath);
+                }
+                else
+                {
+                    _writer.VariantReference(BusName, node.Parent < 0 ? RootPath : PathOf(view, node.Parent));
+                }
+
                 return true;
-            case (Application, "ToolkitName"): _w.VariantString("gpu-cs"); return true;
-            case (Application, "Version" or "ToolkitVersion"): _w.VariantString(typeof(AtSpiBridge).Assembly.GetName().Version?.ToString() ?? "0"); return true;
-            case (Application, "AtspiVersion"): _w.VariantString("2.1"); return true;
-            case (Application, "InterfaceVersion"): _w.VariantUInt32(0); return true;
-            case (Application, "Id"): _w.VariantInt32(_applicationId); return true;
-            case (ValueIface, "MinimumValue"): _w.VariantDouble(n!.Min); return true;
-            case (ValueIface, "MaximumValue"): _w.VariantDouble(n!.Max); return true;
-            case (ValueIface, "MinimumIncrement"): _w.VariantDouble(n!.Step); return true;
+            case (Application, "ToolkitName"):
+                _writer.VariantString("gpu-cs");
+                return true;
+            case (Application, "Version" or "ToolkitVersion"):
+                _writer.VariantString(typeof(AtSpiBridge).Assembly.GetName().Version?.ToString() ?? "0");
+                return true;
+            case (Application, "AtspiVersion"):
+                _writer.VariantString("2.1");
+                return true;
+            case (Application, "InterfaceVersion"):
+                _writer.VariantUInt32(0);
+                return true;
+            case (Application, "Id"):
+                _writer.VariantInt32(_applicationId);
+                return true;
+            case (ValueIface, "MinimumValue"):
+                _writer.VariantDouble(node!.Min);
+                return true;
+            case (ValueIface, "MaximumValue"):
+                _writer.VariantDouble(node!.Max);
+                return true;
+            case (ValueIface, "MinimumIncrement"):
+                _writer.VariantDouble(node!.Step);
+                return true;
             case (ValueIface, "CurrentValue"):
-                _w.VariantDouble(!double.IsNaN(n!.Number) ? n.Number : double.TryParse(n.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : 0);
+                _writer.VariantDouble(CurrentValue(node!));
                 return true;
-            case (ValueIface, "Text"): _w.VariantString(n!.Value ?? ""); return true;
-            case (TextIface, "CharacterCount"): _w.VariantInt32(CodePoints(TextOf(n!), int.MaxValue)); return true;
-            case (TextIface, "CaretOffset"): _w.VariantInt32(n!.Caret < 0 ? 0 : CodePoints(TextOf(n), n.Caret)); return true;
-            case (ActionIface, "NActions"): _w.VariantInt32(ActionCount(v, i)); return true;
-            case (Hyperlink, "NAnchors"): _w.Open(DBus.TypeVariant, "n"); _w.Int16(1); _w.Close(); return true;
-            case (Hyperlink, "StartIndex"): _w.VariantInt32(LinkRange(v, i).Start); return true;
-            case (Hyperlink, "EndIndex"): _w.VariantInt32(LinkRange(v, i).End); return true;
-            default: return false;
+            case (ValueIface, "Text"):
+                _writer.VariantString(node!.Value ?? "");
+                return true;
+            case (TextIface, "CharacterCount"):
+                _writer.VariantInt32(CodePoints(TextOf(node!), int.MaxValue));
+                return true;
+            case (TextIface, "CaretOffset"):
+                _writer.VariantInt32(node!.Caret < 0 ? 0 : CodePoints(TextOf(node), node.Caret));
+                return true;
+            case (ActionIface, "NActions"):
+                _writer.VariantInt32(ActionCount(view, index));
+                return true;
+            case (Hyperlink, "NAnchors"):
+                _writer.Open(DBus.TypeVariant, "n");
+                _writer.Int16(1);
+                _writer.Close();
+                return true;
+            case (Hyperlink, "StartIndex"):
+                _writer.VariantInt32(LinkRange(view, index).Start);
+                return true;
+            case (Hyperlink, "EndIndex"):
+                _writer.VariantInt32(LinkRange(view, index).End);
+                return true;
+            default:
+                return false;
         }
     }
 
-    private nint PropertySet(nint msg, View v, int i, string iface, string name)
+    private nint PropertySet(nint message, View view, int index, string interfaceName, string name)
     {
-        _r.Enter(); // the variant
-        switch (iface, name)
+        _reader.Enter(); // the variant
+        switch (interfaceName, name)
         {
             case (Application, "Id"):
-                _applicationId = _r.Int32();
+                _applicationId = _reader.Int32();
                 break;
             case (ValueIface, "CurrentValue"):
                 // Refused (a disabled slider) is still a plain reply: libatspi aborts on an error reply to a
                 // property Set (it unrefs a null reply), which would take the screen reader down with it.
-                _actions?.SetValue(v.Nodes[i].VisualId, _r.Double());
+                _actions?.SetValue(view.Nodes[index].VisualId, _reader.Double());
                 _view = null;
                 break;
             default:
-                throw new DBusErrorException("org.freedesktop.DBus.Error.PropertyReadOnly", $"{iface}.{name} can't be set");
+                throw new DBusErrorException(
+                    "org.freedesktop.DBus.Error.PropertyReadOnly", $"{interfaceName}.{name} can't be set");
         }
-        return NewReply(msg);
+
+        return NewReply(message);
     }
 
     // Component --------------------------------------------------------------------------------------
 
-    private (int X, int Y, int W, int H) Extents(View v, int i, uint coords)
+    // A value's number when it has one, else its text read as a number, else 0.
+    private static double CurrentValue(SemanticNode node)
     {
-        RectF b = v.Nodes[i].Bounds;
-        float x = b.X, y = b.Y;
-        if (coords == 0)
+        if (!double.IsNaN(node.Number))
         {
-            (int X, int Y) origin = _frames?.FrameOrigin(v.Nodes[v.RootOf(i)].VisualId) ?? WindowOrigin;
-            x += origin.X;
-            y += origin.Y;
+            return node.Number;
         }
-        else if (coords == 2 && v.Nodes[i].Parent >= 0) { x -= v.Nodes[v.Nodes[i].Parent].Bounds.X; y -= v.Nodes[v.Nodes[i].Parent].Bounds.Y; }
-        return ((int)MathF.Round(x), (int)MathF.Round(y), (int)MathF.Round(b.Width), (int)MathF.Round(b.Height));
+
+        bool parsed = double.TryParse(node.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number);
+        return parsed ? number : 0;
     }
 
-    private nint HandleComponent(nint msg, View v, int i, string member)
+    private (int X, int Y, int Width, int Height) Extents(View view, int index, uint coords)
+    {
+        RectF bounds = view.Nodes[index].Bounds;
+        float x = bounds.X;
+        float y = bounds.Y;
+        if (coords == 0)
+        {
+            (int originX, int originY) = _frames?.FrameOrigin(view.Nodes[view.RootOf(index)].VisualId) ?? WindowOrigin;
+            x += originX;
+            y += originY;
+        }
+        else if (coords == 2 && view.Nodes[index].Parent >= 0)
+        {
+            x -= view.Nodes[view.Nodes[index].Parent].Bounds.X;
+            y -= view.Nodes[view.Nodes[index].Parent].Bounds.Y;
+        }
+
+        int width = (int)MathF.Round(bounds.Width);
+        int height = (int)MathF.Round(bounds.Height);
+        return ((int)MathF.Round(x), (int)MathF.Round(y), width, height);
+    }
+
+    private nint HandleComponent(nint message, View view, int index, string member)
     {
         switch (member)
         {
             case "GetExtents":
-            {
-                var e = Extents(v, i, _r.UInt32());
-                nint reply = NewReply(msg);
-                _w.Open(DBus.TypeStruct);
-                _w.Int32(e.X); _w.Int32(e.Y); _w.Int32(e.W); _w.Int32(e.H);
-                _w.Close();
-                return reply;
-            }
-            case "GetPosition":
-            {
-                var e = Extents(v, i, _r.UInt32());
-                nint reply = NewReply(msg);
-                _w.Int32(e.X); _w.Int32(e.Y);
-                return reply;
-            }
-            case "GetSize":
-            {
-                var e = Extents(v, i, 1);
-                nint reply = NewReply(msg);
-                _w.Int32(e.W); _w.Int32(e.H);
-                return reply;
-            }
-            case "Contains":
-            {
-                int x = _r.Int32(), y = _r.Int32();
-                var e = Extents(v, i, _r.UInt32());
-                return BoolReply(msg, x >= e.X && y >= e.Y && x < e.X + e.W && y < e.Y + e.H);
-            }
-            case "GetAccessibleAtPoint":
-            {
-                int x = _r.Int32(), y = _r.Int32();
-                uint coords = _r.UInt32();
-                int hit = -2;
-                for (int k = i + 1; k < v.Nodes.Count; k++)
                 {
-                    if (!IsInside(v, k, i)) break; // pre-order: the subtree ends at the first non-descendant
-                    if (!v.Nodes[k].Is(SemanticState.Visible)) continue;
-                    var e = Extents(v, k, coords);
-                    if (x >= e.X && y >= e.Y && x < e.X + e.W && y < e.Y + e.H) hit = k; // deepest, topmost last
+                    (int left, int top, int width, int height) = Extents(view, index, _reader.UInt32());
+                    nint reply = NewReply(message);
+                    _writer.Open(DBus.TypeStruct);
+                    _writer.Int32(left);
+                    _writer.Int32(top);
+                    _writer.Int32(width);
+                    _writer.Int32(height);
+                    _writer.Close();
+                    return reply;
                 }
-                nint reply = NewReply(msg);
-                WriteRef(v, hit);
-                return reply;
-            }
+            case "GetPosition":
+                {
+                    (int left, int top, int width, int height) = Extents(view, index, _reader.UInt32());
+                    nint reply = NewReply(message);
+                    _writer.Int32(left);
+                    _writer.Int32(top);
+                    return reply;
+                }
+            case "GetSize":
+                {
+                    (int left, int top, int width, int height) = Extents(view, index, 1);
+                    nint reply = NewReply(message);
+                    _writer.Int32(width);
+                    _writer.Int32(height);
+                    return reply;
+                }
+            case "Contains":
+                {
+                    int x = _reader.Int32(), y = _reader.Int32();
+                    (int left, int top, int width, int height) = Extents(view, index, _reader.UInt32());
+                    return BoolReply(message, x >= left && y >= top && x < left + width && y < top + height);
+                }
+            case "GetAccessibleAtPoint":
+                {
+                    int x = _reader.Int32(), y = _reader.Int32();
+                    uint coords = _reader.UInt32();
+                    int hit = -2;
+                    for (int other = index + 1; other < view.Nodes.Count; other++)
+                    {
+                        if (!IsInside(view, other, index))
+                        {
+                            break; // pre-order: the subtree ends at the first non-descendant
+                        }
+
+                        if (!view.Nodes[other].Is(SemanticState.Visible))
+                        {
+                            continue;
+                        }
+
+                        (int left, int top, int width, int height) = Extents(view, other, coords);
+                        if (x >= left && y >= top && x < left + width && y < top + height)
+                        {
+                            hit = other; // deepest, topmost last
+                        }
+                    }
+
+                    nint reply = NewReply(message);
+                    WriteRef(view, hit);
+                    return reply;
+                }
             case "GetLayer":
-            {
-                nint reply = NewReply(msg);
-                _w.UInt32(v.Nodes[i].Role switch { Role.Window => 7u, Role.Popup or Role.Menu or Role.Tooltip or Role.Dialog or Role.Alert => 5u, _ => 3u });
-                return reply;
-            }
+                {
+                    nint reply = NewReply(message);
+                    _writer.UInt32(view.Nodes[index].Role switch
+                    {
+                        Role.Window => 7u,
+                        Role.Popup or Role.Menu or Role.Tooltip or Role.Dialog or Role.Alert => 5u,
+                        _ => 3u
+                    });
+                    return reply;
+                }
             case "GetMDIZOrder":
-            {
-                nint reply = NewReply(msg);
-                _w.Int16(0);
-                return reply;
-            }
+                {
+                    nint reply = NewReply(message);
+                    _writer.Int16(0);
+                    return reply;
+                }
             case "GetAlpha":
-            {
-                nint reply = NewReply(msg);
-                _w.Double(v.Nodes[i].Opacity);
-                return reply;
-            }
+                {
+                    nint reply = NewReply(message);
+                    _writer.Double(view.Nodes[index].Opacity);
+                    return reply;
+                }
             case "GrabFocus":
-            {
-                bool ok = _actions?.Focus(v.Nodes[i].VisualId) ?? false;
-                _view = null;
-                return BoolReply(msg, ok);
-            }
+                {
+                    bool ok = _actions?.Focus(view.Nodes[index].VisualId) ?? false;
+                    _view = null;
+                    return BoolReply(message, ok);
+                }
             case "ScrollTo":
-            {
-                bool ok = _actions?.ScrollIntoView(v.Nodes[i].VisualId) ?? false;
-                _view = null;
-                return BoolReply(msg, ok);
-            }
-            case "SetExtents" or "SetPosition" or "SetSize" or "ScrollToPoint": return BoolReply(msg, false);
-            default: return 0;
+                {
+                    bool ok = _actions?.ScrollIntoView(view.Nodes[index].VisualId) ?? false;
+                    _view = null;
+                    return BoolReply(message, ok);
+                }
+            case "SetExtents" or "SetPosition" or "SetSize" or "ScrollToPoint":
+                return BoolReply(message, false);
+            default:
+                return 0;
         }
     }
 
-    private static bool IsInside(View v, int k, int ancestor)
+    private static bool IsInside(View view, int index, int ancestor)
     {
-        if (ancestor < 0) return true;
-        for (int p = v.Nodes[k].Parent; p >= 0; p = v.Nodes[p].Parent)
-            if (p == ancestor) return true;
+        if (ancestor < 0)
+        {
+            return true;
+        }
+
+        for (int parent = view.Nodes[index].Parent; parent >= 0; parent = view.Nodes[parent].Parent)
+        {
+            if (parent == ancestor)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
     // Action -----------------------------------------------------------------------------------------
 
-    private nint HandleAction(nint msg, View v, int i, string member)
+    private nint HandleAction(nint message, View view, int index, string member)
     {
         // ATK's "mnemonic;sequence;accelerator" form, which Orca splits on ';' to speak the accelerator.
-        KeyChord chord = v.Nodes[i].Shortcut;
+        KeyChord chord = view.Nodes[index].Shortcut;
         string binding = chord.IsNone ? "" : ";;" + chord.ToAccelerator();
-        bool primary = PrimaryAction(v.Nodes[i]) != null;
+        bool primary = PrimaryAction(view.Nodes[index]) != null;
         switch (member)
         {
             case "GetActions":
-            {
-                nint reply = NewReply(msg);
-                _w.Open(DBus.TypeArray, "(sss)");
-                for (int k = 0, count = ActionCount(v, i); k < count; k++)
                 {
-                    _w.Open(DBus.TypeStruct);
-                    _w.String(ActionAt(v, i, k)!); _w.String(""); _w.String(k == 0 && primary ? binding : "");
-                    _w.Close();
+                    nint reply = NewReply(message);
+                    _writer.Open(DBus.TypeArray, "(sss)");
+                    for (int action = 0, count = ActionCount(view, index); action < count; action++)
+                    {
+                        _writer.Open(DBus.TypeStruct);
+                        _writer.String(ActionAt(view, index, action)!);
+                        _writer.String("");
+                        _writer.String(action == 0 && primary ? binding : "");
+                        _writer.Close();
+                    }
+
+                    _writer.Close();
+                    return reply;
                 }
-                _w.Close();
-                return reply;
-            }
-            case "GetName" or "GetLocalizedName": return StringReply(msg, ActionAt(v, i, _r.Int32()) ?? "");
-            case "GetKeyBinding": return StringReply(msg, _r.Int32() == 0 && primary ? binding : "");
-            case "GetDescription": _r.Int32(); return StringReply(msg, "");
+            case "GetName" or "GetLocalizedName":
+                return StringReply(message, ActionAt(view, index, _reader.Int32()) ?? "");
+            case "GetKeyBinding":
+                return StringReply(message, _reader.Int32() == 0 && primary ? binding : "");
+            case "GetDescription":
+                _reader.Int32();
+                return StringReply(message, "");
             case "DoAction":
-            {
-                int id = v.Nodes[i].VisualId;
-                bool ok = ActionAt(v, i, _r.Int32()) switch
                 {
-                    null => false,
-                    "expand" => _actions?.Expand(id, true) ?? false,
-                    "collapse" => _actions?.Expand(id, false) ?? false,
-                    "increment" => _actions?.Step(id, 1) ?? false,
-                    "decrement" => _actions?.Step(id, -1) ?? false,
-                    _ => _actions?.Activate(id) ?? false,
-                };
-                _view = null;
-                return BoolReply(msg, ok);
-            }
-            default: return 0;
+                    int id = view.Nodes[index].VisualId;
+                    bool ok = ActionAt(view, index, _reader.Int32()) switch
+                    {
+                        null => false,
+                        "expand" => _actions?.Expand(id, true) ?? false,
+                        "collapse" => _actions?.Expand(id, false) ?? false,
+                        "increment" => _actions?.Step(id, 1) ?? false,
+                        "decrement" => _actions?.Step(id, -1) ?? false,
+                        _ => _actions?.Activate(id) ?? false,
+                    };
+                    _view = null;
+                    return BoolReply(message, ok);
+                }
+            default:
+                return 0;
         }
     }
 
     // Hypertext and hyperlinks -------------------------------------------------------------------------
     // A paragraph's links are its children; each is its own hyperlink (anchor 0 is the link object itself).
 
-    private static int LinkCount(View v, int i)
+    private static int LinkCount(View view, int index)
     {
         int count = 0;
-        for (int k = 0, n = v.ChildCount(i); k < n; k++)
-            if (v.Nodes[v.Child(i, k)].Role == Role.Link) count++;
+        for (int position = 0, childCount = view.ChildCount(index); position < childCount; position++)
+        {
+            if (view.Nodes[view.Child(index, position)].Role == Role.Link)
+            {
+                count++;
+            }
+        }
+
         return count;
     }
 
-    private static int LinkAt(View v, int i, int index)
+    private static int LinkAt(View view, int index, int link)
     {
-        for (int k = 0, n = v.ChildCount(i), seen = 0; k < n; k++)
+        for (int position = 0, childCount = view.ChildCount(index), seen = 0; position < childCount; position++)
         {
-            int c = v.Child(i, k);
-            if (v.Nodes[c].Role != Role.Link) continue;
-            if (seen++ == index) return c;
+            int child = view.Child(index, position);
+            if (view.Nodes[child].Role != Role.Link)
+            {
+                continue;
+            }
+
+            if (seen++ == link)
+            {
+                return child;
+            }
         }
+
         return -2;
     }
 
     /// <summary>A link's characters in its paragraph's text, in code points.</summary>
-    private static (int Start, int End) LinkRange(View v, int i)
+    private static (int Start, int End) LinkRange(View view, int index)
     {
-        SemanticNode n = v.Nodes[i];
-        if (n.Parent < 0 || n.LinkStart < 0) return (0, 0);
-        string s = TextOf(v.Nodes[n.Parent]);
-        return (CodePoints(s, n.LinkStart), CodePoints(s, n.LinkEnd));
+        SemanticNode node = view.Nodes[index];
+        if (node.Parent < 0 || node.LinkStart < 0)
+        {
+            return (0, 0);
+        }
+
+        string text = TextOf(view.Nodes[node.Parent]);
+        return (CodePoints(text, node.LinkStart), CodePoints(text, node.LinkEnd));
     }
 
-    private nint HandleHypertext(nint msg, View v, int i, string member)
+    private nint HandleHypertext(nint message, View view, int index, string member)
     {
         switch (member)
         {
-            case "GetNLinks": return IntReply(msg, LinkCount(v, i));
+            case "GetNLinks":
+                return IntReply(message, LinkCount(view, index));
             case "GetLink":
-            {
-                int link = LinkAt(v, i, _r.Int32());
-                nint reply = NewReply(msg);
-                if (link < 0) WriteRef(v, -2);
-                else _w.Reference(_bus, HyperlinkPrefix + v.Nodes[link].VisualId.ToString(CultureInfo.InvariantCulture));
-                return reply;
-            }
-            case "GetLinkIndex":
-            {
-                int at = _r.Int32();
-                for (int k = 0, count = LinkCount(v, i); k < count; k++)
                 {
-                    (int start, int end) = LinkRange(v, LinkAt(v, i, k));
-                    if (at >= start && at < end) return IntReply(msg, k);
+                    int link = LinkAt(view, index, _reader.Int32());
+                    nint reply = NewReply(message);
+                    if (link < 0)
+                    {
+                        WriteRef(view, -2);
+                    }
+                    else
+                    {
+                        string id = view.Nodes[link].VisualId.ToString(CultureInfo.InvariantCulture);
+                        _writer.Reference(BusName, HyperlinkPrefix + id);
+                    }
+
+                    return reply;
                 }
-                return IntReply(msg, -1);
-            }
-            default: return 0;
+            case "GetLinkIndex":
+                {
+                    int at = _reader.Int32();
+                    for (int link = 0, count = LinkCount(view, index); link < count; link++)
+                    {
+                        (int start, int end) = LinkRange(view, LinkAt(view, index, link));
+                        if (at >= start && at < end)
+                        {
+                            return IntReply(message, link);
+                        }
+                    }
+
+                    return IntReply(message, -1);
+                }
+            default:
+                return 0;
         }
     }
 
-    private nint HandleHyperlink(nint msg, View v, int i, string member)
+    private nint HandleHyperlink(nint message, View view, int index, string member)
     {
         switch (member)
         {
             case "GetObject":
-            {
-                int anchor = _r.Int32();
-                nint reply = NewReply(msg);
-                WriteRef(v, anchor == 0 ? i : -2);
-                return reply;
-            }
-            case "GetURI": _r.Int32(); return StringReply(msg, v.Nodes[i].Uri ?? "");
-            case "IsValid": return BoolReply(msg, true);
-            default: return 0;
+                {
+                    int anchor = _reader.Int32();
+                    nint reply = NewReply(message);
+                    WriteRef(view, anchor == 0 ? index : -2);
+                    return reply;
+                }
+            case "GetURI":
+                _reader.Int32();
+                return StringReply(message, view.Nodes[index].Uri ?? "");
+            case "IsValid":
+                return BoolReply(message, true);
+            default:
+                return 0;
         }
     }
 
     // Text -------------------------------------------------------------------------------------------
     // Offsets are in characters (code points), as AT-SPI counts them; the editor indexes UTF-16.
 
-    internal static int CodePoints(string s, int utf16End)
+    internal static int CodePoints(string text, int utf16End)
     {
-        int end = Math.Min(utf16End, s.Length), count = 0;
-        for (int k = 0; k < end; k++)
-            if (!char.IsLowSurrogate(s[k]) || k == 0 || !char.IsHighSurrogate(s[k - 1])) count++;
+        int end = Math.Min(utf16End, text.Length), count = 0;
+        for (int index = 0; index < end; index++)
+        {
+            if (!char.IsLowSurrogate(text[index]) || index == 0 || !char.IsHighSurrogate(text[index - 1]))
+            {
+                count++;
+            }
+        }
+
         return count;
     }
 
-    internal static int Utf16(string s, int codePoint)
+    internal static int Utf16(string text, int codePoint)
     {
-        if (codePoint <= 0) return 0;
-        int count = 0;
-        for (int k = 0; k < s.Length; k++)
+        if (codePoint <= 0)
         {
-            if (char.IsLowSurrogate(s[k]) && k > 0 && char.IsHighSurrogate(s[k - 1])) continue;
-            if (count == codePoint) return k;
+            return 0;
+        }
+
+        int count = 0;
+        for (int index = 0; index < text.Length; index++)
+        {
+            if (char.IsLowSurrogate(text[index]) && index > 0 && char.IsHighSurrogate(text[index - 1]))
+            {
+                continue;
+            }
+
+            if (count == codePoint)
+            {
+                return index;
+            }
+
             count++;
         }
-        return s.Length;
+
+        return text.Length;
     }
 
-    private static bool IsWordChar(string s, int u16) => u16 < s.Length && (char.IsLetterOrDigit(s[u16]) || char.IsSurrogate(s[u16]) || s[u16] is '_' or '\'');
+    private static bool IsWordChar(string text, int index)
+        => index < text.Length
+            && (char.IsLetterOrDigit(text[index]) || char.IsSurrogate(text[index]) || text[index] is '_' or '\'');
 
     // Word at a UTF-16 index: [start, end) of the word containing it, or the next one after it.
-    private static (int Start, int End) WordAround(string s, int at)
+    private static (int Start, int End) WordAround(string text, int at)
     {
-        int start = Math.Clamp(at, 0, s.Length);
-        if (!IsWordChar(s, start) && start > 0 && IsWordChar(s, start - 1)) start--;
-        while (start < s.Length && !IsWordChar(s, start)) start++;
-        while (start > 0 && IsWordChar(s, start - 1)) start--;
+        int start = Math.Clamp(at, 0, text.Length);
+        if (!IsWordChar(text, start) && start > 0 && IsWordChar(text, start - 1))
+        {
+            start--;
+        }
+
+        while (start < text.Length && !IsWordChar(text, start))
+        {
+            start++;
+        }
+
+        while (start > 0 && IsWordChar(text, start - 1))
+        {
+            start--;
+        }
+
         int end = start;
-        while (end < s.Length && IsWordChar(s, end)) end++;
+        while (end < text.Length && IsWordChar(text, end))
+        {
+            end++;
+        }
+
         return (start, end);
     }
 
-    // AT-SPI text boundaries: CHAR 0, WORD_START 1, WORD_END 2, SENTENCE_START 3, SENTENCE_END 4, LINE_START 5, LINE_END 6.
+    // AT-SPI text boundaries: CHAR 0, WORD_START 1, WORD_END 2, SENTENCE_START 3, SENTENCE_END 4, LINE_START 5,
+    // LINE_END 6.
     // which: -1 before, 0 at, +1 after. Single-line text: sentences and lines are the whole text.
-    private static (int Start, int End) Boundary(string s, int at, uint type, int which)
+    private static (int Start, int End) Boundary(string text, int at, uint type, int which)
     {
-        int len = s.Length;
+        int len = text.Length;
         at = Math.Clamp(at, 0, len);
         switch (type)
         {
             case 0:
-            {
-                int k = which switch { -1 => Prev(s, at), 1 => Next(s, at), _ => at };
-                if (which == -1 && at == 0) return (0, 0);
-                return k >= len ? (len, len) : (k, Next(s, k));
-            }
+                {
+                    int target = which switch
+                    {
+                        -1 => Prev(text, at),
+                        1 => Next(text, at),
+                        _ => at
+                    };
+                    if (which == -1 && at == 0)
+                    {
+                        return (0, 0);
+                    }
+
+                    return target >= len ? (len, len) : (target, Next(text, target));
+                }
             case 1 or 2:
-            {
-                (int ws, int we) = WordAround(s, at);
-                if (which == -1)
                 {
-                    if (ws == 0) return (0, 0);
-                    (ws, we) = WordAround(s, PrevWordEnd(s, ws));
+                    (int wordStart, int wordEnd) = WordAround(text, at);
+                    if (which == -1)
+                    {
+                        if (wordStart == 0)
+                        {
+                            return (0, 0);
+                        }
+
+                        (wordStart, wordEnd) = WordAround(text, PrevWordEnd(text, wordStart));
+                    }
+                    else if (which == 1)
+                    {
+                        if (wordEnd >= len)
+                        {
+                            return (len, len);
+                        }
+
+                        (wordStart, wordEnd) = WordAround(text, wordEnd);
+                        if (wordStart >= len)
+                        {
+                            return (len, len);
+                        }
+                    }
+
+                    // WORD_START runs from a word's start to the next word's start; WORD_END from the last word's end
+                    // to this one's.
+                    if (type == 1)
+                    {
+                        int next = WordAround(text, wordEnd).Start;
+                        return (wordStart, next > wordEnd ? next : wordEnd);
+                    }
+
+                    int prevEnd = wordStart;
+                    while (prevEnd > 0 && !IsWordChar(text, prevEnd - 1))
+                    {
+                        prevEnd--;
+                    }
+
+                    return (prevEnd, wordEnd);
                 }
-                else if (which == 1)
-                {
-                    if (we >= len) return (len, len);
-                    (ws, we) = WordAround(s, we);
-                    if (ws >= len) return (len, len);
-                }
-                // WORD_START runs from a word's start to the next word's start; WORD_END from the last word's end to this one's.
-                if (type == 1) { int next = WordAround(s, we).Start; return (ws, next > we ? next : we); }
-                int prevEnd = ws;
-                while (prevEnd > 0 && !IsWordChar(s, prevEnd - 1)) prevEnd--;
-                return (prevEnd, we);
-            }
             default:
-                return which == 0 ? (0, len) : which < 0 ? (0, 0) : (len, len);
+                return which switch
+                {
+                    0 => (0, len),
+                    < 0 => (0, 0),
+                    _ => (len, len),
+                };
         }
     }
 
-    private static int PrevWordEnd(string s, int at)
+    private static int PrevWordEnd(string text, int at)
     {
-        int k = at;
-        while (k > 0 && !IsWordChar(s, k - 1)) k--;
-        return Math.Max(0, k - 1);
+        int index = at;
+        while (index > 0 && !IsWordChar(text, index - 1))
+        {
+            index--;
+        }
+
+        return Math.Max(0, index - 1);
     }
 
-    private static int Next(string s, int k) => k >= s.Length ? s.Length : k + (char.IsHighSurrogate(s[k]) && k + 1 < s.Length ? 2 : 1);
-    private static int Prev(string s, int k) => k <= 0 ? 0 : k - (k >= 2 && char.IsLowSurrogate(s[k - 1]) && char.IsHighSurrogate(s[k - 2]) ? 2 : 1);
-
-    private nint TextRangeReply(nint msg, string s, int start, int end)
+    // The index one character on, or back: two UTF-16 units over a surrogate pair.
+    private static int Next(string text, int index)
     {
-        nint reply = NewReply(msg);
-        _w.String(s[start..end]);
-        _w.Int32(CodePoints(s, start));
-        _w.Int32(CodePoints(s, end));
+        if (index >= text.Length)
+        {
+            return text.Length;
+        }
+
+        bool pair = char.IsHighSurrogate(text[index]) && index + 1 < text.Length;
+        return index + (pair ? 2 : 1);
+    }
+
+    private static int Prev(string text, int index)
+    {
+        if (index <= 0)
+        {
+            return 0;
+        }
+
+        bool pair = index >= 2 && char.IsLowSurrogate(text[index - 1]) && char.IsHighSurrogate(text[index - 2]);
+        return index - (pair ? 2 : 1);
+    }
+
+    private nint TextRangeReply(nint message, string text, int start, int end)
+    {
+        nint reply = NewReply(message);
+        _writer.String(text[start..end]);
+        _writer.Int32(CodePoints(text, start));
+        _writer.Int32(CodePoints(text, end));
         return reply;
     }
 
-    private nint HandleText(nint msg, View v, int i, string member)
+    private nint HandleText(nint message, View view, int index, string member)
     {
-        SemanticNode n = v.Nodes[i];
-        string s = TextOf(n);
-        int id = n.VisualId;
+        SemanticNode node = view.Nodes[index];
+        string text = TextOf(node);
+        int id = node.VisualId;
         switch (member)
         {
             case "GetText":
-            {
-                int a = Utf16(s, _r.Int32()), end = _r.Int32();
-                int b = end < 0 ? s.Length : Utf16(s, end);
-                return StringReply(msg, b > a ? s[a..b] : "");
-            }
-            case "GetCharacterAtOffset":
-            {
-                int a = Utf16(s, _r.Int32());
-                return IntReply(msg, a < s.Length ? char.ConvertToUtf32(s, a) : 0);
-            }
-            case "GetTextAtOffset" or "GetTextBeforeOffset" or "GetTextAfterOffset":
-            {
-                int at = Utf16(s, _r.Int32());
-                uint type = _r.UInt32();
-                int which = member == "GetTextAtOffset" ? 0 : member == "GetTextBeforeOffset" ? -1 : 1;
-                (int a, int b) = Boundary(s, at, type, which);
-                return TextRangeReply(msg, s, a, b);
-            }
-            case "GetStringAtOffset":
-            {
-                // Granularity: CHAR 0, WORD 1, SENTENCE 2, LINE 3, PARAGRAPH 4.
-                int at = Utf16(s, _r.Int32());
-                uint granularity = _r.UInt32();
-                (int a, int b) = granularity switch
                 {
-                    0 => at >= s.Length ? (s.Length, s.Length) : (at, Next(s, at)),
-                    1 => WordAround(s, at),
-                    _ => (0, s.Length),
-                };
-                return TextRangeReply(msg, s, a, b);
-            }
+                    int start = Utf16(text, _reader.Int32());
+                    int endOffset = _reader.Int32();
+                    int end = endOffset < 0 ? text.Length : Utf16(text, endOffset);
+                    return StringReply(message, end > start ? text[start..end] : "");
+                }
+            case "GetCharacterAtOffset":
+                {
+                    int start = Utf16(text, _reader.Int32());
+                    return IntReply(message, start < text.Length ? char.ConvertToUtf32(text, start) : 0);
+                }
+            case "GetTextAtOffset" or "GetTextBeforeOffset" or "GetTextAfterOffset":
+                {
+                    int at = Utf16(text, _reader.Int32());
+                    uint type = _reader.UInt32();
+                    int which = member switch
+                    {
+                        "GetTextAtOffset" => 0,
+                        "GetTextBeforeOffset" => -1,
+                        _ => 1,
+                    };
+                    (int start, int end) = Boundary(text, at, type, which);
+                    return TextRangeReply(message, text, start, end);
+                }
+            case "GetStringAtOffset":
+                {
+                    // Granularity: CHAR 0, WORD 1, SENTENCE 2, LINE 3, PARAGRAPH 4.
+                    int at = Utf16(text, _reader.Int32());
+                    uint granularity = _reader.UInt32();
+                    (int start, int end) = granularity switch
+                    {
+                        0 => at >= text.Length ? (text.Length, text.Length) : (at, Next(text, at)),
+                        1 => WordAround(text, at),
+                        _ => (0, text.Length),
+                    };
+                    return TextRangeReply(message, text, start, end);
+                }
             case "SetCaretOffset":
-            {
-                int at = Utf16(s, _r.Int32());
-                bool ok = IsEntry(n.Role) && (_actions?.Select(id, at, at) ?? false);
-                _view = null;
-                return BoolReply(msg, ok);
-            }
-            case "GetNSelections": return IntReply(msg, n.Caret >= 0 && n.Caret != n.Anchor ? 1 : 0);
+                {
+                    int at = Utf16(text, _reader.Int32());
+                    bool ok = IsEntry(node.Role) && (_actions?.Select(id, at, at) ?? false);
+                    _view = null;
+                    return BoolReply(message, ok);
+                }
+            case "GetNSelections":
+                return IntReply(message, node.Caret >= 0 && node.Caret != node.Anchor ? 1 : 0);
             case "GetSelection":
-            {
-                _r.Int32();
-                int a = Math.Min(n.Caret, n.Anchor), b = Math.Max(n.Caret, n.Anchor);
-                nint reply = NewReply(msg);
-                _w.Int32(a < 0 || a == b ? 0 : CodePoints(s, a));
-                _w.Int32(a < 0 || a == b ? 0 : CodePoints(s, b));
-                return reply;
-            }
+                {
+                    _reader.Int32();
+                    int start = Math.Min(node.Caret, node.Anchor), end = Math.Max(node.Caret, node.Anchor);
+                    nint reply = NewReply(message);
+                    _writer.Int32(start < 0 || start == end ? 0 : CodePoints(text, start));
+                    _writer.Int32(start < 0 || start == end ? 0 : CodePoints(text, end));
+                    return reply;
+                }
             case "AddSelection" or "SetSelection":
-            {
-                if (member == "SetSelection") _r.Int32();
-                int a = Utf16(s, _r.Int32()), b = Utf16(s, _r.Int32());
-                bool ok = IsEntry(n.Role) && (_actions?.Select(id, a, b) ?? false);
-                _view = null;
-                return BoolReply(msg, ok);
-            }
+                {
+                    if (member == "SetSelection")
+                    {
+                        _reader.Int32();
+                    }
+
+                    int start = Utf16(text, _reader.Int32()), end = Utf16(text, _reader.Int32());
+                    bool ok = IsEntry(node.Role) && (_actions?.Select(id, start, end) ?? false);
+                    _view = null;
+                    return BoolReply(message, ok);
+                }
             case "RemoveSelection":
-            {
-                bool ok = IsEntry(n.Role) && n.Caret >= 0 && (_actions?.Select(id, n.Caret, n.Caret) ?? false);
-                _view = null;
-                return BoolReply(msg, ok);
-            }
+                {
+                    bool ok = IsEntry(node.Role)
+                        && node.Caret >= 0
+                        && (_actions?.Select(id, node.Caret, node.Caret) ?? false);
+                    _view = null;
+                    return BoolReply(message, ok);
+                }
             case "GetAttributeValue":
-            {
-                int at = Utf16(s, _r.Int32());
-                string attribute = _r.String();
-                (RichMark marks, bool wrong, _, _) = RunAt(n, s, at);
-                foreach ((string key, string value) in AttributesOf(marks, wrong))
-                    if (key == attribute) return StringReply(msg, value);
-                return StringReply(msg, "");
-            }
+                {
+                    int at = Utf16(text, _reader.Int32());
+                    string attribute = _reader.String();
+                    (RichMark marks, bool wrong, _, _) = RunAt(node, text, at);
+                    foreach ((string key, string value) in AttributesOf(marks, wrong))
+                    {
+                        if (key == attribute)
+                        {
+                            return StringReply(message, value);
+                        }
+                    }
+
+                    return StringReply(message, "");
+                }
             case "GetAttributes" or "GetAttributeRun":
-            {
-                // The run of equal formatting around the offset (defaults aren't repeated).
-                int at = Utf16(s, _r.Int32());
-                (RichMark marks, bool wrong, int a, int b) = RunAt(n, s, at);
-                nint reply = NewReply(msg);
-                WriteAttributes(marks, wrong);
-                _w.Int32(CodePoints(s, a));
-                _w.Int32(CodePoints(s, b));
-                return reply;
-            }
+                {
+                    // The run of equal formatting around the offset (defaults aren't repeated).
+                    int at = Utf16(text, _reader.Int32());
+                    (RichMark marks, bool wrong, int start, int end) = RunAt(node, text, at);
+                    nint reply = NewReply(message);
+                    WriteAttributes(marks, wrong);
+                    _writer.Int32(CodePoints(text, start));
+                    _writer.Int32(CodePoints(text, end));
+                    return reply;
+                }
             case "GetDefaultAttributes" or "GetDefaultAttributeSet":
-            {
-                nint reply = NewReply(msg);
-                _w.EmptyArray("{ss}");
-                return reply;
-            }
+                {
+                    nint reply = NewReply(message);
+                    _writer.EmptyArray("{ss}");
+                    return reply;
+                }
             case "GetCharacterExtents" or "GetRangeExtents":
-            {
-                // The element's box: per-character boxes aren't exposed yet.
-                _r.Int32();
-                if (member == "GetRangeExtents") _r.Int32();
-                var e = Extents(v, i, _r.UInt32());
-                nint reply = NewReply(msg);
-                if (member == "GetRangeExtents") _w.Open(DBus.TypeStruct);
-                _w.Int32(e.X); _w.Int32(e.Y); _w.Int32(e.W); _w.Int32(e.H);
-                if (member == "GetRangeExtents") _w.Close();
-                return reply;
-            }
-            case "GetOffsetAtPoint": return IntReply(msg, -1);
+                {
+                    // The element's box: per-character boxes aren't exposed yet.
+                    _reader.Int32();
+                    if (member == "GetRangeExtents")
+                    {
+                        _reader.Int32();
+                    }
+
+                    (int left, int top, int width, int height) = Extents(view, index, _reader.UInt32());
+                    nint reply = NewReply(message);
+                    if (member == "GetRangeExtents")
+                    {
+                        _writer.Open(DBus.TypeStruct);
+                    }
+
+                    _writer.Int32(left);
+                    _writer.Int32(top);
+                    _writer.Int32(width);
+                    _writer.Int32(height);
+                    if (member == "GetRangeExtents")
+                    {
+                        _writer.Close();
+                    }
+
+                    return reply;
+                }
+            case "GetOffsetAtPoint":
+                return IntReply(message, -1);
             case "GetBoundedRanges":
-            {
-                nint reply = NewReply(msg);
-                _w.EmptyArray("(iisv)");
-                return reply;
-            }
-            case "ScrollSubstringTo" or "ScrollSubstringToPoint": return BoolReply(msg, false);
-            default: return 0;
+                {
+                    nint reply = NewReply(message);
+                    _writer.EmptyArray("(iisv)");
+                    return reply;
+                }
+            case "ScrollSubstringTo" or "ScrollSubstringToPoint":
+                return BoolReply(message, false);
+            default:
+                return 0;
         }
     }
 
     // The formatted run holding a UTF-16 offset, or the plain stretch between runs (rich-text editors, and fields
     // with misspelled words).
-    private static (RichMark Marks, bool Misspelled, int Start, int End) RunAt(SemanticNode n, string s, int at)
+    private static (RichMark Marks, bool Misspelled, int Start, int End) RunAt(SemanticNode node, string text, int at)
     {
-        if (n.TextRuns is not { } runs) return (RichMark.None, false, 0, s.Length);
+        if (node.TextRuns is not { } runs)
+        {
+            return (RichMark.None, false, 0, text.Length);
+        }
+
         int start = 0;
         foreach (TextAttributeRun run in runs)
         {
-            if (at < run.Start) return (RichMark.None, false, start, run.Start);
-            if (at < run.End) return (run.Marks, run.Misspelled, run.Start, run.End);
+            if (at < run.Start)
+            {
+                return (RichMark.None, false, start, run.Start);
+            }
+
+            if (at < run.End)
+            {
+                return (run.Marks, run.Misspelled, run.Start, run.End);
+            }
+
             start = run.End;
         }
-        return (RichMark.None, false, start, s.Length);
+
+        return (RichMark.None, false, start, text.Length);
     }
 
     // AT-SPI's text attribute names, as GTK and browsers give them.
     private static List<(string, string)> AttributesOf(RichMark marks, bool misspelled)
     {
         var list = new List<(string, string)>(4);
-        if (misspelled) list.Add(("invalid", "spelling"));
-        if ((marks & RichMark.Bold) != 0) list.Add(("weight", "700"));
-        if ((marks & RichMark.Italic) != 0) list.Add(("style", "italic"));
-        if ((marks & (RichMark.Underline | RichMark.Link)) != 0) list.Add(("underline", "single"));
-        if ((marks & RichMark.Strikethrough) != 0) list.Add(("strikethrough", "true"));
-        if ((marks & RichMark.Code) != 0) list.Add(("family-name", "monospace"));
+        if (misspelled)
+        {
+            list.Add(("invalid", "spelling"));
+        }
+
+        if ((marks & RichMark.Bold) != 0)
+        {
+            list.Add(("weight", "700"));
+        }
+
+        if ((marks & RichMark.Italic) != 0)
+        {
+            list.Add(("style", "italic"));
+        }
+
+        if ((marks & (RichMark.Underline | RichMark.Link)) != 0)
+        {
+            list.Add(("underline", "single"));
+        }
+
+        if ((marks & RichMark.Strikethrough) != 0)
+        {
+            list.Add(("strikethrough", "true"));
+        }
+
+        if ((marks & RichMark.Code) != 0)
+        {
+            list.Add(("family-name", "monospace"));
+        }
+
         return list;
     }
 
     private void WriteAttributes(RichMark marks, bool misspelled)
     {
         List<(string, string)> attributes = AttributesOf(marks, misspelled);
-        if (attributes.Count == 0) { _w.EmptyArray("{ss}"); return; }
-        _w.Open(DBus.TypeArray, "{ss}");
+        if (attributes.Count == 0)
+        {
+            _writer.EmptyArray("{ss}");
+            return;
+        }
+
+        _writer.Open(DBus.TypeArray, "{ss}");
         foreach ((string key, string value) in attributes)
         {
-            _w.Open(DBus.TypeDictEntry);
-            _w.String(key);
-            _w.String(value);
-            _w.Close();
+            _writer.Open(DBus.TypeDictEntry);
+            _writer.String(key);
+            _writer.String(value);
+            _writer.Close();
         }
-        _w.Close();
+
+        _writer.Close();
     }
 
-    private nint HandleEditable(nint msg, View v, int i, string member)
+    private nint HandleEditable(nint message, View view, int index, string member)
     {
-        SemanticNode n = v.Nodes[i];
-        string s = n.Value ?? "";
+        SemanticNode node = view.Nodes[index];
+        string current = node.Value ?? "";
         string? result = null;
         switch (member)
         {
-            case "SetTextContents": result = _r.String(); break;
+            case "SetTextContents":
+                result = _reader.String();
+                break;
             case "InsertText":
-            {
-                int at = Utf16(s, _r.Int32());
-                string text = _r.String();
-                int length = _r.Int32();
-                if (length >= 0 && length < CodePoints(text, text.Length)) text = text[..Utf16(text, length)];
-                if (_actions?.ReplaceText(n.VisualId, at, at, text) == true) { _view = null; return BoolReply(msg, true); }
-                result = s[..at] + text + s[at..];
-                break;
-            }
+                {
+                    int at = Utf16(current, _reader.Int32());
+                    string text = _reader.String();
+                    int length = _reader.Int32();
+                    if (length >= 0 && length < CodePoints(text, text.Length))
+                    {
+                        text = text[..Utf16(text, length)];
+                    }
+
+                    if (_actions?.ReplaceText(node.VisualId, at, at, text) == true)
+                    {
+                        _view = null;
+                        return BoolReply(message, true);
+                    }
+
+                    result = current[..at] + text + current[at..];
+                    break;
+                }
             case "DeleteText":
-            {
-                int a = Utf16(s, _r.Int32()), b = Utf16(s, _r.Int32());
-                if (b > a && _actions?.ReplaceText(n.VisualId, a, b, "") == true) { _view = null; return BoolReply(msg, true); }
-                if (b > a) result = s[..a] + s[b..];
-                else return BoolReply(msg, false);
-                break;
-            }
-            case "CopyText": return NewReply(msg);
-            case "CutText" or "PasteText": return BoolReply(msg, false);
-            default: return 0;
+                {
+                    int start = Utf16(current, _reader.Int32()), end = Utf16(current, _reader.Int32());
+                    if (end > start && _actions?.ReplaceText(node.VisualId, start, end, "") == true)
+                    {
+                        _view = null;
+                        return BoolReply(message, true);
+                    }
+
+                    if (end > start)
+                    {
+                        result = current[..start] + current[end..];
+                    }
+                    else
+                    {
+                        return BoolReply(message, false);
+                    }
+
+                    break;
+                }
+            case "CopyText":
+                return NewReply(message);
+            case "CutText" or "PasteText":
+                return BoolReply(message, false);
+            default:
+                return 0;
         }
-        bool ok = _actions?.SetText(n.VisualId, result) ?? false;
+
+        bool ok = _actions?.SetText(node.VisualId, result) ?? false;
         _view = null;
-        return BoolReply(msg, ok);
+        return BoolReply(message, ok);
     }
 
     // Events -----------------------------------------------------------------------------------------
 
-    private void Emit(string path, string iface, string member, string detail, int a, int b, char variant, object? value)
+    private void Emit(
+        string path, string interfaceName, string member, string detail, int detail1, int detail2, char variant,
+        object? value)
     {
-        byte* p = DBus.Utf8(path), i = DBus.Utf8(iface), m = DBus.Utf8(member);
-        nint sig = DBus.dbus_message_new_signal(p, i, m);
-        DBus.Free(p); DBus.Free(i); DBus.Free(m);
-        _w.Begin(sig);
-        _w.String(detail);
-        _w.Int32(a);
-        _w.Int32(b);
+        byte* pathText = DBus.Utf8(path), interfaceText = DBus.Utf8(interfaceName), memberText = DBus.Utf8(member);
+        nint signature = DBus.dbus_message_new_signal(pathText, interfaceText, memberText);
+        DBus.Free(pathText);
+        DBus.Free(interfaceText);
+        DBus.Free(memberText);
+        _writer.Begin(signature);
+        _writer.String(detail);
+        _writer.Int32(detail1);
+        _writer.Int32(detail2);
         switch (variant)
         {
-            case 's': _w.VariantString((string)value!); break;
-            case 'd': _w.VariantDouble((double)value!); break;
-            case 'r': { var (bus, path2) = ((string, string))value!; _w.VariantReference(bus, path2); break; }
-            default: _w.VariantInt32(0); break;
+            case 's':
+                _writer.VariantString((string)value!);
+                break;
+            case 'd':
+                _writer.VariantDouble((double)value!);
+                break;
+            case 'r':
+                {
+                    (string? bus, string? objectPath) = ((string, string))value!;
+                    _writer.VariantReference(bus, objectPath);
+                    break;
+                }
+            default:
+                _writer.VariantInt32(0);
+                break;
         }
-        _w.EmptyArray("{sv}");
-        DBus.dbus_connection_send(_connection, sig, null);
-        DBus.dbus_message_unref(sig);
+
+        _writer.EmptyArray("{sv}");
+        DBus.dbus_connection_send(_connection, signature, null);
+        DBus.dbus_message_unref(signature);
         EventsSent++;
-        if (_trace) Console.Error.WriteLine($"[gpu-cs] accessibility: event {member}:{detail} {a} {b} on {path}");
+        if (_trace)
+        {
+            Console.Error.WriteLine($"[gpu-cs] accessibility: event {member}:{detail} {detail1} {detail2} on {path}");
+        }
     }
 
-    private void State(View v, int i, string state, bool on) =>
-        Emit(PathOf(v, i), EventObject, "StateChanged", state, on ? 1 : 0, 0, 'i', null);
+    private void State(View view, int index, string state, bool on) =>
+        Emit(PathOf(view, index), EventObject, "StateChanged", state, on ? 1 : 0, 0, 'i', null);
 
     private void AnnounceActive()
     {
-        View v = _published ?? BuildView();
+        View view = _published ?? BuildView();
         int now = ActiveFrameNow, before = _activeFrameSent;
         _activeFrameSent = now;
-        if (v.Nodes.Count == 0) return;
-        if (v.Index.TryGetValue(before, out int was) && before != now) WindowActivation(v, was, false);
-        else if (before == int.MinValue && now < 0) WindowActivation(v, 0, false); // a newcomer learns no window is active
-        if (now >= 0 && v.Index.TryGetValue(now, out int active)) WindowActivation(v, active, true);
+        if (view.Nodes.Count == 0)
+        {
+            return;
+        }
+
+        if (view.Index.TryGetValue(before, out int was) && before != now)
+        {
+            WindowActivation(view, was, false);
+        }
+        else if (before == int.MinValue && now < 0)
+        {
+            WindowActivation(view, 0, false); // a newcomer learns no window is active
+        }
+
+        if (now >= 0 && view.Index.TryGetValue(now, out int active))
+        {
+            WindowActivation(view, active, true);
+        }
     }
 
-    private void WindowActivation(View v, int i, bool active)
+    private void WindowActivation(View view, int index, bool active)
     {
-        Emit(PathOf(v, i), "org.a11y.atspi.Event.Window", active ? "Activate" : "Deactivate", "", 0, 0, 's', NameOf(v.Nodes[i]));
-        State(v, i, "active", active);
+        string member = active ? "Activate" : "Deactivate";
+        Emit(PathOf(view, index), "org.a11y.atspi.Event.Window", member, "", 0, 0, 's', NameOf(view.Nodes[index]));
+        State(view, index, "active", active);
     }
 
     // Everything that differs between two reads of the tree, as the events a screen reader follows.
@@ -1289,31 +2031,55 @@ public sealed unsafe partial class AtSpiBridge
         // Removed and added subtrees, reported at their top (a closed menu is one removal, not one per item).
         for (int j = 0; j < old.Nodes.Count; j++)
         {
-            SemanticNode o = old.Nodes[j];
-            if (now.Index.ContainsKey(o.VisualId)) continue;
-            if (o.Parent < 0)
+            SemanticNode removed = old.Nodes[j];
+            if (now.Index.ContainsKey(removed.VisualId))
+            {
+                continue;
+            }
+
+            if (removed.Parent < 0)
             {
                 // A window closed.
-                Emit(RootPath, EventObject, "ChildrenChanged", "remove", old.IndexInParent[j], 0, 'r', (_bus, PathOf(old, j)));
+                Emit(RootPath, EventObject, "ChildrenChanged", "remove",
+                    old.IndexInParent[j], 0, 'r', (BusName, PathOf(old, j)));
                 continue;
             }
-            if (!now.Index.ContainsKey(old.Nodes[o.Parent].VisualId)) continue;
-            Emit(PathOf(now, now.Index[old.Nodes[o.Parent].VisualId]), EventObject, "ChildrenChanged", "remove",
-                old.IndexInParent[j], 0, 'r', (_bus, PathOf(old, j)));
+
+            if (!now.Index.ContainsKey(old.Nodes[removed.Parent].VisualId))
+            {
+                continue;
+            }
+
+            Emit(PathOf(now, now.Index[old.Nodes[removed.Parent].VisualId]), EventObject, "ChildrenChanged", "remove",
+                old.IndexInParent[j], 0, 'r', (BusName, PathOf(old, j)));
         }
-        for (int k = 0; k < now.Nodes.Count; k++)
+
+        for (int index = 0; index < now.Nodes.Count; index++)
         {
-            SemanticNode n = now.Nodes[k];
-            if (old.Index.ContainsKey(n.VisualId)) continue;
-            if (n.Parent < 0)
+            SemanticNode node = now.Nodes[index];
+            if (old.Index.ContainsKey(node.VisualId))
+            {
+                continue;
+            }
+
+            if (node.Parent < 0)
             {
                 // A window opened.
-                Emit(RootPath, EventObject, "ChildrenChanged", "add", now.IndexInParent[k], 0, 'r', (_bus, PathOf(now, k)));
+                Emit(RootPath, EventObject, "ChildrenChanged", "add",
+                    now.IndexInParent[index], 0, 'r', (BusName, PathOf(now, index)));
                 continue;
             }
-            if (old.Index.ContainsKey(now.Nodes[n.Parent].VisualId))
-                Emit(PathOf(now, n.Parent), EventObject, "ChildrenChanged", "add", now.IndexInParent[k], 0, 'r', (_bus, PathOf(now, k)));
-            if (IsLive(now, k)) AnnounceLive(now, k);
+
+            if (old.Index.ContainsKey(now.Nodes[node.Parent].VisualId))
+            {
+                Emit(PathOf(now, node.Parent), EventObject, "ChildrenChanged", "add",
+                    now.IndexInParent[index], 0, 'r', (BusName, PathOf(now, index)));
+            }
+
+            if (IsLive(now, index))
+            {
+                AnnounceLive(now, index);
+            }
         }
 
         // Focus.
@@ -1321,107 +2087,240 @@ public sealed unsafe partial class AtSpiBridge
         int newFocus = now.Focused >= 0 ? now.Nodes[now.Focused].VisualId : -1;
         if (oldFocus != newFocus)
         {
-            if (oldFocus > 0 && now.Index.TryGetValue(oldFocus, out int was)) State(now, was, "focused", false);
-            if (newFocus > 0) State(now, now.Focused, "focused", true);
+            if (oldFocus > 0 && now.Index.TryGetValue(oldFocus, out int was))
+            {
+                State(now, was, "focused", false);
+            }
+
+            if (newFocus > 0)
+            {
+                State(now, now.Focused, "focused", true);
+            }
         }
 
         // The suggestion the keyboard is on, in a combo box whose text keeps the focus: announced from the combo box.
         int oldActive = ActiveOption(old, out _), newActive = ActiveOption(now, out int combo);
         if (newActive >= 0 && (oldActive < 0 || old.Nodes[oldActive].VisualId != now.Nodes[newActive].VisualId))
-            Emit(PathOf(now, combo), EventObject, "ActiveDescendantChanged", "", 0, 0, 'r', (_bus, PathOf(now, newActive)));
+        {
+            Emit(PathOf(now, combo), EventObject, "ActiveDescendantChanged", "",
+                0, 0, 'r', (BusName, PathOf(now, newActive)));
+        }
 
         // Changes to elements in both.
-        for (int k = 0; k < now.Nodes.Count; k++)
+        for (int index = 0; index < now.Nodes.Count; index++)
         {
-            SemanticNode n = now.Nodes[k];
-            if (!old.Index.TryGetValue(n.VisualId, out int j)) continue;
-            SemanticNode o = old.Nodes[j];
-            if (ReferenceEquals(o, n) || o == n) continue;
-            string path = PathOf(now, k);
-            if (o.Name != n.Name) Emit(path, EventObject, "PropertyChange", "accessible-name", 0, 0, 's', NameOf(n));
-            if (o.Description != n.Description) Emit(path, EventObject, "PropertyChange", "accessible-description", 0, 0, 's', n.Description);
-            if (o.Is(SemanticState.Checked) != n.Is(SemanticState.Checked)) State(now, k, "checked", n.Is(SemanticState.Checked));
-            if (o.Is(SemanticState.Selected) != n.Is(SemanticState.Selected)) State(now, k, "selected", n.Is(SemanticState.Selected));
-            if (o.Is(SemanticState.Expanded) != n.Is(SemanticState.Expanded))
+            SemanticNode node = now.Nodes[index];
+            if (!old.Index.TryGetValue(node.VisualId, out int oldIndex))
             {
-                State(now, k, "expanded", n.Is(SemanticState.Expanded));
-                State(now, k, "collapsed", !n.Is(SemanticState.Expanded));
+                continue;
             }
-            if (o.Is(SemanticState.Visible) != n.Is(SemanticState.Visible)) State(now, k, "showing", n.Is(SemanticState.Visible));
-            if (o.Is(SemanticState.Disabled) != n.Is(SemanticState.Disabled))
+
+            SemanticNode before = old.Nodes[oldIndex];
+            if (ReferenceEquals(before, node) || before == node)
             {
-                State(now, k, "enabled", !n.Is(SemanticState.Disabled));
-                State(now, k, "sensitive", !n.Is(SemanticState.Disabled));
+                continue;
             }
-            if (o.Is(SemanticState.Busy) != n.Is(SemanticState.Busy)) State(now, k, "busy", n.Is(SemanticState.Busy));
-            if (o.Is(SemanticState.Invalid) != n.Is(SemanticState.Invalid)) State(now, k, "invalid-entry", n.Is(SemanticState.Invalid));
-            if (n.Role is Role.Slider or Role.ProgressBar or Role.Separator or Role.SpinButton && o.Value != n.Value)
-                Emit(path, EventObject, "PropertyChange", "accessible-value", 0, 0, 'd',
-                    double.TryParse(n.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : 0.0);
-            if (IsEntry(n.Role))
+
+            string path = PathOf(now, index);
+            if (before.Name != node.Name)
             {
-                string a = o.Value ?? "", b = n.Value ?? "";
-                if (a != b) AnnounceEdit(path, a, b);
-                if (o.Caret != n.Caret || a != b)
-                    if (n.Caret >= 0) Emit(path, EventObject, "TextCaretMoved", "", CodePoints(b, n.Caret), 0, 'i', null);
-                if (o.Anchor != n.Anchor || (o.Caret != n.Caret && n.Caret != n.Anchor))
+                Emit(path, EventObject, "PropertyChange", "accessible-name", 0, 0, 's', NameOf(node));
+            }
+
+            if (before.Description != node.Description)
+            {
+                Emit(path, EventObject, "PropertyChange", "accessible-description", 0, 0, 's', node.Description);
+            }
+
+            if (before.Is(SemanticState.Checked) != node.Is(SemanticState.Checked))
+            {
+                State(now, index, "checked", node.Is(SemanticState.Checked));
+            }
+
+            if (before.Is(SemanticState.Selected) != node.Is(SemanticState.Selected))
+            {
+                State(now, index, "selected", node.Is(SemanticState.Selected));
+            }
+
+            if (before.Is(SemanticState.Expanded) != node.Is(SemanticState.Expanded))
+            {
+                State(now, index, "expanded", node.Is(SemanticState.Expanded));
+                State(now, index, "collapsed", !node.Is(SemanticState.Expanded));
+            }
+
+            if (before.Is(SemanticState.Visible) != node.Is(SemanticState.Visible))
+            {
+                State(now, index, "showing", node.Is(SemanticState.Visible));
+            }
+
+            if (before.Is(SemanticState.Disabled) != node.Is(SemanticState.Disabled))
+            {
+                State(now, index, "enabled", !node.Is(SemanticState.Disabled));
+                State(now, index, "sensitive", !node.Is(SemanticState.Disabled));
+            }
+
+            if (before.Is(SemanticState.Busy) != node.Is(SemanticState.Busy))
+            {
+                State(now, index, "busy", node.Is(SemanticState.Busy));
+            }
+
+            if (before.Is(SemanticState.Invalid) != node.Is(SemanticState.Invalid))
+            {
+                State(now, index, "invalid-entry", node.Is(SemanticState.Invalid));
+            }
+
+            bool hasValue = node.Role is Role.Slider or Role.ProgressBar or Role.Separator or Role.SpinButton;
+            if (hasValue && before.Value != node.Value)
+            {
+                bool parsed = double.TryParse(
+                    node.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number);
+                double value = parsed ? number : 0.0;
+                Emit(path, EventObject, "PropertyChange", "accessible-value", 0, 0, 'd', value);
+            }
+
+            if (IsEntry(node.Role))
+            {
+                string oldText = before.Value ?? "", newText = node.Value ?? "";
+                if (oldText != newText)
+                {
+                    AnnounceEdit(path, oldText, newText);
+                }
+
+                if (before.Caret != node.Caret || oldText != newText)
+                {
+                    if (node.Caret >= 0)
+                    {
+                        Emit(path, EventObject, "TextCaretMoved", "", CodePoints(newText, node.Caret), 0, 'i', null);
+                    }
+                }
+
+                if (before.Anchor != node.Anchor || (before.Caret != node.Caret && node.Caret != node.Anchor))
+                {
                     Emit(path, EventObject, "TextSelectionChanged", "", 0, 0, 'i', null);
+                }
             }
-            else if (n.Role == Role.Text && (o.Anchor != n.Anchor || o.Caret != n.Caret))
+            else if (node.Role == Role.Text && (before.Anchor != node.Anchor || before.Caret != node.Caret))
+            {
                 Emit(path, EventObject, "TextSelectionChanged", "", 0, 0, 'i', null);
+            }
         }
     }
 
     // The selected option inside the combo box that holds the focus (not on the option itself), or -1.
-    private static int ActiveOption(View v, out int combo)
+    private static int ActiveOption(View view, out int combo)
     {
         combo = -1;
-        if (v.Focused < 0 || v.Nodes[v.Focused].Role == Role.Option) return -1;
-        for (int a = v.Focused; a >= 0; a = v.Nodes[a].Parent)
-            if (v.Nodes[a].Role == Role.ComboBox) { combo = a; break; }
-        if (combo < 0) return -1;
-        for (int k = combo + 1; k < v.Nodes.Count; k++)
+        if (view.Focused < 0 || view.Nodes[view.Focused].Role == Role.Option)
         {
-            if (v.Nodes[k].Role != Role.Option || !v.Nodes[k].Is(SemanticState.Selected)) continue;
-            for (int a = v.Nodes[k].Parent; a >= 0; a = v.Nodes[a].Parent)
-                if (a == combo) return k;
+            return -1;
         }
+
+        for (int ancestor = view.Focused; ancestor >= 0; ancestor = view.Nodes[ancestor].Parent)
+        {
+            if (view.Nodes[ancestor].Role == Role.ComboBox)
+            {
+                combo = ancestor;
+                break;
+            }
+        }
+
+        if (combo < 0)
+        {
+            return -1;
+        }
+
+        for (int index = combo + 1; index < view.Nodes.Count; index++)
+        {
+            if (view.Nodes[index].Role != Role.Option || !view.Nodes[index].Is(SemanticState.Selected))
+            {
+                continue;
+            }
+
+            for (int ancestor = view.Nodes[index].Parent; ancestor >= 0; ancestor = view.Nodes[ancestor].Parent)
+            {
+                if (ancestor == combo)
+                {
+                    return index;
+                }
+            }
+        }
+
         return -1;
     }
 
     // A toast, a banner, or an alert that doesn't take the focus (a message box does: its focus is what is read).
-    private static bool IsLive(View v, int k)
+    private static bool IsLive(View view, int index)
     {
-        Role role = v.Nodes[k].Role;
-        if (role is Role.Notification or Role.Status) return true;
-        if (role != Role.Alert) return false;
-        for (int f = v.Focused; f >= 0; f = v.Nodes[f].Parent)
-            if (f == k) return false;
+        Role role = view.Nodes[index].Role;
+        if (role is Role.Notification or Role.Status)
+        {
+            return true;
+        }
+
+        if (role != Role.Alert)
+        {
+            return false;
+        }
+
+        for (int ancestor = view.Focused; ancestor >= 0; ancestor = view.Nodes[ancestor].Parent)
+        {
+            if (ancestor == index)
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
     // Read out without moving the focus: "showing" (what Orca presents notifications and alerts on) and an
     // Announcement with the text, polite for a status, assertive for an alert.
-    private void AnnounceLive(View v, int k)
+    private void AnnounceLive(View view, int index)
     {
-        SemanticNode n = v.Nodes[k];
-        State(v, k, "showing", true);
-        string text = n.Description.Length > 0 ? n.Name + ". " + n.Description : n.Name;
-        if (text.Length > 0) Emit(PathOf(v, k), EventObject, "Announcement", "", n.Role == Role.Alert ? 2 : 1, 0, 's', text);
+        SemanticNode node = view.Nodes[index];
+        State(view, index, "showing", true);
+        string text = node.Description.Length > 0 ? node.Name + ". " + node.Description : node.Name;
+        if (text.Length > 0)
+        {
+            Emit(PathOf(view, index), EventObject, "Announcement", "", node.Role == Role.Alert ? 2 : 1, 0, 's', text);
+        }
     }
 
     // A text change as one delete and one insert around the common prefix and suffix (typing one letter is one insert).
-    private void AnnounceEdit(string path, string a, string b)
+    private void AnnounceEdit(string path, string before, string after)
     {
-        int prefix = 0, max = Math.Min(a.Length, b.Length);
-        while (prefix < max && a[prefix] == b[prefix]) prefix++;
-        if (prefix > 0 && char.IsHighSurrogate(a[prefix - 1])) prefix--;
+        int prefix = 0, max = Math.Min(before.Length, after.Length);
+        while (prefix < max && before[prefix] == after[prefix])
+        {
+            prefix++;
+        }
+
+        if (prefix > 0 && char.IsHighSurrogate(before[prefix - 1]))
+        {
+            prefix--;
+        }
+
         int suffix = 0;
-        while (suffix < max - prefix && a[^(suffix + 1)] == b[^(suffix + 1)]) suffix++;
-        if (suffix > 0 && char.IsLowSurrogate(a[^suffix])) suffix--;
-        string removed = a[prefix..(a.Length - suffix)], inserted = b[prefix..(b.Length - suffix)];
-        int at = CodePoints(a, prefix);
-        if (removed.Length > 0) Emit(path, EventObject, "TextChanged", "delete", at, CodePoints(removed, removed.Length), 's', removed);
-        if (inserted.Length > 0) Emit(path, EventObject, "TextChanged", "insert", at, CodePoints(inserted, inserted.Length), 's', inserted);
+        while (suffix < max - prefix && before[^(suffix + 1)] == after[^(suffix + 1)])
+        {
+            suffix++;
+        }
+
+        if (suffix > 0 && char.IsLowSurrogate(before[^suffix]))
+        {
+            suffix--;
+        }
+
+        string removed = before[prefix..(before.Length - suffix)], inserted = after[prefix..(after.Length - suffix)];
+        int at = CodePoints(before, prefix);
+        if (removed.Length > 0)
+        {
+            Emit(path, EventObject, "TextChanged", "delete", at, CodePoints(removed, removed.Length), 's', removed);
+        }
+
+        if (inserted.Length > 0)
+        {
+            Emit(path, EventObject, "TextChanged", "insert", at, CodePoints(inserted, inserted.Length), 's', inserted);
+        }
     }
 }

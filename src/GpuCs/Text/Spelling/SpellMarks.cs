@@ -30,8 +30,8 @@ internal sealed class SpellMarks
     public int Version { get; private set; }
 
     public int Count => _count;
-    public int StartOf(int i) => _starts[i];
-    public int EndOf(int i) => _ends[i];
+    public int StartOf(int mark) => _starts[mark];
+    public int EndOf(int mark) => _ends[mark];
     public ISpellChecker? Checker => _checker;
 
     /// <summary>True while a sliced check of the whole text has words left.</summary>
@@ -49,7 +49,11 @@ internal sealed class SpellMarks
             // New answers: everything again, a slice at a time, keeping the old marks until each is checked.
             _checker = checker;
             _checkerVersion = checker.Version;
-            if (!_primed || !text.SequenceEqual(_text.AsSpan(0, _length))) Clear(); // old marks would be misplaced
+            if (!_primed || !text.SequenceEqual(_text.AsSpan(0, _length)))
+            {
+                Clear(); // old marks would be misplaced
+            }
+
             _primed = true;
             Snapshot(text);
             _scanAt = 0;
@@ -65,74 +69,143 @@ internal sealed class SpellMarks
         else if (_pendingStart >= 0 && (caret < _pendingStart || caret > _pendingEnd))
         {
             // The caret left the word being typed: check it now.
-            int a = _pendingStart, b = _pendingEnd;
+            int pendingStart = _pendingStart, pendingEnd = _pendingEnd;
             _pendingStart = _pendingEnd = -1;
-            changed |= CheckRange(a, b, -1);
+            changed |= CheckRange(pendingStart, pendingEnd, -1);
         }
-        if (_scanAt >= 0) changed |= Slice(caret, typed);
+
+        if (_scanAt >= 0)
+        {
+            changed |= Slice(caret, typed);
+        }
+
         return changed;
     }
 
     /// <summary>Checks the next slice of a whole-text check; true if marks changed.</summary>
     public bool Slice(int caret, bool typed)
     {
-        if (_scanAt < 0) return false;
+        if (_scanAt < 0)
+        {
+            return false;
+        }
+
         ReadOnlySpan<char> text = _text.AsSpan(0, _length);
-        int words = 0, i = _scanAt;
+        int words = 0, position = _scanAt;
         bool changed = false;
         // marks at or after the scan point are dropped as their words come up again
-        while (i < text.Length && words < SliceWords)
+        while (position < text.Length && words < SliceWords)
         {
-            int s = NextWordStart(text, i);
-            if (s >= text.Length) { i = text.Length; break; }
-            int e = WordEnd(text, s);
-            changed |= RemoveMarks(i, e);
-            changed |= CheckWord(text, s, e, caret, typed);
+            int wordStart = NextWordStart(text, position);
+            if (wordStart >= text.Length)
+            {
+                position = text.Length;
+                break;
+            }
+
+            int wordEnd = WordEnd(text, wordStart);
+            changed |= RemoveMarks(position, wordEnd);
+            changed |= CheckWord(text, wordStart, wordEnd, caret, typed);
             words++;
-            i = e;
+            position = wordEnd;
         }
-        if (i >= text.Length)
+
+        if (position >= text.Length)
         {
-            changed |= RemoveMarks(i, int.MaxValue);
+            changed |= RemoveMarks(position, int.MaxValue);
             _scanAt = -1;
         }
-        else _scanAt = i;
-        if (changed) Version++;
+        else
+        {
+            _scanAt = position;
+        }
+
+        if (changed)
+        {
+            Version++;
+        }
+
         return changed;
     }
 
     private bool Edited(ReadOnlySpan<char> text, int caret, bool typed)
     {
         ReadOnlySpan<char> old = _text.AsSpan(0, _length);
-        int p = old.CommonPrefixLength(text);
-        int max = Math.Min(old.Length, text.Length) - p;
-        int q = 0;
-        while (q < max && old[^(q + 1)] == text[^(q + 1)]) q++;
+        int prefix = old.CommonPrefixLength(text);
+        int max = Math.Min(old.Length, text.Length) - prefix;
+        int suffix = 0;
+        while (suffix < max && old[^(suffix + 1)] == text[^(suffix + 1)])
+        {
+            suffix++;
+        }
+
         int delta = text.Length - old.Length;
         // the words around the change, in the new text
-        int rs = p, re = text.Length - q;
-        while (rs > 0 && IsWordChar(text, rs - 1)) rs--;
-        while (re < text.Length && IsWordChar(text, re)) re++;
-        int reOld = re - delta;
+        int changeStart = prefix, changeEnd = text.Length - suffix;
+        while (changeStart > 0 && IsWordChar(text, changeStart - 1))
+        {
+            changeStart--;
+        }
+
+        while (changeEnd < text.Length && IsWordChar(text, changeEnd))
+        {
+            changeEnd++;
+        }
+
+        int changeEndBefore = changeEnd - delta;
         bool changed = false;
         // drop marks over the change, shift those after it
-        int w = 0;
-        for (int k = 0; k < _count; k++)
+        int kept = 0;
+        for (int mark = 0; mark < _count; mark++)
         {
-            int a = _starts[k], b = _ends[k];
-            // rs and re are word boundaries, so a mark is wholly before, wholly after, or over the change
-            if (b <= rs) { _starts[w] = a; _ends[w++] = b; continue; }
-            if (a >= reOld) { _starts[w] = a + delta; _ends[w++] = b + delta; if (delta != 0) changed = true; continue; }
+            int markStart = _starts[mark], markEnd = _ends[mark];
+            // changeStart and changeEnd are word boundaries, so a mark is wholly before, wholly after, or over the
+            // change
+            if (markEnd <= changeStart)
+            {
+                _starts[kept] = markStart;
+                _ends[kept++] = markEnd;
+                continue;
+            }
+
+            if (markStart >= changeEndBefore)
+            {
+                _starts[kept] = markStart + delta;
+                _ends[kept++] = markEnd + delta;
+                if (delta != 0)
+                {
+                    changed = true;
+                }
+
+                continue;
+            }
+
             changed = true;
         }
-        _count = w;
+
+        _count = kept;
         if (_pendingStart >= 0)
         {
-            if (_pendingEnd < rs) { }
-            else if (_pendingStart > reOld) { _pendingStart += delta; _pendingEnd += delta; }
-            else _pendingStart = _pendingEnd = -1;
+            if (_pendingEnd < changeStart)
+            {
+                // the word being typed is before the change: it stays where it is
+            }
+            else if (_pendingStart > changeEndBefore)
+            {
+                _pendingStart += delta;
+                _pendingEnd += delta;
+            }
+            else
+            {
+                _pendingStart = _pendingEnd = -1;
+            }
         }
-        if (_scanAt >= 0 && _scanAt > p) _scanAt = Math.Max(rs, _scanAt + delta);
+
+        if (_scanAt >= 0 && _scanAt > prefix)
+        {
+            _scanAt = Math.Max(changeStart, _scanAt + delta);
+        }
+
         int oldPendingStart = _pendingStart, oldPendingEnd = _pendingEnd;
         Snapshot(text);
         // a pending word elsewhere is checked once the edit has moved away from it
@@ -141,155 +214,284 @@ internal sealed class SpellMarks
             _pendingStart = _pendingEnd = -1;
             changed |= CheckRange(oldPendingStart, oldPendingEnd, -1);
         }
-        changed |= CheckRange(rs, re, typed ? caret : -1);
-        if (changed) Version++;
+
+        changed |= CheckRange(changeStart, changeEnd, typed ? caret : -1);
+        if (changed)
+        {
+            Version++;
+        }
+
         return changed;
     }
 
-    // Checks every word in [a, b) of the snapshot.
-    private bool CheckRange(int a, int b, int typingCaret)
+    // Checks every word in [rangeStart, rangeEnd) of the snapshot.
+    private bool CheckRange(int rangeStart, int rangeEnd, int typingCaret)
     {
         ReadOnlySpan<char> text = _text.AsSpan(0, _length);
         bool changed = false;
-        for (int i = Math.Max(0, a); i < Math.Min(b, text.Length);)
+        for (int i = Math.Max(0, rangeStart); i < Math.Min(rangeEnd, text.Length);)
         {
-            int s = NextWordStart(text, i);
-            if (s >= Math.Min(b, text.Length)) break;
-            int e = WordEnd(text, s);
-            changed |= RemoveMarks(s, e);
-            changed |= CheckWord(text, s, e, typingCaret, typingCaret >= 0);
-            i = e;
+            int wordStart = NextWordStart(text, i);
+            if (wordStart >= Math.Min(rangeEnd, text.Length))
+            {
+                break;
+            }
+
+            int wordEnd = WordEnd(text, wordStart);
+            changed |= RemoveMarks(wordStart, wordEnd);
+            changed |= CheckWord(text, wordStart, wordEnd, typingCaret, typingCaret >= 0);
+            i = wordEnd;
         }
-        if (changed) Version++;
+
+        if (changed)
+        {
+            Version++;
+        }
+
         return changed;
     }
 
-    private bool CheckWord(ReadOnlySpan<char> text, int s, int e, int caret, bool typed)
+    private bool CheckWord(ReadOnlySpan<char> text, int wordStart, int wordEnd, int caret, bool typed)
     {
         // trim apostrophes at the ends ('quoted', dogs')
-        while (s < e && IsApostrophe(text[s])) s++;
-        while (e > s && IsApostrophe(text[e - 1])) e--;
-        if (e - s < 2) return false; // a single letter
-        if (typed && caret >= s && caret <= e)
+        while (wordStart < wordEnd && IsApostrophe(text[wordStart]))
+        {
+            wordStart++;
+        }
+
+        while (wordEnd > wordStart && IsApostrophe(text[wordEnd - 1]))
+        {
+            wordEnd--;
+        }
+
+        if (wordEnd - wordStart < 2)
+        {
+            return false; // a single letter
+        }
+
+        if (typed && caret >= wordStart && caret <= wordEnd)
         {
             // still being typed: decide once the caret leaves it
-            _pendingStart = s;
-            _pendingEnd = e;
+            _pendingStart = wordStart;
+            _pendingEnd = wordEnd;
             return false;
         }
-        if (LeaveAlone(text, s, e)) return false;
-        if (Skip != null && Skip(s, e)) return false;
-        if (_checker!.Check(text[s..e])) return false;
-        AddMark(s, e);
+
+        if (LeaveAlone(text, wordStart, wordEnd))
+        {
+            return false;
+        }
+
+        if (Skip != null && Skip(wordStart, wordEnd))
+        {
+            return false;
+        }
+
+        if (_checker!.Check(text[wordStart..wordEnd]))
+        {
+            return false;
+        }
+
+        AddMark(wordStart, wordEnd);
         return true;
     }
 
     // What isn't prose: a word with digits, or one in an address, a link, a file name, a path or a code name.
-    private static bool LeaveAlone(ReadOnlySpan<char> text, int s, int e)
+    private static bool LeaveAlone(ReadOnlySpan<char> text, int wordStart, int wordEnd)
     {
-        for (int i = s; i < e; i++) if (char.IsDigit(text[i])) return true;
+        for (int i = wordStart; i < wordEnd; i++)
+        {
+            if (char.IsDigit(text[i]))
+            {
+                return true;
+            }
+        }
         // the whitespace-separated chunk this word is in
-        int cs = s, ce = e;
-        while (cs > 0 && !char.IsWhiteSpace(text[cs - 1])) cs--;
-        while (ce < text.Length && !char.IsWhiteSpace(text[ce])) ce++;
-        ReadOnlySpan<char> chunk = text[cs..ce];
-        if (chunk.IndexOf('@') >= 0) return true;
-        if (chunk.IndexOf("://", StringComparison.Ordinal) >= 0) return true;
-        if (chunk.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) return true;
+        int chunkStart = wordStart, chunkEnd = wordEnd;
+        while (chunkStart > 0 && !char.IsWhiteSpace(text[chunkStart - 1]))
+        {
+            chunkStart--;
+        }
+
+        while (chunkEnd < text.Length && !char.IsWhiteSpace(text[chunkEnd]))
+        {
+            chunkEnd++;
+        }
+
+        ReadOnlySpan<char> chunk = text[chunkStart..chunkEnd];
+        if (chunk.IndexOf('@') >= 0)
+        {
+            return true;
+        }
+
+        if (chunk.IndexOf("://", StringComparison.Ordinal) >= 0)
+        {
+            return true;
+        }
+
+        if (chunk.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
         // a dotted name with no spaces (example.com, file.txt): a dot between letters
-        for (int i = cs + 1; i < ce - 1; i++)
-            if (text[i] == '.' && char.IsLetter(text[i - 1]) && char.IsLetter(text[i + 1])) return true;
+        for (int i = chunkStart + 1; i < chunkEnd - 1; i++)
+        {
+            if (text[i] == '.' && char.IsLetter(text[i - 1]) && char.IsLetter(text[i + 1]))
+            {
+                return true;
+            }
+        }
         // a path or a code-ish name: a slash, a backslash, an underscore, or camelCase after the first letter
-        if (chunk.IndexOfAny('/', '\\', '_') >= 0) return true;
-        for (int i = s + 1; i < e; i++)
-            if (char.IsUpper(text[i]) && char.IsLower(text[i - 1])) return true;
+        if (chunk.IndexOfAny('/', '\\', '_') >= 0)
+        {
+            return true;
+        }
+
+        for (int i = wordStart + 1; i < wordEnd; i++)
+        {
+            if (char.IsUpper(text[i]) && char.IsLower(text[i - 1]))
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
-    private void AddMark(int s, int e)
+    private void AddMark(int markStart, int markEnd)
     {
         if (_count == _starts.Length)
         {
             Array.Resize(ref _starts, _count * 2);
             Array.Resize(ref _ends, _count * 2);
         }
+
         int at = _count;
-        while (at > 0 && _starts[at - 1] > s) at--;
+        while (at > 0 && _starts[at - 1] > markStart)
+        {
+            at--;
+        }
+
         Array.Copy(_starts, at, _starts, at + 1, _count - at);
         Array.Copy(_ends, at, _ends, at + 1, _count - at);
-        _starts[at] = s;
-        _ends[at] = e;
+        _starts[at] = markStart;
+        _ends[at] = markEnd;
         _count++;
     }
 
-    // Removes marks that start in [a, b).
-    private bool RemoveMarks(int a, int b)
+    // Removes marks that start in [rangeStart, rangeEnd).
+    private bool RemoveMarks(int rangeStart, int rangeEnd)
     {
-        int w = 0;
+        int kept = 0;
         bool removed = false;
-        for (int k = 0; k < _count; k++)
+        for (int mark = 0; mark < _count; mark++)
         {
-            if (_starts[k] >= a && _starts[k] < b) { removed = true; continue; }
-            _starts[w] = _starts[k];
-            _ends[w++] = _ends[k];
+            if (_starts[mark] >= rangeStart && _starts[mark] < rangeEnd)
+            {
+                removed = true;
+                continue;
+            }
+
+            _starts[kept] = _starts[mark];
+            _ends[kept++] = _ends[mark];
         }
-        _count = w;
+
+        _count = kept;
         return removed;
     }
 
     private void Clear()
     {
-        if (_count > 0) Version++;
+        if (_count > 0)
+        {
+            Version++;
+        }
+
         _count = 0;
     }
 
     private void Snapshot(ReadOnlySpan<char> text)
     {
-        if (_text.Length < text.Length) _text = new char[Math.Max(text.Length, _text.Length * 2)];
+        if (_text.Length < text.Length)
+        {
+            _text = new char[Math.Max(text.Length, _text.Length * 2)];
+        }
+
         text.CopyTo(_text);
         _length = text.Length;
     }
 
-    private int NextWordStart(ReadOnlySpan<char> text, int i)
+    private int NextWordStart(ReadOnlySpan<char> text, int index)
     {
-        while (i < text.Length && !IsWordChar(text, i)) i++;
-        return i;
+        while (index < text.Length && !IsWordChar(text, index))
+        {
+            index++;
+        }
+
+        return index;
     }
 
-    private int WordEnd(ReadOnlySpan<char> text, int i)
+    private int WordEnd(ReadOnlySpan<char> text, int index)
     {
-        while (i < text.Length && IsWordChar(text, i)) i++;
-        return i;
+        while (index < text.Length && IsWordChar(text, index))
+        {
+            index++;
+        }
+
+        return index;
     }
 
     // A letter, a combining mark, a digit (so "abc123" is one word, and skipped), or one of the checker's word
     // characters between letters (don't, l'homme).
-    private bool IsWordChar(ReadOnlySpan<char> text, int i)
+    private bool IsWordChar(ReadOnlySpan<char> text, int index)
     {
-        char c = text[i];
-        if (char.IsLetterOrDigit(c)) return true;
-        var cat = char.GetUnicodeCategory(c);
-        if (cat is System.Globalization.UnicodeCategory.NonSpacingMark or System.Globalization.UnicodeCategory.SpacingCombiningMark) return true;
-        if (_checker == null || _checker.WordChars.IndexOf(c) < 0) return false;
-        return i > 0 && i + 1 < text.Length && char.IsLetter(text[i - 1]) && char.IsLetter(text[i + 1]);
+        char character = text[index];
+        if (char.IsLetterOrDigit(character))
+        {
+            return true;
+        }
+
+        var category = char.GetUnicodeCategory(character);
+        if (category is System.Globalization.UnicodeCategory.NonSpacingMark
+            or System.Globalization.UnicodeCategory.SpacingCombiningMark)
+        {
+            return true;
+        }
+
+        if (_checker == null || _checker.WordChars.IndexOf(character) < 0)
+        {
+            return false;
+        }
+
+        return index > 0 && index + 1 < text.Length && char.IsLetter(text[index - 1]) && char.IsLetter(text[index + 1]);
     }
 
-    private static bool IsApostrophe(char c) => c is '\'' or '’';
+    private static bool IsApostrophe(char character) => character is '\'' or '’';
 
     /// <summary>The misspelled word at or just before <paramref name="index"/>, as a mark index; -1 if none.</summary>
     public int MarkAt(int index)
     {
-        for (int k = 0; k < _count; k++)
-            if (index >= _starts[k] && index <= _ends[k]) return k;
+        for (int mark = 0; mark < _count; mark++)
+        {
+            if (index >= _starts[mark] && index <= _ends[mark])
+            {
+                return mark;
+            }
+        }
+
         return -1;
     }
 
     /// <summary>Drops a mark at once (after its word was replaced or learned), before the next check.</summary>
-    public void Forget(int k)
+    public void Forget(int mark)
     {
-        if ((uint)k >= (uint)_count) return;
-        Array.Copy(_starts, k + 1, _starts, k, _count - k - 1);
-        Array.Copy(_ends, k + 1, _ends, k, _count - k - 1);
+        if ((uint)mark >= (uint)_count)
+        {
+            return;
+        }
+
+        Array.Copy(_starts, mark + 1, _starts, mark, _count - mark - 1);
+        Array.Copy(_ends, mark + 1, _ends, mark, _count - mark - 1);
         _count--;
         Version++;
     }

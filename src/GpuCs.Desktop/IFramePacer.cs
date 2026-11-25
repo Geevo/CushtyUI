@@ -21,10 +21,15 @@ internal interface IFramePacer
     /// </summary>
     void Pace(Func<bool> stop, Action beforeStart);
 
-    /// <summary>Right after the swapchain image was acquired (a <see cref="System.Diagnostics.Stopwatch"/> timestamp).</summary>
+    /// <summary>
+    /// Right after the swapchain image was acquired (a <see cref="System.Diagnostics.Stopwatch"/> timestamp).
+    /// </summary>
     void Acquired(long time);
 
-    /// <summary>Right before the frame is presented; <paramref name="continuing"/> if the one before it left something animating.</summary>
+    /// <summary>
+    /// Right before the frame is presented; <paramref name="continuing"/> if the one before it left something
+    /// animating.
+    /// </summary>
     void BeforePresent(long inputStamp, bool continuing);
 
     /// <summary>Right after the present: the submit time.</summary>

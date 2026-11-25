@@ -33,7 +33,10 @@ public sealed class CommandQueue : IDisposable
     {
         _growable = growable;
         if (capacityPowerOfTwo <= 0 || (capacityPowerOfTwo & (capacityPowerOfTwo - 1)) != 0)
+        {
             throw new ArgumentException("Capacity must be a power of two.", nameof(capacityPowerOfTwo));
+        }
+
         _ring = new CompositorCommand[capacityPowerOfTwo];
         _mask = capacityPowerOfTwo - 1;
     }
@@ -46,14 +49,22 @@ public sealed class CommandQueue : IDisposable
     public void Enqueue(in CompositorCommand command)
     {
         long tail = _tail;
-        if (_growable && tail - _head >= _ring.Length) Grow();
+        if (_growable && tail - _head >= _ring.Length)
+        {
+            Grow();
+        }
+
         if (tail - Volatile.Read(ref _head) >= _ring.Length)
         {
             _overflowing = true; // let the consumer drain past the last commit until Commit
             _signal.Set();       // make sure the consumer is draining
             var spin = new SpinWait();
-            while (tail - Volatile.Read(ref _head) >= _ring.Length) spin.SpinOnce();
+            while (tail - Volatile.Read(ref _head) >= _ring.Length)
+            {
+                spin.SpinOnce();
+            }
         }
+
         _ring[tail & _mask] = command;
         Volatile.Write(ref _tail, tail + 1);
     }
@@ -62,7 +73,11 @@ public sealed class CommandQueue : IDisposable
     {
         var bigger = new CompositorCommand[_ring.Length * 2];
         int biggerMask = bigger.Length - 1;
-        for (long i = _head; i < _tail; i++) bigger[i & biggerMask] = _ring[i & _mask];
+        for (long i = _head; i < _tail; i++)
+        {
+            bigger[i & biggerMask] = _ring[i & _mask];
+        }
+
         _ring = bigger;
         _mask = biggerMask;
     }
@@ -99,11 +114,17 @@ public sealed class CommandQueue : IDisposable
     /// </summary>
     public long DrainLimit(bool committedOnly = false)
     {
-        if (_overflowing && !committedOnly) return Volatile.Read(ref _tail);
+        if (_overflowing && !committedOnly)
+        {
+            return Volatile.Read(ref _tail);
+        }
+
         return _drainCommit = Volatile.Read(ref _committed);
     }
 
-    /// <summary>Consumer only. Takes the next command before <paramref name="limit"/> (from <see cref="DrainLimit"/>).</summary>
+    /// <summary>
+    /// Consumer only. Takes the next command before <paramref name="limit"/> (from <see cref="DrainLimit"/>).
+    /// </summary>
     public bool TryDequeue(long limit, out CompositorCommand command)
     {
         long head = _head;
@@ -112,6 +133,7 @@ public sealed class CommandQueue : IDisposable
             command = default;
             return false;
         }
+
         command = _ring[head & _mask];
         Volatile.Write(ref _head, head + 1);
         return true;
@@ -137,6 +159,7 @@ public sealed class CommandQueue : IDisposable
             command = default;
             return false;
         }
+
         command = _ring[head & _mask];
         Volatile.Write(ref _head, head + 1);
         return true;

@@ -7,9 +7,10 @@ namespace GpuCs.UI;
 public sealed partial class Ui<TMsg>
 {
     /// <summary>
-    /// An expander: a header button with a chevron and <paramref name="title"/>, and under it a body that is shown while
-    /// <paramref name="open"/>. Clicking the header, or Space or Enter on it, delivers <paramref name="toggle"/>; the app
-    /// flips its flag. The chevron turns and the body's height springs open and shut, clipped; a shut body takes no
+    /// An expander: a header button with a chevron and <paramref name="title"/>, and under it a body that is shown
+    /// while
+    /// <paramref name="open"/>. Clicking the header, or Space or Enter on it, delivers <paramref name="toggle"/>; the
+    /// app flips its flag. The chevron turns and the body's height springs open and shut, clipped; a shut body takes no
     /// input and is left out of the semantic tree, but its elements live on (a text field keeps its caret). The header
     /// reads as a button that is expanded or collapsed. Returns the body: <c>Begin()</c> it and describe the content
     /// inside, every pass, open or not (disposing it closes the expander too).
@@ -19,13 +20,18 @@ public sealed partial class Ui<TMsg>
     /// using (ui.Expander(state.Advanced, Msg.ToggleAdvanced, "Advanced").Begin())
     ///     ui.Checkbox(state.Proxy, Msg.ToggleProxy, "Use a proxy");
     /// </code></example>
-    private Element<TMsg> ExpanderCore(bool open, TMsg toggle, ReadOnlySpan<char> title, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ExpanderCore(
+        bool open, TMsg toggle, ReadOnlySpan<char> title, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
         bool inAccordion = parent.Part == ControlPart.Accordion;
         // In an accordion, a rule between sections.
-        if (inAccordion && parent.LastChild >= 0) BoxCore().Height(1).FillWidth().Fill(Theme.Border).Role(UI.Role.Decoration);
+        if (inAccordion && parent.LastChild >= 0)
+        {
+            BoxCore().Height(1).FillWidth().Fill(Theme.Border).Role(Role.Decoration);
+        }
 
         Element<TMsg> outer = ColumnCore().FillWidth().Animate(Theme.Spring);
         Items[outer.Index].Part = ControlPart.Expander;
@@ -33,14 +39,19 @@ public sealed partial class Ui<TMsg>
 
         Element<TMsg> header = RowCore().Key("gpu-cs.expander.header").FillWidth().Gap(8).AlignItems(Align.Center)
             .Padding(inAccordion ? 12 : 8, inAccordion ? 10 : 6)
-            .HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(toggle).Role(UI.Role.Button);
-        if (!inAccordion) header.Radius(Theme.Radius);
-        ref ElementDesc<TMsg> h = ref Items[header.Index];
-        h.Part = ControlPart.ExpanderHeader;
-        h.Expanded = open;
+            .HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(toggle).Role(Role.Button);
+        if (!inAccordion)
+        {
+            header.Radius(Theme.Radius);
+        }
+
+        ref ElementDesc<TMsg> headerDesc = ref Items[header.Index];
+        headerDesc.Part = ControlPart.ExpanderHeader;
+        headerDesc.Expanded = open;
         using (header.Begin())
         {
-            Icon(s_chevronRight).Key(1).Size(16, 16).TextColor(Theme.MutedText).Rotate(open ? 90 : 0).Role(UI.Role.Decoration);
+            Icon(ChevronRightIcon).Key(1).Size(16, 16).TextColor(Theme.MutedText).Rotate(open ? 90 : 0)
+                .Role(Role.Decoration);
             Text(title).Key(2).Grow().Bold();
         }
 
@@ -51,6 +62,7 @@ public sealed partial class Ui<TMsg>
             clip.Height(0).Opacity(0);
             Items[clip.Index].Inert = true;
         }
+
         Push(clip.Index);
         Element<TMsg> body = ColumnCore().Key("gpu-cs.expander.body").FillWidth().Gap(8)
             .Padding(new Edges(inAccordion ? 36 : 32, 4, inAccordion ? 12 : 8, inAccordion ? 12 : 8));
@@ -60,21 +72,25 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <summary>
-    /// A bordered column of <see cref="Expander"/>s with rules between them, whose sections slide as one opens or shuts.
-    /// Which sections are open is the app's: to keep at most one open, open the one whose index the app keeps and have
-    /// each toggle set it (or clear it when that one is toggled again).
+    /// A bordered column of <see cref="Expander"/>s with rules between them, whose sections slide as one opens or
+    /// shuts. Which sections are open is the app's: to keep at most one open, open the one whose index the app keeps
+    /// and have each toggle set it (or clear it when that one is toggled again).
     /// </summary>
-    private Element<TMsg> AccordionCore([CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> AccordionCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        Element<TMsg> e = ColumnCore().FillWidth().Border(1, Theme.Border).Radius(Theme.Radius).Clip().Animate(Theme.Spring)
-            .Fill(Theme.Surface);
-        Items[e.Index].Part = ControlPart.Accordion;
-        return e;
+        Element<TMsg> element = ColumnCore().FillWidth().Border(1, Theme.Border).Radius(Theme.Radius).Clip()
+            .Animate(Theme.Spring).Fill(Theme.Surface);
+        Items[element.Index].Part = ControlPart.Accordion;
+        return element;
     }
 }
 
-/// <summary>What a <see cref="Ui{TMsg}.Banner"/> or toast tells: its colour, its icon and how it is announced.</summary>
+/// <summary>
+/// What a <see cref="Ui{TMsg}.Banner"/> or toast tells: its colour, its icon and how it is announced.
+/// </summary>
 public enum NoticeKind : byte
 {
     /// <summary>Information, in the accent colour; read politely.</summary>
@@ -92,15 +108,18 @@ public enum NoticeKind : byte
 // Banners: a coloured strip with an icon, the text, the app's actions and an optional close button.
 public sealed partial class Ui<TMsg>
 {
-    private static readonly VectorPath s_info =
-        VectorPath.Parse("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v5M12 7.6v.4").WithStroke(2, LineCap.Round, LineJoin.Round);
-    private static readonly VectorPath s_success =
-        VectorPath.Parse("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM8 12.2l2.8 2.8 5.2-5.6").WithStroke(2, LineCap.Round, LineJoin.Round);
-    private static readonly VectorPath s_warning =
+    private static readonly VectorPath InfoIcon =
+        VectorPath.Parse("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v5M12 7.6v.4")
+            .WithStroke(2, LineCap.Round, LineJoin.Round);
+    private static readonly VectorPath SuccessIcon =
+        VectorPath.Parse("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM8 12.2l2.8 2.8 5.2-5.6")
+            .WithStroke(2, LineCap.Round, LineJoin.Round);
+    private static readonly VectorPath WarningIcon =
         VectorPath.Parse("M12 3.5l9.5 16.5h-19zM12 10v4.5M12 17.4v.2").WithStroke(2, LineCap.Round, LineJoin.Round);
-    private static readonly VectorPath s_error =
-        VectorPath.Parse("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM9 9l6 6M15 9l-6 6").WithStroke(2, LineCap.Round, LineJoin.Round);
-    private static readonly VectorPath s_close =
+    private static readonly VectorPath ErrorIcon =
+        VectorPath.Parse("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM9 9l6 6M15 9l-6 6")
+            .WithStroke(2, LineCap.Round, LineJoin.Round);
+    private static readonly VectorPath CloseIcon =
         VectorPath.Parse("M7 7l10 10M17 7l-10 10").WithStroke(2, LineCap.Round, LineJoin.Round);
 
     internal const string NoticeTextKey = "gpu-cs.notice.text";
@@ -117,28 +136,35 @@ public sealed partial class Ui<TMsg>
 
     private static VectorPath NoticeIcon(NoticeKind kind) => kind switch
     {
-        NoticeKind.Success => s_success,
-        NoticeKind.Warning => s_warning,
-        NoticeKind.Error => s_error,
-        _ => s_info,
+        NoticeKind.Success => SuccessIcon,
+        NoticeKind.Warning => WarningIcon,
+        NoticeKind.Error => ErrorIcon,
+        _ => InfoIcon,
     };
 
     // The surface tinted with a notice's colour.
-    private ColorF NoticeFill(NoticeKind kind) => Over(Theme.Surface, NoticeColor(kind) with { A = Theme.IsDark ? 0.16f : 0.10f });
+    private ColorF NoticeFill(NoticeKind kind)
+        => Over(Theme.Surface, NoticeColor(kind) with { A = Theme.IsDark ? 0.16f : 0.10f });
 
     /// <summary>
     /// A banner across its parent: an icon and <paramref name="text"/> in <paramref name="kind"/>'s colour. Read as a
     /// status (an alert for <see cref="NoticeKind.Error"/>), announced when it appears without taking the focus.
     /// <c>Begin()</c> it to add actions (buttons) after the text.
     /// </summary>
-    private Element<TMsg> BannerCore(NoticeKind kind, ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> BannerCore(
+        NoticeKind kind, ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return Banner(kind, text, default, hasClose: false);
     }
 
-    /// <summary>A banner with a close button at its end that delivers <paramref name="close"/>; the app stops describing it.</summary>
-    private Element<TMsg> BannerCore(NoticeKind kind, ReadOnlySpan<char> text, TMsg close, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    /// <summary>
+    /// A banner with a close button at its end that delivers <paramref name="close"/>; the app stops describing it.
+    /// </summary>
+    private Element<TMsg> BannerCore(
+        NoticeKind kind, ReadOnlySpan<char> text, TMsg close, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         return Banner(kind, text, close, hasClose: true);
@@ -147,16 +173,21 @@ public sealed partial class Ui<TMsg>
     private Element<TMsg> Banner(NoticeKind kind, ReadOnlySpan<char> text, TMsg close, bool hasClose)
     {
         ColorF color = NoticeColor(kind);
-        Element<TMsg> banner = RowCore().FillWidth().Gap(12).AlignItems(Align.Center).Padding(new Edges(12, 8, hasClose ? 6 : 12, 8))
-            .MinHeight(44).Radius(Theme.Radius).Fill(NoticeFill(kind)).Border(1, color with { A = 0.45f })
-            .Role(kind == NoticeKind.Error ? UI.Role.Alert : UI.Role.Status).LabelledBy(NoticeTextKey);
+        Element<TMsg> banner = RowCore().FillWidth().Gap(12).AlignItems(Align.Center)
+            .Padding(new Edges(12, 8, hasClose ? 6 : 12, 8)).MinHeight(44).Radius(Theme.Radius).Fill(NoticeFill(kind))
+            .Border(1, color with { A = 0.45f }).Role(kind == NoticeKind.Error ? Role.Alert : Role.Status)
+            .LabelledBy(NoticeTextKey);
         Items[banner.Index].Part = ControlPart.Banner;
         using (banner.Begin())
         {
-            Icon(NoticeIcon(kind)).Key("gpu-cs.notice.icon").Size(20, 20).TextColor(color).Role(UI.Role.Decoration);
+            Icon(NoticeIcon(kind)).Key("gpu-cs.notice.icon").Size(20, 20).TextColor(color).Role(Role.Decoration);
             Text(text).Key(NoticeTextKey).Grow().Wrap();
-            if (hasClose) CloseButton(close).Key("gpu-cs.notice.close");
+            if (hasClose)
+            {
+                CloseButton(close).Key("gpu-cs.notice.close");
+            }
         }
+
         return banner;
     }
 
@@ -165,44 +196,69 @@ public sealed partial class Ui<TMsg>
     /// page or a card: a status in a table cell or beside a name (Active, Pending, Failed, Away). It keeps its own
     /// width wherever it is put, a table cell or a stretching column included. Read as its text.
     /// </summary>
-    private Element<TMsg> BadgeCore(ReadOnlySpan<char> text, NoticeKind kind = NoticeKind.Info, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> BadgeCore(
+        ReadOnlySpan<char> text, NoticeKind kind = NoticeKind.Info, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ColorF color = NoticeColor(kind), fill = color with { A = Theme.IsDark ? 0.2f : 0.13f };
-        // The outer row takes what its parent gives (a table's column, a column's width); the pill inside keeps its own.
+        // The outer row takes what its parent gives (a table's column, a column's width); the pill inside keeps its
+        // own.
         Element<TMsg> badge = RowCore().AlignItems(Align.Center);
         using (badge.Begin())
-        using (RowCore().Key(1).Gap(6).AlignItems(Align.Center).Padding(8, 2).MinHeight(20).Radius(10).Fill(fill).Begin())
+        using (
+            RowCore().Key(1).Gap(6).AlignItems(Align.Center).Padding(8, 2).MinHeight(20).Radius(10).Fill(fill).Begin())
         {
-            BoxCore().Key(1).Size(6, 6).Radius(3).Fill(color.ReadableOn(Theme.Surface, 3).ReadableOn(Theme.Background, 3)).Role(UI.Role.Decoration);
+            BoxCore().Key(1).Size(6, 6).Radius(3)
+                .Fill(color.ReadableOn(Theme.Surface, 3).ReadableOn(Theme.Background, 3)).Role(Role.Decoration);
             Text(text).Key(2).FontSize(Theme.FontSize - 2).Bold().TextColor(Theme.Readable(color, fill));
         }
+
         return badge;
     }
 
     private Element<TMsg> CloseButton(TMsg close)
     {
-        Element<TMsg> button = BoxCore().Size(28, 28).Center().Radius(Theme.Radius).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
-            .OnClick(close).Role(UI.Role.Button).Label("Dismiss");
+        Element<TMsg> button = BoxCore().Size(28, 28).Center().Radius(Theme.Radius).HoverFill(Theme.Hover)
+            .PressedFill(Theme.Pressed).OnClick(close).Role(Role.Button).Label("Dismiss");
         Items[button.Index].Part = ControlPart.BannerClose;
-        using (button.Begin()) Icon(s_close).Size(16, 16).TextColor(Theme.MutedText);
+        using (button.Begin())
+        {
+            Icon(CloseIcon).Size(16, 16).TextColor(Theme.MutedText);
+        }
+
         return button;
     }
 
     // Moves a banner's close button after the actions the app added.
     private void CloseLast(int banner)
     {
-        ref ElementDesc<TMsg> b = ref Items[banner];
-        int prev = -1;
-        for (int c = b.FirstChild; c >= 0; prev = c, c = Items[c].NextSibling)
+        ref ElementDesc<TMsg> bannerDesc = ref Items[banner];
+        int previous = -1;
+        for (int child = bannerDesc.FirstChild; child >= 0; previous = child, child = Items[child].NextSibling)
         {
-            if (Items[c].Part != ControlPart.BannerClose) continue;
-            if (Items[c].NextSibling < 0) return; // already last
-            if (prev < 0) b.FirstChild = Items[c].NextSibling;
-            else Items[prev].NextSibling = Items[c].NextSibling;
-            Items[b.LastChild].NextSibling = c;
-            Items[c].NextSibling = -1;
-            b.LastChild = c;
+            if (Items[child].Part != ControlPart.BannerClose)
+            {
+                continue;
+            }
+
+            if (Items[child].NextSibling < 0)
+            {
+                return; // already last
+            }
+
+            if (previous < 0)
+            {
+                bannerDesc.FirstChild = Items[child].NextSibling;
+            }
+            else
+            {
+                Items[previous].NextSibling = Items[child].NextSibling;
+            }
+
+            Items[bannerDesc.LastChild].NextSibling = child;
+            Items[child].NextSibling = -1;
+            bannerDesc.LastChild = child;
             return;
         }
     }
@@ -225,21 +281,30 @@ public sealed partial class Ui<TMsg>
     /// taking the focus. An action, a close or a timeout sets <see cref="ToastState.Event"/> and
     /// <see cref="ToastState.Target"/> and delivers <paramref name="changed"/>.
     /// </summary>
-    private Element<TMsg> ToastsCore(ToastState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    private Element<TMsg> ToastsCore(
+        ToastState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
         // Each slot has room around its card for the shadow (its clip would cut it): the stack is that much wider.
-        Element<TMsg> stack = ColumnCore().Width(MathF.Min(ToastWidth, MathF.Max(0, Width - 32)) + 2 * ToastShadowRoom).Animate(Theme.Spring)
-            .Role(UI.Role.Group).Label("Notifications");
-        ref ElementDesc<TMsg> d = ref Items[stack.Index];
-        d.Overlay = true;
-        d.Layout.Absolute = true;
-        d.Part = ControlPart.Toasts;
-        d.Control = state;
-        d.Click = changed;
+        Element<TMsg> stack = ColumnCore()
+            .Width(MathF.Min(ToastWidth, MathF.Max(0, Width - 32)) + (2 * ToastShadowRoom)).Animate(Theme.Spring)
+            .Role(Role.Group).Label("Notifications");
+        ref ElementDesc<TMsg> desc = ref Items[stack.Index];
+        desc.Overlay = true;
+        desc.Layout.Absolute = true;
+        desc.Part = ControlPart.Toasts;
+        desc.Control = state;
+        desc.Click = changed;
         using (stack.Begin())
-            for (int i = state.FirstShown(); i < state.Count; i++) Toast(state, i, changed);
+        {
+            for (int i = state.FirstShown(); i < state.Count; i++)
+            {
+                Toast(state, i, changed);
+            }
+        }
+
         return stack;
     }
 
@@ -249,44 +314,52 @@ public sealed partial class Ui<TMsg>
         Toast toast = entry.Toast;
         ColorF color = NoticeColor(toast.Kind);
         // The slot: it shrinks to nothing as the toast leaves, and the toasts above slide down.
-        Element<TMsg> slot = ColumnCore().Key(toast.Id).FillWidth().Padding(new Edges(ToastShadowRoom, 2, ToastShadowRoom, ToastShadowRoom)).Clip();
-        ref ElementDesc<TMsg> s = ref Items[slot.Index];
-        s.Part = ControlPart.Toast;
-        s.Control = state;
-        s.OptionIndex = toast.Id;
+        Element<TMsg> slot = ColumnCore().Key(toast.Id).FillWidth()
+            .Padding(new Edges(ToastShadowRoom, 2, ToastShadowRoom, ToastShadowRoom)).Clip();
+        ref ElementDesc<TMsg> slotDesc = ref Items[slot.Index];
+        slotDesc.Part = ControlPart.Toast;
+        slotDesc.Control = state;
+        slotDesc.OptionIndex = toast.Id;
         if (entry.Leaving)
         {
             slot.Height(0).Opacity(0);
-            s.Inert = true;
+            slotDesc.Inert = true;
         }
-        else if (!entry.Entered) slot.Opacity(0).Translate(0, 24); // springs up into place on the next pass
+        else if (!entry.Entered)
+        {
+            slot.Opacity(0).Translate(0, 24); // springs up into place on the next pass
+        }
+
         using (slot.Begin())
         {
-            Element<TMsg> card = RowCore().Key(1).FillWidth().Gap(10).AlignItems(Align.Center).Padding(new Edges(12, 10, 6, 10))
-                .Radius(8).Fill(Theme.RaisedSurface).HoverFill(Theme.RaisedSurface).Border(1, Theme.Border)
-                .Shadow(0, 2, 8, new ColorF(0, 0, 0, Theme.IsDark ? 0.4f : 0.14f))
-                .Role(toast.Kind == NoticeKind.Error ? UI.Role.Alert : UI.Role.Notification).LabelledBy(NoticeTextKey);
+            Element<TMsg> card = RowCore().Key(1).FillWidth().Gap(10).AlignItems(Align.Center)
+                .Padding(new Edges(12, 10, 6, 10)).Radius(8).Fill(Theme.RaisedSurface).HoverFill(Theme.RaisedSurface)
+                .Border(1, Theme.Border).Shadow(0, 2, 8, new ColorF(0, 0, 0, Theme.IsDark ? 0.4f : 0.14f))
+                .Role(toast.Kind == NoticeKind.Error ? Role.Alert : Role.Notification).LabelledBy(NoticeTextKey);
             using (card.Begin())
             {
-                Icon(NoticeIcon(toast.Kind)).Key("gpu-cs.notice.icon").Size(20, 20).TextColor(color).Role(UI.Role.Decoration);
+                Icon(NoticeIcon(toast.Kind)).Key("gpu-cs.notice.icon").Size(20, 20).TextColor(color)
+                    .Role(Role.Decoration);
                 Text(toast.Text).Key(NoticeTextKey).Grow().Wrap();
                 if (toast.Action is { } action)
                 {
-                    Element<TMsg> button = Text(action).Key("gpu-cs.toast.action").Padding(10, 5).Radius(Theme.Radius).Bold()
-                        .TextColor(Theme.AccentText).HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(changed).Role(UI.Role.Button);
+                    Element<TMsg> button = Text(action).Key("gpu-cs.toast.action").Padding(10, 5).Radius(Theme.Radius)
+                        .Bold().TextColor(Theme.AccentText).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
+                        .OnClick(changed).Role(Role.Button);
                     ToastPart(button, ControlPart.ToastAction, state, toast.Id);
                 }
+
                 Element<TMsg> close = CloseButton(changed).Key("gpu-cs.notice.close");
                 ToastPart(close, ControlPart.ToastClose, state, toast.Id);
             }
         }
     }
 
-    private void ToastPart(Element<TMsg> e, ControlPart part, ToastState state, int id)
+    private void ToastPart(Element<TMsg> element, ControlPart part, ToastState state, int id)
     {
-        ref ElementDesc<TMsg> d = ref Items[e.Index];
-        d.Part = part;
-        d.Control = state;
-        d.OptionIndex = id;
+        ref ElementDesc<TMsg> desc = ref Items[element.Index];
+        desc.Part = part;
+        desc.Control = state;
+        desc.OptionIndex = id;
     }
 }

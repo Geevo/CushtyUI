@@ -20,7 +20,10 @@ public sealed unsafe partial class WebGpuRenderer
     private const int MaxBlurRadius = 48; // taps each side, in quarter-size texels
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct BlurPass { public float InvSrcW, InvSrcH, DirX, DirY, Sigma, Radius, Pad0, Pad1; }
+    private struct BlurPass
+    {
+        public float InverseSourceWidth, InverseSourceHeight, DirX, DirY, Sigma, Radius, Pad0, Pad1;
+    }
 
     private struct Segment
     {
@@ -32,24 +35,24 @@ public sealed unsafe partial class WebGpuRenderer
         public bool Reused;              // the layer already holds this backdrop
     }
 
-    private RenderPipelineHandle _blurPipelineH;
-    private BindGroupLayoutHandle _blurLayoutH;
-    private SamplerHandle _samplerH;
-    private BufferHandle _blurPassH;
-    private BufferHandle _glassH;
+    private RenderPipelineHandle _blurPipeline;
+    private BindGroupLayoutHandle _blurLayout;
+    private SamplerHandle _sampler;
+    private BufferHandle _blurPassBuffer;
+    private BufferHandle _glassBuffer;
     private ulong _glassCapacity;
     private GlassPrimitive[] _glassUpload = new GlassPrimitive[4];
-    private BufferHandle _liquidH;
+    private BufferHandle _liquidBuffer;
     private ulong _liquidCapacity;
     private readonly BlurPass[] _blurPasses = new BlurPass[MaxSegments * PassesPerSegment];
     private readonly Segment[] _segments = new Segment[MaxSegments];
-    private bool _surfaceCopySrc;
+    private bool _surfaceCopySource;
 
-    private uint _backdropW, _backdropH;
-    private TextureHandle _captureH, _halfH, _quarterAH, _quarterBH, _backdropTexH;
-    private TextureViewHandle _captureViewH, _halfViewH, _quarterAViewH, _quarterBViewH, _backdropViewH;
-    private readonly TextureViewHandle[] _layerViewH = new TextureViewHandle[BackdropLayers];
-    private BindGroupHandle _bgDown1H, _bgDown2H, _bgBlurXH, _bgBlurYH;
+    private uint _backdropWidth, _backdropHeight;
+    private TextureHandle _captureTexture, _halfTexture, _quarterATexture, _quarterBTexture, _backdropTexture;
+    private TextureViewHandle _captureView, _halfView, _quarterAView, _quarterBView, _backdropView;
+    private readonly TextureViewHandle[] _backdropLayerViews = new TextureViewHandle[BackdropLayers];
+    private BindGroupHandle _downsampleHalfBindGroup, _downsampleQuarterBindGroup, _blurXBindGroup, _blurYBindGroup;
     private readonly ulong[] _layerHash = new ulong[BackdropLayers];
     private readonly bool[] _layerValid = new bool[BackdropLayers];
 
@@ -62,36 +65,72 @@ public sealed unsafe partial class WebGpuRenderer
     {
         byte[] code = System.Text.Encoding.UTF8.GetBytes(BlurShader.Source);
         ShaderModuleHandle module;
-        fixed (byte* c = code)
+        fixed (byte* codeBytes = code)
         {
-            var wgsl = new ShaderSourceWGSLFFI { Chain = new ChainedStruct { SType = SType.ShaderSourceWGSL }, Code = new StringViewFFI { Data = c, Length = (nuint)code.Length } };
-            var desc = new ShaderModuleDescriptorFFI { NextInChain = &wgsl.Chain };
-            module = WebGPU_FFI.DeviceCreateShaderModule(_deviceH, &desc);
+            var wgsl = new ShaderSourceWGSLFFI
+            {
+                Chain = new ChainedStruct { SType = SType.ShaderSourceWGSL },
+                Code = new StringViewFFI { Data = codeBytes, Length = (nuint)code.Length },
+            };
+            var descriptor = new ShaderModuleDescriptorFFI { NextInChain = &wgsl.Chain };
+            module = WebGPU_FFI.DeviceCreateShaderModule(_device, &descriptor);
         }
+
         var target = new ColorTargetStateFFI { Format = TextureFormat.RGBA16Float, WriteMask = ColorWriteMask.All };
-        byte* vsMain = stackalloc byte[] { (byte)'v', (byte)'s', (byte)'_', (byte)'m', (byte)'a', (byte)'i', (byte)'n', 0 };
-        byte* fsMain = stackalloc byte[] { (byte)'f', (byte)'s', (byte)'_', (byte)'m', (byte)'a', (byte)'i', (byte)'n', 0 };
-        var fragment = new FragmentStateFFI { Module = module, EntryPoint = StringViewFFI.CreateNullTerminated(fsMain), TargetCount = 1, Targets = &target };
+        byte* vertexEntry = stackalloc byte[]
+        {
+            (byte)'v', (byte)'s', (byte)'_', (byte)'m', (byte)'a', (byte)'i', (byte)'n', 0,
+        };
+        byte* fragmentEntry = stackalloc byte[]
+        {
+            (byte)'f', (byte)'s', (byte)'_', (byte)'m', (byte)'a', (byte)'i', (byte)'n', 0,
+        };
+        var fragment = new FragmentStateFFI
+        {
+            Module = module,
+            EntryPoint = StringViewFFI.CreateNullTerminated(fragmentEntry),
+            TargetCount = 1,
+            Targets = &target,
+        };
         var pipeline = new RenderPipelineDescriptorFFI
         {
-            Vertex = new VertexStateFFI { Module = module, EntryPoint = StringViewFFI.CreateNullTerminated(vsMain) },
-            Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.CCW, CullMode = CullMode.None },
+            Vertex = new VertexStateFFI
+            {
+                Module = module,
+                EntryPoint = StringViewFFI.CreateNullTerminated(vertexEntry),
+            },
+            Primitive = new PrimitiveState
+            {
+                Topology = PrimitiveTopology.TriangleList,
+                FrontFace = FrontFace.CCW,
+                CullMode = CullMode.None,
+            },
             Multisample = new MultisampleState { Count = 1, Mask = 0xFFFFFFFF },
             Fragment = &fragment,
         };
-        _blurPipelineH = WebGPU_FFI.DeviceCreateRenderPipeline(_deviceH, &pipeline);
-        _blurLayoutH = WebGPU_FFI.RenderPipelineGetBindGroupLayout(_blurPipelineH, 0);
+        _blurPipeline = WebGPU_FFI.DeviceCreateRenderPipeline(_device, &pipeline);
+        _blurLayout = WebGPU_FFI.RenderPipelineGetBindGroupLayout(_blurPipeline, 0);
         WebGPU_FFI.ShaderModuleRelease(module);
 
         var sampler = new SamplerDescriptorFFI
         {
-            AddressModeU = AddressMode.ClampToEdge, AddressModeV = AddressMode.ClampToEdge, AddressModeW = AddressMode.ClampToEdge,
-            MagFilter = FilterMode.Linear, MinFilter = FilterMode.Linear, MipmapFilter = MipmapFilterMode.Nearest,
-            LodMinClamp = 0, LodMaxClamp = 32, MaxAnisotropy = 1,
+            AddressModeU = AddressMode.ClampToEdge,
+            AddressModeV = AddressMode.ClampToEdge,
+            AddressModeW = AddressMode.ClampToEdge,
+            MagFilter = FilterMode.Linear,
+            MinFilter = FilterMode.Linear,
+            MipmapFilter = MipmapFilterMode.Nearest,
+            LodMinClamp = 0,
+            LodMaxClamp = 32,
+            MaxAnisotropy = 1,
         };
-        _samplerH = WebGPU_FFI.DeviceCreateSampler(_deviceH, &sampler);
-        var passes = new BufferDescriptorFFI { Usage = BufferUsage.Storage | BufferUsage.CopyDst, Size = (ulong)(_blurPasses.Length * sizeof(BlurPass)) };
-        _blurPassH = WebGPU_FFI.DeviceCreateBuffer(_deviceH, &passes);
+        _sampler = WebGPU_FFI.DeviceCreateSampler(_device, &sampler);
+        var passes = new BufferDescriptorFFI
+        {
+            Usage = BufferUsage.Storage | BufferUsage.CopyDst,
+            Size = (ulong)(_blurPasses.Length * sizeof(BlurPass)),
+        };
+        _blurPassBuffer = WebGPU_FFI.DeviceCreateBuffer(_device, &passes);
         EnsureGlassCapacity(4);
         EnsureLiquidCapacity(8);
         // Until a frame has glass the backdrop is a 1×1 placeholder, so the quad shader's bindings stay valid.
@@ -100,48 +139,103 @@ public sealed unsafe partial class WebGpuRenderer
 
     private void EnsureGlassCapacity(int count)
     {
-        if ((ulong)count <= _glassCapacity) return;
+        if ((ulong)count <= _glassCapacity)
+        {
+            return;
+        }
+
         ulong capacity = Math.Max(4, _glassCapacity);
-        while (capacity < (ulong)count) capacity *= 2;
-        if (_glassCapacity > 0) QuadBufferGrowths++;
-        if ((nuint)_glassH != 0) { WebGPU_FFI.BufferDestroy(_glassH); _glassH.Release(); _glassH = default; }
+        while (capacity < (ulong)count)
+        {
+            capacity *= 2;
+        }
+
+        if (_glassCapacity > 0)
+        {
+            QuadBufferGrowths++;
+        }
+
+        if ((nuint)_glassBuffer != 0)
+        {
+            WebGPU_FFI.BufferDestroy(_glassBuffer);
+            _glassBuffer.Release();
+            _glassBuffer = default;
+        }
+
         _glassCapacity = capacity;
-        var desc = new BufferDescriptorFFI { Usage = BufferUsage.Storage | BufferUsage.CopyDst, Size = capacity * GlassPrimitive.SizeInBytes };
-        _glassH = WebGPU_FFI.DeviceCreateBuffer(_deviceH, &desc);
-        if (_glassUpload.Length < (int)capacity) Array.Resize(ref _glassUpload, (int)capacity);
+        var descriptor = new BufferDescriptorFFI
+        {
+            Usage = BufferUsage.Storage | BufferUsage.CopyDst,
+            Size = capacity * GlassPrimitive.SizeInBytes,
+        };
+        _glassBuffer = WebGPU_FFI.DeviceCreateBuffer(_device, &descriptor);
+        if (_glassUpload.Length < (int)capacity)
+        {
+            Array.Resize(ref _glassUpload, (int)capacity);
+        }
+
         RebuildBindGroup();
     }
 
     private void EnsureLiquidCapacity(int count)
     {
-        if ((ulong)count <= _liquidCapacity) return;
+        if ((ulong)count <= _liquidCapacity)
+        {
+            return;
+        }
+
         ulong capacity = Math.Max(8, _liquidCapacity);
-        while (capacity < (ulong)count) capacity *= 2;
-        if (_liquidCapacity > 0) QuadBufferGrowths++;
-        if ((nuint)_liquidH != 0) { WebGPU_FFI.BufferDestroy(_liquidH); _liquidH.Release(); _liquidH = default; }
+        while (capacity < (ulong)count)
+        {
+            capacity *= 2;
+        }
+
+        if (_liquidCapacity > 0)
+        {
+            QuadBufferGrowths++;
+        }
+
+        if ((nuint)_liquidBuffer != 0)
+        {
+            WebGPU_FFI.BufferDestroy(_liquidBuffer);
+            _liquidBuffer.Release();
+            _liquidBuffer = default;
+        }
+
         _liquidCapacity = capacity;
-        var desc = new BufferDescriptorFFI { Usage = BufferUsage.Storage | BufferUsage.CopyDst, Size = capacity * LiquidShape.SizeInBytes };
-        _liquidH = WebGPU_FFI.DeviceCreateBuffer(_deviceH, &desc);
+        var descriptor = new BufferDescriptorFFI
+        {
+            Usage = BufferUsage.Storage | BufferUsage.CopyDst,
+            Size = capacity * LiquidShape.SizeInBytes,
+        };
+        _liquidBuffer = WebGPU_FFI.DeviceCreateBuffer(_device, &descriptor);
         RebuildBindGroup();
     }
 
-    private TextureHandle CreateTexture2D(uint w, uint h, uint layers, TextureFormat format, TextureUsage usage)
+    private TextureHandle CreateTexture2D(
+        uint width, uint height, uint layers, TextureFormat format, TextureUsage usage)
     {
-        var desc = new TextureDescriptorFFI
+        var descriptor = new TextureDescriptorFFI
         {
             Usage = usage,
             Dimension = TextureDimension.D2,
-            Size = new Extent3D { Width = Math.Max(1, w), Height = Math.Max(1, h), DepthOrArrayLayers = layers },
+            Size = new Extent3D
+            {
+                Width = Math.Max(1, width),
+                Height = Math.Max(1, height),
+                DepthOrArrayLayers = layers,
+            },
             Format = format,
             MipLevelCount = 1,
             SampleCount = 1,
         };
-        return WebGPU_FFI.DeviceCreateTexture(_deviceH, &desc);
+        return WebGPU_FFI.DeviceCreateTexture(_device, &descriptor);
     }
 
-    private static TextureViewHandle CreateView(TextureHandle texture, TextureFormat format, TextureViewDimension dimension, uint baseLayer, uint layers)
+    private static TextureViewHandle CreateView(
+        TextureHandle texture, TextureFormat format, TextureViewDimension dimension, uint baseLayer, uint layers)
     {
-        var desc = new TextureViewDescriptorFFI
+        var descriptor = new TextureViewDescriptorFFI
         {
             Format = format,
             Dimension = dimension,
@@ -151,51 +245,88 @@ public sealed unsafe partial class WebGpuRenderer
             ArrayLayerCount = layers,
             Aspect = TextureAspect.All,
         };
-        return WebGPU_FFI.TextureCreateView(texture, &desc);
+        return WebGPU_FFI.TextureCreateView(texture, &descriptor);
     }
 
-    private void CreateBackdropArray(uint w, uint h)
+    private void CreateBackdropArray(uint width, uint height)
     {
         ReleaseBackdropArray();
-        _backdropTexH = CreateTexture2D(w, h, BackdropLayers, TextureFormat.RGBA16Float, TextureUsage.TextureBinding | TextureUsage.RenderAttachment);
-        _backdropViewH = CreateView(_backdropTexH, TextureFormat.RGBA16Float, TextureViewDimension.D2Array, 0, BackdropLayers);
+        _backdropTexture = CreateTexture2D(
+            width,
+            height,
+            BackdropLayers,
+            TextureFormat.RGBA16Float,
+            TextureUsage.TextureBinding | TextureUsage.RenderAttachment);
+        _backdropView = CreateView(
+            _backdropTexture, TextureFormat.RGBA16Float, TextureViewDimension.D2Array, 0, BackdropLayers);
         for (uint i = 0; i < BackdropLayers; i++)
-            _layerViewH[i] = CreateView(_backdropTexH, TextureFormat.RGBA16Float, TextureViewDimension.D2, i, 1);
-        for (int i = 0; i < BackdropLayers; i++) _layerValid[i] = false;
+        {
+            _backdropLayerViews[i] = CreateView(
+                _backdropTexture, TextureFormat.RGBA16Float, TextureViewDimension.D2, i, 1);
+        }
+
+        for (int i = 0; i < BackdropLayers; i++)
+        {
+            _layerValid[i] = false;
+        }
     }
 
     private void ReleaseBackdropArray()
     {
         for (int i = 0; i < BackdropLayers; i++)
-            if ((nuint)_layerViewH[i] != 0) { WebGPU_FFI.TextureViewRelease(_layerViewH[i]); _layerViewH[i] = default; }
-        if ((nuint)_backdropViewH != 0) { WebGPU_FFI.TextureViewRelease(_backdropViewH); _backdropViewH = default; }
-        if ((nuint)_backdropTexH != 0) { WebGPU_FFI.TextureDestroy(_backdropTexH); _backdropTexH.Release(); _backdropTexH = default; }
+        {
+            if ((nuint)_backdropLayerViews[i] != 0)
+            {
+                WebGPU_FFI.TextureViewRelease(_backdropLayerViews[i]);
+                _backdropLayerViews[i] = default;
+            }
+        }
+
+        if ((nuint)_backdropView != 0)
+        {
+            WebGPU_FFI.TextureViewRelease(_backdropView);
+            _backdropView = default;
+        }
+
+        if ((nuint)_backdropTexture != 0)
+        {
+            WebGPU_FFI.TextureDestroy(_backdropTexture);
+            _backdropTexture.Release();
+            _backdropTexture = default;
+        }
     }
 
-    private static uint Quarter(uint n) => (n + 3) / 4;
-    private static uint Half(uint n) => (n + 1) / 2;
+    private static uint Quarter(uint size) => (size + 3) / 4;
+    private static uint Half(uint size) => (size + 1) / 2;
 
     /// <summary>Makes the backdrop textures for the current size (first glass frame, then after a resize).</summary>
     private void EnsureBackdropTextures()
     {
-        if (_backdropW == _width && _backdropH == _height && (nuint)_captureH != 0) return;
+        if (_backdropWidth == _width && _backdropHeight == _height && (nuint)_captureTexture != 0)
+        {
+            return;
+        }
+
         ReleaseBackdropTextures();
-        _backdropW = _width;
-        _backdropH = _height;
-        _captureH = CreateTexture2D(_width, _height, 1, _format, TextureUsage.TextureBinding | TextureUsage.CopyDst);
-        _captureViewH = WebGPU_FFI.TextureCreateView(_captureH, null);
-        const TextureUsage scratch = TextureUsage.TextureBinding | TextureUsage.RenderAttachment;
-        _halfH = CreateTexture2D(Half(_width), Half(_height), 1, TextureFormat.RGBA16Float, scratch);
-        _halfViewH = WebGPU_FFI.TextureCreateView(_halfH, null);
-        _quarterAH = CreateTexture2D(Quarter(_width), Quarter(_height), 1, TextureFormat.RGBA16Float, scratch);
-        _quarterAViewH = WebGPU_FFI.TextureCreateView(_quarterAH, null);
-        _quarterBH = CreateTexture2D(Quarter(_width), Quarter(_height), 1, TextureFormat.RGBA16Float, scratch);
-        _quarterBViewH = WebGPU_FFI.TextureCreateView(_quarterBH, null);
+        _backdropWidth = _width;
+        _backdropHeight = _height;
+        _captureTexture = CreateTexture2D(
+            _width, _height, 1, _format, TextureUsage.TextureBinding | TextureUsage.CopyDst);
+        _captureView = WebGPU_FFI.TextureCreateView(_captureTexture, null);
+        const TextureUsage ScratchUsage = TextureUsage.TextureBinding | TextureUsage.RenderAttachment;
+        _halfTexture = CreateTexture2D(Half(_width), Half(_height), 1, TextureFormat.RGBA16Float, ScratchUsage);
+        _halfView = WebGPU_FFI.TextureCreateView(_halfTexture, null);
+        _quarterATexture = CreateTexture2D(
+            Quarter(_width), Quarter(_height), 1, TextureFormat.RGBA16Float, ScratchUsage);
+        _quarterAView = WebGPU_FFI.TextureCreateView(_quarterATexture, null);
+        _quarterBTexture = CreateTexture2D(
+            Quarter(_width), Quarter(_height), 1, TextureFormat.RGBA16Float, ScratchUsage);
+        _quarterBView = WebGPU_FFI.TextureCreateView(_quarterBTexture, null);
         CreateBackdropArray(Quarter(_width), Quarter(_height));
-        _bgDown1H = BlurBindGroup(_captureViewH);
-        _bgDown2H = BlurBindGroup(_halfViewH);
-        _bgBlurXH = BlurBindGroup(_quarterAViewH);
-        _bgBlurYH = BlurBindGroup(_quarterBViewH);
+        _downsampleHalfBindGroup = BlurBindGroup(_captureView);
+        _downsampleQuarterBindGroup = BlurBindGroup(_halfView);
+        _blurXBindGroup = BlurBindGroup(_quarterAView);
+        _blurYBindGroup = BlurBindGroup(_quarterBView);
         RebuildBindGroup();
     }
 
@@ -203,48 +334,99 @@ public sealed unsafe partial class WebGpuRenderer
     {
         BindGroupEntryFFI* entries = stackalloc BindGroupEntryFFI[3];
         entries[0] = new BindGroupEntryFFI { Binding = 0, TextureView = source };
-        entries[1] = new BindGroupEntryFFI { Binding = 1, Sampler = _samplerH };
-        entries[2] = new BindGroupEntryFFI { Binding = 2, Buffer = _blurPassH, Size = (ulong)(_blurPasses.Length * sizeof(BlurPass)) };
-        var desc = new BindGroupDescriptorFFI { Layout = _blurLayoutH, EntryCount = 3, Entries = entries };
-        return WebGPU_FFI.DeviceCreateBindGroup(_deviceH, &desc);
+        entries[1] = new BindGroupEntryFFI { Binding = 1, Sampler = _sampler };
+        entries[2] = new BindGroupEntryFFI
+        {
+            Binding = 2,
+            Buffer = _blurPassBuffer,
+            Size = (ulong)(_blurPasses.Length * sizeof(BlurPass)),
+        };
+        var descriptor = new BindGroupDescriptorFFI { Layout = _blurLayout, EntryCount = 3, Entries = entries };
+        return WebGPU_FFI.DeviceCreateBindGroup(_device, &descriptor);
     }
 
-    private static void Release(ref BindGroupHandle h)
+    private static void Release(ref BindGroupHandle handle)
     {
-        if ((nuint)h != 0) { h.Release(); h = default; }
+        if ((nuint)handle != 0)
+        {
+            handle.Release();
+            handle = default;
+        }
     }
 
-    private static void Release(ref TextureHandle t, ref TextureViewHandle v)
+    private static void Release(ref TextureHandle texture, ref TextureViewHandle view)
     {
-        if ((nuint)v != 0) { WebGPU_FFI.TextureViewRelease(v); v = default; }
-        if ((nuint)t != 0) { WebGPU_FFI.TextureDestroy(t); t.Release(); t = default; }
+        if ((nuint)view != 0)
+        {
+            WebGPU_FFI.TextureViewRelease(view);
+            view = default;
+        }
+
+        if ((nuint)texture != 0)
+        {
+            WebGPU_FFI.TextureDestroy(texture);
+            texture.Release();
+            texture = default;
+        }
     }
 
     private void ReleaseBackdropTextures()
     {
-        Release(ref _bgDown1H);
-        Release(ref _bgDown2H);
-        Release(ref _bgBlurXH);
-        Release(ref _bgBlurYH);
-        Release(ref _captureH, ref _captureViewH);
-        Release(ref _halfH, ref _halfViewH);
-        Release(ref _quarterAH, ref _quarterAViewH);
-        Release(ref _quarterBH, ref _quarterBViewH);
-        _backdropW = _backdropH = 0;
+        Release(ref _downsampleHalfBindGroup);
+        Release(ref _downsampleQuarterBindGroup);
+        Release(ref _blurXBindGroup);
+        Release(ref _blurYBindGroup);
+        Release(ref _captureTexture, ref _captureView);
+        Release(ref _halfTexture, ref _halfView);
+        Release(ref _quarterATexture, ref _quarterAView);
+        Release(ref _quarterBTexture, ref _quarterBView);
+        _backdropWidth = _backdropHeight = 0;
     }
 
     private void ReleaseBackdrop()
     {
         ReleaseBackdropTextures();
         ReleaseBackdropArray();
-        if ((nuint)_glassH != 0) { WebGPU_FFI.BufferDestroy(_glassH); _glassH.Release(); _glassH = default; }
+        if ((nuint)_glassBuffer != 0)
+        {
+            WebGPU_FFI.BufferDestroy(_glassBuffer);
+            _glassBuffer.Release();
+            _glassBuffer = default;
+        }
+
         _glassCapacity = 0;
-        if ((nuint)_liquidH != 0) { WebGPU_FFI.BufferDestroy(_liquidH); _liquidH.Release(); _liquidH = default; }
+        if ((nuint)_liquidBuffer != 0)
+        {
+            WebGPU_FFI.BufferDestroy(_liquidBuffer);
+            _liquidBuffer.Release();
+            _liquidBuffer = default;
+        }
+
         _liquidCapacity = 0;
-        if ((nuint)_blurPassH != 0) { WebGPU_FFI.BufferDestroy(_blurPassH); _blurPassH.Release(); _blurPassH = default; }
-        if ((nuint)_samplerH != 0) { WebGPU_FFI.SamplerRelease(_samplerH); _samplerH = default; }
-        if ((nuint)_blurLayoutH != 0) { WebGPU_FFI.BindGroupLayoutRelease(_blurLayoutH); _blurLayoutH = default; }
-        if ((nuint)_blurPipelineH != 0) { _blurPipelineH.Release(); _blurPipelineH = default; }
+        if ((nuint)_blurPassBuffer != 0)
+        {
+            WebGPU_FFI.BufferDestroy(_blurPassBuffer);
+            _blurPassBuffer.Release();
+            _blurPassBuffer = default;
+        }
+
+        if ((nuint)_sampler != 0)
+        {
+            WebGPU_FFI.SamplerRelease(_sampler);
+            _sampler = default;
+        }
+
+        if ((nuint)_blurLayout != 0)
+        {
+            WebGPU_FFI.BindGroupLayoutRelease(_blurLayout);
+            _blurLayout = default;
+        }
+
+        if ((nuint)_blurPipeline != 0)
+        {
+            _blurPipeline.Release();
+            _blurPipeline = default;
+        }
     }
 
     // ---- Planning ---------------------------------------------------------------------------
@@ -253,66 +435,115 @@ public sealed unsafe partial class WebGpuRenderer
     /// The window rect (logical px) a quad can draw in: its bounds grown by <paramref name="pad"/> (a shadow's reach
     /// instead for shadows), clipped.
     /// </summary>
-    private static bool ScreenRect(in QuadPrimitive q, ReadOnlySpan<TransformPrimitive> transforms, float pad, out float x0, out float y0, out float x1, out float y1)
+    private static bool ScreenRect(
+        in QuadPrimitive quad, ReadOnlySpan<TransformPrimitive> transforms, float pad, out float x0, out float y0,
+        out float x1, out float y1)
     {
-        float reach = q.Kind == QuadPrimitive.KindShadow ? 3 * q.BorderWidth + 1 : pad;
-        x0 = MathF.Max(q.Bounds.X - reach, q.Clip.X);
-        y0 = MathF.Max(q.Bounds.Y - reach, q.Clip.Y);
-        x1 = MathF.Min(q.Bounds.X + q.Bounds.Z + reach, q.Clip.X + q.Clip.Z);
-        y1 = MathF.Min(q.Bounds.Y + q.Bounds.W + reach, q.Clip.Y + q.Clip.W);
-        int ti = (int)q.Transform;
-        if (ti != 0 && ti < transforms.Length)
+        float reach = quad.Kind == QuadPrimitive.KindShadow ? (3 * quad.BorderWidth) + 1 : pad;
+        x0 = MathF.Max(quad.Bounds.X - reach, quad.Clip.X);
+        y0 = MathF.Max(quad.Bounds.Y - reach, quad.Clip.Y);
+        x1 = MathF.Min(quad.Bounds.X + quad.Bounds.Z + reach, quad.Clip.X + quad.Clip.Z);
+        y1 = MathF.Min(quad.Bounds.Y + quad.Bounds.W + reach, quad.Clip.Y + quad.Clip.W);
+        int transformIndex = (int)quad.Transform;
+        if (transformIndex != 0 && transformIndex < transforms.Length)
         {
-            ref readonly TransformPrimitive t = ref transforms[ti];
-            Vector2 a = Map(t, x0, y0), b = Map(t, x1, y0), c = Map(t, x0, y1), d = Map(t, x1, y1);
-            Vector2 min = Vector2.Min(Vector2.Min(a, b), Vector2.Min(c, d)), max = Vector2.Max(Vector2.Max(a, b), Vector2.Max(c, d));
-            x0 = MathF.Max(min.X, t.ScreenClip.X);
-            y0 = MathF.Max(min.Y, t.ScreenClip.Y);
-            x1 = MathF.Min(max.X, t.ScreenClip.X + t.ScreenClip.Z);
-            y1 = MathF.Min(max.Y, t.ScreenClip.Y + t.ScreenClip.W);
+            ref readonly TransformPrimitive transform = ref transforms[transformIndex];
+            Vector2 topLeft = Map(transform, x0, y0);
+            Vector2 topRight = Map(transform, x1, y0);
+            Vector2 bottomLeft = Map(transform, x0, y1);
+            Vector2 bottomRight = Map(transform, x1, y1);
+            Vector2 min = Vector2.Min(Vector2.Min(topLeft, topRight), Vector2.Min(bottomLeft, bottomRight));
+            Vector2 max = Vector2.Max(Vector2.Max(topLeft, topRight), Vector2.Max(bottomLeft, bottomRight));
+            x0 = MathF.Max(min.X, transform.ScreenClip.X);
+            y0 = MathF.Max(min.Y, transform.ScreenClip.Y);
+            x1 = MathF.Min(max.X, transform.ScreenClip.X + transform.ScreenClip.Z);
+            y1 = MathF.Min(max.Y, transform.ScreenClip.Y + transform.ScreenClip.W);
         }
+
         return x1 > x0 && y1 > y0;
     }
 
-    private static Vector2 Map(in TransformPrimitive t, float x, float y) =>
-        new(x * t.Linear.X + y * t.Linear.Z + t.Translation.X, x * t.Linear.Y + y * t.Linear.W + t.Translation.Y);
+    private static Vector2 Map(in TransformPrimitive transform, float x, float y) =>
+        new(
+            (x * transform.Linear.X) + (y * transform.Linear.Z) + transform.Translation.X,
+            (x * transform.Linear.Y) + (y * transform.Linear.W) + transform.Translation.Y);
 
     /// <summary>Whether quad <paramref name="q"/> draws anything inside the window rect (x0, y0)-(x1, y1).</summary>
     // A shadow whose hole is exactly the next quad, a glass: that glass's own shadow.
-    private static bool CastByGlass(ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<TransformPrimitive> transforms, int j)
+    private static bool CastByGlass(
+        ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<TransformPrimitive> transforms, int shadowIndex)
     {
-        ref readonly QuadPrimitive q = ref quads[j];
-        if (q.Kind != QuadPrimitive.KindShadow || q.Transform != 0 || j + 1 >= quads.Length) return false;
-        ref readonly QuadPrimitive glass = ref quads[j + 1];
-        if (!glass.IsGlass) return false;
-        if (!ScreenRect(glass, transforms, 0, out float x0, out float y0, out float x1, out float y1)) return false;
-        return HoleIs(q, x0, y0, x1, y1);
+        ref readonly QuadPrimitive shadow = ref quads[shadowIndex];
+        if (shadow.Kind != QuadPrimitive.KindShadow || shadow.Transform != 0 || shadowIndex + 1 >= quads.Length)
+        {
+            return false;
+        }
+
+        ref readonly QuadPrimitive glass = ref quads[shadowIndex + 1];
+        if (!glass.IsGlass)
+        {
+            return false;
+        }
+
+        if (!ScreenRect(glass, transforms, 0, out float x0, out float y0, out float x1, out float y1))
+        {
+            return false;
+        }
+
+        return HoleIs(shadow, x0, y0, x1, y1);
     }
 
-    private static bool HoleIs(in QuadPrimitive q, float x0, float y0, float x1, float y1)
+    private static bool HoleIs(in QuadPrimitive shadow, float x0, float y0, float x1, float y1)
     {
-        float spread = q.BorderColor.Z;
-        float hx0 = q.Bounds.X + spread - q.BorderColor.X, hy0 = q.Bounds.Y + spread - q.BorderColor.Y;
-        float hx1 = q.Bounds.X + q.Bounds.Z - spread - q.BorderColor.X, hy1 = q.Bounds.Y + q.Bounds.W - spread - q.BorderColor.Y;
-        const float e = 0.01f;
-        return MathF.Abs(hx0 - x0) < e && MathF.Abs(hy0 - y0) < e && MathF.Abs(hx1 - x1) < e && MathF.Abs(hy1 - y1) < e;
+        float spread = shadow.BorderColor.Z;
+        float holeX0 = shadow.Bounds.X + spread - shadow.BorderColor.X;
+        float holeY0 = shadow.Bounds.Y + spread - shadow.BorderColor.Y;
+        float holeX1 = shadow.Bounds.X + shadow.Bounds.Z - spread - shadow.BorderColor.X;
+        float holeY1 = shadow.Bounds.Y + shadow.Bounds.W - spread - shadow.BorderColor.Y;
+        const float Tolerance = 0.01f;
+        return MathF.Abs(holeX0 - x0) < Tolerance
+            && MathF.Abs(holeY0 - y0) < Tolerance
+            && MathF.Abs(holeX1 - x1) < Tolerance
+            && MathF.Abs(holeY1 - y1) < Tolerance;
     }
 
-    private static bool DrawsInside(in QuadPrimitive q, ReadOnlySpan<TransformPrimitive> transforms, float x0, float y0, float x1, float y1)
+    private static bool DrawsInside(
+        in QuadPrimitive quad, ReadOnlySpan<TransformPrimitive> transforms, float x0, float y0, float x1, float y1)
     {
-        if (!ScreenRect(q, transforms, 1, out float a0, out float b0, out float a1, out float b1)) return false;
-        if (a1 <= x0 || a0 >= x1 || b1 <= y0 || b0 >= y1) return false;
-        if (q.Kind == QuadPrimitive.KindShadow && q.Transform == 0)
+        if (!ScreenRect(quad, transforms, 1, out float quadX0, out float quadY0, out float quadX1, out float quadY1))
+        {
+            return false;
+        }
+
+        if (quadX1 <= x0 || quadX0 >= x1 || quadY1 <= y0 || quadY0 >= y1)
+        {
+            return false;
+        }
+
+        if (quad.Kind == QuadPrimitive.KindShadow && quad.Transform == 0)
         {
             // A shadow isn't drawn under the box that casts it: when that box covers the rect, it draws nothing there.
-            float spread = q.BorderColor.Z;
-            float hx0 = q.Bounds.X + spread - q.BorderColor.X, hy0 = q.Bounds.Y + spread - q.BorderColor.Y;
-            float hx1 = q.Bounds.X + q.Bounds.Z - spread - q.BorderColor.X, hy1 = q.Bounds.Y + q.Bounds.W - spread - q.BorderColor.Y;
+            float spread = quad.BorderColor.Z;
+            float holeX0 = quad.Bounds.X + spread - quad.BorderColor.X;
+            float holeY0 = quad.Bounds.Y + spread - quad.BorderColor.Y;
+            float holeX1 = quad.Bounds.X + quad.Bounds.Z - spread - quad.BorderColor.X;
+            float holeY1 = quad.Bounds.Y + quad.Bounds.W - spread - quad.BorderColor.Y;
             // The common case is the glass's own shadow, whose hole is exactly the glass's box, rounded the same.
-            if (HoleIs(q, x0, y0, x1, y1)) return false;
-            float r = MathF.Max(0, q.CornerRadii.X - spread) * 0.2929f; // how far the hole's corners round inward
-            if (hx0 + r <= x0 && hy0 + r <= y0 && hx1 - r >= x1 && hy1 - r >= y1) return false;
+            if (HoleIs(quad, x0, y0, x1, y1))
+            {
+                return false;
+            }
+
+            // how far the hole's corners round inward
+            float cornerInset = MathF.Max(0, quad.CornerRadii.X - spread) * 0.2929f;
+            bool holeCoversRect = holeX0 + cornerInset <= x0 && holeY0 + cornerInset <= y0
+                && holeX1 - cornerInset >= x1 && holeY1 - cornerInset >= y1;
+            if (holeCoversRect)
+            {
+                return false;
+            }
         }
+
         return true;
     }
 
@@ -320,53 +551,81 @@ public sealed unsafe partial class WebGpuRenderer
     /// Splits the frame at glass: fills <see cref="_segments"/> and each glass's backdrop layer in
     /// <see cref="_glassUpload"/>. Returns the number of segments.
     /// </summary>
-    private int PlanBackdrops(ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<TransformPrimitive> transforms, ReadOnlySpan<GlassPrimitive> glasses)
+    private int PlanBackdrops(
+        ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<TransformPrimitive> transforms,
+        ReadOnlySpan<GlassPrimitive> glasses)
     {
         int count = 0;
         int since = 0; // first quad drawn after the current segment's capture
-        for (int g = 0; g < quads.Length; g++)
+        for (int quadIndex = 0; quadIndex < quads.Length; quadIndex++)
         {
-            ref readonly QuadPrimitive q = ref quads[g];
-            if (!q.IsGlass) continue;
-            int gi = (int)q.Glass;
-            if ((uint)gi >= (uint)glasses.Length) continue;
-            if (!ScreenRect(q, transforms, 0, out float x0, out float y0, out float x1, out float y1))
+            ref readonly QuadPrimitive quad = ref quads[quadIndex];
+            if (!quad.IsGlass)
             {
-                _glassUpload[gi].Look.Z = -1;
                 continue;
             }
+
+            int glassIndex = (int)quad.Glass;
+            if ((uint)glassIndex >= (uint)glasses.Length)
+            {
+                continue;
+            }
+
+            if (!ScreenRect(quad, transforms, 0, out float x0, out float y0, out float x1, out float y1))
+            {
+                _glassUpload[glassIndex].Look.Z = -1;
+                continue;
+            }
+
             bool join = count > 0;
             if (join)
-                for (int j = since; j < g && join; j++)
+            {
+                for (int j = since; j < quadIndex && join; j++)
+                {
                     if (DrawsInside(quads[j], transforms, x0, y0, x1, y1))
                     {
                         // Glass sharing a backdrop doesn't see the other glass's shadows, so a row of glass
                         // pills is one capture, not one each.
-                        if (CastByGlass(quads, transforms, j)) continue;
+                        if (CastByGlass(quads, transforms, j))
+                        {
+                            continue;
+                        }
+
                         join = false;
                     }
+                }
+            }
+
             if (!join && count < MaxSegments)
             {
-                ref Segment s = ref _segments[count];
-                s.Start = g;
-                s.X0 = x0; s.Y0 = y0; s.X1 = x1; s.Y1 = y1;
-                s.Sigma = glasses[gi].Lens.X;
-                s.Depth = glasses[gi].Lens.Y * (1 + glasses[gi].Lens.W); // the colour split reads further out
-                s.Layer = Math.Min(count, BackdropLayers - 1);
-                s.Reused = false;
+                ref Segment segment = ref _segments[count];
+                segment.Start = quadIndex;
+                segment.X0 = x0;
+                segment.Y0 = y0;
+                segment.X1 = x1;
+                segment.Y1 = y1;
+                segment.Sigma = glasses[glassIndex].Lens.X;
+                // the colour split reads further out
+                segment.Depth = glasses[glassIndex].Lens.Y * (1 + glasses[glassIndex].Lens.W);
+                segment.Layer = Math.Min(count, BackdropLayers - 1);
+                segment.Reused = false;
                 count++;
-                since = g;
+                since = quadIndex;
             }
             else
             {
-                ref Segment s = ref _segments[count - 1];
-                s.X0 = MathF.Min(s.X0, x0); s.Y0 = MathF.Min(s.Y0, y0);
-                s.X1 = MathF.Max(s.X1, x1); s.Y1 = MathF.Max(s.Y1, y1);
-                s.Sigma = MathF.Max(s.Sigma, glasses[gi].Lens.X);
-                s.Depth = MathF.Max(s.Depth, glasses[gi].Lens.Y * (1 + glasses[gi].Lens.W));
+                ref Segment segment = ref _segments[count - 1];
+                segment.X0 = MathF.Min(segment.X0, x0);
+                segment.Y0 = MathF.Min(segment.Y0, y0);
+                segment.X1 = MathF.Max(segment.X1, x1);
+                segment.Y1 = MathF.Max(segment.Y1, y1);
+                segment.Sigma = MathF.Max(segment.Sigma, glasses[glassIndex].Lens.X);
+                segment.Depth = MathF.Max(segment.Depth, glasses[glassIndex].Lens.Y * (1 + glasses[glassIndex].Lens.W));
             }
-            _glassUpload[gi].Look.Z = _segments[count - 1].Layer;
+
+            _glassUpload[glassIndex].Look.Z = _segments[count - 1].Layer;
         }
+
         return count;
     }
 
@@ -374,128 +633,239 @@ public sealed unsafe partial class WebGpuRenderer
 
     private struct Regions
     {
-        public int OX0, OY0, OX1, OY1;   // quarter texels written by the last blur (under the glass)
-        public int AX0, AY0, AX1, AY1;   // quarter texels the passes read (the blur's reach around it)
-        public float SigmaQ;
+        // Quarter texels written by the last blur (under the glass).
+        public int WrittenX0, WrittenY0, WrittenX1, WrittenY1;
+
+        // Quarter texels the passes read (the blur's reach around it).
+        public int ReadX0, ReadY0, ReadX1, ReadY1;
+        public float QuarterSigma;
         public int Radius;
     }
 
-    private Regions RegionsOf(in Segment s, float scale)
+    private Regions RegionsOf(in Segment segment, float scale)
     {
-        int qw = (int)Quarter(_width), qh = (int)Quarter(_height);
-        Regions r;
-        r.SigmaQ = MathF.Max(0.75f, s.Sigma * scale / 4);
-        r.Radius = Math.Min(MaxBlurRadius, (int)MathF.Ceiling(3 * r.SigmaQ));
-        if ((r.Radius & 1) != 0) r.Radius++; // taps go in pairs
+        int quarterWidth = (int)Quarter(_width), quarterHeight = (int)Quarter(_height);
+        Regions regions;
+        regions.QuarterSigma = MathF.Max(0.75f, segment.Sigma * scale / 4);
+        regions.Radius = Math.Min(MaxBlurRadius, (int)MathF.Ceiling(3 * regions.QuarterSigma));
+        if ((regions.Radius & 1) != 0)
+        {
+            regions.Radius++; // taps go in pairs
+        }
+
         // The lens reads up to its depth outside the glass.
-        float pad = MathF.Max(0, s.Depth) * scale / 4 + 1;
-        r.OX0 = Math.Clamp((int)MathF.Floor((s.X0 * scale + _origin) / 4 - pad), 0, qw);
-        r.OY0 = Math.Clamp((int)MathF.Floor((s.Y0 * scale + _origin) / 4 - pad), 0, qh);
-        r.OX1 = Math.Clamp((int)MathF.Ceiling((s.X1 * scale + _origin) / 4 + pad), 0, qw);
-        r.OY1 = Math.Clamp((int)MathF.Ceiling((s.Y1 * scale + _origin) / 4 + pad), 0, qh);
-        int m = r.Radius + 1;
-        r.AX0 = Math.Max(0, r.OX0 - m);
-        r.AY0 = Math.Max(0, r.OY0 - m);
-        r.AX1 = Math.Min(qw, r.OX1 + m);
-        r.AY1 = Math.Min(qh, r.OY1 + m);
-        return r;
+        float pad = (MathF.Max(0, segment.Depth) * scale / 4) + 1;
+        regions.WrittenX0 = Math.Clamp((int)MathF.Floor((((segment.X0 * scale) + Origin) / 4) - pad), 0, quarterWidth);
+        regions.WrittenY0 = Math.Clamp((int)MathF.Floor((((segment.Y0 * scale) + Origin) / 4) - pad), 0, quarterHeight);
+        regions.WrittenX1 = Math.Clamp(
+            (int)MathF.Ceiling((((segment.X1 * scale) + Origin) / 4) + pad), 0, quarterWidth);
+        regions.WrittenY1 = Math.Clamp(
+            (int)MathF.Ceiling((((segment.Y1 * scale) + Origin) / 4) + pad), 0, quarterHeight);
+        int margin = regions.Radius + 1;
+        regions.ReadX0 = Math.Max(0, regions.WrittenX0 - margin);
+        regions.ReadY0 = Math.Max(0, regions.WrittenY0 - margin);
+        regions.ReadX1 = Math.Min(quarterWidth, regions.WrittenX1 + margin);
+        regions.ReadY1 = Math.Min(quarterHeight, regions.WrittenY1 + margin);
+        return regions;
     }
 
-    private static ulong Mix(ulong h, ulong v)
+    private static ulong Mix(ulong hash, ulong value)
     {
-        h ^= v * 0x9E3779B97F4A7C15UL;
-        return BitOperations.RotateLeft(h, 27) * 0x94D049BB133111EBUL;
+        hash ^= value * 0x9E3779B97F4A7C15UL;
+        return BitOperations.RotateLeft(hash, 27) * 0x94D049BB133111EBUL;
     }
 
-    private static ulong Mix(ulong h, ReadOnlySpan<byte> bytes)
+    private static ulong Mix(ulong hash, ReadOnlySpan<byte> bytes)
     {
         ReadOnlySpan<ulong> words = MemoryMarshal.Cast<byte, ulong>(bytes);
-        for (int i = 0; i < words.Length; i++) h = Mix(h, words[i]);
-        return h;
+        for (int i = 0; i < words.Length; i++)
+        {
+            hash = Mix(hash, words[i]);
+        }
+
+        return hash;
     }
 
-    /// <summary>A hash of everything that decides a backdrop: the quads drawn before it within its reach, and its region.</summary>
-    private ulong BackdropHash(ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<TransformPrimitive> transforms, ReadOnlySpan<LiquidShape> liquids, in Segment s, in Regions r, float scale, ColorF clear)
+    /// <summary>
+    /// A hash of everything that decides a backdrop: the quads drawn before it within its reach, and its region.
+    /// </summary>
+    private ulong BackdropHash(
+        ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<TransformPrimitive> transforms,
+        ReadOnlySpan<LiquidShape> liquids, in Segment segment, in Regions regions, float scale, ColorF clear)
     {
-        float x0 = (r.AX0 * 4 - _origin) / scale, y0 = (r.AY0 * 4 - _origin) / scale, x1 = (r.AX1 * 4 - _origin) / scale, y1 = (r.AY1 * 4 - _origin) / scale;
-        ulong h = Mix(0xCBF29CE484222325UL, ((ulong)(uint)r.OX0 << 32) | (uint)r.OY0);
-        h = Mix(h, ((ulong)(uint)r.OX1 << 32) | (uint)r.OY1);
-        h = Mix(h, ((ulong)(uint)r.AX0 << 48) ^ ((ulong)(uint)r.AY0 << 32) ^ ((ulong)(uint)r.AX1 << 16) ^ (uint)r.AY1);
-        h = Mix(h, ((ulong)BitConverter.SingleToUInt32Bits(r.SigmaQ) << 32) | BitConverter.SingleToUInt32Bits(scale));
-        h = Mix(h, ((ulong)BitConverter.SingleToUInt32Bits(clear.R) << 32) | BitConverter.SingleToUInt32Bits(clear.G));
-        h = Mix(h, ((ulong)BitConverter.SingleToUInt32Bits(clear.B) << 32) | BitConverter.SingleToUInt32Bits(clear.A));
-        h = Mix(h, ((ulong)(uint)_atlasVersion << 40) ^ ((ulong)(uint)_colorAtlasVersion << 20) ^ (uint)_imageAtlasVersion);
-        for (int j = 0; j < s.Start; j++)
+        float x0 = ((regions.ReadX0 * 4) - Origin) / scale;
+        float y0 = ((regions.ReadY0 * 4) - Origin) / scale;
+        float x1 = ((regions.ReadX1 * 4) - Origin) / scale;
+        float y1 = ((regions.ReadY1 * 4) - Origin) / scale;
+        ulong hash = Mix(0xCBF29CE484222325UL, ((ulong)(uint)regions.WrittenX0 << 32) | (uint)regions.WrittenY0);
+        hash = Mix(hash, ((ulong)(uint)regions.WrittenX1 << 32) | (uint)regions.WrittenY1);
+        ulong readRegion = ((ulong)(uint)regions.ReadX0 << 48) ^ ((ulong)(uint)regions.ReadY0 << 32)
+            ^ ((ulong)(uint)regions.ReadX1 << 16) ^ (uint)regions.ReadY1;
+        hash = Mix(hash, readRegion);
+        ulong sigmaBits = BitConverter.SingleToUInt32Bits(regions.QuarterSigma);
+        hash = Mix(hash, (sigmaBits << 32) | BitConverter.SingleToUInt32Bits(scale));
+        hash = Mix(
+            hash, ((ulong)BitConverter.SingleToUInt32Bits(clear.R) << 32) | BitConverter.SingleToUInt32Bits(clear.G));
+        hash = Mix(
+            hash, ((ulong)BitConverter.SingleToUInt32Bits(clear.B) << 32) | BitConverter.SingleToUInt32Bits(clear.A));
+        hash = Mix(
+            hash,
+            ((ulong)(uint)_atlasVersion << 40) ^ ((ulong)(uint)_colorAtlasVersion << 20) ^ (uint)_imageAtlasVersion);
+        for (int j = 0; j < segment.Start; j++)
         {
-            ref readonly QuadPrimitive q = ref quads[j];
-            if (!ScreenRect(q, transforms, 1, out float a0, out float b0, out float a1, out float b1)) continue;
-            if (a1 <= x0 || a0 >= x1 || b1 <= y0 || b0 >= y1) continue;
-            h = Mix(h, (ulong)j);
-            h = Mix(h, MemoryMarshal.AsBytes(new ReadOnlySpan<QuadPrimitive>(in q)));
-            int ti = (int)q.Transform;
-            if (ti != 0 && ti < transforms.Length) h = Mix(h, MemoryMarshal.AsBytes(transforms.Slice(ti, 1)));
-            if (q.Kind == QuadPrimitive.KindLiquid)
+            ref readonly QuadPrimitive quad = ref quads[j];
+            bool onScreen = ScreenRect(
+                quad, transforms, 1, out float quadX0, out float quadY0, out float quadX1, out float quadY1);
+            if (!onScreen)
             {
-                int start = (int)q.LiquidStart, n = (int)q.LiquidCount;
-                if (start >= 0 && n > 0 && start + n <= liquids.Length) h = Mix(h, MemoryMarshal.AsBytes(liquids.Slice(start, n)));
+                continue;
+            }
+
+            if (quadX1 <= x0 || quadX0 >= x1 || quadY1 <= y0 || quadY0 >= y1)
+            {
+                continue;
+            }
+
+            hash = Mix(hash, (ulong)j);
+            hash = Mix(hash, MemoryMarshal.AsBytes(new ReadOnlySpan<QuadPrimitive>(in quad)));
+            int transformIndex = (int)quad.Transform;
+            if (transformIndex != 0 && transformIndex < transforms.Length)
+            {
+                hash = Mix(hash, MemoryMarshal.AsBytes(transforms.Slice(transformIndex, 1)));
+            }
+
+            if (quad.Kind == QuadPrimitive.KindLiquid)
+            {
+                int start = (int)quad.LiquidStart, count = (int)quad.LiquidCount;
+                if (start >= 0 && count > 0 && start + count <= liquids.Length)
+                {
+                    hash = Mix(hash, MemoryMarshal.AsBytes(liquids.Slice(start, count)));
+                }
             }
         }
-        return h;
+
+        return hash;
     }
 
     // ---- Encoding ---------------------------------------------------------------------------
 
-    private void SetBlurPass(int index, uint srcW, uint srcH, float dirX, float dirY, float sigma, int radius)
+    private void SetBlurPass(
+        int index, uint sourceWidth, uint sourceHeight, float dirX, float dirY, float sigma, int radius)
     {
-        ref BlurPass p = ref _blurPasses[index];
-        p.InvSrcW = 1f / srcW;
-        p.InvSrcH = 1f / srcH;
-        p.DirX = dirX;
-        p.DirY = dirY;
-        p.Sigma = sigma;
-        p.Radius = radius;
+        ref BlurPass pass = ref _blurPasses[index];
+        pass.InverseSourceWidth = 1f / sourceWidth;
+        pass.InverseSourceHeight = 1f / sourceHeight;
+        pass.DirX = dirX;
+        pass.DirY = dirY;
+        pass.Sigma = sigma;
+        pass.Radius = radius;
     }
 
-    /// <summary>Fills the blur parameters of segment <paramref name="k"/> (four passes from index 4k).</summary>
-    private void PrepareBlur(int k, in Regions r)
+    /// <summary>
+    /// Fills the blur parameters of segment <paramref name="segmentIndex"/> (four passes from index 4k).
+    /// </summary>
+    private void PrepareBlur(int segmentIndex, in Regions regions)
     {
-        int b = k * PassesPerSegment;
-        SetBlurPass(b + 0, _width, _height, 0, 0, 0, 0);
-        SetBlurPass(b + 1, Half(_width), Half(_height), 0, 0, 0, 0);
-        SetBlurPass(b + 2, Quarter(_width), Quarter(_height), 1, 0, r.SigmaQ, r.Radius);
-        SetBlurPass(b + 3, Quarter(_width), Quarter(_height), 0, 1, r.SigmaQ, r.Radius);
+        int firstPass = segmentIndex * PassesPerSegment;
+        SetBlurPass(firstPass + 0, _width, _height, 0, 0, 0, 0);
+        SetBlurPass(firstPass + 1, Half(_width), Half(_height), 0, 0, 0, 0);
+        SetBlurPass(firstPass + 2, Quarter(_width), Quarter(_height), 1, 0, regions.QuarterSigma, regions.Radius);
+        SetBlurPass(firstPass + 3, Quarter(_width), Quarter(_height), 0, 1, regions.QuarterSigma, regions.Radius);
     }
 
-    private void BlurPassDraw(CommandEncoderHandle encoder, TextureViewHandle target, BindGroupHandle source, int pass, int x0, int y0, int x1, int y1)
+    private void BlurPassDraw(
+        CommandEncoderHandle encoder, TextureViewHandle target, BindGroupHandle source, int pass, int x0, int y0,
+        int x1, int y1)
     {
-        if (x1 <= x0 || y1 <= y0) return;
-        var color = new RenderPassColorAttachmentFFI { View = target, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store, DepthSlice = uint.MaxValue };
-        var desc = new RenderPassDescriptorFFI { ColorAttachmentCount = 1, ColorAttachments = &color };
-        RenderPassEncoderHandle p = WebGPU_FFI.CommandEncoderBeginRenderPass(encoder, &desc);
-        WebGPU_FFI.RenderPassEncoderSetPipeline(p, _blurPipelineH);
-        WebGPU_FFI.RenderPassEncoderSetBindGroup(p, 0, source, 0, null);
-        WebGPU_FFI.RenderPassEncoderSetScissorRect(p, (uint)x0, (uint)y0, (uint)(x1 - x0), (uint)(y1 - y0));
-        WebGPU_FFI.RenderPassEncoderDraw(p, 3, 1, 0, (uint)pass);
-        WebGPU_FFI.RenderPassEncoderEnd(p);
-        WebGPU_FFI.RenderPassEncoderRelease(p);
+        if (x1 <= x0 || y1 <= y0)
+        {
+            return;
+        }
+
+        var color = new RenderPassColorAttachmentFFI
+        {
+            View = target,
+            LoadOp = LoadOp.Load,
+            StoreOp = StoreOp.Store,
+            DepthSlice = uint.MaxValue,
+        };
+        var descriptor = new RenderPassDescriptorFFI { ColorAttachmentCount = 1, ColorAttachments = &color };
+        RenderPassEncoderHandle renderPass = WebGPU_FFI.CommandEncoderBeginRenderPass(encoder, &descriptor);
+        WebGPU_FFI.RenderPassEncoderSetPipeline(renderPass, _blurPipeline);
+        WebGPU_FFI.RenderPassEncoderSetBindGroup(renderPass, 0, source, 0, null);
+        WebGPU_FFI.RenderPassEncoderSetScissorRect(renderPass, (uint)x0, (uint)y0, (uint)(x1 - x0), (uint)(y1 - y0));
+        WebGPU_FFI.RenderPassEncoderDraw(renderPass, 3, 1, 0, (uint)pass);
+        WebGPU_FFI.RenderPassEncoderEnd(renderPass);
+        WebGPU_FFI.RenderPassEncoderRelease(renderPass);
     }
 
-    /// <summary>Copies the region under segment <paramref name="k"/> out of the frame and blurs it into its layer.</summary>
-    private void EncodeBackdrop(CommandEncoderHandle encoder, int k, in Regions r)
+    /// <summary>
+    /// Copies the region under segment <paramref name="segmentIndex"/> out of the frame and blurs it into its layer.
+    /// </summary>
+    private void EncodeBackdrop(CommandEncoderHandle encoder, int segmentIndex, in Regions regions)
     {
-        ref Segment s = ref _segments[k];
-        uint fx0 = (uint)(r.AX0 * 4), fy0 = (uint)(r.AY0 * 4);
-        uint fx1 = Math.Min(_width, (uint)(r.AX1 * 4)), fy1 = Math.Min(_height, (uint)(r.AY1 * 4));
-        if (fx1 <= fx0 || fy1 <= fy0) return;
-        var src = new TexelCopyTextureInfoFFI { Texture = _frameTexture, MipLevel = 0, Origin = new Origin3D { X = fx0, Y = fy0, Z = 0 }, Aspect = TextureAspect.All };
-        var dst = new TexelCopyTextureInfoFFI { Texture = _captureH, MipLevel = 0, Origin = new Origin3D { X = fx0, Y = fy0, Z = 0 }, Aspect = TextureAspect.All };
-        var extent = new Extent3D { Width = fx1 - fx0, Height = fy1 - fy0, DepthOrArrayLayers = 1 };
-        WebGPU_FFI.CommandEncoderCopyTextureToTexture(encoder, &src, &dst, &extent);
-        int b = k * PassesPerSegment;
-        int hw = (int)Half(_width), hh = (int)Half(_height);
-        BlurPassDraw(encoder, _halfViewH, _bgDown1H, b + 0, r.AX0 * 2, r.AY0 * 2, Math.Min(hw, r.AX1 * 2), Math.Min(hh, r.AY1 * 2));
-        BlurPassDraw(encoder, _quarterAViewH, _bgDown2H, b + 1, r.AX0, r.AY0, r.AX1, r.AY1);
-        BlurPassDraw(encoder, _quarterBViewH, _bgBlurXH, b + 2, r.OX0, r.AY0, r.OX1, r.AY1);
-        BlurPassDraw(encoder, _layerViewH[s.Layer], _bgBlurYH, b + 3, r.OX0, r.OY0, r.OX1, r.OY1);
+        ref Segment segment = ref _segments[segmentIndex];
+        uint copyX0 = (uint)(regions.ReadX0 * 4), copyY0 = (uint)(regions.ReadY0 * 4);
+        uint copyX1 = Math.Min(_width, (uint)(regions.ReadX1 * 4)), copyY1 = Math.Min(
+            _height, (uint)(regions.ReadY1 * 4));
+        if (copyX1 <= copyX0 || copyY1 <= copyY0)
+        {
+            return;
+        }
+
+        var source = new TexelCopyTextureInfoFFI
+        {
+            Texture = _frameTexture,
+            MipLevel = 0,
+            Origin = new Origin3D { X = copyX0, Y = copyY0, Z = 0 },
+            Aspect = TextureAspect.All,
+        };
+        var destination = new TexelCopyTextureInfoFFI
+        {
+            Texture = _captureTexture,
+            MipLevel = 0,
+            Origin = new Origin3D { X = copyX0, Y = copyY0, Z = 0 },
+            Aspect = TextureAspect.All,
+        };
+        var extent = new Extent3D { Width = copyX1 - copyX0, Height = copyY1 - copyY0, DepthOrArrayLayers = 1 };
+        WebGPU_FFI.CommandEncoderCopyTextureToTexture(encoder, &source, &destination, &extent);
+        int firstPass = segmentIndex * PassesPerSegment;
+        int halfWidth = (int)Half(_width), halfHeight = (int)Half(_height);
+        BlurPassDraw(
+            encoder,
+            _halfView,
+            _downsampleHalfBindGroup,
+            firstPass + 0,
+            regions.ReadX0 * 2,
+            regions.ReadY0 * 2,
+            Math.Min(halfWidth, regions.ReadX1 * 2),
+            Math.Min(halfHeight, regions.ReadY1 * 2));
+        BlurPassDraw(
+            encoder,
+            _quarterAView,
+            _downsampleQuarterBindGroup,
+            firstPass + 1,
+            regions.ReadX0,
+            regions.ReadY0,
+            regions.ReadX1,
+            regions.ReadY1);
+        BlurPassDraw(
+            encoder,
+            _quarterBView,
+            _blurXBindGroup,
+            firstPass + 2,
+            regions.WrittenX0,
+            regions.ReadY0,
+            regions.WrittenX1,
+            regions.ReadY1);
+        BlurPassDraw(
+            encoder,
+            _backdropLayerViews[segment.Layer],
+            _blurYBindGroup,
+            firstPass + 3,
+            regions.WrittenX0,
+            regions.WrittenY0,
+            regions.WrittenX1,
+            regions.WrittenY1);
     }
 }

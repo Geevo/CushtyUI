@@ -13,18 +13,27 @@ public enum CommandKind : byte
     SetBackground,
     /// <summary>Sets the paint order key (Value.X); lower paints first. Visuals default to creation order.</summary>
     SetOrder,
-    /// <summary>Value.X = visual id of the nearest clipping/scrolling ancestor (0 = none). Bounds are relative to its content.</summary>
+    /// <summary>
+    /// Value.X = visual id of the nearest clipping/scrolling ancestor (0 = none). Bounds are relative to its content.
+    /// </summary>
     SetClip,
-    /// <summary>Starts a new glyph run: Value = (glyph count, font id, font size, 1 = clip the run to the visual's own bounds). Followed by that many <see cref="TextGlyph"/>.</summary>
+    /// <summary>
+    /// Starts a new glyph run: Value = (glyph count, font id, font size, 1 = clip the run to the visual's own bounds).
+    /// Followed by that many <see cref="TextGlyph"/>.
+    /// </summary>
     SetText,
-    /// <summary>One glyph of the current run: Value = (glyph id, x, baseline y) relative to the visual's origin.</summary>
+    /// <summary>
+    /// One glyph of the current run: Value = (glyph id, x, baseline y) relative to the visual's origin.
+    /// </summary>
     TextGlyph,
     /// <summary>
     /// Makes the visual a scroll container: Value = (content width, content height, scrollbar thickness; 0 = no bars,
     /// 1 to stay at the end: scrolled to the bottom when the content grows, it scrolls on to the new bottom).
     /// </summary>
     SetScrollExtent,
-    /// <summary>Wheel/trackpad input: Value = (dx, dy) in logical px. Applied with rubber-banding on the render thread.</summary>
+    /// <summary>
+    /// Wheel/trackpad input: Value = (dx, dy) in logical px. Applied with rubber-banding on the render thread.
+    /// </summary>
     ScrollBy,
     /// <summary>Scrolls the container just enough to show Value (x, y, w, h, relative to its content).</summary>
     ScrollIntoView,
@@ -35,14 +44,17 @@ public enum CommandKind : byte
     ScrollTo,
     /// <summary>
     /// The text caret: Value = (x, top, height) relative to the visual; height 0 hides it. There is one
-    /// caret: setting it on another visual moves it. It blinks on the render thread, restarting at <see cref="CompositorCommand.Time"/>.
+    /// caret: setting it on another visual moves it. It blinks on the render thread, restarting at
+    /// <see cref="CompositorCommand.Time"/>.
     /// </summary>
     SetCaret,
     /// <summary>Clears the visual's text decorations (one visual has them at a time: the focused field).</summary>
     ClearDecorations,
     /// <summary>A selection highlight behind the visual's text: Value = (x, y, w, h) relative to the visual.</summary>
     Highlight,
-    /// <summary>An underline over the visual's text (IME composition): Value = (x, y, w, h) relative to the visual.</summary>
+    /// <summary>
+    /// An underline over the visual's text (IME composition): Value = (x, y, w, h) relative to the visual.
+    /// </summary>
     Underline,
     /// <summary>
     /// Closes a popup with a fade: the visual and every visual clipped under it leave the id space at once
@@ -50,12 +62,12 @@ public enum CommandKind : byte
     /// </summary>
     RetireVisual,
     /// <summary>
-    /// Draws an image in the visual: Value = (<see cref="GpuCs.Imaging.ImageSource.Id"/>, <see cref="GpuCs.Imaging.ImageFit"/>,
+    /// Draws an image in the visual: Value = (<see cref="Imaging.ImageSource.Id"/>, <see cref="Imaging.ImageFit"/>,
     /// a version that changes when the image finishes loading). Id 0 removes it. It paints above the fill, below text.
     /// </summary>
     SetImage,
     /// <summary>
-    /// Draws a vector path in the visual's text colour: Value.X = <see cref="GpuCs.Imaging.VectorPath.Id"/> (0 removes
+    /// Draws a vector path in the visual's text colour: Value.X = <see cref="Imaging.VectorPath.Id"/> (0 removes
     /// it). Its view box is fitted into the visual (aspect kept, centred). It paints above the fill and any image.
     /// </summary>
     SetPath,
@@ -73,7 +85,9 @@ public enum CommandKind : byte
     LineRect,
     /// <summary>A selection highlight drawn behind the visual's text.</summary>
     SelectRect,
-    /// <summary>A wavy line under a misspelled word, over the visual's text: Value = (x, y, w, h), the line's box.</summary>
+    /// <summary>
+    /// A wavy line under a misspelled word, over the visual's text: Value = (x, y, w, h), the line's box.
+    /// </summary>
     SpellRect,
     /// <summary>One of the window's own colours (<see cref="ChromeColor"/> in VisualId): Value = r, g, b, a.</summary>
     SetChromeColor,
@@ -84,21 +98,28 @@ public enum CommandKind : byte
     /// while a looping visual is drawn. Kind None stops it.
     /// </summary>
     SetLoop,
-    /// <summary>The window is hidden or minimised (Value.X = 1) or shown again (0): looping motion draws no frames while hidden.</summary>
+    /// <summary>
+    /// The window is hidden or minimised (Value.X = 1) or shown again (0): looping motion draws no frames while hidden.
+    /// </summary>
     SetWindowHidden,
     /// <summary>
     /// The visual's children also follow the sideways scroll of the scroller with visual id Value.X (0 stops it): a
     /// table's header moving with its body.
     /// </summary>
     SetScrollFollow,
-    /// <summary>A find match highlighted behind the visual's text, in <see cref="ChromeColor.Match"/>; two over each other for the current one.</summary>
+    /// <summary>
+    /// A find match highlighted behind the visual's text, in <see cref="ChromeColor.Match"/>; two over each other for
+    /// the current one.
+    /// </summary>
     MatchRect,
     /// <summary>
     /// Starts a plot's points in the visual's rectangles (after <see cref="SetRects"/>): Value = (line width in logical
     /// px, the area's opacity under the line, 0, 0). The line is drawn in the text colour.
     /// </summary>
     PlotStyle,
-    /// <summary>One point of a plot, in order: Value = (x, y, 0, 0), 0 to 1 across and up the visual. NaN y: a gap.</summary>
+    /// <summary>
+    /// One point of a plot, in order: Value = (x, y, 0, 0), 0 to 1 across and up the visual. NaN y: a gap.
+    /// </summary>
     PlotPoint,
     /// <summary>
     /// Content moved inside a scroll container (rows loaded above, a row above the view resized): moves the offset by
@@ -165,7 +186,9 @@ public enum VisualProperty : byte
     Shadow,
     /// <summary>Drop shadow r, g, b, a (alpha 0 = none).</summary>
     ShadowColor,
-    /// <summary>Gradient: angle in radians in x (animated); kind in y (<see cref="GpuCs.UI.GradientKind"/>, set at once).</summary>
+    /// <summary>
+    /// Gradient: angle in radians in x (animated); kind in y (<see cref="UI.GradientKind"/>, set at once).
+    /// </summary>
     Gradient,
     /// <summary>The gradient's end colour r, g, b, a; the fill is its start.</summary>
     GradientColor,
@@ -175,11 +198,18 @@ public enum VisualProperty : byte
     /// on this one's: it stretches as it moves and catches up.
     /// </summary>
     BoundsTrail,
-    /// <summary>Drawn transform: translate x, y (logical px), scale x, y. With any transform the visual places what is under it.</summary>
+    /// <summary>
+    /// Drawn transform: translate x, y (logical px), scale x, y. With any transform the visual places what is under it.
+    /// </summary>
     Transform,
-    /// <summary>Drawn rotation in x (degrees, clockwise, animated); transform origin in y, z (fractions of the size, set at once).</summary>
+    /// <summary>
+    /// Drawn rotation in x (degrees, clockwise, animated); transform origin in y, z (fractions of the size, set at
+    /// once).
+    /// </summary>
     Rotation,
-    /// <summary>Glass lens: blur, depth, lens width (logical px), chroma split. Set at once; the tint is the fill.</summary>
+    /// <summary>
+    /// Glass lens: blur, depth, lens width (logical px), chroma split. Set at once; the tint is the fill.
+    /// </summary>
     Glass,
     /// <summary>Glass: saturation in x, minimum contrast in y, z = 1 drawn as glass, 0 not.</summary>
     GlassLook,
@@ -190,7 +220,7 @@ public enum VisualProperty : byte
     /// <summary>
     /// Liquid: x &gt; 0 makes the visual a liquid group with that blend distance (logical px); y is the group a member
     /// belongs to (its visual id, as the float's bits; 0 = none). Set at once. A group draws its members' boxes as one
-    /// shape (<see cref="GpuCs.Scene.QuadPrimitive.KindLiquid"/>), as glass when the group is glass.
+    /// shape (<see cref="Scene.QuadPrimitive.KindLiquid"/>), as glass when the group is glass.
     /// </summary>
     Liquid,
     /// <summary>
@@ -198,7 +228,7 @@ public enum VisualProperty : byte
     /// the line in <see cref="Vector4"/> order after them is sent as <see cref="BorderLine"/>. Set at once.
     /// </summary>
     BorderSides,
-    /// <summary>The border's line in x (<see cref="GpuCs.UI.BorderLine"/>). Set at once.</summary>
+    /// <summary>The border's line in x (<see cref="UI.BorderLine"/>). Set at once.</summary>
     BorderLine,
 }
 
@@ -230,25 +260,36 @@ public struct CompositorCommand
         new() { Kind = CommandKind.RetireVisual, VisualId = id, Time = time };
 
     /// <summary>
-    /// Retires a visual and what it places, as <see cref="Retire(int, double)"/>, but leaving on its own terms: it fades
-    /// out on <paramref name="fade"/> (a zero duration: at once) or, when <paramref name="fadeOut"/> is false, keeps its
-    /// opacity. Either way it goes once its opacity and its transform have settled (send the transform it leaves on first).
+    /// Retires a visual and what it places, as <see cref="Retire(int, double)"/>, but leaving on its own terms: it
+    /// fades out on <paramref name="fade"/> (a zero duration: at once) or, when <paramref name="fadeOut"/> is false,
+    /// keeps its opacity. Either way it goes once its opacity and its transform have settled (send the transform it
+    /// leaves on first).
     /// </summary>
     public static CompositorCommand Retire(int id, double time, in SpringSpec fade, bool fadeOut) =>
         new()
         {
-            Kind = CommandKind.RetireVisual, VisualId = id, Time = time, Value = new Vector4(1, fadeOut ? 1 : 0, 0, 0),
-            SpringDuration = (float)fade.Duration, SpringBounce = (float)fade.Bounce,
+            Kind = CommandKind.RetireVisual,
+            VisualId = id,
+            Time = time,
+            Value = new Vector4(1, fadeOut ? 1 : 0, 0, 0),
+            SpringDuration = (float)fade.Duration,
+            SpringBounce = (float)fade.Bounce,
         };
 
     public static CompositorCommand Set(int id, VisualProperty property, Vector4 value, double time) =>
         new() { Kind = CommandKind.SetProperty, VisualId = id, Property = property, Value = value, Time = time };
 
-    public static CompositorCommand Animate(int id, VisualProperty property, Vector4 value, in SpringSpec spring, double time) =>
+    public static CompositorCommand Animate(
+        int id, VisualProperty property, Vector4 value, in SpringSpec spring, double time) =>
         new()
         {
-            Kind = CommandKind.SetProperty, VisualId = id, Property = property, Value = value, Time = time,
-            SpringDuration = (float)spring.Duration, SpringBounce = (float)spring.Bounce,
+            Kind = CommandKind.SetProperty,
+            VisualId = id,
+            Property = property,
+            Value = value,
+            Time = time,
+            SpringDuration = (float)spring.Duration,
+            SpringBounce = (float)spring.Bounce,
         };
 
     /// <summary>
@@ -256,7 +297,8 @@ public struct CompositorCommand
     /// transparent margin round the window on each side, part of the surface, where a window with its own frame
     /// draws its shadow: the surface is the window plus twice the inset.
     /// </summary>
-    public static CompositorCommand Viewport(int pixelWidth, int pixelHeight, float scale, double time, int inset = 0) =>
+    public static CompositorCommand Viewport(
+        int pixelWidth, int pixelHeight, float scale, double time, int inset = 0) =>
         new() { Kind = CommandKind.SetViewport, Value = new(pixelWidth, pixelHeight, scale, inset), Time = time };
 
     public static CompositorCommand Order(int id, int order, double time) =>
@@ -271,15 +313,31 @@ public struct CompositorCommand
     /// opacity and is clipped to it, unless <paramref name="unclipped"/> (popups). A <paramref name="passThrough"/>
     /// visual is an opacity group: what is placed under it takes its opacity but is not clipped to it.
     /// </summary>
-    public static CompositorCommand Clip(int id, int clipVisualId, double time, bool unclipped = false, bool passThrough = false) =>
-        new() { Kind = CommandKind.SetClip, VisualId = id, Value = new(clipVisualId, unclipped ? 1 : 0, passThrough ? 1 : 0, 0), Time = time };
+    public static CompositorCommand Clip(
+        int id, int clipVisualId, double time, bool unclipped = false, bool passThrough = false) =>
+        new()
+        {
+            Kind = CommandKind.SetClip,
+            VisualId = id,
+            Value = new(clipVisualId, unclipped ? 1 : 0, passThrough ? 1 : 0, 0),
+            Time = time,
+        };
 
-    /// <summary>The visual's children also move with the sideways scroll of <paramref name="scrollerId"/> (0: none).</summary>
+    /// <summary>
+    /// The visual's children also move with the sideways scroll of <paramref name="scrollerId"/> (0: none).
+    /// </summary>
     public static CompositorCommand ScrollFollow(int id, int scrollerId, double time) =>
         new() { Kind = CommandKind.SetScrollFollow, VisualId = id, Value = new(scrollerId, 0, 0, 0), Time = time };
 
-    public static CompositorCommand Text(int id, int glyphCount, int font, float size, double time, bool clip = false) =>
-        new() { Kind = CommandKind.SetText, VisualId = id, Value = new(glyphCount, font, size, clip ? 1 : 0), Time = time };
+    public static CompositorCommand Text(
+        int id, int glyphCount, int font, float size, double time, bool clip = false) =>
+        new()
+        {
+            Kind = CommandKind.SetText,
+            VisualId = id,
+            Value = new(glyphCount, font, size, clip ? 1 : 0),
+            Time = time,
+        };
 
     public static CompositorCommand Caret(int id, float x, float top, float height, double time) =>
         new() { Kind = CommandKind.SetCaret, VisualId = id, Value = new(x, top, height, 0), Time = time };
@@ -293,23 +351,41 @@ public struct CompositorCommand
     public static CompositorCommand Rects(int id, int count, double time) =>
         new() { Kind = CommandKind.SetRects, VisualId = id, Value = new(count, 0, 0, 0), Time = time };
 
-    /// <summary>One of the rectangles started by <see cref="Rects"/>: <paramref name="kind"/> is BoxRect, LineRect, SelectRect or SpellRect.</summary>
-    public static CompositorCommand Rect(int id, CommandKind kind, float x, float y, float w, float h, double time) =>
-        new() { Kind = kind, VisualId = id, Value = new(x, y, w, h), Time = time };
+    /// <summary>
+    /// One of the rectangles started by <see cref="Rects"/>: <paramref name="kind"/> is BoxRect, LineRect, SelectRect
+    /// or SpellRect.
+    /// </summary>
+    public static CompositorCommand Rect(
+        int id, CommandKind kind, float x, float y, float width, float height, double time) =>
+        new() { Kind = kind, VisualId = id, Value = new(x, y, width, height), Time = time };
 
     public static CompositorCommand Glyph(int id, uint glyph, float x, float y, double time) =>
         new() { Kind = CommandKind.TextGlyph, VisualId = id, Value = new(glyph, x, y, 0), Time = time };
 
-    public static CompositorCommand ScrollExtent(int id, float contentWidth, float contentHeight, double time, float scrollbar = 0, bool stickToEnd = false) =>
-        new() { Kind = CommandKind.SetScrollExtent, VisualId = id, Value = new(contentWidth, contentHeight, scrollbar, stickToEnd ? 1 : 0), Time = time };
+    public static CompositorCommand ScrollExtent(
+        int id, float contentWidth, float contentHeight, double time, float scrollbar = 0, bool stickToEnd = false) =>
+        new()
+        {
+            Kind = CommandKind.SetScrollExtent,
+            VisualId = id,
+            Value = new(contentWidth, contentHeight, scrollbar, stickToEnd ? 1 : 0),
+            Time = time,
+        };
 
     /// <summary>See <see cref="CommandKind.ScrollShift"/>.</summary>
     public static CompositorCommand ScrollShift(int id, float dx, float dy, double time) =>
         new() { Kind = CommandKind.ScrollShift, VisualId = id, Value = new(dx, dy, 0, 0), Time = time };
 
     /// <summary>See <see cref="CommandKind.ScrollTo"/>; pass NaN for an axis to leave it alone.</summary>
-    public static CompositorCommand ScrollTo(int id, float x, float y, ScrollToMode mode, double time, bool dragging = false) =>
-        new() { Kind = CommandKind.ScrollTo, VisualId = id, Value = new(x, y, (float)mode, dragging ? 1 : 0), Time = time };
+    public static CompositorCommand ScrollTo(
+        int id, float x, float y, ScrollToMode mode, double time, bool dragging = false) =>
+        new()
+        {
+            Kind = CommandKind.ScrollTo,
+            VisualId = id,
+            Value = new(x, y, (float)mode, dragging ? 1 : 0),
+            Time = time,
+        };
 
     public static CompositorCommand Scroll(int id, float dx, float dy, double time) =>
         new() { Kind = CommandKind.ScrollBy, VisualId = id, Value = new(dx, dy, 0, 0), Time = time };
@@ -320,28 +396,62 @@ public struct CompositorCommand
         new() { Kind = CommandKind.ScrollBy, VisualId = id, Value = new(dx, dy, 1, 0), Time = time };
 
     public static CompositorCommand Reveal(int id, RectF contentRect, double time) =>
-        new() { Kind = CommandKind.ScrollIntoView, VisualId = id, Value = new(contentRect.X, contentRect.Y, contentRect.Width, contentRect.Height), Time = time };
+        new()
+        {
+            Kind = CommandKind.ScrollIntoView,
+            VisualId = id,
+            Value = new(contentRect.X, contentRect.Y, contentRect.Width, contentRect.Height),
+            Time = time,
+        };
 
-    public static CompositorCommand Image(int id, int imageId, GpuCs.Imaging.ImageFit fit, int version, double time) =>
+    public static CompositorCommand Image(int id, int imageId, Imaging.ImageFit fit, int version, double time) =>
         new() { Kind = CommandKind.SetImage, VisualId = id, Value = new(imageId, (float)fit, version, 0), Time = time };
 
     public static CompositorCommand Path(int id, int pathId, double time) =>
         new() { Kind = CommandKind.SetPath, VisualId = id, Value = new(pathId, 0, 0, 0), Time = time };
 
-    /// <summary>The window's background; with a spring it moves there (a theme fade), without one it is set at once.</summary>
-    /// <summary>The window gained or lost focus: a frame of its own fades its shadow as the desktop's frames do.</summary>
+    /// <summary>
+    /// The window gained or lost focus: a frame of its own fades its shadow as the desktop's frames do.
+    /// </summary>
     public static CompositorCommand WindowActive(bool active, double time) =>
-        new() { Kind = CommandKind.SetWindowActive, Value = new System.Numerics.Vector4(active ? 1 : 0, 0, 0, 0), Time = time };
+        new() { Kind = CommandKind.SetWindowActive, Value = new Vector4(active ? 1 : 0, 0, 0, 0), Time = time };
 
+    /// <summary>
+    /// The window's background; with a spring it moves there (a theme fade), without one it is set at once.
+    /// </summary>
     public static CompositorCommand Background(ColorF color, double time, in SpringSpec spring = default) =>
-        new() { Kind = CommandKind.SetBackground, Value = color.ToVector4(), Time = time, SpringDuration = (float)spring.Duration, SpringBounce = (float)spring.Bounce };
+        new()
+        {
+            Kind = CommandKind.SetBackground,
+            Value = color.ToVector4(),
+            Time = time,
+            SpringDuration = (float)spring.Duration,
+            SpringBounce = (float)spring.Bounce,
+        };
 
-    public static CompositorCommand Loop(int id, LoopKind kind, float period, double time, float from = 0, float span = 0) =>
-        new() { Kind = CommandKind.SetLoop, VisualId = id, Value = new Vector4((float)kind, period, from, span), Time = time };
+    public static CompositorCommand Loop(
+        int id, LoopKind kind, float period, double time, float from = 0, float span = 0) =>
+        new()
+        {
+            Kind = CommandKind.SetLoop,
+            VisualId = id,
+            Value = new Vector4((float)kind, period, from, span),
+            Time = time,
+        };
 
     public static CompositorCommand WindowHidden(bool hidden, double time) =>
         new() { Kind = CommandKind.SetWindowHidden, Value = new Vector4(hidden ? 1 : 0, 0, 0, 0), Time = time };
 
-    public static CompositorCommand Chrome(ChromeColor which, ColorF color, double time, in SpringSpec spring = default) =>
-        new() { Kind = CommandKind.SetChromeColor, VisualId = (int)which, Value = color.ToVector4(), Time = time, SpringDuration = (float)spring.Duration, SpringBounce = (float)spring.Bounce };
+    public static CompositorCommand Chrome(
+        ChromeColor which, ColorF color, double time, in SpringSpec spring = default) =>
+        new()
+        {
+            Kind = CommandKind.SetChromeColor,
+            VisualId = (int)which,
+            Value = color.ToVector4(),
+            Time = time,
+            SpringDuration = (float)spring.Duration,
+            SpringBounce = (float)spring.Bounce,
+        };
+
 }

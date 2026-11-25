@@ -61,17 +61,11 @@ public readonly record struct TerminalStyle(
 /// </summary>
 public sealed class TerminalBuffer
 {
-    private sealed class Line
+    private sealed class Line(int columns)
     {
-        public char[] Chars;
-        public TerminalStyle[] Styles;
+        public char[] Chars = new char[columns];
+        public TerminalStyle[] Styles = new TerminalStyle[columns];
         public int Length;
-
-        public Line(int columns)
-        {
-            Chars = new char[columns];
-            Styles = new TerminalStyle[columns];
-        }
 
         public void Clear()
         {
@@ -81,7 +75,10 @@ public sealed class TerminalBuffer
         public void Fit(int columns)
         {
             if (Chars.Length >= columns)
+            {
                 return;
+            }
+
             Array.Resize(ref Chars, columns);
             Array.Resize(ref Styles, columns);
         }
@@ -129,7 +126,10 @@ public sealed class TerminalBuffer
         _scrollback = Math.Max(0, scrollback);
         _lines = new Line[Rows + _scrollback];
         for (int i = 0; i < Rows; i++)
+        {
             _lines[i] = new Line(Columns);
+        }
+
         _count = Rows;
         _bottom = Rows - 1;
     }
@@ -187,7 +187,10 @@ public sealed class TerminalBuffer
     private Line LineAt(int line)
     {
         if (_alternate != null)
+        {
             return _alternate[line];
+        }
+
         return _lines[(_start + line) % _lines.Length];
     }
 
@@ -202,8 +205,12 @@ public sealed class TerminalBuffer
             _start = (_start + _count - Rows) % _lines.Length;
             _count = Rows;
         }
+
         for (int row = 0; row < Rows; row++)
+        {
             Screen(row).Clear();
+        }
+
         CursorColumn = 0;
         CursorRow = 0;
         _wrapPending = false;
@@ -220,13 +227,19 @@ public sealed class TerminalBuffer
         columns = Math.Max(1, columns);
         rows = Math.Max(1, rows);
         if (columns == Columns && rows == Rows)
+        {
             return;
+        }
+
         if (_alternate != null)
         {
             var screen = new Line[rows];
             int keep = Math.Min(rows, _alternate.Length);
             for (int i = 0; i < rows; i++)
+            {
                 screen[i] = i < keep ? _alternate[_alternate.Length - keep + i] : new Line(columns);
+            }
+
             CursorRow = Math.Clamp(CursorRow - (_alternate.Length - keep), 0, rows - 1);
             _alternate = screen;
         }
@@ -238,12 +251,16 @@ public sealed class TerminalBuffer
             var ring = new Line[capacity];
             int keep = Math.Min(_count, capacity);
             for (int i = 0; i < keep; i++)
+            {
                 ring[i] = _lines[(_start + _count - keep + i) % _lines.Length];
+            }
+
             Dropped += _count - keep;
             _lines = ring;
             _start = 0;
             _count = keep;
         }
+
         if (_alternate == null)
         {
             // The cursor stays on its line: lines under it go when the screen is shorter.
@@ -256,12 +273,17 @@ public sealed class TerminalBuffer
                 _lines[(_start + _count) % _lines.Length] = new Line(columns);
                 _count++;
             }
+
             CursorRow = Math.Clamp(cursorLine - (_count - rows), 0, rows - 1);
         }
+
         Columns = columns;
         Rows = rows;
         for (int i = 0; i < LineCount; i++)
+        {
             LineAt(i).Fit(columns);
+        }
+
         CursorColumn = Math.Min(CursorColumn, columns - 1);
         _top = 0;
         _bottom = rows - 1;
@@ -272,32 +294,40 @@ public sealed class TerminalBuffer
     /// <summary>Reads a program's output.</summary>
     public void Write(ReadOnlySpan<char> data)
     {
-        foreach (char ch in data)
-            Read(ch);
+        foreach (char character in data)
+        {
+            Read(character);
+        }
+
         Version++;
     }
 
-    private void Read(char ch)
+    private void Read(char character)
     {
         switch (_state)
         {
             case State.Text:
-                Text(ch);
+                Text(character);
                 break;
             case State.Escape:
-                Escape(ch);
+                Escape(character);
                 break;
             case State.Csi:
-                Csi(ch);
+                Csi(character);
                 break;
             case State.Osc:
-                if (ch == '\a')
+                if (character == '\a')
+                {
                     _state = State.Text;
-                else if (ch == '\x1b')
+                }
+                else if (character == '\x1b')
+                {
                     _state = State.OscEscape;
+                }
+
                 break;
             case State.OscEscape:
-                _state = ch == '\\' ? State.Text : State.Osc;
+                _state = character == '\\' ? State.Text : State.Osc;
                 break;
             case State.Charset:
                 _state = State.Text;
@@ -305,9 +335,9 @@ public sealed class TerminalBuffer
         }
     }
 
-    private void Text(char ch)
+    private void Text(char character)
     {
-        switch (ch)
+        switch (character)
         {
             case '\x1b':
                 _state = State.Escape;
@@ -323,7 +353,10 @@ public sealed class TerminalBuffer
                 return;
             case '\b':
                 if (CursorColumn > 0)
+                {
                     CursorColumn--;
+                }
+
                 _wrapPending = false;
                 return;
             case '\t':
@@ -335,27 +368,36 @@ public sealed class TerminalBuffer
             case '\x0f':
                 return;
         }
-        if (ch < ' ' || ch == '\x7f')
+
+        if (character < ' ' || character == '\x7f')
+        {
             return;
-        Put(ch);
+        }
+
+        Put(character);
     }
 
-    private void Put(char ch)
+    private void Put(char character)
     {
         if (_wrapPending)
         {
             CursorColumn = 0;
             LineFeed();
         }
+
         Line line = Screen(CursorRow);
         Pad(line, CursorColumn);
-        line.Chars[CursorColumn] = ch;
+        line.Chars[CursorColumn] = character;
         line.Styles[CursorColumn] = _style;
         line.Length = Math.Max(line.Length, CursorColumn + 1);
         if (CursorColumn == Columns - 1)
+        {
             _wrapPending = true;
+        }
         else
+        {
             CursorColumn++;
+        }
     }
 
     // Fills a line with blanks up to a column, so text written past its end has spaces before it.
@@ -366,17 +408,24 @@ public sealed class TerminalBuffer
             line.Chars[i] = ' ';
             line.Styles[i] = default;
         }
+
         if (line.Length < column)
+        {
             line.Length = column;
+        }
     }
 
     private void LineFeed()
     {
         _wrapPending = false;
         if (CursorRow == _bottom)
+        {
             ScrollUp(1);
+        }
         else if (CursorRow < Rows - 1)
+        {
             CursorRow++;
+        }
     }
 
     // Lines move up inside the scroll region; on the main screen with the region the whole screen, the top one goes
@@ -401,11 +450,16 @@ public sealed class TerminalBuffer
                     _start = (_start + 1) % _lines.Length;
                     Dropped++;
                 }
+
                 continue;
             }
+
             Line top = Screen(_top);
             for (int row = _top; row < _bottom; row++)
+            {
                 SetScreen(row, Screen(row + 1));
+            }
+
             top.Clear();
             SetScreen(_bottom, top);
         }
@@ -417,7 +471,10 @@ public sealed class TerminalBuffer
         {
             Line bottom = Screen(_bottom);
             for (int row = _bottom; row > _top; row--)
+            {
                 SetScreen(row, Screen(row - 1));
+            }
+
             bottom.Clear();
             SetScreen(_top, bottom);
         }
@@ -426,15 +483,19 @@ public sealed class TerminalBuffer
     private void SetScreen(int row, Line line)
     {
         if (_alternate != null)
+        {
             _alternate[row] = line;
+        }
         else
+        {
             _lines[(_start + ScreenStart + row) % _lines.Length] = line;
+        }
     }
 
-    private void Escape(char ch)
+    private void Escape(char character)
     {
         _state = State.Text;
-        switch (ch)
+        switch (character)
         {
             case '[':
                 _state = State.Csi;
@@ -467,9 +528,14 @@ public sealed class TerminalBuffer
                 break;
             case 'M':
                 if (CursorRow == _top)
+                {
                     ScrollDown(1);
+                }
                 else if (CursorRow > 0)
+                {
                     CursorRow--;
+                }
+
                 break;
             case 'c':
                 _style = default;
@@ -480,41 +546,59 @@ public sealed class TerminalBuffer
         }
     }
 
-    private void Csi(char ch)
+    private void Csi(char character)
     {
-        if (ch >= '0' && ch <= '9')
+        if (character >= '0' && character <= '9')
         {
             if (_paramCount == 0)
+            {
                 _paramCount = 1;
+            }
+
             int at = _paramCount - 1;
-            _params[at] = Math.Min(_params[at] * 10 + (ch - '0'), 65535);
+            _params[at] = Math.Min(_params[at] * 10 + (character - '0'), 65535);
             _hasParam = true;
             return;
         }
-        if (ch == ';' || ch == ':')
+
+        if (character == ';' || character == ':')
         {
             if (_paramCount == 0)
+            {
                 _paramCount = 1;
+            }
+
             if (_paramCount < _params.Length)
+            {
                 _params[_paramCount++] = 0;
+            }
+
             return;
         }
-        if (ch == '?' || ch == '>' || ch == '=' || ch == '<')
+
+        if (character == '?' || character == '>' || character == '=' || character == '<')
         {
             _private = true;
             return;
         }
         // An intermediate byte (a space, a quote): the final byte follows.
-        if (ch >= ' ' && ch <= '/')
+        if (character >= ' ' && character <= '/')
+        {
             return;
+        }
+
         _state = State.Text;
         if (_private)
         {
-            if (ch == 'h' || ch == 'l')
-                Modes(ch == 'h');
+            if (character == 'h' || character == 'l')
+            {
+                Modes(character == 'h');
+            }
+
             return;
         }
-        Command(ch);
+
+        Command(character);
     }
 
     private int Param(int index, int fallback = 1)
@@ -581,11 +665,17 @@ public sealed class TerminalBuffer
                 break;
             case 'L':
                 if (CursorRow >= _top && CursorRow <= _bottom)
+                {
                     ShiftLines(Param(0), down: true);
+                }
+
                 break;
             case 'M':
                 if (CursorRow >= _top && CursorRow <= _bottom)
+                {
                     ShiftLines(Param(0), down: false);
+                }
+
                 break;
             case 'S':
                 ScrollUp(Param(0), scrollback: false);
@@ -606,8 +696,11 @@ public sealed class TerminalBuffer
                 RestoreCursor();
                 break;
         }
+
         if (final != 'm')
+        {
             _wrapPending = false;
+        }
     }
 
     // Inserting or deleting lines at the cursor: the lines from it to the region's bottom move, and none go into the
@@ -617,9 +710,14 @@ public sealed class TerminalBuffer
         int oldTop = _top;
         _top = CursorRow;
         if (down)
+        {
             ScrollDown(count);
+        }
         else
+        {
             ScrollUp(count, scrollback: false);
+        }
+
         _top = oldTop;
         CursorColumn = 0;
     }
@@ -665,14 +763,19 @@ public sealed class TerminalBuffer
     private void SwitchScreen(bool alternate)
     {
         if (alternate == (_alternate != null))
+        {
             return;
+        }
+
         if (alternate)
         {
             _mainSavedColumn = CursorColumn;
             _mainSavedRow = CursorRow;
             _alternate = new Line[Rows];
             for (int i = 0; i < Rows; i++)
+            {
                 _alternate[i] = new Line(Columns);
+            }
         }
         else
         {
@@ -680,6 +783,7 @@ public sealed class TerminalBuffer
             CursorColumn = Math.Min(_mainSavedColumn, Columns - 1);
             CursorRow = Math.Min(_mainSavedRow, Rows - 1);
         }
+
         _top = 0;
         _bottom = Rows - 1;
         _wrapPending = false;
@@ -692,16 +796,25 @@ public sealed class TerminalBuffer
             case 0:
                 EraseLine(Screen(CursorRow), 0);
                 for (int row = CursorRow + 1; row < Rows; row++)
+                {
                     Screen(row).Clear();
+                }
+
                 break;
             case 1:
                 for (int row = 0; row < CursorRow; row++)
+                {
                     Screen(row).Clear();
+                }
+
                 EraseLine(Screen(CursorRow), 1);
                 break;
             case 2:
                 for (int row = 0; row < Rows; row++)
+                {
                     Screen(row).Clear();
+                }
+
                 break;
             case 3:
                 Clear();
@@ -716,18 +829,28 @@ public sealed class TerminalBuffer
             case 0:
                 // To the end: cut the line there, or blank it with a background colour.
                 if (_style.Background.IsDefault)
+                {
                     line.Length = Math.Min(line.Length, CursorColumn);
+                }
                 else
+                {
                     Blank(line, CursorColumn, Columns);
+                }
+
                 break;
             case 1:
                 Blank(line, 0, Math.Min(Columns, CursorColumn + 1));
                 break;
             case 2:
                 if (_style.Background.IsDefault)
+                {
                     line.Clear();
+                }
                 else
+                {
                     Blank(line, 0, Columns);
+                }
+
                 break;
         }
     }
@@ -742,17 +865,25 @@ public sealed class TerminalBuffer
             line.Chars[i] = ' ';
             line.Styles[i] = blank;
         }
+
         if (to > line.Length && !blank.IsPlain)
+        {
             line.Length = to;
+        }
         else if (to > line.Length)
+        {
             line.Length = Math.Max(line.Length, from);
+        }
     }
 
     private void DeleteChars(int count)
     {
         Line line = Screen(CursorRow);
         if (CursorColumn >= line.Length)
+        {
             return;
+        }
+
         count = Math.Min(count, line.Length - CursorColumn);
         Array.Copy(line.Chars, CursorColumn + count, line.Chars, CursorColumn, line.Length - CursorColumn - count);
         Array.Copy(line.Styles, CursorColumn + count, line.Styles, CursorColumn, line.Length - CursorColumn - count);
@@ -763,19 +894,24 @@ public sealed class TerminalBuffer
     {
         Line line = Screen(CursorRow);
         if (CursorColumn >= line.Length)
+        {
             return;
+        }
+
         int keep = Math.Min(line.Length, Columns - count) - CursorColumn;
         if (keep > 0)
         {
             Array.Copy(line.Chars, CursorColumn, line.Chars, CursorColumn + count, keep);
             Array.Copy(line.Styles, CursorColumn, line.Styles, CursorColumn + count, keep);
         }
+
         int end = Math.Min(Columns, CursorColumn + count);
         for (int i = CursorColumn; i < end; i++)
         {
             line.Chars[i] = ' ';
             line.Styles[i] = default;
         }
+
         line.Length = Math.Min(Columns, line.Length + count);
     }
 
@@ -786,6 +922,7 @@ public sealed class TerminalBuffer
             _style = default;
             return;
         }
+
         TerminalColor foreground = _style.Foreground;
         TerminalColor background = _style.Background;
         TerminalAttributes attributes = _style.Attributes;
@@ -865,26 +1002,32 @@ public sealed class TerminalBuffer
                     break;
             }
         }
+
         _style = new TerminalStyle(foreground, background, attributes);
     }
 
     // 38;5;n or 38;2;r;g;b (and 48's): the parameters after the code, which it consumes.
-    private TerminalColor Extended(ref int i, TerminalColor current)
+    private TerminalColor Extended(ref int parameter, TerminalColor current)
     {
-        if (i + 1 >= _paramCount)
+        if (parameter + 1 >= _paramCount)
+        {
             return current;
-        int kind = _params[i + 1];
-        if (kind == 5 && i + 2 < _paramCount)
-        {
-            i += 2;
-            return TerminalColor.Palette(_params[i]);
         }
-        if (kind == 2 && i + 4 < _paramCount)
+
+        int kind = _params[parameter + 1];
+        if (kind == 5 && parameter + 2 < _paramCount)
         {
-            i += 4;
-            return TerminalColor.Rgb(_params[i - 2], _params[i - 1], _params[i]);
+            parameter += 2;
+            return TerminalColor.Palette(_params[parameter]);
         }
-        i++;
+
+        if (kind == 2 && parameter + 4 < _paramCount)
+        {
+            parameter += 4;
+            return TerminalColor.Rgb(_params[parameter - 2], _params[parameter - 1], _params[parameter]);
+        }
+
+        parameter++;
         return current;
     }
 }

@@ -26,8 +26,11 @@ public readonly record struct FontId(int Value)
 /// </summary>
 public readonly record struct TextRun(int End, FontId Font, float Size, float PadStart = 0, float PadEnd = 0);
 
-/// <summary>Underline and strikethrough position and thickness in logical px (offsets are below the baseline when positive).</summary>
-public readonly record struct DecorationMetrics(float UnderlineOffset, float UnderlineThickness, float StrikeOffset, float StrikeThickness)
+/// <summary>
+/// Underline and strikethrough position and thickness in logical px (offsets are below the baseline when positive).
+/// </summary>
+public readonly record struct DecorationMetrics(float UnderlineOffset, float UnderlineThickness, float StrikeOffset,
+    float StrikeThickness)
 {
     /// <summary>Common proportions when the font has none.</summary>
     public static DecorationMetrics Approximate(float size) =>
@@ -38,7 +41,9 @@ public readonly record struct DecorationMetrics(float UnderlineOffset, float Und
 [Flags]
 public enum TextDecoration : byte { None = 0, Underline = 1, Strikethrough = 2 }
 
-/// <summary>Vertical metrics in logical pixels at a given size. <see cref="Descent"/> is positive (below the baseline).</summary>
+/// <summary>
+/// Vertical metrics in logical pixels at a given size. <see cref="Descent"/> is positive (below the baseline).
+/// </summary>
 public readonly record struct FontMetrics(float Ascent, float Descent, float LineGap)
 {
     public float LineHeight => Ascent + Descent + LineGap;
@@ -74,7 +79,8 @@ public static class GlyphIds
         font == runFont ? glyph & 0xFFFF : (glyph & 0xFFFF) | (uint)(font.Value + 1) << 16;
 
     /// <summary>The font a packed glyph is drawn with: its fallback font, else the run's font.</summary>
-    public static FontId Font(uint packed, FontId runFont) => packed >> 16 is var f and not 0 ? new FontId((int)f - 1) : runFont;
+    public static FontId Font(uint packed, FontId runFont) =>
+        packed >> 16 is var font and not 0 ? new FontId((int)font - 1) : runFont;
 
     public static uint Glyph(uint packed) => packed & 0xFFFF;
 }
@@ -114,21 +120,31 @@ public interface ITextShaper
         foreach (TextRun run in runs)
         {
             int end = Math.Min(run.End, text.Length);
-            int n = end > start ? Shape(text[start..end], run.Font, run.Size, ref part) : 0;
-            if (start == 0) rtl = LastParagraphRtl;
-            if (glyphs.Length < total + n) Array.Resize(ref glyphs, Math.Max(total + n, glyphs.Length * 2));
-            float width = 0;
-            for (int i = 0; i < n; i++)
+            int count = end > start ? Shape(text[start..end], run.Font, run.Size, ref part) : 0;
+            if (start == 0)
             {
-                ShapedGlyph g = part[i];
-                g.Cluster += start;
-                g.X += pen;
-                glyphs[total++] = g;
-                width += g.Advance;
+                rtl = LastParagraphRtl;
             }
+
+            if (glyphs.Length < total + count)
+            {
+                Array.Resize(ref glyphs, Math.Max(total + count, glyphs.Length * 2));
+            }
+
+            float width = 0;
+            for (int i = 0; i < count; i++)
+            {
+                ShapedGlyph glyph = part[i];
+                glyph.Cluster += start;
+                glyph.X += pen;
+                glyphs[total++] = glyph;
+                width += glyph.Advance;
+            }
+
             pen += width;
             start = end;
         }
+
         return total;
     }
 
@@ -147,7 +163,10 @@ public interface ITextShaper
     /// </summary>
     void LineBreaks(ReadOnlySpan<char> text, Span<byte> breaks)
     {
-        for (int i = 0; i < text.Length; i++) breaks[i] = text[i] == ' ' ? LineBreak.Allow : LineBreak.No;
+        for (int i = 0; i < text.Length; i++)
+        {
+            breaks[i] = text[i] == ' ' ? LineBreak.Allow : LineBreak.No;
+        }
     }
 }
 
@@ -168,7 +187,8 @@ public readonly ref struct GlyphImage
     /// <summary>Offset from the baseline up to the bitmap's top edge (physical px).</summary>
     public readonly int Top;
 
-    public GlyphImage(ReadOnlySpan<byte> pixels, int width, int height, int pitch, int left, int top, bool color = false)
+    public GlyphImage(ReadOnlySpan<byte> pixels, int width, int height, int pitch, int left, int top,
+        bool color = false)
     {
         Pixels = pixels;
         Color = color;
@@ -186,7 +206,9 @@ public interface IGlyphRasterizer
     /// <param name="subpixelX">Horizontal pen offset in [0, 1) physical px.</param>
     bool TryRasterize(FontId font, uint glyph, float pixelSize, float subpixelX, out GlyphImage image);
 
-    /// <summary>Times the rasterizer's own buffers or per-font tables grew: new high-water marks, each allocating once.</summary>
+    /// <summary>
+    /// Times the rasterizer's own buffers or per-font tables grew: new high-water marks, each allocating once.
+    /// </summary>
     int Growths { get; }
 }
 

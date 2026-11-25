@@ -63,7 +63,7 @@ internal unsafe struct SdlSurface
 {
     public uint Flags;
     public uint Format;
-    public int W, H;
+    public int Width, Height;
     public int Pitch;
     public byte* Pixels;
     public int RefCount;
@@ -78,7 +78,7 @@ internal struct SdlPoint
 
 internal struct SdlRect
 {
-    public int X, Y, W, H;
+    public int X, Y, Width, Height;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -147,7 +147,7 @@ internal struct SdlDisplayMode
 {
     public uint DisplayId;
     public uint Format;
-    public int W, H;
+    public int Width, Height;
     public float PixelDensity;
     public float RefreshRate;
     public int RefreshNumerator, RefreshDenominator;
@@ -213,112 +213,265 @@ internal static unsafe partial class Sdl
     public const ulong WindowFullscreen = 0x1;
     public const ulong WindowHighPixelDensity = 0x2000;
 
-    static Sdl() => NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, Resolve);
+    static Sdl()
+    {
+        NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, Resolve);
+    }
 
     // Forces the static constructor (and thus the resolver) before the first P/Invoke.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void EnsureResolver() { }
+    public static void EnsureResolver()
+    {
+    }
 
     private static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
     {
-        if ((name == Lib || name == SdlImage.Lib) && GpuCs.Interop.GpuCsNative.TryLoad(out nint own)) return own;
+        if ((name == Lib || name == SdlImage.Lib) && Interop.GpuCsNative.TryLoad(out nint bundled))
+        {
+            return bundled;
+        }
+
         string[] candidates;
         if (name == Lib)
+        {
             candidates =
                 OperatingSystem.IsWindows() ? ["SDL3.dll"] :
                 OperatingSystem.IsMacOS() ? ["libSDL3.dylib", "libSDL3.0.dylib"] :
                 ["libSDL3.so.0", "libSDL3.so"];
+        }
         else if (name == SdlImage.Lib)
+        {
             candidates =
                 OperatingSystem.IsWindows() ? ["SDL3_image.dll"] :
                 OperatingSystem.IsMacOS() ? ["libSDL3_image.dylib", "libSDL3_image.0.dylib"] :
                 ["libSDL3_image.so.0", "libSDL3_image.so"];
-        else return 0;
+        }
+        else
+        {
+            return 0;
+        }
+
         foreach (string candidate in candidates)
         {
             // Prefer a copy shipped next to the executable, then the system loader path.
             string local = Path.Combine(AppContext.BaseDirectory, candidate);
-            if (File.Exists(local) && NativeLibrary.TryLoad(local, out nint h)) return h;
-            if (NativeLibrary.TryLoad(candidate, out h)) return h;
+            if (File.Exists(local) && NativeLibrary.TryLoad(local, out nint handle))
+            {
+                return handle;
+            }
+
+            if (NativeLibrary.TryLoad(candidate, out handle))
+            {
+                return handle;
+            }
         }
+
         return 0;
     }
 
-    [LibraryImport(Lib)] public static partial byte SDL_SetHint(byte* name, byte* value);
-    [LibraryImport(Lib)] public static partial byte SDL_Init(uint flags);
-    [LibraryImport(Lib)] public static partial void SDL_Quit();
-    [LibraryImport(Lib)] public static partial byte* SDL_GetError();
-    [LibraryImport(Lib)] public static partial int SDL_GetVersion();
-    [LibraryImport(Lib)] public static partial byte* SDL_GetCurrentVideoDriver();
-    [LibraryImport(Lib)] public static partial ulong SDL_GetTicksNS();
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetHint(byte* name, byte* value);
 
-    [LibraryImport(Lib)] public static partial nint SDL_CreateWindow(byte* title, int w, int h, ulong flags);
-    [LibraryImport(Lib)] public static partial void SDL_DestroyWindow(nint window);
-    [LibraryImport(Lib)] public static partial byte SDL_ShowWindow(nint window);
-    [LibraryImport(Lib)] public static partial byte SDL_SetWindowTitle(nint window, byte* title);
-    [LibraryImport(Lib)] public static partial byte SDL_GetWindowSize(nint window, int* w, int* h);
-    [LibraryImport(Lib)] public static partial byte SDL_GetWindowPosition(nint window, int* x, int* y);
-    [LibraryImport(Lib)] public static partial byte SDL_GetWindowSizeInPixels(nint window, int* w, int* h);
-    [LibraryImport(Lib)] public static partial float SDL_GetWindowDisplayScale(nint window);
-    [LibraryImport(Lib)] public static partial int SDL_GetSystemTheme(); // 0 unknown, 1 light, 2 dark
-    [LibraryImport(Lib)] public static partial float SDL_GetWindowPixelDensity(nint window);
-    [LibraryImport(Lib)] public static partial byte SDL_SetWindowSize(nint window, int w, int h);
-    [LibraryImport(Lib)] public static partial uint SDL_GetWindowID(nint window);
-    [LibraryImport(Lib)] public static partial byte SDL_SetWindowParent(nint window, nint parent);
-    [LibraryImport(Lib)] public static partial byte SDL_SetWindowModal(nint window, byte modal);
-    [LibraryImport(Lib)] public static partial byte SDL_RaiseWindow(nint window);
-    [LibraryImport(Lib)] public static partial byte SDL_SetWindowMinimumSize(nint window, int w, int h);
-    [LibraryImport(Lib)] public static partial ulong SDL_GetWindowFlags(nint window);
-    [LibraryImport(Lib)] public static partial byte SDL_MinimizeWindow(nint window);
-    [LibraryImport(Lib)] public static partial byte SDL_MaximizeWindow(nint window);
-    [LibraryImport(Lib)] public static partial byte SDL_RestoreWindow(nint window);
-    [LibraryImport(Lib)] public static partial byte SDL_ShowWindowSystemMenu(nint window, int x, int y);
-    [LibraryImport(Lib)] public static partial byte SDL_SetWindowHitTest(nint window, delegate* unmanaged[Cdecl]<nint, SdlPoint*, void*, int> callback, void* data);
-    [LibraryImport(Lib)] public static partial uint SDL_GetGlobalMouseState(float* x, float* y);
+    [LibraryImport(Lib)]
+    public static partial byte SDL_Init(uint flags);
+
+    [LibraryImport(Lib)]
+    public static partial void SDL_Quit();
+
+    [LibraryImport(Lib)]
+    public static partial byte* SDL_GetError();
+
+    [LibraryImport(Lib)]
+    public static partial int SDL_GetVersion();
+
+    [LibraryImport(Lib)]
+    public static partial byte* SDL_GetCurrentVideoDriver();
+
+    [LibraryImport(Lib)]
+    public static partial ulong SDL_GetTicksNS();
+
+    [LibraryImport(Lib)]
+    public static partial nint SDL_CreateWindow(byte* title, int width, int height, ulong flags);
+
+    [LibraryImport(Lib)]
+    public static partial void SDL_DestroyWindow(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_ShowWindow(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetWindowTitle(nint window, byte* title);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_GetWindowSize(nint window, int* width, int* height);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_GetWindowPosition(nint window, int* x, int* y);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_GetWindowSizeInPixels(nint window, int* width, int* height);
+
+    [LibraryImport(Lib)]
+    public static partial float SDL_GetWindowDisplayScale(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial int SDL_GetSystemTheme(); // 0 unknown, 1 light, 2 dark
+    [LibraryImport(Lib)]
+    public static partial float SDL_GetWindowPixelDensity(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetWindowSize(nint window, int width, int height);
+
+    [LibraryImport(Lib)]
+    public static partial uint SDL_GetWindowID(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetWindowParent(nint window, nint parent);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetWindowModal(nint window, byte modal);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_RaiseWindow(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetWindowMinimumSize(nint window, int width, int height);
+
+    [LibraryImport(Lib)]
+    public static partial ulong SDL_GetWindowFlags(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_MinimizeWindow(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_MaximizeWindow(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_RestoreWindow(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_ShowWindowSystemMenu(nint window, int x, int y);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetWindowHitTest(
+        nint window, delegate* unmanaged[Cdecl]<nint, SdlPoint*, void*, int> callback, void* data);
+
+    [LibraryImport(Lib)]
+    public static partial uint SDL_GetGlobalMouseState(float* x, float* y);
 
     // SDL_dialog.h. The callback runs on whatever thread SDL finishes the dialog on.
-    [LibraryImport(Lib)] public static partial void SDL_ShowFileDialogWithProperties(int type, delegate* unmanaged[Cdecl]<void*, byte**, int, void> callback, void* userdata, uint props);
-    [LibraryImport(Lib)] public static partial uint SDL_CreateProperties();
-    [LibraryImport(Lib)] public static partial void SDL_DestroyProperties(uint props);
-    [LibraryImport(Lib)] public static partial byte SDL_SetStringProperty(uint props, byte* name, byte* value);
-    [LibraryImport(Lib)] public static partial byte SDL_SetPointerProperty(uint props, byte* name, nint value);
-    [LibraryImport(Lib)] public static partial byte SDL_SetNumberProperty(uint props, byte* name, long value);
-    [LibraryImport(Lib)] public static partial byte SDL_SetBooleanProperty(uint props, byte* name, byte value);
-    [LibraryImport(Lib)] public static partial uint SDL_GetDisplayForWindow(nint window);
-    [LibraryImport(Lib)] public static partial SdlDisplayMode* SDL_GetCurrentDisplayMode(uint displayId);
-    [LibraryImport(Lib)] public static partial byte* SDL_GetDisplayName(uint displayId);
-    [LibraryImport(Lib)] public static partial ushort SDL_GetModState();
+    [LibraryImport(Lib)]
+    public static partial void SDL_ShowFileDialogWithProperties(
+        int type, delegate* unmanaged[Cdecl]<void*, byte**, int, void> callback, void* userdata, uint properties);
 
-    [LibraryImport(Lib)] public static partial uint SDL_GetWindowProperties(nint window);
-    [LibraryImport(Lib)] public static partial nint SDL_GetPointerProperty(uint props, byte* name, nint defaultValue);
-    [LibraryImport(Lib)] public static partial long SDL_GetNumberProperty(uint props, byte* name, long defaultValue);
+    [LibraryImport(Lib)]
+    public static partial uint SDL_CreateProperties();
 
-    [LibraryImport(Lib)] public static partial nint SDL_Metal_CreateView(nint window);
-    [LibraryImport(Lib)] public static partial void SDL_Metal_DestroyView(nint view);
-    [LibraryImport(Lib)] public static partial nint SDL_Metal_GetLayer(nint view);
+    [LibraryImport(Lib)]
+    public static partial void SDL_DestroyProperties(uint properties);
 
-    [LibraryImport(Lib)] public static partial byte SDL_PollEvent(SdlEvent* ev);
-    [LibraryImport(Lib)] public static partial byte SDL_PushEvent(SdlEvent* ev);
-    [LibraryImport(Lib)] public static partial uint SDL_RegisterEvents(int count);
-    [LibraryImport(Lib)] public static partial byte SDL_WaitEventTimeout(SdlEvent* ev, int timeoutMs);
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetStringProperty(uint properties, byte* name, byte* value);
 
-    [LibraryImport(Lib)] public static partial nint SDL_CreateSystemCursor(int id);
-    [LibraryImport(Lib)] public static partial byte SDL_SetCursor(nint cursor);
-    [LibraryImport(Lib)] public static partial void SDL_DestroyCursor(nint cursor);
-    [LibraryImport(Lib)] public static partial byte SDL_StartTextInput(nint window);
-    [LibraryImport(Lib)] public static partial byte SDL_StopTextInput(nint window);
-    [LibraryImport(Lib)] public static partial byte SDL_SetTextInputArea(nint window, SdlRect* rect, int cursor);
-    [LibraryImport(Lib)] public static partial byte SDL_SetClipboardText(byte* text);
-    [LibraryImport(Lib)] public static partial byte* SDL_GetClipboardText();
-    [LibraryImport(Lib)] public static partial byte SDL_OpenURL(byte* url);
-    [LibraryImport(Lib)] public static partial byte SDL_SetClipboardData(delegate* unmanaged[Cdecl]<void*, byte*, nuint*, void*> callback,
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetPointerProperty(uint properties, byte* name, nint value);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetNumberProperty(uint properties, byte* name, long value);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetBooleanProperty(uint properties, byte* name, byte value);
+
+    [LibraryImport(Lib)]
+    public static partial uint SDL_GetDisplayForWindow(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial SdlDisplayMode* SDL_GetCurrentDisplayMode(uint displayId);
+
+    [LibraryImport(Lib)]
+    public static partial byte* SDL_GetDisplayName(uint displayId);
+
+    [LibraryImport(Lib)]
+    public static partial ushort SDL_GetModState();
+
+    [LibraryImport(Lib)]
+    public static partial uint SDL_GetWindowProperties(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial nint SDL_GetPointerProperty(uint properties, byte* name, nint defaultValue);
+
+    [LibraryImport(Lib)]
+    public static partial long SDL_GetNumberProperty(uint properties, byte* name, long defaultValue);
+
+    [LibraryImport(Lib)]
+    public static partial nint SDL_Metal_CreateView(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial void SDL_Metal_DestroyView(nint view);
+
+    [LibraryImport(Lib)]
+    public static partial nint SDL_Metal_GetLayer(nint view);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_PollEvent(SdlEvent* sdlEvent);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_PushEvent(SdlEvent* sdlEvent);
+
+    [LibraryImport(Lib)]
+    public static partial uint SDL_RegisterEvents(int count);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_WaitEventTimeout(SdlEvent* sdlEvent, int timeoutMs);
+
+    [LibraryImport(Lib)]
+    public static partial nint SDL_CreateSystemCursor(int id);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetCursor(nint cursor);
+
+    [LibraryImport(Lib)]
+    public static partial void SDL_DestroyCursor(nint cursor);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_StartTextInput(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_StopTextInput(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetTextInputArea(nint window, SdlRect* rect, int cursor);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetClipboardText(byte* text);
+
+    [LibraryImport(Lib)]
+    public static partial byte* SDL_GetClipboardText();
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_OpenURL(byte* url);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetClipboardData(delegate* unmanaged[Cdecl]<void*, byte*, nuint*, void*> callback,
         delegate* unmanaged[Cdecl]<void*, void> cleanup, void* userdata, byte** mimeTypes, nuint count);
-    [LibraryImport(Lib)] public static partial void* SDL_GetClipboardData(byte* mimeType, nuint* size);
-    [LibraryImport(Lib)] public static partial byte SDL_HasClipboardData(byte* mimeType);
-    [LibraryImport(Lib)] public static partial void SDL_free(void* memory);
-    [LibraryImport(Lib)] public static partial nint SDL_IOFromConstMem(void* mem, nuint size);
-    [LibraryImport(Lib)] public static partial SdlSurface* SDL_ConvertSurface(SdlSurface* surface, uint format);
-    [LibraryImport(Lib)] public static partial void SDL_DestroySurface(SdlSurface* surface);
+
+    [LibraryImport(Lib)]
+    public static partial void* SDL_GetClipboardData(byte* mimeType, nuint* size);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_HasClipboardData(byte* mimeType);
+
+    [LibraryImport(Lib)]
+    public static partial void SDL_free(void* memory);
+
+    [LibraryImport(Lib)]
+    public static partial nint SDL_IOFromConstMem(void* mem, nuint size);
+
+    [LibraryImport(Lib)]
+    public static partial SdlSurface* SDL_ConvertSurface(SdlSurface* surface, uint format);
+
+    [LibraryImport(Lib)]
+    public static partial void SDL_DestroySurface(SdlSurface* surface);
 
     public static string GetError() => Marshal.PtrToStringUTF8((nint)SDL_GetError()) ?? "unknown SDL error";
 }

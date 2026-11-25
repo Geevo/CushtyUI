@@ -13,7 +13,8 @@ public enum LineCap : byte { Butt, Round, Square }
 public enum LineJoin : byte { Miter, Round, Bevel }
 
 /// <summary>A path's stroke: width in view-box units; 0 = the path is filled.</summary>
-public readonly record struct PathStroke(float Width, LineCap Cap = LineCap.Butt, LineJoin Join = LineJoin.Miter, float MiterLimit = 4)
+public readonly record struct PathStroke(float Width, LineCap Cap = LineCap.Butt, LineJoin Join = LineJoin.Miter,
+    float MiterLimit = 4)
 {
     public bool IsFill => !(Width > 0);
 }
@@ -40,10 +41,10 @@ public enum PathVerb : byte
 /// </summary>
 public sealed class VectorPath
 {
-    private static readonly object s_lock = new();
-    private static readonly Dictionary<int, VectorPath> s_byId = new();
-    private static readonly Dictionary<(string, RectF, FillRule), VectorPath> s_parsed = new();
-    private static readonly Dictionary<(int, PathStroke), VectorPath> s_stroked = new();
+    private static readonly Lock RegistryLock = new();
+    private static readonly Dictionary<int, VectorPath> ById = [];
+    private static readonly Dictionary<(string, RectF, FillRule), VectorPath> Parsed = [];
+    private static readonly Dictionary<(int, PathStroke), VectorPath> Stroked = [];
     private static int s_nextId;
 
     private readonly PathVerb[] _verbs;
@@ -51,23 +52,29 @@ public sealed class VectorPath
 
     internal VectorPath(PathVerb[] verbs, Vector2[] points, RectF viewBox, FillRule fill, PathStroke stroke)
     {
-        if (!(viewBox.Width > 0) || !(viewBox.Height > 0)) throw new ArgumentOutOfRangeException(nameof(viewBox), "The view box must have a positive size.");
+        if (!(viewBox.Width > 0) || !(viewBox.Height > 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(viewBox), "The view box must have a positive size.");
+        }
+
         _verbs = verbs;
         _points = points;
         ViewBox = viewBox;
         Fill = fill;
         Stroke = stroke;
-        lock (s_lock)
+        lock (RegistryLock)
         {
             Id = ++s_nextId;
-            s_byId[Id] = this;
+            ById[Id] = this;
         }
     }
 
     /// <summary>Unique, positive; what the compositor is sent.</summary>
     public int Id { get; }
 
-    /// <summary>The coordinate space of the points; the element draws it scaled to fit its box (aspect kept, centred).</summary>
+    /// <summary>
+    /// The coordinate space of the points; the element draws it scaled to fit its box (aspect kept, centred).
+    /// </summary>
     public RectF ViewBox { get; }
 
     public FillRule Fill { get; }
@@ -81,25 +88,44 @@ public sealed class VectorPath
     public ReadOnlySpan<Vector2> Points => _points;
 
     /// <summary>The path with this stroke instead of a fill (the same object each time for the same stroke).</summary>
-    public VectorPath WithStroke(float width, LineCap cap = LineCap.Butt, LineJoin join = LineJoin.Miter, float miterLimit = 4)
+    public VectorPath WithStroke(float width, LineCap cap = LineCap.Butt, LineJoin join = LineJoin.Miter,
+        float miterLimit = 4)
     {
         var stroke = new PathStroke(width, cap, join, miterLimit);
-        if (stroke == Stroke) return this;
-        lock (s_lock)
-            if (s_stroked.TryGetValue((Id, stroke), out VectorPath? p)) return p;
-        var path = new VectorPath(_verbs, _points, ViewBox, Fill, stroke);
-        lock (s_lock)
+        if (stroke == Stroke)
         {
-            if (s_stroked.TryGetValue((Id, stroke), out VectorPath? p)) return p;
-            s_stroked[(Id, stroke)] = path;
+            return this;
         }
+
+        lock (RegistryLock)
+        {
+            if (Stroked.TryGetValue((Id, stroke), out VectorPath? cached))
+            {
+                return cached;
+            }
+        }
+
+        var path = new VectorPath(_verbs, _points, ViewBox, Fill, stroke);
+        lock (RegistryLock)
+        {
+            if (Stroked.TryGetValue((Id, stroke), out VectorPath? cached))
+            {
+                return cached;
+            }
+
+            Stroked[(Id, stroke)] = path;
+        }
+
         return path;
     }
 
     /// <summary>The registered path with this id, or null.</summary>
     public static VectorPath? Find(int id)
     {
-        lock (s_lock) return s_byId.TryGetValue(id, out VectorPath? p) ? p : null;
+        lock (RegistryLock)
+        {
+            return ById.TryGetValue(id, out VectorPath? path) ? path : null;
+        }
     }
 
     /// <summary>Parses SVG path data in a square view box from (0, 0) (24 is common for icon sets).</summary>
@@ -114,16 +140,27 @@ public sealed class VectorPath
     public static VectorPath Parse(string data, RectF viewBox, FillRule fill = FillRule.NonZero)
     {
         ArgumentNullException.ThrowIfNull(data);
-        lock (s_lock)
-            if (s_parsed.TryGetValue((data, viewBox, fill), out VectorPath? p)) return p;
-        var b = new PathBuilder();
-        new SvgPathParser(data, b).Run();
-        VectorPath path = b.Build(viewBox, fill);
-        lock (s_lock)
+        lock (RegistryLock)
         {
-            if (s_parsed.TryGetValue((data, viewBox, fill), out VectorPath? p)) return p;
-            s_parsed[(data, viewBox, fill)] = path;
+            if (Parsed.TryGetValue((data, viewBox, fill), out VectorPath? cached))
+            {
+                return cached;
+            }
         }
+
+        var builder = new PathBuilder();
+        new SvgPathParser(data, builder).Run();
+        VectorPath path = builder.Build(viewBox, fill);
+        lock (RegistryLock)
+        {
+            if (Parsed.TryGetValue((data, viewBox, fill), out VectorPath? cached))
+            {
+                return cached;
+            }
+
+            Parsed[(data, viewBox, fill)] = path;
+        }
+
         return path;
     }
 
@@ -136,9 +173,9 @@ public sealed class VectorPath
     public static VectorPath ParseToFit(string data, FillRule fill = FillRule.NonZero)
     {
         ArgumentNullException.ThrowIfNull(data);
-        var b = new PathBuilder();
-        new SvgPathParser(data, b).Run();
-        RectF bounds = b.Bounds;
+        var builder = new PathBuilder();
+        new SvgPathParser(data, builder).Run();
+        RectF bounds = builder.Bounds;
         float side = MathF.Max(MathF.Max(bounds.Width, bounds.Height), 1e-3f);
         var square = new RectF(
             bounds.X - (side - bounds.Width) * 0.5f, bounds.Y - (side - bounds.Height) * 0.5f, side, side);
@@ -150,13 +187,18 @@ public sealed class VectorPath
     {
         get
         {
-            if (_points.Length == 0) return default;
-            Vector2 min = _points[0], max = _points[0];
-            foreach (Vector2 p in _points)
+            if (_points.Length == 0)
             {
-                min = Vector2.Min(min, p);
-                max = Vector2.Max(max, p);
+                return default;
             }
+
+            Vector2 min = _points[0], max = _points[0];
+            foreach (Vector2 point in _points)
+            {
+                min = Vector2.Min(min, point);
+                max = Vector2.Max(max, point);
+            }
+
             return new RectF(min.X, min.Y, max.X - min.X, max.Y - min.Y);
         }
     }
@@ -164,28 +206,44 @@ public sealed class VectorPath
     /// <summary>The path back as SVG path data (absolute M, L, C and Z), for tests and logs.</summary>
     public override string ToString()
     {
-        var sb = new System.Text.StringBuilder();
-        int pi = 0;
-        foreach (PathVerb v in _verbs)
+        var text = new System.Text.StringBuilder();
+        int pointIndex = 0;
+        foreach (PathVerb verb in _verbs)
         {
-            if (sb.Length > 0) sb.Append(' ');
-            switch (v)
+            if (text.Length > 0)
             {
-                case PathVerb.Move: sb.Append('M'); Append(sb, _points[pi++]); break;
-                case PathVerb.Line: sb.Append('L'); Append(sb, _points[pi++]); break;
-                case PathVerb.Cubic:
-                    sb.Append('C');
-                    Append(sb, _points[pi++]); sb.Append(' ');
-                    Append(sb, _points[pi++]); sb.Append(' ');
-                    Append(sb, _points[pi++]);
+                text.Append(' ');
+            }
+
+            switch (verb)
+            {
+                case PathVerb.Move:
+                    text.Append('M');
+                    Append(text, _points[pointIndex++]);
                     break;
-                default: sb.Append('Z'); break;
+                case PathVerb.Line:
+                    text.Append('L');
+                    Append(text, _points[pointIndex++]);
+                    break;
+                case PathVerb.Cubic:
+                    text.Append('C');
+                    Append(text, _points[pointIndex++]);
+                    text.Append(' ');
+                    Append(text, _points[pointIndex++]);
+                    text.Append(' ');
+                    Append(text, _points[pointIndex++]);
+                    break;
+                default:
+                    text.Append('Z');
+                    break;
             }
         }
-        return sb.ToString();
 
-        static void Append(System.Text.StringBuilder sb, Vector2 p) =>
-            sb.Append(MathF.Round(p.X, 3).ToString(CultureInfo.InvariantCulture)).Append(',').Append(MathF.Round(p.Y, 3).ToString(CultureInfo.InvariantCulture));
+        return text.ToString();
+
+        static void Append(System.Text.StringBuilder text, Vector2 point) =>
+            text.Append(MathF.Round(point.X, 3).ToString(CultureInfo.InvariantCulture)).Append(',')
+                .Append(MathF.Round(point.Y, 3).ToString(CultureInfo.InvariantCulture));
     }
 }
 
@@ -204,13 +262,18 @@ public sealed class PathBuilder
     {
         get
         {
-            if (_points.Count == 0) return default;
-            Vector2 min = _points[0], max = _points[0];
-            foreach (Vector2 p in _points)
+            if (_points.Count == 0)
             {
-                min = Vector2.Min(min, p);
-                max = Vector2.Max(max, p);
+                return default;
             }
+
+            Vector2 min = _points[0], max = _points[0];
+            foreach (Vector2 point in _points)
+            {
+                min = Vector2.Min(min, point);
+                max = Vector2.Max(max, point);
+            }
+
             return new RectF(min.X, min.Y, max.X - min.X, max.Y - min.Y);
         }
     }
@@ -218,8 +281,16 @@ public sealed class PathBuilder
     public PathBuilder MoveTo(float x, float y)
     {
         // A move right after a move replaces it.
-        if (_verbs.Count > 0 && _verbs[^1] == PathVerb.Move) { _points[^1] = new(x, y); }
-        else { _verbs.Add(PathVerb.Move); _points.Add(new(x, y)); }
+        if (_verbs.Count > 0 && _verbs[^1] == PathVerb.Move)
+        {
+            _points[^1] = new(x, y);
+        }
+        else
+        {
+            _verbs.Add(PathVerb.Move);
+            _points.Add(new(x, y));
+        }
+
         _current = _start = new(x, y);
         _open = true;
         return this;
@@ -227,7 +298,10 @@ public sealed class PathBuilder
 
     private void EnsureOpen()
     {
-        if (!_open) MoveTo(_current.X, _current.Y);
+        if (!_open)
+        {
+            MoveTo(_current.X, _current.Y);
+        }
     }
 
     public PathBuilder LineTo(float x, float y)
@@ -251,8 +325,8 @@ public sealed class PathBuilder
     /// <summary>A quadratic Bézier (stored as the equal cubic).</summary>
     public PathBuilder QuadTo(float x1, float y1, float x, float y)
     {
-        Vector2 p0 = _current, c = new(x1, y1), p = new(x, y);
-        Vector2 c1 = p0 + (c - p0) * (2f / 3), c2 = p + (c - p) * (2f / 3);
+        Vector2 p0 = _current, control = new(x1, y1), end = new(x, y);
+        Vector2 c1 = p0 + (control - p0) * (2f / 3), c2 = end + (control - end) * (2f / 3);
         return CubicTo(c1.X, c1.Y, c2.X, c2.Y, x, y);
     }
 
@@ -261,46 +335,66 @@ public sealed class PathBuilder
     {
         EnsureOpen();
         Vector2 p0 = _current, p1 = new(x, y);
-        if (p0 == p1) return this;
+        if (p0 == p1)
+        {
+            return this;
+        }
+
         rx = MathF.Abs(rx);
         ry = MathF.Abs(ry);
-        if (rx == 0 || ry == 0) return LineTo(x, y);
+        if (rx == 0 || ry == 0)
+        {
+            return LineTo(x, y);
+        }
         // SVG implementation notes, F.6.5: endpoint to centre parameterisation.
         double phi = rotationDegrees * Math.PI / 180, cos = Math.Cos(phi), sin = Math.Sin(phi);
         double dx = (p0.X - p1.X) * 0.5, dy = (p0.Y - p1.Y) * 0.5;
         double x1p = cos * dx + sin * dy, y1p = -sin * dx + cos * dy;
-        double rxs = (double)rx * rx, rys = (double)ry * ry;
-        double lambda = x1p * x1p / rxs + y1p * y1p / rys;
+        double radiusXSquared = (double)rx * rx;
+        double radiusYSquared = (double)ry * ry;
+        double lambda = x1p * x1p / radiusXSquared + y1p * y1p / radiusYSquared;
         if (lambda > 1)
         {
-            double s = Math.Sqrt(lambda);
-            rx = (float)(rx * s);
-            ry = (float)(ry * s);
-            rxs = (double)rx * rx;
-            rys = (double)ry * ry;
+            double scale = Math.Sqrt(lambda);
+            rx = (float)(rx * scale);
+            ry = (float)(ry * scale);
+            radiusXSquared = (double)rx * rx;
+            radiusYSquared = (double)ry * ry;
         }
-        double num = rxs * rys - rxs * y1p * y1p - rys * x1p * x1p, den = rxs * y1p * y1p + rys * x1p * x1p;
-        double coef = den == 0 ? 0 : Math.Sqrt(Math.Max(0, num / den)) * (largeArc == sweep ? -1 : 1);
+
+        double numerator = radiusXSquared * radiusYSquared
+            - radiusXSquared * y1p * y1p
+            - radiusYSquared * x1p * x1p;
+        double denominator = radiusXSquared * y1p * y1p + radiusYSquared * x1p * x1p;
+        double sign = largeArc == sweep ? -1 : 1;
+        double coef = denominator == 0 ? 0 : Math.Sqrt(Math.Max(0, numerator / denominator)) * sign;
         double cxp = coef * rx * y1p / ry, cyp = -coef * ry * x1p / rx;
         double cx = cos * cxp - sin * cyp + (p0.X + p1.X) * 0.5, cy = sin * cxp + cos * cyp + (p0.Y + p1.Y) * 0.5;
         double theta1 = Angle(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
         double delta = Angle((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
-        if (!sweep && delta > 0) delta -= 2 * Math.PI;
-        else if (sweep && delta < 0) delta += 2 * Math.PI;
+        if (!sweep && delta > 0)
+        {
+            delta -= 2 * Math.PI;
+        }
+        else if (sweep && delta < 0)
+        {
+            delta += 2 * Math.PI;
+        }
 
         int segments = Math.Max(1, (int)Math.Ceiling(Math.Abs(delta) / (Math.PI / 2) - 1e-9));
-        double step = delta / segments, k = 4.0 / 3 * Math.Tan(step / 4);
-        double t = theta1;
+        double step = delta / segments, handleLength = 4.0 / 3 * Math.Tan(step / 4);
+        double angle = theta1;
         for (int i = 0; i < segments; i++)
         {
-            double c1 = Math.Cos(t), s1 = Math.Sin(t), c2 = Math.Cos(t + step), s2 = Math.Sin(t + step);
+            double c1 = Math.Cos(angle), s1 = Math.Sin(angle), c2 = Math.Cos(angle + step), s2 = Math.Sin(angle + step);
             // Unit-circle control points, then scaled, rotated and moved to the centre.
-            (double ax, double ay) = Map(c1 - k * s1, s1 + k * c1);
-            (double bx, double by) = Map(c2 + k * s2, s2 - k * c2);
+            (double ax, double ay) = Map(c1 - handleLength * s1, s1 + handleLength * c1);
+            (double bx, double by) = Map(c2 + handleLength * s2, s2 - handleLength * c2);
             (double ex, double ey) = i == segments - 1 ? (x, y) : Map(c2, s2);
             CubicTo((float)ax, (float)ay, (float)bx, (float)by, (float)ex, (float)ey);
-            t += step;
+            angle += step;
         }
+
         return this;
 
         (double, double) Map(double ux, double uy) =>
@@ -308,38 +402,49 @@ public sealed class PathBuilder
 
         static double Angle(double ux, double uy, double vx, double vy)
         {
-            double a = Math.Atan2(ux * vy - uy * vx, ux * vx + uy * vy);
-            return a;
+            double angle = Math.Atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+            return angle;
         }
     }
 
     public PathBuilder Close()
     {
-        if (_open && _verbs.Count > 0 && _verbs[^1] != PathVerb.Move) _verbs.Add(PathVerb.Close);
+        if (_open && _verbs.Count > 0 && _verbs[^1] != PathVerb.Move)
+        {
+            _verbs.Add(PathVerb.Close);
+        }
         else if (_open && _verbs.Count > 0 && _verbs[^1] == PathVerb.Move)
         {
             // An empty subpath: drop the move.
             _verbs.RemoveAt(_verbs.Count - 1);
             _points.RemoveAt(_points.Count - 1);
         }
+
         _current = _start;
         _open = false;
         return this;
     }
 
     /// <summary>A circle (two arcs), as SVG <c>&lt;circle&gt;</c>.</summary>
-    public PathBuilder Circle(float cx, float cy, float r) =>
-        MoveTo(cx + r, cy).ArcTo(r, r, 0, false, true, cx - r, cy).ArcTo(r, r, 0, false, true, cx + r, cy).Close();
+    public PathBuilder Circle(float cx, float cy, float radius) =>
+        MoveTo(cx + radius, cy).ArcTo(radius, radius, 0, false, true, cx - radius, cy)
+            .ArcTo(radius, radius, 0, false, true, cx + radius, cy).Close();
 
     /// <summary>A rectangle, optionally rounded, as SVG <c>&lt;rect&gt;</c>.</summary>
-    public PathBuilder Rect(float x, float y, float w, float h, float r = 0)
+    public PathBuilder Rect(float x, float y, float width, float height, float radius = 0)
     {
-        r = Math.Clamp(r, 0, MathF.Min(w, h) * 0.5f);
-        if (r <= 0) return MoveTo(x, y).LineTo(x + w, y).LineTo(x + w, y + h).LineTo(x, y + h).Close();
-        return MoveTo(x + r, y).LineTo(x + w - r, y).ArcTo(r, r, 0, false, true, x + w, y + r)
-            .LineTo(x + w, y + h - r).ArcTo(r, r, 0, false, true, x + w - r, y + h)
-            .LineTo(x + r, y + h).ArcTo(r, r, 0, false, true, x, y + h - r)
-            .LineTo(x, y + r).ArcTo(r, r, 0, false, true, x + r, y).Close();
+        radius = Math.Clamp(radius, 0, MathF.Min(width, height) * 0.5f);
+        if (radius <= 0)
+        {
+            return MoveTo(x, y).LineTo(x + width, y).LineTo(x + width, y + height).LineTo(x, y + height).Close();
+        }
+
+        return MoveTo(x + radius, y).LineTo(x + width - radius, y)
+            .ArcTo(radius, radius, 0, false, true, x + width, y + radius)
+            .LineTo(x + width, y + height - radius)
+            .ArcTo(radius, radius, 0, false, true, x + width - radius, y + height)
+            .LineTo(x + radius, y + height).ArcTo(radius, radius, 0, false, true, x, y + height - radius)
+            .LineTo(x, y + radius).ArcTo(radius, radius, 0, false, true, x + radius, y).Close();
     }
 
     /// <summary>A registered path in this view box.</summary>
@@ -351,6 +456,7 @@ public sealed class PathBuilder
             _verbs.RemoveAt(_verbs.Count - 1);
             _points.RemoveAt(_points.Count - 1);
         }
+
         return new VectorPath([.. _verbs], [.. _points], viewBox, fill, stroke);
     }
 
@@ -359,103 +465,117 @@ public sealed class PathBuilder
 }
 
 /// <summary>SVG path data grammar (SVG 2, 9.3.9) into a <see cref="PathBuilder"/>.</summary>
-internal ref struct SvgPathParser(string data, PathBuilder b)
+internal ref struct SvgPathParser(string data, PathBuilder builder)
 {
-    private int _i;
+    private int _position;
     private Vector2 _lastControl; // the last cubic's second control point, or quadratic's control point
     private char _lastCommand;
 
     public void Run()
     {
-        char cmd = '\0';
+        char command = '\0';
         SkipSeparators();
-        while (_i < data.Length)
+        while (_position < data.Length)
         {
-            char c = data[_i];
-            if (char.IsAsciiLetter(c))
+            char character = data[_position];
+            if (char.IsAsciiLetter(character))
             {
-                cmd = c;
-                _i++;
+                command = character;
+                _position++;
             }
-            else if (cmd == '\0') throw Error("expected a command");
-            else if (cmd is 'Z' or 'z') throw Error("Z takes no arguments");
+            else if (command == '\0')
+            {
+                throw Error("expected a command");
+            }
+            else if (command is 'Z' or 'z')
+            {
+                throw Error("Z takes no arguments");
+            }
             // Otherwise: the previous command repeats (after M, an implicit L).
-            Command(cmd);
-            if (cmd == 'M') cmd = 'L';
-            else if (cmd == 'm') cmd = 'l';
+            Command(command);
+            if (command == 'M')
+            {
+                command = 'L';
+            }
+            else if (command == 'm')
+            {
+                command = 'l';
+            }
+
             SkipSeparators();
         }
     }
 
-    private void Command(char cmd)
+    private void Command(char command)
     {
-        bool rel = char.IsAsciiLetterLower(cmd);
-        Vector2 cur = b.Current, o = rel ? cur : default;
-        char upper = char.ToUpperInvariant(cmd);
+        bool relative = char.IsAsciiLetterLower(command);
+        Vector2 current = builder.Current, origin = relative ? current : default;
+        char upper = char.ToUpperInvariant(command);
         switch (upper)
         {
             case 'M':
-            {
-                Vector2 p = o + Point();
-                b.MoveTo(p.X, p.Y);
-                break;
-            }
+                {
+                    Vector2 point = origin + Point();
+                    builder.MoveTo(point.X, point.Y);
+                    break;
+                }
             case 'L':
-            {
-                Vector2 p = o + Point();
-                b.LineTo(p.X, p.Y);
-                break;
-            }
+                {
+                    Vector2 point = origin + Point();
+                    builder.LineTo(point.X, point.Y);
+                    break;
+                }
             case 'H':
-                b.LineTo(o.X + Number(), cur.Y);
+                builder.LineTo(origin.X + Number(), current.Y);
                 break;
             case 'V':
-                b.LineTo(cur.X, o.Y + Number());
+                builder.LineTo(current.X, origin.Y + Number());
                 break;
             case 'C':
-            {
-                Vector2 c1 = o + Point(), c2 = o + Point(), p = o + Point();
-                b.CubicTo(c1.X, c1.Y, c2.X, c2.Y, p.X, p.Y);
-                _lastControl = c2;
-                break;
-            }
+                {
+                    Vector2 c1 = origin + Point(), c2 = origin + Point(), end = origin + Point();
+                    builder.CubicTo(c1.X, c1.Y, c2.X, c2.Y, end.X, end.Y);
+                    _lastControl = c2;
+                    break;
+                }
             case 'S':
-            {
-                Vector2 c1 = _lastCommand is 'C' or 'S' ? 2 * cur - _lastControl : cur;
-                Vector2 c2 = o + Point(), p = o + Point();
-                b.CubicTo(c1.X, c1.Y, c2.X, c2.Y, p.X, p.Y);
-                _lastControl = c2;
-                break;
-            }
+                {
+                    Vector2 c1 = _lastCommand is 'C' or 'S' ? 2 * current - _lastControl : current;
+                    Vector2 c2 = origin + Point(), end = origin + Point();
+                    builder.CubicTo(c1.X, c1.Y, c2.X, c2.Y, end.X, end.Y);
+                    _lastControl = c2;
+                    break;
+                }
             case 'Q':
-            {
-                Vector2 c = o + Point(), p = o + Point();
-                b.QuadTo(c.X, c.Y, p.X, p.Y);
-                _lastControl = c;
-                break;
-            }
+                {
+                    Vector2 control = origin + Point(), end = origin + Point();
+                    builder.QuadTo(control.X, control.Y, end.X, end.Y);
+                    _lastControl = control;
+                    break;
+                }
             case 'T':
-            {
-                Vector2 c = _lastCommand is 'Q' or 'T' ? 2 * cur - _lastControl : cur;
-                Vector2 p = o + Point();
-                b.QuadTo(c.X, c.Y, p.X, p.Y);
-                _lastControl = c;
-                break;
-            }
+                {
+                    Vector2 control = _lastCommand is 'Q' or 'T' ? 2 * current - _lastControl : current;
+                    Vector2 end = origin + Point();
+                    builder.QuadTo(control.X, control.Y, end.X, end.Y);
+                    _lastControl = control;
+                    break;
+                }
             case 'A':
-            {
-                float rx = Number(), ry = Number(), rot = Number();
-                bool large = Flag(), sweep = Flag();
-                Vector2 p = o + Point();
-                b.ArcTo(rx, ry, rot, large, sweep, p.X, p.Y);
-                break;
-            }
+                {
+                    float rx = Number(), ry = Number(), rot = Number();
+                    bool large = Flag(), sweep = Flag();
+                    Vector2 end = origin + Point();
+                    builder.ArcTo(rx, ry, rot, large, sweep, end.X, end.Y);
+                    break;
+                }
             case 'Z':
-                b.Close();
+                builder.Close();
                 break;
             default:
-                throw Error($"unknown command '{cmd}'");
+                throw Error($"unknown command '{command}'");
         }
+
         _lastCommand = upper;
     }
 
@@ -468,40 +588,79 @@ internal ref struct SvgPathParser(string data, PathBuilder b)
     private bool Flag()
     {
         SkipSeparators();
-        if (_i < data.Length && data[_i] is '0' or '1') return data[_i++] == '1';
+        if (_position < data.Length && data[_position] is '0' or '1')
+        {
+            return data[_position++] == '1';
+        }
+
         throw Error("expected a flag (0 or 1)");
     }
 
     private float Number()
     {
         SkipSeparators();
-        int start = _i;
-        if (_i < data.Length && data[_i] is '+' or '-') _i++;
+        int start = _position;
+        if (_position < data.Length && data[_position] is '+' or '-')
+        {
+            _position++;
+        }
+
         bool digits = false, dot = false;
-        while (_i < data.Length)
+        while (_position < data.Length)
         {
-            char c = data[_i];
-            if (char.IsAsciiDigit(c)) digits = true;
-            else if (c == '.' && !dot) dot = true;
-            else break;
-            _i++;
+            char character = data[_position];
+            if (char.IsAsciiDigit(character))
+            {
+                digits = true;
+            }
+            else if (character == '.' && !dot)
+            {
+                dot = true;
+            }
+            else
+            {
+                break;
+            }
+
+            _position++;
         }
-        if (!digits) throw Error("expected a number");
-        if (_i < data.Length && data[_i] is 'e' or 'E')
+
+        if (!digits)
         {
-            int save = _i++;
-            if (_i < data.Length && data[_i] is '+' or '-') _i++;
-            if (_i < data.Length && char.IsAsciiDigit(data[_i]))
-                while (_i < data.Length && char.IsAsciiDigit(data[_i])) _i++;
-            else _i = save;
+            throw Error("expected a number");
         }
-        return float.Parse(data.AsSpan(start, _i - start), NumberStyles.Float, CultureInfo.InvariantCulture);
+
+        if (_position < data.Length && data[_position] is 'e' or 'E')
+        {
+            int save = _position++;
+            if (_position < data.Length && data[_position] is '+' or '-')
+            {
+                _position++;
+            }
+
+            if (_position < data.Length && char.IsAsciiDigit(data[_position]))
+            {
+                while (_position < data.Length && char.IsAsciiDigit(data[_position]))
+                {
+                    _position++;
+                }
+            }
+            else
+            {
+                _position = save;
+            }
+        }
+
+        return float.Parse(data.AsSpan(start, _position - start), NumberStyles.Float, CultureInfo.InvariantCulture);
     }
 
     private void SkipSeparators()
     {
-        while (_i < data.Length && (data[_i] is ' ' or ',' or '\t' or '\n' or '\r' or '\f')) _i++;
+        while (_position < data.Length && (data[_position] is ' ' or ',' or '\t' or '\n' or '\r' or '\f'))
+        {
+            _position++;
+        }
     }
 
-    private readonly FormatException Error(string what) => new($"SVG path data: {what} at {_i}.");
+    private readonly FormatException Error(string what) => new($"SVG path data: {what} at {_position}.");
 }

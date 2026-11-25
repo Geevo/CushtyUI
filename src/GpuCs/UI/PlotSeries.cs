@@ -10,8 +10,9 @@ public sealed class PlotSeries
 {
     private static int s_nextId;
     private readonly float[] _values;
-    private int _count, _slots;
-    private float _min = float.NaN, _max = float.NaN;
+    private int _slots;
+    private float _min = float.NaN;
+    private float _max = float.NaN;
     private float _low, _high;
     private bool _rangeDirty;
 
@@ -33,9 +34,9 @@ public sealed class PlotSeries
 
     public int Capacity => _values.Length;
 
-    public int Count => _count;
+    public int Count { get; private set; }
 
-    public ReadOnlySpan<float> Values => _values.AsSpan(0, _count);
+    public ReadOnlySpan<float> Values => _values.AsSpan(0, Count);
 
     /// <summary>
     /// How many places across the width (default <see cref="Capacity"/>): value 0 on the left edge and value
@@ -47,7 +48,11 @@ public sealed class PlotSeries
         set
         {
             value = Math.Max(2, value);
-            if (value == _slots) return;
+            if (value == _slots)
+            {
+                return;
+            }
+
             _slots = value;
             Version++;
         }
@@ -58,38 +63,49 @@ public sealed class PlotSeries
         get => Values[index];
         set
         {
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)_count, nameof(index));
-            if (_values[index] == value) return;
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)Count, nameof(index));
+            if (_values[index] == value)
+            {
+                return;
+            }
+
             _values[index] = value;
             Changed();
         }
     }
 
-    /// <summary>Adds a value after the last. When full, the oldest goes and the rest move left: a scrolling chart.</summary>
+    /// <summary>
+    /// Adds a value after the last. When full, the oldest goes and the rest move left: a scrolling chart.
+    /// </summary>
     public void Add(float value)
     {
-        if (_count == _values.Length)
+        if (Count == _values.Length)
         {
             _values.AsSpan(1).CopyTo(_values);
-            _count--;
+            Count--;
         }
-        _values[_count++] = value;
+
+        _values[Count++] = value;
         Changed();
     }
 
     /// <summary>Replaces all the values (at most <see cref="Capacity"/> of them).</summary>
     public void Set(ReadOnlySpan<float> values)
     {
-        int n = Math.Min(values.Length, _values.Length);
-        values[..n].CopyTo(_values);
-        _count = n;
+        int count = Math.Min(values.Length, _values.Length);
+        values[..count].CopyTo(_values);
+        Count = count;
         Changed();
     }
 
     public void Clear()
     {
-        if (_count == 0) return;
-        _count = 0;
+        if (Count == 0)
+        {
+            return;
+        }
+
+        Count = 0;
         Changed();
     }
 
@@ -99,23 +115,55 @@ public sealed class PlotSeries
     /// </summary>
     public void SetRange(float min, float max)
     {
-        if (min.Equals(_min) && max.Equals(_max)) return;
+        if (min.Equals(_min) && max.Equals(_max))
+        {
+            return;
+        }
+
         _min = min;
         _max = max;
         Changed();
     }
 
     /// <summary>The value at the plot's bottom edge: the one set, or the lowest value.</summary>
-    public float Bottom { get { Range(); return float.IsNaN(_min) ? _low : _min; } }
+    public float Bottom
+    {
+        get
+        {
+            Range();
+            return float.IsNaN(_min) ? _low : _min;
+        }
+    }
 
     /// <summary>The value at the plot's top edge: the one set, or the highest value.</summary>
-    public float Top { get { Range(); return float.IsNaN(_max) ? _high : _max; } }
+    public float Top
+    {
+        get
+        {
+            Range();
+            return float.IsNaN(_max) ? _high : _max;
+        }
+    }
 
     /// <summary>The lowest value (0 when empty).</summary>
-    public float Low { get { Range(); return _low; } }
+    public float Low
+    {
+        get
+        {
+            Range();
+            return _low;
+        }
+    }
 
     /// <summary>The highest value (0 when empty).</summary>
-    public float High { get { Range(); return _high; } }
+    public float High
+    {
+        get
+        {
+            Range();
+            return _high;
+        }
+    }
 
     /// <summary>Where value <paramref name="index"/> is across the plot: 0 the left edge, 1 the right.</summary>
     public float XOf(int index) => index / (float)(_slots - 1);
@@ -123,15 +171,20 @@ public sealed class PlotSeries
     /// <summary>Where <paramref name="value"/> is up the plot: 0 the bottom edge, 1 the top.</summary>
     public float YOf(float value)
     {
-        float bottom = Bottom, top = Top;
+        float bottom = Bottom;
+        float top = Top;
         return top > bottom ? (value - bottom) / (top - bottom) : 0.5f;
     }
 
     /// <summary>The value nearest <paramref name="x"/> across the plot (0 to 1), or -1 when there are none.</summary>
     public int IndexAt(float x)
     {
-        if (_count == 0) return -1;
-        return Math.Clamp((int)MathF.Round(x * (_slots - 1)), 0, _count - 1);
+        if (Count == 0)
+        {
+            return -1;
+        }
+
+        return Math.Clamp((int)MathF.Round(x * (_slots - 1)), 0, Count - 1);
     }
 
     private void Changed()
@@ -142,17 +195,43 @@ public sealed class PlotSeries
 
     private void Range()
     {
-        if (!_rangeDirty) return;
-        _rangeDirty = false;
-        if (_count == 0) { _low = _high = 0; return; }
-        float low = float.MaxValue, high = float.MinValue;
-        foreach (float v in Values)
+        if (!_rangeDirty)
         {
-            if (float.IsNaN(v)) continue;
-            if (v < low) low = v;
-            if (v > high) high = v;
+            return;
         }
-        if (low > high) low = high = 0;
+
+        _rangeDirty = false;
+        if (Count == 0)
+        {
+            _low = _high = 0;
+            return;
+        }
+
+        float low = float.MaxValue;
+        float high = float.MinValue;
+        foreach (float value in Values)
+        {
+            if (float.IsNaN(value))
+            {
+                continue;
+            }
+
+            if (value < low)
+            {
+                low = value;
+            }
+
+            if (value > high)
+            {
+                high = value;
+            }
+        }
+
+        if (low > high)
+        {
+            low = high = 0;
+        }
+
         (_low, _high) = (low, high);
     }
 }

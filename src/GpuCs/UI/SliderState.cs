@@ -10,7 +10,11 @@ public sealed class SliderState
 
     public SliderState(float min = 0, float max = 1, float value = 0, float step = 0)
     {
-        if (!(max > min)) throw new ArgumentException("max must be greater than min.", nameof(max));
+        if (!(max > min))
+        {
+            throw new ArgumentException("max must be greater than min.", nameof(max));
+        }
+
         Min = min;
         Max = max;
         Step = MathF.Max(0, step);
@@ -28,7 +32,10 @@ public sealed class SliderState
     /// <summary>Whether the pointer holds the slider: from the press until it lets go.</summary>
     public bool Held { get; private set; }
 
-    /// <summary>The slider's keys, for <c>OnStep</c>: <see cref="KeyStep"/> per arrow, ten per Page key, Home and End to the ends.</summary>
+    /// <summary>
+    /// The slider's keys, for <c>OnStep</c>: <see cref="KeyStep"/> per arrow, ten per Page key, Home and End to the
+    /// ends.
+    /// </summary>
     public StepState Steps { get; }
 
     /// <summary>The knob's diameter the drag insets the track by (<c>Ui.SliderKnob</c>).</summary>
@@ -39,18 +46,27 @@ public sealed class SliderState
         protected override bool OnDrag()
         {
             // Taking hold and letting go re-render, with no message: the knob is a droplet while held.
-            if (slider.Held != Held) Redraw();
+            if (slider.Held != Held)
+            {
+                Redraw();
+            }
+
             slider.Held = Held;
-            if (Phase == DragPhase.Up) return false;
+            if (Phase == DragPhase.Up)
+            {
+                return false;
+            }
+
             float travel = Size.X - KnobSize;
-            float f = travel > 0 ? Math.Clamp((Point.X - KnobSize / 2) / travel, 0, 1) : 0;
-            return slider.Set(slider.Min + f * (slider.Max - slider.Min));
+            float fraction = travel > 0 ? Math.Clamp((Point.X - (KnobSize / 2)) / travel, 0, 1) : 0;
+            return slider.Set(slider.Min + (fraction * (slider.Max - slider.Min)));
         }
     }
 
     private sealed class KnobSteps(SliderState slider) : StepState
     {
-        protected override bool OnStep() => slider.Set((float)Apply(slider.Value, slider.Min, slider.Max, slider.KeyStep));
+        protected override bool OnStep() =>
+            slider.Set((float)Apply(slider.Value, slider.Min, slider.Max, slider.KeyStep));
     }
 
     public float Min { get; }
@@ -75,16 +91,28 @@ public sealed class SliderState
     /// <summary>Sets the value; returns true if it changed.</summary>
     public bool Set(float value)
     {
-        float v = Snap(value);
-        if (v == _value) return false;
-        _value = v;
+        float snapped = Snap(value);
+        if (snapped == _value)
+        {
+            return false;
+        }
+
+        _value = snapped;
         return true;
     }
 
-    private float Snap(float v)
+    private float Snap(float value)
     {
-        if (float.IsNaN(v)) v = Min;
-        if (Step > 0) v = Min + MathF.Round((v - Min) / Step) * Step;
-        return Math.Clamp(v, Min, Max);
+        if (float.IsNaN(value))
+        {
+            value = Min;
+        }
+
+        if (Step > 0)
+        {
+            value = Min + (MathF.Round((value - Min) / Step) * Step);
+        }
+
+        return Math.Clamp(value, Min, Max);
     }
 }

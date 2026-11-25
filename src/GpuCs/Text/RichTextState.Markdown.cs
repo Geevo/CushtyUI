@@ -23,7 +23,11 @@ public sealed partial class RichTextState
         _linkCount = 0;
         _linkIds?.Clear();
         new MarkdownReader(this).Read(markdown);
-        if (_length == 0 || _text[_length - 1] != BlockSeparator) AppendRaw(BlockSeparator, NewTerminator(RichBlockKind.Paragraph, 0));
+        if (_length == 0 || _text[_length - 1] != BlockSeparator)
+        {
+            AppendRaw(BlockSeparator, NewTerminator(RichBlockKind.Paragraph, 0));
+        }
+
         Reset();
     }
 
@@ -43,82 +47,121 @@ public sealed partial class RichTextState
 
     // Writing ------------------------------------------------------------------------------------------
 
-    private string WriteMarkdown(int s, int e)
+    private string WriteMarkdown(int rangeStart, int rangeEnd)
     {
-        var sb = new StringBuilder((e - s) * 5 / 4 + 32);
-        int b0 = BlockOf(s), b1 = BlockOf(e);
+        var markdown = new StringBuilder((rangeEnd - rangeStart) * 5 / 4 + 32);
+        int firstBlock = BlockOf(rangeStart), lastBlock = BlockOf(rangeEnd);
         Span<int> column = stackalloc int[MaxLevel + 2]; // where the content of an item at each level starts
         column[0] = 0;
         int depth = 0; // how many of column's levels hold
         int previous = -1; // the kind written last, -1 for none (or an empty paragraph between)
-        for (int b = b0; b <= b1; b++)
+        for (int blockIndex = firstBlock; blockIndex <= lastBlock; blockIndex++)
         {
-            int start = Math.Max(s, BlockStart(b)), end = Math.Min(e, _blockEnd[b]);
-            RichBlock block = Block(b);
+            int start = Math.Max(rangeStart, BlockStart(blockIndex)), end = Math.Min(rangeEnd, _blockEnd[blockIndex]);
+            RichBlock block = Block(blockIndex);
             if (block.Kind == RichBlockKind.Paragraph && start == end)
             {
                 // Markdown has no empty paragraph; it still ends a list or a quote.
-                if (previous >= 0) previous = -2;
+                if (previous >= 0)
+                {
+                    previous = -2;
+                }
+
                 continue;
             }
+
             if (previous != -1)
             {
                 bool list = block.IsList && previous is (int)RichBlockKind.Bullet or (int)RichBlockKind.Numbered;
-                if (list) sb.Append('\n');
-                else if (block.Kind == RichBlockKind.Quote && previous == (int)RichBlockKind.Quote) sb.Append("\n>\n");
-                else sb.Append("\n\n");
+                if (list)
+                {
+                    markdown.Append('\n');
+                }
+                else if (block.Kind == RichBlockKind.Quote && previous == (int)RichBlockKind.Quote)
+                {
+                    markdown.Append("\n>\n");
+                }
+                else
+                {
+                    markdown.Append("\n\n");
+                }
             }
-            if (!block.IsList || previous is not ((int)RichBlockKind.Bullet or (int)RichBlockKind.Numbered)) depth = 0;
+
+            if (!block.IsList || previous is not ((int)RichBlockKind.Bullet or (int)RichBlockKind.Numbered))
+            {
+                depth = 0;
+            }
+
             previous = (int)block.Kind;
             switch (block.Kind)
             {
                 case RichBlockKind.Code:
-                    WriteFence(sb, start, end);
+                    WriteFence(markdown, start, end);
                     break;
                 case RichBlockKind.Heading1 or RichBlockKind.Heading2 or RichBlockKind.Heading3:
-                {
-                    sb.Append('#', block.HeadingLevel).Append(' ');
-                    int from = sb.Length;
-                    WriteMarkdownInline(sb, start, end, null, 0);
-                    // A heading's last #s would read as its closing marks.
-                    int run = sb.Length;
-                    while (run > from && sb[run - 1] == '#') run--;
-                    if (run < sb.Length && (run == from || sb[run - 1] != '\\')) sb.Insert(run, '\\');
-                    break;
-                }
+                    {
+                        markdown.Append('#', block.HeadingLevel).Append(' ');
+                        int from = markdown.Length;
+                        WriteMarkdownInline(markdown, start, end, null, 0);
+                        // A heading's last #s would read as its closing marks.
+                        int run = markdown.Length;
+                        while (run > from && markdown[run - 1] == '#')
+                        {
+                            run--;
+                        }
+
+                        if (run < markdown.Length && (run == from || markdown[run - 1] != '\\'))
+                        {
+                            markdown.Insert(run, '\\');
+                        }
+
+                        break;
+                    }
                 case RichBlockKind.Quote:
-                    sb.Append("> ");
-                    WriteMarkdownInline(sb, start, end, "> ", 0);
+                    markdown.Append("> ");
+                    WriteMarkdownInline(markdown, start, end, "> ", 0);
                     break;
                 case RichBlockKind.Bullet or RichBlockKind.Numbered:
-                {
-                    int level = block.Level;
-                    while (depth < level) { column[depth + 1] = column[depth] + 2; depth++; } // a level with no item above it
-                    int indent = column[level];
-                    sb.Append(' ', indent);
-                    int marker;
-                    if (block.Kind == RichBlockKind.Bullet) { sb.Append("- "); marker = 2; }
-                    else
                     {
-                        int before = sb.Length;
-                        sb.Append(ListNumber(b)).Append(". ");
-                        marker = sb.Length - before;
+                        int level = block.Level;
+                        while (depth < level)
+                        {
+                            // a level with no item above it
+                            column[depth + 1] = column[depth] + 2;
+                            depth++;
+                        }
+
+                        int indent = column[level];
+                        markdown.Append(' ', indent);
+                        int marker;
+                        if (block.Kind == RichBlockKind.Bullet)
+                        {
+                            markdown.Append("- ");
+                            marker = 2;
+                        }
+                        else
+                        {
+                            int before = markdown.Length;
+                            markdown.Append(ListNumber(blockIndex)).Append(". ");
+                            marker = markdown.Length - before;
+                        }
+
+                        column[level + 1] = indent + marker;
+                        depth = level + 1;
+                        WriteMarkdownInline(markdown, start, end, null, indent + marker);
+                        break;
                     }
-                    column[level + 1] = indent + marker;
-                    depth = level + 1;
-                    WriteMarkdownInline(sb, start, end, null, indent + marker);
-                    break;
-                }
                 default:
-                    WriteMarkdownInline(sb, start, end, null, 0);
+                    WriteMarkdownInline(markdown, start, end, null, 0);
                     break;
             }
         }
-        return sb.ToString();
+
+        return markdown.ToString();
     }
 
     // A code block: a fence longer than any run of backticks in it.
-    private void WriteFence(StringBuilder sb, int start, int end)
+    private void WriteFence(StringBuilder markdown, int start, int end)
     {
         int longest = 0, run = 0;
         for (int i = start; i < end; i++)
@@ -126,54 +169,92 @@ public sealed partial class RichTextState
             run = _text[i] == '`' ? run + 1 : 0;
             longest = Math.Max(longest, run);
         }
+
         int fence = Math.Max(3, longest + 1);
-        sb.Append('`', fence).Append('\n');
-        for (int i = start; i < end; i++) sb.Append(_text[i] == LineBreak ? '\n' : _text[i]);
-        sb.Append('\n').Append('`', fence);
+        markdown.Append('`', fence).Append('\n');
+        for (int i = start; i < end; i++)
+        {
+            markdown.Append(_text[i] == LineBreak ? '\n' : _text[i]);
+        }
+
+        markdown.Append('\n').Append('`', fence);
     }
 
     // The order marks open in, outermost first (a link goes outside them all, code inside).
-    private static readonly RichMark[] MarkdownOrder = [RichMark.Bold, RichMark.Italic, RichMark.Strikethrough, RichMark.Underline, RichMark.Code];
+    private static readonly RichMark[] MarkdownOrder =
+        [RichMark.Bold, RichMark.Italic, RichMark.Strikethrough, RichMark.Underline, RichMark.Code];
 
     // One block's text, a line at a time: a line break is "\" at the end of a line, and the next line starts
     // with the quote's "> " or the item's indent.
-    private void WriteMarkdownInline(StringBuilder sb, int s, int e, string? quote, int indent)
+    private void WriteMarkdownInline(StringBuilder markdown, int rangeStart, int rangeEnd, string? quote, int indent)
     {
-        int line = s;
-        for (int i = s; i <= e; i++)
+        int line = rangeStart;
+        for (int i = rangeStart; i <= rangeEnd; i++)
         {
-            if (i < e && _text[i] != LineBreak) continue;
-            WriteMarkdownLine(sb, line, i);
-            if (i == e) break;
-            if (i == e - 1)
+            if (i < rangeEnd && _text[i] != LineBreak)
             {
-                sb.Append("<br>"); // a "\" at the block's end would be text
+                continue;
+            }
+
+            WriteMarkdownLine(markdown, line, i);
+            if (i == rangeEnd)
+            {
                 break;
             }
-            sb.Append("\\\n");
-            if (quote != null) sb.Append(quote);
-            else sb.Append(' ', indent);
+
+            if (i == rangeEnd - 1)
+            {
+                markdown.Append("<br>"); // a "\" at the block's end would be text
+                break;
+            }
+
+            markdown.Append("\\\n");
+            if (quote != null)
+            {
+                markdown.Append(quote);
+            }
+            else
+            {
+                markdown.Append(' ', indent);
+            }
+
             line = i + 1;
         }
     }
 
     // What a character is written with: a space keeps only the marks (and link) of the nearest characters on
     // both sides of it, so marks open and close next to their text, where Markdown reads them.
-    private uint MarkdownAttr(int i, int s, int e)
+    private uint MarkdownAttr(int index, int lineStart, int lineEnd)
     {
-        uint a = _attr[i] & (MarkBits | ~0u << LinkShift);
-        if (_text[i] != ' ') return a;
-        int l = i - 1, r = i + 1;
-        while (l >= s && _text[l] == ' ') l--;
-        while (r < e && _text[r] == ' ') r++;
-        uint left = l >= s ? _attr[l] : 0, right = r < e ? _attr[r] : 0;
-        uint marks = a & left & right & MarkBits;
-        int link = LinkOf(a);
-        if (link != LinkOf(left) || link != LinkOf(right)) link = 0;
+        uint attr = _attr[index] & (MarkBits | ~0u << LinkShift);
+        if (_text[index] != ' ')
+        {
+            return attr;
+        }
+
+        int before = index - 1, after = index + 1;
+        while (before >= lineStart && _text[before] == ' ')
+        {
+            before--;
+        }
+
+        while (after < lineEnd && _text[after] == ' ')
+        {
+            after++;
+        }
+
+        uint left = before >= lineStart ? _attr[before] : 0, right = after < lineEnd ? _attr[after] : 0;
+        uint marks = attr & left & right & MarkBits;
+        int link = LinkOf(attr);
+        if (link != LinkOf(left) || link != LinkOf(right))
+        {
+            link = 0;
+        }
+
         return marks | (uint)link << LinkShift;
     }
 
-    private void WriteMarkdownLine(StringBuilder sb, int s, int e)
+    private void WriteMarkdownLine(StringBuilder markdown, int lineStart, int lineEnd)
     {
         // The open marks, outermost first: 0 is the link, 1.. a mark in MarkdownOrder; negative when written as HTML.
         Span<int> open = stackalloc int[6];
@@ -181,85 +262,139 @@ public sealed partial class RichTextState
         uint marks = 0;
         int codeTicks = 0;
         bool codePad = false;
-        for (int i = s; i <= e; i++)
+        for (int i = lineStart; i <= lineEnd; i++)
         {
-            uint a = i < e ? MarkdownAttr(i, s, e) : 0;
-            int wantLink = LinkOf(a);
-            uint wantMarks = a & MarkBits;
+            uint attr = i < lineEnd ? MarkdownAttr(i, lineStart, lineEnd) : 0;
+            int wantLink = LinkOf(attr);
+            uint wantMarks = attr & MarkBits;
             if (wantLink != link || wantMarks != marks)
             {
                 int keep = 0;
                 for (; keep < count; keep++)
                 {
-                    int t = Math.Abs(open[keep]);
-                    bool holds = t == 0 ? wantLink == link && link != 0 : (wantMarks & (uint)MarkdownOrder[t - 1]) != 0;
-                    if (!holds) break;
-                }
-                for (int k = count - 1; k >= keep; k--)
-                {
-                    int t = Math.Abs(open[k]);
-                    if (t == 0)
+                    int tag = Math.Abs(open[keep]);
+                    bool holds = tag == 0
+                        ? wantLink == link && link != 0
+                        : (wantMarks & (uint)MarkdownOrder[tag - 1]) != 0;
+                    if (!holds)
                     {
-                        sb.Append("](");
-                        WriteDestination(sb, _links[link - 1]!);
-                        sb.Append(')');
+                        break;
+                    }
+                }
+
+                for (int j = count - 1; j >= keep; j--)
+                {
+                    int tag = Math.Abs(open[j]);
+                    if (tag == 0)
+                    {
+                        markdown.Append("](");
+                        WriteDestination(markdown, _links[link - 1]!);
+                        markdown.Append(')');
                         link = 0;
                         continue;
                     }
-                    RichMark m = MarkdownOrder[t - 1];
-                    if (m == RichMark.Code) { if (codePad) sb.Append(' '); sb.Append('`', codeTicks); }
-                    else sb.Append(open[k] < 0 || m == RichMark.Underline ? CloseTag(m) : Delimiter(m));
-                    marks &= ~(uint)m;
-                }
-                count = keep;
-                if (i == e) break;
-                if (wantLink != 0 && link != wantLink)
-                {
-                    sb.Append('[');
-                    open[count++] = 0;
-                    link = wantLink;
-                }
-                for (int t = 0; t < MarkdownOrder.Length; t++)
-                {
-                    uint bit = (uint)MarkdownOrder[t];
-                    if ((wantMarks & bit) == 0 || (marks & bit) != 0) continue;
-                    RichMark m = MarkdownOrder[t];
-                    int end = MarkRunEnd(i, e, s, bit);
-                    if (m == RichMark.Code)
+
+                    RichMark mark = MarkdownOrder[tag - 1];
+                    if (mark == RichMark.Code)
                     {
-                        codeTicks = LongestTicks(i, end) + 1;
-                        sb.Append('`', codeTicks);
-                        codePad = _text[i] == '`' || _text[end - 1] == '`' || (_text[i] == ' ' && _text[end - 1] == ' ');
-                        if (codePad) sb.Append(' ');
-                        open[count++] = t + 1;
-                    }
-                    else if (m == RichMark.Underline || !Flanks(i, end, s, e) || (sb.Length > 0 && sb[^1] == Delimiter(m)[0]))
-                    {
-                        sb.Append(OpenTag(m));
-                        open[count++] = -(t + 1);
+                        if (codePad)
+                        {
+                            markdown.Append(' ');
+                        }
+
+                        markdown.Append('`', codeTicks);
                     }
                     else
                     {
-                        sb.Append(Delimiter(m));
-                        open[count++] = t + 1;
+                        markdown.Append(open[j] < 0 || mark == RichMark.Underline ? CloseTag(mark) : Delimiter(mark));
                     }
+
+                    marks &= ~(uint)mark;
+                }
+
+                count = keep;
+                if (i == lineEnd)
+                {
+                    break;
+                }
+
+                if (wantLink != 0 && link != wantLink)
+                {
+                    markdown.Append('[');
+                    open[count++] = 0;
+                    link = wantLink;
+                }
+
+                for (int tag = 0; tag < MarkdownOrder.Length; tag++)
+                {
+                    uint bit = (uint)MarkdownOrder[tag];
+                    if ((wantMarks & bit) == 0 || (marks & bit) != 0)
+                    {
+                        continue;
+                    }
+
+                    RichMark mark = MarkdownOrder[tag];
+                    int end = MarkRunEnd(i, lineEnd, lineStart, bit);
+                    if (mark == RichMark.Code)
+                    {
+                        codeTicks = LongestTicks(i, end) + 1;
+                        markdown.Append('`', codeTicks);
+                        codePad = _text[i] == '`'
+                            || _text[end - 1] == '`'
+                            || (_text[i] == ' ' && _text[end - 1] == ' ');
+                        if (codePad)
+                        {
+                            markdown.Append(' ');
+                        }
+
+                        open[count++] = tag + 1;
+                    }
+                    else if (mark == RichMark.Underline
+                        || !Flanks(i, end, lineStart, lineEnd)
+                        || (markdown.Length > 0 && markdown[^1] == Delimiter(mark)[0]))
+                    {
+                        markdown.Append(OpenTag(mark));
+                        open[count++] = -(tag + 1);
+                    }
+                    else
+                    {
+                        markdown.Append(Delimiter(mark));
+                        open[count++] = tag + 1;
+                    }
+
                     marks |= bit;
                 }
             }
-            if (i == e) break;
-            char c = _text[i];
+
+            if (i == lineEnd)
+            {
+                break;
+            }
+
+            char character = _text[i];
             if ((marks & (uint)RichMark.Code) != 0)
             {
-                sb.Append(c);
+                markdown.Append(character);
                 continue;
             }
-            if (c == ' ' && (i == s || i == e - 1)) { sb.Append("&#32;"); continue; } // Markdown drops a line's edge spaces
-            if (i == s && LineStartEscape(s)) { sb.Append('\\'); }
-            EscapeMarkdown(sb, c, i, s, e);
+
+            if (character == ' ' && (i == lineStart || i == lineEnd - 1))
+            {
+                // Markdown drops a line's edge spaces
+                markdown.Append("&#32;");
+                continue;
+            }
+
+            if (i == lineStart && LineStartEscape(lineStart))
+            {
+                markdown.Append('\\');
+            }
+
+            EscapeMarkdown(markdown, character, i, lineStart, lineEnd);
         }
     }
 
-    private static string Delimiter(RichMark m) => m switch
+    private static string Delimiter(RichMark mark) => mark switch
     {
         RichMark.Bold => "**",
         RichMark.Italic => "*",
@@ -267,7 +402,7 @@ public sealed partial class RichTextState
         _ => "",
     };
 
-    private static string OpenTag(RichMark m) => m switch
+    private static string OpenTag(RichMark mark) => mark switch
     {
         RichMark.Bold => "<b>",
         RichMark.Italic => "<i>",
@@ -275,7 +410,7 @@ public sealed partial class RichTextState
         _ => "<u>",
     };
 
-    private static string CloseTag(RichMark m) => m switch
+    private static string CloseTag(RichMark mark) => mark switch
     {
         RichMark.Bold => "</b>",
         RichMark.Italic => "</i>",
@@ -284,110 +419,178 @@ public sealed partial class RichTextState
     };
 
     // Where the run of characters from i holding the mark bit ends, before e.
-    private int MarkRunEnd(int i, int e, int s, uint bit)
+    private int MarkRunEnd(int index, int lineEnd, int lineStart, uint bit)
     {
-        int j = i;
-        while (j < e && (MarkdownAttr(j, s, e) & bit) != 0) j++;
-        return j;
+        int runEnd = index;
+        while (runEnd < lineEnd && (MarkdownAttr(runEnd, lineStart, lineEnd) & bit) != 0)
+        {
+            runEnd++;
+        }
+
+        return runEnd;
     }
 
-    private int LongestTicks(int s, int e)
+    private int LongestTicks(int start, int end)
     {
         int longest = 0, run = 0;
-        for (int i = s; i < e; i++)
+        for (int i = start; i < end; i++)
         {
             run = _text[i] == '`' ? run + 1 : 0;
             longest = Math.Max(longest, run);
         }
+
         return longest;
     }
 
     // Whether "*" or "~~" around [i, end) would read as a mark: the opener must be left-flanking and the closer
     // right-flanking. Text that starts or ends with punctuation next to a letter isn't; it gets an HTML tag.
-    private bool Flanks(int i, int end, int s, int e)
+    private bool Flanks(int index, int end, int lineStart, int lineEnd)
     {
-        char before = i > s ? _text[i - 1] : ' ', first = _text[i], last = _text[end - 1], after = end < e ? _text[end] : ' ';
-        if (char.IsWhiteSpace(first) || char.IsWhiteSpace(last)) return false;
-        if (IsPunctuation(first) && !char.IsWhiteSpace(before) && !IsPunctuation(before)) return false;
-        if (IsPunctuation(last) && !char.IsWhiteSpace(after) && !IsPunctuation(after)) return false;
+        char before = index > lineStart ? _text[index - 1] : ' ';
+        char first = _text[index];
+        char last = _text[end - 1];
+        char after = end < lineEnd ? _text[end] : ' ';
+        if (char.IsWhiteSpace(first) || char.IsWhiteSpace(last))
+        {
+            return false;
+        }
+
+        if (IsPunctuation(first) && !char.IsWhiteSpace(before) && !IsPunctuation(before))
+        {
+            return false;
+        }
+
+        if (IsPunctuation(last) && !char.IsWhiteSpace(after) && !IsPunctuation(after))
+        {
+            return false;
+        }
+
         return true;
     }
 
-    private static bool IsPunctuation(char c) => char.IsPunctuation(c) || char.IsSymbol(c);
+    private static bool IsPunctuation(char character) => char.IsPunctuation(character) || char.IsSymbol(character);
 
     // A line that would read as a block's start: a heading, quote, list item, rule or fence.
-    private bool LineStartEscape(int s)
+    private bool LineStartEscape(int lineStart)
     {
         // A number's "." or ")" is escaped where it is written.
-        return _text[s] is '#' or '>' or '-' or '+' or '=' or '|';
+        return _text[lineStart] is '#' or '>' or '-' or '+' or '=' or '|';
     }
 
-    private void EscapeMarkdown(StringBuilder sb, char c, int i, int s, int e)
+    private void EscapeMarkdown(StringBuilder markdown, char character, int index, int lineStart, int lineEnd)
     {
-        switch (c)
+        switch (character)
         {
             case '\\' or '`' or '*' or '[' or ']' or '<' or '~':
-                sb.Append('\\').Append(c);
+                markdown.Append('\\').Append(character);
                 return;
             case '_':
-            {
-                bool inWord = i > s && i + 1 < e && char.IsLetterOrDigit(_text[i - 1]) && char.IsLetterOrDigit(_text[i + 1]);
-                if (!inWord) sb.Append('\\');
-                sb.Append(c);
-                return;
-            }
+                {
+                    bool inWord = index > lineStart
+                        && index + 1 < lineEnd
+                        && char.IsLetterOrDigit(_text[index - 1])
+                        && char.IsLetterOrDigit(_text[index + 1]);
+                    if (!inWord)
+                    {
+                        markdown.Append('\\');
+                    }
+
+                    markdown.Append(character);
+                    return;
+                }
             case '&':
-                if (i + 1 < e && (char.IsAsciiLetter(_text[i + 1]) || _text[i + 1] == '#')) sb.Append('\\');
-                sb.Append(c);
+                if (index + 1 < lineEnd && (char.IsAsciiLetter(_text[index + 1]) || _text[index + 1] == '#'))
+                {
+                    markdown.Append('\\');
+                }
+
+                markdown.Append(character);
                 return;
-            case ':' when i + 2 < e && _text[i + 1] == '/' && _text[i + 2] == '/' && (EndsWith(i, s, "http") || EndsWith(i, s, "https")):
+            case ':' when index + 2 < lineEnd
+                && _text[index + 1] == '/'
+                && _text[index + 2] == '/'
+                && (EndsWith(index, lineStart, "http") || EndsWith(index, lineStart, "https")):
                 // An address in plain text would read as a link.
-                sb.Append('\\').Append(c);
+                markdown.Append('\\').Append(character);
                 return;
             case '.' or ')':
-            {
-                if (c == '.' && EndsWith(i, s, "www")) { sb.Append("\\."); return; } // "www." would read as a link
-                // "1." or "1)" at a line's start would start a numbered item.
-                int j = i - 1;
-                while (j >= s && char.IsAsciiDigit(_text[j])) j--;
-                if (j == s - 1 && i > s && i - s <= 9) sb.Append('\\');
-                sb.Append(c);
-                return;
-            }
+                {
+                    if (character == '.' && EndsWith(index, lineStart, "www"))
+                    {
+                        // "www." would read as a link
+                        markdown.Append("\\.");
+                        return;
+                    }
+                    // "1." or "1)" at a line's start would start a numbered item.
+                    int digit = index - 1;
+                    while (digit >= lineStart && char.IsAsciiDigit(_text[digit]))
+                    {
+                        digit--;
+                    }
+
+                    if (digit == lineStart - 1 && index > lineStart && index - lineStart <= 9)
+                    {
+                        markdown.Append('\\');
+                    }
+
+                    markdown.Append(character);
+                    return;
+                }
             case '!':
-                if (i + 1 < e && _text[i + 1] == '[') sb.Append('\\');
-                sb.Append(c);
+                if (index + 1 < lineEnd && _text[index + 1] == '[')
+                {
+                    markdown.Append('\\');
+                }
+
+                markdown.Append(character);
                 return;
             default:
-                sb.Append(c);
+                markdown.Append(character);
                 return;
         }
     }
 
     // Whether the text just before i is word, as a word of its own (case aside).
-    private bool EndsWith(int i, int s, string word)
+    private bool EndsWith(int index, int lineStart, string word)
     {
-        int at = i - word.Length;
-        if (at < s || (at > s && char.IsLetterOrDigit(_text[at - 1]))) return false;
+        int at = index - word.Length;
+        if (at < lineStart || (at > lineStart && char.IsLetterOrDigit(_text[at - 1])))
+        {
+            return false;
+        }
+
         return _text.AsSpan(at, word.Length).Equals(word, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void WriteDestination(StringBuilder sb, string address)
+    private static void WriteDestination(StringBuilder markdown, string address)
     {
         bool plain = address.Length > 0;
-        foreach (char c in address)
-            if (c is ' ' or '(' or ')' or '<' or '>' or '\\' || char.IsControl(c)) { plain = false; break; }
+        foreach (char character in address)
+        {
+            if (character is ' ' or '(' or ')' or '<' or '>' or '\\' || char.IsControl(character))
+            {
+                plain = false;
+                break;
+            }
+        }
+
         if (plain)
         {
-            sb.Append(address);
+            markdown.Append(address);
             return;
         }
-        sb.Append('<');
-        foreach (char c in address)
+
+        markdown.Append('<');
+        foreach (char character in address)
         {
-            if (c is '<' or '>' or '\\') sb.Append('\\');
-            sb.Append(char.IsControl(c) ? ' ' : c);
+            if (character is '<' or '>' or '\\')
+            {
+                markdown.Append('\\');
+            }
+
+            markdown.Append(char.IsControl(character) ? ' ' : character);
         }
-        sb.Append('>');
+
+        markdown.Append('>');
     }
 }

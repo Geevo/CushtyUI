@@ -7,7 +7,8 @@ public sealed partial class ElementTree<TMsg>
     private int _toastStack = -1;  // the Toasts() overlay found by the last update, or -1
     private int _toastReturn = -1; // where F6 came from
 
-    private ToastState? Toasts => _toastStack >= 0 && _nodes[_toastStack].Alive ? _controls[_toastStack] as ToastState : null;
+    private ToastState? Toasts =>
+        _toastStack >= 0 && _nodes[_toastStack].Alive ? _controls[_toastStack] as ToastState : null;
 
     /// <summary>When a toast times out or a leaving one is removed, or +inf.</summary>
     public double ToastTimerDue => Toasts?.NextDue() ?? double.PositiveInfinity;
@@ -15,25 +16,49 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>Times toasts out and removes those done leaving; a timeout is a message the host takes.</summary>
     public void ToastTimer(double now)
     {
-        if (Toasts is not { } state) return;
+        if (Toasts is not { } state)
+        {
+            return;
+        }
+
         _now = now;
-        if (state.Expire(now, out bool changed)) QueueMessage(_clicks[_toastStack]);
-        if (changed) _renderRequested = true;
+        if (state.Expire(now, out bool changed))
+        {
+            QueueMessage(_clicks[_toastStack]);
+        }
+
+        if (changed)
+        {
+            _renderRequested = true;
+        }
     }
 
     // After an update, the pointer or the focus moving: start, pause or resume the timers.
     private void SyncToasts()
     {
-        if (Toasts is not { } state) return;
-        bool paused = (_hovered >= 0 && IsInside(_hovered, _toastStack)) || (_focused >= 0 && IsInside(_focused, _toastStack));
-        if (state.Sync(_now, paused)) _renderRequested = true; // a toast came in: describe it again at rest, and it springs there
+        if (Toasts is not { } state)
+        {
+            return;
+        }
+
+        bool paused = (_hovered >= 0 && IsInside(_hovered, _toastStack))
+            || (_focused >= 0 && IsInside(_focused, _toastStack));
+        if (state.Sync(_now, paused))
+        {
+            _renderRequested = true; // a toast came in: describe it again at rest, and it springs there
+        }
     }
 
     // A toast's action or close button: the toast leaves and the app hears which.
-    private void PrepareToastClick(int n)
+    private void PrepareToastClick(int node)
     {
-        if (_nodes[n].Part is not (ControlPart.ToastAction or ControlPart.ToastClose) || _controls[n] is not ToastState state) return;
-        state.Pressed(_nodes[n].OptionIndex, _nodes[n].Part == ControlPart.ToastAction, _now);
+        if (_nodes[node].Part is not (ControlPart.ToastAction or ControlPart.ToastClose)
+            || _controls[node] is not ToastState state)
+        {
+            return;
+        }
+
+        state.Pressed(_nodes[node].OptionIndex, _nodes[node].Part == ControlPart.ToastAction, _now);
     }
 
     /// <summary>
@@ -42,7 +67,11 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool ToastKey(double now)
     {
-        if (Toasts is null) return false;
+        if (Toasts is null)
+        {
+            return false;
+        }
+
         _now = now;
         LastCommands = 0;
         if (_focused >= 0 && IsInside(_focused, _toastStack))
@@ -54,17 +83,24 @@ public sealed partial class ElementTree<TMsg>
         }
         // The newest toast that isn't leaving: the last child that takes the focus.
         int target = -1;
-        for (int t = _nodes[_toastStack].FirstChild; t >= 0; t = _nodes[t].NextSibling)
+        for (int toast = _nodes[_toastStack].FirstChild; toast >= 0; toast = _nodes[toast].NextSibling)
         {
-            int end = NextOutside(t);
-            for (int n = t; n >= 0 && n != end; n = NextPreOrder(n))
-                if (IsFocusable(n))
+            int end = NextOutside(toast);
+            for (int node = toast; node >= 0 && node != end; node = NextPreOrder(node))
+            {
+                if (IsFocusable(node))
                 {
-                    target = n;
+                    target = node;
                     break;
                 }
+            }
         }
-        if (target < 0) return false;
+
+        if (target < 0)
+        {
+            return false;
+        }
+
         _toastReturn = _focused;
         SetFocus(target);
         return true;

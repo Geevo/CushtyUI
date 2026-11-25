@@ -1,6 +1,6 @@
-using GpuCs.Platform;
 using System.Globalization;
 using System.Text;
+using GpuCs.Platform;
 
 namespace GpuCs.UI;
 
@@ -13,7 +13,9 @@ public enum Role : byte
 {
     /// <summary>Not set: worked out from the element (see <see cref="Role"/>).</summary>
     None,
-    /// <summary>A plain container. Left out of the semantic tree unless it has a label; its children are kept.</summary>
+    /// <summary>
+    /// A plain container. Left out of the semantic tree unless it has a label; its children are kept.
+    /// </summary>
     Group,
     /// <summary>Drawn but not meaningful (a check mark, an icon next to a label): left out with its subtree.</summary>
     Decoration,
@@ -30,7 +32,9 @@ public enum Role : byte
     Menu,
     MenuItem,
     Tooltip,
-    /// <summary>An <c>Image</c>. Named by its <c>Label</c>; one that says nothing should be a <see cref="Decoration"/>.</summary>
+    /// <summary>
+    /// An <c>Image</c>. Named by its <c>Label</c>; one that says nothing should be a <see cref="Decoration"/>.
+    /// </summary>
     Image,
     /// <summary>A <c>Span</c> with <c>OnClick</c>: an inline link, a child of its paragraph's text.</summary>
     Link,
@@ -60,7 +64,9 @@ public enum Role : byte
     Dialog,
     /// <summary>A dialog that tells or asks (<c>MessageBox</c>, <c>Confirm</c>).</summary>
     Alert,
-    /// <summary>A <c>Split</c>'s divider: its value is the first pane's size, between a minimum and a maximum.</summary>
+    /// <summary>
+    /// A <c>Split</c>'s divider: its value is the first pane's size, between a minimum and a maximum.
+    /// </summary>
     Separator,
     /// <summary>A <c>TreeView</c>.</summary>
     Tree,
@@ -82,9 +88,13 @@ public enum Role : byte
     Notification,
     /// <summary>A <c>Banner</c> that informs: announced politely when it appears.</summary>
     Status,
-    /// <summary>An item of a <see cref="List"/> that is neither an option nor a row: a chip in a <c>ChipField</c>.</summary>
+    /// <summary>
+    /// An item of a <see cref="List"/> that is neither an option nor a row: a chip in a <c>ChipField</c>.
+    /// </summary>
     ListItem,
-    /// <summary>A heading over a part of the window: a list's title, a dialog's section. Screen readers jump between them.</summary>
+    /// <summary>
+    /// A heading over a part of the window: a list's title, a dialog's section. Screen readers jump between them.
+    /// </summary>
     Heading,
     /// <summary>A row of buttons that act on something (a list's selection, an editor's text).</summary>
     ToolBar,
@@ -107,7 +117,8 @@ internal enum ControlPart : byte
     CalGrid, CalDay, CalPrev, CalNext, ColorPad,
     // an expander (its header button and its body), a toast stack and a toast, a combo box (its text and
     // list), a chip field and a chip (its remove button).
-    Expander, ExpanderHeader, ExpanderBody, Accordion, Banner, BannerClose, Toasts, Toast, ToastAction, ToastClose, Combo, ComboList, ComboOption, ChipField, Chip, ChipRemove,
+    Expander, ExpanderHeader, ExpanderBody, Accordion, Banner, BannerClose, Toasts, Toast, ToastAction, ToastClose,
+    Combo, ComboList, ComboOption, ChipField, Chip, ChipRemove,
     // a rich-text editor and the paragraph of one of its blocks (OptionIndex holds the block).
     RichText, RichBlock,
     // A labelled field: its label, the app's control, and an error or hint under it.
@@ -137,7 +148,9 @@ public enum SemanticState : uint
     Disabled = 128,
     /// <summary>An image still loading.</summary>
     Busy = 256,
-    /// <summary>An image that failed to load (nothing is drawn), or a field whose value is wrong (<c>Error</c>, <c>Field</c>).</summary>
+    /// <summary>
+    /// An image that failed to load (nothing is drawn), or a field whose value is wrong (<c>Error</c>, <c>Field</c>).
+    /// </summary>
     Invalid = 512,
     /// <summary>Has a context menu (<c>OnContextMenu</c>): right click, the Menu key or Shift+F10 opens it.</summary>
     ContextMenu = 1024,
@@ -157,11 +170,15 @@ public enum SemanticState : uint
     Default = 131072,
     /// <summary>A checkbox that is partly checked (<c>Checked(null)</c>).</summary>
     Mixed = 262144,
-    /// <summary>The open dialog that holds the keyboard and pointer: what's outside it can't be reached until it shuts.</summary>
+    /// <summary>
+    /// The open dialog that holds the keyboard and pointer: what's outside it can't be reached until it shuts.
+    /// </summary>
     Modal = 524288,
 }
 
-/// <summary>One element of the semantic tree: what it is, what it is called, its state and where it is on screen.</summary>
+/// <summary>
+/// One element of the semantic tree: what it is, what it is called, its state and where it is on screen.
+/// </summary>
 /// <param name="VisualId">The element's visual id (stable while the element lives).</param>
 /// <param name="Parent">Index of the parent in the list, or -1 for the window.</param>
 /// <param name="Depth">Depth in the semantic tree (the window is 0).</param>
@@ -176,12 +193,28 @@ public enum SemanticState : uint
 /// <param name="Caret">A text field's caret (UTF-16 index into <see cref="Value"/>), or -1.</param>
 /// <param name="Anchor">A text field's selection anchor (the selection runs between it and the caret), or -1.</param>
 public sealed record SemanticNode(
-    int VisualId, int Parent, int Depth, Role Role, string Name, string? Value, SemanticState State,
-    RectF Bounds, float Opacity, int? Key, float Min = 0, float Max = 0, float Step = 0, int Caret = -1, int Anchor = -1)
+    int VisualId,
+    int Parent,
+    int Depth,
+    Role Role,
+    string Name,
+    string? Value,
+    SemanticState State,
+    RectF Bounds,
+    float Opacity,
+    int? Key,
+    float Min = 0,
+    float Max = 0,
+    float Step = 0,
+    int Caret = -1,
+    int Anchor = -1)
 {
     public bool Is(SemanticState state) => (State & state) == state;
 
-    /// <summary>What a screen reader says after the name: <c>Description()</c>, a <c>DescribedBy()</c> element's text, or a tooltip.</summary>
+    /// <summary>
+    /// What a screen reader says after the name: <c>Description()</c>, a <c>DescribedBy()</c> element's text, or a
+    /// tooltip.
+    /// </summary>
     public string Description { get; init; } = "";
 
     /// <summary>Visual id of the element whose text names this one (<c>LabelledBy()</c>), or 0.</summary>
@@ -190,7 +223,9 @@ public sealed record SemanticNode(
     /// <summary>Visual id of the element whose text describes this one (<c>DescribedBy()</c>), or 0.</summary>
     public int DescribedBy { get; init; }
 
-    /// <summary>A link's characters in its paragraph's text (its parent's name): UTF-16 start, or -1 when not a link.</summary>
+    /// <summary>
+    /// A link's characters in its paragraph's text (its parent's name): UTF-16 start, or -1 when not a link.
+    /// </summary>
     public int LinkStart { get; init; } = -1;
 
     /// <summary>A link's end (exclusive) in its paragraph's text.</summary>
@@ -199,7 +234,10 @@ public sealed record SemanticNode(
     /// <summary>Text that holds several lines (a rich-text editor); a text field otherwise holds one.</summary>
     public bool MultiLine { get; init; }
 
-    /// <summary>A rich-text editor's formatted runs in <see cref="Value"/>, in order; text between them is plain. Null elsewhere.</summary>
+    /// <summary>
+    /// A rich-text editor's formatted runs in <see cref="Value"/>, in order; text between them is plain. Null
+    /// elsewhere.
+    /// </summary>
     public IReadOnlyList<TextAttributeRun>? TextRuns { get; init; }
 
     /// <summary>A rich-text link's address; null for anything else.</summary>
@@ -214,22 +252,26 @@ public sealed record SemanticNode(
     /// <summary>The keyboard shortcut that does what activating it does (<c>Shortcut()</c>), or none.</summary>
     public KeyChord Shortcut { get; init; }
 
-    /// <summary>A control that a screen reader can't name: it needs text, a <c>Label()</c> or a <c>LabelledBy()</c>.</summary>
+    /// <summary>
+    /// A control that a screen reader can't name: it needs text, a <c>Label()</c> or a <c>LabelledBy()</c>.
+    /// </summary>
     public bool Unnamed => Name.Length == 0 && Semantics.NeedsName(Role);
 
     /// <summary>One line: role, quoted name, value, states, key, id and bounds.</summary>
     public override string ToString()
     {
-        var sb = new StringBuilder();
-        Semantics.AppendLine(sb, this, indent: false);
-        return sb.ToString();
+        var builder = new StringBuilder();
+        Semantics.AppendLine(builder, this, indent: false);
+        return builder.ToString();
     }
 }
 
 /// <summary>Something that can describe its elements as a semantic tree (an <see cref="ElementTree{TMsg}"/>).</summary>
 public interface ISemanticTree
 {
-    /// <summary>The semantic tree in pre-order, window first. Allocates: for tools, tests and accessibility, not per frame.</summary>
+    /// <summary>
+    /// The semantic tree in pre-order, window first. Allocates: for tools, tests and accessibility, not per frame.
+    /// </summary>
     IReadOnlyList<SemanticNode> GetSemantics();
 
     /// <summary>Visual id of the keyboard-focused element, or -1.</summary>
@@ -283,13 +325,19 @@ public interface ISemanticActions
     /// <summary>Sets a text field's selection (UTF-16 indexes; equal for a plain caret).</summary>
     bool Select(int visualId, int anchor, int caret);
 
-    /// <summary>Moves a slider or other stepped control one step forward (+1) or back (-1), as an arrow key would.</summary>
+    /// <summary>
+    /// Moves a slider or other stepped control one step forward (+1) or back (-1), as an arrow key would.
+    /// </summary>
     bool Step(int visualId, int steps) => false;
 
-    /// <summary>Expands (true) or collapses (false) an expandable element: a click on it if it is in the other state.</summary>
+    /// <summary>
+    /// Expands (true) or collapses (false) an expandable element: a click on it if it is in the other state.
+    /// </summary>
     bool Expand(int visualId, bool expand) => false;
 
-    /// <summary>Scrolls each scroller the element is in so it shows (AT-SPI's ScrollTo, UIA's ScrollIntoView).</summary>
+    /// <summary>
+    /// Scrolls each scroller the element is in so it shows (AT-SPI's ScrollTo, UIA's ScrollIntoView).
+    /// </summary>
     bool ScrollIntoView(int visualId) => false;
 }
 
@@ -297,7 +345,7 @@ public interface ISemanticActions
 /// A run of a text's characters with the same formatting (UTF-16 offsets into the node's value; end exclusive): a
 /// rich-text editor's marks, and whether its words are marked misspelled.
 /// </summary>
-public readonly record struct TextAttributeRun(int Start, int End, GpuCs.Text.RichMark Marks, bool Misspelled = false);
+public readonly record struct TextAttributeRun(int Start, int End, Text.RichMark Marks, bool Misspelled = false);
 
 /// <summary>Formatting and lookup over a semantic tree.</summary>
 public static class Semantics
@@ -322,11 +370,20 @@ public static class Semantics
         _ => role.ToString().ToLowerInvariant(),
     };
 
-    /// <summary>Parses a role name as <see cref="Dump"/> writes it ("checkbox", "menuitem"), case-insensitively.</summary>
+    /// <summary>
+    /// Parses a role name as <see cref="Dump"/> writes it ("checkbox", "menuitem"), case-insensitively.
+    /// </summary>
     public static bool TryParseRole(string text, out Role role)
     {
-        foreach (Role r in Enum.GetValues<Role>())
-            if (string.Equals(RoleName(r), text, StringComparison.OrdinalIgnoreCase)) { role = r; return true; }
+        foreach (Role candidate in Enum.GetValues<Role>())
+        {
+            if (string.Equals(RoleName(candidate), text, StringComparison.OrdinalIgnoreCase))
+            {
+                role = candidate;
+                return true;
+            }
+        }
+
         role = Role.None;
         return false;
     }
@@ -338,141 +395,338 @@ public static class Semantics
     /// </summary>
     public static string Dump(IReadOnlyList<SemanticNode> nodes)
     {
-        var sb = new StringBuilder();
-        foreach (SemanticNode n in nodes) AppendLine(sb, n, indent: true);
-        return sb.ToString();
+        var builder = new StringBuilder();
+        foreach (SemanticNode node in nodes)
+        {
+            AppendLine(builder, node, indent: true);
+        }
+
+        return builder.ToString();
     }
 
     /// <summary>
     /// <see cref="Dump(IReadOnlyList{SemanticNode})"/> with each run of three or more hidden siblings (rows
     /// scrolled off screen, a closed page's parts) as its first, in full, and one line naming the rest:
-    /// <c>… 24 more hidden: "Row 3", "Row 4", … "Row 26"</c>. A scrolled list's off-screen rows were most of a page's dump.
+    /// <c>… 24 more hidden: "Row 3", "Row 4", … "Row 26"</c>. A scrolled list's off-screen rows were most of a page's
+    /// dump.
     /// </summary>
     public static string DumpFolded(IReadOnlyList<SemanticNode> nodes)
     {
-        var sb = new StringBuilder();
-        int i = 0;
-        while (i < nodes.Count)
+        var builder = new StringBuilder();
+        int index = 0;
+        while (index < nodes.Count)
         {
-            SemanticNode n = nodes[i];
-            int end = SubtreeEnd(nodes, i);
-            if (!n.Is(SemanticState.Visible))
+            SemanticNode node = nodes[index];
+            int end = SubtreeEnd(nodes, index);
+            if (!node.Is(SemanticState.Visible))
             {
                 // The run of hidden siblings starting here, each with its subtree.
-                int runEnd = end, count = 1;
-                while (runEnd < nodes.Count && nodes[runEnd].Depth == n.Depth && !nodes[runEnd].Is(SemanticState.Visible))
+                int runEnd = end;
+                int count = 1;
+                while (runEnd < nodes.Count
+                    && nodes[runEnd].Depth == node.Depth
+                    && !nodes[runEnd].Is(SemanticState.Visible))
                 {
                     runEnd = SubtreeEnd(nodes, runEnd);
                     count++;
                 }
+
                 if (count >= 3)
                 {
-                    for (int k = i; k < end; k++) AppendLine(sb, nodes[k], indent: true);
-                    sb.Append(' ', n.Depth * 2).Append("… ").Append((count - 1).ToString(CultureInfo.InvariantCulture)).Append(" more hidden");
+                    for (int inner = index; inner < end; inner++)
+                    {
+                        AppendLine(builder, nodes[inner], indent: true);
+                    }
+
+                    builder.Append(' ', node.Depth * 2)
+                        .Append("… ")
+                        .Append((count - 1).ToString(CultureInfo.InvariantCulture))
+                        .Append(" more hidden");
                     var labels = new List<string>();
-                    for (int k = end; k < runEnd; k = SubtreeEnd(nodes, k))
-                        if (LabelOf(nodes, k) is { Length: > 0 } label) labels.Add(label);
-                    for (int k = 0; k < labels.Count && k < 2; k++) sb.Append(k == 0 ? ": " : ", ").Append(Quote(labels[k]));
-                    if (labels.Count == 3) sb.Append(", ").Append(Quote(labels[2]));
-                    else if (labels.Count > 3) sb.Append(", … ").Append(Quote(labels[^1]));
-                    sb.Append(" (dump all lists them)\n");
-                    i = runEnd;
+                    for (int sibling = end; sibling < runEnd; sibling = SubtreeEnd(nodes, sibling))
+                    {
+                        if (LabelOf(nodes, sibling) is { Length: > 0 } label)
+                        {
+                            labels.Add(label);
+                        }
+                    }
+
+                    for (int shownLabel = 0; shownLabel < labels.Count && shownLabel < 2; shownLabel++)
+                    {
+                        builder.Append(shownLabel == 0 ? ": " : ", ").Append(Quote(labels[shownLabel]));
+                    }
+
+                    if (labels.Count == 3)
+                    {
+                        builder.Append(", ").Append(Quote(labels[2]));
+                    }
+                    else if (labels.Count > 3)
+                    {
+                        builder.Append(", … ").Append(Quote(labels[^1]));
+                    }
+
+                    builder.Append(" (dump all lists them)\n");
+                    index = runEnd;
                     continue;
                 }
             }
-            AppendLine(sb, n, indent: true);
-            i++;
+
+            AppendLine(builder, node, indent: true);
+            index++;
         }
-        return sb.ToString();
+
+        return builder.ToString();
     }
 
-    private static int SubtreeEnd(IReadOnlyList<SemanticNode> nodes, int i)
+    private static int SubtreeEnd(IReadOnlyList<SemanticNode> nodes, int start)
     {
-        int end = i + 1;
-        while (end < nodes.Count && nodes[end].Depth > nodes[i].Depth) end++;
+        int end = start + 1;
+        while (end < nodes.Count && nodes[end].Depth > nodes[start].Depth)
+        {
+            end++;
+        }
+
         return end;
     }
 
     /// <summary>A node's own name, else the first name in its subtree (a row's text), cut at 40 characters.</summary>
-    private static string LabelOf(IReadOnlyList<SemanticNode> nodes, int i)
+    private static string LabelOf(IReadOnlyList<SemanticNode> nodes, int start)
     {
-        int end = SubtreeEnd(nodes, i);
-        for (int k = i; k < end; k++)
-            if (nodes[k].Name is { Length: > 0 } name) return name.Length <= 40 ? name : string.Concat(name.AsSpan(0, 39), "…");
+        int end = SubtreeEnd(nodes, start);
+        for (int inner = start; inner < end; inner++)
+        {
+            if (nodes[inner].Name is { Length: > 0 } name)
+            {
+                return name.Length <= 40 ? name : string.Concat(name.AsSpan(0, 39), "…");
+            }
+        }
+
         return "";
     }
 
-    /// <summary>Roles a user operates, which a screen reader can't present without a name, and images (which need alt text or <c>Role(Decoration)</c>).</summary>
+    /// <summary>
+    /// Roles a user operates, which a screen reader can't present without a name, and images (which need alt text or
+    /// <c>Role(Decoration)</c>).
+    /// </summary>
     public static bool NeedsName(Role role) =>
-        role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider or Role.TextField or Role.MenuItem or Role.Image or Role.Link
-            or Role.SpinButton or Role.PasswordText or Role.RadioButton or Role.ComboBox or Role.Option or Role.Tab or Role.CheckMenuItem or Role.Dialog or Role.Alert;
+        role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider or Role.TextField or Role.MenuItem
+            or Role.Image or Role.Link or Role.SpinButton or Role.PasswordText or Role.RadioButton or Role.ComboBox
+            or Role.Option or Role.Tab or Role.CheckMenuItem or Role.Dialog or Role.Alert;
 
-    /// <summary>Every control in the tree that has no name, for a check that an app is usable with a screen reader.</summary>
+    /// <summary>
+    /// Every control in the tree that has no name, for a check that an app is usable with a screen reader.
+    /// </summary>
     public static List<SemanticNode> FindUnnamed(IReadOnlyList<SemanticNode> nodes)
     {
         var found = new List<SemanticNode>();
-        foreach (SemanticNode n in nodes)
-            if (n.Unnamed) found.Add(n);
+        foreach (SemanticNode node in nodes)
+        {
+            if (node.Unnamed)
+            {
+                found.Add(node);
+            }
+        }
+
         return found;
     }
 
-    internal static void AppendLine(StringBuilder sb, SemanticNode n, bool indent)
+    internal static void AppendLine(StringBuilder builder, SemanticNode node, bool indent)
     {
-        if (indent) sb.Append(' ', n.Depth * 2);
-        sb.Append(RoleName(n.Role));
-        if (n.Name.Length > 0) sb.Append(' ').Append(Quote(n.Name));
-        else if (n.Unnamed) sb.Append(" unnamed");
-        if (n.Description.Length > 0) sb.Append(" description=").Append(Quote(n.Description));
-        if (n.Value != null)
+        if (indent)
         {
-            sb.Append(" value=");
-            if (n.Role == Role.Slider)
-                sb.Append(n.Value).Append(" range=").Append(Num(n.Min)).Append("..").Append(Num(n.Max));
-            else sb.Append(Quote(n.Value));
+            builder.Append(' ', node.Depth * 2);
         }
-        if (n.Role is Role.Checkbox) sb.Append(n.Is(SemanticState.Checked) ? " checked" : n.Is(SemanticState.Mixed) ? " mixed" : " unchecked");
-        if (n.Role is Role.Switch) sb.Append(n.Is(SemanticState.Checked) ? " on" : " off");
-        if (n.Role is Role.CheckMenuItem) sb.Append(n.Is(SemanticState.Checked) ? " checked" : " unchecked");
-        if (n.Role is Role.TreeItem && n.Level > 0) sb.Append(" level=").Append(n.Level);
-        if (n.Role is Role.MenuItem or Role.TreeItem && n.Is(SemanticState.Expandable)) sb.Append(n.Is(SemanticState.Expanded) ? " expanded" : " collapsed");
-        if (n.Role is Role.RadioButton) sb.Append(n.Is(SemanticState.Checked) ? " checked" : " unchecked");
-        if (n.Is(SemanticState.Selected)) sb.Append(" selected");
-        if (n.Role is Role.ComboBox) sb.Append(n.Is(SemanticState.Expanded) ? " expanded" : " collapsed");
-        if (n.Is(SemanticState.Default)) sb.Append(" default");
-        if (n.Is(SemanticState.Placeholder)) sb.Append(" placeholder");
-        if (n.Is(SemanticState.Disabled)) sb.Append(" disabled");
-        if (n.Is(SemanticState.Busy)) sb.Append(" loading");
-        if (n.Is(SemanticState.Invalid)) sb.Append(n.Role == Role.Image ? " failed" : " invalid");
-        if (!n.Shortcut.IsNone) sb.Append(" shortcut=").Append(n.Shortcut.ToString());
-        if (n.Is(SemanticState.ContextMenu)) sb.Append(" menu");
-        if (n.Is(SemanticState.Draggable)) sb.Append(" draggable");
-        if (n.Is(SemanticState.DropTarget)) sb.Append(" drop");
-        if (n.Is(SemanticState.Focused)) sb.Append(" focused");
-        if (n.Is(SemanticState.Focusable) && !n.Is(SemanticState.Focused)) sb.Append(" focusable");
-        if (n.Is(SemanticState.Hovered)) sb.Append(" hovered");
-        if (n.Is(SemanticState.Pressed)) sb.Append(" pressed");
-        if (!n.Is(SemanticState.Visible)) sb.Append(" hidden");
-        else if (n.Opacity < 0.999f) sb.Append(" opacity=").Append(Num(n.Opacity));
-        if (n.Key is int key) sb.Append(" key=").Append(key.ToString(CultureInfo.InvariantCulture));
-        sb.Append(" #").Append(n.VisualId.ToString(CultureInfo.InvariantCulture));
-        RectF b = n.Bounds;
-        sb.Append(" [").Append(Num(b.X)).Append(',').Append(Num(b.Y)).Append(' ')
-          .Append(Num(b.Width)).Append('x').Append(Num(b.Height)).Append(']').Append('\n');
+
+        builder.Append(RoleName(node.Role));
+        if (node.Name.Length > 0)
+        {
+            builder.Append(' ').Append(Quote(node.Name));
+        }
+        else if (node.Unnamed)
+        {
+            builder.Append(" unnamed");
+        }
+
+        if (node.Description.Length > 0)
+        {
+            builder.Append(" description=").Append(Quote(node.Description));
+        }
+
+        if (node.Value != null)
+        {
+            builder.Append(" value=");
+            if (node.Role == Role.Slider)
+            {
+                builder.Append(node.Value).Append(" range=").Append(Num(node.Min)).Append("..").Append(Num(node.Max));
+            }
+            else
+            {
+                builder.Append(Quote(node.Value));
+            }
+        }
+
+        if (node.Role is Role.Checkbox)
+        {
+            if (node.Is(SemanticState.Checked))
+            {
+                builder.Append(" checked");
+            }
+            else if (node.Is(SemanticState.Mixed))
+            {
+                builder.Append(" mixed");
+            }
+            else
+            {
+                builder.Append(" unchecked");
+            }
+        }
+
+        if (node.Role is Role.Switch)
+        {
+            builder.Append(node.Is(SemanticState.Checked) ? " on" : " off");
+        }
+
+        if (node.Role is Role.CheckMenuItem)
+        {
+            builder.Append(node.Is(SemanticState.Checked) ? " checked" : " unchecked");
+        }
+
+        if (node.Role is Role.TreeItem && node.Level > 0)
+        {
+            builder.Append(" level=").Append(node.Level);
+        }
+
+        if (node.Role is Role.MenuItem or Role.TreeItem && node.Is(SemanticState.Expandable))
+        {
+            builder.Append(node.Is(SemanticState.Expanded) ? " expanded" : " collapsed");
+        }
+
+        if (node.Role is Role.RadioButton)
+        {
+            builder.Append(node.Is(SemanticState.Checked) ? " checked" : " unchecked");
+        }
+
+        if (node.Is(SemanticState.Selected))
+        {
+            builder.Append(" selected");
+        }
+
+        if (node.Role is Role.ComboBox)
+        {
+            builder.Append(node.Is(SemanticState.Expanded) ? " expanded" : " collapsed");
+        }
+
+        if (node.Is(SemanticState.Default))
+        {
+            builder.Append(" default");
+        }
+
+        if (node.Is(SemanticState.Placeholder))
+        {
+            builder.Append(" placeholder");
+        }
+
+        if (node.Is(SemanticState.Disabled))
+        {
+            builder.Append(" disabled");
+        }
+
+        if (node.Is(SemanticState.Busy))
+        {
+            builder.Append(" loading");
+        }
+
+        if (node.Is(SemanticState.Invalid))
+        {
+            builder.Append(node.Role == Role.Image ? " failed" : " invalid");
+        }
+
+        if (!node.Shortcut.IsNone)
+        {
+            builder.Append(" shortcut=").Append(node.Shortcut.ToString());
+        }
+
+        if (node.Is(SemanticState.ContextMenu))
+        {
+            builder.Append(" menu");
+        }
+
+        if (node.Is(SemanticState.Draggable))
+        {
+            builder.Append(" draggable");
+        }
+
+        if (node.Is(SemanticState.DropTarget))
+        {
+            builder.Append(" drop");
+        }
+
+        if (node.Is(SemanticState.Focused))
+        {
+            builder.Append(" focused");
+        }
+
+        if (node.Is(SemanticState.Focusable) && !node.Is(SemanticState.Focused))
+        {
+            builder.Append(" focusable");
+        }
+
+        if (node.Is(SemanticState.Hovered))
+        {
+            builder.Append(" hovered");
+        }
+
+        if (node.Is(SemanticState.Pressed))
+        {
+            builder.Append(" pressed");
+        }
+
+        if (!node.Is(SemanticState.Visible))
+        {
+            builder.Append(" hidden");
+        }
+        else if (node.Opacity < 0.999f)
+        {
+            builder.Append(" opacity=").Append(Num(node.Opacity));
+        }
+
+        if (node.Key is int key)
+        {
+            builder.Append(" key=").Append(key.ToString(CultureInfo.InvariantCulture));
+        }
+
+        builder.Append(" #").Append(node.VisualId.ToString(CultureInfo.InvariantCulture));
+        RectF bounds = node.Bounds;
+        builder.Append(" [").Append(Num(bounds.X)).Append(',').Append(Num(bounds.Y)).Append(' ')
+          .Append(Num(bounds.Width)).Append('x').Append(Num(bounds.Height)).Append(']').Append('\n');
     }
 
-    private static string Num(float v) => MathF.Round(v, 1).ToString("0.#", CultureInfo.InvariantCulture);
+    private static string Num(float value) => MathF.Round(value, 1).ToString("0.#", CultureInfo.InvariantCulture);
 
-    private static string Quote(string s)
+    private static string Quote(string text)
     {
-        var sb = new StringBuilder(s.Length + 2).Append('"');
-        foreach (char c in s)
+        var quoted = new StringBuilder(text.Length + 2).Append('"');
+        foreach (char character in text)
         {
-            if (c == '"' || c == '\\') sb.Append('\\').Append(c);
-            else if (c == '\n') sb.Append("\\n");
-            else if (c < ' ') sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
-            else sb.Append(c);
+            if (character is '"' or '\\')
+            {
+                quoted.Append('\\').Append(character);
+            }
+            else if (character == '\n')
+            {
+                quoted.Append("\\n");
+            }
+            else if (character < ' ')
+            {
+                quoted.Append("\\u").Append(((int)character).ToString("x4", CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                quoted.Append(character);
+            }
         }
-        return sb.Append('"').ToString();
+
+        return quoted.Append('"').ToString();
     }
 
     /// <summary>
@@ -482,8 +736,14 @@ public static class Semantics
     public static List<SemanticNode> FindAll(IReadOnlyList<SemanticNode> nodes, string? name, Role role = Role.None)
     {
         var found = new List<SemanticNode>();
-        foreach (SemanticNode n in nodes)
-            if ((role == Role.None || n.Role == role) && (name == null || n.Name == name)) found.Add(n);
+        foreach (SemanticNode node in nodes)
+        {
+            if ((role == Role.None || node.Role == role) && (name == null || node.Name == name))
+            {
+                found.Add(node);
+            }
+        }
+
         return found;
     }
 
@@ -500,77 +760,155 @@ public static class Semantics
         int typos = Math.Max(2, name.Length / 3);
         for (int i = 0; i < nodes.Count; i++)
         {
-            SemanticNode n = nodes[i];
-            if (n.Name.Length == 0) continue;
+            SemanticNode node = nodes[i];
+            if (node.Name.Length == 0)
+            {
+                continue;
+            }
+
             int score;
-            string other = n.Name.ToLowerInvariant();
-            if (n.Name == name) score = 0;                    // only the role was wrong
-            else if (other == lower) score = 1;
-            else if (lower.Length > 1 && other.Length <= 3 * lower.Length + 8 && lower.Length <= 3 * other.Length + 8 // not a paragraph that says it
-                     && (other.Contains(lower, StringComparison.Ordinal) || lower.Contains(other, StringComparison.Ordinal)))
+            string other = node.Name.ToLowerInvariant();
+            if (node.Name == name)
+            {
+                score = 0;                    // only the role was wrong
+            }
+            else if (other == lower)
+            {
+                score = 1;
+            }
+            else if (lower.Length > 1
+                && other.Length <= (3 * lower.Length) + 8
+                && lower.Length <= (3 * other.Length) + 8 // not a paragraph that says it
+                && (other.Contains(lower, StringComparison.Ordinal) || lower.Contains(other, StringComparison.Ordinal)))
+            {
                 score = 2 + Math.Min(Math.Abs(other.Length - lower.Length), 20);
-            else if (Distance(lower, other, typos) is int d and >= 0) score = 30 + d;
-            else continue;
-            if (role != Role.None && n.Role != role && score > 0) score += 1;
-            if (!n.Is(SemanticState.Visible)) score += 10; // scrolled away still beats a worse match: click scrolls to it
-            scored.Add((score, i, n));
+            }
+            else if (Distance(lower, other, typos) is int distance and >= 0)
+            {
+                score = 30 + distance;
+            }
+            else
+            {
+                continue;
+            }
+
+            if (role != Role.None && node.Role != role && score > 0)
+            {
+                score += 1;
+            }
+
+            if (!node.Is(SemanticState.Visible))
+            {
+                score += 10; // scrolled away still beats a worse match: click scrolls to it
+            }
+
+            scored.Add((score, i, node));
         }
-        if (scored.Count == 0) return " Nothing on the page is named like it; `dump` lists every element.";
-        scored.Sort((a, b) => a.Score != b.Score ? a.Score.CompareTo(b.Score) : a.Order.CompareTo(b.Order));
-        var sb = new StringBuilder(" Did you mean:");
+
+        if (scored.Count == 0)
+        {
+            return " Nothing on the page is named like it; `dump` lists every element.";
+        }
+
+        scored.Sort((first, second) => first.Score != second.Score
+            ? first.Score.CompareTo(second.Score)
+            : first.Order.CompareTo(second.Order));
+        var message = new StringBuilder(" Did you mean:");
         var seen = new HashSet<string>();
         int shown = 0;
-        foreach ((_, _, SemanticNode n) in scored)
+        foreach ((_, _, SemanticNode node) in scored)
         {
             var line = new StringBuilder();
-            AppendLine(line, n, indent: false);
+            AppendLine(line, node, indent: false);
             string text = line.ToString().TrimEnd();
-            if (!seen.Add(text)) continue;
-            sb.Append("\n  ").Append(text);
-            if (++shown == max) break;
+            if (!seen.Add(text))
+            {
+                continue;
+            }
+
+            message.Append("\n  ").Append(text);
+            if (++shown == max)
+            {
+                break;
+            }
         }
-        if (scored.Count > shown) sb.Append("\n  (").Append(scored.Count - shown).Append(" more alike; `dump` lists every element)");
-        return sb.ToString();
+
+        if (scored.Count > shown)
+        {
+            message.Append("\n  (").Append(scored.Count - shown).Append(" more alike; `dump` lists every element)");
+        }
+
+        return message.ToString();
     }
 
     // Edit distance between a and b, or -1 if over limit (bounded, so a long page costs little).
-    private static int Distance(string a, string b, int limit)
+    private static int Distance(string source, string target, int limit)
     {
-        if (Math.Abs(a.Length - b.Length) > limit || b.Length > 128) return -1;
-        Span<int> prev = stackalloc int[b.Length + 1], cur = stackalloc int[b.Length + 1];
-        for (int j = 0; j <= b.Length; j++) prev[j] = j;
-        for (int i = 1; i <= a.Length; i++)
+        if (Math.Abs(source.Length - target.Length) > limit || target.Length > 128)
         {
-            cur[0] = i;
-            int best = i;
-            for (int j = 1; j <= b.Length; j++)
-            {
-                int c = Math.Min(Math.Min(prev[j] + 1, cur[j - 1] + 1), prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
-                cur[j] = c;
-                best = Math.Min(best, c);
-            }
-            if (best > limit) return -1;
-            Span<int> t = prev; prev = cur; cur = t;
+            return -1;
         }
-        return prev[b.Length] <= limit ? prev[b.Length] : -1;
+
+        Span<int> previous = stackalloc int[target.Length + 1];
+        Span<int> current = stackalloc int[target.Length + 1];
+        for (int j = 0; j <= target.Length; j++)
+        {
+            previous[j] = j;
+        }
+
+        for (int i = 1; i <= source.Length; i++)
+        {
+            current[0] = i;
+            int best = i;
+            for (int j = 1; j <= target.Length; j++)
+            {
+                int substitution = source[i - 1] == target[j - 1] ? 0 : 1;
+                int cost = Math.Min(Math.Min(previous[j] + 1, current[j - 1] + 1), previous[j - 1] + substitution);
+                current[j] = cost;
+                best = Math.Min(best, cost);
+            }
+
+            if (best > limit)
+            {
+                return -1;
+            }
+
+            Span<int> swap = previous;
+            previous = current;
+            current = swap;
+        }
+
+        return previous[target.Length] <= limit ? previous[target.Length] : -1;
     }
 
     /// <summary>
-    /// The one element with this name (and role). Throws with the nearest names if there is none (<see cref="Nearest"/>),
-    /// or with the matches if more than one is visible.
+    /// The one element with this name (and role). Throws with the nearest names if there is none (<see
+    /// cref="Nearest"/>), or with the matches if more than one is visible.
     /// </summary>
     private static int? ModalOf(IReadOnlyList<SemanticNode> nodes)
     {
         for (int i = nodes.Count - 1; i >= 0; i--)
-            if (nodes[i].Is(SemanticState.Modal)) return i;
+        {
+            if (nodes[i].Is(SemanticState.Modal))
+            {
+                return i;
+            }
+        }
+
         return null;
     }
 
-    private static bool IsInside(IReadOnlyList<SemanticNode> nodes, SemanticNode n, int ancestor)
+    private static bool IsInside(IReadOnlyList<SemanticNode> nodes, SemanticNode node, int ancestor)
     {
-        for (int p = n.Parent; p >= 0; p = nodes[p].Parent)
-            if (p == ancestor) return true;
-        return ReferenceEquals(nodes[ancestor], n);
+        for (int parent = node.Parent; parent >= 0; parent = nodes[parent].Parent)
+        {
+            if (parent == ancestor)
+            {
+                return true;
+            }
+        }
+
+        return ReferenceEquals(nodes[ancestor], node);
     }
 
     public static SemanticNode Find(IReadOnlyList<SemanticNode> nodes, string name, Role role = Role.None)
@@ -579,32 +917,70 @@ public static class Semantics
         // With a dialog open, what's in it is what can be reached: "Refund" is its button, not the page's behind it.
         if (all.Count > 1 && ModalOf(nodes) is int modal)
         {
-            List<SemanticNode> inside = all.FindAll(n => IsInside(nodes, n, modal));
-            if (inside.Count > 0) all = inside;
+            List<SemanticNode> inside = all.FindAll(node => IsInside(nodes, node, modal));
+            if (inside.Count > 0)
+            {
+                all = inside;
+            }
         }
-        if (all.Count == 1) return all[0];
+
+        if (all.Count == 1)
+        {
+            return all[0];
+        }
+
         if (all.Count > 1)
         {
             SemanticNode? only = null;
             int visible = 0;
-            foreach (SemanticNode n in all)
-                if (n.Is(SemanticState.Visible)) { only = n; visible++; }
-            if (visible == 1) return only!;
-            // A field's label and the field it names: "Email address" means the field, as a click on a label focuses it.
+            foreach (SemanticNode node in all)
+            {
+                if (node.Is(SemanticState.Visible))
+                {
+                    only = node;
+                    visible++;
+                }
+            }
+
+            if (visible == 1)
+            {
+                return only!;
+            }
+            // A field's label and the field it names: "Email address" means the field, as a click on a label focuses
+            // it.
             if (role == Role.None)
             {
                 only = null;
                 int controls = 0;
-                foreach (SemanticNode n in all)
-                    if (n.Role != Role.Text && (visible == 0 || n.Is(SemanticState.Visible))) { only = n; controls++; }
-                if (controls == 1) return only!;
+                foreach (SemanticNode node in all)
+                {
+                    if (node.Role != Role.Text && (visible == 0 || node.Is(SemanticState.Visible)))
+                    {
+                        only = node;
+                        controls++;
+                    }
+                }
+
+                if (controls == 1)
+                {
+                    return only!;
+                }
             }
         }
+
         string what = role == Role.None ? Quote(name) : $"{RoleName(role)} {Quote(name)}";
-        if (all.Count == 0) throw new InvalidOperationException($"No element {what}." + Nearest(nodes, name, role));
+        if (all.Count == 0)
+        {
+            throw new InvalidOperationException($"No element {what}." + Nearest(nodes, name, role));
+        }
         // Several: the matches are what tells them apart, not the whole page.
-        var sb = new StringBuilder($"{all.Count} elements match {what}; give one a distinct label or key, or name a role:");
-        foreach (SemanticNode n in all) sb.Append("\n  ").Append(n.ToString().Trim());
-        throw new InvalidOperationException(sb.ToString());
+        var message = new StringBuilder(
+            $"{all.Count} elements match {what}; give one a distinct label or key, or name a role:");
+        foreach (SemanticNode node in all)
+        {
+            message.Append("\n  ").Append(node.ToString().Trim());
+        }
+
+        throw new InvalidOperationException(message.ToString());
     }
 }

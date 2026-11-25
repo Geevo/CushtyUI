@@ -13,7 +13,9 @@ public enum WindowFrame : byte
     Custom,
 }
 
-/// <summary>What a window can be asked to do by the controls an app draws in place of the system's frame (main thread).</summary>
+/// <summary>
+/// What a window can be asked to do by the controls an app draws in place of the system's frame (main thread).
+/// </summary>
 public interface IWindowControls
 {
     bool IsMaximized { get; }
@@ -26,7 +28,9 @@ public interface IWindowControls
     /// release. False where it can't.
     /// </summary>
     bool BeginMove();
-    /// <summary>The system's window menu (move, size, keep above, close) at a point in the window, logical px.</summary>
+    /// <summary>
+    /// The system's window menu (move, size, keep above, close) at a point in the window, logical px.
+    /// </summary>
     bool ShowWindowMenu(float x, float y);
     /// <summary>
     /// Where the app's maximise button is, in the window's logical px, or an empty rectangle for none. Windows 11 shows

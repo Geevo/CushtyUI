@@ -39,7 +39,9 @@ public sealed class SplitState
     /// </summary>
     public PointerDrag DividerDrag { get; }
 
-    /// <summary>The divider's keys, for <c>OnStep</c>: 10 px per arrow (Shift: 1 px), Home and End to the ends.</summary>
+    /// <summary>
+    /// The divider's keys, for <c>OnStep</c>: 10 px per arrow (Shift: 1 px), Home and End to the ends.
+    /// </summary>
     public StepState DividerSteps { get; }
 
     internal bool Row = true; // the split runs left to right (set by the builder)
@@ -50,8 +52,16 @@ public sealed class SplitState
 
         protected override bool OnDrag()
         {
-            if (Phase == DragPhase.Up) return false;
-            if (Phase == DragPhase.Down) _start = split.Shown;
+            if (Phase == DragPhase.Up)
+            {
+                return false;
+            }
+
+            if (Phase == DragPhase.Down)
+            {
+                _start = split.Shown;
+            }
+
             return split.Set(_start + (split.Row ? Travel.X : Travel.Y));
         }
     }
@@ -60,19 +70,40 @@ public sealed class SplitState
     {
         protected override bool OnStep()
         {
-            float by = (Modifiers & GpuCs.Platform.KeyModifiers.Shift) != 0 ? 1 : 10;
-            float p = ToStart ? split.MinFirst : ToEnd ? split.Max : !double.IsNaN(Target) ? (float)Target : split.Shown + Steps * by;
-            return split.Set(p);
+            float by = (Modifiers & Platform.KeyModifiers.Shift) != 0 ? 1 : 10;
+            float position;
+            if (ToStart)
+            {
+                position = split.MinFirst;
+            }
+            else if (ToEnd)
+            {
+                position = split.Max;
+            }
+            else if (!double.IsNaN(Target))
+            {
+                position = (float)Target;
+            }
+            else
+            {
+                position = split.Shown + (Steps * by);
+            }
+
+            return split.Set(position);
         }
     }
 
     /// <summary>Moves the divider (clamped to what the last layout allows); returns true if it moved.</summary>
     public bool Set(float position)
     {
-        float p = Math.Clamp(MathF.Round(position), MinFirst, MathF.Max(MinFirst, Max));
-        if (p == Shown && p == Position) return false;
-        Position = p;
-        Shown = p;
+        float clamped = Math.Clamp(MathF.Round(position), MinFirst, MathF.Max(MinFirst, Max));
+        if (clamped == Shown && clamped == Position)
+        {
+            return false;
+        }
+
+        Position = clamped;
+        Shown = clamped;
         return true;
     }
 }

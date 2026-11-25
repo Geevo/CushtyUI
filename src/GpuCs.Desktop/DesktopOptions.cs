@@ -11,9 +11,11 @@ public sealed record DesktopOptions
     /// <summary>The smallest size the user can resize the main window to; 0 for no limit.</summary>
     public int MinWidth { get; init; }
     public int MinHeight { get; init; }
-    /// <summary>Who draws the main window's frame: the system, or the app (<see cref="WindowOptions.Frame"/>).</summary>
+    /// <summary>
+    /// Who draws the main window's frame: the system, or the app (<see cref="WindowOptions.Frame"/>).
+    /// </summary>
     public GpuCs.Platform.WindowFrame Frame { get; init; }
-    public PresentPacing Pacing { get; init; } = Enum.TryParse(Environment.GetEnvironmentVariable("GPUCS_PACING"), ignoreCase: true, out PresentPacing p) ? p : PresentPacing.Fifo;
+    public PresentPacing Pacing { get; init; } = PacingFromEnvironment();
     /// <summary>Print a one-line frame report every second while frames are being produced.</summary>
     public bool LiveStats { get; init; } = true;
     /// <summary>
@@ -22,6 +24,15 @@ public sealed record DesktopOptions
     /// are the ones to use, and stay the same in every window.
     /// </summary>
     public Action<FontLibrary>? AddFonts { get; init; }
-    /// <summary>The app's own UI faces (ids 0 to 3), in place of the system's; GPUCS_FONT and the others still win.</summary>
+    /// <summary>
+    /// The app's own UI faces (ids 0 to 3), in place of the system's; GPUCS_FONT and the others still win.
+    /// </summary>
     public UiFontFiles? Fonts { get; init; }
+
+    /// <summary>GPUCS_PACING names a <see cref="PresentPacing"/>; FIFO without it.</summary>
+    private static PresentPacing PacingFromEnvironment()
+    {
+        string? named = Environment.GetEnvironmentVariable("GPUCS_PACING");
+        return Enum.TryParse(named, ignoreCase: true, out PresentPacing pacing) ? pacing : PresentPacing.Fifo;
+    }
 }
