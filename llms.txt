@@ -120,8 +120,9 @@ means the dialog's element (`click "Refund" button`).
   of your own that takes the focus: `.Focusable()`. From a command taking the context,
   `[Command] void Invite(UiContext ui)`: `ui.Focus("key")`, `ScrollIntoView("key")` (an
   error that appears under a field), `ScrollToRow("listKey", row)` (a row of a Virtualize list that isn't realised
-  yet), `BoundsOf`; a key is an int or a string, `key: "ing-7-name"` then `ui.Focus("ing-7-name")`. A miss (no
-  element with that key) is printed by the headless script as `note:`.
+  yet), `BoundsOf`, `PointerIsIn("key")` and `FocusIsIn("key")` (a panel closing on a timer stays while used); a key
+  is an int or a string, `key: "ing-7-name"` then `ui.Focus("ing-7-name")`. A miss (no element with that key) is
+  printed by the headless script as `note:`.
 - Files and popups: `ShowFileDialog(ui, new FileDialog { Kind = FileDialogKind.Open, AllowMany = true },
   OpenedCommand)`, then `FileDialogAnswer.Paths` in that command (empty if cancelled; headless `dialog a.txt b.txt`
   answers it). `using (ui.Popup(PopupPlacement.AboveEnd, onDismiss: CloseCommand))` inside the button it opens from
@@ -135,7 +136,10 @@ means the dialog's element (`click "Refund" button`).
   each chip's button reads "Remove <chip>". `ui.Icon(Icons.Menu)` draws in `theme.Text` unless given `textColor:`;
   an SVG path of any scale filling its box: `VectorPath.ParseToFit(data)`; `<circle>` and `<rect>`:
   `VectorPath.Circle(cx, cy, r)`, `VectorPath.Rect(x, y, w, h, rx)`; shapes in their own colours, one element:
-  `VectorPath.Layered(24, new IconLayer(path, colour), new IconLayer(path, Gradient: ...))`, made once.
+  `VectorPath.Layered(24, new IconLayer(path, colour), new IconLayer(path, Gradient: ...))`, made once; a layer's
+  colour from the theme, `ThemeColor: t => t.Field`; `Clip: shape`; `IconGradient.Down(start, end)` in the shape's
+  bounds, as SVG's default units. Shapes and path data in one path: `new PathBuilder().Circle(12, 12, 4)
+  .Path("M2 2h4v4h-4z").Build()`.
   A tree's rows: `new TreeRow(..., IconColor: t.Accent)`, `treeState.RowHeight = 24`. A code font without
   ligatures, in `DesktopOptions.AddFonts`: `fonts.Add(path, ligatures: false)`.
 - A list to pick from (an inbox, a master-detail list): `using (ui.ListBox(label: "Orders"))` and per row

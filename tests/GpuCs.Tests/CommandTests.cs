@@ -117,12 +117,46 @@ internal sealed class BackgroundWorkApp : UiApp
         await new TaskCompletionSource().Task;
     }
 
+    // Work that stops to ask, as an extraction meeting a file that exists: a question the user answers with a button.
+    public TaskCompletionSource<bool>? Question;
+
+    private static readonly Action<BackgroundWorkApp> CopyAction = static app => app.Copy();
+    private static readonly Action<BackgroundWorkApp> ReplaceAction = static app => app.Question?.TrySetResult(true);
+
+    private Command CopyCommand => Command.Of(this, CopyAction);
+
+    private Command ReplaceCommand => Command.Of(this, ReplaceAction);
+
+    private void Copy()
+    {
+        Status = "Copying";
+        Track(CopyAsync());
+    }
+
+    private async Task CopyAsync()
+    {
+        await Task.Delay(WorkMilliseconds / 2);
+        Question = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Status = "Replace notes.txt?";
+        bool replace = await WaitingOnUser(Question.Task);
+        Question = null;
+        Status = "Copying the rest";
+        await Task.Delay(WorkMilliseconds / 2);
+        Status = replace ? "Copied, notes.txt replaced" : "Copied";
+    }
+
     protected override void Render(Ui<Command> ui)
     {
         ui.Root.Padding(16).Gap(8);
         ui.Button(OpenCommand, "Open");
         ui.Button(RefreshCommand, "Refresh");
         ui.Button(HangCommand, "Hang");
+        ui.Button(CopyCommand, "Copy");
+        if (Question != null)
+        {
+            ui.Button(ReplaceCommand, "Replace");
+        }
+
         ui.Text(Status);
     }
 }
@@ -301,6 +335,24 @@ public class CommandTests
 
         await Assert.That(hung?.Message ?? "").Contains("1 piece(s) of the app's work");
     }
+    // Tracked work waiting on the user's answer isn't running: settle returns with the question shown, and once it's
+    // answered waits for the rest.
+    [Test]
+    public async Task SettleLeavesWorkWaitingOnTheUser()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BackgroundWorkApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Click("Copy", Role.Button);
+        host.Settle(maxSeconds: 2);
+        await Assert.That(app.Status).IsEqualTo("Replace notes.txt?");
+
+        host.Click("Replace", Role.Button);
+        host.Settle(maxSeconds: 2);
+        await Assert.That(app.Status).IsEqualTo("Copied, notes.txt replaced");
+    }
+
     [Test]
     public async Task AnAsyncCommandCarriesOnOnTheAppThreadAndTheWindowRendersAgain()
     {

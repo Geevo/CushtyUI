@@ -340,6 +340,37 @@ public sealed partial class ElementTree<TMsg>
     public bool TryGetBounds(int key, out RectF bounds) => TryGetBoundsOfKey(ElementKeys.Of(key), out bounds);
 
     /// <summary>
+    /// Whether the pointer is over the element with this key or anything inside it (a panel held open while
+    /// someone reaches into it), as of the last pointer move.
+    /// </summary>
+    public bool PointerIsIn(string key) => HoldsKeyed(_pointerHit, ElementKeys.Of(key));
+
+    /// <inheritdoc cref="PointerIsIn(string)"/>
+    public bool PointerIsIn(int key) => HoldsKeyed(_pointerHit, ElementKeys.Of(key));
+
+    /// <summary>
+    /// Whether the focus is on the element with this key or anything inside it, as CSS's <c>:focus-within</c>.
+    /// </summary>
+    public bool FocusIsIn(string key) => HoldsKeyed(_focused, ElementKeys.Of(key));
+
+    /// <inheritdoc cref="FocusIsIn(string)"/>
+    public bool FocusIsIn(int key) => HoldsKeyed(_focused, ElementKeys.Of(key));
+
+    // Whether node is an element with this key or below one.
+    private bool HoldsKeyed(int node, long key)
+    {
+        for (; node >= 0 && _nodes[node].Alive; node = _nodes[node].Parent)
+        {
+            if (_nodes[node].Key == key)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// The element's rectangle from the layout that just ran, by its key: what an <c>OnResize</c> message reports,
     /// where
     /// <see cref="TryGetBounds(string, out RectF)"/> still gives the frame on screen, laid out before the resize.

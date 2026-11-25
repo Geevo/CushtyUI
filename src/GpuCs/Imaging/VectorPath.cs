@@ -52,6 +52,9 @@ public sealed class VectorPath
     private readonly Vector2[] _points;
     private readonly IconLayer[] _layers = [];
 
+    // A themed icon's layers in each theme it has been drawn under: one bitmap per theme, made once.
+    private Dictionary<GpuCs.UI.Theme, VectorPath>? _themed;
+
     private enum Shape : byte { Circle, Rect }
 
     internal VectorPath(
@@ -173,9 +176,68 @@ public sealed class VectorPath
             {
                 throw new ArgumentException("A layer is a plain path, not a layered icon.", nameof(layers));
             }
+
+            if (layer.Clip is { } clip && clip.ViewBox != viewBox)
+            {
+                throw new ArgumentException(
+                    $"A layer's clip must be in the icon's view box {viewBox}; one is in {clip.ViewBox}.",
+                    nameof(layers));
+            }
         }
 
         return new VectorPath([], [], viewBox, FillRule.NonZero, default, [.. layers]);
+    }
+
+    /// <summary>Whether a layer takes its colour from the theme (<see cref="IconLayer.ThemeColor"/>).</summary>
+    public bool Themed => HasThemedLayer();
+
+    private bool HasThemedLayer()
+    {
+        foreach (IconLayer layer in _layers)
+        {
+            if (layer.ThemeColor != null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The icon with each themed layer in <paramref name="theme"/>'s colour: itself if no layer is themed. Made once
+    /// per theme and kept, so <c>ui.Icon</c> calls it each render; a theme change draws the new colours at once rather
+    /// than fading them, as the icon is one bitmap.
+    /// </summary>
+    public VectorPath ForTheme(GpuCs.UI.Theme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        if (_layers.Length == 0 || !HasThemedLayer())
+        {
+            return this;
+        }
+
+        lock (RegistryLock)
+        {
+            _themed ??= new Dictionary<GpuCs.UI.Theme, VectorPath>(ReferenceEqualityComparer.Instance);
+            if (_themed.TryGetValue(theme, out VectorPath? made))
+            {
+                return made;
+            }
+        }
+
+        var layers = new IconLayer[_layers.Length];
+        for (int i = 0; i < layers.Length; i++)
+        {
+            IconLayer layer = _layers[i];
+            layers[i] = layer.ThemeColor is { } color ? layer with { Color = color(theme), ThemeColor = null } : layer;
+        }
+
+        var variant = new VectorPath([], [], ViewBox, FillRule.NonZero, default, layers);
+        lock (RegistryLock)
+        {
+            return _themed.TryAdd(theme, variant) ? variant : _themed[theme];
+        }
     }
 
     /// <summary>
@@ -347,16 +409,46 @@ public sealed class VectorPath
 
 /// <summary>
 /// One layer of a layered icon (<see cref="VectorPath.Layered(float, IconLayer[])"/>): a path filled with a colour,
-/// <c>new IconLayer(sheet, paper)</c>, or with a linear gradient across it, <c>new IconLayer(front, gradient: ...)</c>.
+/// <c>new IconLayer(sheet, paper)</c>, with a colour from the theme, <c>new IconLayer(sheet, ThemeColor: theme =>
+/// theme.Field)</c>, or with a linear gradient across it, <c>new IconLayer(front, Gradient: ...)</c>; and cut to
+/// <see cref="Clip"/>'s shape if it has one, as SVG's <c>clip-path</c>.
 /// </summary>
-public readonly record struct IconLayer(VectorPath Path, ColorF Color = default, IconGradient? Gradient = null);
+/// <param name="Path">The layer's shape, in the icon's view box.</param>
+/// <param name="Color">Its colour, unless it has a theme colour or a gradient.</param>
+/// <param name="Gradient">A gradient across it in place of a colour.</param>
+/// <param name="ThemeColor">Its colour in a theme: <c>ui.Icon</c> draws the icon in the window's theme.</param>
+/// <param name="Clip">A shape in the icon's view box that the layer is cut to.</param>
+public readonly record struct IconLayer(
+    VectorPath Path,
+    ColorF Color = default,
+    IconGradient? Gradient = null,
+    Func<GpuCs.UI.Theme, ColorF>? ThemeColor = null,
+    VectorPath? Clip = null);
 
 /// <summary>
-/// A linear gradient across an icon layer, as SVG's <c>&lt;linearGradient&gt;</c> with <c>gradientUnits=
-/// "userSpaceOnUse"</c>: <see cref="From"/> where it is <see cref="Start"/>, <see cref="To"/> where it is
-/// <see cref="End"/>, both in the view box's coordinates, and the colours held beyond them.
+/// A linear gradient across an icon layer, as SVG's <c>&lt;linearGradient&gt;</c>: <see cref="From"/> where it is
+/// <see cref="Start"/>, <see cref="To"/> where it is <see cref="End"/>, and the colours held beyond them. The points
+/// are in the view box's coordinates, as SVG's <c>gradientUnits="userSpaceOnUse"</c>, or with
+/// <see cref="InShapeBounds"/> fractions of the layer's bounds from (0, 0) at its top left to (1, 1) at its bottom
+/// right, as SVG's default <c>objectBoundingBox</c>, so a diagonal is skewed with a box that isn't square.
 /// </summary>
-public readonly record struct IconGradient(Vector2 From, Vector2 To, ColorF Start, ColorF End);
+public readonly record struct IconGradient(
+    Vector2 From,
+    Vector2 To,
+    ColorF Start,
+    ColorF End,
+    bool InShapeBounds = false)
+{
+    /// <summary>
+    /// From top to bottom of the layer's shape, as SVG's <c>x1="0" y1="0" x2="0" y2="1"</c> in bounding-box units.
+    /// </summary>
+    public static IconGradient Down(ColorF start, ColorF end) =>
+        new(Vector2.Zero, Vector2.UnitY, start, end, InShapeBounds: true);
+
+    /// <summary>From left to right of the layer's shape, in bounding-box units.</summary>
+    public static IconGradient Across(ColorF start, ColorF end) =>
+        new(Vector2.Zero, Vector2.UnitX, start, end, InShapeBounds: true);
+}
 
 /// <summary>Builds a <see cref="VectorPath"/> from moves, lines, curves and arcs.</summary>
 public sealed class PathBuilder
@@ -533,6 +625,19 @@ public sealed class PathBuilder
 
         _current = _start;
         _open = false;
+        return this;
+    }
+
+    /// <summary>
+    /// Adds SVG path data (<c>d</c>), as <see cref="VectorPath.Parse(string, float, FillRule)"/> reads it, to what is
+    /// built so far: a glyph that is a circle or a rounded rectangle and a few strokes,
+    /// <c>new PathBuilder().Circle(11, 11, 7).Path("M16 16l5 5")</c>. Throws <see cref="FormatException"/> on malformed
+    /// data.
+    /// </summary>
+    public PathBuilder Path(string data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        new SvgPathParser(data, this).Run();
         return this;
     }
 

@@ -599,7 +599,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(path);
         Element<TMsg> element = BoxCore();
-        Items[element.Index].IconPath = path;
+        Items[element.Index].IconPath = path.ForTheme(Theme); // a themed icon in this theme's colours
         Items[element.Index].Paint.TextColor = Theme.Text; // drawn in the text colour, which a box has none of
         return element;
     }

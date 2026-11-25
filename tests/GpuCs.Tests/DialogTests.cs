@@ -369,6 +369,117 @@ public class DialogTests
         }
     }
 
+    // A dialog asking whether to replace a file, with a box to tick for every other one and Keep both as its default.
+    private sealed class ReplaceApp : UiApp<SubMsg>
+    {
+        public bool ForAll;
+        public int Kept;
+
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            using (ui.Dialog(key: 1, label: "Replace notes.txt?", onDismiss: new SubMsg(0)))
+            {
+                ui.Checkbox(ForAll, new SubMsg(1), "Do this for every other item").Key(1);
+                ui.Button(new SubMsg(2), "Keep both", ButtonKind.Primary).Key(2).Default();
+            }
+        }
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+            if (message.Act == 1)
+            {
+                ForAll = !ForAll;
+            }
+            else if (message.Act == 2)
+            {
+                Kept++;
+            }
+        }
+    }
+
+    // Enter on a focused checkbox goes to the dialog's default button, as a browser's form takes it; Space ticks it.
+    [Test]
+    public async Task EnterOnACheckboxPressesTheDefaultAndSpaceTicksIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ReplaceApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 500, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Click("Do this for every other item", Role.Checkbox);
+        host.Settle();
+        await Assert.That(app.ForAll).IsTrue();
+
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Kept).IsEqualTo(1);
+        await Assert.That(app.ForAll).IsTrue();
+
+        host.Key(Keys.Space);
+        host.Settle();
+        await Assert.That(app.ForAll).IsFalse();
+        await Assert.That(app.Kept).IsEqualTo(1);
+    }
+
+    // A dialog taller than a short window: two boxes side by side, a note, a box to tick and a row of buttons.
+    private sealed class TallReplaceApp : UiApp<SubMsg>
+    {
+        public int Kept;
+
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            using (ui.Dialog(key: 1, label: "Replace notes.txt?", width: 540, maxWidth: 540, onDismiss: new SubMsg(0)))
+            {
+                ui.DialogTitle("Replace notes.txt?");
+                ui.Text("An item with this name is already in the folder.", key: 2, wrap: true);
+                using (ui.Grid(key: 3, columns: 2, gap: 10, fillWidth: true))
+                {
+                    ui.Box(key: 1, height: 160, fill: ui.Theme.Field);
+                    ui.Box(key: 2, height: 160, fill: ui.Theme.Field);
+                }
+
+                ui.Text("Same size and date: these are probably the same file.", key: 4);
+                ui.Checkbox(false, new SubMsg(1), "Do this for every other item", key: 5);
+                using (ui.Row(key: 6, gap: 8, fillWidth: true))
+                {
+                    ui.Button(new SubMsg(0), "Cancel", key: 1);
+                    ui.Spacer(key: 2);
+                    ui.Button(new SubMsg(2), "Keep both", ButtonKind.Primary, key: 3).Default();
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+            if (message.Act == 2)
+            {
+                Kept++;
+            }
+        }
+    }
+
+    // In a window shorter than the dialog, the card stays DialogMargin inside the window and its content scrolls, so
+    // its buttons are reached by scrolling it.
+    [Test]
+    public async Task ADialogTallerThanTheWindowScrollsInsideIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TallReplaceApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 560, Height = 360, Fonts = fonts });
+        host.Settle();
+        SemanticNode dialog = host.Find("Replace notes.txt?", Role.Dialog);
+        SemanticNode keep = host.Find("Keep both", Role.Button);
+        await Assert.That(dialog.Bounds.Bottom).IsLessThanOrEqualTo(360 - ElementTree<SubMsg>.DialogMargin);
+        await Assert.That(keep.Bounds.Bottom).IsLessThanOrEqualTo(dialog.Bounds.Bottom);
+
+        // Opened on its default button, it is scrolled down to it, its title passing under its padded top: what a
+        // scroller does, not text without padding.
+        List<ElementProblem> problems = host.Check();
+        await Assert.That(problems).IsEmpty().Because(string.Join('\n', problems));
+        host.Click("Keep both", Role.Button);
+        host.Settle();
+        await Assert.That(app.Kept).IsEqualTo(1);
+    }
+
     [Test]
     public async Task AScrimTakesItsOwnColourAndBlursWhatsUnderIt()
     {

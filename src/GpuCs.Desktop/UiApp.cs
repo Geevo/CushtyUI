@@ -377,6 +377,53 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             TaskScheduler.Default);
     }
 
+    /// <summary>
+    /// Awaits <paramref name="answer"/>, something only the user gives (a dialog's choice), without counting the wait
+    /// as the app's work: a headless <c>settle</c> returns while the question is open rather than timing out, and
+    /// waits again once it is answered. Call it from work that is counted, an <c>async void</c> command or a task
+    /// given to <see cref="Track"/>: <c>bool replace = await WaitingOnUser(_conflict.Task);</c>.
+    /// </summary>
+    public async Task<T> WaitingOnUser<T>(Task<T> answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        if (_sync is not { } sync || answer.IsCompleted)
+        {
+            return await answer;
+        }
+
+        sync.OperationCompleted();
+        try
+        {
+            return await answer;
+        }
+        finally
+        {
+            // Counted again before the work carries on, so settle can't slip between the answer and what follows.
+            sync.OperationStarted();
+        }
+    }
+
+    /// <inheritdoc cref="WaitingOnUser{T}(Task{T})"/>
+    public async Task WaitingOnUser(Task answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        if (_sync is not { } sync || answer.IsCompleted)
+        {
+            await answer;
+            return;
+        }
+
+        sync.OperationCompleted();
+        try
+        {
+            await answer;
+        }
+        finally
+        {
+            sync.OperationStarted();
+        }
+    }
+
     // A message to Update, with this app's context current while it runs, so an await in a command carries on on
     // this thread. The thread's own is put back after: a headless host runs on its caller's thread (a test's).
     private void Deliver(UiContext ui, TMsg message)
@@ -1212,7 +1259,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             case PlatformEventKind.KeyDown
                 when (platformEvent.Key == Keys.Enter || platformEvent.Key == Keys.Space)
                     && !platformEvent.Repeat
-                    && tree.TryActivateFocused(out TMsg activated):
+                    && tree.TryActivateFocused(out TMsg activated, platformEvent.Key):
                 Dispatch(ui, activated);
                 break;
             case PlatformEventKind.KeyDown
@@ -1962,6 +2009,25 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
 
     /// <inheritdoc cref="BoundsOf(string)"/>
     public RectF BoundsOf(int key) => Tree.TryGetBounds(key, out RectF bounds) ? bounds : default;
+
+    /// <summary>
+    /// Whether the pointer is over the element keyed <paramref name="key"/> or anything inside it: a panel that
+    /// would close on a timer stays open while someone reaches into it. Read it in a command; it says nothing new
+    /// in <see cref="Render"/>, which a pointer moving doesn't run.
+    /// </summary>
+    public bool PointerIsIn(string key) => Tree.PointerIsIn(key);
+
+    /// <inheritdoc cref="PointerIsIn(string)"/>
+    public bool PointerIsIn(int key) => Tree.PointerIsIn(key);
+
+    /// <summary>
+    /// Whether the focus is on the element keyed <paramref name="key"/> or anything inside it, as CSS's
+    /// <c>:focus-within</c>.
+    /// </summary>
+    public bool FocusIsIn(string key) => Tree.FocusIsIn(key);
+
+    /// <inheritdoc cref="FocusIsIn(string)"/>
+    public bool FocusIsIn(int key) => Tree.FocusIsIn(key);
 
     bool ISemanticActions.SetText(int visualId, string text)
     {

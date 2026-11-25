@@ -65,6 +65,17 @@ public class VectorPathTests
         await Assert.That(MaxRadiusError(path, new Vector2(0, 5), 5)).IsLessThan(0.01f);
     }
 
+    // A circle and then path data in one builder make the path the two would as one string of data.
+    [Test]
+    public async Task ABuilderTakesPathDataAfterAShape()
+    {
+        VectorPath built = new PathBuilder().Circle(12, 12, 4).Path("M2 2h4v4h-4z").Build();
+        VectorPath parsed = VectorPath.Parse("M16 12A4 4 0 0 1 8 12A4 4 0 0 1 16 12ZM2 2h4v4h-4z");
+        await Assert.That(built.Verbs.SequenceEqual(parsed.Verbs)).IsTrue();
+        await Assert.That(built.Points.SequenceEqual(parsed.Points)).IsTrue();
+        await Assert.That(built.Verbs.Length).IsGreaterThan(5);
+    }
+
     [Test]
     public async Task CirclesAreWithinAHundredthOfTheirRadius()
     {
@@ -228,6 +239,53 @@ public class VectorPathTests
         await Assert.That(Probe(1, 22)).IsEqualTo("12,255,0").Because("the gradient near its start");
         await Assert.That(Probe(12, 22)).IsEqualTo("129,255,0").Because("halfway");
         await Assert.That(Probe(22.9f, 22)).IsEqualTo("243,255,0").Because("near its end");
+    }
+
+    // A layer can take its colour from the theme, be cut to a clip, and have a gradient in its own bounds, as SVG's
+    // default objectBoundingBox: the left half is red in dark and blue in light, the top right a square cut to a
+    // circle, the bottom right a band whose red rises from its top to its bottom.
+    [Test]
+    public async Task ALayerTakesAThemeColourAClipAndAGradientInItsOwnBounds()
+    {
+        var red = new ColorF(1, 0, 0);
+        var blue = new ColorF(0, 0, 1);
+        var green = new ColorF(0, 1, 0);
+        VectorPath icon = VectorPath.Layered(
+            24,
+            new IconLayer(VectorPath.Rect(0, 0, 12, 24), ThemeColor: theme => theme.IsDark ? red : blue),
+            new IconLayer(VectorPath.Rect(12, 0, 12, 12), green, Clip: VectorPath.Circle(18, 6, 4)),
+            new IconLayer(VectorPath.Rect(12, 14, 12, 8), Gradient: IconGradient.Down(blue, new ColorF(1, 0, 1))));
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Fill(ui.Theme.Background);
+            ui.Icon(icon).Key(1).Size(96, 96).Label("Kind").Role(Role.Image);
+        })
+        {
+            Theme = Theme.Dark,
+        };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 200, Height = 200 });
+        host.Settle();
+        RgbaImage shot = host.Capture();
+        RectF box = host.Find("Kind", Role.Image).Bounds;
+        string Probe(float x, float y)
+        {
+            Span<byte> pixel = shot.Pixel((int)(box.X + (x * 4)), (int)(box.Y + (y * 4)));
+            return $"{pixel[0]},{pixel[1]},{pixel[2]}";
+        }
+
+        string background = Probe(30, 12);
+        await Assert.That(Probe(6, 12)).IsEqualTo("255,0,0").Because("the themed layer in the dark theme");
+        await Assert.That(Probe(18, 6)).IsEqualTo("0,255,0").Because("inside the clip");
+        await Assert.That(Probe(13, 1)).IsEqualTo(background).Because("the square's corner, outside the clip");
+        // 8 units of band at 4 px each: red 0.5 / 32 of the way at its top row, 31.5 / 32 at its bottom.
+        await Assert.That(Probe(18, 14)).IsEqualTo("4,0,255").Because("the band's top");
+        await Assert.That(Probe(18, 18)).IsEqualTo("131,0,255").Because("halfway down the band");
+        await Assert.That(Probe(18, 21.9f)).IsEqualTo("251,0,255").Because("the band's bottom");
+
+        app.Theme = Theme.Light;
+        host.Settle();
+        shot = host.Capture();
+        await Assert.That(Probe(6, 12)).IsEqualTo("0,0,255").Because("the themed layer in the light theme");
     }
 
     [Test]

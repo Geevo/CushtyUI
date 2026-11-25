@@ -353,6 +353,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private bool _animateLayout;
     private bool _orderDirty;
     private int _hovered = -1;
+    private int _pointerHit = -1;       // the element under the pointer, hoverable or not
     private int _pressed = -1;
     private int _focused = -1;
     // the last hover or reveal change went from one element straight to another
@@ -1796,6 +1797,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _hovered = -1;
         }
 
+        if (_pointerHit == index)
+        {
+            _pointerHit = -1;
+        }
+
         if (_revealGroup == index)
         {
             _revealGroup = -1;
@@ -2515,15 +2521,26 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         // Content along a scroll axis scrolls instead of sizing the container, unless the container has a max
         // size there: then it fits its content up to that size and scrolls beyond it (a select's list). A dialog
-        // fits its content too: placing it in the window bounds it.
-        if ((layout.Scroll & ScrollMode.Horizontal) != 0 && layout.MaxWidth <= 0)
+        // fits its content too: placing it in the window bounds it. So does a scroller that shrinks along its
+        // parent's line, as CSS's flex: its content's size until the line runs out of room, then less.
+        bool shrinksAcross = false, shrinksDown = false;
+        if (layout.Shrink && layout.Grow <= 0 && node.Parent >= 0)
+        {
+            bool parentIsRow = _nodes[node.Parent].Layout.Direction == Axis.Row;
+            shrinksAcross = parentIsRow;
+            shrinksDown = !parentIsRow;
+        }
+
+        if ((layout.Scroll & ScrollMode.Horizontal) != 0 && layout.MaxWidth <= 0 && !shrinksAcross)
         {
             contentW = 0;
         }
+
         // A multi-line field scrolls its own text, but grows with it until something bounds its height.
         if ((layout.Scroll & ScrollMode.Vertical) != 0
             && layout.MaxHeight <= 0
             && !node.Modal
+            && !shrinksDown
             && _editors[index] == null)
         {
             contentH = 0;
@@ -4817,6 +4834,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             hit = -1; // nothing behind a dialog hovers
         }
 
+        _pointerHit = hit;
         _tooltipOwner = TooltipAbove(hit);
         int target = FindUp(hit, pressable: false);
         bool revealed = Reveal(RevealGroupAt(hit));
@@ -8499,9 +8517,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     /// <summary>Enter/Space on the focused element: returns its click message.</summary>
-    public bool TryActivateFocused(out TMsg message)
+    /// <summary>
+    /// Presses the focused element with <paramref name="key"/>: Space presses anything clickable, Enter anything but a
+    /// checkbox or a radio button, which leave Enter to the dialog's <c>Default()</c> button as a browser's form does.
+    /// </summary>
+    public bool TryActivateFocused(out TMsg message, int key = Keys.Space)
     {
-        if (_focused >= 0 && _nodes[_focused].Alive && _nodes[_focused].HasClick && !_nodes[_focused].Disabled)
+        bool enter = key is Keys.Enter or Keys.KeypadEnter;
+        if (_focused >= 0
+            && _nodes[_focused].Alive
+            && _nodes[_focused].HasClick
+            && !_nodes[_focused].Disabled
+            && !(enter && _nodes[_focused].Role is Role.Checkbox or Role.RadioButton))
         {
             PrepareHeaderClick(_focused);
             message = Click(_focused);

@@ -881,9 +881,15 @@ public static class ElementChecks
                 }
             }
 
+            // A box that scrolls moves its content under its edges by design (a dialog opened on its default button
+            // starts scrolled down to it): its own padding says whether text has room when it rests.
+            bool scrolls = (element.Flags & ElementFlags.Scrolls) != 0;
+            Edges padding = element.Layout.Padding;
+            float least = MathF.Min(MathF.Min(padding.Left, padding.Right), MathF.Min(padding.Top, padding.Bottom));
+            bool padded = least >= 2;
             int text = -1;
             float inset = TextInset(element.Id, element.Bounds, depth: 0, Band(element), ref text);
-            if (inset < 2 && tree.TryInspect(text, out ElementInfo near))
+            if (inset < 2 && !(scrolls && padded) && tree.TryInspect(text, out ElementInfo near))
             {
                 problems.Add(Problem(tree, element, "no-padding",
                     $"has {ElementInspection.Describe(in near)}{At(near)} {MathF.Max(0, inset):0} px from its edge.",

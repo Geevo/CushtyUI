@@ -344,16 +344,44 @@ public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 51
         Vector2 origin = new(icon.ViewBox.X, icon.ViewBox.Y);
         foreach (GpuCs.Imaging.IconLayer layer in icon.Layers)
         {
+            // The clip's coverage first, kept apart, as the rasterizer's buffer is the layer's next.
+            Clipping clipping = default;
+            if (layer.Clip is { } clip)
+            {
+                if (!rasterizer.Rasterize(clip, scale, out clipping.Left, out clipping.Top))
+                {
+                    continue;
+                }
+
+                clipping.Width = rasterizer.Width;
+                clipping.Height = rasterizer.Height;
+                if (_clip.Length < clipping.Width * clipping.Height)
+                {
+                    _clip = new byte[clipping.Width * clipping.Height];
+                    _lookupGrowths++;
+                }
+
+                rasterizer.Coverage.AsSpan(0, clipping.Width * clipping.Height).CopyTo(_clip);
+                clipping.Coverage = _clip;
+            }
+
             if (!rasterizer.Rasterize(layer.Path, scale, out int layerLeft, out int layerTop))
             {
                 continue;
             }
+
+            RectF bounds = layer.Gradient is { InShapeBounds: true } ? layer.Path.Bounds : default;
 
             for (int row = 0; row < rasterizer.Height; row++)
             {
                 for (int column = 0; column < rasterizer.Width; column++)
                 {
                     float coverage = rasterizer.Coverage[(row * rasterizer.Width) + column] / 255f;
+                    if (layer.Clip != null)
+                    {
+                        coverage *= clipping.At(layerLeft + column, layerTop + row);
+                    }
+
                     if (coverage <= 0)
                     {
                         continue;
@@ -361,7 +389,7 @@ public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 51
 
                     // The pixel's centre in the view box, where a gradient is measured.
                     Vector2 at = (new Vector2(layerLeft + column + 0.5f, layerTop + row + 0.5f) / scale) + origin;
-                    ColorF color = LayerColor(layer, at);
+                    ColorF color = LayerColor(layer, at, bounds);
                     float alpha = color.A * coverage;
                     int offset = ((((layerTop - top) + row) * width) + (layerLeft - left) + column) * 4;
                     Span<byte> pixel = pixels.Slice(offset, 4);
@@ -390,12 +418,35 @@ public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 51
             (byte)Math.Clamp(MathF.Round((source * 255) + (below * under)), 0, 255);
     }
 
-    // A layer's colour at a point of the view box: its own, or its gradient's there.
-    private static ColorF LayerColor(GpuCs.Imaging.IconLayer layer, Vector2 at)
+    private byte[] _clip = [];
+
+    // A layer's clip as rasterized: its coverage, 0 to 1, at a pixel of the icon's raster, none outside its bitmap.
+    private ref struct Clipping
+    {
+        public int Left, Top, Width, Height;
+        public ReadOnlySpan<byte> Coverage;
+
+        public readonly float At(int x, int y)
+        {
+            int column = x - Left, row = y - Top;
+            bool outside = column < 0 || row < 0 || column >= Width || row >= Height;
+            return outside ? 0 : Coverage[(row * Width) + column] / 255f;
+        }
+    }
+
+    // A layer's colour at a point of the view box: its own, or its gradient's there, a gradient in bounding-box units
+    // measured in the layer's bounds stretched to a unit square, as SVG's is.
+    private static ColorF LayerColor(GpuCs.Imaging.IconLayer layer, Vector2 at, RectF bounds)
     {
         if (layer.Gradient is not { } gradient)
         {
             return layer.Color;
+        }
+
+        if (gradient.InShapeBounds)
+        {
+            Vector2 size = new(MathF.Max(bounds.Width, 1e-6f), MathF.Max(bounds.Height, 1e-6f));
+            at = (at - new Vector2(bounds.X, bounds.Y)) / size;
         }
 
         Vector2 along = gradient.To - gradient.From;

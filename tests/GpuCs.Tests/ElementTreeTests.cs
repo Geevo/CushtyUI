@@ -132,6 +132,43 @@ public class ElementTreeTests
         await Assert.That(Rect(tree, 1, 1)).IsEqualTo(new RectF(75, 62, 325, 14));
     }
 
+    // A list that scrolls and shrinks, under a header in a column with only a max height, as CSS's flex: its base
+    // size is its content's, so it is as tall as its rows until the column reaches its max, and only then shrinks.
+    [Test]
+    public async Task AShrinkingScrollerIsItsContentsHeightUntilItsColumnIsFull()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(400, 600);
+        using (ui.Column(maxHeight: 200))
+        {
+            ui.Box(height: 40);
+            using (ui.Column(shrink: true, minHeight: 0, scroll: ScrollMode.Vertical))
+            {
+                ui.Box(height: 30);
+                ui.Box(height: 30);
+            }
+        }
+
+        using (ui.Column(maxHeight: 200))
+        {
+            ui.Box(height: 40);
+            using (ui.Column(shrink: true, minHeight: 0, scroll: ScrollMode.Vertical))
+            {
+                for (int i = 0; i < 10; i++)
+                {
+                    ui.Box(key: i, height: 30);
+                }
+            }
+        }
+
+        tree.Update(ui, 0);
+
+        await Assert.That(Rect(tree, 0)).IsEqualTo(new RectF(0, 0, 400, 100));
+        await Assert.That(Rect(tree, 0, 1)).IsEqualTo(new RectF(0, 40, 400, 60));
+        await Assert.That(Rect(tree, 1)).IsEqualTo(new RectF(0, 100, 400, 200));
+        await Assert.That(Rect(tree, 1, 1)).IsEqualTo(new RectF(0, 140, 400, 160));
+    }
+
     [Test]
     public async Task RowDistributesFreeSpaceByGrowWeight()
     {

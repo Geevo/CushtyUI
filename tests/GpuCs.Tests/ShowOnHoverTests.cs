@@ -156,4 +156,52 @@ public class ShowOnHoverTests
         {
         }
     }
+    // A panel that closes on a timer asks first whether the pointer or the focus is in it: each message records what
+    // the page read, a posted one standing in for the timer.
+    private sealed class PanelApp : UiApp<SubMsg>
+    {
+        public bool PointerInside, FocusInside;
+
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(20);
+            using (ui.Column(key: "panel", width: 200, padding: 12, fill: ui.Theme.Surface))
+            {
+                ui.Text("Operations", key: 1);
+                ui.Button(new SubMsg(1), "Show in folder", key: 2);
+            }
+
+            ui.Button(new SubMsg(2), "Elsewhere", key: "elsewhere");
+        }
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+            PointerInside = PointerIsIn("panel");
+            FocusInside = FocusIsIn("panel");
+        }
+    }
+
+    [Test]
+    public async Task APageReadsWhetherThePointerOrTheFocusIsInsideAnElement()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PanelApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+
+        // Over the panel's text, which takes no input, and nothing focused.
+        RectF title = host.Find("Operations", Role.Text).Bounds;
+        host.PointerMove(title.Center.X, title.Center.Y);
+        app.Post(new SubMsg(0));
+        host.Settle();
+        await Assert.That((app.PointerInside, app.FocusInside)).IsEqualTo((true, false));
+
+        host.Click("Show in folder", Role.Button);
+        host.Settle();
+        await Assert.That((app.PointerInside, app.FocusInside)).IsEqualTo((true, true));
+
+        host.Click("Elsewhere", Role.Button);
+        host.Settle();
+        await Assert.That((app.PointerInside, app.FocusInside)).IsEqualTo((false, false));
+    }
 }
