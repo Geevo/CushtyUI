@@ -668,7 +668,9 @@ public sealed partial class ElementTree<TMsg>
             AppendText(title, name);
             label = name.ToString(); // a card is named by its title
         }
-        else if (_editors[index] != null || node.Part == ControlPart.RichText || !IsLeaf(role))
+        else if (_editors[index] != null
+            || node.Part == ControlPart.RichText
+            || (!IsLeaf(role) && !(node.HasText && role is Role.Status or Role.Alert)))
         {
             label = ""; // containers are named by Label() or a title
         }

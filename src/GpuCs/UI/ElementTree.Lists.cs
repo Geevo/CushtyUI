@@ -407,6 +407,86 @@ public sealed partial class ElementTree<TMsg>
         FocusRow(list, row, quiet: false);
     }
 
+    // The table with type-ahead the keyboard is on (the table or one of its rows focused), or -1.
+    private int TypeAheadList()
+    {
+        if (_focused < 0 || _focused >= _highWater || !_nodes[_focused].Alive)
+        {
+            return -1;
+        }
+
+        int list = IsListContainer(_focused) ? _focused
+            : IsListRow(_focused) ? _nodes[_focused].Parent
+            : -1;
+        bool takes = list >= 0
+            && !_nodes[list].Disabled
+            && _controls[list] is TableState { TypeAhead: not null, Selectable: true };
+        return takes ? list : -1;
+    }
+
+    /// <summary>
+    /// Text typed on a table with <see cref="TableState.TypeAhead"/>: selects the row whose name starts with what was
+    /// typed, focuses it and scrolls it into view, and shows the bubble. True if a table took it; the message, the
+    /// table's, when a row was chosen.
+    /// </summary>
+    public bool TableTyped(ReadOnlySpan<char> text, double now, out bool send, out TMsg message)
+    {
+        send = false;
+        message = default;
+        int list = TypeAheadList();
+        if (list < 0 || text.IsEmpty || _controls[list] is not TableState table)
+        {
+            return false;
+        }
+
+        // A space starts no name: it's the key that selects the focused row.
+        if (text.IsWhiteSpace() && !table.TypingAhead(now))
+        {
+            return false;
+        }
+
+        _now = now;
+        _renderRequested = true; // the bubble shows what was typed
+        int found = table.TypeAheadMatch(text, now);
+        if (found < 0)
+        {
+            return true;
+        }
+
+        message = _clicks[list];
+        send = true;
+        table.ClearSelection();
+        table.Select(found);
+        table.Anchor = found;
+        table.FocusRow = found;
+        table.Ask(TableAction.Select, found);
+        FocusRow(list, found, quiet: false);
+        return true;
+    }
+
+    /// <summary>When the type-ahead bubble on the focused table goes, or +inf.</summary>
+    public double TypeAheadTimerDue
+    {
+        get
+        {
+            int list = TypeAheadList();
+            return list >= 0 && _controls[list] is TableState { TypedShown: true } table
+                ? table.TypedAt + TableState.TypeAheadSeconds
+                : double.PositiveInfinity;
+        }
+    }
+
+    /// <summary>Hides the type-ahead bubble a second after the last letter.</summary>
+    public void TypeAheadTimer(double now)
+    {
+        int list = TypeAheadList();
+        if (list >= 0 && _controls[list] is TableState { TypedShown: true } table && !table.TypingAhead(now))
+        {
+            table.TypedShown = false;
+            _renderRequested = true;
+        }
+    }
+
     private bool TableKey(int list, TableState table, int key, KeyModifiers modifiers, ref bool send)
     {
         bool ctrl = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
@@ -418,7 +498,7 @@ public sealed partial class ElementTree<TMsg>
                 table.Ask(TableAction.Select, row);
                 send = true;
                 return true;
-            case Keys.Space when (uint)row < (uint)table.Count:
+            case Keys.Space when (uint)row < (uint)table.Count && !table.TypingAhead(_now):
                 if (ctrl)
                 {
                     table.Select(row, !table.IsSelected(row));

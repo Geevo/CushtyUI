@@ -106,8 +106,15 @@ public sealed partial class FilesPage
     public FilesPage(GalleryApp app)
     {
         _app = app;
+        _table.TypeAhead = RowName; // letters typed on the table choose the file they start
         Flatten();
         Go(_disk, true);
+    }
+
+    private string RowName(int row)
+    {
+        Span<char> buffer = stackalloc char[64];
+        return EntryName(_shown, _rows[row], buffer).ToString();
     }
 
     private static DiskFolder MakeDisk()

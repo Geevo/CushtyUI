@@ -1014,6 +1014,16 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
                 {
                     Dispatch(ui, typed);
                 }
+                // Or a table, choosing the row named by what's typed.
+                else if (platformEvent.Kind == PlatformEventKind.TextInput
+                    && tree.TableTyped(PlatformEvent.GetText(in platformEvent), ui.Now, out bool chose, out TMsg row))
+                {
+                    _invalid = true;
+                    if (chose)
+                    {
+                        Dispatch(ui, row);
+                    }
+                }
 
                 break;
             case PlatformEventKind.KeyDown
@@ -1475,7 +1485,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
             return;
         }
 
-        bool want = Tree.TextFocused;
+        bool want = Tree.WantsTextInput;
         if (want != _textInputActive)
         {
             _textInputActive = want;
@@ -1605,7 +1615,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         double due = Math.Min(NextTick(ui), _tooltipDue);
         due = Math.Min(due, _autoScrollAt);
         due = Math.Min(due, _menuHoverDue);
-        due = Math.Min(due, Tree.FieldTimerDue);
+        due = Math.Min(due, Math.Min(Tree.FieldTimerDue, Tree.TypeAheadTimerDue));
         return Math.Min(due, Math.Min(Tree.ToastTimerDue, Tree.SpellTimerDue));
     }
 
@@ -1662,6 +1672,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         if (ui.Now >= Tree.ToastTimerDue)
         {
             Tree.ToastTimer(ui.Now); // a toast timed out or finished leaving
+        }
+
+        if (ui.Now >= Tree.TypeAheadTimerDue)
+        {
+            Tree.TypeAheadTimer(ui.Now); // the type-ahead bubble goes
         }
 
         if (ui.Now >= Tree.SpellTimerDue)

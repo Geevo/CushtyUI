@@ -74,6 +74,73 @@ public sealed class TableState
     /// </summary>
     public bool Selectable { get; set; } = true;
 
+    /// <summary>
+    /// A row's name, for type-ahead: with it set, letters typed on the table select the first row from the current one
+    /// whose name starts with them (typed within a second of each other, ignoring case), scroll it into view and show
+    /// what was typed in a bubble at the table's corner; the same letter again steps to the next name it starts, as in
+    /// a file manager. The row is in the table's order, as <see cref="TableRow"/> gets it. Null (the default): no
+    /// type-ahead.
+    /// </summary>
+    public Func<int, string>? TypeAhead { get; set; }
+
+    /// <summary>How long after the last letter typed the next one starts a new name, and the bubble goes.</summary>
+    public const double TypeAheadSeconds = 1;
+
+    private readonly char[] _typed = new char[64];
+
+    /// <summary>What has been typed on the table for type-ahead, while its bubble shows; empty otherwise.</summary>
+    public ReadOnlySpan<char> Typed => TypedShown ? _typed.AsSpan(0, TypedLength) : default;
+
+    internal int TypedLength;
+    internal double TypedAt = double.NegativeInfinity;
+    internal bool TypedShown;
+
+    // Whether a letter typed now carries on the name being typed.
+    internal bool TypingAhead(double now) => TypedLength > 0 && now - TypedAt <= TypeAheadSeconds;
+
+    // Adds typed text to the prefix (a new one after a pause) and finds the row it names, or -1.
+    internal int TypeAheadMatch(ReadOnlySpan<char> text, double now)
+    {
+        if (now - TypedAt > TypeAheadSeconds)
+        {
+            TypedLength = 0;
+        }
+
+        TypedAt = now;
+        int room = Math.Min(text.Length, _typed.Length - TypedLength);
+        text[..room].CopyTo(_typed.AsSpan(TypedLength));
+        TypedLength += room;
+        TypedShown = TypedLength > 0;
+        ReadOnlySpan<char> prefix = _typed.AsSpan(0, TypedLength);
+        if (TypeAhead is not { } name || Count == 0 || prefix.IsEmpty)
+        {
+            return -1;
+        }
+
+        int from = Math.Max(FocusRow, 0);
+        // "aaa" looks for the third name starting "a" from where the table was: one letter, a step on.
+        if (prefix.Length > 1 && prefix.IndexOfAnyExcept(prefix[0]) < 0)
+        {
+            prefix = prefix[..1];
+            from++;
+        }
+        else if (prefix.Length == 1 && from < Count && IsSelected(from))
+        {
+            from++; // a first letter steps past the row it's on, as Explorer does
+        }
+
+        for (int step = 0; step < Count; step++)
+        {
+            int row = (from + step) % Count;
+            if (name(row).AsSpan().StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return row;
+            }
+        }
+
+        return -1;
+    }
+
     /// <summary>Each column's width in logical px, as the user left it.</summary>
     public float[] Widths { get; }
 

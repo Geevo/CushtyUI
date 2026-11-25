@@ -111,6 +111,44 @@ internal sealed class KeyedTableApp : UiApp<TableMsg>
     }
 }
 
+// A table of 300 fruit, sixty of each, that selects a row by the name typed on it.
+internal sealed class TypeAheadTableApp : UiApp<TableMsg>
+{
+    public const int Rows = 300;
+    private static readonly string[] Fruit = ["apple", "banana", "cherry", "citrus", "date"];
+    private static readonly string[] Names = [.. Enumerable.Range(0, Rows).Select(row => $"{Fruit[row / 60]} {row}")];
+    public readonly TableState Table = new(new TableColumn("Name", 200), new TableColumn("Size", 100));
+    public int Heard;
+
+    public TypeAheadTableApp()
+    {
+        Table.TypeAhead = row => Names[row];
+    }
+
+    public static string Name(int row) => Names[row];
+
+    protected override void Render(Ui<TableMsg> ui)
+    {
+        ui.Root.Fill(ui.Theme.Background);
+        using (ChildScope<TableMsg> rows = ui.Table(Table, Rows, new TableMsg(1)).Key("fruit").Label("Fruit").Begin())
+        {
+            for (int row = rows.First; row < rows.End; row++)
+            {
+                using (ui.TableRow(Table, row).Begin())
+                {
+                    ui.Text(Names[row]).Key(1);
+                    ui.Text(TableApp.Size(row)).Key(2);
+                }
+            }
+        }
+    }
+
+    protected override void Update(UiContext ctx, TableMsg msg)
+    {
+        Heard++;
+    }
+}
+
 // A table whose odd rows are striped with a fill of the page's own.
 internal sealed class StripedTableApp : UiApp<TableMsg>
 {
@@ -501,6 +539,53 @@ public class TableTests
         await Assert.That(cell.Bounds.Y).IsGreaterThanOrEqualTo(table.Bounds.Y);
         SemanticNode focused = host.Semantics().First(node => node.Is(SemanticState.Focused));
         await Assert.That(focused).IsEqualTo(host.Semantics()[cell.Parent]);
+    }
+
+    // Letters typed on a table with TypeAhead choose the row they name, as in a file manager: it is selected,
+    // focused and scrolled to, the app hears it, the same letter again steps to the next, and a bubble shows what
+    // was typed until a second after the last letter.
+    [Test]
+    public async Task TypingOnATableChoosesTheRowItNames()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TypeAheadTableApp();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Fonts = fonts });
+        host.Settle();
+        host.Click(TypeAheadTableApp.Name(0), Role.TableCell);
+        host.Settle();
+        await Assert.That(host.TextInput.Active).IsTrue().Because("a table with type-ahead takes text input");
+        int heard = app.Heard;
+
+        host.Type("ci");
+        host.Settle();
+        await Assert.That(app.Table.FocusRow).IsEqualTo(180);
+        await Assert.That(app.Table.IsSelected(180) && app.Table.SelectedCount == 1).IsTrue();
+        await Assert.That(app.Heard).IsGreaterThan(heard);
+        SemanticNode cell = host.Find(TypeAheadTableApp.Name(180), Role.TableCell);
+        SemanticNode table = host.Find("Fruit", Role.Table);
+        await Assert.That(cell.Bounds.Y).IsGreaterThanOrEqualTo(table.Bounds.Y);
+        await Assert.That(cell.Bounds.Bottom).IsLessThanOrEqualTo(table.Bounds.Bottom);
+        SemanticNode focused = host.Semantics().First(node => node.Is(SemanticState.Focused));
+        await Assert.That(focused).IsEqualTo(host.Semantics()[cell.Parent]);
+        await Assert.That(host.Semantics().Any(node => node.Role == Role.Status && node.Name == "ci")).IsTrue();
+
+        host.Advance(1.2);
+        await Assert.That(host.Semantics().Any(node => node.Role == Role.Status)).IsFalse()
+            .Because("the bubble goes a second after the last letter");
+
+        host.Type("b");
+        host.Advance(0.2);
+        host.Type("b");
+        host.Settle();
+        await Assert.That(app.Table.FocusRow).IsEqualTo(61).Because("a letter again steps to the next it starts");
+        await Assert.That(host.Semantics().Any(node => node.Role == Role.Status && node.Name == "bb")).IsTrue();
+
+        host.Advance(1.2);
+        host.Type("zz");
+        host.Settle();
+        await Assert.That(app.Table.FocusRow).IsEqualTo(61).Because("a name no row has leaves the row");
     }
 
     // A row's own fill, such as a stripe, is for when it isn't selected: a selected striped row shows the selection

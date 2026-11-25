@@ -30,6 +30,12 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>A text field or rich-text editor has the focus: text input runs and plain keys type.</summary>
     public bool TextFocused => FocusedEditor != null || FocusedRich != null || TextHandler() >= 0;
 
+    /// <summary>
+    /// Text input should run: a field has the focus, or a table with type-ahead, which takes letters but leaves plain
+    /// keys (Delete, a letter shortcut) to the window.
+    /// </summary>
+    public bool WantsTextInput => TextFocused || TypeAheadList() >= 0;
+
     // The focused element or the nearest around it with OnText, or -1.
     private int TextHandler()
     {

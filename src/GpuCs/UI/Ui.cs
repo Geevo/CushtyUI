@@ -2426,6 +2426,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
                 body.LabelLength = 0;
             }
 
+            if (table.Control is TableState { TypedShown: true } typing)
+            {
+                // What was typed for type-ahead, at the table's corner until a second after the last letter.
+                TextCore(typing.Typed).Key("gpu-cs.table.typed").Role(Role.Status)
+                    .Pin(Align.End, Align.End, -16, -12).Padding(10, 5).Radius(6)
+                    .Fill(Theme.RaisedSurface).Border(1, Theme.Border).Shadow(Theme.CardShadow);
+            }
+
             _depth--; // the table, opened by Table()
         }
 
