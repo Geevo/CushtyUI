@@ -11,7 +11,7 @@ namespace GpuCs.Tests;
 
 public readonly record struct FdMsg(int Kind);
 
-// Together: a number, a decimal, a password, a date and a colour, in a form.
+// Fields together: a number, a decimal, a password, a date and a colour, in a form.
 internal sealed class FieldsApp : UiApp<FdMsg>
 {
     public const int Width = 560, Height = 520;
@@ -478,5 +478,46 @@ public class FieldsTests
         await Assert.That(app.Start.IsOpen).IsFalse();
         await Assert.That(app.Accent.IsOpen).IsFalse();
         await Allocations.AssertNone(bytes);
+    }
+
+    // An invite form: a bad email's error came under the field below the window's edge, so pressing Enter seemed to
+    // do nothing (check passed it), and it took ten lines and a ScrollIntoView found by grep to tie the message to the
+    // field. ui.Field names the control by its label, marks it invalid with the message as its description, and
+    // scrolls the message into view when it appears.
+    [Test]
+    public async Task AFieldsErrorNamesItAndScrollsIntoViewWhenItAppears()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var email = new TextEditor();
+        string? error = null;
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Grow().Scroll().Padding(16).Gap(12).Begin())
+            {
+                ui.Button(Msg.Toggle, "Send invite", ButtonKind.Primary).Key(1);
+                ui.Box().Key(2).Height(170);
+                using (ui.Field("Email address", error, "They get a link to join.").Key("email").Width(260).Begin())
+                    ui.TextField(email, "name@example.com").Key(1);
+                ui.Box().Key(3).Height(8);
+            }
+        }, _ => error = "Enter an email address like name@example.com.") { Theme = Theme.Light };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 360, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+
+        SemanticNode field = host.Find("Email address"); // the field, not its label
+        await Assert.That(field.Role).IsEqualTo(Role.TextField);
+        await Assert.That(field.Description).IsEqualTo("They get a link to join.");
+        await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
+
+        host.Click("Send invite");
+        host.Settle();
+        field = host.Find("Email address", Role.TextField);
+        await Assert.That(field.Is(SemanticState.Invalid)).IsTrue();
+        await Assert.That(field.ToString()).Contains(" invalid");
+        await Assert.That(field.Description).IsEqualTo("Enter an email address like name@example.com.");
+        SemanticNode message = host.Find("Enter an email address like name@example.com.", Role.Text);
+        await Assert.That(message.Is(SemanticState.Visible)).IsTrue();
+        await Assert.That(message.Bounds.Bottom).IsLessThanOrEqualTo(300);
+        await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
     }
 }

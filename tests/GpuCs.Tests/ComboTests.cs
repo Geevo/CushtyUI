@@ -8,7 +8,7 @@ namespace GpuCs.Tests;
 
 public readonly record struct CbMsg(int Kind);
 
-// The editable combo box and chip field, with the app filtering their suggestions.
+// An editable combo box and a chip field, with the app filtering their suggestions.
 internal sealed class ComboApp : UiApp<CbMsg>
 {
     public const int Width = 560, Height = 420;

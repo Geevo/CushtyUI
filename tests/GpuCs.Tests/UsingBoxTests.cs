@@ -6,8 +6,7 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 /// <summary>
-/// A using round a Box, which doesn't open: A chat app port wrote one, its children went in the row it was in, and
-/// the error named the row. GPUCS008 finds it as it's typed; at run time the error names the Box.
+/// A using round a Box, which doesn't open: its children went in the row it was in, and the error named the row. GPUCS008 finds it as it's typed; at run time the error names the Box.
 /// </summary>
 internal sealed class UsingBoxApp : UiApp
 {

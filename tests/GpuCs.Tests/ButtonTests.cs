@@ -105,4 +105,25 @@ public class ButtonTests
         return Math.Abs(p[0] - (int)MathF.Round(expected.R * 255)) + Math.Abs(p[1] - (int)MathF.Round(expected.G * 255))
             + Math.Abs(p[2] - (int)MathF.Round(expected.B * 255));
     }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task TheDefaultThemesButtonsPassTheirOwnCheck(bool dark)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Row().Key(1).Padding(20).Gap(8).Begin())
+            {
+                ui.Button(Msg.None, "Change plan", ButtonKind.Primary).Key(1);
+                ui.Button(Msg.None, "Cancel plan", ButtonKind.Destructive).Key(2);
+                ui.Button(Msg.None, "Manage billing", ButtonKind.Link).Key(3).Padding(6, 4, 6, 4);
+            }
+        }) { Theme = dark ? Theme.Dark : Theme.Light };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 100, Fonts = fonts });
+        host.Settle();
+        await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
+        await Assert.That(host.Find("Manage billing", Role.Button).Bounds.Height).IsGreaterThanOrEqualTo(24);
+    }
 }

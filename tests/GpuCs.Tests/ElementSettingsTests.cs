@@ -6,11 +6,11 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 /// <summary>
-/// Two settings an app's port could only chain: its title bar's gradient (<c>.LinearGradient</c>), and a tab's
+/// Two settings that could only be chained: a title bar's gradient (<c>.LinearGradient</c>), and a tab's
 /// underline pinned to the tab's bottom and moved out from there (<c>.Pin</c> with an offset, which <c>pin:</c>
 /// didn't take).
 /// </summary>
-public class GradientAndPinSettingTests
+public class ElementSettingsTests
 {
     internal sealed class BarApp : UiApp<int>
     {

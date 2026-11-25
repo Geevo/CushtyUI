@@ -1,0 +1,672 @@
+using System.Runtime.CompilerServices;
+using GpuCs.Compositing;
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Platform;
+using GpuCs.Text.FreeType;
+using GpuCs.Text;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+/// <summary>The headless script: each command a page's author runs (check, sweep, shot, tree, dump, alloc, film, diff)
+/// and what it prints.</summary>
+[NotInParallel] // alloc counts what the frames allocate
+public class HeadlessScriptTests
+{
+    // A problem found at every size and in both themes is one line, saying where, not one line a size, theme and row.
+    [Test]
+    public async Task SweepPrintsAProblemOnceWithWhereItWasFound()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Row().Key(1).Padding(20).Gap(8).Begin())
+                for (int i = 0; i < 4; i++)
+                    ui.Box().Key(i + 1).Size(32, 32).Fill(ui.Theme.Accent).OnClick(Msg.None); // no name
+        }) { Theme = Theme.System };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader("sweep 300x200 400x200\n"), output, interactive: false);
+        string text = output.ToString();
+        Console.WriteLine(text);
+        await Assert.That(code).IsEqualTo(1);
+        await Assert.That(text).Contains("line 1: 1 problem(s):\n[300x200 light+dark, 400x200 light+dark] tests/GpuCs.Tests/HeadlessScriptTests.cs:");
+        await Assert.That(text).Contains("unnamed: Box ");
+        await Assert.That(text).Contains("(4 alike)");
+    }
+
+    // Type with nothing focused said ok and sent the text nowhere, so the invite went out empty and
+    // the next find said "No element" for the row it was meant to add, which read as the invite failing.
+    [Test]
+    public async Task TypeWithNothingFocusedFailsAndNamesTheFields()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var email = new TextEditor();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Padding(20).Gap(8).Begin())
+            {
+                ui.TextField(email, "name@example.com").Key(1).Width(240).Label("Email address");
+                ui.Button(Msg.None, "Send invite").Key(2);
+            }
+        }) { Theme = Theme.Light };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader("type \"pat@example.com\"\n"), output, interactive: false);
+        string text = output.ToString();
+        Console.WriteLine(text);
+        await Assert.That(code).IsEqualTo(1);
+        await Assert.That(text).Contains("Nothing has focus");
+        await Assert.That(text).Contains("textfield \"Email address\"");
+
+        output = new StringWriter();
+        code = HeadlessScript.Execute(host, new StringReader("click \"Email address\"\ntype \"pat@example.com\"\n"), output, interactive: false);
+        await Assert.That(code).IsEqualTo(0);
+        await Assert.That(email.Value).IsEqualTo("pat@example.com");
+    }
+
+    // A loop's rows that fail alike but say different things, faint text "Row 0" to "Row 3", fold into one line, not
+    // one line for each row's text.
+    [Test]
+    public async Task RowsFailingAlikeWithDifferentTextFoldIntoOneLine()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Grow().Fill(ui.Theme.Background).Padding(20).Gap(8).Begin())
+                for (int i = 0; i < 4; i++)
+                    ui.Text($"Row {i}").Key(i + 1).TextColor(ui.Theme.MutedText.WithAlpha(0.3f));
+        }) { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        var output = new StringWriter();
+        HeadlessScript.Execute(host, new StringReader("check\n"), output, interactive: false);
+        string text = output.ToString();
+        Console.WriteLine(text);
+        await Assert.That(text).Contains("1 problem(s)");
+        await Assert.That(text).Contains("(4 alike)");
+    }
+
+    // A session kept open reads commands piped in: each is echoed as a script's is, so the log reads as one, and a
+    // failed line doesn't end it, so the next command appended still runs.
+    [Test]
+    public async Task APipedSessionEchoesEachCommandAndGoesOnAfterAnError()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui => ui.Button(Msg.None, "Save").Key(1));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
+        var output = new StringWriter();
+        HeadlessScript.Execute(host, new StringReader("click \"Sned\"\nclick \"Save\"\n"), output, interactive: true, echo: true);
+        string log = output.ToString();
+        await Assert.That(log).Contains("> click \"Sned\"\nerror: ");
+        await Assert.That(log).EndsWith("> click \"Save\"\nok\n".ReplaceLineEndings());
+    }
+
+    // A page that stacks below 500 px: Below remembers the width, and sweep with no sizes checks 499 and 500 as well as
+    // the smallest and its own size, where a layout written for one side of the line breaks on the other.
+    [Test]
+    public async Task SweepChecksEachSideOfABreakpoint()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            bool narrow = ui.Below(500);
+            using (ui.Row().Key(1).Gap(8).Begin())
+                ui.Text(ui.ByWidth(450, "S", 700, "M", "L")).Key(narrow ? 2 : 1);
+        }) { Theme = Theme.System };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 300, MinWidth = 400, MinHeight = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        await Assert.That(string.Join(",", host.Breakpoints.ToArray())).IsEqualTo("450,500,700");
+        // Asked again each render, it is remembered once.
+        for (int i = 0; i < 5; i++) { app.Rerender(); host.Advance(1.0 / 60); }
+        await Assert.That(string.Join(",", host.Breakpoints.ToArray())).IsEqualTo("450,500,700");
+
+        var output = new StringWriter();
+        HeadlessScript.Execute(host, new StringReader("sweep light\n"), output, interactive: false);
+        string text = output.ToString();
+        Console.WriteLine(text);
+        foreach (string label in (string[])["400x200", "449x300", "450x300", "499x300", "500x300", "699x300", "700x300", "600x300"])
+            await Assert.That(text).Contains($"{label} light: no problems");
+        await Assert.That(host.Ui.Width).IsEqualTo(600);
+    }
+
+    // An element 1,500 px down a 300 px window: shot scrolls it into view and keeps it and 10 px round it.
+    [Test]
+    public async Task ShotOfAnElementScrollsToItAndCutsToIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).FillWidth().FillHeight().Scroll().Begin())
+            {
+                ui.Box().Key(1).Size(100, 1500);
+                ui.Box().Key(2).Size(120, 40).Fill(ColorF.FromRgb(0xFF0000)).Role(Role.Button).Label("Far down");
+                ui.Box().Key(3).Size(100, 400);
+            }
+        });
+        string path = Path.Combine(Path.GetTempPath(), $"gpucs-shot-{Environment.ProcessId}.png");
+        try
+        {
+            using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+            host.Settle();
+            await Assert.That(host.Find("Far down").Bounds.Y).IsGreaterThan(300);
+            var output = new StringWriter();
+            int code = HeadlessScript.Execute(host, new StringReader($"shot {path} \"Far down\" pad=10\n"), output, interactive: false);
+            Console.WriteLine(output);
+            await Assert.That(code).IsEqualTo(0);
+            RectF b = host.Find("Far down").Bounds;
+            await Assert.That(b.Y >= 0 && b.Bottom <= 300).IsTrue();
+            RgbaImage shot = Png.Load(path);
+            await Assert.That((shot.Width, shot.Height)).IsEqualTo((140, 60));
+            // The middle is the element's red.
+            int mid = (30 * shot.Width + 70) * 4;
+            await Assert.That(shot.Pixels[mid] > 200 && shot.Pixels[mid + 1] < 40).IsTrue();
+
+            // What a screen reader asks for (AT-SPI's ScrollTo) does the same.
+            using var again = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+            again.Settle();
+            await Assert.That(((ISemanticActions)app).ScrollIntoView(again.Find("Far down").VisualId)).IsTrue();
+            again.Settle();
+            await Assert.That(again.Find("Far down").Bounds.Bottom).IsLessThanOrEqualTo(300);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Test]
+    public async Task TheScriptResizesAndSwitchesTheme()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(new ElementChecksTests.PageApp(broken: false), new HeadlessOptions { Width = 420, Height = 400, Fonts = fonts, Render = false });
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader("size 300 200\ntheme light\ncheck off-window\n"), output, interactive: false);
+        Console.WriteLine(output);
+        await Assert.That(host.Ui.Width).IsEqualTo(300);
+        await Assert.That(host.Elements.InspectBackground).IsEqualTo(Theme.Light.Background);
+        // "Far out" at x 300 now runs past the narrower window.
+        await Assert.That(code).IsEqualTo(1);
+        await Assert.That(output.ToString()).Contains("off-window: Text \"Far out\"");
+        await Assert.That(output.ToString()).Contains("line 3:");
+    }
+
+    [Test]
+    public async Task ScriptLinesSplitOnQuotesAndKeysParse()
+    {
+        await Assert.That(string.Join("|", HeadlessScript.Tokenize("""typeinto  "a \"b\" c" x\y value="1 2" "" """))).IsEqualTo("""typeinto|a "b" c|x\y|value=1 2|""");
+        await Assert.That(HeadlessScript.ParseKey("ctrl+shift+Tab")).IsEqualTo((Keys.Tab, KeyModifiers.Ctrl | KeyModifiers.Shift));
+        await Assert.That(HeadlessScript.ParseKey("a")).IsEqualTo(((int)'a', KeyModifiers.None));
+        await Assert.That(() => HeadlessScript.Tokenize("click \"open")).Throws<FormatException>();
+        await Assert.That(() => HeadlessScript.ParseKey("hyper+x")).Throws<ArgumentException>();
+    }
+
+    // The headless host's click does what the live script's does: an element scrolled out of sight is brought into
+    // view and clicked, rather than refused, so a script can press a button far down a page.
+    [Test]
+    public async Task HeadlessClicksScrollWhatTheyClickIntoView()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new LiveScriptTests.FarApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
+        host.Settle();
+        await Assert.That(host.Find("Far", Role.Button).Is(SemanticState.Visible)).IsFalse();
+        host.Click("Far", Role.Button);
+        host.Settle();
+        await Assert.That(app.Clicks).IsEqualTo(1);
+    }
+
+    // A script double-clicks with click ... double, scrolled into view as a single click is: one click, then the
+    // second of a double click, as a person's would arrive. Without it a script had no way to reach OnDoubleClick.
+    [Test]
+    public async Task TheScriptDoubleClicks()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TwiceApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
+        host.Settle();
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader("""click "Tile" button double"""), output, false);
+        await Assert.That(code).IsEqualTo(0);
+        await Assert.That(app.Doubles).IsEqualTo(1);
+        await Assert.That(app.Clicks).IsEqualTo(2); // each press clicks, as the DOM's click, click, dblclick
+    }
+
+    private sealed class TwiceApp : UiApp<LiveScriptTests.LMsg>
+    {
+        public int Clicks, Doubles;
+        protected override void Render(Ui<LiveScriptTests.LMsg> ui)
+        {
+            using (ui.Column().Key(1).Height(300).Scroll().Begin())
+            {
+                ui.Box().Key(1).Height(1500).Role(Role.Decoration);
+                ui.Box().Key(2).Size(80, 40).OnClick(new LiveScriptTests.LMsg(1)).OnDoubleClick(new LiveScriptTests.LMsg(2)).Role(Role.Button).Label("Tile");
+            }
+        }
+        protected override void Update(UiContext ui, LiveScriptTests.LMsg msg) { if (msg.Id == 1) Clicks++; else Doubles++; }
+    }
+
+    // film on an element below the window scrolls to it as shot does; it threw on a negative height.
+    [Test]
+    public async Task FilmScrollsToAnElementBelowTheWindow()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var options = new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts };
+        using var host = new HeadlessHost(new FarDownApp(), options);
+        host.Settle();
+        string path = Path.Combine(Path.GetTempPath(), $"gpucs-film-{Environment.ProcessId}.png");
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader($"film {path} 0.1 \"Far down\" pad=0\n"), output,
+            interactive: false);
+        File.Delete(path);
+        await Assert.That(code).IsEqualTo(0);
+        await Assert.That(output.ToString()).Contains("frames of 360x14");
+    }
+
+    private sealed class FarDownApp : UiApp<SubMsg>
+    {
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            ui.Root.Fill(ui.Theme.Background);
+            using (ui.Column(
+                key: 1,
+                fillWidth: true,
+                fillHeight: true,
+                scroll: ScrollMode.Vertical,
+                padding: 20,
+                gap: 900))
+            {
+                ui.Text("Top", key: 1);
+                using (ui.Column(key: 2, label: "Far down", busy: true))
+                {
+                    ui.Skeleton(key: 1, width: 200);
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task ScrollTakesARoleExpectSelectedAndGoneAndABadNumberSaysSo()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ListBoxTests.ListApp(500, virtualize: true) { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
+        string Run(string script)
+        {
+            var output = new StringWriter();
+            HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
+            return output.ToString();
+        }
+        string ok = Run("scroll \"Orders\" listbox 400\nexpect \"Order 0\" selected\nexpect \"Order 1\" unselected\nexpect \"Order 0\" hidden\nexpect \"Order 400\" gone\n");
+        await Assert.That(ok).Contains("> expect \"Order 400\" gone\nok"); // a row the list hasn't realised has no element
+        await Assert.That(ok).DoesNotContain("error");
+        string bad = Run("scroll \"Orders\" listbox lots\n");
+        await Assert.That(bad).Contains("error: line 1: expected a number, not \"lots\"");
+    }
+
+    // An orders page dumped 4.7 KB, 26 of its 36 lines off-screen rows: dump folds a run of hidden siblings.
+    [Test]
+    public async Task DumpFoldsHiddenRowsAndDumpAllListsThem()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ListBoxTests.ListApp(40, virtualize: false) { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
+        string Run(string script)
+        {
+            var output = new StringWriter();
+            HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
+            return output.ToString();
+        }
+        string folded = Run("dump\n"), all = Run("dump all\n");
+        await Assert.That(all).Contains("\"Order 39\"");
+        await Assert.That(folded).Contains("more hidden: \"Order ");
+        await Assert.That(folded).Contains(", … \"Order 39\" (dump all lists them)");
+        await Assert.That(folded).DoesNotContain("\"Order 20\"");
+        await Assert.That(folded).Contains("\"After\""); // what comes after the run is still there
+        await Assert.That(folded.Length).IsLessThan(all.Length / 2);
+    }
+
+    // A run says which theme it draws, which an agent otherwise guessed from a screenshot: an app's own, or, for one
+    // following the system with the system's preference unknown as headless starts, dark.
+    [Test]
+    public async Task TheRunSaysWhichThemeItDraws()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using (HeadlessHost host = TwoCards(fonts, out _))
+        {
+            await Assert.That(host.ThemeDescription).IsEqualTo("dark (the app's own)");
+        }
+
+        bool drawnDark = false;
+        var follows = new SceneApp(ui =>
+        {
+            drawnDark = ui.Theme.IsDark;
+            ui.Text("Hi").Key(1);
+        }) { Theme = Theme.System };
+        var options = new HeadlessOptions { Width = 200, Height = 100, Fonts = fonts, Render = false };
+        using var following = new HeadlessHost(follows, options);
+        following.Settle();
+        await Assert.That(following.ThemeDescription).IsEqualTo("dark (follows the system)");
+        await Assert.That(drawnDark).IsTrue();
+    }
+
+    // The tree of an unnamed card: tree :line gives what that line made, each time the
+    // line ran, and says so when the line made nothing.
+    [Test]
+    public async Task TreeOfALineGivesWhatItMade()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = TwoCards(fonts, out int line);
+        string tree = Run(host, $"tree :{line}\n");
+        await Assert.That(tree).Contains("-- 1 of 2");
+        await Assert.That(tree).Contains("Card 1");
+        await Assert.That(Run(host, $"tree HeadlessScriptTests.cs:{line}\n")).Contains("Card 0");
+        await Assert.That(Run(host, "tree :1\n")).Contains("Nothing on the page was made at :1");
+    }
+
+    // The Gallery checked at 800x600, under its 1000x640 smallest, shows problems no one would see: size
+    // refuses a size under the window's smallest. And shot refuses a path that isn't a PNG.
+    [Test]
+    public async Task SizeAndShotRefuseWhatTheWindowCantDo()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = TwoCards(fonts, out _);
+        await Assert.That(Run(host, "size 200 200\n")).Contains("smaller than the window can be (300x200");
+        await Assert.That(Run(host, "size 400 300\n")).DoesNotContain("smaller");
+        await Assert.That(Run(host, "shot page\n")).Contains("give a path ending .png");
+    }
+
+    // alloc says to run a command once before measuring it, once a run, not each time.
+    [Test]
+    public async Task AllocGivesItsCaveatOnce()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            ui.Box().Key(1).Size(80, 32).OnClick(Msg.None).Role(Role.Button).Label("Again");
+            ui.Text(DateTime.Now.Ticks.ToString()).Key(2); // a string made each render
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
+        host.Settle();
+        string alloc = Run(host, "alloc click \"Again\"\nalloc click \"Again\"\n");
+        await Assert.That(alloc).DoesNotContain("allocated 0 B");
+        int said = alloc.Split("run it once before").Length - 1;
+        await Assert.That(said).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task SweepChecksEachSizeAndThemeAndGoesBack()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        string dir = Path.Combine(Path.GetTempPath(), $"gpucs-sweep-{Environment.ProcessId}");
+        try
+        {
+            using HeadlessHost host = LayoutChecksTests.Host(new LayoutChecksTests.PageApp(broken: false) { Theme = Theme.System }, fonts, render: true);
+            var output = new StringWriter();
+            int code = HeadlessScript.Execute(host, new StringReader($"sweep shots={dir}\n"), output, interactive: false);
+            string text = output.ToString();
+            Console.WriteLine(text);
+            await Assert.That(code).IsEqualTo(0);
+            // The smallest the window allows and its own size, light and dark.
+            foreach (string label in (string[])["400x400 light", "400x400 dark", "600x500 light", "600x500 dark"])
+                await Assert.That(text).Contains($"{label}: no problems");
+            await Assert.That(File.Exists(Path.Combine(dir, "400x400-dark.png"))).IsTrue();
+            await Assert.That(host.Ui.Width).IsEqualTo(600);
+
+            // Broken at 300 px only: the label says where.
+            using HeadlessHost broken = LayoutChecksTests.Host(new LayoutChecksTests.PageApp(broken: true) { Theme = Theme.System }, fonts);
+            output = new StringWriter();
+            code = HeadlessScript.Execute(broken, new StringReader("sweep 300x400 light spills\n"), output, interactive: false);
+            Console.WriteLine(output);
+            await Assert.That(code).IsEqualTo(1);
+            await Assert.That(output.ToString()).Contains("[300x400 light] tests/GpuCs.Tests/LayoutChecksTests.cs:");
+            await Assert.That(output.ToString()).Contains(": spills: ");
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    // An app with a theme of its own looks the same whatever the system says: sweep checks it once a size and says so,
+    // where it used to label one theme light and dark both, and theme stops the script rather than change nothing.
+    [Test]
+    public async Task SweepAndThemeSayWhenTheAppKeepsItsOwnTheme()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new LayoutChecksTests.PageApp(broken: false) { Theme = Theme.Dark };
+        using HeadlessHost host = LayoutChecksTests.Host(app, fonts);
+        await Assert.That(host.FollowsSystemTheme).IsFalse();
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader("sweep\n"), output, interactive: false);
+        string text = output.ToString();
+        Console.WriteLine(text);
+        await Assert.That(code).IsEqualTo(0);
+        await Assert.That(text).Contains("the app keeps a theme of its own");
+        await Assert.That(text).Contains("600x500 own theme: no problems");
+        await Assert.That(text).DoesNotContain("light");
+
+        output = new StringWriter();
+        code = HeadlessScript.Execute(host, new StringReader("theme light\n"), output, interactive: false);
+        await Assert.That(code).IsEqualTo(1);
+        await Assert.That(output.ToString()).Contains("Theme.Follow(light, dark)");
+
+        app.Theme = Theme.Follow(Theme.Light, Theme.Dark);
+        await Assert.That(host.FollowsSystemTheme).IsTrue();
+    }
+
+    [Test]
+    public async Task DiffSaysWhereTwoPicturesDiffer()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        string a = Path.Combine(Path.GetTempPath(), $"gpucs-diff-a-{Environment.ProcessId}.png");
+        string b = Path.Combine(Path.GetTempPath(), $"gpucs-diff-b-{Environment.ProcessId}.png");
+        string d = Path.Combine(Path.GetTempPath(), $"gpucs-diff-d-{Environment.ProcessId}.png");
+        try
+        {
+            var one = new RgbaImage(40, 30);
+            var two = new RgbaImage(40, 30);
+            for (int y = 10; y < 14; y++)
+                for (int x = 5; x < 12; x++) two.Pixels[(y * 40 + x) * 4] = 200;
+            Png.Save(one, a);
+            Png.Save(two, b);
+            using HeadlessHost host = LayoutChecksTests.Host(new LayoutChecksTests.PageApp(broken: false), fonts);
+            var output = new StringWriter();
+            HeadlessScript.Execute(host, new StringReader($"diff {a} {a}\ndiff {a} {b} out={d}\n"), output, interactive: false);
+            Console.WriteLine(output);
+            await Assert.That(output.ToString()).Contains("same");
+            await Assert.That(output.ToString()).Contains("28 px differ by more than 2 (largest 200), within [5,10 7x4]");
+            await Assert.That(File.Exists(d)).IsTrue();
+        }
+        finally
+        {
+            File.Delete(a);
+            File.Delete(b);
+            File.Delete(d);
+        }
+    }
+
+    [Test]
+    public async Task AllocSaysWhatTheFramesAllocated()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new LayoutChecksTests.PageApp(broken: false) { Theme = Theme.System }; // so `theme dark` renders it again
+        using HeadlessHost host = LayoutChecksTests.Host(app, fonts);
+        var output = new StringWriter();
+        HeadlessScript.Execute(host, new StringReader("alloc advance 0.5\n"), output, interactive: false);
+        await Assert.That(output.ToString()).Contains("allocated 0 B in 0 of ");
+        // A Render that formats a string each time it runs, run again by a change of theme: the report says it
+        // allocated, and that the app's Render did.
+        app.Allocate = true;
+        output = new StringWriter();
+        HeadlessScript.Execute(host, new StringReader("alloc theme dark\n"), output, interactive: false);
+        string report = output.ToString();
+        await Assert.That(report).DoesNotContain("allocated 0 B");
+        await Assert.That(report).Contains(" B of it in the app's Render");
+        await Assert.That(report).DoesNotContain("; 0 B of it in the app's Render");
+    }
+
+    [Test]
+    public async Task TheScriptChecksTreesAndFindsLines()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ElementChecksTests.PageApp(broken: true);
+        using HeadlessHost host = ElementChecksTests.Host(app, fonts);
+        var output = new StringWriter();
+        string script = HeadlessScript.Lines("""find "Tall"; tree "Bold" depth=0; check -contrast unnamed; tree "Twice" depth=0; find "Twice"; stats""");
+        int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
+        string text = output.ToString();
+        Console.WriteLine(text);
+        await Assert.That(code).IsEqualTo(1);
+        await Assert.That(text).Contains($"  at tests/GpuCs.Tests/ElementChecksTests.cs:{app.Lines["cut-off"]} in Render");
+        await Assert.That(text).Contains($"Button 'Bold' [");
+        await Assert.That(text).Contains($"#1 · Render · tests/GpuCs.Tests/ElementChecksTests.cs:{app.Lines["small-target"]}");
+        // Only the codes asked for: one problem, the unnamed button.
+        await Assert.That(text).Contains("1 problem(s):");
+        await Assert.That(text).Contains($"ElementChecksTests.cs:{app.Lines["unnamed"]}: unnamed: Button");
+        // The script carries on past what check found: the tree after it is printed, one for each "Twice".
+        await Assert.That(text).Contains("-- 1 of 2: text \"Twice\"");
+        await Assert.That(text).Contains("-- 2 of 2: text \"Twice\"");
+        // find can't pick one: it lists the two, not the whole page, and that does stop the script.
+        await Assert.That(text).Contains("error: line 5: 2 elements match \"Twice\"");
+        await Assert.That(text).DoesNotContain("Semantic tree:");
+        await Assert.That(text).DoesNotContain("frames ");
+
+        // Commands on one line split at ; outside quotes.
+        await Assert.That(HeadlessScript.Lines("""type "a; b"; key enter""")).IsEqualTo("type \"a; b\"\n key enter");
+    }
+
+    [Test]
+    public async Task AScriptDrivesTheAppAndStopsAtTheFirstFailedExpectation()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SettingsApp();
+        using var host = SemanticsTests.Host(app, fonts);
+        var output = new StringWriter { NewLine = "\n" }; // the script's lines end the same on every OS
+        int code = HeadlessScript.Execute(host, new StringReader("""
+            # comments and blank lines are skipped
+
+            click "Wi-Fi" checkbox
+            expect "Wi-Fi" unchecked
+            typeinto "Your name" "Grace \"Amazing\" Hopper"
+            expect "Your name" value="Grace \"Amazing\" Hopper"
+            focus "Volume" slider
+            key end
+            expect "Volume" value=100
+            key shift+tab
+            expect "Volume" slider unchecked
+            expect "Dark mode" focused
+            click "Save"
+            expect "Dark mode" on
+            find "never reached"
+            """), output, interactive: false);
+        string log = output.ToString();
+        await Assert.That(code).IsEqualTo(1);
+        await Assert.That(app.WiFi).IsFalse();
+        await Assert.That(app.Name.Text.ToString()).IsEqualTo("Grace \"Amazing\" Hopper");
+        await Assert.That(app.Volume.Value).IsEqualTo(100f);
+        await Assert.That(app.Saves).IsEqualTo(1);
+        await Assert.That(log).Contains("> expect \"Dark mode\" on\nerror: line 14: expected on, found: switch \"Dark mode\" off");
+        await Assert.That(log).DoesNotContain("never reached\nok");
+    }
+
+    [Test]
+    public async Task AScriptDragsBetweenPointsAndHoldsWhereItEnds()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SettingsApp();
+        using var host = SemanticsTests.Host(app, fonts);
+        RectF b = host.Find("Volume", Role.Slider).Bounds;
+        float y = b.Y + b.Height / 2;
+        var output = new StringWriter { NewLine = "\n" };
+        int code = HeadlessScript.Execute(host, new StringReader(FormattableString.Invariant(
+            $"drag {b.X + b.Width / 2} {y} {b.X} {y} hold\n")), output, interactive: false);
+        await Assert.That(code).IsEqualTo(0);
+        await Assert.That(app.Volume.Value).IsEqualTo(0f);
+        await Assert.That(app.Volume.Held).IsTrue(); // still held: a knob can be looked at mid-drag
+        code = HeadlessScript.Execute(host, new StringReader("release\n"), output, interactive: false);
+        await Assert.That(code).IsEqualTo(0);
+        await Assert.That(app.Volume.Held).IsFalse();
+    }
+
+    [Test]
+    public async Task TheScriptListsSwitchesAndClosesWindowsAndAnswersDialogs()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = WindowTests.Make(fonts);
+        using (host)
+        {
+            const string script = """
+                click "Open settings"
+                windows
+                click "Apply"
+                window "Main"
+                expect "Applied 1" visible
+                click "Open dialog"
+                windows
+                click "OK"
+                click "Open file"
+                dialog
+                dialog a.png
+                window "Settings"
+                close
+                windows
+                """;
+            var output = new StringWriter { NewLine = "\n" }; // the script's lines end the same on every OS
+            int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
+            string text = output.ToString();
+            await Assert.That(code).IsEqualTo(0).Because(text);
+            await Assert.That(text).Contains("window \"Main\" [400x300]\nwindow \"Settings\" active [300x200]");
+            await Assert.That(text).Contains("window \"Main\" blocked [400x300]");
+            await Assert.That(text).Contains("window \"Confirm\" active modal [240x120]");
+            await Assert.That(text).Contains("open dialog \"Open image\" many filters=Images:png;jpg;All files:*");
+            await Assert.That(text).EndsWith("> windows\nwindow \"Main\" active [400x300]\nok\n");
+            await Assert.That(app.Confirmed).IsEqualTo(1);
+            await Assert.That(app.Opened[0]).IsEqualTo(Path.GetFullPath("a.png"));
+        }
+    }
+
+    internal static int LineHere([System.Runtime.CompilerServices.CallerLineNumber] int line = 0) => line;
+
+    // Two cards, each made by the same line in a loop; the window's smallest is 300x200.
+    internal static HeadlessHost TwoCards(FontLibrary fonts, out int line)
+    {
+        int madeAt = 0;
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Padding(20).Gap(8).Begin())
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    madeAt = LineHere() + 1; // the line below
+                    using (ui.Column().Key(i + 1).Padding(8).Begin())
+                    {
+                        ui.Text($"Card {i}").Key(1);
+                    }
+                }
+            }
+        }) { Theme = Theme.Dark };
+        var options = new HeadlessOptions
+        {
+            Width = 400, Height = 300, MinWidth = 300, MinHeight = 200, Fonts = fonts, Render = false,
+        };
+        var host = new HeadlessHost(app, options);
+        host.Settle();
+        line = madeAt;
+        return host;
+    }
+
+    internal static string Run(HeadlessHost host, string script)
+    {
+        var output = new StringWriter();
+        HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
+        return output.ToString();
+    }
+}

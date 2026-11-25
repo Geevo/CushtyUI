@@ -6,8 +6,8 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 /// <summary>
-/// An app that looks like a web page shows the hand over what it can click, as a chat app's buttons, rows and menu items
-/// do; a desktop app keeps the arrow. A chat app port showed the arrow everywhere, there being no way to ask.
+/// An app that looks like a web page shows the hand over what it can click, as a web page's buttons, rows and menu
+/// items do; a desktop app keeps the arrow.
 /// </summary>
 internal sealed partial class ClickCursorApp : UiApp
 {

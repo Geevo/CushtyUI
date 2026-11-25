@@ -3,8 +3,8 @@ using GpuCs.Desktop;
 namespace GpuCs.Tests;
 
 /// <summary>
-/// What a headless run reads from the command line. An app's own options sit among gpu-cs's: An app's port ran
-/// with <c>--headless --dark -c "..."</c>, and the script was dropped for commands typed on stdin, which had none.
+/// What a headless run reads from the command line. An app's own options sit among gpu-cs's: an app run with
+/// <c>--headless --dark -c "..."</c> had its script dropped for commands typed on stdin, which had none.
 /// </summary>
 public class HeadlessArgumentsTests
 {

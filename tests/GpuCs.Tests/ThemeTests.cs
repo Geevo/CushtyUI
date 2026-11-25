@@ -8,11 +8,11 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 /// <summary>Every built-in control in one window, drawn in each theme.</summary>
-internal static class Gallery
+internal static class ControlSampler
 {
     public const int Width = 520, Height = 490;
 
-    public static void Render(Ui<Msg> ui, GalleryState s)
+    public static void Render(Ui<Msg> ui, ControlSamplerState s)
     {
         ui.Root.Padding(16).Gap(10).Fill(ui.Theme.Background);
         using (ui.Row().Gap(16).Begin())
@@ -68,7 +68,7 @@ internal static class Gallery
     private static readonly SelectOption[] s_countries = ["Austria", "Brazil", "Canada"];
 }
 
-internal sealed class GalleryState
+internal sealed class ControlSamplerState
 {
     public readonly SliderState Volume = new(0, 100, 35);
     public readonly TextEditor Field = new("Selected text");
@@ -81,11 +81,11 @@ public class ThemeTests
 {
     private static (HeadlessHost Host, SceneApp App) Open(Theme theme, float scale, FontLibrary fonts, SystemTheme system = SystemTheme.Unknown, bool loops = true)
     {
-        var state = new GalleryState { Loops = loops };
-        var app = new SceneApp(ui => Gallery.Render(ui, state)) { Theme = theme };
+        var state = new ControlSamplerState { Loops = loops };
+        var app = new SceneApp(ui => ControlSampler.Render(ui, state)) { Theme = theme };
         var host = new HeadlessHost(app, new HeadlessOptions
         {
-            Width = Gallery.Width, Height = Gallery.Height, Scale = scale, Fonts = fonts, SystemTheme = system,
+            Width = ControlSampler.Width, Height = ControlSampler.Height, Scale = scale, Fonts = fonts, SystemTheme = system,
         });
         // Focus the text field (Tab past the boxes, switches and slider) and select a word: the focus ring and
         // selection colours are the theme's too.
@@ -256,6 +256,23 @@ public class ThemeTests
             long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
             await Assert.That(host.FramesRendered - frames).IsGreaterThan(80); // each change fades over a few frames
             await Allocations.AssertNone(bytes);
+        }
+    }
+
+    [Test]
+    public async Task TheThemesAccentTextAndDestructiveFillRead()
+    {
+        foreach (Theme t in new[] { Theme.Dark, Theme.Light })
+        {
+            await Assert.That(t.AccentText.Contrast(t.Background)).IsGreaterThanOrEqualTo(4.5f);
+            await Assert.That(t.AccentText.Contrast(t.Surface)).IsGreaterThanOrEqualTo(4.5f);
+            await Assert.That(t.AccentText.Contrast(t.RaisedSurface)).IsGreaterThanOrEqualTo(4.5f);
+            await Assert.That(t.OnAccent.Contrast(t.ErrorFill)).IsGreaterThanOrEqualTo(4.5f);
+            // A tag: accent text on a faint accent tint, over the page or a card.
+            ColorF tint = t.Accent.WithAlpha(0.14f);
+            ColorF tag = t.Readable(t.Accent, tint);
+            await Assert.That(tag.Contrast(ColorF.Over(t.Background, tint))).IsGreaterThanOrEqualTo(4.5f);
+            await Assert.That(tag.Contrast(ColorF.Over(t.Surface, tint))).IsGreaterThanOrEqualTo(4.5f);
         }
     }
 }

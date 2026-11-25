@@ -1,6 +1,9 @@
 using System.Numerics;
 using GpuCs.Compositing;
 using GpuCs.Motion;
+using GpuCs.Scene;
+using GpuCs.Text;
+using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
 namespace GpuCs.Tests;
@@ -320,5 +323,31 @@ public class CompositorTests
         await Assert.That(reads).IsGreaterThan(100);
         await Allocations.AssertNone(writerBytes);
         await Assert.That(snap.HitTest(5, 5)).IsEqualTo((Frames - 1) * 64 + (Frames - 1) % 50);
+    }
+
+    [Test]
+    public async Task AStretchingIndicatorsFirstMoveStartsFromWhereItIs()
+    {
+        // A segmented control's pill placed by a page's morph had no trail yet; its first move stretched it out
+        // from the corner of the window, since the trail's edges started at zero.
+        var (tree, ui, sink) = ScrollChainAndHoverTests.Make();
+        ui.Reset(400, 300);
+        ui.Box().Key(1).Absolute(200, 150).Size(40, 20).Fill(ColorF.White);
+        tree.Update(ui, 0);
+        int pill = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        var to = new System.Numerics.Vector4(260, 150, 40, 20);
+        var spring = new GpuCs.Motion.SpringSpec(0.3, 0);
+        sink.Compositor.Apply(CompositorCommand.Animate(pill, VisualProperty.BoundsTrail, to, spring, 0.1));
+        sink.Compositor.Apply(CompositorCommand.Animate(pill, VisualProperty.Bounds, to, spring, 0.1));
+        var scene = new SceneT();
+        for (double t = 0.1; t < 0.5; t += 1.0 / 60)
+        {
+            sink.Compositor.Tick(t);
+            sink.Compositor.BuildScene(scene, t);
+            sink.Compositor.TryGetPresented(pill, t, out RectF r, out _);
+            await Assert.That(r.X).IsGreaterThanOrEqualTo(199.5f);
+            await Assert.That(r.Y).IsEqualTo(150f);
+            await Assert.That(r.Right).IsLessThanOrEqualTo(300.5f);
+        }
     }
 }

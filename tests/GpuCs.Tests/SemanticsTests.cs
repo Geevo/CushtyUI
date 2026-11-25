@@ -57,7 +57,7 @@ internal sealed class SettingsApp : UiApp<SMsg>
 
 public class SemanticsTests
 {
-    private static HeadlessHost Host(SettingsApp app, FontLibrary fonts) =>
+    internal static HeadlessHost Host(SettingsApp app, FontLibrary fonts) =>
         new(app, new HeadlessOptions { Width = 320, Height = 400, Fonts = fonts, Render = false });
 
     [Test]
@@ -178,68 +178,5 @@ public class SemanticsTests
         SemanticNode tip = host.Find("Opens the manual", Role.Tooltip);
         await Assert.That(tip.Is(SemanticState.Visible)).IsTrue();
         await Assert.That(tip.Depth).IsEqualTo(1);
-    }
-
-    [Test]
-    public async Task AScriptDrivesTheAppAndStopsAtTheFirstFailedExpectation()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new SettingsApp();
-        using var host = Host(app, fonts);
-        var output = new StringWriter { NewLine = "\n" }; // the script's lines end the same on every OS
-        int code = HeadlessScript.Execute(host, new StringReader("""
-            # comments and blank lines are skipped
-
-            click "Wi-Fi" checkbox
-            expect "Wi-Fi" unchecked
-            typeinto "Your name" "Grace \"Amazing\" Hopper"
-            expect "Your name" value="Grace \"Amazing\" Hopper"
-            focus "Volume" slider
-            key end
-            expect "Volume" value=100
-            key shift+tab
-            expect "Volume" slider unchecked
-            expect "Dark mode" focused
-            click "Save"
-            expect "Dark mode" on
-            find "never reached"
-            """), output, interactive: false);
-        string log = output.ToString();
-        await Assert.That(code).IsEqualTo(1);
-        await Assert.That(app.WiFi).IsFalse();
-        await Assert.That(app.Name.Text.ToString()).IsEqualTo("Grace \"Amazing\" Hopper");
-        await Assert.That(app.Volume.Value).IsEqualTo(100f);
-        await Assert.That(app.Saves).IsEqualTo(1);
-        await Assert.That(log).Contains("> expect \"Dark mode\" on\nerror: line 14: expected on, found: switch \"Dark mode\" off");
-        await Assert.That(log).DoesNotContain("never reached\nok");
-    }
-
-    [Test]
-    public async Task AScriptDragsBetweenPointsAndHoldsWhereItEnds()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new SettingsApp();
-        using var host = Host(app, fonts);
-        RectF b = host.Find("Volume", Role.Slider).Bounds;
-        float y = b.Y + b.Height / 2;
-        var output = new StringWriter { NewLine = "\n" };
-        int code = HeadlessScript.Execute(host, new StringReader(FormattableString.Invariant(
-            $"drag {b.X + b.Width / 2} {y} {b.X} {y} hold\n")), output, interactive: false);
-        await Assert.That(code).IsEqualTo(0);
-        await Assert.That(app.Volume.Value).IsEqualTo(0f);
-        await Assert.That(app.Volume.Held).IsTrue(); // still held: a knob can be looked at mid-drag
-        code = HeadlessScript.Execute(host, new StringReader("release\n"), output, interactive: false);
-        await Assert.That(code).IsEqualTo(0);
-        await Assert.That(app.Volume.Held).IsFalse();
-    }
-
-    [Test]
-    public async Task ScriptLinesSplitOnQuotesAndKeysParse()
-    {
-        await Assert.That(string.Join("|", HeadlessScript.Tokenize("""typeinto  "a \"b\" c" x\y value="1 2" "" """))).IsEqualTo("""typeinto|a "b" c|x\y|value=1 2|""");
-        await Assert.That(HeadlessScript.ParseKey("ctrl+shift+Tab")).IsEqualTo((Keys.Tab, KeyModifiers.Ctrl | KeyModifiers.Shift));
-        await Assert.That(HeadlessScript.ParseKey("a")).IsEqualTo(((int)'a', KeyModifiers.None));
-        await Assert.That(() => HeadlessScript.Tokenize("click \"open")).Throws<FormatException>();
-        await Assert.That(() => HeadlessScript.ParseKey("hyper+x")).Throws<ArgumentException>();
     }
 }

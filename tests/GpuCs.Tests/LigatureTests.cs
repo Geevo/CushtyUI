@@ -4,7 +4,7 @@ using GpuCs.Text.FreeType;
 namespace GpuCs.Tests;
 
 /// <summary>
-/// A font added with its ligatures off shapes each character as itself: An editor shows <c>&lt;=</c> and
+/// A font added with its ligatures off shapes each character as itself: a code editor shows <c>&lt;=</c> and
 /// <c>=&gt;</c> as typed in JetBrains Mono, which joins them by default.
 /// </summary>
 public class LigatureTests

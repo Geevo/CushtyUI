@@ -1,158 +1,14 @@
 using System.Numerics;
+using System.Text;
+using GpuCs.Compositing;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Platform;
-using GpuCs.Text;
 using GpuCs.Text.FreeType;
+using GpuCs.Text;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
-
-/// <summary>A UiApp whose render and update are supplied by the test.</summary>
-internal sealed class SceneApp(Action<Ui<Msg>> render, Action<Msg>? update = null) : UiApp<Msg>
-{
-    protected override void Render(Ui<Msg> ui) => render(ui);
-    protected override void Update(UiContext ui, Msg message) => update?.Invoke(message);
-    public void Rerender() => Invalidate();
-}
-
-internal static class Scenes
-{
-    public static readonly ColorF Panel = new(0.13f, 0.14f, 0.17f);
-    public static readonly ColorF Accent = new(0.30f, 0.55f, 1f);
-
-    /// <summary>Rounded boxes, borders, opacity, a clipped scroll container and nested clipping.</summary>
-    public static void Shapes(Ui<Msg> ui) => Shapes(ui, 0, 0);
-
-    public static void Shapes(Ui<Msg> ui, float dx, float dy)
-    {
-        ui.Root.Padding(new Edges(16 + dx, 16 + dy, 16, 16)).Gap(12);
-        using (ui.Row().Gap(12).Begin())
-        {
-            ui.Box().Size(60, 60).Fill(Accent);
-            ui.Box().Size(60, 60).Fill(Accent).Radius(12);
-            ui.Box().Size(60, 60).Fill(Panel).Radius(30).Border(3, new ColorF(1, 0.6f, 0.2f));
-            ui.Box().Size(60, 60).Fill(new ColorF(0.2f, 0.85f, 0.4f)).Opacity(0.5f).Radius(6);
-            ui.Box().Size(61.5f, 33.25f).Fill(new ColorF(0.9f, 0.3f, 0.3f)).Radius(4); // fractional size
-        }
-        using (ui.Column().Key(1).Width(200).Height(90).Fill(Panel).Radius(8).Padding(8).Gap(6).Scroll().Begin())
-            for (int i = 0; i < 6; i++)
-                ui.Box().Height(24).Fill(new ColorF(0.25f + i * 0.1f, 0.3f, 0.5f)).Radius(4);
-    }
-
-    /// <summary>Drop shadows (blur, offset, spread, none-blur, on a translucent card) and linear and radial gradients.</summary>
-    public static void Effects(Ui<Msg> ui) => Effects(ui, 0, 0);
-
-    public static void Effects(Ui<Msg> ui, float dx, float dy)
-    {
-        ui.Root.Padding(new Edges(24 + dx, 24 + dy, 24, 24)).Gap(28).Fill(new ColorF(0.93f, 0.94f, 0.96f));
-        var ink = new ColorF(0.05f, 0.08f, 0.15f, 0.35f);
-        using (ui.Row().Gap(28).Begin())
-        {
-            ui.Box().Size(70, 60).Fill(ColorF.White).Radius(10).Shadow(0, 4, 16, ink);
-            ui.Box().Size(70, 60).Fill(ColorF.White).Radius(2).Shadow(6, 6, 0, ink);
-            ui.Box().Size(70, 60).Fill(ColorF.White).Radius(30).Shadow(0, 0, 8, new ColorF(0.3f, 0.55f, 1f, 0.8f), 4);
-            ui.Box().Size(70, 60).Fill(new ColorF(1, 1, 1, 0.3f)).Radius(10).Shadow(0, 8, 24, ink); // no shadow under it
-        }
-        using (ui.Row().Gap(28).Begin())
-        {
-            ui.Box().Size(70, 60).LinearGradient(new ColorF(0.30f, 0.55f, 1f), new ColorF(0.55f, 0.2f, 0.85f)).Radius(10);
-            ui.Box().Size(70, 60).LinearGradient(new ColorF(1f, 0.6f, 0.2f), new ColorF(0.9f, 0.2f, 0.4f, 0f), 90);
-            ui.Box().Size(70, 60).RadialGradient(ColorF.White, new ColorF(0.2f, 0.7f, 0.5f)).Radius(30).Border(2, new ColorF(0.1f, 0.4f, 0.3f));
-            ui.Box().Size(70, 60).LinearGradient(new ColorF(0.13f, 0.14f, 0.17f), new ColorF(0.25f, 0.27f, 0.33f), 45).Radius(8)
-                .Shadow(0, 6, 12, ink);
-        }
-    }
-
-    /// <summary>Labels at several sizes and weights, a wrapped paragraph and an ellipsis.</summary>
-    public static void Text(Ui<Msg> ui) => Text(ui, 0, 0);
-
-    public static void Text(Ui<Msg> ui, float dx, float dy)
-    {
-        ui.Root.Padding(new Edges(16 + dx, 16 + dy, 16, 16)).Gap(8);
-        ui.Text("Headless golden — Quick brown fox 0123456789").FontSize(12);
-        ui.Text("Headless golden — Quick brown fox 0123456789");
-        ui.Text("Semibold 20 px: Ωμέγα Кириллица").FontSize(20).Bold();
-        ui.Text("A wrapped paragraph that runs over several lines because the box it sits in is only two hundred and sixty pixels wide.")
-            .Width(260).Wrap();
-        ui.Text("An ellipsis cuts this long single line off at the end of its box").Width(220).Ellipsis()
-            .TextColor(new ColorF(0.7f, 0.75f, 0.85f));
-    }
-
-    /// <summary>Paragraphs of styled runs: sizes, weights, italic, colours, lines, a wrapped link, right to left in left to right.</summary>
-    public static void RichText(Ui<Msg> ui)
-    {
-        ui.Root.Padding(16).Gap(12).Selectable();
-        var link = new ColorF(0.45f, 0.7f, 1f);
-        using (ui.Paragraph().Width(360).Wrap().Begin())
-        {
-            ui.Span("Mixed ");
-            ui.Span("large bold ").FontSize(24).Bold();
-            ui.Span("italic ").Italic();
-            ui.Span("bold italic ").Bold().Italic();
-            ui.Span("small ").FontSize(10);
-            ui.Span("coloured").TextColor(new ColorF(1f, 0.6f, 0.3f));
-            ui.Span(" and ");
-            ui.Span("struck out").Strikethrough();
-            ui.Span(" on one baseline.");
-        }
-        using (ui.Paragraph().Width(260).Wrap().Begin())
-        {
-            ui.Span("A paragraph with ");
-            ui.Span("an inline link that wraps onto the next line").Underline().TextColor(link).OnClick(Msg.Toggle)
-                .Fill(new ColorF(0.3f, 0.5f, 1f, 0.18f)).Radius(3);
-            ui.Span(" followed by plain text.");
-        }
-        using (ui.Paragraph().Width(360).FontSize(16).Begin())
-        {
-            ui.Span("Hebrew ");
-            ui.Span("שלום ").Bold();
-            ui.Span("עולם").Underline().TextColor(link);
-            ui.Span(" inside English.");
-        }
-        ui.Text("A label after the paragraphs").Key(20);
-        ui.Text("and another label below it").Key(21);
-    }
-
-    /// <summary>
-    /// Selects from inside the second paragraph to inside the last label: across a wrapped link, the right-to-left
-    /// paragraph and a label, as a drag does.
-    /// </summary>
-    public static void SelectAcrossRichText(HeadlessHost host, SceneApp app)
-    {
-        host.Settle();
-        int from = app.Tree.ChildAt(ElementTree<Msg>.RootVisualId, 1), to = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 21);
-        Vector2 a = PointAt(host, app, from, 6), b = PointAt(host, app, to, 7);
-        host.DragTo(a.X, a.Y, b.X, b.Y);
-        host.PointerMove(390, 290); // off the text, so nothing shows hover
-        host.Settle();
-    }
-
-    private static Vector2 PointAt(HeadlessHost host, SceneApp app, int visual, int i)
-    {
-        host.Compositor.TryGetBounds(visual, host.Now, out RectF r);
-        Text.TextLayout layout = app.Tree.GetTextLayout(visual)!;
-        int line = layout.LineOf(i);
-        return new Vector2(r.X + layout.CaretX(i, line), r.Y + layout.Lines[line].Top + layout.Lines[line].Height / 2);
-    }
-
-    public static readonly SliderState Volume = new(0, 100, 35);
-    public static readonly TextEditor Field = new("Typed text");
-    public static readonly TextEditor Empty = new();
-
-    /// <summary>The controls in a fixed state.</summary>
-    public static void Controls(Ui<Msg> ui)
-    {
-        ui.Root.Padding(16).Gap(10);
-        ui.Checkbox(true, Msg.Toggle, "Checked box").Key(1);
-        ui.Checkbox(false, Msg.Toggle, "Unchecked box").Key(2);
-        ui.Switch(true, Msg.Toggle, "Switch on").Key(3);
-        ui.Switch(false, Msg.Toggle, "Switch off").Key(4);
-        ui.Slider(Volume, Msg.Inner).Key(5).Width(240);
-        ui.TextField(Field).Key(6).Width(240);
-        ui.TextField(Empty, "Placeholder").Key(7).Width(240);
-    }
-}
 
 public class HeadlessTests
 {
@@ -337,5 +193,33 @@ public class HeadlessTests
         await Assert.That(toggles).IsEqualTo(6);
         await Assert.That(frames).IsGreaterThan(60);
         await Allocations.AssertNone(worst);
+    }
+
+    // Headless frames have no swapchain to hold the app back. On lavapipe this test's edits queued frames far ahead of
+    // the GPU, each holding its uploads until it ran, and the process reached 7 GB.
+    [Test]
+    public async Task HeadlessFramesNeverRunMoreThanTwoAheadOfTheGpu()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var text = new StringBuilder();
+        while (text.Length < 10000) text.Append("some words with a typo in teh middle and mroe here\n");
+        var app = new SpellApp(SpellingTests.Prose());
+        app.Field.Multiline = true;
+        app.Field.SetText(text.ToString());
+        using HeadlessHost host = SpellingTests.Open(app, fonts);
+        host.Settle(3);
+        host.Focus("Subject", Role.TextField);
+        int most = 0;
+        for (int i = 0; i < 40; i++)
+        {
+            host.Key(Keys.End);
+            host.Type(" helo");
+            host.Settle();
+            most = Math.Max(most, host.FramesUnfinishedOnGpu);
+            for (int k = 0; k < 5; k++) host.Key(Keys.Backspace);
+            host.Settle();
+            most = Math.Max(most, host.FramesUnfinishedOnGpu);
+        }
+        await Assert.That(most).IsLessThanOrEqualTo(2);
     }
 }

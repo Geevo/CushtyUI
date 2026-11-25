@@ -1,6 +1,7 @@
 using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text.FreeType;
+using GpuCs.Text;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
@@ -8,7 +9,7 @@ namespace GpuCs.Tests;
 public readonly record struct PickMsg(int Row);
 
 /// <summary>
-/// A list the user picks one row of, as both agents of the third trial built by hand from buttons: one Tab stop,
+/// A list the user picks one row of, rather than one built by hand from buttons: one Tab stop,
 /// Up and Down moving the selection and stopping at the ends, the row moved to kept in view.
 /// </summary>
 public class ListBoxTests
@@ -114,171 +115,23 @@ public class ListBoxTests
         await Assert.That(text).Contains("note: ScrollIntoView(\"order-400\"): no element has that key");
         await Assert.That(text).Contains("ScrollToRow(listKey, row)");
     }
-}
 
-/// <summary>A dialog asking to confirm the action its page's button named: the script means the dialog's.</summary>
-public class ModalLookupTests
-{
     [Test]
-    public async Task ANameInTheOpenDialogAndBehindItMeansTheDialogs()
+    public async Task AListBoxAndItsItemsOpenAsTheyreMade()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        bool open = false;
-        int refunded = 0;
-        var app = new SceneApp(ui =>
-        {
-            ui.Button(Msg.Toggle, "Refund").Key(1);
-            if (open)
-                using (ui.Dialog().Key(2).OnDismiss(Msg.Toggle).Label("Refund order").Begin())
-                {
-                    ui.Text("Refund $40 to the card it came from?").Key(1);
-                    ui.Button(Msg.Remove, "Refund").Key(2);
-                }
-        }, m => { if (m == Msg.Toggle) open = !open; else if (m == Msg.Remove) { refunded++; open = false; } }) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 500, Height = 400, Fonts = fonts, Render = false });
+        var app = new TextLayoutTests.SpacedApp { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts, Render = false });
         host.Settle();
-        host.Click("Refund", Role.Button);
-        host.Settle();
-        await Assert.That(open).IsTrue();
-        await Assert.That(host.Find("Refund order").Is(SemanticState.Modal)).IsTrue();
-        host.Click("Refund", Role.Button); // was: 2 elements match
-        host.Settle();
-        await Assert.That(refunded).IsEqualTo(1);
-        await Assert.That(open).IsFalse();
-    }
-}
 
-/// <summary>The focused element going with what held it: focus goes to the nearest place still there, not nowhere.</summary>
-public class OrphanFocusTests
-{
-    [Test]
-    public async Task FocusOnARemovedElementMovesToTheNearestThatStays()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        int step = 0;
-        var name = new TextEditor();
-        var app = new SceneApp(ui =>
-        {
-            ui.Button(Msg.None, "Help").Key(1);
-            using (ui.Column().Key(2).Gap(8).Label("Wizard").Begin())
-            {
-                ui.Text(step == 0 ? "Step one" : "Step two").Key(1);
-                if (step == 0)
-                    using (ui.Row().Key(2).Begin())
-                        ui.Button(Msg.Toggle, "Next").Key(1);
-                else
-                {
-                    ui.TextField(name, "Name").Key(3);
-                    ui.Button(Msg.Toggle, "Back").Key(4);
-                }
-            }
-        }, m => { if (m == Msg.Toggle) step = 1 - step; }) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+        await Assert.That(host.Find("Threads").Role).IsEqualTo(Role.ListBox);
+        await Assert.That(host.Find("Thread 1").Role).IsEqualTo(Role.Option);
+        await Assert.That(host.Find("Thread 0").Is(SemanticState.Selected)).IsTrue();
+        await Assert.That(host.Find("Thread 1").Bounds.Height).IsEqualTo(40f);
+
+        host.Click("Thread 2", Role.Option);
         host.Settle();
-        host.Focus("Next", Role.Button);
-        host.Key(Keys.Enter); host.Settle();
-        await Assert.That(step).IsEqualTo(1);
-        // Next went with its row; the wizard stayed, so focus is on its first control, not lost and not on Help.
-        await Assert.That(host.Focused?.Name).IsEqualTo("Name");
-    }
-}
-
-public class FieldKeyTests
-{
-    // A search field over its results: Down moves through them while the caret stays in the field.
-    [Test]
-    public async Task AOneLineFieldWithOnKeySeesUpDownAndEnter()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var key = new KeyState();
-        var search = new TextEditor();
-        var seen = new List<int>();
-        var app = new SceneApp(ui => ui.TextField(search, "Search").Key(1).OnKey(key, Msg.Inner),
-            m => { if (m == Msg.Inner) seen.Add(key.Key); }) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
-        host.Settle();
-        host.Focus("Search");
-        host.Key(Keys.Down); host.Key(Keys.Up); host.Key(Keys.Enter); host.Settle();
-        await Assert.That(string.Join(",", seen)).IsEqualTo($"{Keys.Down},{Keys.Up},{Keys.Enter}");
-        await Assert.That(host.Focused!.Name).IsEqualTo("Search");
-    }
-}
-
-public class ScriptArgumentTests
-{
-    [Test]
-    public async Task ScrollTakesARoleExpectSelectedAndGoneAndABadNumberSaysSo()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new ListBoxTests.ListApp(500, virtualize: true) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
-        string Run(string script)
-        {
-            var output = new StringWriter();
-            HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
-            return output.ToString();
-        }
-        string ok = Run("scroll \"Orders\" listbox 400\nexpect \"Order 0\" selected\nexpect \"Order 1\" unselected\nexpect \"Order 0\" hidden\nexpect \"Order 400\" gone\n");
-        await Assert.That(ok).Contains("> expect \"Order 400\" gone\nok"); // a row the list hasn't realised has no element
-        await Assert.That(ok).DoesNotContain("error");
-        string bad = Run("scroll \"Orders\" listbox lots\n");
-        await Assert.That(bad).Contains("error: line 1: expected a number, not \"lots\"");
-    }
-}
-
-public class ClickFocusTests
-{
-    // A mouse user clicks Refund, the confirm opens, Escape shuts it: focus is back on Refund, and Tab goes on from it.
-    [Test]
-    public async Task AClickedButtonTakesTheFocusQuietlyAndTabGoesOnFromIt()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        bool open = false;
-        var app = new SceneApp(ui =>
-        {
-            using (ui.Row().Key(1).Gap(8).Begin())
-            {
-                ui.Button(Msg.None, "Print").Key(1);
-                ui.Button(Msg.Toggle, "Refund").Key(2);
-                ui.Button(Msg.None, "Archive").Key(3);
-            }
-            if (open)
-                using (ui.Dialog().Key(2).OnDismiss(Msg.Toggle).Label("Refund order").Begin())
-                    ui.Button(Msg.Toggle, "Cancel").Key(1);
-        }, m => { if (m == Msg.Toggle) open = !open; }) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 500, Height = 300, Fonts = fonts, Render = false });
-        host.Settle();
-        host.Click("Refund", Role.Button); host.Settle();
-        await Assert.That(open).IsTrue();
-        host.Key(Keys.Escape); host.Settle();
-        await Assert.That(open).IsFalse();
-        await Assert.That(host.Focused?.Name).IsEqualTo("Refund");
-        host.Key(Keys.Tab); host.Settle();
-        await Assert.That(host.Focused?.Name).IsEqualTo("Archive");
-    }
-}
-
-public class DumpFoldTests
-{
-    // A test app's Orders page dumped 4.7 KB, 26 of its 36 lines off-screen rows: dump folds a run of hidden siblings.
-    [Test]
-    public async Task DumpFoldsHiddenRowsAndDumpAllListsThem()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new ListBoxTests.ListApp(40, virtualize: false) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
-        string Run(string script)
-        {
-            var output = new StringWriter();
-            HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
-            return output.ToString();
-        }
-        string folded = Run("dump\n"), all = Run("dump all\n");
-        await Assert.That(all).Contains("\"Order 39\"");
-        await Assert.That(folded).Contains("more hidden: \"Order ");
-        await Assert.That(folded).Contains(", … \"Order 39\" (dump all lists them)");
-        await Assert.That(folded).DoesNotContain("\"Order 20\"");
-        await Assert.That(folded).Contains("\"After\""); // what comes after the run is still there
-        await Assert.That(folded.Length).IsLessThan(all.Length / 2);
+        await Assert.That(app.Selected).IsEqualTo(2);
+        await Assert.That(host.Find("Thread 2").Is(SemanticState.Selected)).IsTrue();
     }
 }

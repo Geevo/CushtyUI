@@ -7,7 +7,7 @@ namespace GpuCs.Tests;
 
 /// <summary>
 /// Every stock control, at rest and selected, on the page and on a card, passes the check it gives the app, in both
-/// themes. Both agents of the third trial found the Segmented control's labels under 4.5:1 and check blaming their line.
+/// themes, so check never blames an app's line for a stock control's labels, as it once did the Segmented control's.
 /// </summary>
 public class StockControlsCheckTests
 {
@@ -102,42 +102,43 @@ public class StockControlsCheckTests
         Console.WriteLine(problems);
         await Assert.That(problems).IsEqualTo("");
     }
-}
 
-/// <summary>
-/// The fourth trial's drag handle, <c>ui.Icon(Icons.Menu)</c> with no colour, drew nothing while find and check
-/// passed it: an icon takes the theme's Text, and check finds one that can't be seen.
-/// </summary>
-public class IconColourTests
-{
+    // Both agents drew a status pill by hand, a Row, a fill at some alpha and a colour picked until check passed. A
+    // badge of each tone reads in both themes on the page and on a card, and keeps its width in a table cell.
     [Test]
-    public async Task AnIconWithNoColourSetDrawsInTheTextColourAndAFaintOneIsFound()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ABadgeOfEachToneReadsAndKeepsItsWidth(bool dark)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        ColorF? set = null;
+        NoticeKind[] kinds = [NoticeKind.Info, NoticeKind.Success, NoticeKind.Warning, NoticeKind.Error, NoticeKind.Neutral];
+        string[] says = ["Invited", "Active", "Pending", "Failed", "Away"];
+        var table = new TableState(new TableColumn("Member", 160), new TableColumn("Status", 140)) { FitRows = true, Selectable = false };
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(20).Gap(8).Fill(ui.Theme.Background);
-            ui.Icon(GpuCs.UI.Icons.Menu).Key(1).Size(24, 24).Label("Drag to reorder");
-            Element<Msg> faint = ui.Icon(GpuCs.UI.Icons.Close).Key(2).Size(24, 24).Label("Close");
-            if (set is { } c) faint.TextColor(c);
-        }) { Theme = Theme.Light };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 200, Height = 120, Fonts = fonts });
+            using (ui.Column().Key(1).Grow().Fill(ui.Theme.Background).Padding(16).Gap(12).Begin())
+            {
+                using (ui.Row().Key(1).Gap(8).Begin())
+                    for (int i = 0; i < kinds.Length; i++) ui.Badge(says[i], kinds[i]).Key(i);
+                using (ui.Column().Key(2).Padding(12).Fill(ui.Theme.Surface).Radius(8).Begin())
+                using (var rows = ui.Table(table, kinds.Length, Msg.None).Begin())
+                    for (int r = rows.First; r < rows.End; r++)
+                        using (ui.TableRow(table, r).Begin())
+                        {
+                            ui.Text("Maya Okafor").Key(1);
+                            ui.Badge(says[r], kinds[r]).Key(2);
+                        }
+            }
+        }) { Theme = dark ? Theme.Dark : Theme.Light };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 520, Height = 360, Fonts = fonts, Render = false });
         host.Settle();
-        RectF handle = host.Find("Drag to reorder").Bounds;
-        var img = host.Capture();
-        int dark = 0;
-        for (int y = (int)handle.Y; y < (int)handle.Bottom; y++)
-            for (int x = (int)handle.X; x < (int)handle.Right; x++)
-                if (img.Pixel(x, y)[0] < 100) dark++;
-        await Assert.That(dark).IsGreaterThan(20); // drawn, in the light theme's dark text
-        await Assert.That(host.Check().Count).IsEqualTo(0);
-
-        set = ColorF.Transparent;
-        app.Rerender(); host.Settle();
-        await Assert.That(host.Check().Exists(p => p.Code == "contrast" && p.Message.Contains("draws nothing"))).IsTrue();
-        set = new ColorF(0.9f, 0.9f, 0.9f, 1);
-        app.Rerender(); host.Settle();
-        await Assert.That(host.Check().Exists(p => p.Code == "contrast" && p.Message.Contains("for an icon"))).IsTrue();
+        await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
+        // The pill round each "Pending": the Row its text is in, as wide on the page as in the 140 px cell.
+        List<float> pills = [];
+        for (int id = 0; host.Elements.TryInspect(id, out ElementInfo e) || id < 4096; id++)
+            if (e.Text == "Pending" && host.Elements.TryInspect(e.Parent, out ElementInfo pill)) pills.Add(pill.Bounds.Width);
+        await Assert.That(pills.Count).IsEqualTo(2);
+        await Assert.That(MathF.Abs(pills[0] - pills[1])).IsLessThan(1);
+        await Assert.That(pills[1]).IsLessThan(100);
     }
 }

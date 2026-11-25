@@ -7,46 +7,12 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 /// <summary>
-/// What porting a chat app's terminal drawer (screen 6) found missing: typed text reaching an element
-/// that isn't a text field, a terminal's screen kept from a program's output (colours, cursor moves, erasing,
+/// A terminal's screen kept from a program's output (colours, cursor moves, erasing,
 /// scrollback, the alternate screen), and an element drawing it a row a line.
 /// </summary>
 public class TerminalTests
 {
     public readonly record struct TermMsg(int Value);
-
-    internal sealed class TypingApp : UiApp<TermMsg>
-    {
-        public readonly TextState Typed = new();
-        public readonly System.Text.StringBuilder Received = new();
-
-        protected override void Render(Ui<TermMsg> ui)
-        {
-            ui.Box(key: "surface", label: "Surface", width: 200, height: 100)
-                .Focusable()
-                .OnText(Typed, new TermMsg(1));
-        }
-
-        protected override void Update(UiContext ui, TermMsg message)
-        {
-            if (message.Value == 1)
-                Received.Append(Typed.Text);
-        }
-    }
-
-    [Test]
-    public async Task AFocusedElementThatIsntAFieldGetsWhatsTyped()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new TypingApp();
-        using var host = new HeadlessHost(
-            app,
-            new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
-        host.Settle();
-        host.Focus("Surface");
-        host.Type("ls -l");
-        await Assert.That(app.Received.ToString()).IsEqualTo("ls -l");
-    }
 
     [Test]
     public async Task ABufferKeepsColoursAndMovesAsAProgramWritesThem()

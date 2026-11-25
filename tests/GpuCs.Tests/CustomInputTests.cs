@@ -12,7 +12,7 @@ public enum In : byte { Inner, Outer, Drag, Toggle, Step, Posted, Wheel, Twice }
 
 public readonly record struct InMsg(In Kind, string? Text = null);
 
-// The input hooks on plain boxes: tab order, key bubbling, a drag, steps and an expandable element.
+// Input hooks on plain boxes: tab order, key bubbling, a drag, steps and an expandable element.
 internal sealed class InputApp : UiApp<InMsg>
 {
     public const int Width = 480, Height = 400;
@@ -295,5 +295,38 @@ public class CustomInputTests
         await Assert.That(host.FramesRendered - settled).IsEqualTo(0);
         await Allocations.AssertNone(posterBytes);
         await Allocations.AssertNone(bytes);
+    }
+
+    [Test]
+    public async Task AFocusedElementThatIsntAFieldGetsWhatsTyped()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TypingApp();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        host.Focus("Surface");
+        host.Type("ls -l");
+        await Assert.That(app.Received.ToString()).IsEqualTo("ls -l");
+    }
+
+    internal sealed class TypingApp : UiApp<TerminalTests.TermMsg>
+    {
+        public readonly TextState Typed = new();
+        public readonly System.Text.StringBuilder Received = new();
+
+        protected override void Render(Ui<TerminalTests.TermMsg> ui)
+        {
+            ui.Box(key: "surface", label: "Surface", width: 200, height: 100)
+                .Focusable()
+                .OnText(Typed, new TerminalTests.TermMsg(1));
+        }
+
+        protected override void Update(UiContext ui, TerminalTests.TermMsg message)
+        {
+            if (message.Value == 1)
+                Received.Append(Typed.Text);
+        }
     }
 }

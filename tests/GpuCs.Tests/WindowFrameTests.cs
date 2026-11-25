@@ -101,7 +101,7 @@ public class WindowFrameTests
         return dir;
     }
 
-    // An app's own top bar taller than the desktop's, as a chat app's 40 px one is.
+    // An app's own top bar taller than the desktop's, 40 px.
     private sealed class TallBarApp : UiApp
     {
         protected override void Render(Ui<Command> ui)

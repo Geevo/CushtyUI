@@ -105,4 +105,41 @@ public class ShowOnHoverTests
         // And it isn't the colour underneath.
         await Assert.That(Math.Abs(a[0] - (int)MathF.Round(under.R * 255))).IsGreaterThan(5);
     }
+
+    [Test]
+    public async Task ARowsTimeHidesWhileTheRowIsHovered()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new StatusApp(),
+            new HeadlessOptions { Width = 320, Height = 80, Fonts = fonts });
+        host.Settle();
+        RectF age = host.Find("Age", Role.Image).Bounds;
+        await Assert.That(Red(host, age)).IsTrue();
+
+        host.PointerMove(40, age.Center.Y);
+        host.Advance(0.5);
+        await Assert.That(Red(host, age)).IsFalse();
+
+        host.PointerMove(310, 70);
+        host.Advance(0.5);
+        await Assert.That(Red(host, age)).IsTrue();
+    }
+
+    internal sealed class StatusApp : UiApp<PickMsg>
+    {
+        protected override void Render(Ui<PickMsg> ui)
+        {
+            ui.Root.Fill(new ColorF(0, 0, 0, 1));
+            using (ui.Row(key: 1, width: 300, height: 40, hoverFill: new ColorF(0.1f, 0.1f, 0.1f, 1)))
+            {
+                ui.Box().Key(1).Grow();
+                ui.Box().Key(2).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).HideOnHover().Role(Role.Image).Label("Age");
+            }
+        }
+
+        protected override void Update(UiContext ui, PickMsg message)
+        {
+        }
+    }
 }

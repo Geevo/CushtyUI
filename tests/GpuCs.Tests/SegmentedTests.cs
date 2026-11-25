@@ -13,11 +13,11 @@ public class SegmentedTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new BarApp();
-        using HeadlessHost host = M20.Open(app, fonts);
+        using HeadlessHost host = MenuBarHost.Open(app, fonts);
         host.Settle();
         await Assert.That(host.Find("View", Role.RadioGroup).Name).IsEqualTo("View");
         await Assert.That(host.Find("Edit", Role.RadioButton).Is(SemanticState.Checked)).IsTrue();
-        M20.ClickOn(host, host.Find("Preview", Role.RadioButton));
+        MenuBarHost.ClickOn(host, host.Find("Preview", Role.RadioButton));
         host.Settle();
         await Assert.That(app.View).IsEqualTo(1);
         await Assert.That(host.Find("Preview", Role.RadioButton).Is(SemanticState.Checked)).IsTrue();
@@ -29,27 +29,27 @@ public class SegmentedTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new BarApp();
-        using HeadlessHost host = M20.Open(app, fonts);
+        using HeadlessHost host = MenuBarHost.Open(app, fonts);
         host.Settle();
         host.Key(Keys.Tab);
         host.Settle();
-        await Assert.That(M20.Focused(host)).IsEqualTo("Behind"); // menu titles aren't tab stops
+        await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("Behind"); // menu titles aren't tab stops
         host.Key(Keys.Tab);
         host.Settle();
-        await Assert.That(M20.Focused(host)).IsEqualTo("Edit"); // one tab stop: the selected segment
+        await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("Edit"); // one tab stop: the selected segment
         host.Key(Keys.Right);
         host.Settle();
         await Assert.That(app.View).IsEqualTo(1);
         host.Key(Keys.End);
         host.Settle();
         await Assert.That(app.View).IsEqualTo(2);
-        await Assert.That(M20.Focused(host)).IsEqualTo("Split");
+        await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("Split");
         host.Key(Keys.Home);
         host.Settle();
         await Assert.That(app.View).IsEqualTo(0);
         host.Key(Keys.Tab);
         host.Settle();
-        await Assert.That(M20.Focused(host)).IsEqualTo("After");
+        await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("After");
     }
 
     [Test]
@@ -59,7 +59,7 @@ public class SegmentedTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new BarApp { Theme = dark ? Theme.Dark : Theme.Light };
-        using HeadlessHost host = M20.Open(app, fonts);
+        using HeadlessHost host = MenuBarHost.Open(app, fonts);
         host.Settle();
         SemanticNode edit = host.Find("Edit", Role.RadioButton), split = host.Find("Split", Role.RadioButton);
         // A point in each segment's padding, clear of its label.
@@ -69,7 +69,7 @@ public class SegmentedTests
         int pillVsTrack = Distance(before, inEdit, inSplit);
         await Assert.That(pillVsTrack).IsGreaterThanOrEqualTo(12);
 
-        M20.ClickOn(host, split);
+        MenuBarHost.ClickOn(host, split);
         int frames = host.FramesRendered;
         host.Advance(0.05);
         await Assert.That(host.FramesRendered - frames).IsGreaterThan(0); // it slides
@@ -86,9 +86,9 @@ public class SegmentedTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new BarApp { ReducedMotion = true };
-        using HeadlessHost host = M20.Open(app, fonts);
+        using HeadlessHost host = MenuBarHost.Open(app, fonts);
         host.Settle();
-        M20.ClickOn(host, host.Find("Split", Role.RadioButton));
+        MenuBarHost.ClickOn(host, host.Find("Split", Role.RadioButton));
         double took = host.Settle();
         await Assert.That(took).IsLessThan(0.1);
     }
@@ -102,7 +102,7 @@ public class SegmentedTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new BarApp { Theme = dark ? Theme.Dark : Theme.Light, View = 1 };
-        using HeadlessHost host = M20.Open(app, fonts, scale);
+        using HeadlessHost host = MenuBarHost.Open(app, fonts, scale);
         host.Settle();
         ImageDiff diff = Headless.CheckGolden(host, $"segments-{(dark ? "dark" : "light")}@{scale:0}x");
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");

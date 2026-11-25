@@ -99,47 +99,4 @@ public class SkeletonTests
 
         await Assert.That(stopped).IsEqualTo(0);
     }
-
-    private sealed class FarDownApp : UiApp<SubMsg>
-    {
-        protected override void Render(Ui<SubMsg> ui)
-        {
-            ui.Root.Fill(ui.Theme.Background);
-            using (ui.Column(
-                key: 1,
-                fillWidth: true,
-                fillHeight: true,
-                scroll: ScrollMode.Vertical,
-                padding: 20,
-                gap: 900))
-            {
-                ui.Text("Top", key: 1);
-                using (ui.Column(key: 2, label: "Far down", busy: true))
-                {
-                    ui.Skeleton(key: 1, width: 200);
-                }
-            }
-        }
-
-        protected override void Update(UiContext ui, SubMsg message)
-        {
-        }
-    }
-
-    // film on an element below the window scrolls to it as shot does; it threw on a negative height.
-    [Test]
-    public async Task FilmScrollsToAnElementBelowTheWindow()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var options = new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts };
-        using var host = new HeadlessHost(new FarDownApp(), options);
-        host.Settle();
-        string path = Path.Combine(Path.GetTempPath(), $"gpucs-film-{Environment.ProcessId}.png");
-        var output = new StringWriter();
-        int code = HeadlessScript.Execute(host, new StringReader($"film {path} 0.1 \"Far down\" pad=0\n"), output,
-            interactive: false);
-        File.Delete(path);
-        await Assert.That(code).IsEqualTo(0);
-        await Assert.That(output.ToString()).Contains("frames of 360x14");
-    }
 }

@@ -1,9 +1,12 @@
+using GpuCs.Desktop;
+using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-// The document model: editing rules, marks, links, lists, undo grouping, HTML and plain text.
-public class RichTextTests
+// The rich-text document model: editing rules, marks, links, lists, undo grouping, HTML and plain text.
+public class RichDocumentTests
 {
     private static RichTextState Doc(string html) => RichTextState.FromHtml(html);
 
@@ -441,5 +444,78 @@ public class RichTextTests
         s.SplitBlock();
         Type(s, "c");
         await Assert.That(s.ToHtml()).IsEqualTo("<pre>a\nb</pre><p>c</p>");
+    }
+
+    [Test]
+    public async Task RichTextTakesALineHeightAndPadsInlineCode()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TimelineApp { Theme = Theme.Dark };
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts, Render = false });
+        host.Settle();
+
+        float tight = host.Find("Tight words").Bounds.Height;
+        float loose = host.Find("Loose words").Bounds.Height;
+        await Assert.That(loose).IsGreaterThan(tight * 1.3f);
+
+        // The same characters 200 px wide, the second with its code padded 6 px each side: 144 px more, so it wraps.
+        float bare = host.Find("A a b c d e f g h i j k l").Bounds.Height;
+        float padded = host.Find("B a b c d e f g h i j k l").Bounds.Height;
+        await Assert.That(padded).IsGreaterThan(bare * 1.5f);
+    }
+
+    internal sealed class TimelineApp : UiApp<PickMsg>
+    {
+        private static readonly RichTextState Tight = RichTextState.FromMarkdown("Tight words");
+        private static readonly RichTextState Loose = RichTextState.FromMarkdown("Loose words");
+        private const string Spans = "`a` `b` `c` `d` `e` `f` `g` `h` `i` `j` `k` `l`";
+        private static readonly RichTextState Bare = RichTextState.FromMarkdown("A " + Spans);
+        private static readonly RichTextState Padded = RichTextState.FromMarkdown("B " + Spans);
+
+        protected override void Render(Ui<PickMsg> ui)
+        {
+            using (ui.Column(key: 1, padding: 20, gap: 8, alignItems: Align.Start))
+            {
+                ui.RichText(Tight, key: 2);
+                ui.RichText(Loose, new RichTextStyle { LineHeight = 2 }, key: 3);
+                using (ui.Column(key: 4, width: 200))
+                {
+                    ui.RichText(Bare, key: 1);
+                    ui.RichText(Padded, new RichTextStyle { InlineCodePadding = (6, 2) }, key: 2);
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, PickMsg message)
+        {
+        }
+    }
+
+    // A code block's long line scrolls sideways: the line is laid out as wide as it is, not cut at the block's edge
+    // (the Gallery's code dialog found it, check reporting text-fit on every card with a long line).
+    [Test]
+    public async Task ACodeBlocksLongLineScrollsRatherThanBeingCut()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        const string code = "int total = first + second + third + fourth + fifth + sixth + seventh + eighth;";
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Padding(20);
+            ui.CodeBlock(code, "cs", key: 1);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 120, Fonts = fonts });
+        host.Settle();
+        await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
+
+        ElementInfo line = Headless.TheLine(host, code);
+        await Assert.That(line.LayoutBounds.Width).IsGreaterThanOrEqualTo(line.TextWidth);
+        // And it says so: the block has a scrollbar, which shows only when a line runs past it.
+        await Assert.That(host.Elements.TryInspect(line.Parent, out ElementInfo block)).IsTrue();
+        await Assert.That(block.Layout.Scrollbar).IsGreaterThan(0);
+        host.Wheel(150, 50, dx: 200, dy: 0);
+        host.Settle();
+        await Assert.That(Headless.TheLine(host, code).Bounds.X).IsLessThan(line.Bounds.X - 100);
     }
 }

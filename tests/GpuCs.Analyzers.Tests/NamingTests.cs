@@ -4,9 +4,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace GpuCs.Analyzers.Tests;
 
-// Names that say what they hold, in the parts of the repository rewritten to AGENTS.md's style. The user, reading the
-// Gallery after its first rewrite: "still many pieces that don't make sense, single letter variables, I'm ok with
-// short name variables, but they need to be more meaningful". So no name of one letter but a for loop's counter (i,
+// Names that say what they hold, in the parts of the repository rewritten to AGENTS.md's style. Short names
+// are fine, but they say what they hold. So no name of one letter but a for loop's counter (i,
 // j) and a coordinate (x, y), and no two-letter prefix standing for a page (IbStar, _edZoom, Act.SkRange), which
 // the Gallery had 646 of, its pages sharing one class.
 public class NamingTests

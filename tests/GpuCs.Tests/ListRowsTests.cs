@@ -248,50 +248,6 @@ public class ListRowsTests
         await Assert.That(Bounds(host, app.Messages[1][^1]).Bottom).IsEqualTo(bottom).Within(1f);
     }
 
-    private sealed class ComposerApp : UiApp<SubMsg>
-    {
-        public readonly TextEditor Box = new(256) { Multiline = true, EnterSends = true };
-        public readonly KeyState Keys = new();
-        public readonly List<string> Sent = [];
-
-        protected override void Render(Ui<SubMsg> ui)
-        {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(10);
-            ui.TextField(Box, "Message").Key("box").Width(300).Label("Message").OnKey(Keys, new SubMsg(1));
-        }
-
-        protected override void Update(UiContext ui, SubMsg m)
-        {
-            if (m.Act != 1) return;
-            if (Keys.Is(GpuCs.Platform.Keys.Enter))
-            {
-                Sent.Add(Box.Text.ToString());
-                Box.SetText("");
-            }
-            else Keys.Handled = false;
-        }
-    }
-
-    [Test]
-    public async Task EnterSendsAndShiftEnterStartsANewLine()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new ComposerApp();
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
-        host.Settle();
-        var box = host.Find("Message").Bounds.Center;
-        host.Click(box.X, box.Y);
-        host.Type("Running late");
-        host.Key(Keys.Enter, KeyModifiers.Shift);
-        host.Type("ten minutes");
-        await Assert.That(app.Box.Text.ToString()).IsEqualTo("Running late\nten minutes");
-        host.Key(Keys.Enter);
-        host.Settle();
-        await Assert.That(app.Sent.Count).IsEqualTo(1);
-        await Assert.That(app.Sent[0]).IsEqualTo("Running late\nten minutes");
-        await Assert.That(app.Box.Text.Length).IsEqualTo(0);
-    }
-
     // A chat whose list shares a column with a composer that grows a line at a time: the list gets shorter, not the
     // messages fewer.
     private sealed class ResizingChatApp : UiApp<SubMsg>

@@ -20,7 +20,6 @@ internal sealed class SpellApp : UiApp<SpellMsg>
     public bool On = true;
     public Action? Do; // run in Update, as an app's menu would
 
-
     public SpellApp(ISpellChecker checker, RichTextState? body = null)
     {
         Spelling = checker;
@@ -86,8 +85,8 @@ public class SpellingTests
         launch/S
         """;
 
-    // The words of the Mail sample's composer and of the tests below, and no others.
-    private const string ProseDic = """
+    // The words of the Gallery mail page's composer and of the tests below, and no others.
+    internal const string ProseDic = """
         40
         hi
         all
@@ -141,7 +140,7 @@ public class SpellingTests
         return checker;
     }
 
-    private static HeadlessHost Open(SpellApp app, FontLibrary fonts) =>
+    internal static HeadlessHost Open(SpellApp app, FontLibrary fonts) =>
         new(app, new HeadlessOptions { Width = SpellApp.Width, Height = SpellApp.Height, Fonts = fonts });
 
     private static int Squiggles(HeadlessHost host) => host.Compositor.CountRects(CommandKind.SpellRect);
@@ -417,34 +416,6 @@ public class SpellingTests
         }
         await Assert.That(app.Field.Text.Length).IsEqualTo(length);
         await Allocations.AssertNone(bytes);
-    }
-
-    // Headless frames have no swapchain to hold the app back. On lavapipe this test's edits queued frames far ahead of
-    // the GPU, each holding its uploads until it ran, and the process reached 7 GB.
-    [Test]
-    public async Task HeadlessFramesNeverRunMoreThanTwoAheadOfTheGpu()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var text = new StringBuilder();
-        while (text.Length < 10000) text.Append("some words with a typo in teh middle and mroe here\n");
-        var app = new SpellApp(Prose());
-        app.Field.Multiline = true;
-        app.Field.SetText(text.ToString());
-        using HeadlessHost host = Open(app, fonts);
-        host.Settle(3);
-        host.Focus("Subject", Role.TextField);
-        int most = 0;
-        for (int i = 0; i < 40; i++)
-        {
-            host.Key(Keys.End);
-            host.Type(" helo");
-            host.Settle();
-            most = Math.Max(most, host.FramesUnfinishedOnGpu);
-            for (int k = 0; k < 5; k++) host.Key(Keys.Backspace);
-            host.Settle();
-            most = Math.Max(most, host.FramesUnfinishedOnGpu);
-        }
-        await Assert.That(most).IsLessThanOrEqualTo(2);
     }
 
     [Test, NotInParallel("atspi")]

@@ -1,235 +1,17 @@
 using System.Numerics;
 using GpuCs.Compositing;
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Imaging;
 using GpuCs.Platform;
+using GpuCs.Text.FreeType;
 using GpuCs.Text;
 using GpuCs.UI;
+using SceneT = GpuCs.Scene.Scene;
 
 namespace GpuCs.Tests;
 
-/// <summary>the editing model behind a text field (no layout involved).</summary>
-public class TextEditorTests
-{
-    [Test]
-    public async Task RandomEditsUndoAndRedoExactly()
-    {
-        // Seeded random typing, deletion, selection replacement and undo/redo: every state is recorded,
-        // undo must walk back through them exactly, and redo forward again.
-        var rng = new Random(1234);
-        for (int round = 0; round < 20; round++)
-        {
-            var ed = new TextEditor(16) { Multiline = true };
-            ed.SetText(new string('q', rng.Next(0, 1200)));
-            var states = new List<string> { ed.Text.ToString() };
-            for (int step = 0; step < 300; step++)
-            {
-                int op = rng.Next(10);
-                if (op < 2 && ed.CanUndo) { ed.Undo(); states.RemoveAt(states.Count - 1); continue; }
-                int a = rng.Next(ed.Length + 1), b = rng.Next(ed.Length + 1);
-                if (op < 5) ed.MoveTo(a); else ed.Select(a, b);
-                int version = ed.TextVersion;
-                if (op < 8) ed.Insert(rng.Next(4) == 0 ? new string('w', rng.Next(1, 300)) : rng.Next(5) == 0 ? " " : "z");
-                else if (op == 8) ed.DeleteBackward(word: rng.Next(2) == 0);
-                else ed.DeleteForward(word: rng.Next(2) == 0);
-                if (ed.TextVersion == version) continue;
-                // Coalesced edits share an undo step: keep only the state before each step.
-                string now = ed.Text.ToString();
-                ed.Undo();
-                string undone = ed.Text.ToString();
-                ed.Redo();
-                await Assert.That(ed.Text.ToString()).IsEqualTo(now);
-                if (undone == states[^1]) states.Add(now);
-                else states[^1] = now; // merged into the previous step
-            }
-            for (int i = states.Count - 1; i > 0; i--)
-            {
-                await Assert.That(ed.Text.ToString()).IsEqualTo(states[i]);
-                ed.Undo();
-            }
-            await Assert.That(ed.Text.ToString()).IsEqualTo(states[0]);
-        }
-    }
-
-    [Test]
-    public async Task ReplacingALargeSelectionGrowsTheUndoLogSafely()
-    {
-        // Regression: removing more characters than the undo arena had free compacted the log while the
-        // new entry was half written, and threw "Source array was not long enough".
-        string original = new string('a', 600) + " " + new string('b', 399);
-        var ed = new TextEditor(2048) { Multiline = true };
-        ed.SetText(original);
-        ed.MoveTo(0);
-        ed.Insert("one two ");                   // some history in the arena first
-        ed.Undo();                               // ...and a discarded redo branch, so slots get recycled
-        ed.Insert("x");
-        string before = ed.Text.ToString();
-        ed.SelectAll();
-        ed.Insert("y");                          // removes ~1,000 characters in one edit
-        await Assert.That(ed.Text.ToString()).IsEqualTo("y");
-        ed.SelectAll();
-        ed.DeleteBackward();
-        await Assert.That(ed.Length).IsEqualTo(0);
-        ed.Undo();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("y");
-        ed.Undo();
-        await Assert.That(ed.Text.ToString()).IsEqualTo(before);
-        ed.Undo();
-        await Assert.That(ed.Text.ToString()).IsEqualTo(original);
-        ed.Redo();
-        ed.Redo();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("y");
-    }
-    [Test]
-    public async Task TypingMovesTheCaretAndReplacesTheSelection()
-    {
-        var ed = new TextEditor();
-        ed.Insert("hello world");
-        await Assert.That(ed.Text.ToString()).IsEqualTo("hello world");
-        await Assert.That(ed.Caret).IsEqualTo(11);
-        ed.Move(CaretMove.WordLeft, extend: true);
-        await Assert.That(ed.SelectedText.ToString()).IsEqualTo("world");
-        ed.Insert("there");
-        await Assert.That(ed.Text.ToString()).IsEqualTo("hello there");
-        await Assert.That(ed.HasSelection).IsFalse();
-        ed.Move(CaretMove.Start);
-        ed.Move(CaretMove.WordRight);
-        await Assert.That(ed.Caret).IsEqualTo(5);
-        ed.Move(CaretMove.WordRight, extend: true);  // skips the space, then the word
-        await Assert.That(ed.SelectedText.ToString()).IsEqualTo(" there");
-        ed.Move(CaretMove.Left);                     // collapses to the selection's start, not past it
-        await Assert.That(ed.Caret).IsEqualTo(5);
-    }
-
-    [Test]
-    public async Task DeletingByCharacterAndByWord()
-    {
-        var ed = new TextEditor("one two three");
-        ed.DeleteBackward(word: true);
-        await Assert.That(ed.Text.ToString()).IsEqualTo("one two ");
-        ed.DeleteBackward();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("one two");
-        ed.MoveTo(0);
-        ed.DeleteForward(word: true);
-        await Assert.That(ed.Text.ToString()).IsEqualTo(" two");
-        ed.DeleteForward();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("two");
-    }
-
-    [Test]
-    public async Task UndoGoesBackWordByWordAndRedoReplays()
-    {
-        var ed = new TextEditor();
-        foreach (char c in "the quick fox") ed.Insert([c]);
-        ed.Undo();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("the quick ");
-        ed.Undo();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("the ");
-        ed.Redo();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("the quick ");
-        await Assert.That(ed.Caret).IsEqualTo(10);
-
-        // A run of Backspaces is one step.
-        ed.Redo();
-        for (int i = 0; i < 5; i++) ed.DeleteBackward();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("the quic");
-        ed.Undo();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("the quick fox");
-        await Assert.That(ed.Caret).IsEqualTo(13);
-
-        // A new edit discards the redo branch.
-        ed.Undo();
-        ed.Insert("!");
-        await Assert.That(ed.CanRedo).IsFalse();
-    }
-
-    [Test]
-    public async Task SingleLineTurnsLineBreaksIntoSpacesAndRespectsMaxLength()
-    {
-        var ed = new TextEditor { MaxLength = 8 };
-        ed.Insert("a\nb\r\nc");
-        await Assert.That(ed.Text.ToString()).IsEqualTo("a b  c");
-        ed.Insert("123456");
-        await Assert.That(ed.Text.ToString()).IsEqualTo("a b  c12");
-        var multi = new TextEditor { Multiline = true };
-        multi.Insert("a\nb");
-        await Assert.That(multi.Text.ToString()).IsEqualTo("a\nb");
-    }
-
-    [Test]
-    public async Task TheCaretNeverSplitsASurrogatePair()
-    {
-        var ed = new TextEditor("a😀b");
-        ed.Move(CaretMove.Left);
-        ed.Move(CaretMove.Left);
-        await Assert.That(ed.Caret).IsEqualTo(1);
-        ed.Move(CaretMove.Right);
-        await Assert.That(ed.Caret).IsEqualTo(3);
-        ed.DeleteBackward();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("ab");
-    }
-
-    [Test]
-    public async Task CaretAndDeleteStepOverWholeGraphemeClusters()
-    {
-        // Family emoji (4 people joined by ZWJ: 11 UTF-16 units), a flag (2 regional indicators: 4 units),
-        // e + combining acute (2 units), CRLF (2 units).
-        const string family = "👨‍👩‍👧‍👦", flag = "🇯🇵", accented = "é";
-        var ed = new TextEditor { Multiline = true };
-        ed.SetText("a" + family + flag + accented + "\r\nb");
-        ed.MoveTo(0);
-        int[] expected = [1, 1 + family.Length, 1 + family.Length + 4, 1 + family.Length + 6, 1 + family.Length + 8, 1 + family.Length + 9];
-        foreach (int stop in expected)
-        {
-            ed.Move(CaretMove.Right);
-            await Assert.That(ed.Caret).IsEqualTo(stop);
-        }
-        for (int i = expected.Length - 2; i >= 0; i--)
-        {
-            ed.Move(CaretMove.Left);
-            await Assert.That(ed.Caret).IsEqualTo(expected[i]);
-        }
-
-        // Delete removes the whole family; Backspace after the flag removes both indicators.
-        ed.MoveTo(1);
-        ed.DeleteForward();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("a" + flag + accented + "\r\nb");
-        ed.MoveTo(5);
-        ed.DeleteBackward();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("a" + accented + "\r\nb");
-
-        // Backspace after a combining mark removes just the mark; after an emoji's VS16, the whole emoji.
-        ed.MoveTo(3);
-        ed.DeleteBackward();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("ae\r\nb");
-        ed.SetText("x❤️");
-        ed.DeleteBackward();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("x");
-    }
-
-    [Test]
-    [NotInParallel] // allocation counters
-    public async Task GraphemeStepsAllocateNothing()
-    {
-        var ed = new TextEditor("👨‍👩‍👧‍👦 café 🇯🇵 é " + new string('q', 2000));
-        for (int i = 0; i < 2; i++) { ed.Move(CaretMove.Start); while (ed.Caret < ed.Length) ed.Move(CaretMove.Right); while (ed.Caret > 0) ed.Move(CaretMove.Left); }
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        ed.Move(CaretMove.Start);
-        while (ed.Caret < ed.Length) ed.Move(CaretMove.Right);
-        while (ed.Caret > 0) ed.Move(CaretMove.Left);
-        await Allocations.AssertNone(GC.GetAllocatedBytesForCurrentThread() - before);
-    }
-
-    [Test]
-    public async Task SelectWordPicksTheRunUnderTheIndex()
-    {
-        var ed = new TextEditor("foo, bar_baz qux");
-        ed.SelectWord(7);
-        await Assert.That(ed.SelectedText.ToString()).IsEqualTo("bar_baz");
-        ed.SelectWord(3);
-        await Assert.That(ed.SelectedText.ToString()).IsEqualTo(",");
-    }
-}
-
-/// <summary>text fields in the element tree: caret, selection, composition, keys, pointer, allocations.</summary>
+/// <summary>Text fields in the element tree: caret, selection, composition, keys, pointer, allocations.</summary>
 public class TextFieldTests
 {
     // FakeShaper at the default 14 px: every character is 7 px wide; line height 14. Field padding 8 × 6.
@@ -559,4 +341,210 @@ public class TextFieldTests
         for (int i = 0; i < length; i++) chars[i] = Source[i % Source.Length];
         return new string(chars);
     }
+
+    [Test]
+    public async Task OnChangeComesWithTheUsersEditsNotTheAppsAndUrlsOpenThroughTheHost()
+    {
+        var editor = new TextEditor();
+        var app = new ChangeApp(editor);
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 120, Fonts = fonts });
+        host.Settle();
+        host.Click("Name", Role.TextField);
+        host.Type("ab");
+        host.Key(Keys.Backspace);
+        host.Settle();
+        int typed = app.Changes;
+        await Assert.That(editor.Value).IsEqualTo("a");
+        await Assert.That(typed).IsGreaterThanOrEqualTo(2);
+        host.Key(Keys.Left); // the caret moving is not a change
+        editor.SetText("set by the app");
+        app.Rerender();
+        host.Settle();
+        await Assert.That(app.Changes).IsEqualTo(typed);
+
+        host.Click("Open", Role.Button);
+        host.Settle();
+        await Assert.That(app.Clicks).IsEqualTo(1);
+        await Assert.That(host.OpenedUrls.Count).IsEqualTo(1);
+        await Assert.That(host.OpenedUrls[0]).IsEqualTo("https://example.com/a?b=c");
+    }
+
+    // ---- OnChange and opening URLs ------------------------------------------------------------------------------------
+
+    private sealed class ChangeApp(TextEditor editor) : UiApp<Msg>
+    {
+        public int Changes, Clicks;
+        public void Rerender() => Invalidate();
+        protected override void Render(Ui<Msg> ui)
+        {
+            ui.Root.Padding(10).Gap(10);
+            ui.TextField(editor).Width(200).Label("Name").OnChange(Msg.Toggle);
+            ui.Button(Msg.Inner, "Open");
+        }
+
+        protected override void Update(UiContext ui, Msg message)
+        {
+            if (message == Msg.Toggle) Changes++;
+            if (message == Msg.Inner && ui.OpenUrl("https://example.com/a?b=c")) Clicks++;
+        }
+    }
+
+    // A search field over its results: Down moves through them while the caret stays in the field.
+    [Test]
+    public async Task AOneLineFieldWithOnKeySeesUpDownAndEnter()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var key = new KeyState();
+        var search = new TextEditor();
+        var seen = new List<int>();
+        var app = new SceneApp(ui => ui.TextField(search, "Search").Key(1).OnKey(key, Msg.Inner),
+            m => { if (m == Msg.Inner) seen.Add(key.Key); }) { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
+        host.Settle();
+        host.Focus("Search");
+        host.Key(Keys.Down); host.Key(Keys.Up); host.Key(Keys.Enter); host.Settle();
+        await Assert.That(string.Join(",", seen)).IsEqualTo($"{Keys.Down},{Keys.Up},{Keys.Enter}");
+        await Assert.That(host.Focused!.Name).IsEqualTo("Search");
+    }
+
+    [Test]
+    public async Task AFieldWithItsOwnKeysClearsOnEscapeAndThenCanLeave()
+    {
+        // A search field: Escape clears it first, and on an empty field the app leaves it. A field without OnKey
+        // still leaves on the first Escape.
+        var search = new TextEditor();
+        var plain = new TextEditor();
+        var keys = new KeyState();
+        SceneApp? app = null;
+        app = new SceneApp(ui =>
+        {
+            ui.TextField(search, "Search").Key("search").Width(200).OnKey(keys, Msg.Toggle);
+            ui.TextField(plain, "Plain").Key("plain").Width(200);
+        }, m =>
+        {
+            if (m != Msg.Toggle || !keys.Is(Keys.Escape)) { keys.Handled = false; return; }
+            if (search.Text.Length > 0) search.SetText("");
+            else app!.Tree.Focus(-1, 0);
+        });
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 120, Fonts = fonts });
+        host.Settle();
+        app.Tree.FocusKeyed("search", 0);
+        host.Type("abc");
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(search.Text.Length).IsEqualTo(0);
+        await Assert.That(app.Tree.FocusedEditor).IsSameReferenceAs(search);
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(app.Tree.FocusedEditor).IsNull();
+
+        app.Tree.FocusKeyed("plain", 0);
+        host.Type("xyz");
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(plain.Text.ToString()).IsEqualTo("xyz");
+        await Assert.That(app.Tree.FocusedEditor).IsNull();
+    }
+
+    [Test]
+    public async Task AFieldOfferingSuggestionsGivesItsArrowsEnterAndTabToTheApp()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ComposerApp();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        host.Focus("Message", Role.TextField);
+        host.Type("one\ntwo\n/");
+        int caret = app.Prompt.Caret;
+
+        // Not suggesting: Up moves the caret a line, Tab leaves the field.
+        host.Key(Keys.Up);
+        await Assert.That(app.Prompt.Caret).IsNotEqualTo(caret);
+        app.Prompt.MoveTo(caret);
+
+        app.Prompt.Suggesting = true;
+        app.Seen.Clear();
+        host.Key(Keys.Up);
+        host.Key(Keys.Down);
+        host.Key(Keys.Tab);
+        host.Key(Keys.Enter);
+        await Assert.That(app.Prompt.Caret).IsEqualTo(caret);
+        await Assert.That(app.Prompt.Text.ToString()).IsEqualTo("one\ntwo\n/");
+        await Assert.That(string.Join(",", app.Seen)).IsEqualTo($"{Keys.Up},{Keys.Down},{Keys.Tab},{Keys.Enter}");
+        await Assert.That(Focused(host)).IsTrue();
+
+        // The list closed: Tab leaves the field again.
+        app.Prompt.Suggesting = false;
+        host.Key(Keys.Tab);
+        await Assert.That(Focused(host)).IsFalse();
+    }
+
+    internal sealed class ComposerApp : UiApp<PickMsg>
+    {
+        public readonly TextEditor Prompt = new() { Multiline = true };
+        public readonly KeyState Pressed = new();
+        public readonly List<int> Seen = [];
+
+        protected override void Render(Ui<PickMsg> ui)
+        {
+            using (ui.Column(key: 1, padding: 20, gap: 8))
+            {
+                ui.TextField(Prompt, "Message", key: 1, width: 300).OnKey(Pressed, new PickMsg(0));
+                ui.Button(new PickMsg(1), "After", key: 2);
+            }
+        }
+
+        protected override void Update(UiContext ui, PickMsg message) => Seen.Add(Pressed.Key);
+    }
+
+    [Test]
+    public async Task AFieldWithoutAFocusRingKeepsItsOwnBorderWhenFocused()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RingApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
+        host.Settle();
+
+        host.Focus("Ringed", Role.TextField);
+        host.Settle();
+        await Assert.That(Blue(host, "Ringed")).IsTrue();
+
+        host.Focus("Message", Role.TextField);
+        host.Settle();
+        await Assert.That(Focused(host)).IsTrue();
+        await Assert.That(Blue(host, "Message")).IsFalse();
+    }
+
+    internal sealed class RingApp : UiApp<PickMsg>
+    {
+        public readonly TextEditor Ringed = new();
+        public readonly TextEditor Plain = new();
+
+        protected override void Render(Ui<PickMsg> ui)
+        {
+            using (ui.Column(key: 1, padding: 20, gap: 20))
+            {
+                ui.TextField(Ringed, "Ringed", key: 1, width: 300);
+                ui.TextField(Plain, "Message", key: 2, width: 300, focusRing: false);
+            }
+        }
+
+        protected override void Update(UiContext ui, PickMsg message)
+        {
+        }
+    }
+
+    // The middle of the field's left edge is the focus ring's blue.
+    private static bool Blue(HeadlessHost host, string name)
+    {
+        RectF field = host.Find(name, Role.TextField).Bounds;
+        Span<byte> pixel = host.Capture().Pixel((int)field.X, (int)(field.Y + field.Height / 2));
+        return pixel[2] > pixel[0] + 80;
+    }
+
+    internal static bool Focused(HeadlessHost host) => host.Find("Message", Role.TextField).Is(SemanticState.Focused);
 }

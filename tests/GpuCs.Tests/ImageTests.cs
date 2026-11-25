@@ -1,10 +1,13 @@
+using GpuCs.Compositing;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Imaging;
-using GpuCs.Platform;
 using GpuCs.Platform.Sdl3;
+using GpuCs.Platform;
 using GpuCs.Text.FreeType;
+using GpuCs.Text;
 using GpuCs.UI;
+using SceneT = GpuCs.Scene.Scene;
 
 namespace GpuCs.Tests;
 
@@ -261,4 +264,49 @@ public class ImageTests
         await Assert.That(host.Compositor.LastImageCount).IsGreaterThan(3);
         await Allocations.AssertNone(worstFrame);
     }
+
+    [Test]
+    public async Task AnIconFillingItsColumnKeepsItsShape()
+    {
+        var tree = new ElementTree<Msg>(new CompositorSink());
+        var ui = new Ui<Msg>();
+        Banner(ui, 300);
+        tree.Update(ui, 0);
+        int col = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        await Assert.That(tree.LayoutRect(tree.FindChild(col, 1))).IsEqualTo(new RectF(0, 0, 300, 150));
+        await Assert.That(tree.LayoutRect(tree.FindChild(col, 2)).Y).IsEqualTo(150); // what follows it moves too
+        Banner(ui, 200);
+        tree.Update(ui, 0);
+        await Assert.That(tree.LayoutRect(tree.FindChild(col, 1))).IsEqualTo(new RectF(0, 0, 200, 100));
+        await Assert.That(tree.LayoutRect(tree.FindChild(col, 2)).Y).IsEqualTo(100);
+    }
+
+    // ---- An icon's height follows its width ------------------------------------------------------------------------
+
+    private static readonly VectorPath Wide = VectorPath.Parse("M0 0H40V20H0Z", new RectF(0, 0, 40, 20));
+
+    private static void Banner(Ui<Msg> ui, float width)
+    {
+        ui.Reset(400, 400);
+        using (ui.Column().Key(1).Width(width).Begin())
+        {
+            ui.Icon(Wide).Key(1).FillWidth().Role(Role.Decoration);
+            ui.Box().Key(2).Size(10, 10);
+        }
+    }
+
+    [Test]
+    public async Task AnSvgThatStatesItsSizeGetsTheViewBoxItImplies()
+    {
+        await Assert.That(WithViewBox("<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20px\"><rect width=\"100%\" height=\"100%\"/></svg>"))
+            .IsEqualTo("<?xml version=\"1.0\"?><svg viewBox=\"0 0 40 20\" xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20px\"><rect width=\"100%\" height=\"100%\"/></svg>");
+        await Assert.That(WithViewBox("<svg width=\"40\" height=\"20\" viewBox=\"0 0 4 2\"></svg>")).IsNull();
+        await Assert.That(WithViewBox("<svg width=\"50%\" height=\"20\"></svg>")).IsNull();
+        await Assert.That(WithViewBox("<svg></svg>")).IsNull();
+        await Assert.That(WithViewBox("\u0089PNG")).IsNull();
+    }
+
+    // ---- SVG without a viewBox ---------------------------------------------------------------------------------------
+
+    private static string? WithViewBox(string svg) => SvgViewBox.Add(System.Text.Encoding.UTF8.GetBytes(svg)) is { } b ? System.Text.Encoding.UTF8.GetString(b) : null;
 }

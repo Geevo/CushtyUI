@@ -1,0 +1,325 @@
+using System.Numerics;
+using GpuCs.Compositing;
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Motion;
+using GpuCs.Platform;
+using GpuCs.Scene;
+using GpuCs.Text.FreeType;
+using GpuCs.Text;
+using GpuCs.UI;
+using SceneT = GpuCs.Scene.Scene;
+
+namespace GpuCs.Tests;
+
+/// <summary>Text in the element tree: measuring, re-rendering without sending glyphs again, animated size and colour,
+/// and the glyph atlas.</summary>
+public class TextTreeTests
+{
+    private static (ElementTree<Msg> Tree, Ui<Msg> Ui, RecordingSink Sink) Make(GlyphCache? cache = null)
+    {
+        var sink = new RecordingSink(cache);
+        sink.Compositor.Apply(CompositorCommand.Viewport(400, 300, 1, 0));
+        return (new ElementTree<Msg>(sink) { Shaper = new FakeShaper() }, new Ui<Msg>(), sink);
+    }
+
+    [Test]
+    public async Task TextMeasuresToItsShapedSizePlusPadding()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(400, 300);
+        ui.Root.AlignItems(Align.Start);
+        ui.Text("hello").FontSize(10).Padding(4);
+        tree.Update(ui, 0);
+        RectF r = tree.LayoutRect(tree.ChildAt(ElementTree<Msg>.RootVisualId, 0));
+        await Assert.That(r.Width).IsEqualTo(25f + 8);  // 5 chars × 5 px + padding
+        await Assert.That(r.Height).IsEqualTo(10f + 8); // one 10 px line + padding
+    }
+
+    private static void RenderLabels(Ui<Msg> ui, int count, int changing)
+    {
+        ui.Reset(400, 300);
+        for (int i = 0; i < 20; i++) ui.Text("static label").Key(i);
+        ui.Text($"{count} items, {changing:D3} changed").Key(100);
+    }
+
+    [Test]
+    [NotInParallel] // allocation counters: a GC triggered by a parallel test skews the per-thread count
+    public async Task UnchangedLabelsReRenderWithoutAllocatingOrSending()
+    {
+        var (tree, ui, sink) = Make();
+        RenderLabels(ui, 5, 1);
+        tree.Update(ui, 0);
+        RenderLabels(ui, 5, 1);
+        tree.Update(ui, 1); // warm
+
+        sink.Reset();
+        using var noGc = NoGc.Region();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 50; i++)
+        {
+            RenderLabels(ui, 5, 1);
+            tree.Update(ui, 2 + i);
+        }
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Allocations.AssertNone(allocated);
+        await Assert.That(sink.Commands).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ChangedLabelResendsOnlyItsOwnGlyphs()
+    {
+        var (tree, ui, sink) = Make();
+        RenderLabels(ui, 5, 1);
+        tree.Update(ui, 0);
+        sink.Reset();
+        RenderLabels(ui, 6, 1);
+        tree.Update(ui, 1);
+        await Assert.That(sink.TextRuns).IsEqualTo(1);
+        await Assert.That(sink.Glyphs).IsEqualTo("6 items, 001 changed".Length);
+    }
+
+    [Test]
+    public async Task TextColourAnimatesOnAnimatedElements()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        ColorF colour = ColorF.White;
+        var app = new SceneApp(ui =>
+        {
+            ui.Text("MMMM").Key(1).FontSize(40).TextColor(colour).Animate(SpringSpec.Snappy);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        int white = GreenOfTheText(host);
+        colour = new ColorF(1, 0, 0);
+        app.Rerender();
+        host.Advance(0.03);
+        int mid = GreenOfTheText(host);
+        host.Settle();
+        int red = GreenOfTheText(host);
+
+        // White to red takes the green out: drawn part way through, the text is pink.
+        string seen = $"green {white}, then {mid}, then {red}";
+        await Assert.That(white).IsGreaterThan(200).Because(seen);
+        await Assert.That(red).IsLessThan(40).Because(seen);
+        await Assert.That(mid).IsLessThan(white - 20).And.IsGreaterThan(red + 20).Because(seen);
+    }
+
+    // The most green in the text's pixels that are red enough to be ink, not the dark background.
+    private static int GreenOfTheText(HeadlessHost host)
+    {
+        RectF text = host.Find("MMMM", Role.Text).Bounds;
+        RgbaImage image = host.Capture();
+        int green = 0;
+        for (int y = (int)text.Y; y < (int)text.Bottom; y++)
+        {
+            for (int x = (int)text.X; x < (int)text.Right; x++)
+            {
+                Span<byte> pixel = image.Pixel(x, y);
+                if (pixel[0] > 200)
+                {
+                    green = Math.Max(green, pixel[1]);
+                }
+            }
+        }
+
+        return green;
+    }
+
+    [Test]
+    public async Task AnimatedFontSizeRasterizesBucketsThenSettlesSharp()
+    {
+        // An app growing a paragraph from 12 to 48 px over 0.5 s, one size per 240 Hz frame.
+        var raster = new FakeRasterizer();
+        var cache = new GlyphCache(raster, 256, 1024);
+        var (tree, ui, sink) = Make(cache);
+        const string text = "the quick brown fox jumps over the lazy dog";
+        var scene = new SceneT();
+        double t = 0;
+        for (int frame = 0; frame <= 120; frame++)
+        {
+            t = frame / 240.0;
+            ui.Reset(400, 300);
+            ui.Text(text).FontSize(12 + 36 * frame / 120f);
+            tree.Update(ui, t);
+            sink.Compositor.BuildScene(scene, t);
+        }
+        Console.WriteLine($"[font-size animation] rasterizations {raster.Calls}, resets {cache.Resets}, glyphs cached {cache.GlyphCount}");
+        await Assert.That(cache.Resets).IsEqualTo(0);
+        await Assert.That(raster.Calls).IsLessThan(700);
+
+        // Still moving: drawn from a bucket, scaled and unsnapped.
+        int scaled = 0;
+        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph && q.GlyphScale != 0) scaled++;
+        await Assert.That(scaled).IsGreaterThan(0);
+
+        // Once it stops, one more frame comes due and draws every glyph at its exact size.
+        double due = sink.Compositor.NextDeadline(t);
+        await Assert.That(due).IsLessThanOrEqualTo(t + Compositor.FontSizeSettle + 1e-9);
+        sink.Compositor.CheckTimers(due);
+        await Assert.That(sink.Compositor.NeedsRedraw).IsTrue();
+        sink.Compositor.BuildScene(scene, due);
+        int unsharp = 0;
+        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph && q.GlyphScale != 0) unsharp++;
+        await Assert.That(unsharp).IsEqualTo(0);
+        await Assert.That(sink.Compositor.NextDeadline(due)).IsEqualTo(double.PositiveInfinity);
+    }
+
+    [Test]
+    public async Task AOneOffFontSizeChangeDrawsSharpAtOnce()
+    {
+        var cache = new GlyphCache(new FakeRasterizer(), 256, 1024);
+        var (tree, ui, sink) = Make(cache);
+        var scene = new SceneT();
+        ui.Reset(400, 300); ui.Text("abc").FontSize(14); tree.Update(ui, 0); sink.Compositor.BuildScene(scene, 0);
+        ui.Reset(400, 300); ui.Text("abc").FontSize(18); tree.Update(ui, 5); sink.Compositor.BuildScene(scene, 5);
+        int unsharp = 0;
+        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph && q.GlyphScale != 0) unsharp++;
+        await Assert.That(unsharp).IsEqualTo(0);
+        await Assert.That(sink.Compositor.NextDeadline(5)).IsEqualTo(double.PositiveInfinity);
+    }
+
+    [Test]
+    public async Task CompositorEmitsGlyphQuadsFromTheAtlas()
+    {
+        var cache = new GlyphCache(new FakeRasterizer(), 64, 128);
+        var (tree, ui, sink) = Make(cache);
+        ui.Reset(400, 300);
+        ui.Text("ab ab").FontSize(20);
+        tree.Update(ui, 0);
+        var scene = new SceneT();
+        sink.Compositor.BuildScene(scene, 0);
+        await Assert.That(sink.Compositor.LastGlyphCount).IsEqualTo(4); // the space has no bitmap
+        int glyphQuads = 0;
+        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph) glyphQuads++;
+        await Assert.That(glyphQuads).IsEqualTo(4);
+        await Assert.That(cache.GlyphCount).IsGreaterThanOrEqualTo(2);
+    }
+
+    [Test]
+    public async Task AGlyphLargerThanTheAtlasIsDroppedWithoutClearing()
+    {
+        var cache = new GlyphCache(new FakeRasterizer(), 64, 128);
+        GlyphEntry a = cache.Get(FontId.Regular, 'a', 20, 0);
+        // 400 px: 160×280 texels, more than a 128² page can ever hold.
+        GlyphEntry huge = cache.Get(FontId.Regular, 'b', 400, 0);
+        await Assert.That(huge.Width).IsEqualTo((ushort)0);
+        await Assert.That(cache.Oversized).IsEqualTo(1);
+        await Assert.That(cache.Resets).IsEqualTo(0);
+        await Assert.That(cache.Get(FontId.Regular, 'a', 20, 0)).IsEqualTo(a); // still cached, atlas intact
+        cache.Get(FontId.Regular, 'b', 400, 0);
+        await Assert.That(cache.Oversized).IsEqualTo(1); // the miss is cached too
+    }
+
+    [Test]
+    public async Task OnlyTheUsedRowsOfAnAtlasPageHoldGlyphs()
+    {
+        // A recreated texture (growth, clear, device loss) is uploaded only down to UsedHeight; nothing
+        // below it may be non-zero.
+        var cache = new GlyphCache(new FakeRasterizer(), 64, 256);
+        await Assert.That(cache.Gray.UsedHeight).IsEqualTo(0);
+        cache.Get(FontId.Regular, 'a', 20, 0); // 8×14 texels plus padding
+        await Assert.That(cache.Gray.UsedHeight).IsEqualTo(15);
+        int version = cache.Gray.Version;
+        for (uint g = 'a'; g < 'a' + 60; g++) cache.Get(FontId.Regular, g, 20 + g % 7, (int)(g % 4));
+        await Assert.That(cache.Gray.Version).IsNotEqualTo(version); // it grew
+        await Assert.That(cache.Resets).IsEqualTo(0);
+        AtlasPage page = cache.Gray;
+        int lastInk = -1;
+        for (int y = 0; y < page.Size; y++)
+            for (int x = 0; x < page.Size; x++)
+                if (page.Pixels[y * page.Size + x] != 0) lastInk = y;
+        await Assert.That(lastInk).IsLessThan(page.UsedHeight);
+        await Assert.That(page.UsedHeight).IsLessThan(page.Size); // the upload is smaller than the page
+    }
+
+    [Test]
+    public async Task ColourGlyphsGoToTheColourPageAndColourQuads()
+    {
+        var cache = new GlyphCache(new FakeRasterizer(), 64, 128, 32, 64);
+        await Assert.That(cache.Color).IsNull(); // no colour page until a colour glyph is seen
+        GlyphEntry gray = cache.Get(FontId.Regular, 'a', 20, 0);
+        GlyphEntry color = cache.Get(FontId.Regular, FakeRasterizer.FirstColorGlyph + 1, 20, 0);
+        await Assert.That(gray.Color).IsFalse();
+        await Assert.That(color.Color).IsTrue();
+        await Assert.That(cache.Color).IsNotNull();
+        await Assert.That(cache.Color!.BytesPerPixel).IsEqualTo(4);
+        await Assert.That(cache.Color.Pixels.Length).IsEqualTo(32 * 32 * 4);
+        await Assert.That(cache.Color.TryTakeDirty(out _, out _, out int w, out int h)).IsTrue();
+        await Assert.That((w, h)).IsEqualTo((color.Width, color.Height));
+        // Both glyphs start at the origin of their own page.
+        await Assert.That((gray.X, gray.Y, color.X, color.Y)).IsEqualTo(((ushort)0, (ushort)0, (ushort)0, (ushort)0));
+
+        // Text with an emoji: a coverage quad, and colour quads for the emoji (FakeShaper gives a glyph a code unit).
+        var (tree, ui, sink) = Make(cache);
+        ui.Reset(400, 300);
+        ui.Text("a\U0001F600").FontSize(20);
+        tree.Update(ui, 0);
+        var scene = new SceneT();
+        sink.Compositor.BuildScene(scene, 0);
+        int glyphQuads = 0, colorQuads = 0;
+        foreach (ref readonly QuadPrimitive q in scene.Quads)
+        {
+            if (q.Kind == QuadPrimitive.KindGlyph) glyphQuads++;
+            if (q.Kind == QuadPrimitive.KindColorGlyph) colorQuads++;
+        }
+        await Assert.That((glyphQuads, colorQuads)).IsEqualTo((1, 2));
+    }
+
+    [Test]
+    public async Task AFullColourPageClearsBothPages()
+    {
+        var cache = new GlyphCache(new FakeRasterizer(), 64, 128, 32, 64);
+        cache.Get(FontId.Regular, 'a', 20, 0);
+        int grayVersion = cache.Gray.Version;
+        for (uint g = 0; g < 200; g++) cache.Get(FontId.Regular, FakeRasterizer.FirstColorGlyph + g, 24, 0);
+        await Assert.That(cache.Color!.Size).IsEqualTo(64);
+        await Assert.That(cache.Resets).IsGreaterThan(0);
+        await Assert.That(cache.Gray.Version).IsGreaterThan(grayVersion); // cleared with it: entries point into both
+        await Assert.That(cache.Gray.Size).IsEqualTo(64);
+    }
+
+    [Test]
+    public async Task GlyphAtlasIsBounded()
+    {
+        var raster = new FakeRasterizer();
+        var cache = new GlyphCache(raster, 64, 128);
+        for (uint g = 0; g < 2000; g++) cache.Get(FontId.Regular, g + 1000, 24, 0);
+        await Assert.That(cache.Size).IsEqualTo(128);
+        await Assert.That(cache.Pixels.Length).IsEqualTo(128 * 128);
+        await Assert.That(cache.Resets).IsGreaterThan(0);
+    }
+
+    // Each member row's "Remove {name}" button: Label took only a string, so a name per row was a string per row per
+    // render. Label(span) takes ui.Format's text and keeps the string it made while the name stays the same.
+    [Test]
+    public async Task ALabelFormattedPerRowKeepsItsStringAcrossRenders()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        string[] names = ["Maya", "Theo", "Priya"];
+        int renders = 0;
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Padding(16).Gap(8).Begin())
+            {
+                ui.Button(Msg.Toggle, "Refresh").Key(1);
+                ui.Text($"{renders++} renders").Key(2);
+                for (int i = 0; i < names.Length; i++)
+                    ui.Button(Msg.None, "Remove", ButtonKind.Link).Key(10 + i).Label(ui.Format($"Remove {names[i]}"));
+            }
+        }) { Theme = Theme.Light };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 240, Fonts = fonts, Render = false });
+        host.Settle();
+        SemanticNode theo = host.Find("Remove Theo", Role.Button);
+        await Assert.That(host.Elements.TryInspect(theo.VisualId - 1, out ElementInfo before)).IsTrue();
+
+        host.Click("Refresh");
+        host.Settle();
+        await Assert.That(renders).IsGreaterThan(1);
+        await Assert.That(host.Elements.TryInspect(host.Find("Remove Theo", Role.Button).VisualId - 1, out ElementInfo after)).IsTrue();
+        await Assert.That(after.Label).IsEqualTo("Remove Theo");
+        // The same string, not an equal one: what proves nothing was made, under the JIT too, where allocations
+        // aren't counted.
+        await Assert.That(ReferenceEquals(before.Label, after.Label)).IsTrue();
+    }
+}

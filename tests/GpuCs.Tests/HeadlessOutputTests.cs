@@ -8,7 +8,7 @@ namespace GpuCs.Tests;
 /// What the headless tools print is read by agents, who pay for every token of it: a miss names what was meant, not
 /// the whole page, and a tree says each thing once.
 /// </summary>
-public class AgentOutputTests
+public class HeadlessOutputTests
 {
     private static HeadlessHost Open(FontLibrary fonts, SliderState volume)
     {
@@ -62,7 +62,7 @@ public class AgentOutputTests
         // The file is named once, on the first line from it; the lines under it give only theirs.
         int named = 0;
         foreach (string line in lines)
-            if (line.Contains("tests/GpuCs.Tests/AgentOutputTests.cs:", StringComparison.Ordinal)) named++;
+            if (line.Contains("tests/GpuCs.Tests/HeadlessOutputTests.cs:", StringComparison.Ordinal)) named++;
         await Assert.That(named).IsEqualTo(1);
         await Assert.That(tree).Contains("Text \"Row 1\"");
         await Assert.That(lines.First(l => l.Contains("Row 1", StringComparison.Ordinal))).Contains("· :");

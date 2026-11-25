@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Text.FreeType;
+using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
@@ -131,5 +132,15 @@ internal static class Headless
         Directory.CreateDirectory(FailureDir);
         Png.Save(expected, Path.Combine(FailureDir, name + ".expected.png"));
         Png.Save(actual, Path.Combine(FailureDir, name + ".actual.png"));
+    }
+
+    internal static ElementInfo TheLine(HeadlessHost host, string text)
+    {
+        for (int id = 0; id < 10_000; id++)
+        {
+            if (host.Elements.TryInspect(id, out ElementInfo info) && info.Text == text)
+                return info;
+        }
+        throw new InvalidOperationException("No element holds " + text);
     }
 }

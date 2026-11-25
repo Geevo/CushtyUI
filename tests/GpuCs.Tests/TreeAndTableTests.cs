@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 
 public readonly record struct LsMsg(int Kind);
 
-// Together: a tree of folders beside a 100,000-row table, in a splitter.
+// A tree of folders beside a 100,000-row table, in a splitter.
 internal sealed class ListsApp : UiApp<LsMsg>
 {
     public const int Width = 720, Height = 400;
@@ -70,7 +70,7 @@ internal sealed class ListsApp : UiApp<LsMsg>
     }
 }
 
-public class ListsTests
+public class TreeAndTableTests
 {
     private static HeadlessHost Open(ListsApp app, FontLibrary fonts, float scale = 1) =>
         new(app, new HeadlessOptions { Width = ListsApp.Width, Height = ListsApp.Height, Scale = scale, Fonts = fonts });

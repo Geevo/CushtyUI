@@ -178,7 +178,7 @@ public class UiAnalyzerTests
         """);
 
     // A lambda capturing a local makes its closure where the local's scope starts, every render, even when the line
-    // that makes the lambda doesn't run (an app's composer, 24 B a render); one capturing the page makes a
+    // that makes the lambda doesn't run (a composer page, 24 B a render); one capturing the page makes a
     // new delegate each time it runs (List.Find in Render, 936 B a render). One capturing nothing is made once.
     [Test]
     public Task ALambdaThatAllocatesEachRenderIsFound() => Check("""

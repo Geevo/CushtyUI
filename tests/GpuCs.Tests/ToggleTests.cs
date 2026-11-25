@@ -1,15 +1,21 @@
+using System.Numerics;
+using GpuCs.Compositing;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
+using GpuCs.Motion;
+using GpuCs.Platform;
+using GpuCs.Scene;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
+using SceneT = GpuCs.Scene.Scene;
 
 namespace GpuCs.Tests;
 
 /// <summary>
-/// What porting a chat app's settings (screen 7) found missing: a switch of another size and colours
-/// than the theme's, a chat app's being a 30 by 18 track with a 14 px thumb.
+/// Checkboxes and switches: focus, the animation to a new state, and a switch of another size and colours than the
+/// theme's, a 30 by 18 track with a 14 px thumb.
 /// </summary>
-public class SwitchStyleTests
+public class ToggleTests
 {
     public readonly record struct SwitchMsg(int Value);
 
@@ -72,5 +78,36 @@ public class SwitchStyleTests
         await Assert.That((int)track[1]).IsGreaterThan(200);
         await Assert.That((int)track[0]).IsLessThan(60);
         await Assert.That((int)knob[2]).IsGreaterThan(200);
+    }
+
+    [Test]
+    public async Task CheckboxesAndSwitchesAreFocusableAndAnimateToTheirNewState()
+    {
+        var sink = new CompositorSink();
+        var tree = new ElementTree<Msg>(sink);
+        var ui = new Ui<Msg>();
+        void Describe(bool on)
+        {
+            ui.Reset(400, 300);
+            ui.Checkbox(on, Msg.Toggle, "Wrap").Key(1);
+            ui.Switch(on, Msg.Inner, "Dark").Key(2);
+        }
+        Describe(false);
+        tree.Update(ui, 0);
+        await Assert.That(tree.FocusNext(backward: false, 0)).IsTrue();
+        await Assert.That(tree.TryActivateFocused(out Msg message)).IsTrue();
+        await Assert.That(message).IsEqualTo(Msg.Toggle);
+        tree.FocusNext(backward: false, 0);
+        tree.TryActivateFocused(out message);
+        await Assert.That(message).IsEqualTo(Msg.Inner);
+
+        int knob = tree.ChildAt(tree.ChildAt(ControlFixtures.Child(tree, 2), 0), 0);
+        float off = tree.LayoutRect(knob).X;
+        sink.ResetCounts();
+        Describe(true);
+        tree.Update(ui, 0);
+        await Assert.That(tree.LayoutRect(knob).X).IsEqualTo(off + 16);
+        await Assert.That(sink.Animates).IsGreaterThan(0);
+        await Assert.That(sink.Creates).IsEqualTo(0);
     }
 }

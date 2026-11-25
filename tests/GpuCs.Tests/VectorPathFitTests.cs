@@ -3,8 +3,8 @@ using GpuCs.Imaging;
 namespace GpuCs.Tests;
 
 /// <summary>
-/// An icon written at its own scale is drawn to fill its box, as XAML's PathIcon draws a geometry: An editor's file
-/// icons mix 16-unit shapes with 512-unit ones in one set.
+/// An icon written at its own scale is drawn to fill its box, as XAML's PathIcon draws a geometry: a set of file
+/// icons may mix 16-unit shapes with 512-unit ones.
 /// </summary>
 public class VectorPathFitTests
 {

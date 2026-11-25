@@ -1,5 +1,8 @@
 using System.Text;
+using GpuCs.Desktop;
+using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
@@ -227,5 +230,88 @@ public class MarkdownTests
         s = new RichTextState { MarkdownShortcuts = true };
         Type(s, "2*3*4 snake_case_name * a * ** b**");
         await Assert.That(s.ToHtml()).IsEqualTo("<p>2*3*4 snake_case_name * a * ** b**</p>");
+    }
+
+    [Test]
+    public async Task MarkdownKeepsFencedCodeAndTablesApartFromItsText()
+    {
+        MarkdownDocument document = MarkdownDocument.Parse(
+            "Intro\n\n```ts title=x\nconst a = 1;\n  b();\n```\n\n| Step | Result |\n|:--|--:|\n| Read | 1 file |\n"
+            + "| Edit \\| fix | `a|b` |\n\nAfter");
+        IReadOnlyList<MarkdownPart> parts = document.Parts;
+        await Assert.That(parts.Count).IsEqualTo(4);
+        await Assert.That(parts[0].Kind).IsEqualTo(MarkdownPartKind.Rich);
+        await Assert.That(parts[1].Kind).IsEqualTo(MarkdownPartKind.Code);
+        await Assert.That(parts[1].Language).IsEqualTo("ts");
+        await Assert.That(parts[1].Code).IsEqualTo("const a = 1;\n  b();");
+        MarkdownTable table = parts[2].Table!;
+        await Assert.That(table.ColumnCount).IsEqualTo(2);
+        await Assert.That(table.Alignments[0]).IsEqualTo(TextAlign.Start);
+        await Assert.That(table.Alignments[1]).IsEqualTo(TextAlign.End);
+        await Assert.That(table.Rows.Count).IsEqualTo(2);
+        // An escaped pipe and one inside code are the cell's, not a new cell.
+        await Assert.That(table.Rows[1][0].Length).IsEqualTo("Edit | fix".Length);
+        await Assert.That(parts[3].Kind).IsEqualTo(MarkdownPartKind.Rich);
+    }
+
+    [Test]
+    public async Task ATableCantStartInTheMiddleOfAParagraph()
+    {
+        MarkdownDocument document = MarkdownDocument.Parse("Some text\n| a | b |\n|---|---|\n| 1 | 2 |");
+        await Assert.That(document.Parts.Count).IsEqualTo(1);
+        await Assert.That(document.Parts[0].Kind).IsEqualTo(MarkdownPartKind.Rich);
+    }
+
+    /// <summary>
+    /// Drawing a table again allocates nothing: working out its columns' shares went through its rows with foreach,
+    /// boxing an IReadOnlyList's enumerator a column at a time on every render (120 B a render for a 3-column table).
+    /// </summary>
+    [Test]
+    [NotInParallel] // allocation counters
+    public async Task DrawingATableAgainAllocatesNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TableApp { Theme = Theme.Light };
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 600, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        RectF again = host.Find("Again", Role.Button).Bounds;
+        void Round()
+        {
+            host.Click(again.Center.X, again.Center.Y);
+            host.Settle();
+        }
+        for (int i = 0; i < 50; i++)
+            Round();
+        int renders = app.Renders;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 20; i++)
+            Round();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(app.Renders - renders).IsGreaterThanOrEqualTo(20);
+        await Assert.That(bytes).IsEqualTo(0L);
+    }
+
+    internal sealed class TableApp : UiApp<PickMsg>
+    {
+        public int Renders;
+
+        private static readonly MarkdownTable Table =
+            MarkdownDocument.Parse("| Step | Tool |\n|---|---|\n| Read | `read` |\n| Edit | `edit` |").Parts[0].Table!;
+
+        protected override void Render(Ui<PickMsg> ui)
+        {
+            Renders++;
+            using (ui.Column(key: 1, padding: 20, fillWidth: true))
+            {
+                ui.MarkdownTable(Table, key: 2);
+                ui.Button(new PickMsg(0), "Again", key: 3);
+            }
+        }
+
+        protected override void Update(UiContext ui, PickMsg message)
+        {
+        }
     }
 }

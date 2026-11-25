@@ -1,7 +1,13 @@
+using System.Numerics;
+using GpuCs.Compositing;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
+using GpuCs.Motion;
+using GpuCs.Platform;
+using GpuCs.Scene;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
+using SceneT = GpuCs.Scene.Scene;
 
 namespace GpuCs.Tests;
 
@@ -123,12 +129,57 @@ public class HoverFeedbackTests
     }
 
     [Test]
-    public async Task DecayStartsAtFullSpeedAndKeepsItsTimeConstant()
+    public async Task AHoverFillFadesInAndOutWithoutDarkening()
     {
-        var spec = GpuCs.Motion.SpringSpec.Decay(0.028);
-        GpuCs.Motion.Spring.Evaluate(spec, 1, 0, 0.028, out double x, out _);
-        await Assert.That(x).IsEqualTo(Math.Exp(-1)).Within(0.02);
-        GpuCs.Motion.Spring.Evaluate(spec, 1, 0, 1.0 / 240, out x, out _);
-        await Assert.That(x).IsLessThan(0.9); // a spring from rest would still be above 0.95
+        // Moving between menu items crossfades their hover fills. Transparent is (0, 0, 0, 0): animated as
+        // straight RGBA the fading items went darker than the menu behind them, which flickered.
+        var host = new ControlFixtures.Host();
+        var app = new MenuApp();
+        app.OnStart(host.Ui);
+        host.Frame();
+        RectF first = app.T.LayoutRect(ControlFixtures.Child(app.T, 2, 3, 0)), second = app.T.LayoutRect(ControlFixtures.Child(app.T, 2, 3, 1));
+        void MoveTo(float y)
+        {
+            app.OnEvent(host.Ui, new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = first.X + 30, Y = y });
+            app.OnEventsHandled(host.Ui);
+        }
+        MoveTo(first.Y + 10);
+        for (int i = 0; i < 60; i++) host.Frame();
+        MoveTo(second.Y + 10);
+
+        int partial = 0;
+        float worst = 0;
+        for (int i = 0; i < 60; i++)
+        {
+            host.Frame();
+            foreach (ref readonly QuadPrimitive q in host.Scene.Quads)
+            {
+                if (q.Kind != QuadPrimitive.KindRect || q.Background.W <= 0.01f || q.Background.W >= 0.99f) continue;
+                if (q.Bounds.X != first.X || (q.Bounds.Y != first.Y && q.Bounds.Y != second.Y)) continue;
+                partial++;
+                worst = MathF.Max(worst, MathF.Abs(q.Background.X - MenuApp.Hover.R) + MathF.Abs(q.Background.Z - MenuApp.Hover.B));
+            }
+        }
+        await Assert.That(partial).IsGreaterThan(10); // both items were caught mid-fade
+        await Assert.That(worst).IsLessThan(0.002f);  // in colour: only coverage changed
+    }
+
+    private sealed class MenuApp : UiApp<Msg>
+    {
+        public static readonly ColorF Hover = new(0.3f, 0.3f, 0.4f);
+        public ElementTree<Msg> T => Tree;
+        protected override void Render(Ui<Msg> ui)
+        {
+            ui.Root.Padding(20).Gap(8).AlignItems(Align.Start);
+            using (ui.Row().Key(2).Width(200).Height(30).Padding(10, 0).HoverFill(new ColorF(0.2f, 0.2f, 0.2f)).OnClick(Msg.Inner).Tooltip("Font").Begin())
+            {
+                ui.Text("Fira Sans").Grow();
+                using (ui.Popup().Key(3).OnDismiss(Msg.Remove).Begin())
+                    for (int i = 0; i < 5; i++)
+                        ui.Text("Item").Key(i).Padding(8, 6).Radius(5).HoverFill(Hover).OnClick(Msg.Toggle);
+            }
+            ui.Text("Reset").Key(5).Padding(14, 7).HoverFill(new ColorF(0.5f, 0.2f, 0.2f)).OnClick(Msg.Toggle);
+        }
+        protected override void Update(UiContext ui, Msg message) { }
     }
 }

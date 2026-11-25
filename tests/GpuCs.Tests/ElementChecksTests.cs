@@ -10,7 +10,7 @@ namespace GpuCs.Tests;
 // the same page written well reports nothing, including what looks like a problem and isn't.
 public class ElementChecksTests
 {
-    private sealed class PageApp : UiApp<SubMsg>
+    internal sealed class PageApp : UiApp<SubMsg>
     {
         private readonly bool broken;
 
@@ -89,7 +89,7 @@ public class ElementChecksTests
         protected override void Update(UiContext ui, SubMsg m) { }
     }
 
-    private static HeadlessHost Host(PageApp app, FontLibrary fonts)
+    internal static HeadlessHost Host(PageApp app, FontLibrary fonts)
     {
         var host = new HeadlessHost(app, new HeadlessOptions { Width = 420, Height = 400, Fonts = fonts, Render = false });
         host.Settle();
@@ -166,51 +166,5 @@ public class ElementChecksTests
         using HeadlessHost host = Host(new PageApp(broken: false), fonts);
         List<ElementProblem> problems = host.Check();
         await Assert.That(string.Join("\n", problems)).IsEqualTo("");
-    }
-
-    [Test]
-    public async Task TheScriptChecksTreesAndFindsLines()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new PageApp(broken: true);
-        using HeadlessHost host = Host(app, fonts);
-        var output = new StringWriter();
-        string script = HeadlessScript.Lines("""find "Tall"; tree "Bold" depth=0; check -contrast unnamed; tree "Twice" depth=0; find "Twice"; stats""");
-        int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
-        string text = output.ToString();
-        Console.WriteLine(text);
-        await Assert.That(code).IsEqualTo(1);
-        await Assert.That(text).Contains($"  at tests/GpuCs.Tests/ElementChecksTests.cs:{app.Lines["cut-off"]} in Render");
-        await Assert.That(text).Contains($"Button 'Bold' [");
-        await Assert.That(text).Contains($"#1 · Render · tests/GpuCs.Tests/ElementChecksTests.cs:{app.Lines["small-target"]}");
-        // Only the codes asked for: one problem, the unnamed button.
-        await Assert.That(text).Contains("1 problem(s):");
-        await Assert.That(text).Contains($"ElementChecksTests.cs:{app.Lines["unnamed"]}: unnamed: Button");
-        // The script carries on past what check found: the tree after it is printed, one for each "Twice".
-        await Assert.That(text).Contains("-- 1 of 2: text \"Twice\"");
-        await Assert.That(text).Contains("-- 2 of 2: text \"Twice\"");
-        // find can't pick one: it lists the two, not the whole page, and that does stop the script.
-        await Assert.That(text).Contains("error: line 5: 2 elements match \"Twice\"");
-        await Assert.That(text).DoesNotContain("Semantic tree:");
-        await Assert.That(text).DoesNotContain("frames ");
-
-        // Commands on one line split at ; outside quotes.
-        await Assert.That(HeadlessScript.Lines("""type "a; b"; key enter""")).IsEqualTo("type \"a; b\"\n key enter");
-    }
-
-    [Test]
-    public async Task TheScriptResizesAndSwitchesTheme()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        using var host = new HeadlessHost(new PageApp(broken: false), new HeadlessOptions { Width = 420, Height = 400, Fonts = fonts, Render = false });
-        var output = new StringWriter();
-        int code = HeadlessScript.Execute(host, new StringReader("size 300 200\ntheme light\ncheck off-window\n"), output, interactive: false);
-        Console.WriteLine(output);
-        await Assert.That(host.Ui.Width).IsEqualTo(300);
-        await Assert.That(host.Elements.InspectBackground).IsEqualTo(Theme.Light.Background);
-        // "Far out" at x 300 now runs past the narrower window.
-        await Assert.That(code).IsEqualTo(1);
-        await Assert.That(output.ToString()).Contains("off-window: Text \"Far out\"");
-        await Assert.That(output.ToString()).Contains("line 3:");
     }
 }

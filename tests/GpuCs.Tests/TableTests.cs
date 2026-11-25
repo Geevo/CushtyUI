@@ -218,4 +218,104 @@ public class TableTests
         }
         else await Assert.That(Left(title)).IsEqualTo(start);
     }
+
+    // A members table was built by hand because ui.Table's rows were 28 px, too short for a
+    // name over an email, it filled its parent and so collapsed to one row in a card, and its rows selected on click
+    // where each held its own buttons. A table on a page is as tall as its rows, of the height asked, its Name column
+    // takes what the others leave, and with Selectable off a click on a row selects nothing.
+    [Test]
+    public async Task ATableInACardFitsItsTwoLineRows()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        string[] names = ["Maya Okafor", "Theo Brandt", "Priya Raman", "Sam Ito"];
+        var table = new TableState(new TableColumn("Member", 160, Share: 1), new TableColumn("Role", 100), new TableColumn("Status", 90))
+            { RowHeight = 48, FitRows = true, Selectable = false };
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Grow().Scroll().Begin())
+            using (ui.Column().Key(1).Padding(16).Fill(ui.Theme.Surface).Radius(8).Label("Members").Begin())
+            {
+                using (var rows = ui.Table(table, names.Length, Msg.None).Begin())
+                    for (int r = rows.First; r < rows.End; r++)
+                        using (ui.TableRow(table, r).Begin())
+                        {
+                            using (ui.Column().Key(1).Begin())
+                            {
+                                ui.Text(names[r]).Key(1);
+                                ui.Text($"{names[r].Split(' ')[0].ToLowerInvariant()}@harborlane.studio").Key(2).TextColor(ui.Theme.MutedText);
+                            }
+                            ui.Text("Editor").Key(2);
+                            ui.Text("Active").Key(3);
+                        }
+                ui.Text("4 members").Key(2);
+            }
+        }) { Theme = Theme.Light };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 640, Height = 600, Fonts = fonts, Render = false });
+        host.Settle();
+        Console.WriteLine(host.ElementDump());
+
+        // Each cell reads as its name and email, two lines tall, clear of the row under it.
+        string Cell(int r) => $"{names[r]} {names[r].Split(' ')[0].ToLowerInvariant()}@harborlane.studio";
+        for (int r = 0; r < names.Length; r++)
+        {
+            SemanticNode cell = host.Find(Cell(r), Role.TableCell);
+            await Assert.That(cell.Is(SemanticState.Visible)).IsTrue();
+            await Assert.That(cell.Bounds.Height).IsGreaterThanOrEqualTo(36);
+            if (r > 0) await Assert.That(cell.Bounds.Y).IsGreaterThanOrEqualTo(host.Find(Cell(r - 1), Role.TableCell).Bounds.Bottom);
+        }
+        RectF table0 = host.Find(Cell(0), Role.TableCell).Bounds, after = host.Find("4 members").Bounds;
+        await Assert.That(after.Y).IsGreaterThan(host.Find(Cell(3), Role.TableCell).Bounds.Bottom); // the card holds all four rows
+        await Assert.That(after.Y - table0.Y).IsLessThan(4 * 48 + 40);
+
+        // The Member column takes the card's width; its title stays over its cells.
+        SemanticNode header = host.Find("Member", Role.ColumnHeader);
+        await Assert.That(header.Bounds.Width).IsGreaterThan(300);
+        await Assert.That(MathF.Abs(header.Bounds.X - table0.X)).IsLessThan(1.5f);
+        await Assert.That(MathF.Abs(header.Bounds.Width - table0.Width)).IsLessThan(1.5f);
+        await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
+
+        host.Click(Cell(1), Role.TableCell);
+        await Assert.That(table.IsSelected(1)).IsFalse();
+    }
+
+    [Test]
+    public async Task ATablesColumnsGiveWayToFitAndTheTitlesStayOverThem()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new LayoutTests.FitApp(); // 400 px of columns in 300
+        using HeadlessHost host = LayoutTests.Open(app, fonts);
+        host.Settle();
+        SemanticNode table = host.Find("Files", Role.Table);
+        string[] titles = ["Name", "Size", "Kind"], cells = ["n0", "s0", "k0"];
+        for (int c = 0; c < 3; c++)
+        {
+            SemanticNode title = host.Find(titles[c], Role.ColumnHeader), cell = host.Find(cells[c], Role.TableCell);
+            await Assert.That(cell.Bounds.X).IsEqualTo(title.Bounds.X).Within(0.5f).Because(titles[c]);
+            await Assert.That(cell.Bounds.Width).IsEqualTo(title.Bounds.Width).Within(0.5f).Because(titles[c]);
+            await Assert.That(title.Bounds.Width).IsGreaterThanOrEqualTo(app.Table.Columns[c].MinWidth).Because(titles[c]);
+        }
+        await Assert.That(host.Find("Kind", Role.ColumnHeader).Bounds.Right).IsLessThanOrEqualTo(table.Bounds.Right);
+        // In proportion: Name stays twice Size.
+        await Assert.That(host.Find("Name", Role.ColumnHeader).Bounds.Width / host.Find("Size", Role.ColumnHeader).Bounds.Width)
+            .IsEqualTo(2f).Within(0.05f);
+        await Assert.That(string.Join("\n", host.Check().FindAll(p => p.Code is "cut-off" or "text-fit"))).IsEqualTo("");
+
+        // Where there's room they keep their widths.
+        app.BoxWidth = 500;
+        app.Post(new SubMsg(3)); // any message renders again
+        host.Settle();
+        await Assert.That(host.Find("Name", Role.ColumnHeader).Bounds.Width).IsEqualTo(200f);
+    }
+
+    [Test]
+    public async Task AHeaderThatScrollsWithItsRowsIsNotCuttingThemOff()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new LayoutTests.FitApp { Sideways = true };
+        using HeadlessHost host = LayoutTests.Open(app, fonts);
+        host.Settle();
+        // The columns keep their 400 px and scroll; the header's titles past its edge scroll with them.
+        await Assert.That(host.Find("Name", Role.ColumnHeader).Bounds.Width).IsEqualTo(200f);
+        await Assert.That(string.Join("\n", host.Check().FindAll(p => p.Code is "cut-off" or "off-window"))).IsEqualTo("");
+    }
 }

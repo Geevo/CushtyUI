@@ -1,9 +1,12 @@
-using GpuCs.Diagnostics;
+using GpuCs.Compositing;
 using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Imaging;
 using GpuCs.Platform;
-using GpuCs.Text;
 using GpuCs.Text.FreeType;
+using GpuCs.Text;
 using GpuCs.UI;
+using SceneT = GpuCs.Scene.Scene;
 
 namespace GpuCs.Tests;
 
@@ -299,7 +302,7 @@ public class RichEditorTests
     [Test, NotInParallel] // the no-GC region is process-wide
     public async Task TypingOnAtTheEndOfALongParagraphAllocatesNothing()
     {
-        // Mail's compose: one paragraph growing as the user types, a few keys a frame. Once it has been this long
+        // A message being written: one paragraph growing as the user types, a few keys a frame. Once it has been this long
         // before, typing it again allocates nothing.
         using FontLibrary fonts = Headless.BundledFonts();
         var body = RichTextState.FromHtml("<p>Hi</p>");
@@ -397,4 +400,102 @@ public class RichEditorTests
         await Assert.That(body.ToHtml()).IsEqualTo(RichTextState.FromHtml(html.ToString()).ToHtml());
         await Allocations.AssertNone(bytes);
     }
+
+    [Test]
+    public async Task ARichEditorOnItsOwnPageTakesItsQuoteRuleAndCodeColours()
+    {
+        var state = RichTextState.FromHtml("<blockquote>Quoted words here</blockquote><pre>code block</pre>");
+        var style = new RichTextStyle
+        {
+            Color = ColorF.Black,
+            QuoteColor = new ColorF(0.8f, 0, 0),    // red text
+            RuleColor = new ColorF(0, 0.8f, 0),     // a green bar
+            CodeFill = new ColorF(0, 0, 0.8f),      // on blue
+        };
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Padding(10).Fill(ColorF.White);
+            ui.RichTextEditor(state, Msg.None, style).Width(300).Height(140).Fill(ColorF.White);
+        });
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 320, Height = 160, Fonts = fonts });
+        host.Settle();
+        RgbaImage img = host.Capture();
+        await Assert.That(Near(img, 0, 204, 0)).IsGreaterThan(20);   // the bar
+        await Assert.That(Near(img, 204, 0, 0)).IsGreaterThan(5);    // the quote's text
+        await Assert.That(Near(img, 0, 0, 204)).IsGreaterThan(200);  // the code block's fill
+    }
+
+    // ---- The rich editor's quote, rule and code colours -------------------------------------------------------------
+
+    private static int Near(RgbaImage img, byte r, byte g, byte b)
+    {
+        int n = 0;
+        for (int y = 0; y < img.Height; y++)
+            for (int x = 0; x < img.Width; x++)
+            {
+                ReadOnlySpan<byte> p = img.Pixel(x, y);
+                if (Math.Abs(p[0] - r) < 12 && Math.Abs(p[1] - g) < 12 && Math.Abs(p[2] - b) < 12) n++;
+            }
+        return n;
+    }
+
+    [Test]
+    public async Task FindScrollsToTheMatchAndTheOutlineScrollsToABlock()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new LongDocApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 640, Height = 480, Fonts = fonts });
+        host.Settle();
+        await Assert.That(LinkShows(host)).IsFalse();
+
+        host.Click("Find", Role.Button);
+        host.Settle();
+        await Assert.That(app.Rich.CurrentMatch).IsEqualTo(0);
+        await Assert.That(LinkShows(host)).IsTrue();
+        await Assert.That(host.Focused?.Name).IsNotEqualTo("Doc");
+
+        host.Click("Top", Role.Button);
+        host.Settle();
+        await Assert.That(LinkShows(host)).IsFalse();
+
+        host.Click("Last", Role.Button);
+        host.Settle();
+        await Assert.That(LinkShows(host)).IsTrue();
+    }
+
+    private sealed class LongDocApp : UiApp<SubMsg>
+    {
+        public readonly RichTextState Rich;
+
+        public LongDocApp()
+        {
+            var html = new System.Text.StringBuilder();
+            for (int i = 0; i < 40; i++) html.Append("<p>Line ").Append(i).Append(" of the long document.</p>");
+            html.Append("<p>The <a href=\"https://example.org\">zebra</a> at the end.</p>");
+            Rich = RichTextState.FromHtml(html.ToString());
+        }
+
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(8);
+            ui.Button(new SubMsg(1), "Find").Key(1);
+            ui.Button(new SubMsg(2), "Top").Key(2);
+            ui.Button(new SubMsg(3), "Last").Key(3);
+            ui.RichTextEditor(Rich, new SubMsg(0), new SubMsg(0)).Key("doc").Label("Doc").Height(200).FillWidth();
+        }
+
+        protected override void Update(UiContext ui, SubMsg m)
+        {
+            switch (m.Act)
+            {
+                case 1: Rich.Find("zebra"); break;
+                case 2: Tree.ScrollRichToBlock("doc", 0, ui.Now); break;
+                case 3: Tree.ScrollRichToBlock("doc", Rich.BlockCount - 1, ui.Now); break;
+            }
+        }
+    }
+
+    private static bool LinkShows(HeadlessHost host) =>
+        host.Semantics().FirstOrDefault(n => n.Role == Role.Link && n.Name == "zebra") is { } link && link.Is(SemanticState.Visible) && link.Bounds.Height > 0;
 }

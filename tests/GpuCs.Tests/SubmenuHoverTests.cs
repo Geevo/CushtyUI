@@ -4,8 +4,6 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-public readonly record struct SubMsg(int Act, int Arg = 0); // 0 close the submenu, 1 open submenu Arg, 2 pick
-
 public class SubmenuHoverTests
 {
     private static readonly string[] Subs = ["Size", "Align", "Colour"];

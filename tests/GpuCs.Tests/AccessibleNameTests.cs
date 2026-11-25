@@ -40,7 +40,7 @@ internal sealed class NamingApp : UiApp<SMsg>
     protected override void Update(UiContext ui, SMsg m) { }
 }
 
-public class NamingTests
+public class AccessibleNameTests
 {
     private static HeadlessHost Host(FontLibrary fonts) =>
         new(new NamingApp(), new HeadlessOptions { Width = 320, Height = 400, Fonts = fonts, Render = false });
@@ -127,5 +127,50 @@ public class NamingTests
         using var settings = new HeadlessHost(new SettingsApp(), new HeadlessOptions { Width = 320, Height = 400, Fonts = fonts, Render = false });
         output = new StringWriter();
         await Assert.That(HeadlessScript.Execute(settings, new StringReader("names\n"), output, interactive: false)).IsEqualTo(0);
+    }
+
+    // A shot of a group of cards found nothing when the cards were unnamed columns titled by bold text. A card
+    // (a column with a fill or border) is named by bold one-line text first in it, and any container by a first child
+    // with Role.Heading; a plain column with bold text first, or a title with nothing under it, names nothing.
+    [Test]
+    public async Task ACardIsNamedByItsTitle()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            Theme t = ui.Theme;
+            using (ui.Column().Key(1).Padding(20).Gap(12).Begin())
+            {
+                using (ui.Column().Key(1).Padding(16).Gap(8).Fill(t.Surface).Border(1, t.Border).Begin())
+                {
+                    ui.Text("Ingredients").Key(1).Bold();
+                    ui.Text("Flour, 200 g").Key(2);
+                }
+                using (ui.Column().Key(2).Gap(8).Begin())
+                {
+                    ui.Text("Method").Key(1).FontSize(18).Role(Role.Heading);
+                    ui.Text("Mix and bake").Key(2);
+                }
+                using (ui.Column().Key(3).Gap(8).Begin())
+                {
+                    ui.Text("Notes").Key(1).Bold();
+                    ui.Text("None yet").Key(2);
+                }
+                using (ui.Column().Key(4).Padding(16).Fill(t.Surface).Begin())
+                    ui.Text("Alone").Key(1).Bold();
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 500, Fonts = fonts });
+        host.Settle();
+        SemanticNode card = host.Find("Ingredients", Role.Group);
+        await Assert.That(card.Bounds.Height).IsGreaterThan(host.Find("Ingredients", Role.Text).Bounds.Height + 20);
+        await Assert.That(host.Find("Method", Role.Group).Bounds.Height).IsGreaterThan(40);
+        await Assert.That(host.Semantics().Count(s => s.Role == Role.Group && s.Name is "Notes" or "Alone")).IsEqualTo(0);
+
+        var output = new StringWriter();
+        string png = Path.Combine(Path.GetTempPath(), $"gpucs-card-{Environment.ProcessId}.png");
+        int code = HeadlessScript.Execute(host, new StringReader($"shot {png} \"Ingredients\" group\n"), output, interactive: false);
+        await Assert.That(code).IsEqualTo(0);
+        File.Delete(png);
     }
 }

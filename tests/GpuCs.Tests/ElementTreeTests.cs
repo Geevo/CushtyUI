@@ -1,11 +1,15 @@
 using GpuCs.Compositing;
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Imaging;
 using GpuCs.Motion;
+using GpuCs.Platform;
+using GpuCs.Text.FreeType;
+using GpuCs.Text;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
 namespace GpuCs.Tests;
-
-public enum Msg { None, Toggle, Remove, Inner }
 
 /// <summary>Applies commands straight to a compositor (no thread hop) and counts them by kind.</summary>
 internal sealed class CompositorSink : ICompositorSink
@@ -514,5 +518,35 @@ public class ElementTreeTests
         }
         tree.Update(ui, 0);
         await Assert.That(Rect(tree, 0, 1).X).IsEqualTo(100f / 3);
+    }
+
+    // ---- Keys past an int -------------------------------------------------------------------------------------------
+
+    [Test]
+    public async Task LongKeysKeepTheirIdentityPastAnInt()
+    {
+        var tree = new ElementTree<Msg>(new CompositorSink());
+        var ui = new Ui<Msg>();
+        long a = 1L << 40, b = 2L << 40; // the same low 32 bits
+        void Describe(bool swapped)
+        {
+            ui.Reset(400, 100);
+            using (ui.Column().Key(1).Begin())
+            {
+                ui.Box().Key(swapped ? b : a).Size(10, 10);
+                ui.Box().Key(swapped ? a : b).Size(20, 20);
+                ui.Box().Key(0).Size(30, 30); // an int key 0 is not the long key 0 << 40
+            }
+        }
+        Describe(false);
+        tree.Update(ui, 0);
+        int col = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        int first = tree.ChildAt(col, 0), second = tree.ChildAt(col, 1);
+        await Assert.That(first).IsNotEqualTo(second);
+        await Assert.That(tree.ChildAt(col, 2)).IsEqualTo(tree.FindChild(col, 0));
+        Describe(true);
+        tree.Update(ui, 0);
+        await Assert.That(tree.ChildAt(col, 0)).IsEqualTo(second); // moved, not re-made
+        await Assert.That(tree.ChildAt(col, 1)).IsEqualTo(first);
     }
 }

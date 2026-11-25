@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 // command posts can be checked.
 public class LiveScriptTests
 {
-    private readonly record struct LMsg(int Id);
+    internal readonly record struct LMsg(int Id);
 
     private sealed class ListApp : UiApp<LMsg>
     {
@@ -24,7 +24,7 @@ public class LiveScriptTests
         protected override void Update(UiContext ui, LMsg msg) { }
     }
 
-    private sealed class FarApp : UiApp<LMsg>
+    internal sealed class FarApp : UiApp<LMsg>
     {
         public int Clicks;
         protected override void Render(Ui<LMsg> ui)
@@ -74,51 +74,6 @@ public class LiveScriptTests
         await Assert.That(resets).IsEqualTo(1);
         await Assert.That(host.QuitRequested).IsTrue();
         await Assert.That(script.Failed).IsFalse();
-    }
-
-    // The headless host's click does what the live script's does: an element scrolled out of sight is brought into
-    // view and clicked, rather than refused, so a script can press a button far down a page.
-    [Test]
-    public async Task HeadlessClicksScrollWhatTheyClickIntoView()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new FarApp();
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
-        host.Settle();
-        await Assert.That(host.Find("Far", Role.Button).Is(SemanticState.Visible)).IsFalse();
-        host.Click("Far", Role.Button);
-        host.Settle();
-        await Assert.That(app.Clicks).IsEqualTo(1);
-    }
-
-    private sealed class TwiceApp : UiApp<LMsg>
-    {
-        public int Clicks, Doubles;
-        protected override void Render(Ui<LMsg> ui)
-        {
-            using (ui.Column().Key(1).Height(300).Scroll().Begin())
-            {
-                ui.Box().Key(1).Height(1500).Role(Role.Decoration);
-                ui.Box().Key(2).Size(80, 40).OnClick(new LMsg(1)).OnDoubleClick(new LMsg(2)).Role(Role.Button).Label("Tile");
-            }
-        }
-        protected override void Update(UiContext ui, LMsg msg) { if (msg.Id == 1) Clicks++; else Doubles++; }
-    }
-
-    // A script double-clicks with click ... double, scrolled into view as a single click is: one click, then the
-    // second of a double click, as a person's would arrive. Without it a script had no way to reach OnDoubleClick.
-    [Test]
-    public async Task TheScriptDoubleClicks()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new TwiceApp();
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
-        host.Settle();
-        var output = new StringWriter();
-        int code = HeadlessScript.Execute(host, new StringReader("""click "Tile" button double"""), output, false);
-        await Assert.That(code).IsEqualTo(0);
-        await Assert.That(app.Doubles).IsEqualTo(1);
-        await Assert.That(app.Clicks).IsEqualTo(2); // each press clicks, as the DOM's click, click, dblclick
     }
 
     // Dragging a long list's scrollbar thumb up and down, the pointer moving a thousand times a second as a real

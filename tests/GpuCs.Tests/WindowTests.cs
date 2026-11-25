@@ -129,7 +129,7 @@ internal sealed class ConfirmApp(MainWindowApp main) : UiApp<SetMsg>
 
 public class WindowTests
 {
-    private static (HeadlessHost Host, MainWindowApp App) Make(FontLibrary fonts)
+    internal static (HeadlessHost Host, MainWindowApp App) Make(FontLibrary fonts)
     {
         var app = new MainWindowApp();
         var host = new HeadlessHost(app, new HeadlessOptions { Title = "Main", Width = 400, Height = 300, Fonts = fonts, Render = false });
@@ -284,43 +284,6 @@ public class WindowTests
             host.AnswerFileDialog("/tmp/out.txt");
             await Assert.That(app.SavedTo).IsEqualTo("/tmp/out.txt");
             await Assert.That(host.FileDialogs.Count).IsEqualTo(0);
-        }
-    }
-
-    [Test]
-    public async Task TheScriptListsSwitchesAndClosesWindowsAndAnswersDialogs()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var (host, app) = Make(fonts);
-        using (host)
-        {
-            const string script = """
-                click "Open settings"
-                windows
-                click "Apply"
-                window "Main"
-                expect "Applied 1" visible
-                click "Open dialog"
-                windows
-                click "OK"
-                click "Open file"
-                dialog
-                dialog a.png
-                window "Settings"
-                close
-                windows
-                """;
-            var output = new StringWriter { NewLine = "\n" }; // the script's lines end the same on every OS
-            int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
-            string text = output.ToString();
-            await Assert.That(code).IsEqualTo(0).Because(text);
-            await Assert.That(text).Contains("window \"Main\" [400x300]\nwindow \"Settings\" active [300x200]");
-            await Assert.That(text).Contains("window \"Main\" blocked [400x300]");
-            await Assert.That(text).Contains("window \"Confirm\" active modal [240x120]");
-            await Assert.That(text).Contains("open dialog \"Open image\" many filters=Images:png;jpg;All files:*");
-            await Assert.That(text).EndsWith("> windows\nwindow \"Main\" active [400x300]\nok\n");
-            await Assert.That(app.Confirmed).IsEqualTo(1);
-            await Assert.That(app.Opened[0]).IsEqualTo(Path.GetFullPath("a.png"));
         }
     }
 

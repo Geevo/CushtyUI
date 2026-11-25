@@ -4,8 +4,8 @@ using System.Text.RegularExpressions;
 namespace GpuCs.Tests;
 
 // A fast resize on Wayland, in a nested KWin of its own: eng/wayland-resize.sh drags the Gallery's right edge out and
-// back three times in 4 ms steps with the protocol traced, and a KWin script logs where KWin puts the window. The user
-// saw the window jump sideways for a couple of frames dragging the right edge in and out fast; KWin moved it 78 px
+// back three times in 4 ms steps with the protocol traced, and a KWin script logs where KWin puts the window. The window
+// was seen to jump sideways for a couple of frames dragging the right edge in and out fast; KWin moved it 78 px
 // left for a frame as a drag began. Two causes: SDL gave xdg_toplevel the surface's minimum, the shadow margin
 // included, so a window made to go down to 1000 px was grown to 1156 as the drag began, and the window geometry was
 // sent as each configure came, so the next commit, a frame drawn for the old size, carried the new one. And SDL's
@@ -30,7 +30,7 @@ public partial class WaylandResizeTests
         await Assert.That(int.Parse(placed.Groups[1].Value)).IsEqualTo(1).Because(printed);
     }
 
-    // The user's next screencast: dragging the edge to the minimum width, the window jumped back to a wider one. SDL
+    // Dragging the edge to the minimum width, the window jumped back to a wider one. SDL
     // sends xdg_toplevel its minimum again from its frame callback before each ack, and it had the surface's, 1156
     // for the Gallery's 1000, which KWin read as the window's; ended at 1156x640 without the fix.
     [Test, NotInParallel("nested-kwin")]

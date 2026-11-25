@@ -1,228 +1,16 @@
 using System.Numerics;
+using GpuCs.Compositing;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Imaging;
 using GpuCs.Motion;
+using GpuCs.Platform;
+using GpuCs.Text.FreeType;
+using GpuCs.Text;
 using GpuCs.UI;
+using SceneT = GpuCs.Scene.Scene;
 
 namespace GpuCs.Tests;
-
-internal static class Icons
-{
-    // Shapes drawn for these tests (not taken from an icon set).
-    public static readonly VectorPath Heart = VectorPath.Parse("M12 21C12 21 3 14.5 3 8.5A4.5 4.5 0 0 1 12 6A4.5 4.5 0 0 1 21 8.5C21 14.5 12 21 12 21Z");
-    public static readonly VectorPath Ring = VectorPath.Parse("M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2ZM12 7A5 5 0 1 1 12 17A5 5 0 1 1 12 7Z", 24, FillRule.EvenOdd);
-    public static readonly VectorPath Disc = VectorPath.Parse("M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2ZM12 7A5 5 0 1 0 12 17A5 5 0 1 0 12 7Z");
-    public static readonly VectorPath Check = VectorPath.Parse("M4 12l5 5L20 6").WithStroke(2.5f, LineCap.Round, LineJoin.Round);
-    public static readonly VectorPath Plus = VectorPath.Parse("M12 5v14M5 12h14").WithStroke(2, LineCap.Square);
-    public static readonly VectorPath Frame = new PathBuilder().Rect(3, 3, 18, 18, 4).Build(24, stroke: new PathStroke(2));
-    public static readonly VectorPath Zigzag = VectorPath.Parse("M2 18L7 6L12 18L17 6L22 18").WithStroke(2, LineCap.Butt, LineJoin.Miter);
-    public static readonly VectorPath Bevel = VectorPath.Parse("M2 18L7 6L12 18L17 6L22 18").WithStroke(2, LineCap.Butt, LineJoin.Bevel);
-    public static readonly VectorPath Wave = VectorPath.Parse("M3 12Q7.5 3 12 12T21 12").WithStroke(2, LineCap.Round);
-    public static readonly VectorPath Star = BuildStar();
-
-    private static VectorPath BuildStar()
-    {
-        var b = new PathBuilder();
-        for (int i = 0; i < 10; i++)
-        {
-            float a = -MathF.PI / 2 + i * MathF.PI / 5, r = i % 2 == 0 ? 10 : 4.2f;
-            float x = 12 + r * MathF.Cos(a), y = 12.5f + r * MathF.Sin(a);
-            if (i == 0) b.MoveTo(x, y);
-            else b.LineTo(x, y);
-        }
-        return b.Close().Build(24);
-    }
-
-    public static readonly VectorPath[] All = [Heart, Star, Ring, Disc, Check, Plus, Frame, Zigzag, Bevel, Wave];
-
-    /// <summary>Every icon at 16, 24 and 48 px on a light row, then in colours on a dark one.</summary>
-    public static void Scene(Ui<Msg> ui) => Scene(ui, 0, 0);
-
-    public static void Scene(Ui<Msg> ui, float dx, float dy)
-    {
-        ui.Root.Padding(new Edges(16 + dx, 16 + dy, 16, 16)).Gap(12).Fill(new ColorF(0.95f, 0.95f, 0.97f));
-        var ink = new ColorF(0.1f, 0.12f, 0.18f);
-        foreach (float size in (ReadOnlySpan<float>)[16, 24, 48])
-            using (ui.Row().Gap(12).Begin())
-                foreach (VectorPath p in All)
-                    ui.Icon(p).Size(size, size).TextColor(ink).Role(Role.Decoration);
-        using (ui.Row().Gap(12).Padding(8).Fill(new ColorF(0.12f, 0.13f, 0.16f)).Radius(8).Begin())
-        {
-            ui.Icon(Heart).Size(32, 32).TextColor(new ColorF(0.95f, 0.3f, 0.4f)).Label("Favourite");
-            ui.Icon(Star).Size(32, 32).TextColor(new ColorF(1f, 0.8f, 0.2f)).Label("Star");
-            ui.Icon(Check).Size(32, 32).TextColor(new ColorF(0.3f, 0.85f, 0.5f)).Label("Done");
-            ui.Icon(Ring).Size(64, 32).TextColor(new ColorF(0.4f, 0.6f, 1f)).Role(Role.Decoration); // fitted: centred 32×32
-            ui.Icon(Wave).Width(60).TextColor(new ColorF(1f, 1f, 1f, 0.6f)).Role(Role.Decoration); // height from the aspect
-        }
-    }
-}
-
-public class VectorPathTests
-{
-    [Test]
-    [Arguments("M1 2L3 4", "M1,2 L3,4")]
-    [Arguments("m1 1 2 0 0 2z", "M1,1 L3,1 L3,3 Z")]
-    [Arguments("M1 1h4v3H0V0", "M1,1 L5,1 L5,4 L0,4 L0,0")]
-    [Arguments("M.5.5L-1-1e1", "M0.5,0.5 L-1,-10")]
-    [Arguments("M 1,2 l 3 , 4", "M1,2 L4,6")]
-    [Arguments("M0 0Q3 3 6 0", "M0,0 C2,2 4,2 6,0")]
-    [Arguments("M0 0C0 1 1 2 2 2S4 3 4 4", "M0,0 C0,1 1,2 2,2 C3,2 4,3 4,4")]
-    [Arguments("M0 0Q1 1 2 0T4 0", "M0,0 C0.667,0.667 1.333,0.667 2,0 C2.667,-0.667 3.333,-0.667 4,0")]
-    [Arguments("M0 0L1 0Z L0 1", "M0,0 L1,0 Z M0,0 L0,1")]
-    [Arguments("M0 0M2 2L3 3", "M2,2 L3,3")]
-    [Arguments("M1 1e2L2 2", "M1,100 L2,2")]
-    public async Task SvgPathDataParses(string data, string expected)
-    {
-        await Assert.That(new PathBuilderParse(data).Result).IsEqualTo(expected);
-    }
-
-    // Parse interns; a fresh builder each time keeps the cases independent of one another.
-    private readonly struct PathBuilderParse(string data)
-    {
-        public string Result => VectorPath.Parse(data, 100).ToString();
-    }
-
-    [Test]
-    [Arguments("M1")]
-    [Arguments("M1 2X3")]
-    [Arguments("M0 0A1 1 0 2 0 3 3")]
-    [Arguments("1 2")]
-    [Arguments("M0 0Z 1")]
-    public async Task MalformedPathDataThrows(string data)
-    {
-        await Assert.That(() => VectorPath.Parse(data)).Throws<FormatException>();
-    }
-
-    [Test]
-    public async Task ArcsWithCompactFlagsBecomeCubicsOnTheEllipse()
-    {
-        // "a5 5 0 105 5": large arc, sweep 0, flags and the next number written together.
-        VectorPath p = VectorPath.Parse("M0 0a5 5 0 105 5");
-        string s = p.ToString();
-        await Assert.That(s).EndsWith("5,5");
-        int cubics = 0;
-        foreach (PathVerb v in p.Verbs) if (v == PathVerb.Cubic) cubics++;
-        await Assert.That(cubics).IsEqualTo(3); // 270°
-        // The large arc anticlockwise (sweep 0, y down) from (0, 0) to (5, 5) is centred on (0, 5).
-        await Assert.That(MaxRadiusError(p, new Vector2(0, 5), 5)).IsLessThan(0.01f);
-    }
-
-    [Test]
-    public async Task CirclesAreWithinAHundredthOfTheirRadius()
-    {
-        VectorPath p = new PathBuilder().Circle(12, 12, 10).Build();
-        await Assert.That(MaxRadiusError(p, new Vector2(12, 12), 10)).IsLessThan(0.01f);
-    }
-
-    private static float MaxRadiusError(VectorPath p, Vector2 centre, float r)
-    {
-        float max = 0;
-        ReadOnlySpan<Vector2> pts = p.Points;
-        int pi = 0;
-        Vector2 cur = default;
-        foreach (PathVerb v in p.Verbs)
-        {
-            switch (v)
-            {
-                case PathVerb.Move or PathVerb.Line: cur = pts[pi++]; break;
-                case PathVerb.Cubic:
-                    for (float t = 0.125f; t < 1; t += 0.125f)
-                    {
-                        float u = 1 - t;
-                        Vector2 q = u * u * u * cur + 3 * u * u * t * pts[pi] + 3 * u * t * t * pts[pi + 1] + t * t * t * pts[pi + 2];
-                        max = MathF.Max(max, MathF.Abs(Vector2.Distance(q, centre) - r));
-                    }
-                    cur = pts[pi + 2];
-                    pi += 3;
-                    break;
-            }
-        }
-        return max;
-    }
-
-    [Test]
-    public async Task ParseAndWithStrokeReturnTheSamePathForTheSameArguments()
-    {
-        VectorPath a = VectorPath.Parse("M1 1L5 5"), b = VectorPath.Parse("M1 1L5 5");
-        await Assert.That(ReferenceEquals(a, b)).IsTrue();
-        await Assert.That(ReferenceEquals(a.WithStroke(2), b.WithStroke(2))).IsTrue();
-        await Assert.That(ReferenceEquals(a.WithStroke(2), a.WithStroke(3))).IsFalse();
-        await Assert.That(ReferenceEquals(a, VectorPath.Parse("M1 1L5 5", 24, FillRule.EvenOdd))).IsFalse();
-        await Assert.That(VectorPath.Find(a.Id)).IsSameReferenceAs(a);
-    }
-
-    /// <summary>Total coverage in pixels (exact-area anti-aliasing: the drawn area).</summary>
-    private static double Area(VectorPath p, float scale = 1)
-    {
-        var r = new PathRasterizer();
-        if (!r.Rasterize(p, scale, out _, out _)) return 0;
-        long sum = 0;
-        for (int i = 0; i < r.Width * r.Height; i++) sum += r.Coverage[i];
-        return sum / 255.0 / (scale * scale);
-    }
-
-    [Test]
-    public async Task APixelAlignedSquareCoversExactlyItsPixels()
-    {
-        var r = new PathRasterizer();
-        await Assert.That(r.Rasterize(VectorPath.Parse("M2 3H12V13H2Z", 16), 1, out int left, out int top)).IsTrue();
-        await Assert.That((left, top, r.Width, r.Height)).IsEqualTo((2, 3, 10, 10));
-        for (int i = 0; i < 100; i++) await Assert.That(r.Coverage[i]).IsEqualTo((byte)255);
-    }
-
-    [Test]
-    [Arguments("M2.5 2.5H12.5V12.5H2.5Z", 100.0)]                  // half-pixel offset: same area
-    [Arguments("M2.25 2H12.75V7L2.25 13Z", 10.5 * 8)]             // a trapezoid with a slanted edge
-    public async Task FilledPolygonsCoverTheirArea(string data, double area)
-    {
-        await Assert.That(Math.Abs(Area(VectorPath.Parse(data, 16)) - area)).IsLessThan(0.25);
-    }
-
-    [Test]
-    public async Task CirclesRingsAndFillRulesCoverTheirArea()
-    {
-        // At 4 px per unit: a radius-40 px disc. Flattening keeps within 0.1 px, about 0.5% of the area.
-        double disc = Math.PI * 100, ring = Math.PI * (100 - 25);
-        await Assert.That(Math.Abs(Area(Icons.Disc, 4) / disc - 1)).IsLessThan(0.005);    // same winding: non-zero fills the hole
-        await Assert.That(Math.Abs(Area(Icons.Ring, 4) / ring - 1)).IsLessThan(0.005);    // even-odd: a hole
-        // Non-zero with the inner circle wound the other way: a hole too.
-        VectorPath opposite = VectorPath.Parse("M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2ZM12 7A5 5 0 1 1 12 17A5 5 0 1 1 12 7Z");
-        await Assert.That(Math.Abs(Area(opposite, 4) / ring - 1)).IsLessThan(0.005);
-    }
-
-    [Test]
-    [Arguments(LineCap.Butt, 24.0)]
-    [Arguments(LineCap.Square, 28.0)]
-    [Arguments(LineCap.Round, 24 + Math.PI)]
-    public async Task StrokeCapsAddTheirArea(LineCap cap, double area)
-    {
-        VectorPath p = VectorPath.Parse("M2 8H14", 16).WithStroke(2, cap);
-        await Assert.That(Math.Abs(Area(p, 4) - area) / area).IsLessThan(0.005);
-    }
-
-    [Test]
-    [Arguments(LineJoin.Miter, 80.0)]                     // 12² − 8²
-    [Arguments(LineJoin.Bevel, 78.0)]                     // four half-pixel corners cut
-    [Arguments(LineJoin.Round, 80 - 4 * (1 - Math.PI / 4))]
-    public async Task StrokeJoinsAreUnionedWithoutDoubleCounting(LineJoin join, double area)
-    {
-        VectorPath p = VectorPath.Parse("M3 3H13V13H3Z", 16).WithStroke(2, LineCap.Butt, join);
-        await Assert.That(Math.Abs(Area(p, 4) - area) / area).IsLessThan(0.005);
-    }
-
-    [Test]
-    public async Task AMiterPastItsLimitBecomesABevel()
-    {
-        // A 7° hairpin: the miter would be 16 widths long, over the limit of 4.
-        VectorPath sharp = VectorPath.Parse("M11 20L12 4L13 20", 24);
-        double miter = Area(sharp.WithStroke(2, LineCap.Butt, LineJoin.Miter), 4);
-        double bevel = Area(sharp.WithStroke(2, LineCap.Butt, LineJoin.Bevel), 4);
-        await Assert.That(Math.Abs(miter - bevel)).IsLessThan(0.01);
-        double allowed = Area(sharp.WithStroke(2, LineCap.Butt, LineJoin.Miter, 20), 4);
-        await Assert.That(allowed).IsGreaterThan(bevel + 2);
-    }
-}
 
 public class EffectsTests
 {
@@ -482,4 +270,133 @@ public class EffectsTests
             }
         return max;
     }
+
+    [Test]
+    public async Task StripesAlternateTheirTwoColoursABandAtATime()
+    {
+        var red = new ColorF(1, 0, 0);
+        var black = new ColorF(0, 0, 0);
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Padding(10).Fill(ColorF.White);
+            ui.Box().Size(8, 20).Stripes(red, black, 1);
+            ui.Box().Size(8, 20).Stripes(red, black, 2);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 60, Height = 80 });
+        host.Settle();
+        RgbaImage shot = host.Capture();
+
+        // One px bands: red, black, red... from the top; two px bands: red, red, black, black.
+        string ones = Bands(shot, 14, 10, 8);
+        string twos = Bands(shot, 14, 30, 8);
+        await Assert.That(ones).IsEqualTo("rbrbrbrb");
+        await Assert.That(twos).IsEqualTo("rrbbrrbb");
+    }
+
+    private static string Bands(RgbaImage shot, int x, int top, int count)
+    {
+        var bands = new char[count];
+        for (int i = 0; i < count; i++)
+        {
+            Span<byte> pixel = shot.Pixel(x, top + i);
+            bands[i] = pixel[0] switch
+            {
+                > 200 when pixel[1] < 60 => 'r',
+                < 60 when pixel[1] < 60 => 'b',
+                _ => '?',
+            };
+        }
+        return new string(bands);
+    }
+
+    [Test]
+    public async Task ABorderOnOneSideDrawsOnlyThatSide()
+    {
+        // A 100x40 box at (20, 20), a 2 px line along its bottom and a 4 px one down its left.
+        RgbaImage img = Draw(ui => ui.Box().Size(100, 40).Fill(ColorF.White).Border(new Edges(4, 0, 0, 2), ColorF.Black));
+        await Assert.That(Dark(img, 70, 59)).IsTrue();   // bottom
+        await Assert.That(Dark(img, 70, 58)).IsTrue();
+        await Assert.That(Dark(img, 70, 57)).IsFalse();
+        await Assert.That(Dark(img, 21, 40)).IsTrue();   // left, 4 px
+        await Assert.That(Dark(img, 23, 40)).IsTrue();
+        await Assert.That(Dark(img, 24, 40)).IsFalse();
+        await Assert.That(img.Pixel(70, 20)[0]).IsEqualTo((byte)255); // no top, not even a hairline
+        await Assert.That(img.Pixel(119, 40)[0]).IsEqualTo((byte)255); // no right
+    }
+
+    [Test]
+    public async Task DashedAndDottedBordersBreakAlongEachSide()
+    {
+        // 2 px wide: dashes 6 px with 6 px gaps; dots 2 px with 2 px gaps, fitted to the 100 px side.
+        RgbaImage dashed = Draw(ui => ui.Box().Size(100, 40).Fill(ColorF.White).Border(2, ColorF.Black).BorderLine(BorderLine.Dashed));
+        RgbaImage dotted = Draw(ui => ui.Box().Size(100, 40).Fill(ColorF.White).Border(2, ColorF.Black).BorderLine(BorderLine.Dotted));
+        RgbaImage solid = Draw(ui => ui.Box().Size(100, 40).Fill(ColorF.White).Border(2, ColorF.Black));
+        await Assert.That(Runs(solid, 20)).IsEqualTo(1);
+        int dashes = Runs(dashed, 20);
+        await Assert.That(dashes).IsGreaterThanOrEqualTo(7);
+        await Assert.That(dashes).IsLessThanOrEqualTo(9);
+        int dots = Runs(dotted, 20);
+        await Assert.That(dots).IsGreaterThanOrEqualTo(20);
+        await Assert.That(dots).IsLessThanOrEqualTo(30);
+        await Assert.That(Dark(dashed, 20, 20)).IsTrue();  // a dash at each corner
+        await Assert.That(Dark(dashed, 119, 20)).IsTrue();
+        await Assert.That(Inside(dashed)).IsEqualTo((byte)255);
+    }
+
+    private static byte Inside(RgbaImage img) => img.Pixel(70, 40)[0];
+
+    // How many dark runs along row y of the box's top edge.
+    private static int Runs(RgbaImage img, int y)
+    {
+        int runs = 0;
+        bool inRun = false;
+        for (int x = 20; x < 120; x++)
+        {
+            bool dark = img.Pixel(x, y)[0] < 128;
+            if (dark && !inRun) runs++;
+            inRun = dark;
+        }
+        return runs;
+    }
+
+    // ---- Rounded clipping ------------------------------------------------------------------------------------------
+
+    [Test]
+    public async Task AClipFollowsItsRoundedCorners()
+    {
+        // A black child fills a 100x60 box at (20, 20) that clips with a 20 px radius.
+        RgbaImage img = Draw(ui =>
+        {
+            using (ui.Box().Size(100, 60).Radius(20).Clip().Begin())
+                ui.Box().Size(100, 60).Fill(ColorF.Black);
+        });
+        await Assert.That(img.Pixel(20, 20)[0]).IsEqualTo((byte)255); // the corner is cut away
+        await Assert.That(img.Pixel(22, 22)[0]).IsGreaterThan((byte)200);
+        await Assert.That(img.Pixel(119, 79)[0]).IsEqualTo((byte)255);
+        await Assert.That(Dark(img, 70, 21)).IsTrue();  // the straight edges are not
+        await Assert.That(Dark(img, 21, 50)).IsTrue();
+        await Assert.That(Dark(img, 70, 50)).IsTrue();
+        // The arc is antialiased: pixels along it are part-covered.
+        int partial = 0;
+        for (int y = 20; y < 40; y++)
+            for (int x = 20; x < 40; x++)
+                if (img.Pixel(x, y)[0] is > 30 and < 225) partial++;
+        await Assert.That(partial).IsGreaterThanOrEqualTo(10);
+    }
+
+    // ---- Borders: per side, dashed, dotted ------------------------------------------------------------------------
+
+    internal static RgbaImage Draw(Action<Ui<Msg>> box)
+    {
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Padding(20).Fill(ColorF.White);
+            box(ui);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 160, Height = 100 });
+        host.Settle();
+        return host.Capture();
+    }
+
+    internal static bool Dark(RgbaImage img, int x, int y) => img.Pixel(x, y)[0] < 64;
 }

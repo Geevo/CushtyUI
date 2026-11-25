@@ -1,4 +1,8 @@
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
 using GpuCs.Motion;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
@@ -235,5 +239,15 @@ public class SpringTests
         await Assert.That(1 - last).IsLessThan(0.5 / 255 + 1e-9);
         // About 201 ms; a quarter-step threshold took about 220 ms.
         await Assert.That(t).IsLessThan(0.205);
+    }
+
+    [Test]
+    public async Task DecayStartsAtFullSpeedAndKeepsItsTimeConstant()
+    {
+        var spec = GpuCs.Motion.SpringSpec.Decay(0.028);
+        GpuCs.Motion.Spring.Evaluate(spec, 1, 0, 0.028, out double x, out _);
+        await Assert.That(x).IsEqualTo(Math.Exp(-1)).Within(0.02);
+        GpuCs.Motion.Spring.Evaluate(spec, 1, 0, 1.0 / 240, out x, out _);
+        await Assert.That(x).IsLessThan(0.9); // a spring from rest would still be above 0.95
     }
 }

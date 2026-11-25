@@ -143,7 +143,7 @@ internal sealed class InviteApp : UiApp
 
 public class CommandTests
 {
-    private static HeadlessHost Open(UiApp app, FontLibrary fonts) =>
+    internal static HeadlessHost Open(UiApp app, FontLibrary fonts) =>
         new(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
 
     private static Vector2 Centre(SemanticNode node) =>
@@ -252,25 +252,6 @@ public class CommandTests
         }
         await Assert.That(app.Saves).IsEqualTo(20);
         await Allocations.AssertNone(bytes);
-    }
-
-    // The error has no Key(), nor the buttons under it: shown above them, it takes none of their places, as it did
-    // when an element without a key was known by its position, the error becoming the Check button's element and
-    // each button the next one's.
-    [Test]
-    public async Task AnElementShownAboveOthersLeavesThemTheirElements()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new CommandApp();
-        using HeadlessHost host = Open(app, fonts);
-        host.Settle();
-        int check = host.Find("Check", Role.Button).VisualId;
-        int save = host.Find("Save", Role.Button).VisualId;
-        host.Click("Check", Role.Button);
-        host.Settle();
-        await Assert.That(app.Error).IsTrue();
-        await Assert.That(host.Find("Check", Role.Button).VisualId).IsEqualTo(check);
-        await Assert.That(host.Find("Save", Role.Button).VisualId).IsEqualTo(save);
     }
 
     // UiApp kept Focus, BoundsOf, Tree, Drag, ScrollToRow and the file dialog protected, so a page of its own had the

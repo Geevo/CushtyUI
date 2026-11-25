@@ -1,10 +1,16 @@
 using GpuCs.Compositing;
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
+using GpuCs.Imaging;
+using GpuCs.Platform;
+using GpuCs.Text.FreeType;
+using GpuCs.Text;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
 namespace GpuCs.Tests;
 
-/// <summary>virtualised lists realise only the rows near the viewport.</summary>
+/// <summary>Virtualised lists realise only the rows near the viewport.</summary>
 public class VirtualListTests
 {
     private const float Row = 40, ListHeight = 400; // 10 rows per page
@@ -211,5 +217,199 @@ public class VirtualListTests
         sink.Compositor.WriteSnapshot(snapshot, t);
         tree.SyncScrollOffsets(snapshot);
         await Assert.That(tree.VirtualWindowsStale).IsFalse();
+    }
+
+    [Test]
+    public async Task FocusingARowThatScrollsInFocusesItOnceItIsThere()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(new ListApp(), new HeadlessOptions { Width = 400, Height = 480, Fonts = fonts });
+        host.Settle();
+        host.Click("Row 1", Role.Option);
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Row 1");
+        host.Key(Keys.End);
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Row 99999");
+        host.Key(Keys.Home);
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Row 0");
+    }
+
+    // A long virtual list whose rows take the focus; End on a row scrolls to the last row and focuses it.
+    private sealed class ListApp : UiApp<SubMsg>
+    {
+        private const int Rows = 100_000;
+        private readonly KeyState _key = new();
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            ui.Root.Fill(ui.Theme.Background).Padding(20);
+            using var rows = ui.Column().Key("list").Height(400).Virtualize(Rows, 40).Scrollbars().Role(Role.List).Label("Rows").Begin();
+            for (int i = rows.First; i < rows.End; i++)
+                ui.Text($"Row {i}").Key(1000 + i).Height(40).OnKey(_key, new SubMsg(1, i)).Focusable().Role(Role.Option).Label($"Row {i}");
+        }
+        protected override void Update(UiContext ui, SubMsg m)
+        {
+            int to = _key.Is(Keys.End) ? Rows - 1 : _key.Is(Keys.Home) ? 0 : -1;
+            if (to < 0) { _key.Handled = false; return; }
+            ScrollToRow("list", to);
+            Focus(1000 + to);
+        }
+    }
+
+    [Test]
+    public async Task AListOpenAsItsMadeGivesTheRowsOnScreenAsBeginDoes()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RowsOnScreenApp();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 600, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        await Assert.That(app.Nested.First).IsEqualTo(0);
+        await Assert.That(app.Nested.End).IsGreaterThan(9);
+        await Assert.That(app.Nested.End).IsLessThan(RowsOnScreenApp.Count);
+        await Assert.That(app.Nested).IsEqualTo(app.Begun);
+        await Assert.That(app.Refused).Contains("before anything else goes in it");
+
+        // Scrolled the same way, each list's own scroll, they move to the same rows.
+        host.Wheel(100, 150, 0, 600);
+        host.Wheel(300, 150, 0, 600);
+        host.Settle();
+        await Assert.That(app.Nested.First).IsGreaterThan(0);
+        await Assert.That(app.Nested).IsEqualTo(app.Begun);
+    }
+
+    [Test]
+    public async Task HeadedRowsGetTheirHeadingsRoomAndTheRestMoveDown()
+    {
+        var sink = new RecordingSink();
+        sink.Compositor.Apply(CompositorCommand.Viewport(400, 600, 1, 0));
+        var tree = new ElementTree<Msg>(sink) { Shaper = new FakeShaper() };
+        var ui = new Ui<Msg>();
+        tree.Attach(ui);
+        int[] headed = EveryTenth(1000);
+        Pass(tree, ui, 1000, headed, 0);
+        int list = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        RectF l = tree.LayoutRect(list);
+
+        RectF first = tree.LayoutRect(tree.FindChild(list, 0));
+        await Assert.That(first).IsEqualTo(new RectF(l.X, l.Y, l.Width, Row + Heading)); // a heading's room above row 0
+        RectF ninth = tree.LayoutRect(tree.FindChild(list, 9));
+        await Assert.That(ninth.Y).IsEqualTo(l.Y + Heading + 9 * Row);
+        await Assert.That(ninth.Height).IsEqualTo(Row);
+        RectF tenth = tree.LayoutRect(tree.FindChild(list, 10));
+        await Assert.That(tenth.Y).IsEqualTo(l.Y + Heading + 10 * Row); // its own heading is inside its slot
+        await Assert.That(tenth.Height).IsEqualTo(Row + Heading);
+
+        // Deep in the list, the window holds the rows at the offset, headings counted.
+        double t = 0;
+        float top = 500 * Row + 50 * Heading; // row 500's top: 50 headings above it
+        ScrollTo(tree, sink, list, top, ref t);
+        Pass(tree, ui, 1000, headed, t);
+        VirtualWindow w = tree.RealisedRows(list);
+        await Assert.That(w.First).IsLessThanOrEqualTo(500);
+        await Assert.That(w.End).IsGreaterThan(510);
+        await Assert.That(tree.LayoutRect(tree.FindChild(list, 500)).Y - l.Y).IsEqualTo(top); // content space
+        await Assert.That((double)sink.Compositor.GetScrollOffset(list, t).Y).IsEqualTo(top).Within(0.5);
+
+        // The end is reachable: the extent counts every heading.
+        ScrollTo(tree, sink, list, 1_000_000, ref t);
+        Pass(tree, ui, 1000, headed, t);
+        await Assert.That(tree.RealisedRows(list).End).IsEqualTo(1000);
+        await Assert.That((double)sink.Compositor.GetScrollOffset(list, t).Y).IsEqualTo(1000 * Row + 100 * Heading - ListHeight).Within(0.5);
+    }
+
+    private static int[] EveryTenth(int count)
+    {
+        var rows = new int[(count + 9) / 10];
+        for (int i = 0; i < rows.Length; i++) rows[i] = i * 10;
+        return rows;
+    }
+
+    [Test]
+    public async Task ChangingTheHeadingsMovesTheRows()
+    {
+        var sink = new RecordingSink();
+        sink.Compositor.Apply(CompositorCommand.Viewport(400, 600, 1, 0));
+        var tree = new ElementTree<Msg>(sink) { Shaper = new FakeShaper() };
+        var ui = new Ui<Msg>();
+        tree.Attach(ui);
+        int[] headed = [0, 5];
+        Pass(tree, ui, 50, headed, 0);
+        int list = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        float y6 = tree.LayoutRect(tree.FindChild(list, 6)).Y;
+        headed[1] = 7; // the same array, changed in place: the list kept a copy, so it sees the change
+        Pass(tree, ui, 50, headed, 0);
+        await Assert.That(tree.LayoutRect(tree.FindChild(list, 6)).Y).IsEqualTo(y6 - Heading);
+    }
+
+    internal static void Pass(ElementTree<Msg> tree, Ui<Msg> ui, int count, int[] headed, double t)
+    {
+        for (int pass = 0; pass < 2; pass++)
+        {
+            Describe(ui, count, headed);
+            tree.Update(ui, t);
+            if (!tree.VirtualWindowsStale) break;
+        }
+    }
+
+    // ---- Rows with headings (VirtualHeaders) ----------------------------------------------------------------------
+
+    private const float Heading = 30;
+
+    internal static void Describe(Ui<Msg> ui, int count, int[] headed)
+    {
+        ui.Reset(400, 600);
+        using var rows = ui.Column().Key(1).Height(ListHeight).Virtualize(count, Row).VirtualHeaders(headed, headed.Length, Heading).Begin();
+        for (int i = rows.First; i < rows.End; i++)
+            ui.Text($"Row {i}").Key(i);
+    }
+}
+
+/// <summary>
+/// Two lists of a thousand rows side by side, one open as it's made and asked for its rows on screen, the other
+/// opened by Begin() the old way: both describe the same rows.
+/// </summary>
+internal sealed class RowsOnScreenApp : UiApp
+{
+    public const int Count = 1000;
+    public const float RowHeight = 30;
+    public VirtualWindow Nested;
+    public VirtualWindow Begun;
+    public string? Refused;
+
+    protected override void Render(Ui<Command> ui)
+    {
+        using (ui.Row(key: 1, fillWidth: true, height: 300))
+        {
+            using (Element<Command> list = ui.Column(key: 1, share: true, scrollbars: true)
+                .Virtualize(Count, RowHeight))
+            {
+                VirtualWindow rows = list.RowsOnScreen;
+                Nested = rows;
+                for (int row = rows.First; row < rows.End; row++)
+                    ui.Text("Nested row", key: row, height: RowHeight);
+            }
+            using (ChildScope<Command> rows = ui.Column(key: 2, share: true, scrollbars: true)
+                .Virtualize(Count, RowHeight).Begin())
+            {
+                Begun = new VirtualWindow(rows.First, rows.End);
+                for (int row = rows.First; row < rows.End; row++)
+                    ui.Text("Begun row", key: row, height: RowHeight);
+            }
+            using (Element<Command> late = ui.Column(key: 3, share: true).Virtualize(Count, RowHeight))
+            {
+                ui.Text("Already in it", key: -1);
+                try
+                {
+                    _ = late.RowsOnScreen;
+                }
+                catch (InvalidOperationException error)
+                {
+                    Refused = error.Message;
+                }
+            }
+        }
     }
 }

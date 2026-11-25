@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 
 public readonly record struct NtMsg(int Kind, int Arg = 0);
 
-// The notices and disclosure: banners, an expander, an accordion and toasts.
+// Notices and disclosure: banners, an expander, an accordion and toasts.
 internal sealed class NoticesApp : UiApp<NtMsg>
 {
     public const int Width = 640, Height = 600;
