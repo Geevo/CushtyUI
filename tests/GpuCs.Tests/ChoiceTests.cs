@@ -22,30 +22,44 @@ internal sealed class RadioApp : UiApp<Pick>
         ui.Root.Padding(12).Gap(8);
         ui.Box().Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("Before");
         using (ui.RadioGroup().Label("Size").Key(1).Begin())
+        {
             for (int i = 0; i < Sizes.Length; i++)
             {
                 var radio = ui.Radio(Selected == i, new Pick(i), Sizes[i]).Key(10 + i);
-                if (i == 1) radio.Disabled();
+                if (i == 1)
+                {
+                    radio.Disabled();
+                }
             }
+        }
+
         ui.TextField(After).Width(160).Label("After");
     }
 
     protected override void Update(UiContext ui, Pick message)
     {
-        if (message.Index < 0) return;
+        if (message.Index < 0)
+        {
+            return;
+        }
+
         Selected = message.Index;
         Picks++;
     }
 
 }
 
-/// <summary>A select of 30 countries ("Chile" disabled, "Canada" with a second line, "Austria" with an icon) between two buttons.</summary>
+/// <summary>
+/// A select of 30 countries ("Chile" disabled, "Canada" with a second line, "Austria" with an icon) between two
+/// buttons.
+/// </summary>
 internal sealed class SelectApp(bool atBottom = false) : UiApp<Pick>
 {
     public static readonly SelectOption[] Countries =
     [
-        new("Austria", Icon: GpuCs.Imaging.VectorPath.Parse("M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z")), "Belgium", "Brazil",
-        new("Canada", "North America"), new("Chile", Disabled: true), "Denmark", "Egypt", "Finland", "France", "Germany",
+        new("Austria", Icon: GpuCs.Imaging.VectorPath.Parse("M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z")),
+        "Belgium", "Brazil", new("Canada", "North America"), new("Chile", Disabled: true),
+        "Denmark", "Egypt", "Finland", "France", "Germany",
         "Greece", "Hungary", "India", "Ireland", "Italy", "Japan", "Kenya", "Mexico", "Nepal", "Norway",
         "Peru", "Poland", "Portugal", "Spain", "Sweden", "Togo", "Uganda", "Vietnam", "Wales", "Zambia",
     ];
@@ -55,7 +69,11 @@ internal sealed class SelectApp(bool atBottom = false) : UiApp<Pick>
     protected override void Render(Ui<Pick> ui)
     {
         ui.Root.Padding(12).Gap(8);
-        if (atBottom) ui.Spacer();
+        if (atBottom)
+        {
+            ui.Spacer();
+        }
+
         ui.Box().Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("Before");
         ui.Select(Country, Countries, new Pick(0)).Key(1).Width(140).Label("Country");
         ui.Box().Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("After");
@@ -63,7 +81,10 @@ internal sealed class SelectApp(bool atBottom = false) : UiApp<Pick>
 
     protected override void Update(UiContext ui, Pick message)
     {
-        if (message.Index >= 0) Changes++;
+        if (message.Index >= 0)
+        {
+            Changes++;
+        }
     }
 }
 
@@ -71,7 +92,10 @@ internal sealed class SelectApp(bool atBottom = false) : UiApp<Pick>
 internal sealed class TabsApp : UiApp<Pick>
 {
     public static readonly string[] Names =
-        ["Inbox", "Drafts", "Sent", "Spam", "Archive", "Starred", "Snoozed", "Important", "Chats", "Scheduled", "Trash", "All mail"];
+    [
+        "Inbox", "Drafts", "Sent", "Spam", "Archive", "Starred", "Snoozed", "Important", "Chats", "Scheduled", "Trash",
+        "All mail",
+    ];
     public int Selected;
     public int Changes;
 
@@ -79,19 +103,32 @@ internal sealed class TabsApp : UiApp<Pick>
     {
         ui.Root.Padding(12).Gap(8);
         using (ui.Tabs().Key(1).Label("Folders").Begin())
+        {
             for (int i = 0; i < Names.Length; i++)
             {
                 Element<Pick> tab = ui.Tab(i == Selected, new Pick(i), Names[i]).Key(i + 1);
-                if (i == 3) tab.Disabled();
+                if (i == 3)
+                {
+                    tab.Disabled();
+                }
             }
+        }
+
         using (ui.TabPanel().Key(2).Label(Names[Selected]).Begin())
+        {
             ui.Text(Names[Selected]);
+        }
+
         ui.Box().Key(3).Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("Below");
     }
 
     protected override void Update(UiContext ui, Pick message)
     {
-        if (message.Index < 0) return;
+        if (message.Index < 0)
+        {
+            return;
+        }
+
         Selected = message.Index;
         Changes++;
     }
@@ -100,7 +137,7 @@ internal sealed class TabsApp : UiApp<Pick>
 /// <summary>One of each new control, for the screen reader check.</summary>
 internal sealed class ChoicesApp : UiApp<Pick>
 {
-    private static readonly SelectOption[] s_countries = ["Austria", "Brazil", "Canada"];
+    private static readonly SelectOption[] Countries = ["Austria", "Brazil", "Canada"];
     private readonly SelectState _country = new(1);
     private int _size = 1, _tab;
 
@@ -113,33 +150,51 @@ internal sealed class ChoicesApp : UiApp<Pick>
             ui.Radio(_size == 1, new Pick(1), "Medium").Key(2);
             ui.Radio(_size == 2, new Pick(2), "Large").Key(3);
         }
-        ui.Select(_country, s_countries, new Pick(-1)).Key(2).Width(160).Label("Country");
+
+        ui.Select(_country, Countries, new Pick(-1)).Key(2).Width(160).Label("Country");
         using (ui.Tabs().Key(3).Label("Folders").Begin())
         {
             ui.Tab(_tab == 0, new Pick(10), "Inbox").Key(1);
             ui.Tab(_tab == 1, new Pick(11), "Sent").Key(2);
         }
+
         using (ui.TabPanel().Key(4).Label(_tab == 0 ? "Inbox" : "Sent").Begin())
+        {
             ui.Progress(0.4f).Key(1).Width(160).Label("Upload");
+        }
+
         ui.Spinner().Key(5).Label("Loading");
     }
 
     protected override void Update(UiContext ui, Pick message)
     {
-        if (message.Index is >= 0 and < 3) _size = message.Index;
-        else if (message.Index >= 10) _tab = message.Index - 10;
+        if (message.Index is >= 0 and < 3)
+        {
+            _size = message.Index;
+        }
+        else if (message.Index >= 10)
+        {
+            _tab = message.Index - 10;
+        }
     }
 }
 
 public class ChoiceTests
 {
-    private static HeadlessHost Open<T>(T app, FontLibrary fonts, int w = 320, int h = 260) where T : DesktopApp =>
-        new(app, new HeadlessOptions { Width = w, Height = h, Fonts = fonts });
+    private static HeadlessHost Open<T>(T app, FontLibrary fonts, int width = 320, int height = 260)
+        where T : DesktopApp =>
+        new(app, new HeadlessOptions { Width = width, Height = height, Fonts = fonts });
 
     private static string Focused(HeadlessHost host)
     {
-        foreach (SemanticNode n in host.Semantics())
-            if (n.Is(SemanticState.Focused)) return n.Name;
+        foreach (SemanticNode node in host.Semantics())
+        {
+            if (node.Is(SemanticState.Focused))
+            {
+                return node.Name;
+            }
+        }
+
         return "";
     }
 
@@ -201,14 +256,19 @@ public class ChoiceTests
         host.Settle();
         SemanticNode group = host.Find("Size", Role.RadioGroup);
         int radios = 0;
-        foreach (SemanticNode n in host.Semantics())
+        foreach (SemanticNode node in host.Semantics())
         {
-            if (n.Role != Role.RadioButton) continue;
+            if (node.Role != Role.RadioButton)
+            {
+                continue;
+            }
+
             radios++;
-            await Assert.That(n.Depth).IsEqualTo(group.Depth + 1);
-            await Assert.That(n.Is(SemanticState.Checked)).IsEqualTo(n.Name == "Large");
-            await Assert.That(n.Is(SemanticState.Disabled)).IsEqualTo(n.Name == "Medium");
+            await Assert.That(node.Depth).IsEqualTo(group.Depth + 1);
+            await Assert.That(node.Is(SemanticState.Checked)).IsEqualTo(node.Name == "Large");
+            await Assert.That(node.Is(SemanticState.Disabled)).IsEqualTo(node.Name == "Medium");
         }
+
         await Assert.That(radios).IsEqualTo(5);
         await Assert.That(host.Find("Large", Role.RadioButton).ToString()).Contains("radio \"Large\" checked");
 
@@ -368,25 +428,39 @@ public class ChoiceTests
 
     private static SemanticNode FindRole(HeadlessHost host, Role role)
     {
-        foreach (SemanticNode n in host.Semantics())
-            if (n.Role == role) return n;
+        foreach (SemanticNode node in host.Semantics())
+        {
+            if (node.Role == role)
+            {
+                return node;
+            }
+        }
+
         throw new InvalidOperationException($"No {role}:\n{host.Dump()}");
     }
 
     private static string SelectedTab(HeadlessHost host)
     {
-        foreach (SemanticNode n in host.Semantics())
-            if (n.Role == Role.Tab && n.Is(SemanticState.Selected)) return n.Name;
+        foreach (SemanticNode node in host.Semantics())
+        {
+            if (node.Role == Role.Tab && node.Is(SemanticState.Selected))
+            {
+                return node.Name;
+            }
+        }
+
         return "";
     }
 
     // True when the accent underline is drawn under the middle of the named tab.
     private static bool UnderlineUnder(HeadlessHost host, string tab)
     {
-        SemanticNode t = host.Find(tab, Role.Tab), list = FindRole(host, Role.TabList);
-        Span<byte> p = host.Capture().Pixel((int)t.Bounds.Center.X, (int)list.Bounds.Bottom - 1);
-        ColorF a = Theme.Dark.Accent;
-        return Math.Abs(p[0] - a.R * 255) < 40 && Math.Abs(p[1] - a.G * 255) < 40 && Math.Abs(p[2] - a.B * 255) < 40;
+        SemanticNode tabNode = host.Find(tab, Role.Tab), list = FindRole(host, Role.TabList);
+        Span<byte> pixel = host.Capture().Pixel((int)tabNode.Bounds.Center.X, (int)list.Bounds.Bottom - 1);
+        ColorF accent = Theme.Dark.Accent;
+        return Math.Abs(pixel[0] - accent.R * 255) < 40
+            && Math.Abs(pixel[1] - accent.G * 255) < 40
+            && Math.Abs(pixel[2] - accent.B * 255) < 40;
     }
 
     [Test]
@@ -465,6 +539,7 @@ public class ChoiceTests
             host.Advance(1.0 / 60);
             widest = Math.Max(widest, UnderlineWidth(host));
         }
+
         await Assert.That(widest).IsGreaterThan((int)(1.5f * Math.Max(inbox.Bounds.Width, sent.Bounds.Width)));
         host.Settle();
         await Assert.That(Math.Abs(UnderlineWidth(host) - sent.Bounds.Width)).IsLessThanOrEqualTo(2f);
@@ -476,13 +551,19 @@ public class ChoiceTests
     {
         SemanticNode list = FindRole(host, Role.TabList);
         RgbaImage image = host.Capture();
-        ColorF a = Theme.Dark.Accent;
+        ColorF accent = Theme.Dark.Accent;
         int y = (int)list.Bounds.Bottom - 1, count = 0;
         for (int x = Math.Max(0, (int)list.Bounds.X); x < Math.Min(image.Width, (int)list.Bounds.Right); x++)
         {
-            Span<byte> p = image.Pixel(x, y);
-            if (Math.Abs(p[0] - a.R * 255) < 40 && Math.Abs(p[1] - a.G * 255) < 40 && Math.Abs(p[2] - a.B * 255) < 40) count++;
+            Span<byte> pixel = image.Pixel(x, y);
+            if (Math.Abs(pixel[0] - accent.R * 255) < 40
+                && Math.Abs(pixel[1] - accent.G * 255) < 40
+                && Math.Abs(pixel[2] - accent.B * 255) < 40)
+            {
+                count++;
+            }
         }
+
         return count;
     }
 
@@ -518,21 +599,36 @@ public class ChoiceTests
     [Test, NotInParallel("atspi")] // AtSpiCheck.py finds the app by process, so one app on the bus at a time
     public async Task RadiosSelectsTabsAndProgressReadCorrectlyOverAtSpi()
     {
-        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("AT-SPI is Linux only");
+        }
+
         using FontLibrary fonts = Headless.BundledFonts();
-        using var host = new HeadlessHost(new ChoicesApp(), new HeadlessOptions { Width = 320, Height = 400, Fonts = fonts, Render = false, Accessibility = true });
+        using var host = new HeadlessHost(new ChoicesApp(), new HeadlessOptions
+        {
+            Width = 320,
+            Height = 400,
+            Fonts = fonts,
+            Render = false,
+            Accessibility = true,
+        });
         var (code, log) = AccessibilityTests.RunAtSpi(host, "choices");
         await Assert.That(code).IsEqualTo(0).Because(log);
         await Assert.That(log).Contains("OK");
     }
 
-    /// <summary>Under NativeAOT: opening a select, moving, picking, closing it, and changing tab allocate nothing once warm.</summary>
+    /// <summary>
+    /// Under NativeAOT: opening a select, moving, picking, closing it, and changing tab allocate nothing once warm.
+    /// </summary>
     [Test]
     [NotInParallel] // allocation counters
     public async Task SelectsAndTabsAllocateNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using var host = new HeadlessHost(new ChoicesApp(), new HeadlessOptions { Width = 320, Height = 400, Fonts = fonts });
+        using var host = new HeadlessHost(
+            new ChoicesApp(),
+            new HeadlessOptions { Width = 320, Height = 400, Fonts = fonts });
         host.Settle();
         SemanticNode select = host.Find("Country", Role.ComboBox);
         SemanticNode inbox = host.Find("Inbox", Role.Tab), sent = host.Find("Sent", Role.Tab);
@@ -557,9 +653,18 @@ public class ChoiceTests
             host.Key(Keys.Tab, KeyModifiers.Ctrl); // back to Inbox (it wraps) from the keyboard
             host.Settle();
         }
-        for (int i = 0; i < 5; i++) Round();
+
+        for (int i = 0; i < 5; i++)
+        {
+            Round();
+        }
+
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++) Round();
+        for (int i = 0; i < 20; i++)
+        {
+            Round();
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(host.Find("Country", Role.ComboBox).Value).IsEqualTo("Brazil");
         await Assert.That(host.Find("Inbox", Role.Tab).Is(SemanticState.Selected)).IsTrue();

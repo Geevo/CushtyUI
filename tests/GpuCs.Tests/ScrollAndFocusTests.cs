@@ -5,8 +5,8 @@ using GpuCs.Diagnostics;
 using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Scene;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
@@ -29,22 +29,27 @@ public class ScrollAndFocusTests
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
         using (ui.Column().Key(1).Size(200, 200).Scroll().Begin())
+        {
             for (int i = 0; i < 100; i++)
+            {
                 ui.Box().Key(i).Height(20).Fill(ColorF.White).OnClick(Msg.Toggle);
+            }
+        }
     }
 
     private static int List(ElementTree<Msg> tree) => tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
-    private static int Row(ElementTree<Msg> tree, int i) => tree.FindChild(List(tree), i);
+    private static int Row(ElementTree<Msg> tree, int row) => tree.FindChild(List(tree), row);
 
-    private static void Settle(Compositor c, ref double t)
+    private static void Settle(Compositor compositor, ref double time)
     {
         var scene = new SceneT();
-        for (int i = 0; i < 2000 && (c.Tick(t) || i < 2); i++)
+        for (int i = 0; i < 2000 && (compositor.Tick(time) || i < 2); i++)
         {
-            c.BuildScene(scene, t);
-            t += 1 / 240.0;
+            compositor.BuildScene(scene, time);
+            time += 1 / 240.0;
         }
-        c.BuildScene(scene, t);
+
+        compositor.BuildScene(scene, time);
     }
 
     [Test]
@@ -71,16 +76,17 @@ public class ScrollAndFocusTests
         await Assert.That(sink.Scrolls).IsEqualTo(1);
         await Assert.That(sink.Commands).IsEqualTo(1); // nothing else: no re-render, no layout
 
-        double t = 0;
-        Settle(sink.Compositor, ref t);
-        await Assert.That(sink.Compositor.GetScrollOffset(List(tree), t).Y).IsEqualTo(100f);
-        sink.Compositor.TryGetPresented(Row(tree, 5), t, out RectF row5, out _);
+        double time = 0;
+        Settle(sink.Compositor, ref time);
+        await Assert.That(sink.Compositor.GetScrollOffset(List(tree), time).Y).IsEqualTo(100f);
+        sink.Compositor.TryGetPresented(Row(tree, 5), time, out RectF row5, out _);
         await Assert.That(row5.Y).IsEqualTo(0f); // 5 × 20 − 100
 
         var snapshot = new PresentationSnapshot();
-        sink.Compositor.WriteSnapshot(snapshot, t);
+        sink.Compositor.WriteSnapshot(snapshot, time);
         await Assert.That(snapshot.HitTest(10, 5)).IsEqualTo(Row(tree, 5));
-        await Assert.That(snapshot.HitTest(10, 250)).IsEqualTo(ElementTree<Msg>.RootVisualId); // rows 12+ lie here but are clipped by the list
+        // rows 12+ lie here but are clipped by the list
+        await Assert.That(snapshot.HitTest(10, 250)).IsEqualTo(ElementTree<Msg>.RootVisualId);
     }
 
     [Test]
@@ -90,16 +96,16 @@ public class ScrollAndFocusTests
         RenderList(ui);
         tree.Update(ui, 0);
         tree.Wheel(Row(tree, 0), 0, -200, 0); // past the top
-        double t = 0.05;
+        double time = 0.05;
         var scene = new SceneT();
-        sink.Compositor.Tick(t);
-        sink.Compositor.BuildScene(scene, t);
-        float during = sink.Compositor.GetScrollOffset(List(tree), t).Y;
+        sink.Compositor.Tick(time);
+        sink.Compositor.BuildScene(scene, time);
+        float during = sink.Compositor.GetScrollOffset(List(tree), time).Y;
         await Assert.That(during).IsLessThan(0f);
         await Assert.That(during).IsGreaterThan(-200f * (float)Compositor.OverscrollResistance - 0.01f);
 
-        Settle(sink.Compositor, ref t);
-        await Assert.That(sink.Compositor.GetScrollOffset(List(tree), t).Y).IsEqualTo(0f);
+        Settle(sink.Compositor, ref time);
+        await Assert.That(sink.Compositor.GetScrollOffset(List(tree), time).Y).IsEqualTo(0f);
         await Assert.That(sink.Compositor.IsAnimating).IsFalse();
     }
 
@@ -116,29 +122,43 @@ public class ScrollAndFocusTests
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
         using (ui.Column().Key(1).Size(200, 200).Scroll().Begin())
+        {
             for (int i = 0; i < 20; i++)
+            {
                 ui.Text("ab").Key(i).Height(20);
+            }
+        }
+
         tree.Update(ui, 0);
         tree.Wheel(Row(tree, 0), 0, -200, 0); // past the top
 
         var scene = new SceneT();
-        double t = 0;
+        double time = 0;
         float lastOffset = float.NaN, lastY = float.NaN;
         int slow = 0, held = 0, between = 0;
-        for (int i = 0; i < 2000 && (sink.Compositor.Tick(t) || i < 2); i++, t += 1 / 240.0)
+        for (int i = 0; i < 2000 && (sink.Compositor.Tick(time) || i < 2); i++, time += 1 / 240.0)
         {
-            sink.Compositor.BuildScene(scene, t);
-            float offset = sink.Compositor.GetScrollOffset(List(tree), t).Y, y = FirstGlyphY(scene);
+            sink.Compositor.BuildScene(scene, time);
+            float offset = sink.Compositor.GetScrollOffset(List(tree), time).Y, y = FirstGlyphY(scene);
             float moved = MathF.Abs(offset - lastOffset);
             if (moved is > 0.05f and < 1f)
             {
                 slow++;
-                if (y == lastY) held++;
-                if (y != MathF.Round(y)) between++;
+                if (y == lastY)
+                {
+                    held++;
+                }
+
+                if (y != MathF.Round(y))
+                {
+                    between++;
+                }
             }
+
             (lastOffset, lastY) = (offset, y);
         }
-        sink.Compositor.BuildScene(scene, t);
+
+        sink.Compositor.BuildScene(scene, time);
         await Assert.That(slow).IsGreaterThan(20);
         await Assert.That(held).IsEqualTo(0);
         await Assert.That(between).IsGreaterThan(slow / 2);
@@ -146,13 +166,27 @@ public class ScrollAndFocusTests
         float rest = FirstGlyphY(scene);
         await Assert.That(rest).IsEqualTo(MathF.Round(rest));
         int resampled = 0;
-        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph && q.GlyphScale != 0) resampled++;
+        foreach (ref readonly QuadPrimitive quad in scene.Quads)
+        {
+            if (quad.Kind == QuadPrimitive.KindGlyph && quad.GlyphScale != 0)
+            {
+                resampled++;
+            }
+        }
+
         await Assert.That(resampled).IsEqualTo(0); // sharp, not resampled
     }
 
     private static float FirstGlyphY(SceneT scene)
     {
-        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph) return q.Bounds.Y;
+        foreach (ref readonly QuadPrimitive quad in scene.Quads)
+        {
+            if (quad.Kind == QuadPrimitive.KindGlyph)
+            {
+                return quad.Bounds.Y;
+            }
+        }
+
         return float.NaN;
     }
 
@@ -163,9 +197,9 @@ public class ScrollAndFocusTests
         RenderList(ui);
         tree.Update(ui, 0);
         tree.Wheel(Row(tree, 0), 0, 5000, 0);
-        double t = 0;
-        Settle(sink.Compositor, ref t);
-        await Assert.That(sink.Compositor.GetScrollOffset(List(tree), t).Y).IsEqualTo(1800f); // 2000 − 200
+        double time = 0;
+        Settle(sink.Compositor, ref time);
+        await Assert.That(sink.Compositor.GetScrollOffset(List(tree), time).Y).IsEqualTo(1800f); // 2000 − 200
     }
 
     [Test]
@@ -180,9 +214,9 @@ public class ScrollAndFocusTests
         await Assert.That(tree.FocusedVisualId).IsEqualTo(Row(tree, 99));
         await Assert.That(sink.Reveals).IsGreaterThan(0);
 
-        double t = 0;
-        Settle(sink.Compositor, ref t);
-        await Assert.That(sink.Compositor.GetScrollOffset(List(tree), t).Y).IsEqualTo(1800f);
+        double time = 0;
+        Settle(sink.Compositor, ref time);
+        await Assert.That(sink.Compositor.GetScrollOffset(List(tree), time).Y).IsEqualTo(1800f);
 
         await Assert.That(tree.TryActivateFocused(out Msg msg)).IsTrue();
         await Assert.That(msg).IsEqualTo(Msg.Toggle);
@@ -233,10 +267,14 @@ public class ScrollAndFocusTests
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
         using (ui.Column().Key(1).Size(100, 100).Clip().Begin())
-            using (ui.Column().Key(1).Size(300, 50).Clip().Begin())
-                ui.Box().Key(1).Size(500, 500);
+        using (ui.Column().Key(1).Size(300, 50).Clip().Begin())
+        {
+            ui.Box().Key(1).Size(500, 500);
+        }
+
         tree.Update(ui, 0);
-        int outer = tree.FindChild(ElementTree<Msg>.RootVisualId, 1), inner = tree.FindChild(outer, 1), leaf = tree.FindChild(inner, 1);
+        int outer = tree.FindChild(ElementTree<Msg>.RootVisualId, 1), inner = tree.FindChild(outer, 1),
+            leaf = tree.FindChild(inner, 1);
         sink.Compositor.TryGetPresented(leaf, 0, out _, out RectF clip);
         await Assert.That(clip).IsEqualTo(new RectF(0, 0, 100, 50));
     }
@@ -267,7 +305,9 @@ public class ScrollAndFocusTests
                 stickToEnd: true))
             {
                 for (int i = 0; i < 40; i++)
+                {
                     ui.Text($"Line {i}", key: i, height: 20);
+                }
             }
         }
 
@@ -290,18 +330,34 @@ public class ScrollAndFocusTests
                 ui.Button(Msg.Toggle, "Refund").Key(2);
                 ui.Button(Msg.None, "Archive").Key(3);
             }
+
             if (open)
+            {
                 using (ui.Dialog().Key(2).OnDismiss(Msg.Toggle).Label("Refund order").Begin())
+                {
                     ui.Button(Msg.Toggle, "Cancel").Key(1);
-        }, m => { if (m == Msg.Toggle) open = !open; }) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 500, Height = 300, Fonts = fonts, Render = false });
+                }
+            }
+        }, message =>
+        {
+            if (message == Msg.Toggle)
+            {
+                open = !open;
+            }
+        })
+        { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 500, Height = 300, Fonts = fonts, Render = false });
         host.Settle();
-        host.Click("Refund", Role.Button); host.Settle();
+        host.Click("Refund", Role.Button);
+        host.Settle();
         await Assert.That(open).IsTrue();
-        host.Key(Keys.Escape); host.Settle();
+        host.Key(Keys.Escape);
+        host.Settle();
         await Assert.That(open).IsFalse();
         await Assert.That(host.Focused?.Name).IsEqualTo("Refund");
-        host.Key(Keys.Tab); host.Settle();
+        host.Key(Keys.Tab);
+        host.Settle();
         await Assert.That(host.Focused?.Name).IsEqualTo("Archive");
     }
 
@@ -318,19 +374,32 @@ public class ScrollAndFocusTests
             {
                 ui.Text(step == 0 ? "Step one" : "Step two").Key(1);
                 if (step == 0)
+                {
                     using (ui.Row().Key(2).Begin())
+                    {
                         ui.Button(Msg.Toggle, "Next").Key(1);
+                    }
+                }
                 else
                 {
                     ui.TextField(name, "Name").Key(3);
                     ui.Button(Msg.Toggle, "Back").Key(4);
                 }
             }
-        }, m => { if (m == Msg.Toggle) step = 1 - step; }) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+        }, message =>
+        {
+            if (message == Msg.Toggle)
+            {
+                step = 1 - step;
+            }
+        })
+        { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
         host.Settle();
         host.Focus("Next", Role.Button);
-        host.Key(Keys.Enter); host.Settle();
+        host.Key(Keys.Enter);
+        host.Settle();
         await Assert.That(step).IsEqualTo(1);
         // Next went with its row; the wizard stayed, so focus is on its first control, not lost and not on Help.
         await Assert.That(host.Focused?.Name).IsEqualTo("Name");
@@ -345,21 +414,23 @@ public class ScrollAndFocusTests
     public async Task AScrollDownOverACodeBlockScrollsWhatHoldsIt(float sideways)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        const string code = "int total = first + second + third + fourth + fifth + sixth + seventh + eighth;";
+        const string Code = "int total = first + second + third + fourth + fifth + sixth + seventh + eighth;";
         var app = new SceneApp(ui =>
         {
             using (ui.Column(key: 1, fillWidth: true, height: 200, scroll: ScrollMode.Vertical, gap: 10))
             {
                 for (int i = 0; i < 8; i++)
-                    ui.CodeBlock(code, "cs", key: i + 1);
+                {
+                    ui.CodeBlock(Code, "cs", key: i + 1);
+                }
             }
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
         host.Settle();
-        ElementInfo line = Headless.TheLine(host, code);
+        ElementInfo line = Headless.TheLine(host, Code);
         host.Wheel(150, 30, dx: sideways, dy: 200);
         host.Settle();
-        ElementInfo after = Headless.TheLine(host, code);
+        ElementInfo after = Headless.TheLine(host, Code);
         await Assert.That(after.Bounds.Y).IsLessThan(line.Bounds.Y - 100);
         await Assert.That(after.Bounds.X).IsGreaterThanOrEqualTo(line.Bounds.X - sideways - 1);
     }
@@ -394,7 +465,9 @@ public class ScrollAndFocusTests
             {
                 ui.Button(new PanelMsg(false), "Details").Key(1);
                 if (!Open)
+                {
                     ui.Button(new PanelMsg(true), "Diff").Key(2);
+                }
             }
         }
 
@@ -411,8 +484,11 @@ public class ScrollAndFocusTests
         {
             Span<byte> pixel = shot.Pixel(x, middle);
             if (pixel[2] > pixel[0] + 80)
+            {
                 return true;
+            }
         }
+
         return false;
     }
 
@@ -428,6 +504,7 @@ public class ScrollAndFocusTests
             ui.Box().Key(1).Size(16, 16);
             ui.TextField(new TextEditor(), "Search").Key(2).Grow().Border(0, ColorF.Transparent);
         }
+
         tree.Update(ui, 0);
         int row = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
         tree.FocusNext(false, 0);

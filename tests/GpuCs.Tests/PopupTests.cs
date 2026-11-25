@@ -39,16 +39,17 @@ public class PopupTests
     public async Task APressOutsideAnOpenPopupClosesItWithoutClickingWhatIsUnderIt()
     {
         var (host, app) = ControlFixtures.Start();
-        RectF button = app.T.LayoutRect(ControlFixtures.Child(app.T, 2)), below = app.T.LayoutRect(ControlFixtures.Child(app.T, 5));
+        RectF button = app.AppTree.LayoutRect(ControlFixtures.Child(app.AppTree, 2));
+        RectF below = app.AppTree.LayoutRect(ControlFixtures.Child(app.AppTree, 5));
         host.Send(app, PlatformEventKind.PointerDown, button.X + 5, button.Y + 5);
         host.Send(app, PlatformEventKind.PointerUp, button.X + 5, button.Y + 5);
         host.Frame();
         await Assert.That(app.Open).IsTrue();
-        await Assert.That(app.T.TopPopupVisualId).IsEqualTo(ControlFixtures.Child(app.T, 2, 3));
+        await Assert.That(app.AppTree.TopPopupVisualId).IsEqualTo(ControlFixtures.Child(app.AppTree, 2, 3));
 
         // The popup covers the top of the next box; a press on the box's uncovered right end closes it.
         float x = below.Right - 10, y = below.Y + 20;
-        await Assert.That(host.Snapshot.HitTest(x, y)).IsEqualTo(ControlFixtures.Child(app.T, 5));
+        await Assert.That(host.Snapshot.HitTest(x, y)).IsEqualTo(ControlFixtures.Child(app.AppTree, 5));
         host.Send(app, PlatformEventKind.PointerDown, x, y);
         host.Send(app, PlatformEventKind.PointerUp, x, y);
         await Assert.That(app.Open).IsFalse();
@@ -71,17 +72,22 @@ public class PopupTests
         var app = new ControlFixtures.KeyMenuApp();
         app.OnStart(host.Ui);
         host.Frame();
-        RectF opener = app.T.LayoutRect(ControlFixtures.Child(app.T, 2));
+        RectF opener = app.AppTree.LayoutRect(ControlFixtures.Child(app.AppTree, 2));
         host.Send(app, PlatformEventKind.PointerDown, opener.X + 10, opener.Y + 10);
         host.Send(app, PlatformEventKind.PointerUp, opener.X + 10, opener.Y + 10);
         host.Frame();
-        RectF item = app.T.LayoutRect(ControlFixtures.Child(app.T, 2, 3, 0));
+        RectF item = app.AppTree.LayoutRect(ControlFixtures.Child(app.AppTree, 2, 3, 0));
 
         // It starts transparent but takes clicks from its first frame.
-        await Assert.That(host.Snapshot.HitTest(item.X + 4, item.Y + 4)).IsEqualTo(ControlFixtures.Child(app.T, 2, 3, 0));
+        await Assert.That(host.Snapshot.HitTest(item.X + 4, item.Y + 4))
+            .IsEqualTo(ControlFixtures.Child(app.AppTree, 2, 3, 0));
         host.Frame();
         await Assert.That(LowestOpacity(host)).IsGreaterThan(0f).And.IsLessThan(0.5f);
-        for (int i = 0; i < 120 && host.Compositor.IsAnimating; i++) host.Frame();
+        for (int i = 0; i < 120 && host.Compositor.IsAnimating; i++)
+        {
+            host.Frame();
+        }
+
         await Assert.That(host.Compositor.IsAnimating).IsFalse();
         await Assert.That(LowestOpacity(host)).IsEqualTo(1f);
 
@@ -94,16 +100,22 @@ public class PopupTests
         float fading = LowestOpacity(host);
         await Assert.That(fading).IsGreaterThan(0f).And.IsLessThan(1f);
         // Clicks go through a closing popup to what is under it.
-        await Assert.That(host.Snapshot.HitTest(item.X + 4, item.Y + 4)).IsNotEqualTo(ControlFixtures.Child(app.T, 2, 3, 0));
+        await Assert.That(host.Snapshot.HitTest(item.X + 4, item.Y + 4))
+            .IsNotEqualTo(ControlFixtures.Child(app.AppTree, 2, 3, 0));
 
         // Reopening straight away reuses the ids while the old one is still fading.
         host.Send(app, PlatformEventKind.PointerDown, opener.X + 10, opener.Y + 10);
         host.Send(app, PlatformEventKind.PointerUp, opener.X + 10, opener.Y + 10);
         host.Frame();
         await Assert.That(app.Open).IsTrue();
-        for (int i = 0; i < 120 && host.Compositor.IsAnimating; i++) host.Frame();
+        for (int i = 0; i < 120 && host.Compositor.IsAnimating; i++)
+        {
+            host.Frame();
+        }
+
         await Assert.That(host.Compositor.RetiringVisualCount).IsEqualTo(0);
-        await Assert.That(host.Compositor.TryGetPresented(ControlFixtures.Child(app.T, 2, 3), host.Clock.Now, out _, out _)).IsTrue();
+        int popup = ControlFixtures.Child(app.AppTree, 2, 3);
+        await Assert.That(host.Compositor.TryGetPresented(popup, host.Clock.Now, out _, out _)).IsTrue();
         await Assert.That(LowestOpacity(host)).IsEqualTo(1f);
     }
 
@@ -111,7 +123,11 @@ public class PopupTests
     private static float LowestOpacity(ControlFixtures.Host host)
     {
         float min = 1;
-        foreach (ref readonly var q in host.Scene.Quads) min = MathF.Min(min, q.Opacity);
+        foreach (ref readonly var quad in host.Scene.Quads)
+        {
+            min = MathF.Min(min, quad.Opacity);
+        }
+
         return min;
     }
 

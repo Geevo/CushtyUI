@@ -6,10 +6,10 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-public readonly record struct CbMsg(int Kind);
+public readonly record struct ComboMsg(int Kind);
 
 // An editable combo box and a chip field, with the app filtering their suggestions.
-internal sealed class ComboApp : UiApp<CbMsg>
+internal sealed class ComboApp : UiApp<ComboMsg>
 {
     public const int Width = 560, Height = 420;
     public const int CountryChanged = 1, FruitChanged = 2, ToChanged = 3, Other = 4;
@@ -30,28 +30,45 @@ internal sealed class ComboApp : UiApp<CbMsg>
     {
         string[] named = ["Austria", "Belgium", "Germany", "Georgia", "Ghana", "Greece", "Norway", "Portugal", "Spain"];
         var all = new List<string>(named);
-        for (int i = 0; i < 991; i++) all.Add($"Region {i:000}");
+        for (int i = 0; i < 991; i++)
+        {
+            all.Add($"Region {i:000}");
+        }
+
         return [.. all];
     }
 
     public void Rerender() => Invalidate();
 
-    protected override void Render(Ui<CbMsg> ui)
+    protected override void Render(Ui<ComboMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(24);
         using (ui.Column().Key(1).Gap(14).FillWidth().Begin())
         {
-            ui.ChipField(To, ToList, new CbMsg(ToChanged), "Recipients").Key(1).Width(420).Label("To");
-            ui.ComboBox(Country, CountryList, new CbMsg(CountryChanged), "Country").Key(2).Width(260).Label("Country");
-            ui.ComboBox(Fruit, FruitList, new CbMsg(FruitChanged), "Fruit").Key(3).Width(260).Label("Fruit");
-            ui.Button(new CbMsg(Other), "Other").Key(4);
+            ui.ChipField(To, ToList, new ComboMsg(ToChanged), "Recipients").Key(1).Width(420).Label("To");
+            ui.ComboBox(Country, CountryList, new ComboMsg(CountryChanged), "Country")
+                .Key(2)
+                .Width(260)
+                .Label("Country");
+            ui.ComboBox(Fruit, FruitList, new ComboMsg(FruitChanged), "Fruit").Key(3).Width(260).Label("Fruit");
+            ui.Button(new ComboMsg(Other), "Other").Key(4);
         }
     }
 
-    protected override void Update(UiContext ctx, CbMsg msg)
+    protected override void Update(UiContext ctx, ComboMsg msg)
     {
-        ComboState? state = msg.Kind switch { CountryChanged => Country, FruitChanged => Fruit, ToChanged => To, _ => null };
-        if (state == null) return;
+        ComboState? state = msg.Kind switch
+        {
+            CountryChanged => Country,
+            FruitChanged => Fruit,
+            ToChanged => To,
+            _ => null,
+        };
+        if (state == null)
+        {
+            return;
+        }
+
         Events.Add((msg.Kind, state.Event));
         (string[] source, List<string> list) = msg.Kind switch
         {
@@ -61,15 +78,26 @@ internal sealed class ComboApp : UiApp<CbMsg>
         };
         list.Clear();
         ReadOnlySpan<char> typed = state.Editor.Text.Trim();
-        foreach (string s in source)
-            if (s.AsSpan().Contains(typed, StringComparison.OrdinalIgnoreCase)) list.Add(s);
+        foreach (string candidate in source)
+        {
+            if (candidate.AsSpan().Contains(typed, StringComparison.OrdinalIgnoreCase))
+            {
+                list.Add(candidate);
+            }
+        }
     }
 }
 
 public class ComboTests
 {
     private static HeadlessHost Open(ComboApp app, FontLibrary fonts, float scale = 1) =>
-        new(app, new HeadlessOptions { Width = ComboApp.Width, Height = ComboApp.Height, Scale = scale, Fonts = fonts });
+        new(app, new HeadlessOptions
+        {
+            Width = ComboApp.Width,
+            Height = ComboApp.Height,
+            Scale = scale,
+            Fonts = fonts,
+        });
 
     private static int FramesOver(HeadlessHost host, double seconds)
     {
@@ -81,15 +109,27 @@ public class ComboTests
     private static int CountRole(HeadlessHost host, Role role)
     {
         int count = 0;
-        foreach (SemanticNode n in host.Semantics())
-            if (n.Role == role) count++;
+        foreach (SemanticNode node in host.Semantics())
+        {
+            if (node.Role == role)
+            {
+                count++;
+            }
+        }
+
         return count;
     }
 
     private static SemanticNode? Selected(HeadlessHost host)
     {
-        foreach (SemanticNode n in host.Semantics())
-            if (n.Role == Role.Option && n.Is(SemanticState.Selected)) return n;
+        foreach (SemanticNode node in host.Semantics())
+        {
+            if (node.Role == Role.Option && node.Is(SemanticState.Selected))
+            {
+                return node;
+            }
+        }
+
         return null;
     }
 
@@ -206,9 +246,14 @@ public class ComboTests
         await Assert.That(CountRole(host, Role.Option)).IsLessThan(60); // of 1000
         // Idle with the list open draws nothing more than the caret's blink.
         await Assert.That(FramesOver(host, 2)).IsEqualTo(blink);
-        for (int i = 0; i < 130; i++) host.Key(Keys.PageDown);
+        for (int i = 0; i < 130; i++)
+        {
+            host.Key(Keys.PageDown);
+        }
+
         host.Settle();
-        SemanticNode active = Selected(host) ?? throw new InvalidOperationException($"active {app.Country.Active}\n{host.Dump()}");
+        SemanticNode active = Selected(host)
+            ?? throw new InvalidOperationException($"active {app.Country.Active}\n{host.Dump()}");
         await Assert.That(app.Country.Active).IsEqualTo(ComboApp.Countries.Length - 1);
         await Assert.That(active.Name).IsEqualTo("Region 990");
         await Assert.That(active.Is(SemanticState.Visible)).IsTrue();
@@ -317,27 +362,39 @@ public class ComboTests
     [Test, NotInParallel("atspi")]
     public async Task ScreenReadersSeeTheComboBoxItsActiveSuggestionAndChips()
     {
-        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("AT-SPI is Linux only");
+        }
+
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new ComboApp();
         using var host = new HeadlessHost(app, new HeadlessOptions
         {
-            Width = ComboApp.Width, Height = ComboApp.Height, Fonts = fonts, Render = false, Accessibility = true,
+            Width = ComboApp.Width,
+            Height = ComboApp.Height,
+            Fonts = fonts,
+            Render = false,
+            Accessibility = true,
         });
         bool pressed = false;
         // The client sets the text to "ge"; then Down, as the user would, makes a suggestion the active one.
-        var (code, log) = AccessibilityTests.RunAtSpi(host, "combo", h =>
+        var (code, log) = AccessibilityTests.RunAtSpi(host, "combo", stepHost =>
         {
-            if (pressed || !app.Country.IsOpen || !app.Country.Editor.Text.SequenceEqual("ge")) return;
+            if (pressed || !app.Country.IsOpen || !app.Country.Editor.Text.SequenceEqual("ge"))
+            {
+                return;
+            }
+
             pressed = true;
-            h.Key(Keys.Down);
+            stepHost.Key(Keys.Down);
         });
         await Assert.That(code).IsEqualTo(0).Because(log);
         await Assert.That(log).Contains("OK");
     }
 
-    private static void Press(HeadlessHost host, SemanticNode n) =>
-        host.Click(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+    private static void Press(HeadlessHost host, SemanticNode node) =>
+        host.Click(node.Bounds.X + node.Bounds.Width / 2, node.Bounds.Y + node.Bounds.Height / 2);
 
     [Test]
     [NotInParallel] // allocation counters
@@ -372,9 +429,17 @@ public class ComboTests
             host.Key(Keys.A, KeyModifiers.Ctrl);
             host.Type("re");
             host.Settle();
-            for (int i = 0; i < 6; i++) host.Key(Keys.PageDown);
+            for (int i = 0; i < 6; i++)
+            {
+                host.Key(Keys.PageDown);
+            }
+
             host.Settle();
-            for (int i = 0; i < 6; i++) host.Key(Keys.PageUp);
+            for (int i = 0; i < 6; i++)
+            {
+                host.Key(Keys.PageUp);
+            }
+
             host.Settle();
             host.Key(Keys.Escape);
             host.Key(Keys.Escape);
@@ -392,7 +457,11 @@ public class ComboTests
             host.Settle();
             host.Type("pat@example.org,"); // typed, not a suggestion: the same text makes no new string
             host.Settle();
-            for (int i = 0; i < 6; i++) host.Key(Keys.Backspace);
+            for (int i = 0; i < 6; i++)
+            {
+                host.Key(Keys.Backspace);
+            }
+
             host.Settle();
             host.Key(Keys.Tab);
             host.Settle();
@@ -405,14 +474,25 @@ public class ComboTests
             host.Key(Keys.Tab);
             host.Settle();
         }
-        for (int i = 0; i < 10; i++) Round();
+
+        for (int i = 0; i < 10; i++)
+        {
+            Round();
+        }
+
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10; i++) Round();
+        for (int i = 0; i < 10; i++)
+        {
+            Round();
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        await Assert.That(app.Events.Count(e => e is (ComboApp.CountryChanged, ComboEvent.Picked))).IsEqualTo(20);
+        await Assert.That(app.Events.Count(entry => entry is (ComboApp.CountryChanged, ComboEvent.Picked)))
+            .IsEqualTo(20);
         await Assert.That(app.To.Chips.Count).IsEqualTo(0);
-        await Assert.That(app.Events.Count(e => e.Event == ComboEvent.ChipAdded)).IsEqualTo(60);
-        await Assert.That(app.Events.Count(e => e is (ComboApp.CountryChanged, ComboEvent.Committed))).IsGreaterThanOrEqualTo(20);
+        await Assert.That(app.Events.Count(entry => entry.Event == ComboEvent.ChipAdded)).IsEqualTo(60);
+        await Assert.That(app.Events.Count(entry => entry is (ComboApp.CountryChanged, ComboEvent.Committed)))
+            .IsGreaterThanOrEqualTo(20);
         await Allocations.AssertNone(bytes);
     }
 
@@ -427,11 +507,13 @@ public class ComboTests
         float countryY = host.Find("Country", Role.ComboBox).Bounds.Y;
         await Assert.That(one.Height).IsEqualTo(30);
         // Six chips don't fit 420: the field grows a line, and what follows moves down with it.
-        app.To.Chips.AddRange(["Ann Archer", "Bob Baker", "Bea Brooks", "Cal Cole", "Dee Drake", "someone@example.org"]);
+        app.To.Chips.AddRange(
+            ["Ann Archer", "Bob Baker", "Bea Brooks", "Cal Cole", "Dee Drake", "someone@example.org"]);
         app.Rerender();
         host.Settle();
         RectF box = host.Find("To", Role.ComboBox).Bounds;
-        RectF first = host.Find("Ann Archer", Role.ListItem).Bounds, last = host.Find("someone@example.org", Role.ListItem).Bounds;
+        RectF first = host.Find("Ann Archer", Role.ListItem).Bounds;
+        RectF last = host.Find("someone@example.org", Role.ListItem).Bounds;
         RectF text = host.Find("To", Role.TextField).Bounds;
         await Assert.That(box.Height).IsGreaterThan(50);
         await Assert.That(last.Y).IsGreaterThan(first.Bottom);
@@ -443,7 +525,11 @@ public class ComboTests
         await Assert.That(text.Right).IsEqualTo(box.Right - 3).Within(1f);
         // Removing them brings it back to one line.
         host.Focus("To", Role.TextField);
-        for (int i = 0; i < 12; i++) host.Key(Keys.Backspace);
+        for (int i = 0; i < 12; i++)
+        {
+            host.Key(Keys.Backspace);
+        }
+
         host.Settle();
         await Assert.That(app.To.Chips.Count).IsEqualTo(0);
         await Assert.That(host.Find("To", Role.ComboBox).Bounds.Height).IsEqualTo(30);

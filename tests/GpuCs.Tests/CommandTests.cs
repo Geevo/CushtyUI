@@ -16,13 +16,13 @@ internal sealed class CommandApp : UiApp
     public int Shown;
     public bool Error;
 
-    private static readonly Action<CommandApp> s_saveCommand = static app => app.Save();
-    private static readonly Action<CommandApp, int> s_showCommand = static (app, tab) => app.Show(tab);
-    private static readonly Action<CommandApp> s_toggleErrorCommand = static app => app.ToggleError();
+    private static readonly Action<CommandApp> SaveAction = static app => app.Save();
+    private static readonly Action<CommandApp, int> ShowAction = static (app, tab) => app.Show(tab);
+    private static readonly Action<CommandApp> ToggleErrorAction = static app => app.ToggleError();
 
-    private Command SaveCommand => Command.Of(this, s_saveCommand);
-    private Command ShowCommand(int tab) => Command.Of(this, s_showCommand, tab);
-    private Command ToggleErrorCommand => Command.Of(this, s_toggleErrorCommand);
+    private Command SaveCommand => Command.Of(this, SaveAction);
+    private Command ShowCommand(int tab) => Command.Of(this, ShowAction, tab);
+    private Command ToggleErrorCommand => Command.Of(this, ToggleErrorAction);
 
     private void Save() => Saves++;
     private void Show(int tab) => Shown = tab;
@@ -34,10 +34,16 @@ internal sealed class CommandApp : UiApp
         using (ui.Tabs().Label("Sections").Begin())
         {
             for (int tab = 0; tab < 3; tab++)
+            {
                 ui.Tab(tab == Shown, ShowCommand(tab), Names[tab]).Key(tab);
+            }
         }
+
         if (Error)
+        {
             ui.Text("The passwords don't match.");
+        }
+
         ui.Button(ToggleErrorCommand, "Check");
         ui.Button(SaveCommand, "Save");
     }
@@ -71,7 +77,7 @@ internal sealed class QuietFieldApp : UiApp
 /// </summary>
 internal sealed class AsyncCommandApp : UiApp
 {
-    private static readonly Action<AsyncCommandApp> s_loadCommand = static app => app.Load();
+    private static readonly Action<AsyncCommandApp> LoadAction = static app => app.Load();
 
     public readonly TaskCompletionSource<string> Loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public int AppThread;
@@ -79,7 +85,7 @@ internal sealed class AsyncCommandApp : UiApp
     public string Shown = "";
     private string _status = "Not loaded";
 
-    private Command LoadCommand => Command.Of(this, s_loadCommand);
+    private Command LoadCommand => Command.Of(this, LoadAction);
 
     private async void Load()
     {
@@ -105,13 +111,13 @@ internal sealed class AsyncCommandApp : UiApp
 /// </summary>
 internal sealed class InvitePage(UiApp app)
 {
-    private static readonly Action<InvitePage> s_inviteCommand = static page => page.Invite();
+    private static readonly Action<InvitePage> InviteAction = static page => page.Invite();
 
     private readonly TextEditor _email = new();
     private bool _inviting;
     public RectF InviteBounds;
 
-    private Command InviteCommand => Command.Of(this, s_inviteCommand);
+    private Command InviteCommand => Command.Of(this, InviteAction);
 
     private void Invite()
     {
@@ -124,7 +130,9 @@ internal sealed class InvitePage(UiApp app)
     {
         ui.Button(InviteCommand, "Invite").Key("invite");
         if (_inviting)
+        {
             ui.TextField(_email).Key("email").Label("Email");
+        }
     }
 }
 
@@ -216,6 +224,7 @@ public class CommandTests
             Thread.Sleep(5);
             host.Settle();
         }
+
         int hostThread = Environment.CurrentManagedThreadId;
         await Assert.That(whileLoading).IsEqualTo("Loading");
         await Assert.That(app.AppThread).IsEqualTo(hostThread);
@@ -240,16 +249,24 @@ public class CommandTests
             host.Click(profile.X, profile.Y);
             host.Settle();
         }
+
         for (int i = 0; i < 10; i++)
+        {
             Round();
+        }
+
         long bytes;
         using (NoGc.Region())
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < 10; i++)
+            {
                 Round();
+            }
+
             bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         }
+
         await Assert.That(app.Saves).IsEqualTo(20);
         await Allocations.AssertNone(bytes);
     }

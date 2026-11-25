@@ -3,57 +3,81 @@ using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Imaging;
 using GpuCs.Platform;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
 namespace GpuCs.Tests;
 
-public readonly record struct RtMsg(int Kind);
+public readonly record struct RichMsg(int Kind);
 
 // The rich-text editor in a window, with a plain field beside it to take the focus.
-internal sealed class RichApp : UiApp<RtMsg>
+internal sealed class RichApp(RichTextState? body = null) : UiApp<RichMsg>
 {
     public const int Width = 560, Height = 420;
     public const int Changed = 1, Link = 2;
 
-    public readonly RichTextState Body;
+    public readonly RichTextState Body = body ?? new RichTextState();
     public readonly TextEditor Other = new();
     public int Changes, Links;
 
-    public RichApp(RichTextState? body = null) => Body = body ?? new RichTextState();
-
-    protected override void Render(Ui<RtMsg> ui)
+    protected override void Render(Ui<RichMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(24);
         using (ui.Column().Key(1).Gap(12).FillWidth().FillHeight().Begin())
         {
             ui.TextField(Other, "Subject").Key(1).Width(300);
-            ui.RichTextEditor(Body, new RtMsg(Changed), new RtMsg(Link), new RichTextStyle { Code = new FontId(4) }, "Message")
-                .Key(2).FillWidth().Grow();
+            ui.RichTextEditor(
+                    Body,
+                    new RichMsg(Changed),
+                    new RichMsg(Link),
+                    new RichTextStyle { Code = new FontId(4) },
+                    "Message")
+                .Key(2)
+                .FillWidth()
+                .Grow();
         }
     }
 
-    protected override void Update(UiContext ctx, RtMsg msg)
+    protected override void Update(UiContext ctx, RichMsg msg)
     {
-        if (msg.Kind == Changed) Changes++;
-        else if (msg.Kind == Link) Links++;
+        if (msg.Kind == Changed)
+        {
+            Changes++;
+        }
+        else if (msg.Kind == Link)
+        {
+            Links++;
+        }
     }
 }
 
 public class RichEditorTests
 {
     internal const string Sample =
-        "<p>Hi <b>Ann</b>, the <i>plan</i> for <u>Monday</u> is <s>off</s> on: see <a href=\"https://example.com\">the notes</a> and run <code>make</code>.</p>" +
-        "<ul><li>Bring the <b>slides</b></li><li>Book a room<ul><li>Second floor</li><li>Not the <i>loud</i> one</li></ul></li></ul>" +
+        "<p>Hi <b>Ann</b>, the <i>plan</i> for <u>Monday</u> is <s>off</s> on: " +
+        "see <a href=\"https://example.com\">the notes</a> and run <code>make</code>.</p>" +
+        "<ul><li>Bring the <b>slides</b></li>" +
+        "<li>Book a room<ul><li>Second floor</li><li>Not the <i>loud</i> one</li></ul></li></ul>" +
         "<ol><li>Arrive</li><li>Present</li><li>Leave</li></ol>" +
         "<blockquote><p>Done is better than perfect.</p></blockquote>" +
         "<pre>for (int i = 0; i &lt; 3; i++)\n    Go(i);</pre>" +
         "<p>Thanks</p>";
 
-    internal static HeadlessHost Open(RichApp app, FontLibrary fonts, float scale = 1, SystemTheme theme = SystemTheme.Light) =>
-        new(app, new HeadlessOptions { Width = RichApp.Width, Height = RichApp.Height, Scale = scale, Fonts = fonts, SystemTheme = theme });
+    internal static HeadlessHost Open(
+        RichApp app,
+        FontLibrary fonts,
+        float scale = 1,
+        SystemTheme theme = SystemTheme.Light) =>
+        new(app, new HeadlessOptions
+        {
+            Width = RichApp.Width,
+            Height = RichApp.Height,
+            Scale = scale,
+            Fonts = fonts,
+            SystemTheme = theme,
+        });
 
     private static void FocusEditor(HeadlessHost host)
     {
@@ -120,7 +144,8 @@ public class RichEditorTests
     public async Task ClickingPlacesTheCaretAndCtrlClickOpensALink()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new RichApp(RichTextState.FromHtml("<p>see <a href=\"https://example.com\">the notes</a> now</p><p>second</p>"));
+        var app = new RichApp(
+            RichTextState.FromHtml("<p>see <a href=\"https://example.com\">the notes</a> now</p><p>second</p>"));
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         SemanticNode box = host.Find("Message", Role.TextField);
@@ -158,10 +183,13 @@ public class RichEditorTests
         host.Key(Keys.Enter);
         host.Key(Keys.Enter); // out of the list
         host.Key(Keys.V, KeyModifiers.Ctrl);
-        await Assert.That(app.Body.ToHtml()).IsEqualTo("<p>a <b>bold</b> word</p><ul><li>item</li></ul><p>a <b>bold</b> word</p><ul><li>item</li></ul>");
+        await Assert.That(app.Body.ToHtml())
+            .IsEqualTo(
+                "<p>a <b>bold</b> word</p><ul><li>item</li></ul><p>a <b>bold</b> word</p><ul><li>item</li></ul>");
         host.Key(Keys.Z, KeyModifiers.Ctrl);
         host.Key(Keys.V, KeyModifiers.Ctrl | KeyModifiers.Shift);
-        await Assert.That(app.Body.ToHtml()).IsEqualTo("<p>a <b>bold</b> word</p><ul><li>item</li></ul><p>a bold word</p><p>- item</p>");
+        await Assert.That(app.Body.ToHtml())
+            .IsEqualTo("<p>a <b>bold</b> word</p><ul><li>item</li></ul><p>a bold word</p><p>- item</p>");
 
         // Plain text from elsewhere: no HTML slot.
         host.TextInput.SetClipboardText("x");
@@ -226,10 +254,15 @@ public class RichEditorTests
     public async Task UpAndDownKeepTheColumnAcrossBlocks()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new RichApp(RichTextState.FromHtml("<p>abcdefghij</p><ul><li>abcdefghij</li></ul><p>ab</p><p>abcdefghij</p>"));
+        var app = new RichApp(
+            RichTextState.FromHtml("<p>abcdefghij</p><ul><li>abcdefghij</li></ul><p>ab</p><p>abcdefghij</p>"));
         using HeadlessHost host = Open(app, fonts);
         FocusEditor(host);
-        for (int i = 0; i < 8; i++) host.Key(Keys.Right);
+        for (int i = 0; i < 8; i++)
+        {
+            host.Key(Keys.Right);
+        }
+
         host.Key(Keys.Down); // into the list item, which is indented: the same x is about 4 chars in
         int inItem = app.Body.Caret - app.Body.BlockStart(1);
         await Assert.That(inItem).IsGreaterThan(2);
@@ -250,7 +283,12 @@ public class RichEditorTests
         var app = new RichApp();
         using HeadlessHost host = Open(app, fonts);
         FocusEditor(host);
-        for (int i = 0; i < 30; i++) { host.Type($"line {i}"); host.Key(Keys.Enter); }
+        for (int i = 0; i < 30; i++)
+        {
+            host.Type($"line {i}");
+            host.Key(Keys.Enter);
+        }
+
         host.Type("last");
         host.Settle();
         SemanticNode box = host.Find("Message", Role.TextField);
@@ -286,15 +324,28 @@ public class RichEditorTests
     [Test, NotInParallel("atspi")]
     public async Task AScreenReaderReadsMarksLinksAndTypesOverAtSpi()
     {
-        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("AT-SPI is Linux only");
+        }
+
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new RichApp(RichTextState.FromHtml("<p>Hi <b>Ann</b>, see <a href=\"https://example.com\">the notes</a>.</p><ul><li>one</li></ul>"));
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = RichApp.Width, Height = RichApp.Height, Fonts = fonts, Render = false, Accessibility = true });
+        var app = new RichApp(RichTextState.FromHtml(
+            "<p>Hi <b>Ann</b>, see <a href=\"https://example.com\">the notes</a>.</p><ul><li>one</li></ul>"));
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = RichApp.Width,
+            Height = RichApp.Height,
+            Fonts = fonts,
+            Render = false,
+            Accessibility = true,
+        });
         host.Settle();
         host.Focus("Message", Role.TextField);
         var (code, log) = AccessibilityTests.RunAtSpi(host, "rich");
         await Assert.That(code).IsEqualTo(0).Because(log);
-        await Assert.That(app.Body.ToHtml()).IsEqualTo("<p><b>Annie</b>, see <a href=\"https://example.com\">the notes</a>.</p><ul><li>one</li></ul>");
+        await Assert.That(app.Body.ToHtml())
+            .IsEqualTo("<p><b>Annie</b>, see <a href=\"https://example.com\">the notes</a>.</p><ul><li>one</li></ul>");
         await Assert.That(app.Links).IsEqualTo(1);
         await Assert.That(app.Body.LinkClicked).IsEqualTo("https://example.com");
     }
@@ -302,8 +353,8 @@ public class RichEditorTests
     [Test, NotInParallel] // the no-GC region is process-wide
     public async Task TypingOnAtTheEndOfALongParagraphAllocatesNothing()
     {
-        // A message being written: one paragraph growing as the user types, a few keys a frame. Once it has been this long
-        // before, typing it again allocates nothing.
+        // A message being written: one paragraph growing as the user types, a few keys a frame. Once it has been this
+        // long before, typing it again allocates nothing.
         using FontLibrary fonts = Headless.BundledFonts();
         var body = RichTextState.FromHtml("<p>Hi</p>");
         var app = new RichApp(body);
@@ -319,21 +370,36 @@ public class RichEditorTests
                 host.Type(" the quick");
                 host.Settle();
             }
+
             for (int i = 0; i < 50; i++)
             {
-                for (int k = 0; k < 10; k++) host.Key(Keys.Backspace);
+                for (int press = 0; press < 10; press++)
+                {
+                    host.Key(Keys.Backspace);
+                }
+
                 host.Settle();
             }
         }
-        for (int i = 0; i < 30; i++) Round(); // past the undo history filling to its cap; its text arena grows for a while after
+
+        for (int i = 0; i < 30; i++)
+        {
+            Round(); // past the undo history filling to its cap; its text arena grows for a while after
+        }
+
         await Assert.That(body.Length).IsEqualTo(length);
         long bytes;
         using (NoGc.Region())
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 2; i++) Round();
+            for (int i = 0; i < 2; i++)
+            {
+                Round();
+            }
+
             bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         }
+
         await Assert.That(body.Length).IsEqualTo(length);
         await Allocations.AssertNone(bytes);
     }
@@ -344,7 +410,11 @@ public class RichEditorTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var html = new System.Text.StringBuilder();
-        while (html.Length < 24000) html.Append(Sample);
+        while (html.Length < 24000)
+        {
+            html.Append(Sample);
+        }
+
         var body = RichTextState.FromHtml(html.ToString());
         var app = new RichApp(body);
         using HeadlessHost host = Open(app, fonts);
@@ -354,22 +424,50 @@ public class RichEditorTests
         {
             // The same place each round: the start of the 40th block, a list item.
             host.Key(Keys.Home, KeyModifiers.Ctrl);
-            for (int i = 0; i < 40; i++) host.Key(Keys.Down);
+            for (int i = 0; i < 40; i++)
+            {
+                host.Key(Keys.Down);
+            }
+
             host.Settle();
             // Typing and deleting.
             host.Type("hello there ");
-            for (int i = 0; i < 12; i++) host.Key(Keys.Backspace);
+            for (int i = 0; i < 12; i++)
+            {
+                host.Key(Keys.Backspace);
+            }
+
             host.Settle();
             // Caret moves.
-            for (int i = 0; i < 5; i++) host.Key(Keys.Right);
-            for (int i = 0; i < 5; i++) host.Key(Keys.Left);
-            for (int i = 0; i < 3; i++) host.Key(Keys.Down);
-            for (int i = 0; i < 3; i++) host.Key(Keys.Up);
+            for (int i = 0; i < 5; i++)
+            {
+                host.Key(Keys.Right);
+            }
+
+            for (int i = 0; i < 5; i++)
+            {
+                host.Key(Keys.Left);
+            }
+
+            for (int i = 0; i < 3; i++)
+            {
+                host.Key(Keys.Down);
+            }
+
+            for (int i = 0; i < 3; i++)
+            {
+                host.Key(Keys.Up);
+            }
+
             host.Key(Keys.End);
             host.Key(Keys.Home);
             host.Settle();
             // Selecting, and marks toggled on and off.
-            for (int i = 0; i < 6; i++) host.Key(Keys.Right, KeyModifiers.Shift);
+            for (int i = 0; i < 6; i++)
+            {
+                host.Key(Keys.Right, KeyModifiers.Shift);
+            }
+
             host.Key(Keys.B, KeyModifiers.Ctrl);
             host.Key(Keys.I, KeyModifiers.Ctrl);
             host.Settle();
@@ -390,11 +488,20 @@ public class RichEditorTests
             host.Key(Keys.Backspace);
             host.Settle();
         }
-        for (int i = 0; i < 30; i++) Round();
+
+        for (int i = 0; i < 30; i++)
+        {
+            Round();
+        }
+
         await Assert.That(body.Length).IsEqualTo(length);
         await Assert.That(body.Length).IsGreaterThanOrEqualTo(10000);
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10; i++) Round();
+        for (int i = 0; i < 10; i++)
+        {
+            Round();
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(body.Length).IsEqualTo(length);
         await Assert.That(body.ToHtml()).IsEqualTo(RichTextState.FromHtml(html.ToString()).ToHtml());
@@ -428,16 +535,22 @@ public class RichEditorTests
 
     // ---- The rich editor's quote, rule and code colours -------------------------------------------------------------
 
-    private static int Near(RgbaImage img, byte r, byte g, byte b)
+    private static int Near(RgbaImage img, byte red, byte green, byte blue)
     {
-        int n = 0;
+        int count = 0;
         for (int y = 0; y < img.Height; y++)
+        {
             for (int x = 0; x < img.Width; x++)
             {
-                ReadOnlySpan<byte> p = img.Pixel(x, y);
-                if (Math.Abs(p[0] - r) < 12 && Math.Abs(p[1] - g) < 12 && Math.Abs(p[2] - b) < 12) n++;
+                ReadOnlySpan<byte> pixel = img.Pixel(x, y);
+                if (Math.Abs(pixel[0] - red) < 12 && Math.Abs(pixel[1] - green) < 12 && Math.Abs(pixel[2] - blue) < 12)
+                {
+                    count++;
+                }
             }
-        return n;
+        }
+
+        return count;
     }
 
     [Test]
@@ -471,7 +584,11 @@ public class RichEditorTests
         public LongDocApp()
         {
             var html = new System.Text.StringBuilder();
-            for (int i = 0; i < 40; i++) html.Append("<p>Line ").Append(i).Append(" of the long document.</p>");
+            for (int i = 0; i < 40; i++)
+            {
+                html.Append("<p>Line ").Append(i).Append(" of the long document.</p>");
+            }
+
             html.Append("<p>The <a href=\"https://example.org\">zebra</a> at the end.</p>");
             Rich = RichTextState.FromHtml(html.ToString());
         }
@@ -485,17 +602,25 @@ public class RichEditorTests
             ui.RichTextEditor(Rich, new SubMsg(0), new SubMsg(0)).Key("doc").Label("Doc").Height(200).FillWidth();
         }
 
-        protected override void Update(UiContext ui, SubMsg m)
+        protected override void Update(UiContext ui, SubMsg message)
         {
-            switch (m.Act)
+            switch (message.Act)
             {
-                case 1: Rich.Find("zebra"); break;
-                case 2: Tree.ScrollRichToBlock("doc", 0, ui.Now); break;
-                case 3: Tree.ScrollRichToBlock("doc", Rich.BlockCount - 1, ui.Now); break;
+                case 1:
+                    Rich.Find("zebra");
+                    break;
+                case 2:
+                    Tree.ScrollRichToBlock("doc", 0, ui.Now);
+                    break;
+                case 3:
+                    Tree.ScrollRichToBlock("doc", Rich.BlockCount - 1, ui.Now);
+                    break;
             }
         }
     }
 
     private static bool LinkShows(HeadlessHost host) =>
-        host.Semantics().FirstOrDefault(n => n.Role == Role.Link && n.Name == "zebra") is { } link && link.Is(SemanticState.Visible) && link.Bounds.Height > 0;
+        host.Semantics().FirstOrDefault(node => node.Role == Role.Link && node.Name == "zebra") is { } link
+            && link.Is(SemanticState.Visible)
+            && link.Bounds.Height > 0;
 }

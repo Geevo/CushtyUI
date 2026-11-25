@@ -7,10 +7,10 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-public readonly record struct TvMsg(int Kind);
+public readonly record struct TreeViewMsg(int Kind);
 
 // Three folders: Alpha (two files), Beta (200 files: more than fit), Gamma (empty).
-internal sealed class TreeApp : UiApp<TvMsg>
+internal sealed class TreeApp : UiApp<TreeViewMsg>
 {
     public const int Width = 400, Height = 300;
     public readonly TreeState Files = new();
@@ -31,9 +31,16 @@ internal sealed class TreeApp : UiApp<TvMsg>
             Rows[Count++] = new TreeRow("a1.txt", 1, Id: Id(1));
             Rows[Count++] = new TreeRow("a2.txt", 1, Id: Id(2));
         }
+
         Rows[Count++] = new TreeRow("Beta", 0, true, Open[1], Id: Id(3));
         if (Open[1])
-            for (int i = 0; i < 200; i++) Rows[Count++] = new TreeRow($"b{i:000}.txt", 1, Id: Id(10 + i));
+        {
+            for (int i = 0; i < 200; i++)
+            {
+                Rows[Count++] = new TreeRow($"b{i:000}.txt", 1, Id: Id(10 + i));
+            }
+        }
+
         Rows[Count++] = new TreeRow("Gamma", 0, false, Id: Id(4));
     }
 
@@ -45,22 +52,29 @@ internal sealed class TreeApp : UiApp<TvMsg>
         return label == "Alpha" ? 0 : label == "Beta" ? 1 : -1;
     }
 
-    protected override void Render(Ui<TvMsg> ui)
+    protected override void Render(Ui<TreeViewMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
         using (ui.Row().Key(1).Padding(8).Begin())
-            ui.Button(new TvMsg(9), "Before").Key(1);
-        ui.TreeView(Files, Rows, Count, new TvMsg(1)).Key(2).Label("Files");
+        {
+            ui.Button(new TreeViewMsg(9), "Before").Key(1);
+        }
+
+        ui.TreeView(Files, Rows, Count, new TreeViewMsg(1)).Key(2).Label("Files");
     }
 
-    protected override void Update(UiContext ctx, TvMsg msg)
+    protected override void Update(UiContext ctx, TreeViewMsg msg)
     {
-        if (msg.Kind != 1) return;
+        if (msg.Kind != 1)
+        {
+            return;
+        }
+
         Messages++;
         switch (Files.Action)
         {
-            case TreeAction.Expand or TreeAction.Collapse when Folder(Files.Target) is int f and >= 0:
-                Open[f] = Files.Action == TreeAction.Expand;
+            case TreeAction.Expand or TreeAction.Collapse when Folder(Files.Target) is int folder and >= 0:
+                Open[folder] = Files.Action == TreeAction.Expand;
                 Flatten();
                 break;
             case TreeAction.Activate:
@@ -80,8 +94,14 @@ public class TreeViewTests
     private static int Count(HeadlessHost host, Role role)
     {
         int count = 0;
-        foreach (SemanticNode n in host.Semantics())
-            if (n.Role == role) count++;
+        foreach (SemanticNode node in host.Semantics())
+        {
+            if (node.Role == role)
+            {
+                count++;
+            }
+        }
+
         return count;
     }
 
@@ -308,9 +328,12 @@ public class TreeViewTests
             {
                 Span<byte> pixel = shot.Pixel(x, y);
                 if (pixel[0] > 200 && pixel[1] < 60 && pixel[2] < 60)
+                {
                     red++;
+                }
             }
         }
+
         return red;
     }
 

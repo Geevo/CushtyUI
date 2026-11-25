@@ -1,7 +1,7 @@
 using GpuCs.Desktop;
 using GpuCs.Platform;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
@@ -24,18 +24,40 @@ public class ListBoxTests
             ui.Root.Padding(20).Gap(8);
             ui.Button(new PickMsg(-2), "Before").Key(1);
             Element<PickMsg> list = ui.ListBox().Key(2).Label("Orders").Height(200);
-            if (virtualize) list.Virtualize(count, 32).Scrollbars();
+            if (virtualize)
+            {
+                list.Virtualize(count, 32).Scrollbars();
+            }
+
             using (var rows = list.Begin())
+            {
                 for (int i = virtualize ? rows.First : 0; i < (virtualize ? rows.End : count); i++)
-                    using (ui.ListItem(i == Selected, new PickMsg(i)).Key(i).Height(virtualize ? 32 : float.NaN).Begin())
+                {
+                    using (ui.ListItem(i == Selected, new PickMsg(i))
+                        .Key(i)
+                        .Height(virtualize ? 32 : float.NaN)
+                        .Begin())
+                    {
                         ui.Text($"Order {i}");
+                    }
+                }
+            }
+
             ui.Button(new PickMsg(-1), "After").Key(3);
         }
 
         protected override void Update(UiContext ui, PickMsg message)
         {
-            if (message.Row == -2) ScrollIntoView("order-400"); // a row that isn't realised has no element to scroll to
-            if (message.Row < 0) return;
+            if (message.Row == -2)
+            {
+                ScrollIntoView("order-400"); // a row that isn't realised has no element to scroll to
+            }
+
+            if (message.Row < 0)
+            {
+                return;
+            }
+
             Selected = message.Row;
             Picks++;
         }
@@ -46,36 +68,49 @@ public class ListBoxTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new ListApp(4, virtualize: false) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
         host.Settle();
 
         host.Focus("Before", Role.Button);
-        host.Key(Keys.Tab); host.Settle();
+        host.Key(Keys.Tab);
+        host.Settle();
         await Assert.That(host.Focused!.Name).IsEqualTo("Order 0");
         await Assert.That(host.Find("Orders").Role).IsEqualTo(Role.ListBox);
         await Assert.That(host.Find("Order 0").Is(SemanticState.Selected)).IsTrue();
 
-        host.Key(Keys.Down); host.Settle();
+        host.Key(Keys.Down);
+        host.Settle();
         await Assert.That(app.Selected).IsEqualTo(1);
         await Assert.That(host.Focused!.Name).IsEqualTo("Order 1");
-        host.Key(Keys.End); host.Settle();
+        host.Key(Keys.End);
+        host.Settle();
         await Assert.That(app.Selected).IsEqualTo(3);
         int picks = app.Picks;
-        host.Key(Keys.Down); host.Settle(); // the last stays the last
+        host.Key(Keys.Down);
+        host.Settle(); // the last stays the last
         await Assert.That(app.Selected).IsEqualTo(3);
         await Assert.That(app.Picks).IsEqualTo(picks);
-        host.Key(Keys.Right); host.Settle(); // left and right are not the list's
+        host.Key(Keys.Right);
+        host.Settle(); // left and right are not the list's
         await Assert.That(app.Selected).IsEqualTo(3);
-        host.Key(Keys.Home); host.Settle();
+        host.Key(Keys.Home);
+        host.Settle();
         await Assert.That(app.Selected).IsEqualTo(0);
-        host.Key(Keys.Up); host.Settle();
+        host.Key(Keys.Up);
+        host.Settle();
         await Assert.That(app.Selected).IsEqualTo(0);
 
         // One stop: Tab leaves the list for what comes after it, Shift+Tab comes back to the selected row.
-        host.Key(Keys.Down); host.Key(Keys.Down); host.Settle();
-        host.Key(Keys.Tab); host.Settle();
+        host.Key(Keys.Down);
+        host.Key(Keys.Down);
+        host.Settle();
+        host.Key(Keys.Tab);
+        host.Settle();
         await Assert.That(host.Focused!.Name).IsEqualTo("After");
-        host.Key(Keys.Tab, KeyModifiers.Shift); host.Settle();
+        host.Key(Keys.Tab, KeyModifiers.Shift);
+        host.Settle();
         await Assert.That(host.Focused!.Name).IsEqualTo("Order 2");
         await Assert.That(host.Check()).IsEmpty();
     }
@@ -85,20 +120,29 @@ public class ListBoxTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new ListApp(500, virtualize: true) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
         host.Settle();
         host.Focus("Order 0");
-        for (int i = 0; i < 40; i++) { host.Key(Keys.Down); host.Settle(); }
+        for (int i = 0; i < 40; i++)
+        {
+            host.Key(Keys.Down);
+            host.Settle();
+        }
+
         await Assert.That(app.Selected).IsEqualTo(40);
         SemanticNode row = host.Focused!;
         await Assert.That(row.Name).IsEqualTo("Order 40");
         RectF list = host.Find("Orders").Bounds;
         await Assert.That(row.Bounds.Y).IsGreaterThanOrEqualTo(list.Y - 0.5f);
         await Assert.That(row.Bounds.Y + row.Bounds.Height).IsLessThanOrEqualTo(list.Y + list.Height + 0.5f);
-        host.Key(Keys.End); host.Settle();
+        host.Key(Keys.End);
+        host.Settle();
         await Assert.That(app.Selected).IsEqualTo(499);
         await Assert.That(host.Focused!.Name).IsEqualTo("Order 499");
-        host.Key(Keys.Home); host.Settle();
+        host.Key(Keys.Home);
+        host.Settle();
         await Assert.That(app.Selected).IsEqualTo(0);
         await Assert.That(host.Focused!.Name).IsEqualTo("Order 0");
     }
@@ -108,7 +152,9 @@ public class ListBoxTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new ListApp(500, virtualize: true) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
         var output = new StringWriter();
         HeadlessScript.Execute(host, new StringReader("click \"Before\"\n"), output, interactive: false);
         string text = output.ToString();
@@ -121,7 +167,9 @@ public class ListBoxTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new TextLayoutTests.SpacedApp { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts, Render = false });
         host.Settle();
 
         await Assert.That(host.Find("Threads").Role).IsEqualTo(Role.ListBox);

@@ -38,29 +38,54 @@ public class UiAnalyzerTests
     {
         ImmutableArray<Diagnostic> found = await Diagnostics(body, helpers);
         int first = Header.Split('\n').Length + 1; // the body's first line, 1-based
-        foreach (Diagnostic d in found) Console.WriteLine($"{d.Id} at body line {d.Location.GetLineSpan().StartLinePosition.Line + 2 - first}: {d.GetMessage()}");
-        return [.. found.Select(d => (d.Id, d.Location.GetLineSpan().StartLinePosition.Line + 2 - first)).OrderBy(x => x.Item2).ThenBy(x => x.Id)];
+        foreach (Diagnostic diagnostic in found)
+        {
+            int line = diagnostic.Location.GetLineSpan().StartLinePosition.Line + 2 - first;
+            Console.WriteLine($"{diagnostic.Id} at body line {line}: {diagnostic.GetMessage()}");
+        }
+
+        return [.. found
+            .Select(diagnostic => (diagnostic.Id, diagnostic.Location.GetLineSpan().StartLinePosition.Line + 2 - first))
+            .OrderBy(x => x.Item2)
+            .ThenBy(x => x.Id)];
     }
 
     private static async Task<ImmutableArray<Diagnostic>> Diagnostics(string body, string helpers = "")
     {
         string source = Header + "\n" + body + "\n" + Footer.TrimEnd().TrimEnd('}') + helpers + "\n}\n";
         string[] tpa = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
-        var refs = tpa.Where(p => Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal) || Path.GetFileName(p) is "netstandard.dll" or "mscorlib.dll")
-            .Select(p => MetadataReference.CreateFromFile(p)).ToList();
+        var refs = tpa
+            .Where(path => Path.GetFileName(path).StartsWith("System.", StringComparison.Ordinal)
+                || Path.GetFileName(path) is "netstandard.dll" or "mscorlib.dll")
+            .Select(path => MetadataReference.CreateFromFile(path))
+            .ToList();
         refs.Add(MetadataReference.CreateFromFile(typeof(GpuCs.UI.Ui<>).Assembly.Location));
-        var compilation = CSharpCompilation.Create("Page", [CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview))], refs,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable,
-                specificDiagnosticOptions: new Dictionary<string, ReportDiagnostic> { ["GPUCS002"] = ReportDiagnostic.Warn }));
-        ImmutableArray<Diagnostic> errors = [.. compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)];
-        if (errors.Length > 0) throw new InvalidOperationException("The page doesn't compile:\n" + string.Join("\n", errors));
+        var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
+            nullableContextOptions: NullableContextOptions.Enable,
+            specificDiagnosticOptions: new Dictionary<string, ReportDiagnostic>
+            {
+                ["GPUCS002"] = ReportDiagnostic.Warn,
+            });
+        var compilation = CSharpCompilation.Create("Page",
+            [CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview))], refs, options);
+        ImmutableArray<Diagnostic> errors =
+            [.. compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)];
+        if (errors.Length > 0)
+        {
+            throw new InvalidOperationException("The page doesn't compile:\n" + string.Join("\n", errors));
+        }
+
         return await compilation.WithAnalyzers([new UiAnalyzer()]).GetAnalyzerDiagnosticsAsync();
     }
 
     // The lines of the body marked "// GPUCS00n", 1-based.
     private static List<(string Id, int Line)> Marked(string body) =>
-        [.. body.Split('\n').Select((text, i) => (text, i)).Where(x => x.text.Contains("// GPUCS", StringComparison.Ordinal))
-            .Select(x => (x.text[(x.text.IndexOf("// GPUCS", StringComparison.Ordinal) + 3)..].Trim(), x.i + 1)).OrderBy(x => x.Item2).ThenBy(x => x.Item1)];
+        [.. body.Split('\n')
+            .Select((text, index) => (text, index))
+            .Where(x => x.text.Contains("// GPUCS", StringComparison.Ordinal))
+            .Select(x => (x.text[(x.text.IndexOf("// GPUCS", StringComparison.Ordinal) + 3)..].Trim(), x.index + 1))
+            .OrderBy(x => x.Item2)
+            .ThenBy(x => x.Item1)];
 
     private static async Task Check(string body, string helpers = "")
     {
@@ -90,7 +115,8 @@ public class UiAnalyzerTests
         ui.Box().Key(17).Label(ui.Format($"Remove {_word}"));
         """);
 
-    // A name per row, "Remove Ada", is formatted into the render's text: the rule says how, not to keep a field per row.
+    // A name per row, "Remove Ada", is formatted into the render's text: the rule says how, not to keep a field per
+    // row.
     [Test]
     public async Task ALabelBuiltEachRenderSaysUiFormat()
     {

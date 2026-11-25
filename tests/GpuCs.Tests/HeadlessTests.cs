@@ -4,16 +4,18 @@ using GpuCs.Compositing;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Platform;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
 public class HeadlessTests
 {
-    private static HeadlessHost Host(Action<Ui<Msg>> render, FontLibrary? fonts, int w = 400, int h = 300, float scale = 1, bool gpu = true) =>
-        new(new SceneApp(render), new HeadlessOptions { Width = w, Height = h, Scale = scale, Fonts = fonts, Render = gpu });
+    private static HeadlessHost Host(Action<Ui<Msg>> render, FontLibrary? fonts, int width = 400, int height = 300,
+        float scale = 1, bool gpu = true) =>
+        new(new SceneApp(render),
+            new HeadlessOptions { Width = width, Height = height, Scale = scale, Fonts = fonts, Render = gpu });
 
     [Test]
     public async Task ShapesMatchTheirGolden()
@@ -52,7 +54,8 @@ public class HeadlessTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(Scenes.RichText);
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Scale = scale, Fonts = fonts });
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 300, Scale = scale, Fonts = fonts });
         Scenes.SelectAcrossRichText(host, app);
         ImageDiff diff = Headless.CheckGolden(host, Headless.GoldenAt("rich-text", scale));
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
@@ -76,29 +79,45 @@ public class HeadlessTests
     public async Task AnIntegerTranslationMovesTheImageUnchanged(int dx, int dy)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        void Both(Ui<Msg> ui, float ox, float oy)
+        static void Both(Ui<Msg> ui, float ox, float oy)
         {
             Scenes.Shapes(ui, ox, oy);
             using (ui.Box().Absolute(220, 120).Begin()) // text drawn over the shapes' empty corner
+            {
                 ui.Text("Translated text 0123 Ωμέγα").FontSize(13);
+            }
         }
-        using var a = Host(ui => Both(ui, 0, 0), fonts);
-        using var b = Host(ui => Both(ui, dx, dy), fonts);
-        a.Settle();
-        b.Settle();
-        RgbaImage ia = a.Capture(), ib = b.Capture();
+
+        using var unshifted = Host(ui => Both(ui, 0, 0), fonts);
+        using var shifted = Host(ui => Both(ui, dx, dy), fonts);
+        unshifted.Settle();
+        shifted.Settle();
+        RgbaImage ia = unshifted.Capture(), ib = shifted.Capture();
         int compared = 0, differing = 0;
         // Compare the region that is inside both images after the shift.
         for (int y = Math.Max(0, -dy); y < ia.Height - Math.Max(0, dy); y++)
+        {
             for (int x = Math.Max(0, -dx); x < ia.Width - Math.Max(0, dx); x++)
             {
                 compared++;
                 // One level of slack: lavapipe's fills vary by 1 with position; a geometry change is far larger.
-                Span<byte> p = ia.Pixel(x, y), q = ib.Pixel(x + dx, y + dy);
-                for (int c = 0; c < 4; c++)
-                    if (Math.Abs(p[c] - q[c]) > 1) { differing++; break; }
+                Span<byte> pixel = ia.Pixel(x, y), shiftedPixel = ib.Pixel(x + dx, y + dy);
+                for (int channel = 0; channel < 4; channel++)
+                {
+                    if (Math.Abs(pixel[channel] - shiftedPixel[channel]) > 1)
+                    {
+                        differing++;
+                        break;
+                    }
+                }
             }
-        if (differing > 0) Headless.SaveFailure($"translate{dx}_{dy}", ia, ib);
+        }
+
+        if (differing > 0)
+        {
+            Headless.SaveFailure($"translate{dx}_{dy}", ia, ib);
+        }
+
         await Assert.That(compared).IsGreaterThan(90_000);
         await Assert.That(differing).IsEqualTo(0);
     }
@@ -112,14 +131,21 @@ public class HeadlessTests
         {
             Scenes.Controls(ui);
             using (ui.Box().Absolute(0, 0).Size(400, 300).Fill(new ColorF(1, 0, 0)).Opacity(0).Begin())
+            {
                 ui.Text("invisible").FontSize(40);
+            }
+
             ui.Box().Absolute(10, 10).Size(200, 100).Fill(new ColorF(0, 1, 0)).Opacity(0);
         }, fonts);
         plain.Settle();
         covered.Settle();
         RgbaImage ip = plain.Capture(), ic = covered.Capture();
         ImageDiff diff = ImageDiff.Compare(ip, ic, tolerance: 0);
-        if (diff.MaxDelta > 0) Headless.SaveFailure("zero-opacity", ip, ic);
+        if (diff.MaxDelta > 0)
+        {
+            Headless.SaveFailure("zero-opacity", ip, ic);
+        }
+
         await Assert.That(diff.MaxDelta).IsEqualTo(0);
     }
 
@@ -144,8 +170,16 @@ public class HeadlessTests
         {
             ui.Root.Padding(16);
             using (ui.Column().Opacity(hidden ? 0 : 1).Animate(GpuCs.Motion.SpringSpec.Snappy).Begin())
+            {
                 ui.Checkbox(false, Msg.Toggle, "Hidden box").Key(1);
-        }, m => { if (m == Msg.Toggle) toggles++; });
+            }
+        }, message =>
+        {
+            if (message == Msg.Toggle)
+            {
+                toggles++;
+            }
+        });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 100, Render = false });
         host.Settle();
         host.Click(26, 26);
@@ -171,9 +205,18 @@ public class HeadlessTests
         {
             ui.Root.Padding(16).Gap(10);
             ui.Checkbox(on, Msg.Toggle, "Grow").Key(1);
-            ui.Box().Key(2).Size(on ? 300 : 40, 40).Fill(Scenes.Accent).Radius(8).Animate(GpuCs.Motion.SpringSpec.Snappy);
+            ui.Box().Key(2)
+                .Size(on ? 300 : 40, 40)
+                .Fill(Scenes.Accent).Radius(8).Animate(GpuCs.Motion.SpringSpec.Snappy);
             ui.Text(on ? "Wide" : "Narrow").Key(3);
-        }, m => { if (m == Msg.Toggle) { on = !on; toggles++; } });
+        }, message =>
+        {
+            if (message == Msg.Toggle)
+            {
+                on = !on;
+                toggles++;
+            }
+        });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
         host.Settle();
         long worst = 0;
@@ -186,10 +229,15 @@ public class HeadlessTests
             {
                 host.Clock.Set(host.Now + 1.0 / 60);
                 host.Pump();
-                if (round >= 2 && host.FramesRendered > start + i) worst = Math.Max(worst, host.LastFrameAllocatedBytes);
+                if (round >= 2 && host.FramesRendered > start + i)
+                {
+                    worst = Math.Max(worst, host.LastFrameAllocatedBytes);
+                }
             }
+
             frames += host.FramesRendered - start;
         }
+
         await Assert.That(toggles).IsEqualTo(6);
         await Assert.That(frames).IsGreaterThan(60);
         await Allocations.AssertNone(worst);
@@ -202,7 +250,11 @@ public class HeadlessTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var text = new StringBuilder();
-        while (text.Length < 10000) text.Append("some words with a typo in teh middle and mroe here\n");
+        while (text.Length < 10000)
+        {
+            text.Append("some words with a typo in teh middle and mroe here\n");
+        }
+
         var app = new SpellApp(SpellingTests.Prose());
         app.Field.Multiline = true;
         app.Field.SetText(text.ToString());
@@ -216,10 +268,15 @@ public class HeadlessTests
             host.Type(" helo");
             host.Settle();
             most = Math.Max(most, host.FramesUnfinishedOnGpu);
-            for (int k = 0; k < 5; k++) host.Key(Keys.Backspace);
+            for (int press = 0; press < 5; press++)
+            {
+                host.Key(Keys.Backspace);
+            }
+
             host.Settle();
             most = Math.Max(most, host.FramesUnfinishedOnGpu);
         }
+
         await Assert.That(most).IsLessThanOrEqualTo(2);
     }
 }

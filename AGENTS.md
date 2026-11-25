@@ -81,11 +81,11 @@ warning means the build isn't on gpu-cs's own native libraries: in a worktree, l
 ## Writing code people can read
 
 The repository follows the .NET conventions in `.editorconfig`. The build enforces them where that file makes them
-warnings (the Gallery and src; tests are next), and `CodeStyleTests` keeps lines to 120 columns.
+warnings (the Gallery, src and tests), and `CodeStyleTests` keeps lines to 120 columns.
 
 - One statement a line. Every body has braces, a one-line `if` or loop too, and a blank line follows a block
   before the next statement, so where it ends shows: code behind puts this code in front of people. The build
-  enforces both in the Gallery and src (IDE0011, IDE2003); `dotnet format style <project>` adds them.
+  enforces both in the Gallery, src and tests (IDE0011, IDE2003); `dotnet format style <project>` adds them.
 - Name what an expression means rather than compressing it. Use a `switch` expression or an if/else, not chained
   or nested ternaries. Give a number that means something a name or a comment.
 - A name says what it holds: short is fine, a letter isn't (`stock`, `row`, `order`, `theme`). Only a `for` loop's

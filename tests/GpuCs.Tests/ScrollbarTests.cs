@@ -20,7 +20,8 @@ public class ScrollbarTests
         var rect = new RectF(10, 20, 100, 400);
         var extent = new Vector2(100, 4000);
         Scrollbars.Track(rect, extent, 6, 1, out RectF track);
-        await Assert.That(track).IsEqualTo(new RectF(110 - 6 - Scrollbars.Inset, 20 + Scrollbars.Inset, 6, 400 - 2 * Scrollbars.Inset));
+        await Assert.That(track)
+            .IsEqualTo(new RectF(110 - 6 - Scrollbars.Inset, 20 + Scrollbars.Inset, 6, 400 - 2 * Scrollbars.Inset));
         Scrollbars.Thumb(rect, extent, 6, 1, 0, out RectF top);
         Scrollbars.Thumb(rect, extent, 6, 1, 3600, out RectF bottom);
         await Assert.That(top.Y).IsEqualTo(track.Y);
@@ -45,35 +46,45 @@ public class ScrollbarTests
         return (tree, ui, sink);
     }
 
-    private static void Pass(ElementTree<Msg> tree, Ui<Msg> ui, double t)
+    private static void Pass(ElementTree<Msg> tree, Ui<Msg> ui, double time)
     {
         for (int pass = 0; pass < 2; pass++)
         {
             ui.Reset(400, 600);
             using (var rows = ui.Column().Key(1).Height(ListHeight).Virtualize(Rows, Row).Scrollbars().Begin())
+            {
                 for (int i = rows.First; i < rows.End; i++)
+                {
                     ui.Text("Row").Key(i).HoverFill(ColorF.Black);
-            tree.Update(ui, t);
-            if (!tree.VirtualWindowsStale) break;
+                }
+            }
+
+            tree.Update(ui, time);
+            if (!tree.VirtualWindowsStale)
+            {
+                break;
+            }
         }
     }
 
-    private static PresentationSnapshot Settle(RecordingSink sink, ref double t, SceneT? scene = null)
+    private static PresentationSnapshot Settle(RecordingSink sink, ref double time, SceneT? scene = null)
     {
-        Compositor c = sink.Compositor;
+        Compositor compositor = sink.Compositor;
         scene ??= new SceneT();
-        for (int i = 0; i < 2000 && (c.Tick(t) || i < 2); i++)
+        for (int i = 0; i < 2000 && (compositor.Tick(time) || i < 2); i++)
         {
-            c.BuildScene(scene, t);
-            t += 1 / 240.0;
+            compositor.BuildScene(scene, time);
+            time += 1 / 240.0;
         }
-        c.BuildScene(scene, t);
+
+        compositor.BuildScene(scene, time);
         var snapshot = new PresentationSnapshot();
-        c.WriteSnapshot(snapshot, t);
+        compositor.WriteSnapshot(snapshot, time);
         return snapshot;
     }
 
-    private static float OffsetY(RecordingSink sink, int list, double t) => sink.Compositor.GetScrollOffset(list, t).Y;
+    private static float OffsetY(RecordingSink sink, int list, double time) =>
+        sink.Compositor.GetScrollOffset(list, time).Y;
 
     [Test]
     public async Task TheCompositorDrawsTheThumbWhereTheOffsetIs()
@@ -81,23 +92,30 @@ public class ScrollbarTests
         var (tree, ui, sink) = Make();
         Pass(tree, ui, 0);
         int list = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
-        double t = 0;
+        double time = 0;
         var scene = new SceneT();
-        Settle(sink, ref t, scene);
+        Settle(sink, ref time, scene);
         RectF rect = tree.LayoutRect(list);
         await Assert.That(FindThumb(scene, rect, 0)).IsTrue();
 
-        sink.Send(CompositorCommand.ScrollTo(list, float.NaN, 19_800, ScrollToMode.Snap, t)); // halfway
-        Settle(sink, ref t, scene);
+        sink.Send(CompositorCommand.ScrollTo(list, float.NaN, 19_800, ScrollToMode.Snap, time)); // halfway
+        Settle(sink, ref time, scene);
         await Assert.That(FindThumb(scene, rect, 19_800)).IsTrue();
     }
 
     private static bool FindThumb(SceneT scene, RectF rect, double offset)
     {
-        Scrollbars.Thumb(rect, new Vector2(rect.Width, Rows * (Row + 0) ), 6, 1, offset, out RectF expected);
-        foreach (var q in scene.Quads)
-            if (Math.Abs(q.Bounds.X - expected.X) < 0.01f && Math.Abs(q.Bounds.Y - expected.Y) < 0.01f && Math.Abs(q.Bounds.W - expected.Height) < 0.01f)
+        Scrollbars.Thumb(rect, new Vector2(rect.Width, Rows * (Row + 0)), 6, 1, offset, out RectF expected);
+        foreach (var quad in scene.Quads)
+        {
+            if (Math.Abs(quad.Bounds.X - expected.X) < 0.01f
+                && Math.Abs(quad.Bounds.Y - expected.Y) < 0.01f
+                && Math.Abs(quad.Bounds.W - expected.Height) < 0.01f)
+            {
                 return true;
+            }
+        }
+
         return false;
     }
 
@@ -107,8 +125,8 @@ public class ScrollbarTests
         var (tree, ui, sink) = Make();
         Pass(tree, ui, 0);
         int list = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
-        double t = 0;
-        PresentationSnapshot snap = Settle(sink, ref t);
+        double time = 0;
+        PresentationSnapshot snap = Settle(sink, ref time);
         RectF rect = tree.LayoutRect(list);
         var extent = new Vector2(rect.Width, Rows * Row);
         Scrollbars.Thumb(rect, extent, 6, 1, 0, out RectF thumb);
@@ -116,18 +134,18 @@ public class ScrollbarTests
         int hit = snap.HitTest(x, y); // a row: the bar overlays content
         await Assert.That(hit).IsNotEqualTo(list);
 
-        await Assert.That(tree.ScrollbarPointerDown(hit, x, y, snap, t)).IsTrue();
+        await Assert.That(tree.ScrollbarPointerDown(hit, x, y, snap, time)).IsTrue();
         await Assert.That(tree.DraggingScrollbar).IsTrue();
-        await Assert.That(tree.ScrollbarPointerMove(x + 30, y + 100, t)).IsTrue(); // sideways drift doesn't matter
-        Settle(sink, ref t);
+        await Assert.That(tree.ScrollbarPointerMove(x + 30, y + 100, time)).IsTrue(); // sideways drift doesn't matter
+        Settle(sink, ref time);
         double expected = Scrollbars.OffsetForThumb(rect, extent, 6, 1, thumb.Y + 100);
-        await Assert.That(OffsetY(sink, list, t)).IsEqualTo((float)expected).Within(0.01f); // snapped: no lag
-        await Assert.That(tree.ScrollbarPointerUp(t)).IsTrue();
+        await Assert.That(OffsetY(sink, list, time)).IsEqualTo((float)expected).Within(0.01f); // snapped: no lag
+        await Assert.That(tree.ScrollbarPointerUp(time)).IsTrue();
         await Assert.That(tree.DraggingScrollbar).IsFalse();
         await Assert.That(tree.PressedVisualId).IsEqualTo(-1); // the row under the bar was never pressed
 
         // The window moved far: the app re-renders its rows once.
-        PresentationSnapshot after = Settle(sink, ref t);
+        PresentationSnapshot after = Settle(sink, ref time);
         tree.SyncScrollOffsets(after);
         await Assert.That(tree.VirtualWindowsStale).IsTrue();
     }
@@ -143,26 +161,30 @@ public class ScrollbarTests
         using (ui.Column().Key(1).Size(200, 200).Scroll().Scrollbars().Begin())
         {
             using (ui.Column().Key(1).Size(200, 400).Scroll().Scrollbars().Begin())
+            {
                 ui.Box().Key(1).Height(20).FillWidth().Fill(ColorF.White);
+            }
+
             ui.Box().Key(2).Height(200).FillWidth().Fill(ColorF.White);
         }
+
         tree.Update(ui, 0);
         int outer = tree.FindChild(ElementTree<Msg>.RootVisualId, 1), inner = tree.FindChild(outer, 1);
-        double t = 0;
-        tree.Wheel(tree.FindChild(inner, 1), 0, 200, t); // the inner one can't scroll: the outer takes it
-        PresentationSnapshot snap = Settle(sink, ref t);
-        await Assert.That(OffsetY(sink, outer, t)).IsEqualTo(200f);
+        double time = 0;
+        tree.Wheel(tree.FindChild(inner, 1), 0, 200, time); // the inner one can't scroll: the outer takes it
+        PresentationSnapshot snap = Settle(sink, ref time);
+        await Assert.That(OffsetY(sink, outer, time)).IsEqualTo(200f);
 
         RectF rect = tree.LayoutRect(outer);
         Scrollbars.Thumb(rect, new Vector2(200, 600), 6, 1, 200, out RectF thumb);
         float x = thumb.X + 3, y = thumb.Y + thumb.Height / 2;
         int hit = snap.HitTest(x, y);
         await Assert.That(hit == inner || tree.FindChild(inner, 1) == hit).IsTrue(); // inside the inner scroller
-        await Assert.That(tree.ScrollbarPointerDown(hit, x, y, snap, t)).IsTrue();
+        await Assert.That(tree.ScrollbarPointerDown(hit, x, y, snap, time)).IsTrue();
         await Assert.That(tree.DraggingScrollbar).IsTrue();
-        tree.ScrollbarPointerUp(t);
-        Settle(sink, ref t);
-        await Assert.That(OffsetY(sink, outer, t)).IsEqualTo(200f);
+        tree.ScrollbarPointerUp(time);
+        Settle(sink, ref time);
+        await Assert.That(OffsetY(sink, outer, time)).IsEqualTo(200f);
     }
 
     [Test]
@@ -171,15 +193,17 @@ public class ScrollbarTests
         var (tree, ui, sink) = Make();
         Pass(tree, ui, 0);
         int list = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
-        double t = 0;
-        PresentationSnapshot snap = Settle(sink, ref t);
+        double time = 0;
+        PresentationSnapshot snap = Settle(sink, ref time);
         RectF rect = tree.LayoutRect(list);
         Scrollbars.Track(rect, new Vector2(rect.Width, Rows * Row), 6, 1, out RectF track);
         float x = track.X + 3, y = track.Bottom - 5;
-        await Assert.That(tree.ScrollbarPointerDown(snap.HitTest(x, y), x, y, snap, t)).IsTrue();
+        await Assert.That(tree.ScrollbarPointerDown(snap.HitTest(x, y), x, y, snap, time)).IsTrue();
         await Assert.That(tree.DraggingScrollbar).IsFalse();
-        Settle(sink, ref t);
-        await Assert.That(OffsetY(sink, list, t)).IsEqualTo(ListHeight * ElementTree<Msg>.PageFraction).Within(0.06f);
+        Settle(sink, ref time);
+        await Assert.That(OffsetY(sink, list, time))
+            .IsEqualTo(ListHeight * ElementTree<Msg>.PageFraction)
+            .Within(0.06f);
     }
 
     [Test]
@@ -188,31 +212,33 @@ public class ScrollbarTests
         var (tree, ui, sink) = Make();
         Pass(tree, ui, 0);
         int list = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
-        double t = 0;
-        Settle(sink, ref t);
+        double time = 0;
+        Settle(sink, ref time);
         float max = Rows * Row - ListHeight;
 
-        await Assert.That(tree.ScrollKey(Keys.PageDown, -1, t)).IsTrue(); // no focus, no pointer: the first scroller
-        tree.ScrollKey(Keys.PageDown, -1, t);                              // a second press adds to the target
-        Settle(sink, ref t);
-        await Assert.That(OffsetY(sink, list, t)).IsEqualTo(2 * ListHeight * ElementTree<Msg>.PageFraction).Within(0.06f);
+        await Assert.That(tree.ScrollKey(Keys.PageDown, -1, time)).IsTrue(); // no focus, no pointer: the first scroller
+        tree.ScrollKey(Keys.PageDown, -1, time);                              // a second press adds to the target
+        Settle(sink, ref time);
+        await Assert.That(OffsetY(sink, list, time))
+            .IsEqualTo(2 * ListHeight * ElementTree<Msg>.PageFraction)
+            .Within(0.06f);
 
-        tree.ScrollKey(Keys.End, -1, t);
-        Settle(sink, ref t);
-        await Assert.That(OffsetY(sink, list, t)).IsEqualTo(max).Within(0.06f);
-        tree.ScrollKey(Keys.PageDown, -1, t); // at the end: clamped, no overscroll
-        Settle(sink, ref t);
-        await Assert.That(OffsetY(sink, list, t)).IsEqualTo(max).Within(0.06f);
+        tree.ScrollKey(Keys.End, -1, time);
+        Settle(sink, ref time);
+        await Assert.That(OffsetY(sink, list, time)).IsEqualTo(max).Within(0.06f);
+        tree.ScrollKey(Keys.PageDown, -1, time); // at the end: clamped, no overscroll
+        Settle(sink, ref time);
+        await Assert.That(OffsetY(sink, list, time)).IsEqualTo(max).Within(0.06f);
 
-        tree.ScrollKey(Keys.Up, -1, t);
-        Settle(sink, ref t);
-        await Assert.That(OffsetY(sink, list, t)).IsEqualTo(max - ElementTree<Msg>.LineStep).Within(0.06f);
+        tree.ScrollKey(Keys.Up, -1, time);
+        Settle(sink, ref time);
+        await Assert.That(OffsetY(sink, list, time)).IsEqualTo(max - ElementTree<Msg>.LineStep).Within(0.06f);
 
-        tree.ScrollKey(Keys.Home, -1, t);
-        Settle(sink, ref t);
-        await Assert.That(OffsetY(sink, list, t)).IsEqualTo(0f).Within(0.06f);
+        tree.ScrollKey(Keys.Home, -1, time);
+        Settle(sink, ref time);
+        await Assert.That(OffsetY(sink, list, time)).IsEqualTo(0f).Within(0.06f);
 
-        await Assert.That(tree.ScrollKey('a', -1, t)).IsFalse();
+        await Assert.That(tree.ScrollKey('a', -1, time)).IsFalse();
     }
 
     [Test]
@@ -221,19 +247,19 @@ public class ScrollbarTests
         var (tree, ui, sink) = Make();
         Pass(tree, ui, 0);
         int list = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
-        double t = 0;
-        PresentationSnapshot before = Settle(sink, ref t);
+        double time = 0;
+        PresentationSnapshot before = Settle(sink, ref time);
         RectF rect = tree.LayoutRect(list);
         var extent = new Vector2(rect.Width, Rows * Row);
         Scrollbars.Thumb(rect, extent, 6, 1, 0, out RectF thumb);
         float x = thumb.X + 3, y = thumb.Y + 5;
-        tree.ScrollbarPointerDown(before.HitTest(x, y), x, y, before, t);
+        tree.ScrollbarPointerDown(before.HitTest(x, y), x, y, before, time);
 
         // One pointer move jumps the thumb halfway down: hundreds of pages in one event.
-        tree.ScrollbarPointerMove(x, y + (rect.Height - thumb.Height) / 2, t);
+        tree.ScrollbarPointerMove(x, y + (rect.Height - thumb.Height) / 2, time);
         // The app knows the new offset before the compositor presents it: no snapshot round trip.
         await Assert.That(tree.VirtualWindowsStale).IsTrue();
-        Pass(tree, ui, t); // what UiApp does in the same event, before the batch is committed
+        Pass(tree, ui, time); // what UiApp does in the same event, before the batch is committed
         float offset = (float)Scrollbars.OffsetForThumb(rect, extent, 6, 1, thumb.Y + (rect.Height - thumb.Height) / 2);
         VirtualWindow rows = tree.RealisedRows(list);
         await Assert.That(rows.First).IsLessThanOrEqualTo((int)(offset / Row));
@@ -245,14 +271,17 @@ public class ScrollbarTests
 
         // The first frame after the batch already shows rows across the viewport.
         var scene = new SceneT();
-        sink.Compositor.Tick(t);
-        sink.Compositor.BuildScene(scene, t);
+        sink.Compositor.Tick(time);
+        sink.Compositor.BuildScene(scene, time);
         var frame = new PresentationSnapshot();
-        sink.Compositor.WriteSnapshot(frame, t);
-        await Assert.That(OffsetY(sink, list, t)).IsEqualTo(offset).Within(0.01f);
+        sink.Compositor.WriteSnapshot(frame, time);
+        await Assert.That(OffsetY(sink, list, time)).IsEqualTo(offset).Within(0.01f);
         for (float dy = 5; dy < ListHeight; dy += Row)
+        {
             await Assert.That(frame.HitTest(rect.X + 20, rect.Y + dy)).IsNotEqualTo(list);
-        tree.ScrollbarPointerUp(t);
+        }
+
+        tree.ScrollbarPointerUp(time);
     }
 
     [Test]
@@ -263,23 +292,38 @@ public class ScrollbarTests
         app.OnStart(host.Ui);
         host.Frame();
         host.Frame();
-        int list = app.T.FindChild(ElementTree<Msg>.RootVisualId, 2);
-        RectF rect = app.T.LayoutRect(list);
+        int list = app.AppTree.FindChild(ElementTree<Msg>.RootVisualId, 2);
+        RectF rect = app.AppTree.LayoutRect(list);
         var extent = new Vector2(rect.Width, ManyRows * Row);
         Scrollbars.Thumb(rect, extent, 6, 1, 0, out RectF thumb);
         Scrollbars.Track(rect, extent, 6, 1, out RectF track);
         float x = thumb.X + 3, y = thumb.Y + 5;
 
-        app.OnEvent(host.Ui, new PlatformEvent { Kind = PlatformEventKind.PointerDown, Button = PointerButton.Left, X = x, Y = y, Clicks = 1 });
+        app.OnEvent(host.Ui, new PlatformEvent
+        {
+            Kind = PlatformEventKind.PointerDown,
+            Button = PointerButton.Left,
+            X = x,
+            Y = y,
+            Clicks = 1,
+        });
         app.OnEventsHandled(host.Ui);
         host.Frame();
-        await Assert.That(app.T.DraggingScrollbar).IsTrue();
+        await Assert.That(app.AppTree.DraggingScrollbar).IsTrue();
 
         // A 1000 Hz mouse: eight moves arrive in one batch, each hundreds of pages from the last.
         int renders = app.RenderStats.RenderCount;
         float travel = track.Height - thumb.Height;
-        for (int k = 1; k <= 8; k++)
-            app.OnEvent(host.Ui, new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y + travel * k / 16 });
+        for (int move = 1; move <= 8; move++)
+        {
+            app.OnEvent(host.Ui, new PlatformEvent
+            {
+                Kind = PlatformEventKind.PointerMove,
+                X = x,
+                Y = y + travel * move / 16,
+            });
+        }
+
         await Assert.That(app.RenderStats.RenderCount).IsEqualTo(renders);  // not once per move
         app.OnEventsHandled(host.Ui);
         await Assert.That(app.RenderStats.RenderCount).IsEqualTo(renders + 1); // once, for the last position
@@ -288,8 +332,16 @@ public class ScrollbarTests
         // More moves before anything new was presented: nothing is sent; the app asks for a wake-up.
         renders = app.RenderStats.RenderCount;
         int queued = host.Queue.Count;
-        for (int k = 9; k <= 12; k++)
-            app.OnEvent(host.Ui, new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y + travel * k / 16 });
+        for (int move = 9; move <= 12; move++)
+        {
+            app.OnEvent(host.Ui, new PlatformEvent
+            {
+                Kind = PlatformEventKind.PointerMove,
+                X = x,
+                Y = y + travel * move / 16,
+            });
+        }
+
         app.OnEventsHandled(host.Ui);
         await Assert.That(app.RenderStats.RenderCount).IsEqualTo(renders);
         await Assert.That(host.Queue.Count).IsEqualTo(queued);
@@ -300,7 +352,9 @@ public class ScrollbarTests
         float offset = (float)Scrollbars.OffsetForThumb(rect, extent, 6, 1, thumb.Y + travel / 2);
         await Assert.That(host.Compositor.GetScrollOffset(list, host.Clock.Now).Y).IsEqualTo(offset).Within(0.5f);
         for (float dy = 5; dy < ListHeight; dy += Row)
+        {
             await Assert.That(host.Snapshot.HitTest(rect.X + 20, rect.Y + dy)).IsNotEqualTo(list);
+        }
 
         // After the next present (the wake-up), the latest position goes out with its rows.
         app.OnEventsHandled(host.Ui);
@@ -309,21 +363,33 @@ public class ScrollbarTests
         offset = (float)Scrollbars.OffsetForThumb(rect, extent, 6, 1, thumb.Y + travel * 12 / 16);
         await Assert.That(host.Compositor.GetScrollOffset(list, host.Clock.Now).Y).IsEqualTo(offset).Within(0.5f);
         for (float dy = 5; dy < ListHeight; dy += Row)
+        {
             await Assert.That(host.Snapshot.HitTest(rect.X + 20, rect.Y + dy)).IsNotEqualTo(list);
+        }
 
-        app.OnEvent(host.Ui, new PlatformEvent { Kind = PlatformEventKind.PointerUp, Button = PointerButton.Left, X = x, Y = y + travel * 12 / 16, Clicks = 1 });
+        app.OnEvent(host.Ui, new PlatformEvent
+        {
+            Kind = PlatformEventKind.PointerUp,
+            Button = PointerButton.Left,
+            X = x,
+            Y = y + travel * 12 / 16,
+            Clicks = 1,
+        });
         app.OnEventsHandled(host.Ui);
         host.Frame();
-        await Assert.That(app.T.DraggingScrollbar).IsFalse();
+        await Assert.That(app.AppTree.DraggingScrollbar).IsFalse();
     }
 
     private sealed class ListApp : UiApp<Msg>
     {
-        public ElementTree<Msg> T => Tree;
+        public ElementTree<Msg> AppTree => Tree;
         protected override void Render(Ui<Msg> ui)
         {
             using var rows = ui.Column().Key(2).Height(ListHeight).Virtualize(ManyRows, Row).Scrollbars().Begin();
-            for (int i = rows.First; i < rows.End; i++) ui.Text("Row").Key(i).HoverFill(ColorF.Black);
+            for (int i = rows.First; i < rows.End; i++)
+            {
+                ui.Text("Row").Key(i).HoverFill(ColorF.Black);
+            }
         }
         protected override void Update(UiContext ui, Msg message) { }
     }
@@ -346,7 +412,11 @@ public class ScrollbarTests
         public void Frame()
         {
             Queue.Commit();
-            while (Queue.TryDequeue(out CompositorCommand c)) Compositor.Apply(c);
+            while (Queue.TryDequeue(out CompositorCommand command))
+            {
+                Compositor.Apply(command);
+            }
+
             Compositor.Tick(Clock.Now);
             Compositor.BuildScene(Scene, Clock.Now);
             Compositor.WriteSnapshot(Snapshot, Clock.Now);

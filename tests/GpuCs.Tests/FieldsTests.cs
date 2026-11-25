@@ -9,17 +9,18 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-public readonly record struct FdMsg(int Kind);
+public readonly record struct FieldsMsg(int Kind);
 
 // Fields together: a number, a decimal, a password, a date and a colour, in a form.
-internal sealed class FieldsApp : UiApp<FdMsg>
+internal sealed class FieldsApp : UiApp<FieldsMsg>
 {
     public const int Width = 560, Height = 520;
     public static readonly CultureInfo Culture = MondayFirst();
     public readonly NumberState Quantity = new(3, 0, 20);
     public readonly NumberState Price = new(9.5, 0, 1000, 0.25, decimals: 2);
     public readonly TextEditor Password = new();
-    public readonly DateState Start = new(new DateOnly(2026, 11, 14), new DateOnly(2026, 1, 1), new DateOnly(2027, 6, 30), Culture)
+    public readonly DateState Start = new(new DateOnly(2026, 11, 14), new DateOnly(2026, 1, 1),
+        new DateOnly(2027, 6, 30), Culture)
     {
         Today = new DateOnly(2026, 11, 10),
     };
@@ -30,45 +31,68 @@ internal sealed class FieldsApp : UiApp<FdMsg>
     // Globalization is invariant (no culture data ships): weeks there start on Sunday, so set Monday by hand.
     private static CultureInfo MondayFirst()
     {
-        var c = (CultureInfo)CultureInfo.InvariantCulture.Clone();
-        c.DateTimeFormat.FirstDayOfWeek = DayOfWeek.Monday;
-        return c;
+        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        culture.DateTimeFormat.FirstDayOfWeek = DayOfWeek.Monday;
+        return culture;
     }
 
-    protected override void Render(Ui<FdMsg> ui)
+    protected override void Render(Ui<FieldsMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(24);
         using (ui.Column().Key(1).Gap(12).Begin())
         {
-            using (Field(ui, 1, "Quantity")) ui.NumberField(Quantity, new FdMsg(1)).Key(2).Width(120).Label("Quantity");
-            using (Field(ui, 2, "Price")) ui.NumberField(Price, new FdMsg(2)).Key(2).Width(140).Label("Price");
-            using (Field(ui, 3, "Password")) ui.PasswordField(Password, "Required", Revealed, new FdMsg(3)).Key(2).Width(220).Label("Password");
-            using (Field(ui, 4, "Start date")) ui.DateField(Start, new FdMsg(4)).Key(2).Width(180).Label("Start date");
-            using (Field(ui, 5, "Accent")) ui.ColorField(Accent, new FdMsg(5)).Key(2).Width(160).Label("Accent");
+            using (Field(ui, 1, "Quantity"))
+            {
+                ui.NumberField(Quantity, new FieldsMsg(1)).Key(2).Width(120).Label("Quantity");
+            }
+
+            using (Field(ui, 2, "Price"))
+            {
+                ui.NumberField(Price, new FieldsMsg(2)).Key(2).Width(140).Label("Price");
+            }
+
+            using (Field(ui, 3, "Password"))
+            {
+                ui.PasswordField(Password, "Required", Revealed, new FieldsMsg(3)).Key(2).Width(220).Label("Password");
+            }
+
+            using (Field(ui, 4, "Start date"))
+            {
+                ui.DateField(Start, new FieldsMsg(4)).Key(2).Width(180).Label("Start date");
+            }
+
+            using (Field(ui, 5, "Accent"))
+            {
+                ui.ColorField(Accent, new FieldsMsg(5)).Key(2).Width(160).Label("Accent");
+            }
         }
     }
 
-    private static ChildScope<FdMsg> Field(Ui<FdMsg> ui, int key, string label)
+    private static ChildScope<FieldsMsg> Field(Ui<FieldsMsg> ui, int key, string label)
     {
-        ChildScope<FdMsg> row = ui.Row().Key(key).Gap(16).AlignItems(Align.Center).Begin();
+        ChildScope<FieldsMsg> row = ui.Row().Key(key).Gap(16).AlignItems(Align.Center).Begin();
         ui.Text(label).Key(1).Width(100).Role(Role.Decoration);
         return row;
     }
 
-    protected override void Update(UiContext ctx, FdMsg msg)
+    protected override void Update(UiContext ctx, FieldsMsg msg)
     {
         Counts[msg.Kind]++;
-        if (msg.Kind == 3) Revealed = !Revealed;
+        if (msg.Kind == 3)
+        {
+            Revealed = !Revealed;
+        }
     }
 }
 
 public class FieldsTests
 {
     private static HeadlessHost Open(FieldsApp app, FontLibrary fonts, float scale = 1) =>
-        new(app, new HeadlessOptions { Width = FieldsApp.Width, Height = FieldsApp.Height, Scale = scale, Fonts = fonts });
+        new(app,
+            new HeadlessOptions { Width = FieldsApp.Width, Height = FieldsApp.Height, Scale = scale, Fonts = fonts });
 
-    private static void Press(HeadlessHost host, SemanticNode n) =>
-        host.Click(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+    private static void Press(HeadlessHost host, SemanticNode node) =>
+        host.Click(node.Bounds.X + node.Bounds.Width / 2, node.Bounds.Y + node.Bounds.Height / 2);
 
     private static void SelectAllAndType(HeadlessHost host, string text)
     {
@@ -215,10 +239,12 @@ public class FieldsTests
         host.Key(Keys.Right);              // Monday 30th
         host.Key(Keys.Right);              // Tuesday 1 December: the month turns
         host.Settle();
-        await Assert.That(host.Find("Tuesday, 1 December 2026", Role.TableCell).State.HasFlag(SemanticState.Focused)).IsTrue();
+        await Assert.That(host.Find("Tuesday, 1 December 2026", Role.TableCell).State.HasFlag(SemanticState.Focused))
+            .IsTrue();
         host.Key(Keys.PageDown, KeyModifiers.Shift); // a year on: held at the end of the range, 30 June 2027
         host.Settle();
-        await Assert.That(host.Find("Wednesday, 30 June 2027", Role.TableCell).State.HasFlag(SemanticState.Focused)).IsTrue();
+        await Assert.That(host.Find("Wednesday, 30 June 2027", Role.TableCell).State.HasFlag(SemanticState.Focused))
+            .IsTrue();
         host.Key(Keys.PageUp);             // 30 May 2027
         host.Settle();
         host.Key(Keys.Enter);              // picks it: closed, focus back on the field
@@ -262,10 +288,15 @@ public class FieldsTests
         // Out of the range: January 2026 has no previous month, and the days before it can't be picked.
         host.Click("Start date", Role.ComboBox);
         host.Settle();
-        for (int i = 0; i < 12; i++) host.Click("Previous month", Role.Button);
+        for (int i = 0; i < 12; i++)
+        {
+            host.Click("Previous month", Role.Button);
+        }
+
         host.Settle();
         await Assert.That(host.Find("Previous month", Role.Button).State.HasFlag(SemanticState.Disabled)).IsTrue();
-        await Assert.That(host.Find("Wednesday, 31 December 2025", Role.TableCell).State.HasFlag(SemanticState.Disabled)).IsTrue();
+        SemanticNode lastOfYear = host.Find("Wednesday, 31 December 2025", Role.TableCell);
+        await Assert.That(lastOfYear.State.HasFlag(SemanticState.Disabled)).IsTrue();
         host.Click("Wednesday, 31 December 2025", Role.TableCell);
         host.Settle();
         await Assert.That(app.Start.Value).IsEqualTo(new DateOnly(2026, 10, 3));
@@ -368,11 +399,19 @@ public class FieldsTests
     [Test, NotInParallel("atspi")]
     public async Task ScreenReadersSeeSpinButtonsPasswordsACalendarAndAColourButton()
     {
-        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("AT-SPI is Linux only");
+        }
+
         using FontLibrary fonts = Headless.BundledFonts();
         using var host = new HeadlessHost(new FieldsApp(), new HeadlessOptions
         {
-            Width = FieldsApp.Width, Height = FieldsApp.Height, Fonts = fonts, Render = false, Accessibility = true,
+            Width = FieldsApp.Width,
+            Height = FieldsApp.Height,
+            Fonts = fonts,
+            Render = false,
+            Accessibility = true,
         });
         var (code, log) = AccessibilityTests.RunAtSpi(host, "fields");
         await Assert.That(code).IsEqualTo(0).Because(log);
@@ -418,7 +457,8 @@ public class FieldsTests
         SemanticNode quantity = host.Find("Quantity", Role.SpinButton);
         RectF box = quantity.Bounds;
         float sx = box.Right + 12, sy = box.Y + box.Height / 4;
-        SemanticNode dateField = host.Find("Start date", Role.ComboBox), colorField = host.Find("Accent", Role.ComboBox);
+        SemanticNode dateField = host.Find("Start date", Role.ComboBox),
+            colorField = host.Find("Accent", Role.ComboBox);
         SemanticNode password = host.Find("Password", Role.PasswordText);
         Press(host, colorField); // the square's place, found once: finding reads the whole tree
         host.Settle();
@@ -459,8 +499,16 @@ public class FieldsTests
             host.Settle();
             host.PointerMove(px, py);
             host.PointerDown(px, py);
-            for (int i = 1; i <= 6; i++) host.PointerMove(px + i * 10, py + i * 5);
-            for (int i = 5; i >= 0; i--) host.PointerMove(px + i * 10, py + i * 5);
+            for (int i = 1; i <= 6; i++)
+            {
+                host.PointerMove(px + i * 10, py + i * 5);
+            }
+
+            for (int i = 5; i >= 0; i--)
+            {
+                host.PointerMove(px + i * 10, py + i * 5);
+            }
+
             host.PointerUp(px, py);
             host.Settle();
             host.Key(Keys.Tab);
@@ -469,9 +517,18 @@ public class FieldsTests
             host.Key(Keys.Escape);
             host.Settle();
         }
-        for (int i = 0; i < 20; i++) Round();
+
+        for (int i = 0; i < 20; i++)
+        {
+            Round();
+        }
+
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++) Round();
+        for (int i = 0; i < 20; i++)
+        {
+            Round();
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(app.Quantity.Value).IsEqualTo(8);
         await Assert.That(app.Password.Text.ToString()).IsEqualTo("");
@@ -497,11 +554,16 @@ public class FieldsTests
                 ui.Button(Msg.Toggle, "Send invite", ButtonKind.Primary).Key(1);
                 ui.Box().Key(2).Height(170);
                 using (ui.Field("Email address", error, "They get a link to join.").Key("email").Width(260).Begin())
+                {
                     ui.TextField(email, "name@example.com").Key(1);
+                }
+
                 ui.Box().Key(3).Height(8);
             }
-        }, _ => error = "Enter an email address like name@example.com.") { Theme = Theme.Light };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 360, Height = 300, Fonts = fonts, Render = false });
+        }, _ => error = "Enter an email address like name@example.com.")
+        { Theme = Theme.Light };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 360, Height = 300, Fonts = fonts, Render = false });
         host.Settle();
 
         SemanticNode field = host.Find("Email address"); // the field, not its label

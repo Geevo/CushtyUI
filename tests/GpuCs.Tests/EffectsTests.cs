@@ -5,8 +5,8 @@ using GpuCs.Diagnostics;
 using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Platform;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
@@ -14,8 +14,8 @@ namespace GpuCs.Tests;
 
 public class EffectsTests
 {
-    private static HeadlessHost Host(Action<Ui<Msg>> render, int w = 400, int h = 300, float scale = 1) =>
-        new(new SceneApp(render), new HeadlessOptions { Width = w, Height = h, Scale = scale });
+    private static HeadlessHost Host(Action<Ui<Msg>> render, int width = 400, int height = 300, float scale = 1) =>
+        new(new SceneApp(render), new HeadlessOptions { Width = width, Height = height, Scale = scale });
 
     [Test]
     [Arguments(1f)]
@@ -49,26 +49,27 @@ public class EffectsTests
     [Arguments(12f, 2f)]
     public async Task AShadowEdgeIsTheGaussianIntegral(float blur, float scale)
     {
-        const float a = 0.6f, boxX = 60, boxW = 200;
+        const float Alpha = 0.6f, BoxX = 60, BoxWidth = 200;
         using var host = Host(ui =>
         {
             ui.Root.Fill(ColorF.White);
-            ui.Box().Absolute(boxX, 40).Size(boxW, 200).Shadow(0, 0, blur, new ColorF(0, 0, 0, a));
+            ui.Box().Absolute(BoxX, 40).Size(BoxWidth, 200).Shadow(0, 0, blur, new ColorF(0, 0, 0, Alpha));
         }, 400, 280, scale);
         host.Settle();
         RgbaImage img = host.Capture();
         double sigma = blur / 2.0, worst = 0;
         int y = (int)(140 * scale); // the middle of the box's height
-        for (int px = (int)((boxX + boxW) * scale); px < (int)((boxX + boxW + 3 * blur) * scale); px++)
+        for (int px = (int)((BoxX + BoxWidth) * scale); px < (int)((BoxX + BoxWidth + 3 * blur) * scale); px++)
         {
-            double d = (px + 0.5) / scale - (boxX + boxW);
-            double alpha = a * 0.5 * Erfc(d / (sigma * Math.Sqrt(2)));
+            double distance = (px + 0.5) / scale - (BoxX + BoxWidth);
+            double alpha = Alpha * 0.5 * Erfc(distance / (sigma * Math.Sqrt(2)));
             double expected = 255 * (1 - alpha);
             worst = Math.Max(worst, Math.Abs(img.Pixel(px, y)[0] - expected));
         }
+
         await Assert.That(worst).IsLessThanOrEqualTo(3.0);
         // Under the box itself: cut out, the white shows through.
-        await Assert.That(img.Pixel((int)((boxX + 20) * scale), y)[0]).IsEqualTo((byte)255);
+        await Assert.That(img.Pixel((int)((BoxX + 20) * scale), y)[0]).IsEqualTo((byte)255);
     }
 
     [Test]
@@ -81,7 +82,11 @@ public class EffectsTests
         {
             ui.Root.Fill(new ColorF(0, 0, 0));
             ui.Box().Absolute(20, 20).Size(200, 200).Radius(100).RadialGradient(white, white.WithAlpha(0));
-            ui.Box().Absolute(240, 20).Size(200, 200).Radius(100).RadialGradient(white, white.WithAlpha(0), toEdges: true);
+            ui.Box()
+                .Absolute(240, 20)
+                .Size(200, 200)
+                .Radius(100)
+                .RadialGradient(white, white.WithAlpha(0), toEdges: true);
         }, 460, 240, 1);
         host.Settle();
         RgbaImage img = host.Capture();
@@ -95,10 +100,12 @@ public class EffectsTests
     // Abramowitz and Stegun 7.1.26 is too coarse; this is the complementary error function to 1e-7.
     private static double Erfc(double x)
     {
-        double z = Math.Abs(x), t = 1 / (1 + 0.5 * z);
-        double r = t * Math.Exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806
-            + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
-        return x >= 0 ? r : 2 - r;
+        double magnitude = Math.Abs(x), factor = 1 / (1 + 0.5 * magnitude);
+        double polynomial = factor * (1.00002368 + factor * (0.37409196 + factor * (0.09678418 + factor * (-0.18628806
+            + factor * (0.27886807 + factor * (-1.13520398 + factor * (1.48851587 + factor * (-0.82215223
+            + factor * 0.17087277))))))));
+        double result = factor * Math.Exp(-magnitude * magnitude - 1.26551223 + polynomial);
+        return x >= 0 ? result : 2 - result;
     }
 
     [Test]
@@ -106,29 +113,47 @@ public class EffectsTests
     [Arguments(-3, 11)]
     public async Task ShadowsGradientsAndIconsMoveUnchangedByAnIntegerTranslation(int dx, int dy)
     {
-        void Both(Ui<Msg> ui, float ox, float oy)
+        static void Both(Ui<Msg> ui, float ox, float oy)
         {
             Scenes.Effects(ui, ox, oy);
             using (ui.Row().Absolute(0, 166).Gap(8).Begin()) // placed in the padded root: it moves with it
-                foreach (VectorPath p in Icons.All)
-                    ui.Icon(p).Size(20, 20).TextColor(new ColorF(0.1f, 0.1f, 0.2f)).Role(Role.Decoration);
+            {
+                foreach (VectorPath path in Icons.All)
+                {
+                    ui.Icon(path).Size(20, 20).TextColor(new ColorF(0.1f, 0.1f, 0.2f)).Role(Role.Decoration);
+                }
+            }
         }
-        using var a = Host(ui => Both(ui, 0, 0), 420, 240);
-        using var b = Host(ui => Both(ui, dx, dy), 420, 240);
-        a.Settle();
-        b.Settle();
-        RgbaImage ia = a.Capture(), ib = b.Capture();
+
+        using var original = Host(ui => Both(ui, 0, 0), 420, 240);
+        using var moved = Host(ui => Both(ui, dx, dy), 420, 240);
+        original.Settle();
+        moved.Settle();
+        RgbaImage ia = original.Capture(), ib = moved.Capture();
         int compared = 0, differing = 0;
         // Away from the right and bottom edges, which the padding moves the content towards.
         for (int y = 30; y < ia.Height - 20; y++)
+        {
             for (int x = 30; x < ia.Width - 20; x++)
             {
                 compared++;
-                Span<byte> p = ia.Pixel(x, y), q = ib.Pixel(x + dx, y + dy);
-                for (int c = 0; c < 4; c++)
-                    if (Math.Abs(p[c] - q[c]) > 1) { differing++; break; }
+                Span<byte> pixel = ia.Pixel(x, y), movedPixel = ib.Pixel(x + dx, y + dy);
+                for (int channel = 0; channel < 4; channel++)
+                {
+                    if (Math.Abs(pixel[channel] - movedPixel[channel]) > 1)
+                    {
+                        differing++;
+                        break;
+                    }
+                }
             }
-        if (differing > 0) Headless.SaveFailure($"effects-translate{dx}_{dy}", ia, ib);
+        }
+
+        if (differing > 0)
+        {
+            Headless.SaveFailure($"effects-translate{dx}_{dy}", ia, ib);
+        }
+
         await Assert.That(compared).IsGreaterThan(60_000);
         await Assert.That(differing).IsEqualTo(0);
     }
@@ -137,13 +162,17 @@ public class EffectsTests
     public async Task AShadowAndGradientChangeAnimateThenSettleToTheirTarget()
     {
         bool raised = false;
-        void Card(Ui<Msg> ui, bool up)
+        static void Card(Ui<Msg> ui, bool up)
         {
             ui.Root.Padding(40).Fill(new ColorF(0.93f, 0.94f, 0.96f));
             ui.Box().Size(120, 80).Radius(10).Animate(SpringSpec.Smooth)
-                .LinearGradient(up ? new ColorF(0.3f, 0.55f, 1f) : new ColorF(0.9f, 0.9f, 0.9f), up ? new ColorF(0.5f, 0.2f, 0.8f) : ColorF.White, up ? 90 : 180)
+                .LinearGradient(
+                    up ? new ColorF(0.3f, 0.55f, 1f) : new ColorF(0.9f, 0.9f, 0.9f),
+                    up ? new ColorF(0.5f, 0.2f, 0.8f) : ColorF.White,
+                    up ? 90 : 180)
                 .Shadow(0, up ? 12 : 2, up ? 28 : 4, new ColorF(0, 0, 0, up ? 0.4f : 0.2f));
         }
+
         var app = new SceneApp(ui => Card(ui, raised));
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 240, Height = 200 });
         host.Settle();
@@ -174,8 +203,11 @@ public class EffectsTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Padding(40).Fill(ColorF.White);
-            Element<Msg> e = ui.Box().Size(100, 60).Fill(ColorF.White).Animate(SpringSpec.Smooth);
-            if (shadow) e.Shadow(0, 8, 16, new ColorF(0, 0, 0, 0.5f));
+            Element<Msg> box = ui.Box().Size(100, 60).Fill(ColorF.White).Animate(SpringSpec.Smooth);
+            if (shadow)
+            {
+                box.Shadow(0, 8, 16, new ColorF(0, 0, 0, 0.5f));
+            }
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 200, Height = 180 });
         host.Settle();
@@ -201,13 +233,29 @@ public class EffectsTests
         {
             ui.Root.Padding(24).Gap(16).Fill(new ColorF(0.93f, 0.94f, 0.96f));
             using (ui.Row().Gap(16).Begin())
+            {
                 for (int i = 0; i < 6; i++)
+                {
                     ui.Box().Key(i + 1).Size(80, 60).Radius(10).Animate(SpringSpec.Smooth)
-                        .LinearGradient(raised ? Scenes.Accent : ColorF.White, raised ? new ColorF(0.5f, 0.2f, 0.8f) : new ColorF(0.9f, 0.9f, 0.9f), raised ? 90 : 180)
+                        .LinearGradient(
+                            raised ? Scenes.Accent : ColorF.White,
+                            raised ? new ColorF(0.5f, 0.2f, 0.8f) : new ColorF(0.9f, 0.9f, 0.9f),
+                            raised ? 90 : 180)
                         .Shadow(0, raised ? 12 : 2, raised ? 28 : 4, new ColorF(0, 0, 0, raised ? 0.4f : 0.2f));
+                }
+            }
+
             using (ui.Row().Gap(8).Begin())
-                foreach (VectorPath p in Icons.All)
-                    ui.Icon(p).Size(24, 24).TextColor(raised ? Scenes.Accent : Scenes.Panel).Animate(SpringSpec.Smooth).Role(Role.Decoration);
+            {
+                foreach (VectorPath path in Icons.All)
+                {
+                    ui.Icon(path)
+                        .Size(24, 24)
+                        .TextColor(raised ? Scenes.Accent : Scenes.Panel)
+                        .Animate(SpringSpec.Smooth)
+                        .Role(Role.Decoration);
+                }
+            }
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 640, Height = 200 });
         host.Settle();
@@ -222,11 +270,20 @@ public class EffectsTests
             {
                 host.Clock.Set(host.Now + 1.0 / 60);
                 long before = GC.GetAllocatedBytesForCurrentThread();
-                using (NoGc.Region()) host.Pump(); // the change (Render, sync, commands) and every frame of the motion
-                if (round >= 2) worst = Math.Max(worst, GC.GetAllocatedBytesForCurrentThread() - before);
+                using (NoGc.Region())
+                {
+                    host.Pump(); // the change (Render, sync, commands) and every frame of the motion
+                }
+
+                if (round >= 2)
+                {
+                    worst = Math.Max(worst, GC.GetAllocatedBytesForCurrentThread() - before);
+                }
             }
+
             frames += host.FramesRendered - start;
         }
+
         await Assert.That(frames).IsGreaterThan(150); // it moved on (nearly) every step
         await Allocations.AssertNone(worst);
     }
@@ -238,12 +295,24 @@ public class EffectsTests
         using var host = Host(ui =>
         {
             using (var rows = ui.Column().Key(1).Grow().Virtualize(500, 32).Begin())
+            {
                 for (int i = rows.First; i < rows.End; i++)
+                {
                     using (ui.Row().Key(i).Height(32).Gap(8).Padding(4).Begin())
                     {
-                        ui.Icon(Icons.All[i % Icons.All.Length]).Size(24, 24).TextColor(Scenes.Accent).Role(Role.Decoration);
-                        ui.Box().Grow().Height(24).Radius(4).Fill(Scenes.Panel).Shadow(0, 2, 6, new ColorF(0, 0, 0, 0.3f));
+                        ui.Icon(Icons.All[i % Icons.All.Length])
+                            .Size(24, 24)
+                            .TextColor(Scenes.Accent)
+                            .Role(Role.Decoration);
+                        ui.Box()
+                            .Grow()
+                            .Height(24)
+                            .Radius(4)
+                            .Fill(Scenes.Panel)
+                            .Shadow(0, 2, 6, new ColorF(0, 0, 0, 0.3f));
                     }
+                }
+            }
         }, 300, 300);
         host.Settle();
         long worst = 0;
@@ -252,22 +321,36 @@ public class EffectsTests
             host.Wheel(100, 150, 0, i < 120 ? 40 : -40);
             host.Clock.Set(host.Now + 1.0 / 60);
             long before = GC.GetAllocatedBytesForCurrentThread();
-            using (NoGc.Region()) host.Pump();
-            if (i >= 20) worst = Math.Max(worst, GC.GetAllocatedBytesForCurrentThread() - before);
+            using (NoGc.Region())
+            {
+                host.Pump();
+            }
+
+            if (i >= 20)
+            {
+                worst = Math.Max(worst, GC.GetAllocatedBytesForCurrentThread() - before);
+            }
         }
+
         await Assert.That(host.Compositor.Glyphs!.PathCount).IsEqualTo(Icons.All.Length);
         await Allocations.AssertNone(worst);
     }
 
-    private static int MaxDiff(RgbaImage a, RgbaImage b)
+    private static int MaxDiff(RgbaImage first, RgbaImage second)
     {
         int max = 0;
-        for (int y = 0; y < a.Height; y++)
-            for (int x = 0; x < a.Width; x++)
+        for (int y = 0; y < first.Height; y++)
+        {
+            for (int x = 0; x < first.Width; x++)
             {
-                Span<byte> p = a.Pixel(x, y), q = b.Pixel(x, y);
-                for (int c = 0; c < 4; c++) max = Math.Max(max, Math.Abs(p[c] - q[c]));
+                Span<byte> firstPixel = first.Pixel(x, y), secondPixel = second.Pixel(x, y);
+                for (int channel = 0; channel < 4; channel++)
+                {
+                    max = Math.Max(max, Math.Abs(firstPixel[channel] - secondPixel[channel]));
+                }
             }
+        }
+
         return max;
     }
 
@@ -306,6 +389,7 @@ public class EffectsTests
                 _ => '?',
             };
         }
+
         return new string(bands);
     }
 
@@ -313,7 +397,10 @@ public class EffectsTests
     public async Task ABorderOnOneSideDrawsOnlyThatSide()
     {
         // A 100x40 box at (20, 20), a 2 px line along its bottom and a 4 px one down its left.
-        RgbaImage img = Draw(ui => ui.Box().Size(100, 40).Fill(ColorF.White).Border(new Edges(4, 0, 0, 2), ColorF.Black));
+        RgbaImage img = Draw(ui => ui.Box()
+            .Size(100, 40)
+            .Fill(ColorF.White)
+            .Border(new Edges(4, 0, 0, 2), ColorF.Black));
         await Assert.That(Dark(img, 70, 59)).IsTrue();   // bottom
         await Assert.That(Dark(img, 70, 58)).IsTrue();
         await Assert.That(Dark(img, 70, 57)).IsFalse();
@@ -328,8 +415,16 @@ public class EffectsTests
     public async Task DashedAndDottedBordersBreakAlongEachSide()
     {
         // 2 px wide: dashes 6 px with 6 px gaps; dots 2 px with 2 px gaps, fitted to the 100 px side.
-        RgbaImage dashed = Draw(ui => ui.Box().Size(100, 40).Fill(ColorF.White).Border(2, ColorF.Black).BorderLine(BorderLine.Dashed));
-        RgbaImage dotted = Draw(ui => ui.Box().Size(100, 40).Fill(ColorF.White).Border(2, ColorF.Black).BorderLine(BorderLine.Dotted));
+        RgbaImage dashed = Draw(ui => ui.Box()
+            .Size(100, 40)
+            .Fill(ColorF.White)
+            .Border(2, ColorF.Black)
+            .BorderLine(BorderLine.Dashed));
+        RgbaImage dotted = Draw(ui => ui.Box()
+            .Size(100, 40)
+            .Fill(ColorF.White)
+            .Border(2, ColorF.Black)
+            .BorderLine(BorderLine.Dotted));
         RgbaImage solid = Draw(ui => ui.Box().Size(100, 40).Fill(ColorF.White).Border(2, ColorF.Black));
         await Assert.That(Runs(solid, 20)).IsEqualTo(1);
         int dashes = Runs(dashed, 20);
@@ -353,9 +448,14 @@ public class EffectsTests
         for (int x = 20; x < 120; x++)
         {
             bool dark = img.Pixel(x, y)[0] < 128;
-            if (dark && !inRun) runs++;
+            if (dark && !inRun)
+            {
+                runs++;
+            }
+
             inRun = dark;
         }
+
         return runs;
     }
 
@@ -368,7 +468,9 @@ public class EffectsTests
         RgbaImage img = Draw(ui =>
         {
             using (ui.Box().Size(100, 60).Radius(20).Clip().Begin())
+            {
                 ui.Box().Size(100, 60).Fill(ColorF.Black);
+            }
         });
         await Assert.That(img.Pixel(20, 20)[0]).IsEqualTo((byte)255); // the corner is cut away
         await Assert.That(img.Pixel(22, 22)[0]).IsGreaterThan((byte)200);
@@ -379,8 +481,16 @@ public class EffectsTests
         // The arc is antialiased: pixels along it are part-covered.
         int partial = 0;
         for (int y = 20; y < 40; y++)
+        {
             for (int x = 20; x < 40; x++)
-                if (img.Pixel(x, y)[0] is > 30 and < 225) partial++;
+            {
+                if (img.Pixel(x, y)[0] is > 30 and < 225)
+                {
+                    partial++;
+                }
+            }
+        }
+
         await Assert.That(partial).IsGreaterThanOrEqualTo(10);
     }
 

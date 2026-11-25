@@ -5,8 +5,8 @@ using GpuCs.Diagnostics;
 using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Scene;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
@@ -31,15 +31,19 @@ public class TextTreeTests
         ui.Root.AlignItems(Align.Start);
         ui.Text("hello").FontSize(10).Padding(4);
         tree.Update(ui, 0);
-        RectF r = tree.LayoutRect(tree.ChildAt(ElementTree<Msg>.RootVisualId, 0));
-        await Assert.That(r.Width).IsEqualTo(25f + 8);  // 5 chars × 5 px + padding
-        await Assert.That(r.Height).IsEqualTo(10f + 8); // one 10 px line + padding
+        RectF bounds = tree.LayoutRect(tree.ChildAt(ElementTree<Msg>.RootVisualId, 0));
+        await Assert.That(bounds.Width).IsEqualTo(25f + 8);  // 5 chars × 5 px + padding
+        await Assert.That(bounds.Height).IsEqualTo(10f + 8); // one 10 px line + padding
     }
 
     private static void RenderLabels(Ui<Msg> ui, int count, int changing)
     {
         ui.Reset(400, 300);
-        for (int i = 0; i < 20; i++) ui.Text("static label").Key(i);
+        for (int i = 0; i < 20; i++)
+        {
+            ui.Text("static label").Key(i);
+        }
+
         ui.Text($"{count} items, {changing:D3} changed").Key(100);
     }
 
@@ -61,6 +65,7 @@ public class TextTreeTests
             RenderLabels(ui, 5, 1);
             tree.Update(ui, 2 + i);
         }
+
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         await Allocations.AssertNone(allocated);
         await Assert.That(sink.Commands).IsEqualTo(0);
@@ -133,34 +138,50 @@ public class TextTreeTests
         var raster = new FakeRasterizer();
         var cache = new GlyphCache(raster, 256, 1024);
         var (tree, ui, sink) = Make(cache);
-        const string text = "the quick brown fox jumps over the lazy dog";
+        const string Sentence = "the quick brown fox jumps over the lazy dog";
         var scene = new SceneT();
-        double t = 0;
+        double time = 0;
         for (int frame = 0; frame <= 120; frame++)
         {
-            t = frame / 240.0;
+            time = frame / 240.0;
             ui.Reset(400, 300);
-            ui.Text(text).FontSize(12 + 36 * frame / 120f);
-            tree.Update(ui, t);
-            sink.Compositor.BuildScene(scene, t);
+            ui.Text(Sentence).FontSize(12 + 36 * frame / 120f);
+            tree.Update(ui, time);
+            sink.Compositor.BuildScene(scene, time);
         }
-        Console.WriteLine($"[font-size animation] rasterizations {raster.Calls}, resets {cache.Resets}, glyphs cached {cache.GlyphCount}");
+
+        Console.WriteLine($"[font-size animation] rasterizations {raster.Calls}, resets {cache.Resets}, "
+            + $"glyphs cached {cache.GlyphCount}");
         await Assert.That(cache.Resets).IsEqualTo(0);
         await Assert.That(raster.Calls).IsLessThan(700);
 
         // Still moving: drawn from a bucket, scaled and unsnapped.
         int scaled = 0;
-        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph && q.GlyphScale != 0) scaled++;
+        foreach (ref readonly QuadPrimitive quad in scene.Quads)
+        {
+            if (quad.Kind == QuadPrimitive.KindGlyph && quad.GlyphScale != 0)
+            {
+                scaled++;
+            }
+        }
+
         await Assert.That(scaled).IsGreaterThan(0);
 
         // Once it stops, one more frame comes due and draws every glyph at its exact size.
-        double due = sink.Compositor.NextDeadline(t);
-        await Assert.That(due).IsLessThanOrEqualTo(t + Compositor.FontSizeSettle + 1e-9);
+        double due = sink.Compositor.NextDeadline(time);
+        await Assert.That(due).IsLessThanOrEqualTo(time + Compositor.FontSizeSettle + 1e-9);
         sink.Compositor.CheckTimers(due);
         await Assert.That(sink.Compositor.NeedsRedraw).IsTrue();
         sink.Compositor.BuildScene(scene, due);
         int unsharp = 0;
-        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph && q.GlyphScale != 0) unsharp++;
+        foreach (ref readonly QuadPrimitive quad in scene.Quads)
+        {
+            if (quad.Kind == QuadPrimitive.KindGlyph && quad.GlyphScale != 0)
+            {
+                unsharp++;
+            }
+        }
+
         await Assert.That(unsharp).IsEqualTo(0);
         await Assert.That(sink.Compositor.NextDeadline(due)).IsEqualTo(double.PositiveInfinity);
     }
@@ -171,10 +192,23 @@ public class TextTreeTests
         var cache = new GlyphCache(new FakeRasterizer(), 256, 1024);
         var (tree, ui, sink) = Make(cache);
         var scene = new SceneT();
-        ui.Reset(400, 300); ui.Text("abc").FontSize(14); tree.Update(ui, 0); sink.Compositor.BuildScene(scene, 0);
-        ui.Reset(400, 300); ui.Text("abc").FontSize(18); tree.Update(ui, 5); sink.Compositor.BuildScene(scene, 5);
+        ui.Reset(400, 300);
+        ui.Text("abc").FontSize(14);
+        tree.Update(ui, 0);
+        sink.Compositor.BuildScene(scene, 0);
+        ui.Reset(400, 300);
+        ui.Text("abc").FontSize(18);
+        tree.Update(ui, 5);
+        sink.Compositor.BuildScene(scene, 5);
         int unsharp = 0;
-        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph && q.GlyphScale != 0) unsharp++;
+        foreach (ref readonly QuadPrimitive quad in scene.Quads)
+        {
+            if (quad.Kind == QuadPrimitive.KindGlyph && quad.GlyphScale != 0)
+            {
+                unsharp++;
+            }
+        }
+
         await Assert.That(unsharp).IsEqualTo(0);
         await Assert.That(sink.Compositor.NextDeadline(5)).IsEqualTo(double.PositiveInfinity);
     }
@@ -191,7 +225,14 @@ public class TextTreeTests
         sink.Compositor.BuildScene(scene, 0);
         await Assert.That(sink.Compositor.LastGlyphCount).IsEqualTo(4); // the space has no bitmap
         int glyphQuads = 0;
-        foreach (ref readonly QuadPrimitive q in scene.Quads) if (q.Kind == QuadPrimitive.KindGlyph) glyphQuads++;
+        foreach (ref readonly QuadPrimitive quad in scene.Quads)
+        {
+            if (quad.Kind == QuadPrimitive.KindGlyph)
+            {
+                glyphQuads++;
+            }
+        }
+
         await Assert.That(glyphQuads).IsEqualTo(4);
         await Assert.That(cache.GlyphCount).IsGreaterThanOrEqualTo(2);
     }
@@ -200,13 +241,13 @@ public class TextTreeTests
     public async Task AGlyphLargerThanTheAtlasIsDroppedWithoutClearing()
     {
         var cache = new GlyphCache(new FakeRasterizer(), 64, 128);
-        GlyphEntry a = cache.Get(FontId.Regular, 'a', 20, 0);
+        GlyphEntry small = cache.Get(FontId.Regular, 'a', 20, 0);
         // 400 px: 160×280 texels, more than a 128² page can ever hold.
         GlyphEntry huge = cache.Get(FontId.Regular, 'b', 400, 0);
         await Assert.That(huge.Width).IsEqualTo((ushort)0);
         await Assert.That(cache.Oversized).IsEqualTo(1);
         await Assert.That(cache.Resets).IsEqualTo(0);
-        await Assert.That(cache.Get(FontId.Regular, 'a', 20, 0)).IsEqualTo(a); // still cached, atlas intact
+        await Assert.That(cache.Get(FontId.Regular, 'a', 20, 0)).IsEqualTo(small); // still cached, atlas intact
         cache.Get(FontId.Regular, 'b', 400, 0);
         await Assert.That(cache.Oversized).IsEqualTo(1); // the miss is cached too
     }
@@ -221,14 +262,26 @@ public class TextTreeTests
         cache.Get(FontId.Regular, 'a', 20, 0); // 8×14 texels plus padding
         await Assert.That(cache.Gray.UsedHeight).IsEqualTo(15);
         int version = cache.Gray.Version;
-        for (uint g = 'a'; g < 'a' + 60; g++) cache.Get(FontId.Regular, g, 20 + g % 7, (int)(g % 4));
+        for (uint glyph = 'a'; glyph < 'a' + 60; glyph++)
+        {
+            cache.Get(FontId.Regular, glyph, 20 + glyph % 7, (int)(glyph % 4));
+        }
+
         await Assert.That(cache.Gray.Version).IsNotEqualTo(version); // it grew
         await Assert.That(cache.Resets).IsEqualTo(0);
         AtlasPage page = cache.Gray;
         int lastInk = -1;
         for (int y = 0; y < page.Size; y++)
+        {
             for (int x = 0; x < page.Size; x++)
-                if (page.Pixels[y * page.Size + x] != 0) lastInk = y;
+            {
+                if (page.Pixels[y * page.Size + x] != 0)
+                {
+                    lastInk = y;
+                }
+            }
+        }
+
         await Assert.That(lastInk).IsLessThan(page.UsedHeight);
         await Assert.That(page.UsedHeight).IsLessThan(page.Size); // the upload is smaller than the page
     }
@@ -245,8 +298,8 @@ public class TextTreeTests
         await Assert.That(cache.Color).IsNotNull();
         await Assert.That(cache.Color!.BytesPerPixel).IsEqualTo(4);
         await Assert.That(cache.Color.Pixels.Length).IsEqualTo(32 * 32 * 4);
-        await Assert.That(cache.Color.TryTakeDirty(out _, out _, out int w, out int h)).IsTrue();
-        await Assert.That((w, h)).IsEqualTo((color.Width, color.Height));
+        await Assert.That(cache.Color.TryTakeDirty(out _, out _, out int width, out int height)).IsTrue();
+        await Assert.That((width, height)).IsEqualTo((color.Width, color.Height));
         // Both glyphs start at the origin of their own page.
         await Assert.That((gray.X, gray.Y, color.X, color.Y)).IsEqualTo(((ushort)0, (ushort)0, (ushort)0, (ushort)0));
 
@@ -258,11 +311,19 @@ public class TextTreeTests
         var scene = new SceneT();
         sink.Compositor.BuildScene(scene, 0);
         int glyphQuads = 0, colorQuads = 0;
-        foreach (ref readonly QuadPrimitive q in scene.Quads)
+        foreach (ref readonly QuadPrimitive quad in scene.Quads)
         {
-            if (q.Kind == QuadPrimitive.KindGlyph) glyphQuads++;
-            if (q.Kind == QuadPrimitive.KindColorGlyph) colorQuads++;
+            if (quad.Kind == QuadPrimitive.KindGlyph)
+            {
+                glyphQuads++;
+            }
+
+            if (quad.Kind == QuadPrimitive.KindColorGlyph)
+            {
+                colorQuads++;
+            }
         }
+
         await Assert.That((glyphQuads, colorQuads)).IsEqualTo((1, 2));
     }
 
@@ -272,7 +333,11 @@ public class TextTreeTests
         var cache = new GlyphCache(new FakeRasterizer(), 64, 128, 32, 64);
         cache.Get(FontId.Regular, 'a', 20, 0);
         int grayVersion = cache.Gray.Version;
-        for (uint g = 0; g < 200; g++) cache.Get(FontId.Regular, FakeRasterizer.FirstColorGlyph + g, 24, 0);
+        for (uint glyph = 0; glyph < 200; glyph++)
+        {
+            cache.Get(FontId.Regular, FakeRasterizer.FirstColorGlyph + glyph, 24, 0);
+        }
+
         await Assert.That(cache.Color!.Size).IsEqualTo(64);
         await Assert.That(cache.Resets).IsGreaterThan(0);
         await Assert.That(cache.Gray.Version).IsGreaterThan(grayVersion); // cleared with it: entries point into both
@@ -284,7 +349,11 @@ public class TextTreeTests
     {
         var raster = new FakeRasterizer();
         var cache = new GlyphCache(raster, 64, 128);
-        for (uint g = 0; g < 2000; g++) cache.Get(FontId.Regular, g + 1000, 24, 0);
+        for (uint glyph = 0; glyph < 2000; glyph++)
+        {
+            cache.Get(FontId.Regular, glyph + 1000, 24, 0);
+        }
+
         await Assert.That(cache.Size).IsEqualTo(128);
         await Assert.That(cache.Pixels.Length).IsEqualTo(128 * 128);
         await Assert.That(cache.Resets).IsGreaterThan(0);
@@ -305,10 +374,14 @@ public class TextTreeTests
                 ui.Button(Msg.Toggle, "Refresh").Key(1);
                 ui.Text($"{renders++} renders").Key(2);
                 for (int i = 0; i < names.Length; i++)
+                {
                     ui.Button(Msg.None, "Remove", ButtonKind.Link).Key(10 + i).Label(ui.Format($"Remove {names[i]}"));
+                }
             }
-        }) { Theme = Theme.Light };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 240, Fonts = fonts, Render = false });
+        })
+        { Theme = Theme.Light };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 300, Height = 240, Fonts = fonts, Render = false });
         host.Settle();
         SemanticNode theo = host.Find("Remove Theo", Role.Button);
         await Assert.That(host.Elements.TryInspect(theo.VisualId - 1, out ElementInfo before)).IsTrue();
@@ -316,7 +389,8 @@ public class TextTreeTests
         host.Click("Refresh");
         host.Settle();
         await Assert.That(renders).IsGreaterThan(1);
-        await Assert.That(host.Elements.TryInspect(host.Find("Remove Theo", Role.Button).VisualId - 1, out ElementInfo after)).IsTrue();
+        int theoAgain = host.Find("Remove Theo", Role.Button).VisualId;
+        await Assert.That(host.Elements.TryInspect(theoAgain - 1, out ElementInfo after)).IsTrue();
         await Assert.That(after.Label).IsEqualTo("Remove Theo");
         // The same string, not an equal one: what proves nothing was made, under the JIT too, where allocations
         // aren't counted.

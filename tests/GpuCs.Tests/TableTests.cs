@@ -7,61 +7,86 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-public readonly record struct TbMsg(int Kind);
+public readonly record struct TableMsg(int Kind);
 
-internal sealed class TableApp : UiApp<TbMsg>
+internal sealed class TableApp : UiApp<TableMsg>
 {
     public const int Width = 480, Height = 320;
-    public readonly TableState Table = new(new TableColumn("Name", 180), new TableColumn("Size", 100, Align: TextAlign.End),
+    public readonly TableState Table = new(
+        new TableColumn("Name", 180),
+        new TableColumn("Size", 100, Align: TextAlign.End),
         new TableColumn("Kind", 120, Sortable: false));
     public const int Rows = 100_000;
     public int Count = Rows;
     public int Sorts, Resizes, Activated = -1;
     public TableAction Last;
 
-    protected override void Render(Ui<TbMsg> ui)
+    protected override void Render(Ui<TableMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
         using (ui.Row().Key(1).Padding(8).Begin())
-            ui.Button(new TbMsg(9), "Before").Key(1);
-        using (ChildScope<TbMsg> rows = ui.Table(Table, Count, new TbMsg(1)).Key(2).Label("Files").Begin())
-            for (int r = rows.First; r < rows.End; r++)
-                using (ui.TableRow(Table, r).Begin())
+        {
+            ui.Button(new TableMsg(9), "Before").Key(1);
+        }
+
+        using (ChildScope<TableMsg> rows = ui.Table(Table, Count, new TableMsg(1)).Key(2).Label("Files").Begin())
+        {
+            for (int row = rows.First; row < rows.End; row++)
+            {
+                using (ui.TableRow(Table, row).Begin())
                 {
-                    ui.Text(Name(r)).Key(1);
-                    ui.Text(Size(r)).Key(2);
+                    ui.Text(Name(row)).Key(1);
+                    ui.Text(Size(row)).Key(2);
                     ui.Text("File").Key(3);
                 }
+            }
+        }
     }
 
-    public static string Name(int r) => NameCache[r] ??= $"file{r:000000}";
-    public static string Size(int r) => SizeCache[r] ??= $"{r % 977} KB";
+    public static string Name(int index) => NameCache[index] ??= $"file{index:000000}";
+    public static string Size(int index) => SizeCache[index] ??= $"{index % 977} KB";
     private static readonly string?[] NameCache = new string?[100_000], SizeCache = new string?[100_000];
 
-    protected override void Update(UiContext ctx, TbMsg msg)
+    protected override void Update(UiContext ctx, TableMsg msg)
     {
-        if (msg.Kind != 1) return;
+        if (msg.Kind != 1)
+        {
+            return;
+        }
+
         Last = Table.Action;
-        if (Table.Action == TableAction.Sort) Sorts++;
-        if (Table.Action == TableAction.Resize) Resizes++;
-        if (Table.Action == TableAction.Activate) Activated = Table.Target;
+        if (Table.Action == TableAction.Sort)
+        {
+            Sorts++;
+        }
+
+        if (Table.Action == TableAction.Resize)
+        {
+            Resizes++;
+        }
+
+        if (Table.Action == TableAction.Activate)
+        {
+            Activated = Table.Target;
+        }
     }
 }
 
 public class TableTests
 {
     private static HeadlessHost Open(TableApp app, FontLibrary fonts, float scale = 1) =>
-        new(app, new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Scale = scale, Fonts = fonts });
+        new(app,
+            new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Scale = scale, Fonts = fonts });
 
-    private static SemanticNode Row(HeadlessHost host, int r)
+    private static SemanticNode Row(HeadlessHost host, int index)
     {
-        SemanticNode cell = host.Find(TableApp.Name(r), Role.TableCell);
+        SemanticNode cell = host.Find(TableApp.Name(index), Role.TableCell);
         return host.Semantics()[cell.Parent];
     }
 
-    private static void ClickRow(HeadlessHost host, int r, KeyModifiers mods = KeyModifiers.None, byte clicks = 1)
+    private static void ClickRow(HeadlessHost host, int index, KeyModifiers mods = KeyModifiers.None, byte clicks = 1)
     {
-        SemanticNode row = Row(host, r);
+        SemanticNode row = Row(host, index);
         host.Click(row.Bounds.X + 40, row.Bounds.Y + row.Bounds.Height / 2, mods, clicks);
         host.Settle();
     }
@@ -193,21 +218,29 @@ public class TableTests
         app.Table.ScrollSideways = sideways;
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 320, Fonts = fonts });
         host.Settle();
-        float Left(int id) => host.Snapshot.TryGetBounds(id, out RectF r) ? r.X : float.NaN;
+        float Left(int id) => host.Snapshot.TryGetBounds(id, out RectF bounds) ? bounds.X : float.NaN;
         int title = host.Find("Kind", Role.ColumnHeader).VisualId;
         IReadOnlyList<SemanticNode> nodes = host.Semantics();
         int row = Row(host, 0).VisualId, cell = -1;
         for (int i = 0; i < nodes.Count; i++)
-            if (nodes[i].Name == "File" && nodes[i].Parent >= 0 && nodes[nodes[i].Parent].VisualId == row) { cell = nodes[i].VisualId; break; }
+        {
+            if (nodes[i].Name == "File" && nodes[i].Parent >= 0 && nodes[nodes[i].Parent].VisualId == row)
+            {
+                cell = nodes[i].VisualId;
+                break;
+            }
+        }
+
         await Assert.That(cell).IsGreaterThan(0);
         float start = Left(title);
         await Assert.That(Left(cell)).IsEqualTo(start);
         host.Wheel(150, 200, 120, 0);
-        for (int f = 0; f < 30; f++)
+        for (int frame = 0; frame < 30; frame++)
         {
             host.Advance(1.0 / 60);
             await Assert.That(Left(cell)).IsEqualTo(Left(title));
         }
+
         host.Settle();
         if (sideways)
         {
@@ -216,7 +249,10 @@ public class TableTests
             host.Click("Name", Role.ColumnHeader); // a title still takes its click where it is drawn
             await Assert.That(app.Sorts).IsEqualTo(1);
         }
-        else await Assert.That(Left(title)).IsEqualTo(start);
+        else
+        {
+            await Assert.That(Left(title)).IsEqualTo(start);
+        }
     }
 
     // A members table was built by hand because ui.Table's rows were 28 px, too short for a
@@ -228,43 +264,61 @@ public class TableTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         string[] names = ["Maya Okafor", "Theo Brandt", "Priya Raman", "Sam Ito"];
-        var table = new TableState(new TableColumn("Member", 160, Share: 1), new TableColumn("Role", 100), new TableColumn("Status", 90))
-            { RowHeight = 48, FitRows = true, Selectable = false };
+        var table = new TableState(
+            new TableColumn("Member", 160, Share: 1),
+            new TableColumn("Role", 100),
+            new TableColumn("Status", 90))
+        { RowHeight = 48, FitRows = true, Selectable = false };
         var app = new SceneApp(ui =>
         {
             using (ui.Column().Key(1).Grow().Scroll().Begin())
             using (ui.Column().Key(1).Padding(16).Fill(ui.Theme.Surface).Radius(8).Label("Members").Begin())
             {
                 using (var rows = ui.Table(table, names.Length, Msg.None).Begin())
-                    for (int r = rows.First; r < rows.End; r++)
-                        using (ui.TableRow(table, r).Begin())
+                {
+                    for (int row = rows.First; row < rows.End; row++)
+                    {
+                        using (ui.TableRow(table, row).Begin())
                         {
                             using (ui.Column().Key(1).Begin())
                             {
-                                ui.Text(names[r]).Key(1);
-                                ui.Text($"{names[r].Split(' ')[0].ToLowerInvariant()}@harborlane.studio").Key(2).TextColor(ui.Theme.MutedText);
+                                ui.Text(names[row]).Key(1);
+                                ui.Text($"{names[row].Split(' ')[0].ToLowerInvariant()}@harborlane.studio").Key(2)
+                                    .TextColor(ui.Theme.MutedText);
                             }
+
                             ui.Text("Editor").Key(2);
                             ui.Text("Active").Key(3);
                         }
+                    }
+                }
+
                 ui.Text("4 members").Key(2);
             }
-        }) { Theme = Theme.Light };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 640, Height = 600, Fonts = fonts, Render = false });
+        })
+        { Theme = Theme.Light };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 640, Height = 600, Fonts = fonts, Render = false });
         host.Settle();
         Console.WriteLine(host.ElementDump());
 
         // Each cell reads as its name and email, two lines tall, clear of the row under it.
-        string Cell(int r) => $"{names[r]} {names[r].Split(' ')[0].ToLowerInvariant()}@harborlane.studio";
-        for (int r = 0; r < names.Length; r++)
+        string Cell(int index) => $"{names[index]} {names[index].Split(' ')[0].ToLowerInvariant()}@harborlane.studio";
+        for (int index = 0; index < names.Length; index++)
         {
-            SemanticNode cell = host.Find(Cell(r), Role.TableCell);
+            SemanticNode cell = host.Find(Cell(index), Role.TableCell);
             await Assert.That(cell.Is(SemanticState.Visible)).IsTrue();
             await Assert.That(cell.Bounds.Height).IsGreaterThanOrEqualTo(36);
-            if (r > 0) await Assert.That(cell.Bounds.Y).IsGreaterThanOrEqualTo(host.Find(Cell(r - 1), Role.TableCell).Bounds.Bottom);
+            if (index > 0)
+            {
+                await Assert.That(cell.Bounds.Y)
+                    .IsGreaterThanOrEqualTo(host.Find(Cell(index - 1), Role.TableCell).Bounds.Bottom);
+            }
         }
+
         RectF table0 = host.Find(Cell(0), Role.TableCell).Bounds, after = host.Find("4 members").Bounds;
-        await Assert.That(after.Y).IsGreaterThan(host.Find(Cell(3), Role.TableCell).Bounds.Bottom); // the card holds all four rows
+        // The card holds all four rows.
+        await Assert.That(after.Y).IsGreaterThan(host.Find(Cell(3), Role.TableCell).Bounds.Bottom);
         await Assert.That(after.Y - table0.Y).IsLessThan(4 * 48 + 40);
 
         // The Member column takes the card's width; its title stays over its cells.
@@ -287,18 +341,23 @@ public class TableTests
         host.Settle();
         SemanticNode table = host.Find("Files", Role.Table);
         string[] titles = ["Name", "Size", "Kind"], cells = ["n0", "s0", "k0"];
-        for (int c = 0; c < 3; c++)
+        for (int column = 0; column < 3; column++)
         {
-            SemanticNode title = host.Find(titles[c], Role.ColumnHeader), cell = host.Find(cells[c], Role.TableCell);
-            await Assert.That(cell.Bounds.X).IsEqualTo(title.Bounds.X).Within(0.5f).Because(titles[c]);
-            await Assert.That(cell.Bounds.Width).IsEqualTo(title.Bounds.Width).Within(0.5f).Because(titles[c]);
-            await Assert.That(title.Bounds.Width).IsGreaterThanOrEqualTo(app.Table.Columns[c].MinWidth).Because(titles[c]);
+            SemanticNode title = host.Find(titles[column], Role.ColumnHeader);
+            SemanticNode cell = host.Find(cells[column], Role.TableCell);
+            await Assert.That(cell.Bounds.X).IsEqualTo(title.Bounds.X).Within(0.5f).Because(titles[column]);
+            await Assert.That(cell.Bounds.Width).IsEqualTo(title.Bounds.Width).Within(0.5f).Because(titles[column]);
+            await Assert.That(title.Bounds.Width).IsGreaterThanOrEqualTo(app.Table.Columns[column].MinWidth)
+                .Because(titles[column]);
         }
+
         await Assert.That(host.Find("Kind", Role.ColumnHeader).Bounds.Right).IsLessThanOrEqualTo(table.Bounds.Right);
         // In proportion: Name stays twice Size.
-        await Assert.That(host.Find("Name", Role.ColumnHeader).Bounds.Width / host.Find("Size", Role.ColumnHeader).Bounds.Width)
+        await Assert.That(host.Find("Name", Role.ColumnHeader).Bounds.Width
+            / host.Find("Size", Role.ColumnHeader).Bounds.Width)
             .IsEqualTo(2f).Within(0.05f);
-        await Assert.That(string.Join("\n", host.Check().FindAll(p => p.Code is "cut-off" or "text-fit"))).IsEqualTo("");
+        await Assert.That(string.Join("\n", host.Check().FindAll(problem => problem.Code is "cut-off" or "text-fit")))
+            .IsEqualTo("");
 
         // Where there's room they keep their widths.
         app.BoxWidth = 500;
@@ -316,6 +375,7 @@ public class TableTests
         host.Settle();
         // The columns keep their 400 px and scroll; the header's titles past its edge scroll with them.
         await Assert.That(host.Find("Name", Role.ColumnHeader).Bounds.Width).IsEqualTo(200f);
-        await Assert.That(string.Join("\n", host.Check().FindAll(p => p.Code is "cut-off" or "off-window"))).IsEqualTo("");
+        await Assert.That(string.Join("\n", host.Check().FindAll(problem => problem.Code is "cut-off" or "off-window")))
+            .IsEqualTo("");
     }
 }

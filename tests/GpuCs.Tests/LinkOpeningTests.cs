@@ -44,9 +44,14 @@ public class LinkOpeningTests
     public async Task OnlyWebAndMailAddressesCanBeOpened()
     {
         foreach (string address in Opened)
+        {
             await Assert.That(Links.CanOpen(address)).IsTrue().Because(address);
+        }
+
         foreach (string address in Refused)
+        {
             await Assert.That(Links.CanOpen(address)).IsFalse().Because(address);
+        }
     }
 
     private enum Msg { Open }
@@ -61,7 +66,10 @@ public class LinkOpeningTests
         {
             foreach (string address in addresses)
             {
-                if (ui.OpenUrl(address)) Opened++;
+                if (ui.OpenUrl(address))
+                {
+                    Opened++;
+                }
             }
         }
     }
@@ -71,12 +79,13 @@ public class LinkOpeningTests
     public async Task APastedLinkToAShareOrAFileIsNotOpened()
     {
         var links = new List<string>();
-        foreach (string address in Opened.Concat(Refused).Where(a => a.Trim().Length > 0))
+        foreach (string address in Opened.Concat(Refused).Where(candidate => candidate.Trim().Length > 0))
         {
             string html = $"<a href=\"{System.Net.WebUtility.HtmlEncode(address)}\">link</a>";
             RichTextState pasted = RichTextState.FromHtml(html);
             links.Add(pasted.LinkAt(0) ?? address);
         }
+
         var app = new OpeningApp(links);
         using FontLibrary fonts = Headless.BundledFonts();
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 200, Height = 80, Fonts = fonts });

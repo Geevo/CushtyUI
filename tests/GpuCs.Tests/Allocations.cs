@@ -17,7 +17,10 @@ internal readonly struct NoGc : IDisposable
 
     public void Dispose()
     {
-        if (_started && GCSettings.LatencyMode == GCLatencyMode.NoGCRegion) GC.EndNoGCRegion();
+        if (_started && GCSettings.LatencyMode == GCLatencyMode.NoGCRegion)
+        {
+            GC.EndNoGCRegion();
+        }
     }
 }
 
@@ -36,6 +39,9 @@ internal static class Allocations
 
     public static async Task AssertNone(long bytes)
     {
-        if (Measured) await Assert.That(bytes).IsEqualTo(0L);
+        if (Measured)
+        {
+            await Assert.That(bytes).IsEqualTo(0L);
+        }
     }
 }

@@ -4,14 +4,16 @@ using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Imaging;
 using GpuCs.Platform;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
 namespace GpuCs.Tests;
 
-/// <summary>Colour maths and colours chosen for contrast: Oklab mixes, Readable, icons and text over a banner.</summary>
+/// <summary>
+/// Colour maths and colours chosen for contrast: Oklab mixes, Readable, icons and text over a banner.
+/// </summary>
 public class ColourTests
 {
     // ---- Colours ---------------------------------------------------------------------------------------------------
@@ -28,8 +30,8 @@ public class ColourTests
         ColorF grey = ColorF.Black.Mix(ColorF.White, 0.25f);
         await Assert.That(grey.R).IsEqualTo(0.25f);
         await Assert.That(orange.WithAlpha(0.5f).A).IsEqualTo(0.5f);
-        (float l, float a, float b, float alpha) = orange.ToOklab();
-        ColorF back = ColorF.FromOklab(l, a, b, alpha);
+        (float lightness, float greenRed, float blueYellow, float alpha) = orange.ToOklab();
+        ColorF back = ColorF.FromOklab(lightness, greenRed, blueYellow, alpha);
         await Assert.That((double)back.R).IsEqualTo(orange.R).Within(1e-3);
         await Assert.That((double)back.G).IsEqualTo(orange.G).Within(1e-3);
         await Assert.That((double)back.B).IsEqualTo(orange.B).Within(1e-3);
@@ -64,12 +66,17 @@ public class ColourTests
     public async Task AskingEveryRenderAllocatesNothing()
     {
         // Pages ask for the same few colours every render: the answers are kept, and asking again allocates nothing.
-        Theme t = Theme.Dark;
-        ColorF tint = t.Accent.WithAlpha(0.14f);
-        float sum = t.AccentText.R + t.Readable(t.MutedText, tint).R + t.ErrorFill.R; // warm: the table, and the search
+        Theme theme = Theme.Dark;
+        ColorF tint = theme.Accent.WithAlpha(0.14f);
+        // warm: the table, and the search
+        float sum = theme.AccentText.R + theme.Readable(theme.MutedText, tint).R + theme.ErrorFill.R;
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 1000; i++)
-            sum += t.AccentText.R + t.Readable(t.MutedText, tint).R + t.ErrorFill.R + t.Accent.ReadableOn(t.Background).G;
+        {
+            sum += theme.AccentText.R + theme.Readable(theme.MutedText, tint).R + theme.ErrorFill.R
+                + theme.Accent.ReadableOn(theme.Background).G;
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(bytes).IsEqualTo(0L);
         await Assert.That(sum).IsGreaterThan(0f);
@@ -81,7 +88,8 @@ public class ColourTests
         // Made readable on the white window behind the column, it was drawn grey on the blue.
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new BannerApp(new ColorF(0.11f, 0.30f, 0.85f, 1)) { Theme = Theme.Light };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
         host.Settle();
         int text = host.Elements.ElementOfVisual(host.Find("Northwind Code").VisualId);
         ColorF colour = host.Elements.TryInspect(text, out ElementInfo info) ? info.Paint.TextColor : default;
@@ -98,25 +106,43 @@ public class ColourTests
             ui.Root.Padding(20).Gap(8).Fill(ui.Theme.Background);
             ui.Icon(GpuCs.UI.Icons.Menu).Key(1).Size(24, 24).Label("Drag to reorder");
             Element<Msg> faint = ui.Icon(GpuCs.UI.Icons.Close).Key(2).Size(24, 24).Label("Close");
-            if (set is { } c) faint.TextColor(c);
-        }) { Theme = Theme.Light };
+            if (set is { } colour)
+            {
+                faint.TextColor(colour);
+            }
+        })
+        { Theme = Theme.Light };
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 200, Height = 120, Fonts = fonts });
         host.Settle();
         RectF handle = host.Find("Drag to reorder").Bounds;
         var img = host.Capture();
         int dark = 0;
         for (int y = (int)handle.Y; y < (int)handle.Bottom; y++)
+        {
             for (int x = (int)handle.X; x < (int)handle.Right; x++)
-                if (img.Pixel(x, y)[0] < 100) dark++;
+            {
+                if (img.Pixel(x, y)[0] < 100)
+                {
+                    dark++;
+                }
+            }
+        }
+
         await Assert.That(dark).IsGreaterThan(20); // drawn, in the light theme's dark text
         await Assert.That(host.Check().Count).IsEqualTo(0);
 
         set = ColorF.Transparent;
-        app.Rerender(); host.Settle();
-        await Assert.That(host.Check().Exists(p => p.Code == "contrast" && p.Message.Contains("draws nothing"))).IsTrue();
+        app.Rerender();
+        host.Settle();
+        await Assert.That(host.Check()
+                .Exists(problem => problem.Code == "contrast" && problem.Message.Contains("draws nothing")))
+            .IsTrue();
         set = new ColorF(0.9f, 0.9f, 0.9f, 1);
-        app.Rerender(); host.Settle();
-        await Assert.That(host.Check().Exists(p => p.Code == "contrast" && p.Message.Contains("for an icon"))).IsTrue();
+        app.Rerender();
+        host.Settle();
+        await Assert.That(host.Check()
+                .Exists(problem => problem.Code == "contrast" && problem.Message.Contains("for an icon")))
+            .IsTrue();
     }
 
     [Test]
@@ -132,7 +158,8 @@ public class ColourTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new BannerApp(banner) { Theme = Theme.Light };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
         host.Settle();
         return host.Check().Count(problem => problem.Code == "contrast");
     }
@@ -146,8 +173,11 @@ public class ColourTests
             {
                 ui.Box(key: 2, fillWidth: true, height: 50, fill: banner);
                 ui.Box(key: 3, fillWidth: true, grow: true, fill: ui.Theme.Background);
-                using (ui.Row(key: 4, absolute: (0, 0), fillWidth: true, height: 40, padding: (12, 0), alignItems: Align.Center))
+                using (ui.Row(key: 4, absolute: (0, 0), fillWidth: true, height: 40, padding: (12, 0),
+                    alignItems: Align.Center))
+                {
                     ui.Text("Northwind Code", textColor: new ColorF(1, 1, 1, 1));
+                }
             }
         }
 

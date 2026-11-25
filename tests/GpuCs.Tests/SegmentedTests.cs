@@ -78,7 +78,8 @@ public class SegmentedTests
         host.Settle();
         RgbaImage after = host.Capture();
         await Assert.That(Distance(after, inSplit, inEdit)).IsGreaterThanOrEqualTo(12);
-        await Assert.That(Distance2(before, after, inEdit, inSplit)).IsLessThanOrEqualTo(6); // the pill moved, same colour
+        // The pill moved, same colour.
+        await Assert.That(Distance2(before, after, inEdit, inSplit)).IsLessThanOrEqualTo(6);
     }
 
     [Test]
@@ -108,11 +109,15 @@ public class SegmentedTests
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
     }
 
-    private static int Distance(RgbaImage image, (int x, int y) a, (int x, int y) b) => Distance2(image, image, a, b);
+    private static int Distance(RgbaImage image, (int x, int y) first, (int x, int y) second) =>
+        Distance2(image, image, first, second);
 
-    private static int Distance2(RgbaImage ia, RgbaImage ib, (int x, int y) a, (int x, int y) b)
+    private static int Distance2(RgbaImage ia, RgbaImage ib, (int x, int y) first, (int x, int y) second)
     {
-        Span<byte> p = ia.Pixel(a.x, a.y), q = ib.Pixel(b.x, b.y);
-        return Math.Abs(p[0] - q[0]) + Math.Abs(p[1] - q[1]) + Math.Abs(p[2] - q[2]);
+        Span<byte> firstPixel = ia.Pixel(first.x, first.y);
+        Span<byte> secondPixel = ib.Pixel(second.x, second.y);
+        return Math.Abs(firstPixel[0] - secondPixel[0])
+            + Math.Abs(firstPixel[1] - secondPixel[1])
+            + Math.Abs(firstPixel[2] - secondPixel[2]);
     }
 }

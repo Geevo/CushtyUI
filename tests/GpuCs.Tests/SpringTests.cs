@@ -19,31 +19,32 @@ public class SpringTests
     {
         // Integrate x'' = -k x - c x' with fine RK4 and compare against the closed form.
         var spec = new SpringSpec(duration, bounce);
-        double x = 120, v = -900; // displacement and velocity at t = 0
-        const double dt = 1e-5;
+        double x = 120, velocity = -900; // displacement and velocity at t = 0
+        const double Step = 1e-5;
         double maxError = 0;
         for (int step = 1; step <= 150_000; step++) // 1.5 s
         {
-            (x, v) = Rk4(spec, x, v, dt);
+            (x, velocity) = Rk4(spec, x, velocity, Step);
             if (step % 1000 == 0)
             {
-                Spring.Evaluate(spec, 120, -900, step * dt, out double ax, out double av);
+                Spring.Evaluate(spec, 120, -900, step * Step, out double ax, out double av);
                 maxError = Math.Max(maxError, Math.Abs(ax - x));
-                maxError = Math.Max(maxError, Math.Abs(av - v) * 0.01);
+                maxError = Math.Max(maxError, Math.Abs(av - velocity) * 0.01);
             }
         }
+
         await Assert.That(maxError).IsLessThan(1e-6);
     }
 
-    private static (double, double) Rk4(SpringSpec s, double x, double v, double h)
+    private static (double, double) Rk4(SpringSpec spec, double x, double velocity, double step)
     {
-        double k = s.Stiffness, c = s.Damping;
-        double Acc(double xx, double vv) => -k * xx - c * vv;
-        double k1x = v, k1v = Acc(x, v);
-        double k2x = v + 0.5 * h * k1v, k2v = Acc(x + 0.5 * h * k1x, v + 0.5 * h * k1v);
-        double k3x = v + 0.5 * h * k2v, k3v = Acc(x + 0.5 * h * k2x, v + 0.5 * h * k2v);
-        double k4x = v + h * k3v, k4v = Acc(x + h * k3x, v + h * k3v);
-        return (x + h / 6 * (k1x + 2 * k2x + 2 * k3x + k4x), v + h / 6 * (k1v + 2 * k2v + 2 * k3v + k4v));
+        double stiffness = spec.Stiffness, damping = spec.Damping;
+        double Acc(double xx, double vv) => -stiffness * xx - damping * vv;
+        double k1x = velocity, k1v = Acc(x, velocity);
+        double k2x = velocity + 0.5 * step * k1v, k2v = Acc(x + 0.5 * step * k1x, velocity + 0.5 * step * k1v);
+        double k3x = velocity + 0.5 * step * k2v, k3v = Acc(x + 0.5 * step * k2x, velocity + 0.5 * step * k2v);
+        double k4x = velocity + step * k3v, k4v = Acc(x + step * k3x, velocity + step * k3v);
+        return (x + step / 6 * (k1x + 2 * k2x + 2 * k3x + k4x), velocity + step / 6 * (k1v + 2 * k2v + 2 * k3v + k4v));
     }
 
     [Test]
@@ -52,7 +53,11 @@ public class SpringTests
         var track = new SpringTrack(0);
         track.AnimateTo(100, new SpringSpec(0.4, 0), time: 0);
         double max = 0;
-        for (double t = 0; t < 3; t += 1 / 240.0) max = Math.Max(max, track.Value(t));
+        for (double time = 0; time < 3; time += 1 / 240.0)
+        {
+            max = Math.Max(max, track.Value(time));
+        }
+
         await Assert.That(max).IsLessThanOrEqualTo(100.0000001);
         await Assert.That(track.Value(3)).IsEqualTo(100).Within(1e-3);
     }
@@ -63,7 +68,11 @@ public class SpringTests
         var track = new SpringTrack(0);
         track.AnimateTo(100, new SpringSpec(0.5, 0.35), time: 0);
         double max = 0;
-        for (double t = 0; t < 3; t += 1 / 240.0) max = Math.Max(max, track.Value(t));
+        for (double time = 0; time < 3; time += 1 / 240.0)
+        {
+            max = Math.Max(max, track.Value(time));
+        }
+
         await Assert.That(max).IsGreaterThan(105);
     }
 
@@ -104,16 +113,29 @@ public class SpringTests
         var random = new Random(42);
         track.AnimateTo(200, spec, 0);
         double maxDiff = 0, maxSettledDiff = 0;
-        for (double t = 0; t < 2;)
+        for (double time = 0; time < 2;)
         {
-            if (!retargeted && t >= 0.137) { track.AnimateTo(-50, spec, 0.137); retargeted = true; }
-            track.Update(t);
-            double diff = Math.Abs(track.Value(t) - reference(t));
-            if (track.IsActive) maxDiff = Math.Max(maxDiff, diff);
-            else maxSettledDiff = Math.Max(maxSettledDiff, diff);
+            if (!retargeted && time >= 0.137)
+            {
+                track.AnimateTo(-50, spec, 0.137);
+                retargeted = true;
+            }
+
+            track.Update(time);
+            double diff = Math.Abs(track.Value(time) - reference(time));
+            if (track.IsActive)
+            {
+                maxDiff = Math.Max(maxDiff, diff);
+            }
+            else
+            {
+                maxSettledDiff = Math.Max(maxSettledDiff, diff);
+            }
+
             double rate = hz == Variable ? 48 + random.NextDouble() * (240 - 48) : hz;
-            t += 1 / rate;
+            time += 1 / rate;
         }
+
         await Assert.That(maxDiff).IsLessThan(1e-9);
         await Assert.That(maxSettledDiff).IsLessThan(SpringTrack.DefaultRestDelta);
     }
@@ -127,9 +149,13 @@ public class SpringTests
         {
             var track = new SpringTrack(0);
             track.AnimateTo(300, spec, 0);
-            double t = 0;
-            while (track.Update(t)) t += 1 / hz;
-            settleTimes.Add(t);
+            double time = 0;
+            while (track.Update(time))
+            {
+                time += 1 / hz;
+            }
+
+            settleTimes.Add(time);
         }
         // Each rate detects rest on its first frame after the analytic settle time: spread ≤ one 30 Hz frame.
         await Assert.That(settleTimes.Max() - settleTimes.Min()).IsLessThanOrEqualTo(1 / 30.0 + 1e-9);
@@ -138,11 +164,11 @@ public class SpringTests
     private static Func<double, double> Timeline(SpringSpec spec)
     {
         // Reference: 0 -> 200 at t=0, retarget to -50 at t=0.137.
-        var a = new SpringTrack(0);
-        a.AnimateTo(200, spec, 0);
-        var b = a;
-        b.AnimateTo(-50, spec, 0.137);
-        return t => t < 0.137 ? a.Value(t) : b.Value(t);
+        var original = new SpringTrack(0);
+        original.AnimateTo(200, spec, 0);
+        var retargeted = original;
+        retargeted.AnimateTo(-50, spec, 0.137);
+        return time => time < 0.137 ? original.Value(time) : retargeted.Value(time);
     }
 
     [Test]
@@ -161,9 +187,9 @@ public class SpringTests
         await Assert.That(vAfter).IsEqualTo(vBefore).Within(1e-9);
 
         // Also continuous in the limit: tiny steps either side of the retarget differ only by ~v·dt.
-        const double eps = 1e-6;
-        double right = track.Value(tr + eps);
-        await Assert.That(Math.Abs(right - xBefore - vBefore * eps)).IsLessThan(1e-3);
+        const double Tolerance = 1e-6;
+        double right = track.Value(tr + Tolerance);
+        await Assert.That(Math.Abs(right - xBefore - vBefore * Tolerance)).IsLessThan(1e-3);
     }
 
     [Test]
@@ -177,18 +203,20 @@ public class SpringTests
         double dt = 1 / 120.0, maxJump = 0, maxVelocityJump = 0;
         for (int frame = 1; frame < 600; frame++)
         {
-            double t = frame * dt;
+            double time = frame * dt;
             if (frame % 3 == 0)
             {
-                double stamp = t - dt * 0.5;
+                double stamp = time - dt * 0.5;
                 track.Sample(stamp, out double x0, out double v0);
                 track.AnimateTo(rng.NextDouble() * 1000 - 500, spec, stamp);
                 track.Sample(stamp, out double x1, out double v1);
                 maxJump = Math.Max(maxJump, Math.Abs(x1 - x0));
                 maxVelocityJump = Math.Max(maxVelocityJump, Math.Abs(v1 - v0));
             }
-            track.Update(t);
+
+            track.Update(time);
         }
+
         await Assert.That(maxJump).IsLessThan(1e-9);
         await Assert.That(maxVelocityJump).IsLessThan(1e-6);
     }
@@ -228,17 +256,18 @@ public class SpringTests
         // half an 8-bit step (invisible), and never snap by more than that.
         var track = new SpringTrack(0) { RestDelta = GpuCs.Compositing.Compositor.ColorRestDelta };
         track.AnimateTo(1, new SpringSpec(0.15, 0), 0);
-        double t = 0, last = 0;
-        while (track.IsActive && t < 2)
+        double time = 0, last = 0;
+        while (track.IsActive && time < 2)
         {
-            t += 1 / 240.0;
-            last = track.Value(t);
-            track.Update(t);
+            time += 1 / 240.0;
+            last = track.Value(time);
+            track.Update(time);
         }
+
         await Assert.That(track.IsActive).IsFalse();
         await Assert.That(1 - last).IsLessThan(0.5 / 255 + 1e-9);
         // About 201 ms; a quarter-step threshold took about 220 ms.
-        await Assert.That(t).IsLessThan(0.205);
+        await Assert.That(time).IsLessThan(0.205);
     }
 
     [Test]

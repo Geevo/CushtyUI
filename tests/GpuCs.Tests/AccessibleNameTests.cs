@@ -5,7 +5,10 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-/// <summary>Every way a control gets its name and description: Label, LabelledBy, placeholder, tooltip, DescribedBy, Description.</summary>
+/// <summary>
+/// Every way a control gets its name and description: Label, LabelledBy, placeholder, tooltip, DescribedBy,
+/// Description.
+/// </summary>
 internal sealed class NamingApp : UiApp<SMsg>
 {
     private readonly SliderState _a = new(0, 10, 1, step: 1), _b = new(0, 10, 2, step: 1), _c = new(0, 10, 3, step: 1);
@@ -20,24 +23,26 @@ internal sealed class NamingApp : UiApp<SMsg>
             ui.Text("Volume").Key("label");
             ui.Slider(_a, new SMsg(Act.Volume)).Key(1).Width(80).LabelledBy("label");
         }
+
         using (ui.Row().Key(2).Gap(4).Begin())
         {
             ui.Text("Zoom").Key("label");
             ui.Slider(_b, new SMsg(Act.Volume)).Key(1).Width(80).LabelledBy("label");
         }
+
         ui.Slider(_c, new SMsg(Act.Volume)).Key(3).Width(80).LabelledBy("label").Label("Explicit"); // Label wins
         ui.Text("Full name").Key("name");
         ui.TextField(_name, "e.g. Ada").Key(4).Width(120).LabelledBy("name"); // beats the placeholder
         ui.TextField(_search, "Search").Key(5).Width(120);                    // placeholder is the fallback name
-        ui.Box().Key(6).Size(20, 20).OnClick(new SMsg(Act.Save)).Tooltip("Delete");         // icon button: tooltip names it
-        ui.Text("Help").Key(7).Tooltip("Opens the manual");                                  // tooltip describes it
+        ui.Box().Key(6).Size(20, 20).OnClick(new SMsg(Act.Save)).Tooltip("Delete"); // icon button: tooltip names it
+        ui.Text("Help").Key(7).Tooltip("Opens the manual");                          // tooltip describes it
         ui.Text("Save").Key(8).OnClick(new SMsg(Act.Save)).DescribedBy("hint");
         ui.Text("Writes to disk").Key("hint");
         ui.Text("Go").Key(9).OnClick(new SMsg(Act.Save)).Description("Starts the run");
-        ui.Box().Key(10).Size(20, 20).OnClick(new SMsg(Act.Save));                           // nothing to say: unnamed
+        ui.Box().Key(10).Size(20, 20).OnClick(new SMsg(Act.Save));                   // nothing to say: unnamed
     }
 
-    protected override void Update(UiContext ui, SMsg m) { }
+    protected override void Update(UiContext ui, SMsg message) { }
 }
 
 public class AccessibleNameTests
@@ -47,15 +52,27 @@ public class AccessibleNameTests
 
     private static SemanticNode ByKey(IReadOnlyList<SemanticNode> nodes, int key, Role role)
     {
-        foreach (SemanticNode n in nodes)
-            if (n.Key == key && n.Role == role) return n;
+        foreach (SemanticNode node in nodes)
+        {
+            if (node.Key == key && node.Role == role)
+            {
+                return node;
+            }
+        }
+
         throw new InvalidOperationException($"no {role} with key {key}");
     }
 
     private static SemanticNode ById(IReadOnlyList<SemanticNode> nodes, int id)
     {
-        foreach (SemanticNode n in nodes)
-            if (n.VisualId == id) return n;
+        foreach (SemanticNode node in nodes)
+        {
+            if (node.VisualId == id)
+            {
+                return node;
+            }
+        }
+
         throw new InvalidOperationException($"no node #{id}");
     }
 
@@ -67,8 +84,8 @@ public class AccessibleNameTests
         host.Settle();
         var nodes = host.Semantics();
 
-        SemanticNode volume = nodes.Where(n => n.Role == Role.Slider).First();
-        SemanticNode zoom = nodes.Where(n => n.Role == Role.Slider).Skip(1).First();
+        SemanticNode volume = nodes.First(node => node.Role == Role.Slider);
+        SemanticNode zoom = nodes.Where(node => node.Role == Role.Slider).Skip(1).First();
         await Assert.That(volume.Name).IsEqualTo("Volume");
         await Assert.That(zoom.Name).IsEqualTo("Zoom");
         await Assert.That(ById(nodes, volume.LabelledBy).Name).IsEqualTo("Volume");
@@ -124,9 +141,11 @@ public class AccessibleNameTests
         await Assert.That(output.ToString()).Contains("key=10");
 
         // The settings screen names everything, so the same check passes there.
-        using var settings = new HeadlessHost(new SettingsApp(), new HeadlessOptions { Width = 320, Height = 400, Fonts = fonts, Render = false });
+        using var settings = new HeadlessHost(new SettingsApp(),
+            new HeadlessOptions { Width = 320, Height = 400, Fonts = fonts, Render = false });
         output = new StringWriter();
-        await Assert.That(HeadlessScript.Execute(settings, new StringReader("names\n"), output, interactive: false)).IsEqualTo(0);
+        await Assert.That(HeadlessScript.Execute(settings, new StringReader("names\n"), output, interactive: false))
+            .IsEqualTo(0);
     }
 
     // A shot of a group of cards found nothing when the cards were unnamed columns titled by bold text. A card
@@ -138,26 +157,31 @@ public class AccessibleNameTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            Theme t = ui.Theme;
+            Theme theme = ui.Theme;
             using (ui.Column().Key(1).Padding(20).Gap(12).Begin())
             {
-                using (ui.Column().Key(1).Padding(16).Gap(8).Fill(t.Surface).Border(1, t.Border).Begin())
+                using (ui.Column().Key(1).Padding(16).Gap(8).Fill(theme.Surface).Border(1, theme.Border).Begin())
                 {
                     ui.Text("Ingredients").Key(1).Bold();
                     ui.Text("Flour, 200 g").Key(2);
                 }
+
                 using (ui.Column().Key(2).Gap(8).Begin())
                 {
                     ui.Text("Method").Key(1).FontSize(18).Role(Role.Heading);
                     ui.Text("Mix and bake").Key(2);
                 }
+
                 using (ui.Column().Key(3).Gap(8).Begin())
                 {
                     ui.Text("Notes").Key(1).Bold();
                     ui.Text("None yet").Key(2);
                 }
-                using (ui.Column().Key(4).Padding(16).Fill(t.Surface).Begin())
+
+                using (ui.Column().Key(4).Padding(16).Fill(theme.Surface).Begin())
+                {
                     ui.Text("Alone").Key(1).Bold();
+                }
             }
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 500, Fonts = fonts });
@@ -165,11 +189,13 @@ public class AccessibleNameTests
         SemanticNode card = host.Find("Ingredients", Role.Group);
         await Assert.That(card.Bounds.Height).IsGreaterThan(host.Find("Ingredients", Role.Text).Bounds.Height + 20);
         await Assert.That(host.Find("Method", Role.Group).Bounds.Height).IsGreaterThan(40);
-        await Assert.That(host.Semantics().Count(s => s.Role == Role.Group && s.Name is "Notes" or "Alone")).IsEqualTo(0);
+        await Assert.That(host.Semantics().Count(node => node.Role == Role.Group && node.Name is "Notes" or "Alone"))
+            .IsEqualTo(0);
 
         var output = new StringWriter();
         string png = Path.Combine(Path.GetTempPath(), $"gpucs-card-{Environment.ProcessId}.png");
-        int code = HeadlessScript.Execute(host, new StringReader($"shot {png} \"Ingredients\" group\n"), output, interactive: false);
+        int code = HeadlessScript.Execute(host, new StringReader($"shot {png} \"Ingredients\" group\n"), output,
+            interactive: false);
         await Assert.That(code).IsEqualTo(0);
         File.Delete(png);
     }

@@ -14,7 +14,7 @@ public readonly record struct MMsg(MAct Act, int Arg = 0);
 internal sealed class MenuApp : UiApp<MMsg>
 {
     public const int Rows = 40;
-    public static readonly string[] Names = Enumerable.Range(0, Rows).Select(i => $"Message {i}").ToArray();
+    public static readonly string[] Names = [.. Enumerable.Range(0, Rows).Select(row => $"Message {row}")];
     public int MenuFor = -1;
     public int Opens, Menus, Archives, Deletes, News, Saves, Finds, SelectAlls, LastArg = -1;
     public bool SaveOff;
@@ -34,55 +34,100 @@ internal sealed class MenuApp : UiApp<MMsg>
         ui.Shortcut(Keys.A, KeyModifiers.Ctrl, new MMsg(MAct.SelectAll)); // a text field's own Ctrl+A wins
         using (ui.Row().Gap(8).Begin())
         {
-            ui.Text("Save").Key(1).Padding(8, 4).Fill(Scenes.Panel).OnClick(new MMsg(MAct.Save)).Shortcut(Keys.S, KeyModifiers.Ctrl).Disabled(SaveOff);
+            ui.Text("Save")
+                .Key(1)
+                .Padding(8, 4)
+                .Fill(Scenes.Panel)
+                .OnClick(new MMsg(MAct.Save))
+                .Shortcut(Keys.S, KeyModifiers.Ctrl)
+                .Disabled(SaveOff);
             ui.TextField(Search).Key(2).Width(160).Label("Search");
             ui.Text("Find").Key(3).Padding(8, 4).Fill(Scenes.Panel).OnClick(new MMsg(MAct.Find)).Shortcut('/');
-            ui.Text("Find next").Key(4).Padding(8, 4).Fill(Scenes.Panel).OnClick(new MMsg(MAct.Find, 1)).Shortcut(Keys.F3);
+            ui.Text("Find next")
+                .Key(4)
+                .Padding(8, 4)
+                .Fill(Scenes.Panel)
+                .OnClick(new MMsg(MAct.Find, 1))
+                .Shortcut(Keys.F3);
         }
+
         using (ui.Column().Key(5).Grow().Scroll().Gap(2).Begin())
+        {
             for (int i = 0; i < Rows; i++)
+            {
                 using (ui.Row().Key(i).Height(28).Padding(8, 4).Fill(Scenes.Panel)
                     .OnClick(new MMsg(MAct.Open, i)).OnContextMenu(new MMsg(MAct.Menu, i)).Disabled(i == 3).Begin())
                 {
                     ui.Text(Names[i]);
                     if (MenuFor == i)
+                    {
                         using (ui.ContextMenu().Key("menu").OnDismiss(new MMsg(MAct.CloseMenu)).Begin())
                         {
                             ui.Text("Archive").Key(1).Padding(8, 4).OnClick(new MMsg(MAct.Archive, i)).Shortcut(Keys.E);
-                            ui.Text("Delete").Key(2).Padding(8, 4).OnClick(new MMsg(MAct.Delete, i)).Shortcut(Keys.Delete);
+                            ui.Text("Delete")
+                                .Key(2)
+                                .Padding(8, 4)
+                                .OnClick(new MMsg(MAct.Delete, i))
+                                .Shortcut(Keys.Delete);
                         }
+                    }
                 }
+            }
+        }
     }
 
-    protected override void Update(UiContext ui, MMsg m)
+    protected override void Update(UiContext ui, MMsg message)
     {
-        LastArg = m.Arg;
-        switch (m.Act)
+        LastArg = message.Arg;
+        switch (message.Act)
         {
-            case MAct.Open: Opens++; break;
-            case MAct.Menu: Menus++; MenuFor = m.Arg; break;
-            case MAct.CloseMenu: MenuFor = -1; break;
-            case MAct.Archive: Archives++; MenuFor = -1; break;
-            case MAct.Delete: Deletes++; MenuFor = -1; break;
-            case MAct.New: News++; break;
-            case MAct.Save: Saves++; break;
-            case MAct.Find: Finds++; break;
-            case MAct.SelectAll: SelectAlls++; break;
+            case MAct.Open:
+                Opens++;
+                break;
+            case MAct.Menu:
+                Menus++;
+                MenuFor = message.Arg;
+                break;
+            case MAct.CloseMenu:
+                MenuFor = -1;
+                break;
+            case MAct.Archive:
+                Archives++;
+                MenuFor = -1;
+                break;
+            case MAct.Delete:
+                Deletes++;
+                MenuFor = -1;
+                break;
+            case MAct.New:
+                News++;
+                break;
+            case MAct.Save:
+                Saves++;
+                break;
+            case MAct.Find:
+                Finds++;
+                break;
+            case MAct.SelectAll:
+                SelectAlls++;
+                break;
         }
     }
 }
 
 public class ContextMenuAndShortcutTests
 {
-    private static (HeadlessHost Host, MenuApp App) Make(FontLibrary fonts, int w = 400, int h = 400)
+    private static (HeadlessHost Host, MenuApp App) Make(FontLibrary fonts, int width = 400, int height = 400)
     {
         var app = new MenuApp();
-        var host = new HeadlessHost(app, new HeadlessOptions { Width = w, Height = h, Fonts = fonts, Render = false });
+        var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = width, Height = height, Fonts = fonts, Render = false });
         host.Settle();
         return (host, app);
     }
 
-    private static SemanticNode Menu(HeadlessHost host) => host.Semantics().First(n => n.Role == Role.Menu);
+    private static SemanticNode Menu(HeadlessHost host) => host.Semantics().First(node => node.Role == Role.Menu);
 
     [Test]
     public async Task RightClickOpensTheMenuAtThePointer()
@@ -139,22 +184,29 @@ public class ContextMenuAndShortcutTests
             host.Settle();
             int target = -1;
             SemanticNode row = null!;
-            foreach (SemanticNode n in host.Semantics())
-                if (n.Role == Role.Button && n.Name.StartsWith("Message ") && n.Is(SemanticState.Visible) && n.Bounds.Bottom > 270)
+            foreach (SemanticNode node in host.Semantics())
+            {
+                if (node.Role == Role.Button
+                    && node.Name.StartsWith("Message ")
+                    && node.Is(SemanticState.Visible)
+                    && node.Bounds.Bottom > 270)
                 {
-                    row = n;
-                    target = int.Parse(n.Name["Message ".Length..]);
+                    row = node;
+                    target = int.Parse(node.Name["Message ".Length..]);
                     break;
                 }
+            }
+
             await Assert.That(target).IsGreaterThan(5);
             float x = 290, y = MathF.Min(row.Bounds.Y + 10, 295);
             host.ContextClick(x, y);
             host.Settle();
             await Assert.That(app.MenuFor).IsEqualTo(target);
-            RectF m = Menu(host).Bounds;
-            await Assert.That(m.Bottom).IsLessThanOrEqualTo(y);              // flipped above the pointer
-            await Assert.That(m.Right).IsLessThanOrEqualTo(300 - ElementTree<MMsg>.PopupGap); // shifted left into the window
-            await Assert.That(m.Y).IsGreaterThanOrEqualTo(0f);
+            RectF menuBounds = Menu(host).Bounds;
+            await Assert.That(menuBounds.Bottom).IsLessThanOrEqualTo(y);              // flipped above the pointer
+            // Shifted left into the window.
+            await Assert.That(menuBounds.Right).IsLessThanOrEqualTo(300 - ElementTree<MMsg>.PopupGap);
+            await Assert.That(menuBounds.Y).IsGreaterThanOrEqualTo(0f);
         }
     }
 
@@ -216,9 +268,29 @@ public class ContextMenuAndShortcutTests
             await Assert.That(app.Saves).IsEqualTo(1);
 
             // Held down: the repeats don't fire again.
-            host.Post(new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = Keys.S, Modifiers = KeyModifiers.Ctrl });
-            for (int i = 0; i < 5; i++) host.Post(new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = Keys.S, Modifiers = KeyModifiers.Ctrl, Repeat = true });
-            host.Post(new PlatformEvent { Kind = PlatformEventKind.KeyUp, Key = Keys.S, Modifiers = KeyModifiers.Ctrl });
+            host.Post(new PlatformEvent
+            {
+                Kind = PlatformEventKind.KeyDown,
+                Key = Keys.S,
+                Modifiers = KeyModifiers.Ctrl,
+            });
+            for (int i = 0; i < 5; i++)
+            {
+                host.Post(new PlatformEvent
+                {
+                    Kind = PlatformEventKind.KeyDown,
+                    Key = Keys.S,
+                    Modifiers = KeyModifiers.Ctrl,
+                    Repeat = true,
+                });
+            }
+
+            host.Post(new PlatformEvent
+            {
+                Kind = PlatformEventKind.KeyUp,
+                Key = Keys.S,
+                Modifiers = KeyModifiers.Ctrl,
+            });
             host.Pump();
             await Assert.That(app.Saves).IsEqualTo(2);
 
@@ -278,14 +350,18 @@ public class ContextMenuAndShortcutTests
                 dump
                 """), output, interactive: false);
             await Assert.That(code).IsEqualTo(0).Because(output.ToString());
-            await Assert.That((app.Deletes, app.Saves, app.Menus)).IsEqualTo((1, 1, 1)); // shift+f10 with nothing focused opens nothing
-            await Assert.That(new KeyChord(Keys.S, KeyModifiers.Ctrl | KeyModifiers.Shift).ToString()).IsEqualTo("Ctrl+Shift+S");
+            // Shift+F10 with nothing focused opens nothing.
+            await Assert.That((app.Deletes, app.Saves, app.Menus)).IsEqualTo((1, 1, 1));
+            await Assert.That(new KeyChord(Keys.S, KeyModifiers.Ctrl | KeyModifiers.Shift).ToString())
+                .IsEqualTo("Ctrl+Shift+S");
             await Assert.That(new KeyChord(Keys.Delete).ToAccelerator()).IsEqualTo("Delete");
             await Assert.That(new KeyChord(Keys.S, KeyModifiers.Ctrl).ToAccelerator()).IsEqualTo("<Control>s");
         }
     }
 
-    /// <summary>Under NativeAOT: shortcuts, and opening and closing a context menu, allocate nothing once warm.</summary>
+    /// <summary>
+    /// Under NativeAOT: shortcuts, and opening and closing a context menu, allocate nothing once warm.
+    /// </summary>
     [Test]
     [NotInParallel] // allocation counters
     public async Task ShortcutsAndMenusAllocateNothing()
@@ -305,9 +381,18 @@ public class ContextMenuAndShortcutTests
                 host.Key(Keys.Escape);
                 host.Settle();
             }
-            for (int i = 0; i < 5; i++) Round();
+
+            for (int i = 0; i < 5; i++)
+            {
+                Round();
+            }
+
             long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 20; i++) Round();
+            for (int i = 0; i < 20; i++)
+            {
+                Round();
+            }
+
             long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
             await Assert.That((app.Saves, app.Menus)).IsEqualTo((25, 25));
             await Allocations.AssertNone(bytes);
@@ -317,10 +402,21 @@ public class ContextMenuAndShortcutTests
     [Test, NotInParallel("atspi")]
     public async Task AScreenReaderHearsTheShortcut()
     {
-        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("AT-SPI is Linux only");
+        }
+
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new MenuApp();
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false, Accessibility = true });
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = 400,
+            Height = 400,
+            Fonts = fonts,
+            Render = false,
+            Accessibility = true,
+        });
         var (code, log) = AccessibilityTests.RunAtSpi(host, "shortcuts");
         await Assert.That(code).IsEqualTo(0).Because(log);
         await Assert.That(log).Contains("OK");

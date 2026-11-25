@@ -17,18 +17,20 @@ public class GalleryTests
 
     public static IEnumerable<Page> AllPages() => Enum.GetValues<Page>();
 
-    // The Gallery's glow behind the sidebar is a wide blur, and lavapipe's sums come out up to 3 levels from NVIDIA's at a
-    // few pixels of it: 2 levels, the default, failed every page on lavapipe by 2 to 7 pixels.
+    // The Gallery's glow behind the sidebar is a wide blur, and lavapipe's sums come out up to 3 levels from NVIDIA's
+    // at a few pixels of it: 2 levels, the default, failed every page on lavapipe by 2 to 7 pixels.
     internal const int Tolerance = 3;
 
-    internal static HeadlessHost Open(GalleryApp app, FontLibrary fonts, float scale = 1, int width = GalleryApp.Width, int height = GalleryApp.Height) =>
+    internal static HeadlessHost Open(GalleryApp app, FontLibrary fonts, float scale = 1,
+        int width = GalleryApp.Width, int height = GalleryApp.Height) =>
         new(app, new HeadlessOptions { Width = width, Height = height, Scale = scale, Fonts = fonts });
 
     private static GalleryApp App(Page page, bool dark = true) => new(page, dark ? 1 : 0) { LoadDictionaries = false };
 
     private static string FocusedName(HeadlessHost host) => host.Focused?.Name ?? "(none)";
 
-    private static Vector2 Centre(SemanticNode n) => new(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+    private static Vector2 Centre(SemanticNode node) =>
+        new(node.Bounds.X + node.Bounds.Width / 2, node.Bounds.Y + node.Bounds.Height / 2);
 
     // Brings an element into view and finds it again where it now is.
     private static SemanticNode Show(HeadlessHost host, string name, Role role)
@@ -39,11 +41,17 @@ public class GalleryTests
     }
 
     // The star in "Your rating"; the disabled row beside it has stars of the same names.
-    private static SemanticNode Star(HeadlessHost host, int n)
+    private static SemanticNode Star(HeadlessHost host, int stars)
     {
-        string name = $"{n} stars";
-        foreach (SemanticNode s in host.Semantics())
-            if (s.Role == Role.RadioButton && s.Name == name && s.Is(SemanticState.Focusable)) return s;
+        string name = $"{stars} stars";
+        foreach (SemanticNode node in host.Semantics())
+        {
+            if (node.Role == Role.RadioButton && node.Name == name && node.Is(SemanticState.Focusable))
+            {
+                return node;
+            }
+        }
+
         throw new InvalidOperationException($"no enabled star \"{name}\"");
     }
 
@@ -59,8 +67,12 @@ public class GalleryTests
             using HeadlessHost host = Open(App(page, dark), fonts);
             host.Settle();
             List<ElementProblem> problems = host.Check();
-            await Assert.That(string.Join("\n", problems.Select(p => p.ToString()))).IsEqualTo("");
-            if (Array.IndexOf(Live, page) >= 0) continue;
+            await Assert.That(string.Join("\n", problems.Select(problem => problem.ToString()))).IsEqualTo("");
+            if (Array.IndexOf(Live, page) >= 0)
+            {
+                continue;
+            }
+
             int frames = host.FramesRendered;
             host.Advance(3);
             await Assert.That(host.FramesRendered - frames).IsEqualTo(0).Because($"{page} drew frames at rest");
@@ -76,8 +88,13 @@ public class GalleryTests
         {
             using HeadlessHost host = Open(App(page, dark), fonts);
             host.Settle();
-            ImageDiff diff = Headless.CheckGolden(host, $"page-{page.ToString().ToLowerInvariant()}-{(dark ? "dark" : "light")}@1x", Tolerance);
-            bool fringe = page == Page.Glass && diff.SameSize && diff.PixelsOverTolerance <= GlassFringePixels && diff.MaxDelta <= GlassFringeDelta;
+            string theme = dark ? "dark" : "light";
+            string golden = $"page-{page.ToString().ToLowerInvariant()}-{theme}@1x";
+            ImageDiff diff = Headless.CheckGolden(host, golden, Tolerance);
+            bool fringe = page == Page.Glass
+                && diff.SameSize
+                && diff.PixelsOverTolerance <= GlassFringePixels
+                && diff.MaxDelta <= GlassFringeDelta;
             await Assert.That(diff.ToString()).IsEqualTo(diff.Within || fringe ? diff.ToString() : "match");
         }
     }
@@ -90,11 +107,19 @@ public class GalleryTests
     [Test, NotInParallel("atspi")]
     public async Task EveryControlOnEveryPageIsNamedOverAtSpi()
     {
-        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("AT-SPI is Linux only");
+        }
+
         using FontLibrary fonts = Headless.BundledFonts();
         using var host = new HeadlessHost(App(Page.Home), new HeadlessOptions
         {
-            Width = GalleryApp.Width, Height = GalleryApp.Height, Fonts = fonts, Render = false, Accessibility = true,
+            Width = GalleryApp.Width,
+            Height = GalleryApp.Height,
+            Fonts = fonts,
+            Render = false,
+            Accessibility = true,
         });
         var (code, log) = AccessibilityTests.RunAtSpi(host, "gallery", seconds: 240);
         await Assert.That(code).IsEqualTo(0).Because(log);
@@ -166,7 +191,11 @@ public class GalleryTests
         using HeadlessHost host = OpenMail(app, fonts);
         host.Focus("Message", Role.TextField);
         host.Type("see the notes");
-        for (int i = 0; i < 9; i++) host.Key(Keys.Left, KeyModifiers.Shift);
+        for (int i = 0; i < 9; i++)
+        {
+            host.Key(Keys.Left, KeyModifiers.Shift);
+        }
+
         host.Click("Link", Role.Button);
         host.Settle();
         await Assert.That(app.Mail.LinkOpen).IsTrue();
@@ -177,7 +206,8 @@ public class GalleryTests
         host.Settle();
         await Assert.That(app.Mail.LinkOpen).IsFalse();
         await Assert.That(FocusedName(host)).IsEqualTo("Message");
-        await Assert.That(app.Mail.Body.ToHtml()).IsEqualTo("<p>see <a href=\"https://example.org/notes\">the notes</a></p>");
+        await Assert.That(app.Mail.Body.ToHtml())
+            .IsEqualTo("<p>see <a href=\"https://example.org/notes\">the notes</a></p>");
 
         // Ctrl+K on the link edits it: the dialog shows its address and can remove it.
         host.Key(Keys.Left);
@@ -200,7 +230,11 @@ public class GalleryTests
         host.Type("one ");
         host.Key('b', KeyModifiers.Ctrl);
         host.Type("two");
-        for (int i = 0; i < 3; i++) host.Key(Keys.Left, KeyModifiers.Shift);
+        for (int i = 0; i < 3; i++)
+        {
+            host.Key(Keys.Left, KeyModifiers.Shift);
+        }
+
         host.ContextClick("Message", Role.TextField);
         await Assert.That(app.Mail.Body.HasSelection).IsTrue();
         host.Click("Cut", Role.MenuItem);
@@ -226,7 +260,11 @@ public class GalleryTests
         // A field: its highlight is the window's one decoration.
         int subject = host.Focus("Subject", Role.TextField).VisualId;
         host.Type("Plans for the launch");
-        for (int i = 0; i < 6; i++) host.Key(Keys.Left, KeyModifiers.Shift);
+        for (int i = 0; i < 6; i++)
+        {
+            host.Key(Keys.Left, KeyModifiers.Shift);
+        }
+
         host.Settle();
         await Assert.That(host.Compositor.DecorationCount(subject)).IsEqualTo(1);
         host.ContextClick("Subject", Role.TextField);
@@ -240,7 +278,11 @@ public class GalleryTests
         // The rich body: its highlight is rects on each block's text.
         host.Focus("Message", Role.TextField);
         host.Type("one two");
-        for (int i = 0; i < 3; i++) host.Key(Keys.Left, KeyModifiers.Shift);
+        for (int i = 0; i < 3; i++)
+        {
+            host.Key(Keys.Left, KeyModifiers.Shift);
+        }
+
         host.Settle();
         int rects = host.Compositor.CountRects(CommandKind.SelectRect);
         await Assert.That(rects).IsGreaterThan(0);
@@ -298,12 +340,15 @@ public class GalleryTests
         host.Key(Keys.Enter);
         host.Settle();
         await Assert.That(string.Join("|", app.Mail.To.Chips)).IsEqualTo("Pat Partner");
-        await Assert.That(host.Find("Pat Partner is outside example.org. Check before sending.", Role.Status)).IsNotNull();
+        await Assert.That(host.Find("Pat Partner is outside example.org. Check before sending.", Role.Status))
+            .IsNotNull();
         host.Focus("Message", Role.TextField);
         Compose(host);
         string html = app.Mail.Body.ToHtml();
-        await Assert.That(html).IsEqualTo("<p>Hi all,</p><p>Here is where the launch stands. <b>Pat</b>, could you check the <i>dates</i> with your team?</p>"
-            + "<ul><li>Print run booked</li><li>Slides with <u>Dee</u></li><li>Still to confirm the venue</li></ul><p>Thanks,<br>Robin</p>");
+        await Assert.That(html).IsEqualTo(
+            "<p>Hi all,</p><p>Here is where the launch stands. <b>Pat</b>, could you check the <i>dates</i> with your "
+            + "team?</p><ul><li>Print run booked</li><li>Slides with <u>Dee</u></li>"
+            + "<li>Still to confirm the venue</li></ul><p>Thanks,<br>Robin</p>");
         host.Click("Send", Role.Button);
         host.Settle();
         await Assert.That(app.Mail.SentHtml).IsEqualTo(html);
@@ -333,6 +378,7 @@ public class GalleryTests
             host.Advance(2);
             return host.FramesRendered - frames;
         }
+
         await Assert.That(Idle()).IsEqualTo(0);
         host.Focus("Bass", Role.Slider);
         host.Key(Keys.Right);
@@ -343,7 +389,12 @@ public class GalleryTests
         await Assert.That(Idle()).IsEqualTo(0);
         Vector2 pad = Centre(Show(host, "Mix pad", Role.Group));
         host.PointerDown(pad.X, pad.Y);
-        for (int i = 1; i <= 6; i++) { host.PointerMove(pad.X + i * 5, pad.Y + i * 5); host.Settle(); }
+        for (int i = 1; i <= 6; i++)
+        {
+            host.PointerMove(pad.X + i * 5, pad.Y + i * 5);
+            host.Settle();
+        }
+
         await Assert.That(Idle()).IsEqualTo(0); // held still mid-drag
         host.PointerUp(pad.X + 30, pad.Y + 30);
         await Assert.That(Idle()).IsEqualTo(0);
@@ -406,7 +457,8 @@ public class GalleryTests
         await Assert.That(FocusedName(host)).IsEqualTo("Mix pad");
         // Hover lights the stars up to the pointer and says so under them, and leaving puts them back.
         group = host.Find("Your rating", Role.RadioGroup);
-        host.PointerMove(group.Bounds.X + RatingState.Inset + 3.5f * (RatingState.StarSize + RatingState.Gap), Centre(group).Y);
+        float pointerX = group.Bounds.X + RatingState.Inset + 3.5f * (RatingState.StarSize + RatingState.Gap);
+        host.PointerMove(pointerX, Centre(group).Y);
         host.Settle();
         await Assert.That(app.Custom.RatingHovered).IsEqualTo(4);
         host.PointerMove(4, 4);
@@ -426,25 +478,34 @@ public class GalleryTests
         host.Click("Load tasks", Role.Button);
         await Assert.That(host.Find("Loading", Role.ProgressBar).Name).IsEqualTo("Loading");
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        while (host.Semantics().Any(n => n.Name == "Loading") && clock.Elapsed.TotalSeconds < 10)
+        while (host.Semantics().Any(node => node.Name == "Loading") && clock.Elapsed.TotalSeconds < 10)
         {
             Thread.Sleep(1);
             host.Clock.Set(host.Now + 1.0 / 60);
             host.Pump();
         }
+
         host.Settle();
         await Assert.That(host.Find("Fetched tasks", Role.List)).IsNotNull();
-        await Assert.That(host.Semantics().Count(n => n.Role == Role.ListItem)).IsGreaterThan(0);
+        await Assert.That(host.Semantics().Count(node => node.Role == Role.ListItem)).IsGreaterThan(0);
     }
 
     [Test, NotInParallel("atspi")]
     public async Task ScreenReadersTurnTheKnobAndPickAStar()
     {
-        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("AT-SPI is Linux only");
+        }
+
         using FontLibrary fonts = Headless.BundledFonts();
         using var host = new HeadlessHost(App(Page.Custom), new HeadlessOptions
         {
-            Width = GalleryApp.Width, Height = GalleryApp.Height, Fonts = fonts, Render = false, Accessibility = true,
+            Width = GalleryApp.Width,
+            Height = GalleryApp.Height,
+            Fonts = fonts,
+            Render = false,
+            Accessibility = true,
         });
         var (code, log) = AccessibilityTests.RunAtSpi(host, "custom");
         await Assert.That(code).IsEqualTo(0).Because(log);
@@ -462,13 +523,18 @@ public class GalleryTests
         // The knob and the stars both in view, found once: finding reads the whole tree.
         SemanticNode knob = Show(host, "Bass", Role.Slider);
         SemanticNode five = Star(host, 5), two = Star(host, 2);
-        Vector2 k = Centre(knob), s5 = Centre(five), s2 = Centre(two);
+        Vector2 knobCentre = Centre(knob), s5 = Centre(five), s2 = Centre(two);
         void Round()
         {
             // The knob: a drag, keys and a screen reader's steps and value.
-            host.PointerDown(k.X, k.Y);
-            for (int i = 1; i <= 8; i++) { host.PointerMove(k.X + i, k.Y - i * 4); host.Settle(); }
-            host.PointerUp(k.X + 8, k.Y - 32);
+            host.PointerDown(knobCentre.X, knobCentre.Y);
+            for (int i = 1; i <= 8; i++)
+            {
+                host.PointerMove(knobCentre.X + i, knobCentre.Y - i * 4);
+                host.Settle();
+            }
+
+            host.PointerUp(knobCentre.X + 8, knobCentre.Y - 32);
             host.Key(Keys.Right);
             host.Key(Keys.PageDown);
             actions.Step(knob.VisualId, 1);
@@ -479,14 +545,24 @@ public class GalleryTests
             host.Click(s2.X, s2.Y);
             host.Settle();
         }
-        for (int i = 0; i < 10; i++) Round();
+
+        for (int i = 0; i < 10; i++)
+        {
+            Round();
+        }
+
         long bytes;
         using (NoGc.Region())
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 10; i++) Round();
+            for (int i = 0; i < 10; i++)
+            {
+                Round();
+            }
+
             bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         }
+
         await Assert.That(host.Find("Bass", Role.Slider).Number).IsEqualTo(40.0);
         await Assert.That(Star(host, 2).Is(SemanticState.Checked)).IsTrue();
         await Allocations.AssertNone(bytes);
@@ -504,6 +580,7 @@ public class GalleryTests
             using HeadlessHost host = Open(App(page), fonts);
             host.Settle();
         }
+
         int cards = 0;
         for (int id = 0; id < CodeBehind.SpotCount; id++)
         {
@@ -516,11 +593,15 @@ public class GalleryTests
                 await Assert.That(code).IsEqualTo(string.Join('\n', file).TrimEnd() + "\n");
                 continue;
             }
+
             cards++;
             string where = $"{spot.File}:{spot.Line} ({spot.Title})";
             await Assert.That(code.StartsWith("using (Card(", StringComparison.Ordinal)).IsTrue().Because(where);
-            await Assert.That(code.Count(c => c == '{')).IsEqualTo(code.Count(c => c == '}')).Because(where);
+            await Assert.That(code.Count(character => character == '{'))
+                .IsEqualTo(code.Count(character => character == '}'))
+                .Because(where);
         }
+
         await Assert.That(cards).IsGreaterThanOrEqualTo(70);
     }
 
@@ -545,7 +626,7 @@ public class GalleryTests
 
         host.Click("Close", Role.Button);
         host.Settle();
-        await Assert.That(host.Semantics().Any(n => n.Role == Role.Dialog)).IsFalse();
+        await Assert.That(host.Semantics().Any(node => node.Role == Role.Dialog)).IsFalse();
         await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
     }
 }

@@ -1,6 +1,6 @@
 using GpuCs.Desktop;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
@@ -10,206 +10,216 @@ public class RichDocumentTests
 {
     private static RichTextState Doc(string html) => RichTextState.FromHtml(html);
 
-    private static void Type(RichTextState s, string text)
+    private static void Type(RichTextState state, string text)
     {
-        foreach (char c in text) s.Insert([c]);
+        foreach (char character in text)
+        {
+            state.Insert([character]);
+        }
     }
 
     [Test]
     public async Task TypingTakesTheMarksAtTheCaret()
     {
-        var s = Doc("<p><b>ab</b>cd</p>");
-        s.MoveTo(2);
-        Type(s, "X");
-        s.MoveTo(5);
-        Type(s, "Y");
-        s.MoveTo(0);
-        Type(s, "Z"); // at a block's start: the mark of what follows
-        await Assert.That(s.ToHtml()).IsEqualTo("<p><b>ZabX</b>cdY</p>");
+        var state = Doc("<p><b>ab</b>cd</p>");
+        state.MoveTo(2);
+        Type(state, "X");
+        state.MoveTo(5);
+        Type(state, "Y");
+        state.MoveTo(0);
+        Type(state, "Z"); // at a block's start: the mark of what follows
+        await Assert.That(state.ToHtml()).IsEqualTo("<p><b>ZabX</b>cdY</p>");
     }
 
     [Test]
     public async Task AMarkToggledWithNoSelectionAppliesToWhatIsTypedNext()
     {
-        var s = new RichTextState();
-        Type(s, "a");
-        s.ToggleMark(RichMark.Bold);
-        await Assert.That(s.MarkState(RichMark.Bold)).IsEqualTo(RichMarkState.On);
-        Type(s, "bc");
-        s.ToggleMark(RichMark.Bold);
-        s.ToggleMark(RichMark.Italic);
-        Type(s, "d");
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>a<b>bc</b><i>d</i></p>");
-        s.ToggleMark(RichMark.Underline);
-        s.MoveTo(1); // moving drops it
-        await Assert.That(s.MarkState(RichMark.Underline)).IsEqualTo(RichMarkState.Off);
+        var state = new RichTextState();
+        Type(state, "a");
+        state.ToggleMark(RichMark.Bold);
+        await Assert.That(state.MarkState(RichMark.Bold)).IsEqualTo(RichMarkState.On);
+        Type(state, "bc");
+        state.ToggleMark(RichMark.Bold);
+        state.ToggleMark(RichMark.Italic);
+        Type(state, "d");
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>a<b>bc</b><i>d</i></p>");
+        state.ToggleMark(RichMark.Underline);
+        state.MoveTo(1); // moving drops it
+        await Assert.That(state.MarkState(RichMark.Underline)).IsEqualTo(RichMarkState.Off);
     }
 
     [Test]
     public async Task MarksAreOnOffOrMixedAcrossTheSelection()
     {
-        var s = Doc("<p>a<b>bc</b>d</p>");
-        s.Select(1, 3);
-        await Assert.That(s.MarkState(RichMark.Bold)).IsEqualTo(RichMarkState.On);
-        s.Select(0, 3);
-        await Assert.That(s.MarkState(RichMark.Bold)).IsEqualTo(RichMarkState.Mixed);
-        s.ToggleMark(RichMark.Bold); // mixed: on everywhere
-        await Assert.That(s.ToHtml()).IsEqualTo("<p><b>abc</b>d</p>");
-        s.ToggleMark(RichMark.Bold); // on throughout: off
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>abcd</p>");
-        await Assert.That(s.MarkState(RichMark.Italic)).IsEqualTo(RichMarkState.Off);
-        await Assert.That((s.SelectionStart, s.SelectionEnd)).IsEqualTo((0, 3));
+        var state = Doc("<p>a<b>bc</b>d</p>");
+        state.Select(1, 3);
+        await Assert.That(state.MarkState(RichMark.Bold)).IsEqualTo(RichMarkState.On);
+        state.Select(0, 3);
+        await Assert.That(state.MarkState(RichMark.Bold)).IsEqualTo(RichMarkState.Mixed);
+        state.ToggleMark(RichMark.Bold); // mixed: on everywhere
+        await Assert.That(state.ToHtml()).IsEqualTo("<p><b>abc</b>d</p>");
+        state.ToggleMark(RichMark.Bold); // on throughout: off
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>abcd</p>");
+        await Assert.That(state.MarkState(RichMark.Italic)).IsEqualTo(RichMarkState.Off);
+        await Assert.That((state.SelectionStart, state.SelectionEnd)).IsEqualTo((0, 3));
     }
 
     [Test]
     public async Task EnterSplitsAndLeavesAnEmptyListItem()
     {
-        var s = Doc("<ul><li>one</li></ul>");
-        s.MoveTo(3);
-        s.SplitBlock();
-        Type(s, "two");
-        await Assert.That(s.ToHtml()).IsEqualTo("<ul><li>one</li><li>two</li></ul>");
-        s.SplitBlock();
-        s.SplitBlock(); // in the empty item: out of the list
-        await Assert.That(s.BlockAt(s.Caret)).IsEqualTo(new RichBlock(RichBlockKind.Paragraph));
-        Type(s, "after");
-        await Assert.That(s.ToHtml()).IsEqualTo("<ul><li>one</li><li>two</li></ul><p>after</p>");
-        s.MoveTo(1);
-        s.SplitBlock();
-        await Assert.That(s.ToPlainText()).IsEqualTo("- o\n- ne\n- two\nafter");
+        var state = Doc("<ul><li>one</li></ul>");
+        state.MoveTo(3);
+        state.SplitBlock();
+        Type(state, "two");
+        await Assert.That(state.ToHtml()).IsEqualTo("<ul><li>one</li><li>two</li></ul>");
+        state.SplitBlock();
+        state.SplitBlock(); // in the empty item: out of the list
+        await Assert.That(state.BlockAt(state.Caret)).IsEqualTo(new RichBlock(RichBlockKind.Paragraph));
+        Type(state, "after");
+        await Assert.That(state.ToHtml()).IsEqualTo("<ul><li>one</li><li>two</li></ul><p>after</p>");
+        state.MoveTo(1);
+        state.SplitBlock();
+        await Assert.That(state.ToPlainText()).IsEqualTo("- o\n- ne\n- two\nafter");
     }
 
     [Test]
     public async Task ShiftEnterBreaksTheLineInsideTheBlock()
     {
-        var s = Doc("<p>ab</p>");
-        s.MoveTo(1);
-        s.InsertLineBreak();
-        await Assert.That(s.BlockCount).IsEqualTo(1);
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>a<br>b</p>");
-        await Assert.That(s.ToPlainText()).IsEqualTo("a\nb");
+        var state = Doc("<p>ab</p>");
+        state.MoveTo(1);
+        state.InsertLineBreak();
+        await Assert.That(state.BlockCount).IsEqualTo(1);
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>a<br>b</p>");
+        await Assert.That(state.ToPlainText()).IsEqualTo("a\nb");
     }
 
     [Test]
     public async Task BackspaceAtABlocksStartJoinsOutdentsOrLeaves()
     {
-        var s = Doc("<p>ab</p><p>cd</p>");
-        s.MoveTo(3);
-        s.DeleteBackward();
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>abcd</p>");
-        await Assert.That(s.Caret).IsEqualTo(2);
+        var state = Doc("<p>ab</p><p>cd</p>");
+        state.MoveTo(3);
+        state.DeleteBackward();
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>abcd</p>");
+        await Assert.That(state.Caret).IsEqualTo(2);
 
-        s = Doc("<ul><li>a<ul><li>b</li></ul></li></ul>");
-        s.MoveTo(2);
-        s.DeleteBackward(); // level 1 -> 0
-        await Assert.That(s.ToHtml()).IsEqualTo("<ul><li>a</li><li>b</li></ul>");
-        s.DeleteBackward(); // out of the list
-        await Assert.That(s.ToHtml()).IsEqualTo("<ul><li>a</li></ul><p>b</p>");
-        s.DeleteBackward(); // joins the item before, which keeps its kind
-        await Assert.That(s.ToHtml()).IsEqualTo("<ul><li>ab</li></ul>");
+        state = Doc("<ul><li>a<ul><li>b</li></ul></li></ul>");
+        state.MoveTo(2);
+        state.DeleteBackward(); // level 1 -> 0
+        await Assert.That(state.ToHtml()).IsEqualTo("<ul><li>a</li><li>b</li></ul>");
+        state.DeleteBackward(); // out of the list
+        await Assert.That(state.ToHtml()).IsEqualTo("<ul><li>a</li></ul><p>b</p>");
+        state.DeleteBackward(); // joins the item before, which keeps its kind
+        await Assert.That(state.ToHtml()).IsEqualTo("<ul><li>ab</li></ul>");
 
-        s = Doc("<blockquote><p>q</p></blockquote>");
-        s.MoveTo(0);
-        s.DeleteBackward();
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>q</p>");
+        state = Doc("<blockquote><p>q</p></blockquote>");
+        state.MoveTo(0);
+        state.DeleteBackward();
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>q</p>");
     }
 
     [Test]
     public async Task DeleteAtABlocksEndJoinsTheNext()
     {
-        var s = Doc("<ul><li>ab</li></ul><p>cd</p>");
-        s.MoveTo(2);
-        s.DeleteForward();
-        await Assert.That(s.ToHtml()).IsEqualTo("<ul><li>abcd</li></ul>");
-        s.MoveTo(4);
-        s.DeleteForward(); // at the end of the last block: nothing
-        await Assert.That(s.Length).IsEqualTo(4);
+        var state = Doc("<ul><li>ab</li></ul><p>cd</p>");
+        state.MoveTo(2);
+        state.DeleteForward();
+        await Assert.That(state.ToHtml()).IsEqualTo("<ul><li>abcd</li></ul>");
+        state.MoveTo(4);
+        state.DeleteForward(); // at the end of the last block: nothing
+        await Assert.That(state.Length).IsEqualTo(4);
     }
 
     [Test]
     public async Task DeletingAcrossBlocksKeepsTheFirstBlocksKind()
     {
-        var s = Doc("<ol><li>one</li></ol><p>two</p><blockquote><p>three</p></blockquote>");
-        s.Select(2, 10);
-        s.DeleteBackward();
-        await Assert.That(s.ToHtml()).IsEqualTo("<ol><li>onree</li></ol>");
-        s.Undo();
-        await Assert.That(s.ToHtml()).IsEqualTo("<ol><li>one</li></ol><p>two</p><blockquote><p>three</p></blockquote>");
-        await Assert.That((s.SelectionStart, s.SelectionEnd)).IsEqualTo((2, 10));
+        var state = Doc("<ol><li>one</li></ol><p>two</p><blockquote><p>three</p></blockquote>");
+        state.Select(2, 10);
+        state.DeleteBackward();
+        await Assert.That(state.ToHtml()).IsEqualTo("<ol><li>onree</li></ol>");
+        state.Undo();
+        await Assert.That(state.ToHtml())
+            .IsEqualTo("<ol><li>one</li></ol><p>two</p><blockquote><p>three</p></blockquote>");
+        await Assert.That((state.SelectionStart, state.SelectionEnd)).IsEqualTo((2, 10));
     }
 
     [Test]
     public async Task LinksAreSetSharedChangedAndRemoved()
     {
-        var s = Doc("<p>see here now</p>");
-        s.Select(4, 8);
+        var state = Doc("<p>see here now</p>");
+        state.Select(4, 8);
         string address = "https://example.com/";
-        s.SetLink(address);
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>see <a href=\"https://example.com/\">here</a> now</p>");
-        await Assert.That(s.LinkAt(5)).IsSameReferenceAs(address);
-        await Assert.That(s.LinkAt(7)).IsSameReferenceAs(s.LinkAt(4));
-        await Assert.That((s.MarksAt(5) & RichMark.Link) != 0).IsTrue();
+        state.SetLink(address);
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>see <a href=\"https://example.com/\">here</a> now</p>");
+        await Assert.That(state.LinkAt(5)).IsSameReferenceAs(address);
+        await Assert.That(state.LinkAt(7)).IsSameReferenceAs(state.LinkAt(4));
+        await Assert.That((state.MarksAt(5) & RichMark.Link) != 0).IsTrue();
         // Typing at its end doesn't carry it on; inside it, it does.
-        s.MoveTo(8);
-        Type(s, "!");
-        s.MoveTo(6);
-        Type(s, "-");
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>see <a href=\"https://example.com/\">he-re</a>! now</p>");
+        state.MoveTo(8);
+        Type(state, "!");
+        state.MoveTo(6);
+        Type(state, "-");
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>see <a href=\"https://example.com/\">he-re</a>! now</p>");
         // With no selection, the link at the caret changes as a whole, or goes.
-        s.MoveTo(5);
-        s.SetLink("https://example.org/");
-        await Assert.That(s.LinkRange(5)).IsEqualTo((4, 9));
-        await Assert.That(s.LinkAt(4)).IsEqualTo("https://example.org/");
-        s.SetLink(null);
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>see he-re! now</p>");
+        state.MoveTo(5);
+        state.SetLink("https://example.org/");
+        await Assert.That(state.LinkRange(5)).IsEqualTo((4, 9));
+        await Assert.That(state.LinkAt(4)).IsEqualTo("https://example.org/");
+        state.SetLink(null);
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>see he-re! now</p>");
         // Outside a link, the address goes in as one.
-        s.MoveTo(0);
-        s.SetLink("x.test");
-        await Assert.That(s.ToHtml()).IsEqualTo("<p><a href=\"x.test\">x.test</a>see he-re! now</p>");
+        state.MoveTo(0);
+        state.SetLink("x.test");
+        await Assert.That(state.ToHtml()).IsEqualTo("<p><a href=\"x.test\">x.test</a>see he-re! now</p>");
     }
 
     [Test]
     public async Task ListsNestAndNumbersCount()
     {
-        var s = Doc("<ol><li>a</li><li>b<ol><li>c</li><li>d</li></ol></li><li>e</li></ol><p>x</p><ol><li>f</li></ol>");
-        int[] numbers = new int[s.BlockCount];
-        for (int b = 0; b < s.BlockCount; b++) numbers[b] = s.ListNumber(b);
+        var state = Doc("<ol><li>a</li><li>b<ol><li>c</li><li>d</li></ol></li><li>e</li></ol><p>x</p><ol><li>f</li>"
+            + "</ol>");
+        int[] numbers = new int[state.BlockCount];
+        for (int block = 0; block < state.BlockCount; block++)
+        {
+            numbers[block] = state.ListNumber(block);
+        }
+
         await Assert.That(string.Join(",", numbers)).IsEqualTo("1,2,1,2,3,0,1");
-        await Assert.That(s.Block(2)).IsEqualTo(new RichBlock(RichBlockKind.Numbered, 1));
-        await Assert.That(s.ToHtml()).IsEqualTo("<ol><li>a</li><li>b<ol><li>c</li><li>d</li></ol></li><li>e</li></ol><p>x</p><ol><li>f</li></ol>");
-        await Assert.That(s.ToPlainText()).IsEqualTo("1. a\n2. b\n   1. c\n   2. d\n3. e\nx\n1. f");
+        await Assert.That(state.Block(2)).IsEqualTo(new RichBlock(RichBlockKind.Numbered, 1));
+        await Assert.That(state.ToHtml()).IsEqualTo("<ol><li>a</li><li>b<ol><li>c</li><li>d</li></ol></li><li>e</li>"
+            + "</ol><p>x</p><ol><li>f</li></ol>");
+        await Assert.That(state.ToPlainText()).IsEqualTo("1. a\n2. b\n   1. c\n   2. d\n3. e\nx\n1. f");
         // Indent and outdent only touch list items; outdenting the outermost leaves the list.
-        s.MoveTo(s.BlockStart(4));
-        await Assert.That(s.Indent()).IsTrue();
-        await Assert.That(s.ListNumber(4)).IsEqualTo(3);
-        await Assert.That(s.Outdent()).IsTrue();
-        await Assert.That(s.Outdent()).IsTrue();
-        await Assert.That(s.BlockAt(s.Caret).Kind).IsEqualTo(RichBlockKind.Paragraph);
-        s.MoveTo(s.BlockStart(5));
-        await Assert.That(s.Indent()).IsFalse();
+        state.MoveTo(state.BlockStart(4));
+        await Assert.That(state.Indent()).IsTrue();
+        await Assert.That(state.ListNumber(4)).IsEqualTo(3);
+        await Assert.That(state.Outdent()).IsTrue();
+        await Assert.That(state.Outdent()).IsTrue();
+        await Assert.That(state.BlockAt(state.Caret).Kind).IsEqualTo(RichBlockKind.Paragraph);
+        state.MoveTo(state.BlockStart(5));
+        await Assert.That(state.Indent()).IsFalse();
         // Toggling: bullets keep their level, all-of-a-kind goes back to paragraphs.
-        s.Select(s.BlockStart(2), s.BlockStart(3));
-        s.ToggleBlock(RichBlockKind.Bullet);
-        await Assert.That(s.Block(3)).IsEqualTo(new RichBlock(RichBlockKind.Bullet, 1));
-        s.ToggleBlock(RichBlockKind.Bullet);
-        await Assert.That(s.Block(2)).IsEqualTo(new RichBlock(RichBlockKind.Paragraph));
+        state.Select(state.BlockStart(2), state.BlockStart(3));
+        state.ToggleBlock(RichBlockKind.Bullet);
+        await Assert.That(state.Block(3)).IsEqualTo(new RichBlock(RichBlockKind.Bullet, 1));
+        state.ToggleBlock(RichBlockKind.Bullet);
+        await Assert.That(state.Block(2)).IsEqualTo(new RichBlock(RichBlockKind.Paragraph));
     }
 
     [Test]
     public async Task TypingIsUndoneByTheWordAndCommandsOneAtATime()
     {
-        var s = new RichTextState();
-        Type(s, "hello world");
-        s.Select(0, 5);
-        s.ToggleMark(RichMark.Bold);
-        s.MoveTo(11);
-        s.SplitBlock();
-        Type(s, "next");
-        s.MoveTo(16);
-        s.DeleteBackward();
-        s.DeleteBackward();
-        s.Paste("A\nB");
-        await Assert.That(s.ToPlainText()).IsEqualTo("hello world\nneA\nB");
+        var state = new RichTextState();
+        Type(state, "hello world");
+        state.Select(0, 5);
+        state.ToggleMark(RichMark.Bold);
+        state.MoveTo(11);
+        state.SplitBlock();
+        Type(state, "next");
+        state.MoveTo(16);
+        state.DeleteBackward();
+        state.DeleteBackward();
+        state.Paste("A\nB");
+        await Assert.That(state.ToPlainText()).IsEqualTo("hello world\nneA\nB");
         string[] steps =
         [
             "hello world\nne",   // the paste
@@ -219,20 +229,25 @@ public class RichDocumentTests
         ];
         foreach (string step in steps)
         {
-            await Assert.That(s.Undo()).IsTrue();
-            await Assert.That(s.ToPlainText()).IsEqualTo(step);
+            await Assert.That(state.Undo()).IsTrue();
+            await Assert.That(state.ToPlainText()).IsEqualTo(step);
         }
-        await Assert.That(s.ToHtml()).IsEqualTo("<p><b>hello</b> world</p>");
-        s.Undo(); // the bold
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>hello world</p>");
-        s.Undo();
-        await Assert.That(s.ToPlainText()).IsEqualTo("hello ");
-        s.Undo();
-        await Assert.That(s.ToPlainText()).IsEqualTo("");
-        await Assert.That(s.CanUndo).IsFalse();
-        for (int i = 0; i < 8; i++) s.Redo();
-        await Assert.That(s.ToPlainText()).IsEqualTo("hello world\nneA\nB");
-        await Assert.That(s.CanRedo).IsFalse();
+
+        await Assert.That(state.ToHtml()).IsEqualTo("<p><b>hello</b> world</p>");
+        state.Undo(); // the bold
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>hello world</p>");
+        state.Undo();
+        await Assert.That(state.ToPlainText()).IsEqualTo("hello ");
+        state.Undo();
+        await Assert.That(state.ToPlainText()).IsEqualTo("");
+        await Assert.That(state.CanUndo).IsFalse();
+        for (int i = 0; i < 8; i++)
+        {
+            state.Redo();
+        }
+
+        await Assert.That(state.ToPlainText()).IsEqualTo("hello world\nneA\nB");
+        await Assert.That(state.CanRedo).IsFalse();
     }
 
     [Test]
@@ -241,44 +256,83 @@ public class RichDocumentTests
         var rng = new Random(25);
         for (int round = 0; round < 12; round++)
         {
-            var s = Doc("<p>start <b>bold</b></p><ul><li>item</li></ul>");
-            string start = s.ToHtml();
+            var state = Doc("<p>start <b>bold</b></p><ul><li>item</li></ul>");
+            string start = state.ToHtml();
             for (int step = 0; step < 250; step++)
             {
                 int op = rng.Next(16);
-                if (op < 2 && s.CanUndo)
+                if (op < 2 && state.CanUndo)
                 {
                     // Undo then redo comes back to the same document.
-                    string before = s.ToHtml();
-                    s.Undo();
-                    s.Redo();
-                    await Assert.That(s.ToHtml()).IsEqualTo(before);
+                    string before = state.ToHtml();
+                    state.Undo();
+                    state.Redo();
+                    await Assert.That(state.ToHtml()).IsEqualTo(before);
                     continue;
                 }
-                int a = rng.Next(s.Length + 1), b = rng.Next(s.Length + 1);
-                if (op < 6) s.MoveTo(a); else s.Select(a, b);
+
+                int anchor = rng.Next(state.Length + 1), caret = rng.Next(state.Length + 1);
+                if (op < 6)
+                {
+                    state.MoveTo(anchor);
+                }
+                else
+                {
+                    state.Select(anchor, caret);
+                }
+
                 switch (op)
                 {
-                    case < 8: Type(s, rng.Next(4) == 0 ? " " : "q"); break;
-                    case 8: s.DeleteBackward(word: rng.Next(3) == 0); break;
-                    case 9: s.DeleteForward(); break;
-                    case 10: s.SplitBlock(); break;
-                    case 11: s.ToggleMark(rng.Next(2) == 0 ? RichMark.Bold : RichMark.Italic); break;
-                    case 12: s.ToggleBlock((RichBlockKind)rng.Next(5)); break;
-                    case 13: s.SetLink(rng.Next(2) == 0 ? null : "l" + rng.Next(3)); break;
-                    case 14: if (!s.Indent()) s.InsertLineBreak(); break;
-                    default: s.PasteHtml("<p>x<i>y</i></p><ol><li>z</li></ol>"); break;
+                    case < 8:
+                        Type(state, rng.Next(4) == 0 ? " " : "q");
+                        break;
+                    case 8:
+                        state.DeleteBackward(word: rng.Next(3) == 0);
+                        break;
+                    case 9:
+                        state.DeleteForward();
+                        break;
+                    case 10:
+                        state.SplitBlock();
+                        break;
+                    case 11:
+                        state.ToggleMark(rng.Next(2) == 0 ? RichMark.Bold : RichMark.Italic);
+                        break;
+                    case 12:
+                        state.ToggleBlock((RichBlockKind)rng.Next(5));
+                        break;
+                    case 13:
+                        state.SetLink(rng.Next(2) == 0 ? null : "l" + rng.Next(3));
+                        break;
+                    case 14:
+                        if (!state.Indent())
+                        {
+                            state.InsertLineBreak();
+                        }
+
+                        break;
+                    default:
+                        state.PasteHtml("<p>x<i>y</i></p><ol><li>z</li></ol>");
+                        break;
                 }
                 // The HTML written always reads back the same.
-                string html = s.ToHtml();
+                string html = state.ToHtml();
                 await Assert.That(Doc(html).ToHtml()).IsEqualTo(html);
             }
             // Walk back to the start, then forward again through the same states.
-            var seen = new List<string> { s.ToHtml() };
-            while (s.Undo()) seen.Add(s.ToHtml());
+            var seen = new List<string> { state.ToHtml() };
+            while (state.Undo())
+            {
+                seen.Add(state.ToHtml());
+            }
+
             await Assert.That(seen[^1]).IsEqualTo(start);
-            var forward = new List<string> { s.ToHtml() };
-            while (s.Redo()) forward.Add(s.ToHtml());
+            var forward = new List<string> { state.ToHtml() };
+            while (state.Redo())
+            {
+                forward.Add(state.ToHtml());
+            }
+
             forward.Reverse();
             await Assert.That(string.Join("|", forward)).IsEqualTo(string.Join("|", seen));
         }
@@ -287,26 +341,26 @@ public class RichDocumentTests
     [Test]
     public async Task ClearFormattingRemovesMarksAndLinks()
     {
-        var s = Doc("<p><b>a<i>b</i></b><a href=\"x\">c</a>d</p>");
-        s.Select(0, 3);
-        s.ClearFormatting();
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>abcd</p>");
+        var state = Doc("<p><b>a<i>b</i></b><a href=\"x\">c</a>d</p>");
+        state.Select(0, 3);
+        state.ClearFormatting();
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>abcd</p>");
     }
 
     [Test]
     public async Task PasteHtmlKeepsItsBlocksAndJoinsTheLast()
     {
-        var s = Doc("<p>ab</p>");
-        s.MoveTo(1);
-        s.PasteHtml("<p>x</p><ul><li>y</li></ul><p><b>z</b></p>");
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>ax</p><ul><li>y</li></ul><p><b>z</b>b</p>");
-        await Assert.That(s.Caret).IsEqualTo(6);
-        s.Undo();
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>ab</p>");
+        var state = Doc("<p>ab</p>");
+        state.MoveTo(1);
+        state.PasteHtml("<p>x</p><ul><li>y</li></ul><p><b>z</b></p>");
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>ax</p><ul><li>y</li></ul><p><b>z</b>b</p>");
+        await Assert.That(state.Caret).IsEqualTo(6);
+        state.Undo();
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>ab</p>");
         // Into an empty block, a single pasted item brings its kind.
-        s = new RichTextState();
-        s.PasteHtml("<ol><li>one</li></ol>");
-        await Assert.That(s.ToHtml()).IsEqualTo("<ol><li>one</li></ol>");
+        state = new RichTextState();
+        state.PasteHtml("<ol><li>one</li></ol>");
+        await Assert.That(state.ToHtml()).IsEqualTo("<ol><li>one</li></ol>");
     }
 
     [Test]
@@ -319,131 +373,155 @@ public class RichDocumentTests
     [Arguments("<p><b>b<i>bi</i></b><i>i</i></p>")]
     public async Task HtmlRoundTrips(string html)
     {
-        var s = Doc(html);
-        await Assert.That(s.ToHtml()).IsEqualTo(html);
-        await Assert.That(Doc(s.ToHtml()).ToHtml()).IsEqualTo(html);
+        var state = Doc(html);
+        await Assert.That(state.ToHtml()).IsEqualTo(html);
+        await Assert.That(Doc(state.ToHtml()).ToHtml()).IsEqualTo(html);
     }
 
     [Test]
     public async Task HeadingsReadAndWrite()
     {
         // h1 to h3 are headings, h4 to h6 the third level; in a list or a quote a heading is bold text.
-        var s = Doc("<h1>One</h1><h2>Two <i>it</i></h2><h3>Three</h3><h5>Five</h5><ul><li><h2>In</h2></li></ul><blockquote><h1>Q</h1></blockquote>");
-        await Assert.That(s.ToHtml()).IsEqualTo("<h1>One</h1><h2>Two <i>it</i></h2><h3>Three</h3><h3>Five</h3><ul><li><b>In</b></li></ul><blockquote><p><b>Q</b></p></blockquote>");
-        await Assert.That(s.Block(0)).IsEqualTo(new RichBlock(RichBlockKind.Heading1));
-        await Assert.That(s.Block(1).HeadingLevel).IsEqualTo(2);
-        await Assert.That(s.ToPlainText()).StartsWith("One\nTwo it\nThree");
+        var state = Doc("<h1>One</h1><h2>Two <i>it</i></h2><h3>Three</h3><h5>Five</h5><ul><li><h2>In</h2></li></ul>"
+            + "<blockquote><h1>Q</h1></blockquote>");
+        await Assert.That(state.ToHtml()).IsEqualTo("<h1>One</h1><h2>Two <i>it</i></h2><h3>Three</h3><h3>Five</h3><ul>"
+            + "<li><b>In</b></li></ul><blockquote><p><b>Q</b></p></blockquote>");
+        await Assert.That(state.Block(0)).IsEqualTo(new RichBlock(RichBlockKind.Heading1));
+        await Assert.That(state.Block(1).HeadingLevel).IsEqualTo(2);
+        await Assert.That(state.ToPlainText()).StartsWith("One\nTwo it\nThree");
         // A toggle makes the paragraph a heading and back.
-        s = Doc("<p>plain</p>");
-        s.ToggleBlock(RichBlockKind.Heading2);
-        await Assert.That(s.ToHtml()).IsEqualTo("<h2>plain</h2>");
-        s.ToggleBlock(RichBlockKind.Heading2);
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>plain</p>");
+        state = Doc("<p>plain</p>");
+        state.ToggleBlock(RichBlockKind.Heading2);
+        await Assert.That(state.ToHtml()).IsEqualTo("<h2>plain</h2>");
+        state.ToggleBlock(RichBlockKind.Heading2);
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>plain</p>");
     }
 
     [Test]
     public async Task FindSelectsMatchesAndFollowsEdits()
     {
-        var s = Doc("<p>One cat, two Cats.</p><p>A catalogue</p>");
-        s.MoveTo(5);
+        var state = Doc("<p>One cat, two Cats.</p><p>A catalogue</p>");
+        state.MoveTo(5);
         // From the selection's start on, ignoring case; next and previous wrap.
-        await Assert.That(s.Find("cat")).IsTrue();
-        await Assert.That(s.MatchCount).IsEqualTo(3);
-        await Assert.That((s.SelectionStart, s.SelectionEnd)).IsEqualTo((13, 16));
-        await Assert.That(s.CurrentMatch).IsEqualTo(1);
-        s.FindNext();
-        await Assert.That(s.CurrentMatch).IsEqualTo(2);
-        s.FindNext();
-        await Assert.That(s.CurrentMatch).IsEqualTo(0);
-        s.FindPrevious();
-        await Assert.That(s.CurrentMatch).IsEqualTo(2);
+        await Assert.That(state.Find("cat")).IsTrue();
+        await Assert.That(state.MatchCount).IsEqualTo(3);
+        await Assert.That((state.SelectionStart, state.SelectionEnd)).IsEqualTo((13, 16));
+        await Assert.That(state.CurrentMatch).IsEqualTo(1);
+        state.FindNext();
+        await Assert.That(state.CurrentMatch).IsEqualTo(2);
+        state.FindNext();
+        await Assert.That(state.CurrentMatch).IsEqualTo(0);
+        state.FindPrevious();
+        await Assert.That(state.CurrentMatch).IsEqualTo(2);
         // Typing on narrows from where it is; matching case finds fewer.
-        await Assert.That(s.Find("cata")).IsTrue();
-        await Assert.That(s.MatchCount).IsEqualTo(1);
-        await Assert.That(s.Find("Cat", matchCase: true)).IsTrue();
-        await Assert.That(s.MatchStart(0)).IsEqualTo(13);
+        await Assert.That(state.Find("cata")).IsTrue();
+        await Assert.That(state.MatchCount).IsEqualTo(1);
+        await Assert.That(state.Find("Cat", matchCase: true)).IsTrue();
+        await Assert.That(state.MatchStart(0)).IsEqualTo(13);
         // An edit finds again.
-        s.Find("dog");
-        await Assert.That(s.MatchCount).IsEqualTo(0);
-        s.MoveTo(0);
-        s.Insert("dog ");
-        await Assert.That(s.MatchCount).IsEqualTo(1);
-        s.ClearFind();
-        await Assert.That(s.MatchCount).IsEqualTo(0);
+        state.Find("dog");
+        await Assert.That(state.MatchCount).IsEqualTo(0);
+        state.MoveTo(0);
+        state.Insert("dog ");
+        await Assert.That(state.MatchCount).IsEqualTo(1);
+        state.ClearFind();
+        await Assert.That(state.MatchCount).IsEqualTo(0);
     }
 
     [Test]
     public async Task TheReaderForgivesAndDropsWhatIsNotText()
     {
-        var s = Doc("<html><head><title>T</title><style>p{}</style></head><body><!-- c --><script>x()</script>"
+        var state = Doc("<html><head><title>T</title><style>p{}</style></head><body><!-- c --><script>x()</script>"
             + "<h2>Head</h2><div>one<span class=x>two</span></div><table><tr><td>a</td><td>b</td></tr></table>"
             + "<p>unclosed <b>bold<p>next &#x1F600; &unknown; &#65;</body></html>");
-        await Assert.That(s.ToHtml()).IsEqualTo("<h2>Head</h2><p>onetwo</p><p>a b</p><p>unclosed <b>bold</b></p><p>next \U0001F600 &amp;unknown; A</p>");
+        await Assert.That(state.ToHtml()).IsEqualTo("<h2>Head</h2><p>onetwo</p><p>a b</p><p>unclosed <b>bold</b></p>"
+            + "<p>next \U0001F600 &amp;unknown; A</p>");
     }
 
     [Test]
     public async Task BrowserSnippetsRead()
     {
         // Copied from a browser: inline styles, nested divs, spans, line breaks.
-        var chrome = Doc("<meta charset='utf-8'><span style=\"color: rgb(0, 0, 0); font-family: Arial; font-weight: 700;\">Bold</span>"
-            + "<span style=\"font-style: italic;\"> slanted</span><div><span style=\"text-decoration-line: underline;\">under</span></div>");
+        var chrome = Doc("<meta charset='utf-8'>"
+            + "<span style=\"color: rgb(0, 0, 0); font-family: Arial; font-weight: 700;\">Bold</span>"
+            + "<span style=\"font-style: italic;\"> slanted</span><div>"
+            + "<span style=\"text-decoration-line: underline;\">under</span></div>");
         await Assert.That(chrome.ToHtml()).IsEqualTo("<p><b>Bold</b><i> slanted</i></p><p><u>under</u></p>");
         // Webmail: a div per line, blank lines as <div><br></div>, quotes as blockquote.
-        var gmail = Doc("<div dir=\"ltr\">Hi,<div><br></div><div>Thanks<br></div><blockquote class=\"gmail_quote\" style=\"margin:0 0 0 .8ex\">old <b>text</b></blockquote></div>");
-        await Assert.That(gmail.ToHtml()).IsEqualTo("<p>Hi,</p><p><br></p><p>Thanks</p><blockquote><p>old <b>text</b></p></blockquote>");
+        var gmail = Doc("<div dir=\"ltr\">Hi,<div><br></div><div>Thanks<br></div>"
+            + "<blockquote class=\"gmail_quote\" style=\"margin:0 0 0 .8ex\">old <b>text</b></blockquote></div>");
+        await Assert.That(gmail.ToHtml())
+            .IsEqualTo("<p>Hi,</p><p><br></p><p>Thanks</p><blockquote><p>old <b>text</b></p></blockquote>");
         // A document editor: everything in a bold tag that isn't bold, weights by number.
-        var docs = Doc("<b style=\"font-weight:normal;\" id=\"docs-internal-guid-1\"><p dir=\"ltr\"><span style=\"font-weight:400\">Plain </span>"
-            + "<span style=\"font-weight:700;font-style:italic\">both</span></p><ul><li dir=\"ltr\"><p><span>item</span></p></li></ul></b>");
+        var docs = Doc("<b style=\"font-weight:normal;\" id=\"docs-internal-guid-1\"><p dir=\"ltr\">"
+            + "<span style=\"font-weight:400\">Plain </span>"
+            + "<span style=\"font-weight:700;font-style:italic\">both</span></p><ul><li dir=\"ltr\"><p><span>item"
+            + "</span></p></li></ul></b>");
         await Assert.That(docs.ToHtml()).IsEqualTo("<p>Plain <b><i>both</i></b></p><ul><li>item</li></ul>");
     }
 
     [Test]
     public async Task WordProcessorSnippetsRead()
     {
-        var word = Doc("<html xmlns:o=\"urn:schemas-microsoft-com:office:office\"><head><style><!-- p.MsoNormal {margin:0} --></style><!--[if gte mso 9]><xml><o:OfficeDocumentSettings/></xml><![endif]--></head>"
+        var word = Doc("<html xmlns:o=\"urn:schemas-microsoft-com:office:office\"><head><style>"
+            + "<!-- p.MsoNormal {margin:0} --></style><!--[if gte mso 9]><xml><o:OfficeDocumentSettings/></xml>"
+            + "<![endif]--></head>"
             + "<body><p class=MsoNormal>Dear <b>team</b>,<o:p></o:p></p>"
-            + "<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><![if !supportLists]><span style='font-family:Symbol;mso-list:Ignore'>·<span style='font:7.0pt'>&nbsp;&nbsp; </span></span><![endif]>First<o:p></o:p></p>"
-            + "<p class=MsoListParagraph style='mso-list:l0 level2 lfo1'><span style='mso-list:Ignore'>o </span>Second</p>"
+            + "<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><![if !supportLists]>"
+            + "<span style='font-family:Symbol;mso-list:Ignore'>·<span style='font:7.0pt'>&nbsp;&nbsp; </span></span>"
+            + "<![endif]>First<o:p></o:p></p>"
+            + "<p class=MsoListParagraph style='mso-list:l0 level2 lfo1'><span style='mso-list:Ignore'>o </span>Second"
+            + "</p>"
             + "<p class=MsoNormal><span style='font-family:\"Courier New\"'>mono</span></p></body></html>");
-        await Assert.That(word.ToHtml()).IsEqualTo("<p>Dear <b>team</b>,</p><ul><li>First<ul><li>Second</li></ul></li></ul><p><code>mono</code></p>");
+        await Assert.That(word.ToHtml()).IsEqualTo("<p>Dear <b>team</b>,</p><ul><li>First<ul><li>Second</li></ul></li>"
+            + "</ul><p><code>mono</code></p>");
     }
 
     [Test]
     public async Task WordNumberedListsReadAsNumbered()
     {
         // Word writes every list as paragraphs, with the marker it drew hidden in front: "1." or "a." for numbers.
-        var word = Doc("<p class=MsoListParagraphCxSpFirst style='text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span style='mso-list:Ignore'>1.<span style='font:7.0pt \"Times New Roman\"'>&nbsp;&nbsp;&nbsp; </span></span><![endif]>One</p>"
-            + "<p class=MsoListParagraphCxSpMiddle style='mso-list:l0 level2 lfo1'><span style='mso-list:Ignore'>a.<span>&nbsp; </span></span><i>Inner</i></p>"
-            + "<p class=MsoListParagraphCxSpMiddle style='mso-list:l0 level3 lfo1'><span style='mso-list:Ignore'>iv)<span>&nbsp; </span></span>Deeper</p>"
-            + "<p class=MsoListParagraphCxSpLast style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>2.<span>&nbsp; </span></span>Two</p>"
-            + "<p class=MsoListParagraph style='mso-list:l1 level1 lfo2'><span style='font-family:Symbol;mso-list:Ignore'>·<span>&nbsp; </span></span>Dot</p>"
-            + "<p class=MsoListParagraph style='mso-list:l1 level2 lfo2'><span style='mso-list:Ignore'>o<span>&nbsp; </span></span>Ring</p>");
-        await Assert.That(word.ToHtml()).IsEqualTo("<ol><li>One<ol><li><i>Inner</i><ol><li>Deeper</li></ol></li></ol></li><li>Two</li></ol><ul><li>Dot<ul><li>Ring</li></ul></li></ul>");
+        var word = Doc("<p class=MsoListParagraphCxSpFirst style='text-indent:-18.0pt;mso-list:l0 level1 lfo1'>"
+            + "<![if !supportLists]><span style='mso-list:Ignore'>1."
+            + "<span style='font:7.0pt \"Times New Roman\"'>&nbsp;&nbsp;&nbsp; </span></span><![endif]>One</p>"
+            + "<p class=MsoListParagraphCxSpMiddle style='mso-list:l0 level2 lfo1'><span style='mso-list:Ignore'>a."
+            + "<span>&nbsp; </span></span><i>Inner</i></p>"
+            + "<p class=MsoListParagraphCxSpMiddle style='mso-list:l0 level3 lfo1'><span style='mso-list:Ignore'>iv)"
+            + "<span>&nbsp; </span></span>Deeper</p>"
+            + "<p class=MsoListParagraphCxSpLast style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>2."
+            + "<span>&nbsp; </span></span>Two</p>"
+            + "<p class=MsoListParagraph style='mso-list:l1 level1 lfo2'>"
+            + "<span style='font-family:Symbol;mso-list:Ignore'>·<span>&nbsp; </span></span>Dot</p>"
+            + "<p class=MsoListParagraph style='mso-list:l1 level2 lfo2'><span style='mso-list:Ignore'>o<span>&nbsp; "
+            + "</span></span>Ring</p>");
+        await Assert.That(word.ToHtml()).IsEqualTo("<ol><li>One<ol><li><i>Inner</i><ol><li>Deeper</li></ol></li></ol>"
+            + "</li><li>Two</li></ol><ul><li>Dot<ul><li>Ring</li></ul></li></ul>");
     }
 
     [Test]
     public async Task PlainTextMarksBlocks()
     {
-        var s = Doc("<p>Hi</p><ul><li>a</li><li>b<ul><li>c</li></ul></li></ul><ol><li>one</li><li>two</li></ol><blockquote><p>q<br>r</p></blockquote><pre>x\ny</pre>");
-        await Assert.That(s.ToPlainText()).IsEqualTo("Hi\n- a\n- b\n  - c\n1. one\n2. two\n> q\n> r\nx\ny");
-        s.Select(s.BlockStart(1), s.BlockEnd(2));
-        await Assert.That(s.SelectedText()).IsEqualTo("- a\n- b");
-        await Assert.That(s.SelectedHtml()).IsEqualTo("<ul><li>a</li><li>b</li></ul>");
+        var state = Doc("<p>Hi</p><ul><li>a</li><li>b<ul><li>c</li></ul></li></ul><ol><li>one</li><li>two</li></ol>"
+            + "<blockquote><p>q<br>r</p></blockquote><pre>x\ny</pre>");
+        await Assert.That(state.ToPlainText()).IsEqualTo("Hi\n- a\n- b\n  - c\n1. one\n2. two\n> q\n> r\nx\ny");
+        state.Select(state.BlockStart(1), state.BlockEnd(2));
+        await Assert.That(state.SelectedText()).IsEqualTo("- a\n- b");
+        await Assert.That(state.SelectedHtml()).IsEqualTo("<ul><li>a</li><li>b</li></ul>");
     }
 
     [Test]
     public async Task CodeBlocksTakeLinesAndLeaveFromAnEmptyOne()
     {
-        var s = new RichTextState();
-        s.ToggleBlock(RichBlockKind.Code);
-        Type(s, "a");
-        s.SplitBlock();
-        Type(s, "b");
-        await Assert.That(s.ToHtml()).IsEqualTo("<pre>a\nb</pre>");
-        s.SplitBlock();
-        s.SplitBlock();
-        Type(s, "c");
-        await Assert.That(s.ToHtml()).IsEqualTo("<pre>a\nb</pre><p>c</p>");
+        var state = new RichTextState();
+        state.ToggleBlock(RichBlockKind.Code);
+        Type(state, "a");
+        state.SplitBlock();
+        Type(state, "b");
+        await Assert.That(state.ToHtml()).IsEqualTo("<pre>a\nb</pre>");
+        state.SplitBlock();
+        state.SplitBlock();
+        Type(state, "c");
+        await Assert.That(state.ToHtml()).IsEqualTo("<pre>a\nb</pre><p>c</p>");
     }
 
     [Test]
@@ -499,23 +577,23 @@ public class RichDocumentTests
     public async Task ACodeBlocksLongLineScrollsRatherThanBeingCut()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        const string code = "int total = first + second + third + fourth + fifth + sixth + seventh + eighth;";
+        const string Code = "int total = first + second + third + fourth + fifth + sixth + seventh + eighth;";
         var app = new SceneApp(ui =>
         {
             ui.Root.Padding(20);
-            ui.CodeBlock(code, "cs", key: 1);
+            ui.CodeBlock(Code, "cs", key: 1);
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 120, Fonts = fonts });
         host.Settle();
         await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
 
-        ElementInfo line = Headless.TheLine(host, code);
+        ElementInfo line = Headless.TheLine(host, Code);
         await Assert.That(line.LayoutBounds.Width).IsGreaterThanOrEqualTo(line.TextWidth);
         // And it says so: the block has a scrollbar, which shows only when a line runs past it.
         await Assert.That(host.Elements.TryInspect(line.Parent, out ElementInfo block)).IsTrue();
         await Assert.That(block.Layout.Scrollbar).IsGreaterThan(0);
         host.Wheel(150, 50, dx: 200, dy: 0);
         host.Settle();
-        await Assert.That(Headless.TheLine(host, code).Bounds.X).IsLessThan(line.Bounds.X - 100);
+        await Assert.That(Headless.TheLine(host, Code).Bounds.X).IsLessThan(line.Bounds.X - 100);
     }
 }

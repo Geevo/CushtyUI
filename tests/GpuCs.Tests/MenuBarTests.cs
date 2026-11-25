@@ -43,7 +43,8 @@ public class MenuBarTests
         var app = new BarApp();
         using HeadlessHost host = MenuBarHost.Open(app, fonts);
         host.Settle();
-        SemanticNode file = host.Find("File", Role.MenuItem), edit = host.Find("Edit", Role.MenuItem), view = host.Find("View", Role.MenuItem);
+        SemanticNode file = host.Find("File", Role.MenuItem), edit = host.Find("Edit", Role.MenuItem),
+            view = host.Find("View", Role.MenuItem);
 
         // With nothing open, resting on a title opens nothing.
         MenuBarHost.MoveOver(host, edit);
@@ -281,18 +282,28 @@ public class MenuBarTests
     [Test, NotInParallel("atspi")]
     public async Task ScreenReadersSeeAMenuBarMenusAndADialog()
     {
-        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("AT-SPI is Linux only");
+        }
+
         using FontLibrary fonts = Headless.BundledFonts();
         using var host = new HeadlessHost(new BarApp(), new HeadlessOptions
         {
-            Width = BarApp.Width, Height = BarApp.Height, Fonts = fonts, Render = false, Accessibility = true,
+            Width = BarApp.Width,
+            Height = BarApp.Height,
+            Fonts = fonts,
+            Render = false,
+            Accessibility = true,
         });
         var (code, log) = AccessibilityTests.RunAtSpi(host, "menus");
         await Assert.That(code).IsEqualTo(0).Because(log);
         await Assert.That(log).Contains("OK");
     }
 
-    /// <summary>Under NativeAOT: across the bar, into a submenu, picking, and through a dialog allocate nothing once warm.</summary>
+    /// <summary>
+    /// Under NativeAOT: across the bar, into a submenu, picking, and through a dialog allocate nothing once warm.
+    /// </summary>
     [Test]
     [NotInParallel] // allocation counters
     public async Task MenusAndDialogsAllocateNothing()
@@ -301,10 +312,13 @@ public class MenuBarTests
         var app = new BarApp();
         using HeadlessHost host = MenuBarHost.Open(app, fonts);
         host.Settle();
-        SemanticNode file = host.Find("File", Role.MenuItem), edit = host.Find("Edit", Role.MenuItem), view = host.Find("View", Role.MenuItem);
+        SemanticNode file = host.Find("File", Role.MenuItem), edit = host.Find("Edit", Role.MenuItem),
+            view = host.Find("View", Role.MenuItem);
         SemanticNode split = host.Find("Split", Role.RadioButton), editSeg = host.Find("Edit", Role.RadioButton);
-        void At(SemanticNode n) => host.PointerMove(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
-        void Press(SemanticNode n) => host.Click(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+        void At(SemanticNode node) =>
+            host.PointerMove(node.Bounds.X + node.Bounds.Width / 2, node.Bounds.Y + node.Bounds.Height / 2);
+        void Press(SemanticNode node) =>
+            host.Click(node.Bounds.X + node.Bounds.Width / 2, node.Bounds.Y + node.Bounds.Height / 2);
         void Round()
         {
             Press(file);
@@ -342,9 +356,17 @@ public class MenuBarTests
         }
         // Each open dialog and menu brings new nodes, so pools take some rounds to reach their size: about 10 KB in
         // rounds 6 to 20, then nothing (checked over 60 more).
-        for (int i = 0; i < 20; i++) Round();
+        for (int i = 0; i < 20; i++)
+        {
+            Round();
+        }
+
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++) Round();
+        for (int i = 0; i < 20; i++)
+        {
+            Round();
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(app.ThemeIndex).IsEqualTo(1);
         await Assert.That(app.Closes).IsEqualTo(40);

@@ -46,10 +46,22 @@ internal sealed class InputApp : UiApp<InMsg>
                 Stop(ui, "Skipped").TabIndex(-1);
                 Stop(ui, "Plain two").Focusable();
             }
+
             using (ui.Column().Key(2).Padding(8).OnKey(OuterKeys, new InMsg(In.Outer)).Begin())
+            {
                 Stop(ui, "Inner").Focusable().OnKey(InnerKeys, new InMsg(In.Inner));
-            ui.Box().Key(3).Size(120, 60).Fill(ui.Theme.Surface).Label("Pad").Role(Role.Group).OnDrag(Pad, new InMsg(In.Drag))
-                .OnWheel(Wheel, new InMsg(In.Wheel)).OnDoubleClick(new InMsg(In.Twice)).Cursor(PointerCursor.Crosshair);
+            }
+
+            ui.Box()
+                .Key(3)
+                .Size(120, 60)
+                .Fill(ui.Theme.Surface)
+                .Label("Pad")
+                .Role(Role.Group)
+                .OnDrag(Pad, new InMsg(In.Drag))
+                .OnWheel(Wheel, new InMsg(In.Wheel))
+                .OnDoubleClick(new InMsg(In.Twice))
+                .Cursor(PointerCursor.Crosshair);
             Stop(ui, "More").Role(Role.Button).Expanded(Open).OnClick(new InMsg(In.Toggle));
             ui.Box().Key(5).Size(120, 20).Label("Level").OnStep(Steps, new InMsg(In.Step)).Value(Level, 0, 10, 1);
         }
@@ -64,17 +76,32 @@ internal sealed class InputApp : UiApp<InMsg>
         {
             case In.Inner:
                 Log.Add($"inner {InnerKeys.Key}");
-                if (InnerPassesOn) InnerKeys.Handled = false;
+                if (InnerPassesOn)
+                {
+                    InnerKeys.Handled = false;
+                }
+
                 break;
-            case In.Outer: Log.Add($"outer {OuterKeys.Key}"); break;
-            case In.Drag: Drags.Add((Pad.Phase, Pad.Point, Pad.Cancelled)); break;
-            case In.Toggle: Open = !Open; Toggles++; break;
+            case In.Outer:
+                Log.Add($"outer {OuterKeys.Key}");
+                break;
+            case In.Drag:
+                Drags.Add((Pad.Phase, Pad.Point, Pad.Cancelled));
+                break;
+            case In.Toggle:
+                Open = !Open;
+                Toggles++;
+                break;
             case In.Step:
                 Stepped.Add((Steps.Steps, Steps.ToStart, Steps.ToEnd, Steps.Target));
                 Level = (int)Steps.Apply(Level, 0, 10, 1);
                 break;
-            case In.Posted: Posted++; break;
-            case In.Twice: Doubles++; break;
+            case In.Posted:
+                Posted++;
+                break;
+            case In.Twice:
+                Doubles++;
+                break;
         }
     }
 }
@@ -86,12 +113,19 @@ public class CustomInputTests
 
     private static string? FocusedName(HeadlessHost host)
     {
-        foreach (SemanticNode n in host.Semantics())
-            if (n.Is(SemanticState.Focused)) return n.Name;
+        foreach (SemanticNode node in host.Semantics())
+        {
+            if (node.Is(SemanticState.Focused))
+            {
+                return node.Name;
+            }
+        }
+
         return null;
     }
 
-    private static Vector2 Centre(SemanticNode n) => new(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+    private static Vector2 Centre(SemanticNode node) =>
+        new(node.Bounds.X + node.Bounds.Width / 2, node.Bounds.Y + node.Bounds.Height / 2);
 
     [Test]
     public async Task TabVisitsPositiveTabIndexesFirstThenDocumentOrderAndSkipsNegativeOnes()
@@ -106,6 +140,7 @@ public class CustomInputTests
             host.Key(Keys.Tab);
             order.Add(FocusedName(host));
         }
+
         await Assert.That(string.Join(", ", order)).IsEqualTo("One, Three, Plain, Plain two, Inner, More, Level, One");
         host.Key(Keys.Tab, KeyModifiers.Shift);
         await Assert.That(FocusedName(host)).IsEqualTo("Level");
@@ -123,7 +158,8 @@ public class CustomInputTests
         host.Settle();
         host.Focus("Inner");
         host.Key('x');
-        await Assert.That(string.Join(", ", app.Log)).IsEqualTo($"inner {(int)'x'}"); // handled: the outer one never sees it
+        // Handled: the outer one never sees it.
+        await Assert.That(string.Join(", ", app.Log)).IsEqualTo($"inner {(int)'x'}");
         app.Log.Clear();
         app.InnerPassesOn = true;
         host.Key('y');
@@ -153,13 +189,24 @@ public class CustomInputTests
         await Assert.That(app.Drags[0].Point).IsEqualTo(new Vector2(pad.Bounds.Width / 2, pad.Bounds.Height / 2));
         await Assert.That(app.Pad.Size).IsEqualTo(new Vector2(pad.Bounds.Width, pad.Bounds.Height));
         // Five moves in one batch, the last well outside the element and over another: one Move, for the last point.
-        for (int k = 1; k <= 5; k++) host.Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = at.X + k * 60, Y = at.Y - k * 30 });
+        for (int step = 1; step <= 5; step++)
+        {
+            host.Post(new PlatformEvent
+            {
+                Kind = PlatformEventKind.PointerMove,
+                X = at.X + step * 60,
+                Y = at.Y - step * 30,
+            });
+        }
+
         host.Pump();
         await Assert.That(app.Drags.Count).IsEqualTo(2);
         await Assert.That(app.Drags[1].Phase).IsEqualTo(DragPhase.Move);
-        await Assert.That(app.Drags[1].Point).IsEqualTo(new Vector2(pad.Bounds.Width / 2 + 300, pad.Bounds.Height / 2 - 150));
+        await Assert.That(app.Drags[1].Point)
+            .IsEqualTo(new Vector2(pad.Bounds.Width / 2 + 300, pad.Bounds.Height / 2 - 150));
         await Assert.That(app.Pad.Travel).IsEqualTo(new Vector2(300, -150));
-        await Assert.That(host.TextInput.Cursor).IsEqualTo(PointerCursor.Crosshair); // the held element's, wherever the pointer is
+        // The held element's, wherever the pointer is.
+        await Assert.That(host.TextInput.Cursor).IsEqualTo(PointerCursor.Crosshair);
         host.PointerUp(at.X + 300, at.Y - 150);
         await Assert.That(app.Drags[^1].Phase).IsEqualTo(DragPhase.Up);
         await Assert.That(app.Drags[^1].Cancelled).IsFalse();
@@ -203,7 +250,12 @@ public class CustomInputTests
         host.Key(Keys.End);
         host.Key(Keys.Home);
         host.Key(Keys.Right, KeyModifiers.Ctrl); // not a step
-        string steps = string.Join(" ", app.Stepped.Select(s => s.ToStart ? "start" : s.ToEnd ? "end" : s.Steps.ToString()));
+        string steps = string.Join(" ", app.Stepped.Select(step => step switch
+        {
+            { ToStart: true } => "start",
+            { ToEnd: true } => "end",
+            _ => step.Steps.ToString(),
+        }));
         await Assert.That(steps).IsEqualTo("1 1 -1 -10 end start");
         await Assert.That(app.Level).IsEqualTo(0);
 
@@ -265,12 +317,17 @@ public class CustomInputTests
             var thread = new Thread(() =>
             {
                 long before = GC.GetAllocatedBytesForCurrentThread();
-                for (int i = 0; i < times; i++) app.Post(new InMsg(In.Posted, "from a worker"));
+                for (int i = 0; i < times; i++)
+                {
+                    app.Post(new InMsg(In.Posted, "from a worker"));
+                }
+
                 posterBytes = GC.GetAllocatedBytesForCurrentThread() - before;
             });
             thread.Start();
             thread.Join();
         }
+
         PostFromAnotherThread(1);
         await Assert.That(wakes).IsEqualTo(1);
         await Assert.That(app.Posted).IsEqualTo(0); // not until the app thread runs a batch
@@ -280,7 +337,12 @@ public class CustomInputTests
         await Assert.That(host.FramesRendered).IsGreaterThan(frames - 1);
 
         // Warm: posting and delivering allocate nothing, on either thread.
-        for (int i = 0; i < 20; i++) { PostFromAnotherThread(8); host.Settle(); }
+        for (int i = 0; i < 20; i++)
+        {
+            PostFromAnotherThread(8);
+            host.Settle();
+        }
+
         long bytes;
         using (NoGc.Region())
         {
@@ -289,6 +351,7 @@ public class CustomInputTests
             host.Settle();
             bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         }
+
         await Assert.That(app.Posted).IsEqualTo(1 + 21 * 8);
         int settled = host.FramesRendered;
         host.Advance(2); // delivered and drawn: idle again
@@ -326,7 +389,9 @@ public class CustomInputTests
         protected override void Update(UiContext ui, TerminalTests.TermMsg message)
         {
             if (message.Value == 1)
+            {
                 Received.Append(Typed.Text);
+            }
         }
     }
 }

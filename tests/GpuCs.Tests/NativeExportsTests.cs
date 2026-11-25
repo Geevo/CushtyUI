@@ -74,8 +74,11 @@ public class NativeExportsTests
             int name = (int)BinaryPrimitives.ReadUInt32LittleEndian(header);
             ReadOnlySpan<byte> rest = file[(int)(names + name)..];
             if (Encoding.ASCII.GetString(rest[..rest.IndexOf((byte)0)]) == wanted)
+            {
                 return BinaryPrimitives.ReadInt64LittleEndian(header[0x20..]);
+            }
         }
+
         return 0;
     }
 
@@ -93,7 +96,10 @@ public class NativeExportsTests
         {
             ReadOnlySpan<byte> header = file.Slice((int)(sections + section * sectionSize), sectionSize);
             if (BinaryPrimitives.ReadUInt32LittleEndian(header[4..]) != DynamicSymbols)
+            {
                 continue;
+            }
+
             long offset = BinaryPrimitives.ReadInt64LittleEndian(header[0x18..]);
             long size = BinaryPrimitives.ReadInt64LittleEndian(header[0x20..]);
             int stringSection = (int)BinaryPrimitives.ReadUInt32LittleEndian(header[0x28..]);
@@ -106,12 +112,16 @@ public class NativeExportsTests
                 ushort sectionIndex = BinaryPrimitives.ReadUInt16LittleEndian(symbol[6..]);
                 bool visible = binding is 1 or 2; // global or weak
                 if (!visible || sectionIndex == 0)
+                {
                     continue;
+                }
+
                 int name = (int)BinaryPrimitives.ReadUInt32LittleEndian(symbol);
                 ReadOnlySpan<byte> rest = file[(int)(strings + name)..];
                 names.Add(Encoding.ASCII.GetString(rest[..rest.IndexOf((byte)0)]));
             }
         }
+
         return names;
     }
 }

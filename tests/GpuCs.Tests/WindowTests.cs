@@ -5,7 +5,19 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-public enum WAct : byte { None, OpenSettings, OpenDialog, OpenFile, SaveAs, Count, Applied, Confirmed, FileAnswered, SaveAnswered }
+public enum WAct : byte
+{
+    None,
+    OpenSettings,
+    OpenDialog,
+    OpenFile,
+    SaveAs,
+    Count,
+    Applied,
+    Confirmed,
+    FileAnswered,
+    SaveAnswered,
+}
 
 public readonly record struct WMsg(WAct Act);
 
@@ -31,35 +43,55 @@ internal sealed class MainWindowApp : UiApp<WMsg>
         ui.Text($"Applied {Applied}").Height(24);
     }
 
-    protected override void Update(UiContext ui, WMsg m)
+    protected override void Update(UiContext ui, WMsg message)
     {
-        switch (m.Act)
+        switch (message.Act)
         {
             case WAct.OpenSettings:
                 SettingsApp = new SettingsWindowApp(this);
-                Settings = ui.OpenWindow(SettingsApp, new WindowOptions { Title = "Settings", Width = 300, Height = 200 });
+                Settings = ui.OpenWindow(SettingsApp,
+                    new WindowOptions { Title = "Settings", Width = 300, Height = 200 });
                 break;
             case WAct.OpenDialog:
-                Dialog = ui.OpenWindow(new ConfirmApp(this), new WindowOptions { Title = "Confirm", Width = 240, Height = 120, Modal = true });
+                Dialog = ui.OpenWindow(new ConfirmApp(this),
+                    new WindowOptions { Title = "Confirm", Width = 240, Height = 120, Modal = true });
                 break;
             case WAct.OpenFile:
                 ShowFileDialog(ui, new FileDialog
                 {
-                    Kind = FileDialogKind.Open, Title = "Open image", AllowMany = true,
+                    Kind = FileDialogKind.Open,
+                    Title = "Open image",
+                    AllowMany = true,
                     Filters = [new FileFilter("Images", "png;jpg"), new FileFilter("All files", "*")],
                 }, new WMsg(WAct.FileAnswered));
                 break;
             case WAct.SaveAs:
-                ShowFileDialog(ui, new FileDialog { Kind = FileDialogKind.Save, Title = "Save as" }, new WMsg(WAct.SaveAnswered));
+                ShowFileDialog(ui, new FileDialog { Kind = FileDialogKind.Save, Title = "Save as" },
+                    new WMsg(WAct.SaveAnswered));
                 break;
-            case WAct.Count: Clicks++; break;
-            case WAct.Applied: Applied++; break;
-            case WAct.Confirmed: Confirmed++; break;
+            case WAct.Count:
+                Clicks++;
+                break;
+            case WAct.Applied:
+                Applied++;
+                break;
+            case WAct.Confirmed:
+                Confirmed++;
+                break;
             case WAct.FileAnswered:
-                if (FileDialogAnswer.Cancelled) Cancelled++;
-                else Opened = FileDialogAnswer.Paths;
+                if (FileDialogAnswer.Cancelled)
+                {
+                    Cancelled++;
+                }
+                else
+                {
+                    Opened = FileDialogAnswer.Paths;
+                }
+
                 break;
-            case WAct.SaveAnswered: SavedTo = FileDialogAnswer.Path; break;
+            case WAct.SaveAnswered:
+                SavedTo = FileDialogAnswer.Path;
+                break;
         }
     }
 
@@ -90,14 +122,23 @@ internal sealed class SettingsWindowApp(MainWindowApp main) : UiApp<SetMsg>
         ui.Text("Close").Height(24).OnClick(new SetMsg(SetAct.Close));
     }
 
-    protected override void Update(UiContext ui, SetMsg m)
+    protected override void Update(UiContext ui, SetMsg message)
     {
-        switch (m.Act)
+        switch (message.Act)
         {
-            case SetAct.Toggle: On = !On; Toggles++; break;
-            case SetAct.Apply: main.Post(new WMsg(WAct.Applied)); break; // the main window's app, delivered after this batch
-            case SetAct.About: About = ui.OpenWindow(AboutApp = new AboutApp(), new WindowOptions { Title = "About" }); break;
-            case SetAct.Close: ui.CloseWindow(); break;
+            case SetAct.Toggle:
+                On = !On;
+                Toggles++;
+                break;
+            case SetAct.Apply:
+                main.Post(new WMsg(WAct.Applied));
+                break; // the main window's app, delivered after this batch
+            case SetAct.About:
+                About = ui.OpenWindow(AboutApp = new AboutApp(), new WindowOptions { Title = "About" });
+                break;
+            case SetAct.Close:
+                ui.CloseWindow();
+                break;
         }
     }
 
@@ -108,7 +149,7 @@ internal sealed class AboutApp : UiApp<SetMsg>
 {
     public bool Closed;
     protected override void Render(Ui<SetMsg> ui) => ui.Text("gpu-cs");
-    protected override void Update(UiContext ui, SetMsg m) { }
+    protected override void Update(UiContext ui, SetMsg message) { }
     public override void OnClosed(UiContext ui) => Closed = true;
 }
 
@@ -120,7 +161,7 @@ internal sealed class ConfirmApp(MainWindowApp main) : UiApp<SetMsg>
         ui.Text("OK").Height(24).OnClick(new SetMsg(SetAct.Apply));
     }
 
-    protected override void Update(UiContext ui, SetMsg m)
+    protected override void Update(UiContext ui, SetMsg message)
     {
         main.Post(new WMsg(WAct.Confirmed));
         ui.CloseWindow();
@@ -132,12 +173,13 @@ public class WindowTests
     internal static (HeadlessHost Host, MainWindowApp App) Make(FontLibrary fonts)
     {
         var app = new MainWindowApp();
-        var host = new HeadlessHost(app, new HeadlessOptions { Title = "Main", Width = 400, Height = 300, Fonts = fonts, Render = false });
+        var host = new HeadlessHost(app,
+            new HeadlessOptions { Title = "Main", Width = 400, Height = 300, Fonts = fonts, Render = false });
         host.Settle();
         return (host, app);
     }
 
-    private static string Titles(HeadlessHost host) => string.Join(",", host.Windows.Select(w => w.Title));
+    private static string Titles(HeadlessHost host) => string.Join(",", host.Windows.Select(window => window.Title));
 
     [Test]
     public async Task AWindowRunsItsOwnAppAndTalksToTheMainOne()
@@ -298,7 +340,9 @@ public class WindowTests
             host.Settle();
             HeadlessHost settings = host.Active;
             // Positions found once: finding by name builds the semantic tree, which allocates.
-            RectF toggle = settings.Find("Dark mode", Role.Switch).Bounds, apply = settings.Find("Apply").Bounds, count = host.Find("Count").Bounds;
+            RectF toggle = settings.Find("Dark mode", Role.Switch).Bounds;
+            RectF apply = settings.Find("Apply").Bounds;
+            RectF count = host.Find("Count").Bounds;
             void Round()
             {
                 settings.Click(toggle.X + 4, toggle.Y + 4);
@@ -306,14 +350,24 @@ public class WindowTests
                 host.Click(count.X + 4, count.Y + 4);
                 host.Settle();
             }
-            for (int i = 0; i < 5; i++) Round();
+
+            for (int i = 0; i < 5; i++)
+            {
+                Round();
+            }
+
             long bytes;
             using (NoGc.Region())
             {
                 long before = GC.GetAllocatedBytesForCurrentThread();
-                for (int i = 0; i < 20; i++) Round();
+                for (int i = 0; i < 20; i++)
+                {
+                    Round();
+                }
+
                 bytes = GC.GetAllocatedBytesForCurrentThread() - before;
             }
+
             await Assert.That(app.SettingsApp!.Toggles).IsEqualTo(25);
             await Assert.That(app.Applied).IsEqualTo(25);
             await Assert.That(app.Clicks).IsEqualTo(25);
@@ -328,17 +382,31 @@ public class WindowTests
     [Test, NotInParallel("atspi")]
     public async Task EachWindowIsAFrameOnTheAccessibilityBus()
     {
-        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("AT-SPI is Linux only");
+        }
+
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new MainWindowApp();
-        using var host = new HeadlessHost(app, new HeadlessOptions { Title = "Main", Width = 400, Height = 300, Fonts = fonts, Render = false, Accessibility = true });
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Title = "Main",
+            Width = 400,
+            Height = 300,
+            Fonts = fonts,
+            Render = false,
+            Accessibility = true,
+        });
         var (code, log) = AccessibilityTests.RunAtSpi(host, "windows");
         await Assert.That(code).IsEqualTo(0).Because(log);
         await Assert.That(app.SettingsApp!.On).IsTrue();
         await Assert.That(app.Applied).IsEqualTo(1);
         await Assert.That(app.Confirmed).IsEqualTo(1);
         await Assert.That(app.Clicks).IsEqualTo(1);
-        await Assert.That(log).Contains("event object:children-changed:add 1 'gpu-cs headless'\nevent object:state-changed:checked 1 'Dark mode'\n"
-            + "event object:children-changed:add 2 'gpu-cs headless'\nevent object:children-changed:remove 2 'gpu-cs headless'");
+        await Assert.That(log).Contains(
+            "event object:children-changed:add 1 'gpu-cs headless'\nevent object:state-changed:checked 1 'Dark mode'\n"
+            + "event object:children-changed:add 2 'gpu-cs headless'\n"
+            + "event object:children-changed:remove 2 'gpu-cs headless'");
     }
 }

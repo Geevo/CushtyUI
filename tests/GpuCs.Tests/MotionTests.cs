@@ -23,8 +23,8 @@ public class MotionTests
 
     private static RectF Presented(HeadlessHost host, string name, Role role)
     {
-        host.Compositor.TryGetBounds(host.Find(name, role).VisualId, host.Now, out RectF r);
-        return r;
+        host.Compositor.TryGetBounds(host.Find(name, role).VisualId, host.Now, out RectF bounds);
+        return bounds;
     }
 
     [Test]
@@ -64,7 +64,8 @@ public class MotionTests
         float fieldDark = FillIn(host, "Subject", Role.TextField);
 
         // An element's fill is as far through its fade as the window's background, not before it or after.
-        float backgroundGone = (Theme.Light.Background.R - mid.R) / (Theme.Light.Background.R - Theme.Dark.Background.R);
+        float backgroundGone = (Theme.Light.Background.R - mid.R)
+            / (Theme.Light.Background.R - Theme.Dark.Background.R);
         float fieldGone = (fieldLight - fieldMid) / (fieldLight - fieldDark);
         string seen = $"background {backgroundGone:0.00} of the way, the field {fieldGone:0.00}";
         await Assert.That(fieldGone).IsGreaterThan(0.1f).Because(seen);
@@ -87,8 +88,15 @@ public class MotionTests
         foreach (bool reduced in new[] { false, true })
         {
             var app = new GalleryApp(Page.Mail) { LoadDictionaries = false, Theme = Theme.Light };
-            if (reduced) app.ReducedMotion = true;
-            else app.Motion = MotionMode.Off;
+            if (reduced)
+            {
+                app.ReducedMotion = true;
+            }
+            else
+            {
+                app.Motion = MotionMode.Off;
+            }
+
             using HeadlessHost host = GalleryTests.Open(app, fonts);
             host.Settle();
             app.Theme = Theme.Dark;
@@ -100,7 +108,10 @@ public class MotionTests
             host.Click("Cc and Bcc", Role.Button);
             float y = Presented(host, "Subject", Role.TextField).Y;
             host.Settle();
-            if (reduced) await Assert.That(Presented(host, "Subject", Role.TextField).Y).IsEqualTo(y);
+            if (reduced)
+            {
+                await Assert.That(Presented(host, "Subject", Role.TextField).Y).IsEqualTo(y);
+            }
         }
     }
 
@@ -143,19 +154,28 @@ public class MotionTests
         var (tree, ui, sink) = Make();
         var theme = new Theme { Spring = new SpringSpec(0.5, 0.2) };
         CompositorCommand last = default;
-        var spy = new SpySink(sink, c => { if (c.Kind == CommandKind.SetProperty && c.SpringDuration > 0) last = c; });
+        var spy = new SpySink(sink, command =>
+        {
+            if (command.Kind == CommandKind.SetProperty && command.SpringDuration > 0)
+            {
+                last = command;
+            }
+        });
         tree = new ElementTree<Msg>(spy);
-        void Render(ColorF fill, float h)
+        void Render(ColorF fill, float height)
         {
             ui.Reset(400, 400);
             ui.Theme = theme;
-            ui.Box().Key(1).Height(h).Fill(fill);
+            ui.Box().Key(1).Height(height).Fill(fill);
         }
+
         Render(ColorF.White, 10);
         tree.Update(ui, 0);
         Render(ColorF.Black, 10);
         tree.Update(ui, 0);
-        await Assert.That((double)last.SpringDuration).IsEqualTo(ElementTree<Msg>.InteractionSpring.Duration).Within(1e-6);
+        await Assert.That((double)last.SpringDuration)
+            .IsEqualTo(ElementTree<Msg>.InteractionSpring.Duration)
+            .Within(1e-6);
         Render(ColorF.Black, 20);
         tree.Update(ui, 0);
         await Assert.That(last.Property).IsEqualTo(VisualProperty.Bounds);
@@ -164,10 +184,10 @@ public class MotionTests
 
     private sealed class SpySink(CompositorSink inner, Action<CompositorCommand> spy) : ICompositorSink
     {
-        public void Send(in CompositorCommand c)
+        public void Send(in CompositorCommand command)
         {
-            spy(c);
-            inner.Send(c);
+            spy(command);
+            inner.Send(command);
         }
     }
 
@@ -175,37 +195,52 @@ public class MotionTests
     public async Task AVirtualisedListsRowsDoNotSlideWhenItScrolls()
     {
         var (tree, ui, sink) = Make();
-        const int count = 1000;
-        const float row = 40;
+        const int Count = 1000;
+        const float RowHeight = 40;
         void Describe()
         {
             ui.Reset(400, 600);
-            using (var rows = ui.Column().Key(1).Height(400).Virtualize(count, row).Begin())
-                for (int i = rows.First; i < rows.End; i++) ui.Text($"Row {i}").Fill(ColorF.White); // unkeyed: matched by slot
+            using (var rows = ui.Column().Key(1).Height(400).Virtualize(Count, RowHeight).Begin())
+            {
+                for (int i = rows.First; i < rows.End; i++)
+                {
+                    ui.Text($"Row {i}").Fill(ColorF.White); // unkeyed: matched by slot
+                }
+            }
         }
-        void Pass(double t)
+
+        void Pass(double time)
         {
             for (int pass = 0; pass < 2; pass++)
             {
                 Describe();
-                tree.Update(ui, t);
-                if (!tree.VirtualWindowsStale) break;
+                tree.Update(ui, time);
+                if (!tree.VirtualWindowsStale)
+                {
+                    break;
+                }
             }
         }
+
         tree.Shaper = new FakeShaper();
         tree.Attach(ui);
         Pass(0);
         int list = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
-        double t = 0;
-        tree.Wheel(list, 0, 30 * row, t);
+        double time = 0;
+        tree.Wheel(list, 0, 30 * RowHeight, time);
         var scene = new SceneT();
-        for (int i = 0; i < 2000 && (sink.Compositor.Tick(t) || i < 2); i++) { sink.Compositor.BuildScene(scene, t); t += 1 / 240.0; }
+        for (int i = 0; i < 2000 && (sink.Compositor.Tick(time) || i < 2); i++)
+        {
+            sink.Compositor.BuildScene(scene, time);
+            time += 1 / 240.0;
+        }
+
         var snapshot = new PresentationSnapshot();
-        sink.Compositor.WriteSnapshot(snapshot, t);
+        sink.Compositor.WriteSnapshot(snapshot, time);
         tree.SyncScrollOffsets(snapshot);
         await Assert.That(tree.VirtualWindowsStale).IsTrue();
         sink.ResetCounts();
-        Pass(t);
+        Pass(time);
         await Assert.That(tree.RealisedRows(list).First).IsGreaterThan(0);
         await Assert.That(sink.Animates).IsEqualTo(0);
     }
@@ -230,6 +265,7 @@ public class MotionTests
             host.PointerMove(x + i * 10, y);
             await Assert.That(host.Compositor.DescribeActive(host.Now)).IsEqualTo("");
         }
+
         host.PointerUp(x + 40, y);
     }
 
@@ -244,7 +280,7 @@ public class MotionTests
                 ui.Text("Below").Key(2);
             }
         }
-        protected override void Update(UiContext ui, SMsg m) { }
+        protected override void Update(UiContext ui, SMsg message) { }
     }
 
     [Test]
@@ -265,6 +301,8 @@ public class MotionTests
             host.Pump();
             await Assert.That(host.Compositor.DescribeActive(host.Now)).IsEqualTo("");
         }
-        await Assert.That(Presented(host, "Below", Role.Text).Y).IsGreaterThan(before + 10); // it wrapped, and the label moved down at once
+
+        // It wrapped, and the label moved down at once.
+        await Assert.That(Presented(host, "Below", Role.Text).Y).IsGreaterThan(before + 10);
     }
 }

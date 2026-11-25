@@ -24,13 +24,15 @@ public class SliderTests
             ui.Root.Padding(10).AlignItems(Align.Start);
             ui.Slider(volume, Msg.Toggle).Key(1).Width(216);
         }
+
         Describe();
         tree.Update(ui, 0);
         int slider = ControlFixtures.Child(tree, 1);
         // The knob's centre travels 200 px, from x = 18 to x = 218.
         await Assert.That(tree.LayoutRect(tree.ChildAt(slider, 1)).X).IsEqualTo(110f);
 
-        await Assert.That(tree.SliderPointerDown(tree.ChildAt(slider, 2), 118, 0, out bool changed, out Msg message)).IsTrue();
+        await Assert.That(tree.SliderPointerDown(tree.ChildAt(slider, 2), 118, 0, out bool changed, out Msg message))
+            .IsTrue();
         await Assert.That(changed).IsFalse(); // already 50
         await Assert.That(tree.FocusedVisualId).IsEqualTo(slider);
         await Assert.That(tree.SliderPointerMove(68.4f, out changed, out message)).IsTrue();
@@ -61,7 +63,11 @@ public class SliderTests
         // Dragging allocates nothing.
         tree.SliderPointerDown(slider, 20, 0, out _, out _);
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 1000; i++) tree.SliderPointerMove(18 + i % 200, out _, out _);
+        for (int i = 0; i < 1000; i++)
+        {
+            tree.SliderPointerMove(18 + i % 200, out _, out _);
+        }
+
         await Allocations.AssertNone(GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
@@ -69,18 +75,21 @@ public class SliderTests
     public async Task SliderMovesAreDeliveredAtMostOncePerPresentedFrameAndOnRelease()
     {
         var (host, app) = ControlFixtures.Start();
-        RectF slider = app.T.LayoutRect(ControlFixtures.Child(app.T, 1));
+        RectF slider = app.AppTree.LayoutRect(ControlFixtures.Child(app.AppTree, 1));
         float y = slider.Y + slider.Height / 2;
 
         host.Send(app, PlatformEventKind.PointerDown, 18, y); // at 0 already: no message
         host.Frame();
-        await Assert.That(app.T.DraggingSlider).IsTrue();
+        await Assert.That(app.AppTree.DraggingSlider).IsTrue();
         await Assert.That(app.Received[(int)Msg.None]).IsEqualTo(0);
 
         // Eight moves in one batch: one message and one render, for the last position.
         int renders = app.RenderStats.RenderCount;
-        for (int k = 1; k <= 8; k++)
-            app.OnEvent(host.Ui, new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = 18 + k * 10, Y = y });
+        for (int move = 1; move <= 8; move++)
+        {
+            app.OnEvent(host.Ui, new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = 18 + move * 10, Y = y });
+        }
+
         await Assert.That(app.RenderStats.RenderCount).IsEqualTo(renders);
         app.OnEventsHandled(host.Ui);
         await Assert.That(app.RenderStats.RenderCount).IsEqualTo(renders + 1);
@@ -98,10 +107,11 @@ public class SliderTests
 
         // A move then the release in the same frame: the release delivers the final value at once.
         app.OnEvent(host.Ui, new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = 168, Y = y });
-        app.OnEvent(host.Ui, new PlatformEvent { Kind = PlatformEventKind.PointerUp, Button = PointerButton.Left, X = 168, Y = y });
+        app.OnEvent(host.Ui,
+            new PlatformEvent { Kind = PlatformEventKind.PointerUp, Button = PointerButton.Left, X = 168, Y = y });
         await Assert.That(app.Received[(int)Msg.None]).IsEqualTo(3);
         await Assert.That(app.Volume.Value).IsEqualTo(75f);
-        await Assert.That(app.T.DraggingSlider).IsFalse();
+        await Assert.That(app.AppTree.DraggingSlider).IsFalse();
     }
 
     [Test]
@@ -111,7 +121,7 @@ public class SliderTests
         // out once the render thread says it is idle; waiting for a present left the two threads waking
         // each other ~120,000 times a second with the move never applied (seen after a display-scale change).
         var (host, app) = ControlFixtures.Start();
-        RectF slider = app.T.LayoutRect(ControlFixtures.Child(app.T, 1));
+        RectF slider = app.AppTree.LayoutRect(ControlFixtures.Child(app.AppTree, 1));
         float y = slider.Y + slider.Height / 2;
         host.Send(app, PlatformEventKind.PointerDown, 18, y);
         host.Frame();

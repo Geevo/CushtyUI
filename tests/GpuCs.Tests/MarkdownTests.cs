@@ -1,7 +1,7 @@
 using System.Text;
 using GpuCs.Desktop;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
@@ -12,18 +12,24 @@ public class MarkdownTests
     private static RichTextState Doc(string html) => RichTextState.FromHtml(html);
     private static string Html(string md) => RichTextState.FromMarkdown(md).ToHtml();
 
-    private static void Type(RichTextState s, string text)
+    private static void Type(RichTextState state, string text)
     {
-        foreach (char c in text) s.Insert([c]);
+        foreach (char character in text)
+        {
+            state.Insert([character]);
+        }
     }
 
     [Test]
     public async Task TheWriterWritesEachBlockAndMark()
     {
-        var s = Doc("<p><b>Bold</b>, <i>italic</i>, <s>struck</s>, <u>under</u>, <code>a`b</code> and <a href=\"https://a.test/x\">a link</a>.</p>"
-            + "<ul><li>one<ul><li>nested</li></ul></li><li>two</li></ul><ol><li>first<ol><li>inner</li></ol></li><li>second</li></ol>"
+        var state = Doc(
+            "<p><b>Bold</b>, <i>italic</i>, <s>struck</s>, <u>under</u>, <code>a`b</code> and "
+            + "<a href=\"https://a.test/x\">a link</a>.</p>"
+            + "<ul><li>one<ul><li>nested</li></ul></li><li>two</li></ul>"
+            + "<ol><li>first<ol><li>inner</li></ol></li><li>second</li></ol>"
             + "<blockquote><p>said</p><p>again</p></blockquote><pre>x = 1\n```\ny</pre><p>a<br>b</p>");
-        await Assert.That(s.ToMarkdown()).IsEqualTo(
+        await Assert.That(state.ToMarkdown()).IsEqualTo(
             "**Bold**, *italic*, ~~struck~~, <u>under</u>, ``a`b`` and [a link](https://a.test/x).\n\n"
             + "- one\n  - nested\n- two\n1. first\n   1. inner\n2. second\n\n"
             + "> said\n>\n> again\n\n"
@@ -34,13 +40,15 @@ public class MarkdownTests
     [Test]
     public async Task TheWriterEscapesWhatWouldReadAsMarkdown()
     {
-        var s = Doc("<p># not a heading</p><p>1. not a list, 2020. a year</p><p>- nor this</p><p>&gt; nor a quote</p>"
+        var state = Doc(
+            "<p># not a heading</p><p>1. not a list, 2020. a year</p><p>- nor this</p><p>&gt; nor a quote</p>"
             + "<p>*stars* _under_ snake_case [brackets] &lt;tag&gt; ~tilde~ back\\slash a`tick &amp;amp; ![img]</p>");
-        string md = s.ToMarkdown();
+        string md = state.ToMarkdown();
         await Assert.That(md).IsEqualTo(
             "\\# not a heading\n\n1\\. not a list, 2020. a year\n\n\\- nor this\n\n\\> nor a quote\n\n"
-            + "\\*stars\\* \\_under\\_ snake_case \\[brackets\\] \\<tag> \\~tilde\\~ back\\\\slash a\\`tick \\&amp; \\!\\[img\\]");
-        await Assert.That(Html(md)).IsEqualTo(s.ToHtml());
+            + "\\*stars\\* \\_under\\_ snake_case \\[brackets\\] \\<tag> \\~tilde\\~ back\\\\slash a\\`tick "
+            + "\\&amp; \\!\\[img\\]");
+        await Assert.That(Html(md)).IsEqualTo(state.ToHtml());
     }
 
     [Test]
@@ -56,9 +64,9 @@ public class MarkdownTests
     [Arguments("<h1>Title <i>here</i></h1><p>body</p><h2>Part</h2><h3>Sub</h3><ul><li>a</li></ul><h2># hash</h2>")]
     public async Task MarkdownRoundTrips(string html)
     {
-        var s = Doc(html);
-        string md = s.ToMarkdown();
-        await Assert.That(Html(md)).IsEqualTo(s.ToHtml());
+        var state = Doc(html);
+        string md = state.ToMarkdown();
+        await Assert.That(Html(md)).IsEqualTo(state.ToHtml());
         await Assert.That(RichTextState.FromMarkdown(md).ToMarkdown()).IsEqualTo(md);
     }
 
@@ -67,7 +75,11 @@ public class MarkdownTests
     {
         // Words of letters and the characters Markdown reads, with marks and links, in every kind of block.
         var rng = new Random(28);
-        string[] pieces = ["a", "word", "*", "_", "**", "~", "`", "[", "]", "(", ")", "<", ">", "#", "-", "+", "1.", "\\", "&amp;", "!", "|", "=", "x_y", "2*3", "http://a.test"];
+        string[] pieces =
+        [
+            "a", "word", "*", "_", "**", "~", "`", "[", "]", "(", ")", "<", ">", "#", "-", "+", "1.", "\\", "&amp;",
+            "!", "|", "=", "x_y", "2*3", "http://a.test",
+        ];
         string[] open = ["<b>", "<i>", "<u>", "<s>", "<code>"];
         string[] close = ["</b>", "</i>", "</u>", "</s>", "</code>"];
         int failures = 0;
@@ -78,42 +90,65 @@ public class MarkdownTests
             int count = rng.Next(1, 6);
             var kinds = new RichBlockKind[count];
             var sb = new StringBuilder();
-            for (int b = 0; b < count; b++)
+            for (int block = 0; block < count; block++)
             {
-                kinds[b] = (RichBlockKind)rng.Next(8);
-                bool code = kinds[b] == RichBlockKind.Code, heading = kinds[b] >= RichBlockKind.Heading1;
+                kinds[block] = (RichBlockKind)rng.Next(8);
+                bool code = kinds[block] == RichBlockKind.Code, heading = kinds[block] >= RichBlockKind.Heading1;
                 sb.Append("<p>");
-                for (int w = 0, words = rng.Next(1, 7); w < words; w++)
+                for (int word = 0, words = rng.Next(1, 7); word < words; word++)
                 {
-                    if (w > 0) sb.Append(rng.Next(8) == 0 && !heading ? "<br>" : " "); // a Markdown heading is one line
+                    if (word > 0)
+                    {
+                        sb.Append(rng.Next(8) == 0 && !heading ? "<br>" : " "); // a Markdown heading is one line
+                    }
+
                     string piece = pieces[rng.Next(pieces.Length)];
                     piece = piece switch { "<" => "&lt;", ">" => "&gt;", _ => piece };
-                    if (code || rng.Next(3) == 0) { sb.Append(piece); continue; }
-                    int m = rng.Next(5);
+                    if (code || rng.Next(3) == 0)
+                    {
+                        sb.Append(piece);
+                        continue;
+                    }
+
+                    int mark = rng.Next(5);
                     bool link = rng.Next(4) == 0;
-                    if (link) sb.Append("<a href=\"https://l.test/").Append(rng.Next(3)).Append("\">");
-                    sb.Append(open[m]).Append(piece).Append(close[m]);
-                    if (link) sb.Append("</a>");
+                    if (link)
+                    {
+                        sb.Append("<a href=\"https://l.test/").Append(rng.Next(3)).Append("\">");
+                    }
+
+                    sb.Append(open[mark]).Append(piece).Append(close[mark]);
+                    if (link)
+                    {
+                        sb.Append("</a>");
+                    }
                 }
+
                 sb.Append("</p>");
             }
-            var s = Doc(sb.ToString());
+
+            var state = Doc(sb.ToString());
             int level = -1, at = 0;
-            for (int b = 0; b < count; b++)
+            for (int block = 0; block < count; block++)
             {
-                bool list = kinds[b] is RichBlockKind.Bullet or RichBlockKind.Numbered;
+                bool list = kinds[block] is RichBlockKind.Bullet or RichBlockKind.Numbered;
                 level = list ? rng.Next(0, level + 2) : -1;
-                s.MoveTo(at);
-                s.SetBlock(new RichBlock(kinds[b], Math.Max(level, 0)));
-                int next = s.Text[at..].IndexOf('\n');
-                at = next < 0 ? s.Length : at + next + 1;
+                state.MoveTo(at);
+                state.SetBlock(new RichBlock(kinds[block], Math.Max(level, 0)));
+                int next = state.Text[at..].IndexOf('\n');
+                at = next < 0 ? state.Length : at + next + 1;
             }
-            string md = s.ToMarkdown();
-            if (Html(md) != s.ToHtml())
+
+            string md = state.ToMarkdown();
+            if (Html(md) != state.ToHtml())
             {
-                if (failures++ == 0) first = $"{s.ToHtml()}\n{md}\n{Html(md)}";
+                if (failures++ == 0)
+                {
+                    first = $"{state.ToHtml()}\n{md}\n{Html(md)}";
+                }
             }
         }
+
         await Assert.That(first).IsEqualTo("");
     }
 
@@ -151,8 +186,10 @@ public class MarkdownTests
         await Assert.That(Html(md)).IsEqualTo(
             "<h1>Release notes</h1><h2>Version 2</h2>"
             + "<ul><li>Faster <i>startup</i> and <b>less</b> memory continued on a lazy line</li>"
-            + "<li>Links: <a href=\"https://a.test/docs\">docs</a>, <a href=\"https://a.test/raw\">https://a.test/raw</a>, "
-            + "<a href=\"https://a.test/bare\">https://a.test/bare</a>. and <a href=\"http://www.a.test\">www.a.test</a>"
+            + "<li>Links: <a href=\"https://a.test/docs\">docs</a>, "
+            + "<a href=\"https://a.test/raw\">https://a.test/raw</a>, "
+            + "<a href=\"https://a.test/bare\">https://a.test/bare</a>. "
+            + "and <a href=\"http://www.a.test\">www.a.test</a>"
             + "<ol><li>first</li><li>second</li></ol></li>"
             + "<li><a href=\"https://a.test/logo.png\">logo</a></li></ul>"
             + "<blockquote><p>Quoted text that carries on</p></blockquote>"
@@ -163,73 +200,75 @@ public class MarkdownTests
     [Test]
     public async Task PasteMarkdownKeepsItsBlocks()
     {
-        var s = new RichTextState();
-        s.PasteMarkdown("- one\n- **two**");
-        await Assert.That(s.ToHtml()).IsEqualTo("<ul><li>one</li><li><b>two</b></li></ul>");
-        s.Undo();
-        await Assert.That(s.ToHtml()).IsEqualTo("<p><br></p>");
+        var state = new RichTextState();
+        state.PasteMarkdown("- one\n- **two**");
+        await Assert.That(state.ToHtml()).IsEqualTo("<ul><li>one</li><li><b>two</b></li></ul>");
+        state.Undo();
+        await Assert.That(state.ToHtml()).IsEqualTo("<p><br></p>");
     }
 
     [Test]
     public async Task TypingAMarkerAtAParagraphsStartMakesItsBlock()
     {
-        var s = new RichTextState { MarkdownShortcuts = true };
-        Type(s, "- one");
-        await Assert.That(s.ToHtml()).IsEqualTo("<ul><li>one</li></ul>");
-        s.SplitBlock();
-        s.SplitBlock(); // out of the list
-        Type(s, "12. two");
-        await Assert.That(s.ToHtml()).IsEqualTo("<ul><li>one</li></ul><ol><li>two</li></ol>");
-        s.SplitBlock();
-        s.SplitBlock();
-        Type(s, "> said");
-        s.SplitBlock();
-        s.SplitBlock();
-        Type(s, "```x");
-        await Assert.That(s.ToHtml()).IsEqualTo("<ul><li>one</li></ul><ol><li>two</li></ol><blockquote><p>said</p></blockquote><pre>x</pre>");
+        var state = new RichTextState { MarkdownShortcuts = true };
+        Type(state, "- one");
+        await Assert.That(state.ToHtml()).IsEqualTo("<ul><li>one</li></ul>");
+        state.SplitBlock();
+        state.SplitBlock(); // out of the list
+        Type(state, "12. two");
+        await Assert.That(state.ToHtml()).IsEqualTo("<ul><li>one</li></ul><ol><li>two</li></ol>");
+        state.SplitBlock();
+        state.SplitBlock();
+        Type(state, "> said");
+        state.SplitBlock();
+        state.SplitBlock();
+        Type(state, "```x");
+        await Assert.That(state.ToHtml())
+            .IsEqualTo("<ul><li>one</li></ul><ol><li>two</li></ol><blockquote><p>said</p></blockquote><pre>x</pre>");
         // Undo puts back what was typed, the marker included.
-        s.Undo();
-        s.Undo();
-        await Assert.That(s.ToHtml()).EndsWith("<p>```</p>");
+        state.Undo();
+        state.Undo();
+        await Assert.That(state.ToHtml()).EndsWith("<p>```</p>");
         // Not in a list item, not mid-paragraph, and not with the shortcuts off.
-        s = new RichTextState { MarkdownShortcuts = true };
-        Type(s, "a - b");
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>a - b</p>");
+        state = new RichTextState { MarkdownShortcuts = true };
+        Type(state, "a - b");
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>a - b</p>");
         // "# " to "### " make headings; Enter at a heading's end goes on in a paragraph.
-        s = new RichTextState { MarkdownShortcuts = true };
-        Type(s, "# Title");
-        s.SplitBlock();
-        Type(s, "body");
-        s.SplitBlock();
-        Type(s, "### Small");
-        await Assert.That(s.ToHtml()).IsEqualTo("<h1>Title</h1><p>body</p><h3>Small</h3>");
-        await Assert.That(s.ToMarkdown()).IsEqualTo("# Title\n\nbody\n\n### Small");
-        s.MoveTo(3);
-        s.SplitBlock(); // in the middle, both halves stay headings
-        await Assert.That(s.ToHtml()).IsEqualTo("<h1>Tit</h1><h1>le</h1><p>body</p><h3>Small</h3>");
-        s = new RichTextState();
-        Type(s, "- a");
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>- a</p>");
+        state = new RichTextState { MarkdownShortcuts = true };
+        Type(state, "# Title");
+        state.SplitBlock();
+        Type(state, "body");
+        state.SplitBlock();
+        Type(state, "### Small");
+        await Assert.That(state.ToHtml()).IsEqualTo("<h1>Title</h1><p>body</p><h3>Small</h3>");
+        await Assert.That(state.ToMarkdown()).IsEqualTo("# Title\n\nbody\n\n### Small");
+        state.MoveTo(3);
+        state.SplitBlock(); // in the middle, both halves stay headings
+        await Assert.That(state.ToHtml()).IsEqualTo("<h1>Tit</h1><h1>le</h1><p>body</p><h3>Small</h3>");
+        state = new RichTextState();
+        Type(state, "- a");
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>- a</p>");
     }
 
     [Test]
     public async Task TypingAClosingDelimiterMarksTheSpan()
     {
-        var s = new RichTextState { MarkdownShortcuts = true };
-        Type(s, "a **bold** *it* _also_ ~~gone~~ `x*y*z` then");
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>a <b>bold</b> <i>it</i> <i>also</i> <s>gone</s> <code>x*y*z</code> then</p>");
+        var state = new RichTextState { MarkdownShortcuts = true };
+        Type(state, "a **bold** *it* _also_ ~~gone~~ `x*y*z` then");
+        await Assert.That(state.ToHtml())
+            .IsEqualTo("<p>a <b>bold</b> <i>it</i> <i>also</i> <s>gone</s> <code>x*y*z</code> then</p>");
         // What follows a closed span isn't marked; Undo gives the delimiters back.
-        s = new RichTextState { MarkdownShortcuts = true };
-        Type(s, "**b**");
-        Type(s, "c");
-        await Assert.That(s.ToHtml()).IsEqualTo("<p><b>b</b>c</p>");
-        s.Undo();
-        s.Undo();
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>**b**</p>");
+        state = new RichTextState { MarkdownShortcuts = true };
+        Type(state, "**b**");
+        Type(state, "c");
+        await Assert.That(state.ToHtml()).IsEqualTo("<p><b>b</b>c</p>");
+        state.Undo();
+        state.Undo();
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>**b**</p>");
         // Inside words and around spaces nothing changes.
-        s = new RichTextState { MarkdownShortcuts = true };
-        Type(s, "2*3*4 snake_case_name * a * ** b**");
-        await Assert.That(s.ToHtml()).IsEqualTo("<p>2*3*4 snake_case_name * a * ** b**</p>");
+        state = new RichTextState { MarkdownShortcuts = true };
+        Type(state, "2*3*4 snake_case_name * a * ** b**");
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>2*3*4 snake_case_name * a * ** b**</p>");
     }
 
     [Test]
@@ -282,12 +321,19 @@ public class MarkdownTests
             host.Click(again.Center.X, again.Center.Y);
             host.Settle();
         }
+
         for (int i = 0; i < 50; i++)
+        {
             Round();
+        }
+
         int renders = app.Renders;
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 20; i++)
+        {
             Round();
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(app.Renders - renders).IsGreaterThanOrEqualTo(20);
         await Assert.That(bytes).IsEqualTo(0L);

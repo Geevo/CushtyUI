@@ -3,8 +3,8 @@ using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Imaging;
 using GpuCs.Platform;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
@@ -33,42 +33,51 @@ public class VirtualListTests
         {
             ui.Text("Header");                                   // unkeyed sibling before the list
             using (var rows = ui.Column().Key(1).Height(ListHeight).Virtualize(count, Row).Begin())
+            {
                 for (int i = rows.First; i < rows.End; i++)
+                {
                     ui.Text($"Row {i}").Key(i).Fill(ColorF.White).HoverFill(ColorF.Black);
+                }
+            }
         }
     }
 
     // What UiApp.Rebuild does: describe again if the pass left a window stale.
-    private static void Pass(ElementTree<Msg> tree, Ui<Msg> ui, int count, double t)
+    private static void Pass(ElementTree<Msg> tree, Ui<Msg> ui, int count, double time)
     {
         for (int pass = 0; pass < 2; pass++)
         {
             Describe(ui, count);
-            tree.Update(ui, t);
-            if (!tree.VirtualWindowsStale) break;
+            tree.Update(ui, time);
+            if (!tree.VirtualWindowsStale)
+            {
+                break;
+            }
         }
     }
 
-    private static int ListId(ElementTree<Msg> tree) => tree.FindChild(tree.FindChild(ElementTree<Msg>.RootVisualId, 7), 1);
+    private static int ListId(ElementTree<Msg> tree) =>
+        tree.FindChild(tree.FindChild(ElementTree<Msg>.RootVisualId, 7), 1);
 
-    private static void Settle(Compositor c, ref double t)
+    private static void Settle(Compositor compositor, ref double time)
     {
         var scene = new SceneT();
-        for (int i = 0; i < 2000 && (c.Tick(t) || i < 2); i++)
+        for (int i = 0; i < 2000 && (compositor.Tick(time) || i < 2); i++)
         {
-            c.BuildScene(scene, t);
-            t += 1 / 240.0;
+            compositor.BuildScene(scene, time);
+            time += 1 / 240.0;
         }
-        c.BuildScene(scene, t);
+
+        compositor.BuildScene(scene, time);
     }
 
     // Scroll on the "render thread", then do what UiApp does on PresentationChanged.
-    private static bool ScrollTo(ElementTree<Msg> tree, RecordingSink sink, int list, float dy, ref double t)
+    private static bool ScrollTo(ElementTree<Msg> tree, RecordingSink sink, int list, float dy, ref double time)
     {
-        tree.Wheel(list, 0, dy, t);
-        Settle(sink.Compositor, ref t);
+        tree.Wheel(list, 0, dy, time);
+        Settle(sink.Compositor, ref time);
         var snapshot = new PresentationSnapshot();
-        sink.Compositor.WriteSnapshot(snapshot, t);
+        sink.Compositor.WriteSnapshot(snapshot, time);
         tree.SyncScrollOffsets(snapshot);
         return tree.VirtualWindowsStale;
     }
@@ -79,7 +88,8 @@ public class VirtualListTests
         var (tree, ui, sink) = Make();
         Pass(tree, ui, 100_000, 0);
         int list = ListId(tree);
-        await Assert.That(tree.RealisedRows(list)).IsEqualTo(new VirtualWindow(0, 3 * Page)); // at the top: no page above
+        // At the top: no page above.
+        await Assert.That(tree.RealisedRows(list)).IsEqualTo(new VirtualWindow(0, 3 * Page));
         await Assert.That(tree.NodeCount).IsLessThan(40);
         await Assert.That(sink.Count(CommandKind.SetScrollExtent) > 0).IsTrue();
         RectF listRect = tree.LayoutRect(list);
@@ -92,11 +102,11 @@ public class VirtualListTests
         var (tree, ui, sink) = Make();
         Pass(tree, ui, 100_000, 0);
         int list = ListId(tree);
-        double t = 0;
-        await Assert.That(ScrollTo(tree, sink, list, 300, ref t)).IsFalse(); // still page 0
+        double time = 0;
+        await Assert.That(ScrollTo(tree, sink, list, 300, ref time)).IsFalse(); // still page 0
 
-        await Assert.That(ScrollTo(tree, sink, list, 5 * ListHeight, ref t)).IsTrue(); // 2300 px: page 5
-        Pass(tree, ui, 100_000, t);
+        await Assert.That(ScrollTo(tree, sink, list, 5 * ListHeight, ref time)).IsTrue(); // 2300 px: page 5
+        Pass(tree, ui, 100_000, time);
         await Assert.That(tree.RealisedRows(list)).IsEqualTo(new VirtualWindow(4 * Page, 8 * Page));
         await Assert.That(tree.VirtualWindowsStale).IsFalse();
         RectF listRect = tree.LayoutRect(list);
@@ -112,18 +122,19 @@ public class VirtualListTests
         var (tree, ui, sink) = Make();
         Pass(tree, ui, 100_000, 0);
         int list = ListId(tree);
-        double t = 0;
-        ScrollTo(tree, sink, list, 100_000 * Row, ref t); // to the end
-        Pass(tree, ui, 100_000, t);
+        double time = 0;
+        ScrollTo(tree, sink, list, 100_000 * Row, ref time); // to the end
+        Pass(tree, ui, 100_000, time);
         await Assert.That(tree.RealisedRows(list).End).IsEqualTo(100_000);
-        sink.Compositor.TryGetPresented(tree.FindChild(list, 99_999), t, out RectF last, out _);
+        sink.Compositor.TryGetPresented(tree.FindChild(list, 99_999), time, out RectF last, out _);
         RectF listRect = tree.LayoutRect(list);
         await Assert.That(last.Bottom).IsEqualTo(listRect.Bottom); // the last row sits flush with the bottom edge
 
-        // Scrolling is drawn at whole pixels, so a one-pixel nudge must move the row by exactly one, and leave it on one.
-        tree.Wheel(list, 0, -1, t);
-        Settle(sink.Compositor, ref t);
-        sink.Compositor.TryGetPresented(tree.FindChild(list, 99_999), t, out RectF nudged, out _);
+        // Scrolling is drawn at whole pixels, so a one-pixel nudge must move the row by exactly one, and leave it on
+        // one.
+        tree.Wheel(list, 0, -1, time);
+        Settle(sink.Compositor, ref time);
+        sink.Compositor.TryGetPresented(tree.FindChild(list, 99_999), time, out RectF nudged, out _);
         await Assert.That(nudged.Y - last.Y).IsEqualTo(1f);
         await Assert.That(nudged.Y).IsEqualTo(MathF.Round(nudged.Y));
     }
@@ -135,34 +146,37 @@ public class VirtualListTests
         var (tree, ui, sink) = Make();
         Pass(tree, ui, 100_000, 0);
         int list = ListId(tree);
-        double t = 0;
+        double time = 0;
         // Warm up: one round trip grows every pool (nodes, keys, text layouts, arenas) to its high-water mark.
         for (int i = 0; i < 2; i++)
         {
-            ScrollTo(tree, sink, list, 6 * ListHeight, ref t);
-            Pass(tree, ui, 100_000, t);
-            ScrollTo(tree, sink, list, -6 * ListHeight, ref t);
-            Pass(tree, ui, 100_000, t);
+            ScrollTo(tree, sink, list, 6 * ListHeight, ref time);
+            Pass(tree, ui, 100_000, time);
+            ScrollTo(tree, sink, list, -6 * ListHeight, ref time);
+            Pass(tree, ui, 100_000, time);
         }
+
         int creates = sink.Count(CommandKind.CreateVisual);
         long allocated = 0;
         for (int i = 0; i < 3; i++)
         {
-            ScrollTo(tree, sink, list, 6 * ListHeight, ref t);
+            ScrollTo(tree, sink, list, 6 * ListHeight, ref time);
             using (NoGc.Region())
             {
                 long before = GC.GetAllocatedBytesForCurrentThread();
-                Pass(tree, ui, 100_000, t);
+                Pass(tree, ui, 100_000, time);
                 allocated += GC.GetAllocatedBytesForCurrentThread() - before;
             }
-            ScrollTo(tree, sink, list, -6 * ListHeight, ref t);
+
+            ScrollTo(tree, sink, list, -6 * ListHeight, ref time);
             using (NoGc.Region())
             {
                 long before = GC.GetAllocatedBytesForCurrentThread();
-                Pass(tree, ui, 100_000, t);
+                Pass(tree, ui, 100_000, time);
                 allocated += GC.GetAllocatedBytesForCurrentThread() - before;
             }
         }
+
         await Assert.That(sink.Count(CommandKind.CreateVisual)).IsGreaterThan(creates); // rows really were swapped
         await Allocations.AssertNone(allocated);
     }
@@ -182,11 +196,21 @@ public class VirtualListTests
             {
                 ui.Text("Header");
                 using (var rows = ui.Column().Key(1).Height(800).Virtualize(1000, Row).Begin())
-                    for (int i = rows.First; i < rows.End; i++) ui.Text($"Row {i}").Key(i);
+                {
+                    for (int i = rows.First; i < rows.End; i++)
+                    {
+                        ui.Text($"Row {i}").Key(i);
+                    }
+                }
             }
+
             tree.Update(ui, 0);
-            if (!tree.VirtualWindowsStale) break;
+            if (!tree.VirtualWindowsStale)
+            {
+                break;
+            }
         }
+
         await Assert.That(tree.RealisedRows(list)).IsEqualTo(new VirtualWindow(0, 60));
     }
     [Test]
@@ -197,24 +221,26 @@ public class VirtualListTests
         var (tree, ui, sink) = Make();
         Pass(tree, ui, 100_000, 0);
         int list = ListId(tree);
-        double t = 0;
-        ScrollTo(tree, sink, list, 50_000 * Row, ref t);
-        Pass(tree, ui, 100_000, t);
+        double time = 0;
+        ScrollTo(tree, sink, list, 50_000 * Row, ref time);
+        Pass(tree, ui, 100_000, time);
         await Assert.That(tree.RealisedRows(list).First).IsGreaterThan(40_000);
 
         // The app's first render after the filter already describes the rows at the new end.
-        Pass(tree, ui, 50, t);
-        VirtualWindow w = tree.RealisedRows(list);
-        await Assert.That(w.End).IsEqualTo(50);
-        await Assert.That(w.First).IsLessThan(50 - Page); // the visible page is realised, not an empty window
+        Pass(tree, ui, 50, time);
+        VirtualWindow window = tree.RealisedRows(list);
+        await Assert.That(window.End).IsEqualTo(50);
+        await Assert.That(window.First).IsLessThan(50 - Page); // the visible page is realised, not an empty window
 
         // The render thread jumps to the new end in one frame: no spring, no further re-renders.
-        sink.Compositor.Tick(t);
+        sink.Compositor.Tick(time);
         await Assert.That(sink.Compositor.IsAnimating).IsFalse();
-        await Assert.That((double)sink.Compositor.GetScrollOffset(list, t).Y).IsEqualTo(50 * Row - ListHeight).Within(0.01);
+        await Assert.That((double)sink.Compositor.GetScrollOffset(list, time).Y)
+            .IsEqualTo(50 * Row - ListHeight)
+            .Within(0.01);
         var snapshot = new PresentationSnapshot();
-        Settle(sink.Compositor, ref t);
-        sink.Compositor.WriteSnapshot(snapshot, t);
+        Settle(sink.Compositor, ref time);
+        sink.Compositor.WriteSnapshot(snapshot, time);
         tree.SyncScrollOffsets(snapshot);
         await Assert.That(tree.VirtualWindowsStale).IsFalse();
     }
@@ -223,7 +249,9 @@ public class VirtualListTests
     public async Task FocusingARowThatScrollsInFocusesItOnceItIsThere()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using var host = new HeadlessHost(new ListApp(), new HeadlessOptions { Width = 400, Height = 480, Fonts = fonts });
+        using var host = new HeadlessHost(
+            new ListApp(),
+            new HeadlessOptions { Width = 400, Height = 480, Fonts = fonts });
         host.Settle();
         host.Click("Row 1", Role.Option);
         host.Settle();
@@ -244,14 +272,34 @@ public class VirtualListTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background).Padding(20);
-            using var rows = ui.Column().Key("list").Height(400).Virtualize(Rows, 40).Scrollbars().Role(Role.List).Label("Rows").Begin();
+            using var rows = ui.Column()
+                .Key("list")
+                .Height(400)
+                .Virtualize(Rows, 40)
+                .Scrollbars()
+                .Role(Role.List)
+                .Label("Rows")
+                .Begin();
             for (int i = rows.First; i < rows.End; i++)
-                ui.Text($"Row {i}").Key(1000 + i).Height(40).OnKey(_key, new SubMsg(1, i)).Focusable().Role(Role.Option).Label($"Row {i}");
+            {
+                ui.Text($"Row {i}")
+                    .Key(1000 + i)
+                    .Height(40)
+                    .OnKey(_key, new SubMsg(1, i))
+                    .Focusable()
+                    .Role(Role.Option)
+                    .Label($"Row {i}");
+            }
         }
-        protected override void Update(UiContext ui, SubMsg m)
+        protected override void Update(UiContext ui, SubMsg message)
         {
             int to = _key.Is(Keys.End) ? Rows - 1 : _key.Is(Keys.Home) ? 0 : -1;
-            if (to < 0) { _key.Handled = false; return; }
+            if (to < 0)
+            {
+                _key.Handled = false;
+                return;
+            }
+
             ScrollToRow("list", to);
             Focus(1000 + to);
         }
@@ -291,39 +339,46 @@ public class VirtualListTests
         int[] headed = EveryTenth(1000);
         Pass(tree, ui, 1000, headed, 0);
         int list = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
-        RectF l = tree.LayoutRect(list);
+        RectF listRect = tree.LayoutRect(list);
 
         RectF first = tree.LayoutRect(tree.FindChild(list, 0));
-        await Assert.That(first).IsEqualTo(new RectF(l.X, l.Y, l.Width, Row + Heading)); // a heading's room above row 0
+        // A heading's room above row 0.
+        await Assert.That(first).IsEqualTo(new RectF(listRect.X, listRect.Y, listRect.Width, Row + Heading));
         RectF ninth = tree.LayoutRect(tree.FindChild(list, 9));
-        await Assert.That(ninth.Y).IsEqualTo(l.Y + Heading + 9 * Row);
+        await Assert.That(ninth.Y).IsEqualTo(listRect.Y + Heading + 9 * Row);
         await Assert.That(ninth.Height).IsEqualTo(Row);
         RectF tenth = tree.LayoutRect(tree.FindChild(list, 10));
-        await Assert.That(tenth.Y).IsEqualTo(l.Y + Heading + 10 * Row); // its own heading is inside its slot
+        await Assert.That(tenth.Y).IsEqualTo(listRect.Y + Heading + 10 * Row); // its own heading is inside its slot
         await Assert.That(tenth.Height).IsEqualTo(Row + Heading);
 
         // Deep in the list, the window holds the rows at the offset, headings counted.
-        double t = 0;
+        double time = 0;
         float top = 500 * Row + 50 * Heading; // row 500's top: 50 headings above it
-        ScrollTo(tree, sink, list, top, ref t);
-        Pass(tree, ui, 1000, headed, t);
-        VirtualWindow w = tree.RealisedRows(list);
-        await Assert.That(w.First).IsLessThanOrEqualTo(500);
-        await Assert.That(w.End).IsGreaterThan(510);
-        await Assert.That(tree.LayoutRect(tree.FindChild(list, 500)).Y - l.Y).IsEqualTo(top); // content space
-        await Assert.That((double)sink.Compositor.GetScrollOffset(list, t).Y).IsEqualTo(top).Within(0.5);
+        ScrollTo(tree, sink, list, top, ref time);
+        Pass(tree, ui, 1000, headed, time);
+        VirtualWindow window = tree.RealisedRows(list);
+        await Assert.That(window.First).IsLessThanOrEqualTo(500);
+        await Assert.That(window.End).IsGreaterThan(510);
+        await Assert.That(tree.LayoutRect(tree.FindChild(list, 500)).Y - listRect.Y).IsEqualTo(top); // content space
+        await Assert.That((double)sink.Compositor.GetScrollOffset(list, time).Y).IsEqualTo(top).Within(0.5);
 
         // The end is reachable: the extent counts every heading.
-        ScrollTo(tree, sink, list, 1_000_000, ref t);
-        Pass(tree, ui, 1000, headed, t);
+        ScrollTo(tree, sink, list, 1_000_000, ref time);
+        Pass(tree, ui, 1000, headed, time);
         await Assert.That(tree.RealisedRows(list).End).IsEqualTo(1000);
-        await Assert.That((double)sink.Compositor.GetScrollOffset(list, t).Y).IsEqualTo(1000 * Row + 100 * Heading - ListHeight).Within(0.5);
+        await Assert.That((double)sink.Compositor.GetScrollOffset(list, time).Y)
+            .IsEqualTo(1000 * Row + 100 * Heading - ListHeight)
+            .Within(0.5);
     }
 
     private static int[] EveryTenth(int count)
     {
         var rows = new int[(count + 9) / 10];
-        for (int i = 0; i < rows.Length; i++) rows[i] = i * 10;
+        for (int i = 0; i < rows.Length; i++)
+        {
+            rows[i] = i * 10;
+        }
+
         return rows;
     }
 
@@ -344,13 +399,16 @@ public class VirtualListTests
         await Assert.That(tree.LayoutRect(tree.FindChild(list, 6)).Y).IsEqualTo(y6 - Heading);
     }
 
-    internal static void Pass(ElementTree<Msg> tree, Ui<Msg> ui, int count, int[] headed, double t)
+    internal static void Pass(ElementTree<Msg> tree, Ui<Msg> ui, int count, int[] headed, double time)
     {
         for (int pass = 0; pass < 2; pass++)
         {
             Describe(ui, count, headed);
-            tree.Update(ui, t);
-            if (!tree.VirtualWindowsStale) break;
+            tree.Update(ui, time);
+            if (!tree.VirtualWindowsStale)
+            {
+                break;
+            }
         }
     }
 
@@ -361,9 +419,16 @@ public class VirtualListTests
     internal static void Describe(Ui<Msg> ui, int count, int[] headed)
     {
         ui.Reset(400, 600);
-        using var rows = ui.Column().Key(1).Height(ListHeight).Virtualize(count, Row).VirtualHeaders(headed, headed.Length, Heading).Begin();
+        using var rows = ui.Column()
+            .Key(1)
+            .Height(ListHeight)
+            .Virtualize(count, Row)
+            .VirtualHeaders(headed, headed.Length, Heading)
+            .Begin();
         for (int i = rows.First; i < rows.End; i++)
+        {
             ui.Text($"Row {i}").Key(i);
+        }
     }
 }
 
@@ -389,15 +454,21 @@ internal sealed class RowsOnScreenApp : UiApp
                 VirtualWindow rows = list.RowsOnScreen;
                 Nested = rows;
                 for (int row = rows.First; row < rows.End; row++)
+                {
                     ui.Text("Nested row", key: row, height: RowHeight);
+                }
             }
+
             using (ChildScope<Command> rows = ui.Column(key: 2, share: true, scrollbars: true)
                 .Virtualize(Count, RowHeight).Begin())
             {
                 Begun = new VirtualWindow(rows.First, rows.End);
                 for (int row = rows.First; row < rows.End; row++)
+                {
                     ui.Text("Begun row", key: row, height: RowHeight);
+                }
             }
+
             using (Element<Command> late = ui.Column(key: 3, share: true).Virtualize(Count, RowHeight))
             {
                 ui.Text("Already in it", key: -1);

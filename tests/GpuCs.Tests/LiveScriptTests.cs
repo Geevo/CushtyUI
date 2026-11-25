@@ -18,8 +18,12 @@ public class LiveScriptTests
         {
             ui.Root.Padding(10).Gap(10);
             ui.TextField(Field, "Field").Key(1).Width(300);
-            using var rows = ui.Column().Key(2).Height(300).Virtualize(1000, 30).Scrollbars().Role(Role.List).Label("Rows").Begin();
-            for (int i = rows.First; i < rows.End; i++) ui.Text($"Row {i}").Key(i).Height(30);
+            using var rows = ui.Column().Key(2).Role(Role.List).Label("Rows")
+                .Height(300).Virtualize(1000, 30).Scrollbars().Begin();
+            for (int i = rows.First; i < rows.End; i++)
+            {
+                ui.Text($"Row {i}").Key(i).Height(30);
+            }
         }
         protected override void Update(UiContext ui, LMsg msg) { }
     }
@@ -43,18 +47,23 @@ public class LiveScriptTests
     {
         int resets = 0;
         double end = host.Now + 60;
-        script.Bind(app.SemanticTree, () => 0, () => resets++, app is IInspected i ? i.Reveal : null);
+        script.Bind(app.SemanticTree, () => 0, () => resets++, app is IInspected inspected ? inspected.Reveal : null);
         while (host.Now < end && !host.QuitRequested)
         {
             script.Step(host.Ui);
             host.Pump();
-            if (double.IsPositiveInfinity(script.Due)) break;
+            if (double.IsPositiveInfinity(script.Due))
+            {
+                break;
+            }
+
             host.Clock.Set(Math.Max(host.Now + 0.001, Math.Min(script.Due, host.Now + 1 / 60.0)));
         }
+
         return resets;
     }
 
-    private static bool Shows(HeadlessHost host, string name) => host.Semantics().Any(n => n.Name == name);
+    private static bool Shows(HeadlessHost host, string name) => host.Semantics().Any(node => node.Name == name);
 
     [Test]
     public async Task ClicksTypesAndWheelsAtItsOwnPace()
@@ -66,7 +75,8 @@ public class LiveScriptTests
         await Assert.That(Shows(host, "Row 0")).IsTrue();
 
         // Three keystrokes in 0.09 s at 30 a second: a, b and Backspace. Then a second of wheel ticks at 60 Hz.
-        var script = LiveScript.Parse("""click "Field"; type "ab\b" 0.09; measure; wheel "Rows" 1 dy=40 flip=10; wait 1; quit""");
+        var script = LiveScript.Parse(
+            """click "Field"; type "ab\b" 0.09; measure; wheel "Rows" 1 dy=40 flip=10; wait 1; quit""");
         int resets = Run(host, app, script);
 
         await Assert.That(app.Field.Text.ToString()).IsEqualTo("a");
@@ -95,14 +105,23 @@ public class LiveScriptTests
             for (int i = 0; i <= 100; i++)
             {
                 host.PointerMove(x, y + travel * (0.5f - 0.5f * MathF.Cos(i * MathF.PI / 50)));
-                if (i % 4 == 0) host.Pump();
+                if (i % 4 == 0)
+                {
+                    host.Pump();
+                }
+
                 host.Ui.HitTest(list.Bounds.X + 30, list.Bounds.Y + 20);
             }
         }
+
         Sweep();
         Sweep();
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 5; i++) Sweep();
+        for (int i = 0; i < 5; i++)
+        {
+            Sweep();
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         host.PointerUp(x, y);
         await Assert.That(Shows(host, "Row 0")).IsTrue(); // back where it began

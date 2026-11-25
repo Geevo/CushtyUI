@@ -1,8 +1,8 @@
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Platform;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
@@ -90,7 +90,11 @@ public class DialogTests
         // Enter on Cancel presses Cancel; elsewhere it presses the default.
         host.Key(Keys.Tab);
         host.Settle();
-        if (MenuBarHost.Focused(host) == "Save") host.Key(Keys.Tab);
+        if (MenuBarHost.Focused(host) == "Save")
+        {
+            host.Key(Keys.Tab);
+        }
+
         host.Settle();
         await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("Cancel");
         host.Key(Keys.Enter);
@@ -219,13 +223,28 @@ public class DialogTests
         {
             ui.Button(Msg.Toggle, "Refund").Key(1);
             if (open)
+            {
                 using (ui.Dialog().Key(2).OnDismiss(Msg.Toggle).Label("Refund order").Begin())
                 {
                     ui.Text("Refund $40 to the card it came from?").Key(1);
                     ui.Button(Msg.Remove, "Refund").Key(2);
                 }
-        }, m => { if (m == Msg.Toggle) open = !open; else if (m == Msg.Remove) { refunded++; open = false; } }) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 500, Height = 400, Fonts = fonts, Render = false });
+            }
+        }, message =>
+        {
+            if (message == Msg.Toggle)
+            {
+                open = !open;
+            }
+            else if (message == Msg.Remove)
+            {
+                refunded++;
+                open = false;
+            }
+        })
+        { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 500, Height = 400, Fonts = fonts, Render = false });
         host.Settle();
         host.Click("Refund", Role.Button);
         host.Settle();
@@ -246,7 +265,11 @@ public class DialogTests
         var app = new DialogsApp(toasts);
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 640, Height = 480, Fonts = fonts });
         host.Settle();
-        (string Opener, string Focus)[] steps = [("Rename", "Name"), ("Delete", "Cancel"), ("About", "OK"), ("Delete", "Cancel"), ("Rename", "Name"), ("About", "OK")];
+        (string Opener, string Focus)[] steps =
+        [
+            ("Rename", "Name"), ("Delete", "Cancel"), ("About", "OK"),
+            ("Delete", "Cancel"), ("Rename", "Name"), ("About", "OK"),
+        ];
         foreach ((string opener, string focus) in steps)
         {
             host.Click(opener, Role.Button);
@@ -281,20 +304,26 @@ public class DialogTests
         var app = new ExportWindowApp();
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 360, Fonts = fonts });
         host.Settle();
-        host.Key(Keys.Enter); host.Settle(); // nothing focused
+        host.Key(Keys.Enter);
+        host.Settle(); // nothing focused
         await Assert.That(app.Exports).IsEqualTo(1);
         host.Focus("Name", Role.TextField);
-        host.Key(Keys.Enter); host.Settle(); // a line field
+        host.Key(Keys.Enter);
+        host.Settle(); // a line field
         await Assert.That(app.Exports).IsEqualTo(2);
         host.Focus("Note", Role.TextField);
-        host.Key(Keys.Enter); host.Settle(); // a new line, not the default
+        host.Key(Keys.Enter);
+        host.Settle(); // a new line, not the default
         await Assert.That(app.Exports).IsEqualTo(2);
         host.Focus("Cancel", Role.Button);
-        host.Key(Keys.Enter); host.Settle(); // the focused button
+        host.Key(Keys.Enter);
+        host.Settle(); // the focused button
         await Assert.That((app.Exports, app.Cancels)).IsEqualTo((2, 1));
-        host.Click("Menu", Role.Button); host.Settle();
+        host.Click("Menu", Role.Button);
+        host.Settle();
         await Assert.That(app.MenuOpen).IsTrue();
-        host.Key(Keys.Enter); host.Settle(); // the menu's
+        host.Key(Keys.Enter);
+        host.Settle(); // the menu's
         await Assert.That(app.Exports).IsEqualTo(2);
     }
 
@@ -310,17 +339,33 @@ public class DialogTests
             ui.TextField(_name).Key("name").Label("Name");
             ui.TextField(_note).Key("note").Label("Note").Height(60);
             using (ui.Button(new SubMsg(3), "Menu").Key(3).Begin())
+            {
                 if (MenuOpen)
+                {
                     using (ui.Menu().OnDismiss(new SubMsg(4)).Begin())
+                    {
                         ui.MenuItem(new SubMsg(4), "Close").Key(1);
+                    }
+                }
+            }
+
             ui.Button(new SubMsg(1), "Cancel").Key(4);
             ui.Button(new SubMsg(2), "Export", ButtonKind.Primary).Key(5).Default();
         }
-        protected override void Update(UiContext ui, SubMsg m)
+        protected override void Update(UiContext ui, SubMsg message)
         {
-            if (m.Act == 1) Cancels++;
-            else if (m.Act == 2) Exports++;
-            else MenuOpen = m.Act == 3;
+            if (message.Act == 1)
+            {
+                Cancels++;
+            }
+            else if (message.Act == 2)
+            {
+                Exports++;
+            }
+            else
+            {
+                MenuOpen = message.Act == 3;
+            }
         }
     }
 
@@ -366,8 +411,11 @@ public class DialogTests
                 ui.Button(new PaletteMsg(1), "A").Key(1).Size(16, 16).Padding(0);
                 ui.Button(new PaletteMsg(2), "B").Key(2).Size(16, 16).Padding(0);
             }
+
             using (ui.Dialog(key: 2, label: "Palette", onDismiss: new PaletteMsg(0)).DialogTop(100))
+            {
                 ui.Button(new PaletteMsg(3), "Close").Key(1);
+            }
         }
 
         protected override void Update(UiContext ui, PaletteMsg message)
@@ -436,16 +484,19 @@ public class DialogTests
         // The dialog's own edges move by fractions of a pixel, but its text snapped to whole pixels every frame:
         // it stepped a pixel at a time against the card through the slow end of the move, as a sliding page did.
         using FontLibrary fonts = Headless.BundledFonts();
-        var g = new Grow();
-        using HeadlessHost host = Open(g, fonts, scale, out SceneApp app);
+        var grow = new Grow();
+        using HeadlessHost host = Open(grow, fonts, scale, out SceneApp app);
         int title = TitleVisual(app);
         host.Compositor.TryGetOnScreen(title, host.Now, out RectF start, out _);
-        g.Error = true;
+        grow.Error = true;
         app.Rerender();
         host.Pump();
         RectF rest;
         using (HeadlessHost grown = Open(new Grow { Error = true }, fonts, scale, out SceneApp other))
+        {
             grown.Compositor.TryGetOnScreen(TitleVisual(other), grown.Now, out rest, out _);
+        }
+
         await Assert.That(start.Y - rest.Y).IsGreaterThan(4f); // it moves up
 
         var offsets = new List<float>();
@@ -454,14 +505,27 @@ public class DialogTests
         for (int i = 0; i < 600; i++)
         {
             host.Advance(1.0 / 240, 1.0 / 240);
-            host.Compositor.TryGetOnScreen(title, host.Now, out RectF r, out _);
-            float d = (r.Y - rest.Y) * scale;
-            if (MathF.Abs(d) < 0.001f) break;
-            if (MathF.Abs(d) < 0.05f) before = host.Capture();
-            if (MathF.Abs(d) > 6 || MathF.Abs(d) < 0.05f || shots.Count == 24) continue;
-            offsets.Add(d);
+            host.Compositor.TryGetOnScreen(title, host.Now, out RectF onScreen, out _);
+            float offset = (onScreen.Y - rest.Y) * scale;
+            if (MathF.Abs(offset) < 0.001f)
+            {
+                break;
+            }
+
+            if (MathF.Abs(offset) < 0.05f)
+            {
+                before = host.Capture();
+            }
+
+            if (MathF.Abs(offset) > 6 || MathF.Abs(offset) < 0.05f || shots.Count == 24)
+            {
+                continue;
+            }
+
+            offsets.Add(offset);
             shots.Add(host.Capture());
         }
+
         host.Settle();
         RgbaImage settled = host.Capture();
         await Assert.That(shots.Count).IsGreaterThan(8);
@@ -474,23 +538,31 @@ public class DialogTests
         float at = InkCentre(settled, top, bottom, left, right, ground);
         float worst = 0;
         for (int i = 0; i < shots.Count; i++)
-            worst = MathF.Max(worst, MathF.Abs(InkCentre(shots[i], top, bottom, left, right, ground) - at - offsets[i]));
+        {
+            float centre = InkCentre(shots[i], top, bottom, left, right, ground);
+            worst = MathF.Max(worst, MathF.Abs(centre - at - offsets[i]));
+        }
+
         await Assert.That(worst).IsLessThan(0.05f);
 
         // And its last step, into place, changes no pixel by more than a level or two, the icon's neither.
         int pop = 0;
         for (int i = 0; i < settled.Pixels.Length; i++)
+        {
             pop = Math.Max(pop, Math.Abs(before!.Pixels[i] - settled.Pixels[i]));
+        }
+
         await Assert.That(pop).IsLessThan(8);
     }
 
-    private const int W = 480, H = 360;
+    private const int WindowWidth = 480, WindowHeight = 360;
 
     private sealed class Grow { public bool Error; }
 
-    private static readonly GpuCs.Imaging.VectorPath Plus = GpuCs.Imaging.VectorPath.Parse("M12 5v14M5 12h14").WithStroke(2);
+    private static readonly GpuCs.Imaging.VectorPath Plus =
+        GpuCs.Imaging.VectorPath.Parse("M12 5v14M5 12h14").WithStroke(2);
 
-    private static HeadlessHost Open(Grow g, FontLibrary fonts, float scale, out SceneApp app)
+    private static HeadlessHost Open(Grow grow, FontLibrary fonts, float scale, out SceneApp app)
     {
         app = new SceneApp(ui =>
         {
@@ -499,19 +571,29 @@ public class DialogTests
             {
                 ui.Text("Rename the document").Key(1);
                 ui.Icon(Plus).Key(3).Size(20, 20);
-                if (g.Error) ui.Text("The name can't be empty.").Key(2);
+                if (grow.Error)
+                {
+                    ui.Text("The name can't be empty.").Key(2);
+                }
             }
         });
-        var host = new HeadlessHost(app, new HeadlessOptions { Width = W, Height = H, Fonts = fonts, Render = true, Scale = scale });
+        var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = WindowWidth,
+            Height = WindowHeight,
+            Fonts = fonts,
+            Render = true,
+            Scale = scale,
+        });
         host.Settle();
         return host;
     }
 
     private static int TitleVisual(SceneApp app)
     {
-        ElementTree<Msg> t = app.Tree;
-        int dialog = t.FindChild(ElementTree<Msg>.RootVisualId, 900);
-        return t.FindChild(dialog, 1);
+        ElementTree<Msg> tree = app.Tree;
+        int dialog = tree.FindChild(ElementTree<Msg>.RootVisualId, 900);
+        return tree.FindChild(dialog, 1);
     }
 
     // The ink-weighted mean row of the box [left, right) × [top, bottom), against the ground's brightness.
@@ -519,13 +601,16 @@ public class DialogTests
     {
         double sum = 0, weight = 0;
         for (int y = top; y < bottom; y++)
+        {
             for (int x = left; x < right; x++)
             {
-                Span<byte> p = image.Pixel(x, y);
-                double ink = Math.Abs(p[0] + p[1] + p[2] - ground);
+                Span<byte> pixel = image.Pixel(x, y);
+                double ink = Math.Abs(pixel[0] + pixel[1] + pixel[2] - ground);
                 sum += ink * y;
                 weight += ink;
             }
+        }
+
         return (float)(sum / weight);
     }
 
@@ -551,7 +636,10 @@ public class DialogTests
         using FontLibrary fonts = Headless.BundledFonts();
         using var host = new HeadlessHost(app, new HeadlessOptions
         {
-            Width = width, Height = height, Fonts = fonts, Render = false,
+            Width = width,
+            Height = height,
+            Fonts = fonts,
+            Render = false,
         });
         host.Settle();
         return host.Find("Palette", Role.Dialog).Bounds;
@@ -578,17 +666,36 @@ public class DialogTests
                         ui.TextField(_name).Key("name").Label("Name");
                         ui.Button(new SubMsg(0), "Save", ButtonKind.Primary).Key(2).Default();
                     }
+
                     break;
-                case 2: ui.Confirm("Delete it?", "It goes for good.", "Delete", new SubMsg(0), new SubMsg(0), ButtonKind.Destructive).Key(900); break;
-                case 3: ui.MessageBox("About", "A test.", new SubMsg(0)).Key(900); break;
+                case 2:
+                    ui.Confirm("Delete it?", "It goes for good.", "Delete",
+                        new SubMsg(0), new SubMsg(0), ButtonKind.Destructive).Key(900);
+                    break;
+                case 3:
+                    ui.MessageBox("About", "A test.", new SubMsg(0)).Key(900);
+                    break;
                 case 4:
                     using (ui.Dialog().Key(900).OnDismiss(new SubMsg(0)).Label("Reply").Begin())
+                    {
                         ui.RichTextEditor(_rich, new SubMsg(5)).Key("rich").Label("Message").Height(80);
+                    }
+
                     break;
             }
-            if (toasts) ui.Toasts(_toasts, new SubMsg(0));
+
+            if (toasts)
+            {
+                ui.Toasts(_toasts, new SubMsg(0));
+            }
         }
-        protected override void Update(UiContext ui, SubMsg m) { if (m.Act != 5) Open = m.Act == 1 ? m.Arg : 0; }
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+            if (message.Act != 5)
+            {
+                Open = message.Act == 1 ? message.Arg : 0;
+            }
+        }
     }
 
     public readonly record struct PaletteMsg(int Value);
@@ -608,13 +715,23 @@ public class DialogTests
                 ui.Box(key: 1, grow: true, fillHeight: true, fill: new ColorF(0, 0, 0));
                 ui.Box(key: 2, grow: true, fillHeight: true, fill: new ColorF(1, 1, 1));
             }
-            Element<PaletteMsg> dialog = ui.Dialog(key: 2, label: "Palette", width: 360, height: CardHeight, padding: 0);
+
+            Element<PaletteMsg> dialog = ui.Dialog(key: 2, label: "Palette",
+                width: 360, height: CardHeight, padding: 0);
             if (Top > 0)
+            {
                 dialog.DialogTop(Top);
+            }
+
             if (ScrimFill is { } fill)
+            {
                 dialog.Scrim(fill, ScrimBlur);
+            }
+
             using (dialog)
+            {
                 ui.Text("Search", key: 1);
+            }
         }
 
         protected override void Update(UiContext ui, PaletteMsg message)

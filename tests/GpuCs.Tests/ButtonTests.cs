@@ -42,7 +42,9 @@ public class ButtonTests
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         foreach (string name in new[] { "Cancel", "Save", "Delete" })
+        {
             await Assert.That(host.Find(name, Role.Button).Name).IsEqualTo(name);
+        }
 
         SemanticNode save = host.Find("Save", Role.Button);
         host.Click(save.Bounds.X + save.Bounds.Width / 2, save.Bounds.Y + save.Bounds.Height / 2);
@@ -60,13 +62,15 @@ public class ButtonTests
         var app = new ButtonApp { Theme = dark ? Theme.Dark : Theme.Light };
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
-        Theme t = app.Theme;
+        Theme theme = app.Theme;
         SemanticNode save = host.Find("Save", Role.Button), delete = host.Find("Delete", Role.Button);
 
         // A point in the padding, clear of the label.
         RgbaImage before = host.Capture();
-        await AssertNear(before, (int)save.Bounds.X + 4, (int)save.Bounds.Y + 3, t.AccentFill); // the accent, darkened where its text would be under 4.5:1
-        await AssertNear(before, (int)delete.Bounds.X + 4, (int)delete.Bounds.Y + 3, t.ErrorFill); // the error colour, darkened where white on it would be under 4.5:1
+        // The accent, darkened where its text would be under 4.5:1.
+        await AssertNear(before, (int)save.Bounds.X + 4, (int)save.Bounds.Y + 3, theme.AccentFill);
+        // The error colour, darkened where white on it would be under 4.5:1.
+        await AssertNear(before, (int)delete.Bounds.X + 4, (int)delete.Bounds.Y + 3, theme.ErrorFill);
 
         host.PointerMove(save.Bounds.X + 4, save.Bounds.Y + 3);
         host.Settle();
@@ -92,8 +96,10 @@ public class ButtonTests
 
     private static (int Delta, byte Alpha) Shade(RgbaImage before, RgbaImage after, int x, int y)
     {
-        Span<byte> a = before.Pixel(x, y), b = after.Pixel(x, y);
-        return (Math.Abs(a[0] - b[0]) + Math.Abs(a[1] - b[1]) + Math.Abs(a[2] - b[2]), b[3]);
+        Span<byte> beforePixel = before.Pixel(x, y), afterPixel = after.Pixel(x, y);
+        int delta = Math.Abs(beforePixel[0] - afterPixel[0]) + Math.Abs(beforePixel[1] - afterPixel[1])
+            + Math.Abs(beforePixel[2] - afterPixel[2]);
+        return (delta, afterPixel[3]);
     }
 
     private static async Task AssertNear(RgbaImage image, int x, int y, ColorF expected) =>
@@ -101,9 +107,10 @@ public class ButtonTests
 
     private static int Distance(RgbaImage image, int x, int y, ColorF expected)
     {
-        Span<byte> p = image.Pixel(x, y);
-        return Math.Abs(p[0] - (int)MathF.Round(expected.R * 255)) + Math.Abs(p[1] - (int)MathF.Round(expected.G * 255))
-            + Math.Abs(p[2] - (int)MathF.Round(expected.B * 255));
+        Span<byte> pixel = image.Pixel(x, y);
+        return Math.Abs(pixel[0] - (int)MathF.Round(expected.R * 255))
+            + Math.Abs(pixel[1] - (int)MathF.Round(expected.G * 255))
+            + Math.Abs(pixel[2] - (int)MathF.Round(expected.B * 255));
     }
 
     [Test]
@@ -120,7 +127,8 @@ public class ButtonTests
                 ui.Button(Msg.None, "Cancel plan", ButtonKind.Destructive).Key(2);
                 ui.Button(Msg.None, "Manage billing", ButtonKind.Link).Key(3).Padding(6, 4, 6, 4);
             }
-        }) { Theme = dark ? Theme.Dark : Theme.Light };
+        })
+        { Theme = dark ? Theme.Dark : Theme.Light };
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 100, Fonts = fonts });
         host.Settle();
         await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");

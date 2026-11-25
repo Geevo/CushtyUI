@@ -20,29 +20,37 @@ public class FreeTypeSmokeTests
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         using FreeTypeRasterizer raster = fonts.CreateRasterizer();
 
-        FontMetrics m = shaper.GetMetrics(FontId.Regular, 16);
-        await Assert.That(m.Ascent).IsGreaterThan(8f);
-        await Assert.That(m.Descent).IsGreaterThan(0f);
+        FontMetrics metrics = shaper.GetMetrics(FontId.Regular, 16);
+        await Assert.That(metrics.Ascent).IsGreaterThan(8f);
+        await Assert.That(metrics.Descent).IsGreaterThan(0f);
 
         var glyphs = new ShapedGlyph[64];
-        int n = shaper.Shape("Hello, world", FontId.Regular, 16, ref glyphs);
-        await Assert.That(n).IsEqualTo(12);
-        await Assert.That(glyphs[n - 1].X).IsGreaterThan(60f);
+        int count = shaper.Shape("Hello, world", FontId.Regular, 16, ref glyphs);
+        await Assert.That(count).IsEqualTo(12);
+        await Assert.That(glyphs[count - 1].X).IsGreaterThan(60f);
         await Assert.That(glyphs[0].Glyph).IsNotEqualTo(0u); // 'H' has a glyph (not .notdef)
 
         using var noGc = NoGc.Region();
 
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100; i++) shaper.Shape("Hello, world", FontId.Regular, 16, ref glyphs);
+        for (int i = 0; i < 100; i++)
+        {
+            shaper.Shape("Hello, world", FontId.Regular, 16, ref glyphs);
+        }
+
         await Allocations.AssertNone(GC.GetAllocatedBytesForCurrentThread() - before);
 
-        (bool ok, int w, int h) = Rasterize(raster, glyphs[0].Glyph);
+        (bool ok, int width, int height) = Rasterize(raster, glyphs[0].Glyph);
         await Assert.That(ok).IsTrue();
-        await Assert.That(w).IsGreaterThan(4);
-        await Assert.That(h).IsGreaterThan(8);
+        await Assert.That(width).IsGreaterThan(4);
+        await Assert.That(height).IsGreaterThan(8);
 
         var cache = new GlyphCache(raster, 256, 1024);
-        for (int i = 0; i < n; i++) cache.Get(FontId.Regular, glyphs[i].Glyph, 16, 0);
+        for (int i = 0; i < count; i++)
+        {
+            cache.Get(FontId.Regular, glyphs[i].Glyph, 16, 0);
+        }
+
         await Assert.That(cache.GlyphCount).IsGreaterThanOrEqualTo(8);
     }
 
@@ -57,12 +65,20 @@ public class FreeTypeSmokeTests
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         using FreeTypeRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[16];
-        int n = shaper.Shape("Hello", FontId.Regular, 16, ref glyphs);
+        int count = shaper.Shape("Hello", FontId.Regular, 16, ref glyphs);
         var cache = new GlyphCache(raster, 256, 1024);
-        for (int i = 0; i < n; i++) cache.Get(FontId.Regular, glyphs[i].Glyph, 16, 0);
+        for (int i = 0; i < count; i++)
+        {
+            cache.Get(FontId.Regular, glyphs[i].Glyph, 16, 0);
+        }
 
         string? path = UnregisteredFont(fonts);
-        if (path is null) { Console.WriteLine("No second font file found; skipping."); return; }
+        if (path is null)
+        {
+            Console.WriteLine("No second font file found; skipping.");
+            return;
+        }
+
         FontId later = fonts.Add(path);
         int growths = cache.Growths, size = cache.Size;
         long before = GC.GetAllocatedBytesForCurrentThread();
@@ -74,24 +90,40 @@ public class FreeTypeSmokeTests
 
         // Once grown, more glyphs from either font allocate nothing.
         before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 1; i < n; i++)
+        for (int i = 1; i < count; i++)
         {
             cache.Get(later, glyphs[i].Glyph, 16, 0);
             cache.Get(FontId.Regular, glyphs[i].Glyph, 16, 1);
         }
+
         await Allocations.AssertNone(GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
     private static string? UnregisteredFont(FontLibrary fonts)
     {
         var known = new HashSet<string>(fonts.Paths);
-        string[] dirs = ["/usr/share/fonts", Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "/System/Library/Fonts"];
+        string[] dirs =
+        [
+            "/usr/share/fonts",
+            Environment.GetFolderPath(Environment.SpecialFolder.Fonts),
+            "/System/Library/Fonts",
+        ];
         foreach (string dir in dirs)
         {
-            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) continue;
-            foreach (string f in Directory.EnumerateFiles(dir, "*.ttf", SearchOption.AllDirectories))
-                if (!known.Contains(f)) return f;
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+            {
+                continue;
+            }
+
+            foreach (string file in Directory.EnumerateFiles(dir, "*.ttf", SearchOption.AllDirectories))
+            {
+                if (!known.Contains(file))
+                {
+                    return file;
+                }
+            }
         }
+
         return null;
     }
 }

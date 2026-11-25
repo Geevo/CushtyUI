@@ -27,9 +27,12 @@ public class PlotTests
 
         public float NextValue;
 
-        protected override void Update(UiContext ui, SubMsg m)
+        protected override void Update(UiContext ui, SubMsg message)
         {
-            if (m.Act == 1) Series[2] = NextValue;
+            if (message.Act == 1)
+            {
+                Series[2] = NextValue;
+            }
         }
     }
 

@@ -1,8 +1,8 @@
 using System.Runtime.CompilerServices;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
@@ -18,14 +18,26 @@ public class TextFormatTests
         using FontLibrary fonts = Headless.BundledFonts();
         int files = 3;
         var app = new SceneApp(ui => ui.Button(Msg.Inner, ui.Format($"Save {files} files")).Key(1));
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
         host.Settle();
         await Assert.That(host.Find("Save 3 files").Role).IsEqualTo(Role.Button);
         files = 12;
-        for (int i = 0; i < 5; i++) { app.Rerender(); host.Advance(1.0 / 60); }
+        for (int i = 0; i < 5; i++)
+        {
+            app.Rerender();
+            host.Advance(1.0 / 60);
+        }
+
         await Assert.That(host.Find("Save 12 files").Role).IsEqualTo(Role.Button);
         long before = host.AllocatedBytes;
-        for (int i = 0; i < 20; i++) { app.Rerender(); host.Advance(1.0 / 60); }
+        for (int i = 0; i < 20; i++)
+        {
+            app.Rerender();
+            host.Advance(1.0 / 60);
+        }
+
         await Assert.That(host.AllocatedBytes - before).IsEqualTo(0);
     }
 
@@ -38,7 +50,11 @@ public class TextFormatTests
         // The tests run with invariant globalization, so the culture is one of the test's own.
         var french = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.InvariantCulture.Clone();
         french.DateTimeFormat.DayNames = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
-        french.DateTimeFormat.MonthNames = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre", ""];
+        french.DateTimeFormat.MonthNames =
+        [
+            "janvier", "février", "mars", "avril", "mai", "juin",
+            "juillet", "août", "septembre", "octobre", "novembre", "décembre", "",
+        ];
         french.DateTimeFormat.MonthGenitiveNames = french.DateTimeFormat.MonthNames;
         french.NumberFormat.NumberGroupSeparator = " ";
         french.NumberFormat.NumberDecimalSeparator = ",";
@@ -48,13 +64,25 @@ public class TextFormatTests
             ui.Text(french, $"{date:dddd d MMMM}, {1234.5:N1}").Key(1);
             ui.Button(Msg.Inner, ui.Format(french, $"Le {date:d MMMM}")).Key(2);
         });
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 100, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 400, Height = 100, Fonts = fonts, Render = false });
         host.Settle();
-        await Assert.That(host.Semantics().Any(n => n.Name == "mardi 17 novembre, 1 234,5")).IsTrue();
+        await Assert.That(host.Semantics().Any(node => node.Name == "mardi 17 novembre, 1 234,5")).IsTrue();
         await Assert.That(host.Find("Le 17 novembre").Role).IsEqualTo(Role.Button);
-        for (int i = 0; i < 5; i++) { app.Rerender(); host.Advance(1.0 / 60); }
+        for (int i = 0; i < 5; i++)
+        {
+            app.Rerender();
+            host.Advance(1.0 / 60);
+        }
+
         long before = host.AllocatedBytes;
-        for (int i = 0; i < 20; i++) { app.Rerender(); host.Advance(1.0 / 60); }
+        for (int i = 0; i < 20; i++)
+        {
+            app.Rerender();
+            host.Advance(1.0 / 60);
+        }
+
         await Assert.That(host.AllocatedBytes - before).IsEqualTo(0);
     }
 }

@@ -20,7 +20,10 @@ internal sealed partial class SidebarEdgeApp : UiApp
     private void EdgeMoved()
     {
         if (_edge.Phase == DragPhase.Down)
+        {
             _widthAtPress = Width;
+        }
+
         Width = Math.Clamp(_widthAtPress + _edge.Travel.X, 208, 500);
     }
 

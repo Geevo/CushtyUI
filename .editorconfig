@@ -135,8 +135,8 @@ dotnet_naming_rule.locals_are_camel.symbols = locals_and_parameters
 dotnet_naming_rule.locals_are_camel.style = camel
 dotnet_naming_rule.locals_are_camel.severity = suggestion
 
-# Rewritten to the style: its rules fail the build here. Tests are next.
-[{samples/Gallery/**.cs,src/**.cs}]
+# Rewritten to the style: its rules fail the build here.
+[{samples/Gallery/**.cs,src/**.cs,tests/**.cs}]
 dotnet_analyzer_diagnostic.category-Style.severity = warning
 # Off: unused usings (need documentation files), cases a switch leaves to its default, and simplifications of taste.
 dotnet_diagnostic.IDE0005.severity = none

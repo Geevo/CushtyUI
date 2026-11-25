@@ -23,28 +23,63 @@ public class TextEditorTests
             for (int step = 0; step < 300; step++)
             {
                 int op = rng.Next(10);
-                if (op < 2 && ed.CanUndo) { ed.Undo(); states.RemoveAt(states.Count - 1); continue; }
-                int a = rng.Next(ed.Length + 1), b = rng.Next(ed.Length + 1);
-                if (op < 5) ed.MoveTo(a); else ed.Select(a, b);
+                if (op < 2 && ed.CanUndo)
+                {
+                    ed.Undo();
+                    states.RemoveAt(states.Count - 1);
+                    continue;
+                }
+
+                int anchor = rng.Next(ed.Length + 1), caret = rng.Next(ed.Length + 1);
+                if (op < 5)
+                {
+                    ed.MoveTo(anchor);
+                }
+                else
+                {
+                    ed.Select(anchor, caret);
+                }
+
                 int version = ed.TextVersion;
-                if (op < 8) ed.Insert(rng.Next(4) == 0 ? new string('w', rng.Next(1, 300)) : rng.Next(5) == 0 ? " " : "z");
-                else if (op == 8) ed.DeleteBackward(word: rng.Next(2) == 0);
-                else ed.DeleteForward(word: rng.Next(2) == 0);
-                if (ed.TextVersion == version) continue;
+                if (op < 8)
+                {
+                    ed.Insert(rng.Next(4) == 0 ? new string('w', rng.Next(1, 300)) : rng.Next(5) == 0 ? " " : "z");
+                }
+                else if (op == 8)
+                {
+                    ed.DeleteBackward(word: rng.Next(2) == 0);
+                }
+                else
+                {
+                    ed.DeleteForward(word: rng.Next(2) == 0);
+                }
+
+                if (ed.TextVersion == version)
+                {
+                    continue;
+                }
                 // Coalesced edits share an undo step: keep only the state before each step.
                 string now = ed.Text.ToString();
                 ed.Undo();
                 string undone = ed.Text.ToString();
                 ed.Redo();
                 await Assert.That(ed.Text.ToString()).IsEqualTo(now);
-                if (undone == states[^1]) states.Add(now);
-                else states[^1] = now; // merged into the previous step
+                if (undone == states[^1])
+                {
+                    states.Add(now);
+                }
+                else
+                {
+                    states[^1] = now; // merged into the previous step
+                }
             }
+
             for (int i = states.Count - 1; i > 0; i--)
             {
                 await Assert.That(ed.Text.ToString()).IsEqualTo(states[i]);
                 ed.Undo();
             }
+
             await Assert.That(ed.Text.ToString()).IsEqualTo(states[0]);
         }
     }
@@ -118,7 +153,11 @@ public class TextEditorTests
     public async Task UndoGoesBackWordByWordAndRedoReplays()
     {
         var ed = new TextEditor();
-        foreach (char c in "the quick fox") ed.Insert([c]);
+        foreach (char letter in "the quick fox")
+        {
+            ed.Insert([letter]);
+        }
+
         ed.Undo();
         await Assert.That(ed.Text.ToString()).IsEqualTo("the quick ");
         ed.Undo();
@@ -129,7 +168,11 @@ public class TextEditorTests
 
         // A run of Backspaces is one step.
         ed.Redo();
-        for (int i = 0; i < 5; i++) ed.DeleteBackward();
+        for (int i = 0; i < 5; i++)
+        {
+            ed.DeleteBackward();
+        }
+
         await Assert.That(ed.Text.ToString()).IsEqualTo("the quic");
         ed.Undo();
         await Assert.That(ed.Text.ToString()).IsEqualTo("the quick fox");
@@ -172,16 +215,21 @@ public class TextEditorTests
     {
         // Family emoji (4 people joined by ZWJ: 11 UTF-16 units), a flag (2 regional indicators: 4 units),
         // e + combining acute (2 units), CRLF (2 units).
-        const string family = "👨‍👩‍👧‍👦", flag = "🇯🇵", accented = "é";
+        const string Family = "👨‍👩‍👧‍👦", Flag = "🇯🇵", Accented = "é";
         var ed = new TextEditor { Multiline = true };
-        ed.SetText("a" + family + flag + accented + "\r\nb");
+        ed.SetText("a" + Family + Flag + Accented + "\r\nb");
         ed.MoveTo(0);
-        int[] expected = [1, 1 + family.Length, 1 + family.Length + 4, 1 + family.Length + 6, 1 + family.Length + 8, 1 + family.Length + 9];
+        int[] expected =
+        [
+            1, 1 + Family.Length, 1 + Family.Length + 4, 1 + Family.Length + 6, 1 + Family.Length + 8,
+            1 + Family.Length + 9,
+        ];
         foreach (int stop in expected)
         {
             ed.Move(CaretMove.Right);
             await Assert.That(ed.Caret).IsEqualTo(stop);
         }
+
         for (int i = expected.Length - 2; i >= 0; i--)
         {
             ed.Move(CaretMove.Left);
@@ -191,10 +239,10 @@ public class TextEditorTests
         // Delete removes the whole family; Backspace after the flag removes both indicators.
         ed.MoveTo(1);
         ed.DeleteForward();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("a" + flag + accented + "\r\nb");
+        await Assert.That(ed.Text.ToString()).IsEqualTo("a" + Flag + Accented + "\r\nb");
         ed.MoveTo(5);
         ed.DeleteBackward();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("a" + accented + "\r\nb");
+        await Assert.That(ed.Text.ToString()).IsEqualTo("a" + Accented + "\r\nb");
 
         // Backspace after a combining mark removes just the mark; after an emoji's VS16, the whole emoji.
         ed.MoveTo(3);
@@ -210,11 +258,32 @@ public class TextEditorTests
     public async Task GraphemeStepsAllocateNothing()
     {
         var ed = new TextEditor("👨‍👩‍👧‍👦 café 🇯🇵 é " + new string('q', 2000));
-        for (int i = 0; i < 2; i++) { ed.Move(CaretMove.Start); while (ed.Caret < ed.Length) ed.Move(CaretMove.Right); while (ed.Caret > 0) ed.Move(CaretMove.Left); }
+        for (int i = 0; i < 2; i++)
+        {
+            ed.Move(CaretMove.Start);
+            while (ed.Caret < ed.Length)
+            {
+                ed.Move(CaretMove.Right);
+            }
+
+            while (ed.Caret > 0)
+            {
+                ed.Move(CaretMove.Left);
+            }
+        }
+
         long before = GC.GetAllocatedBytesForCurrentThread();
         ed.Move(CaretMove.Start);
-        while (ed.Caret < ed.Length) ed.Move(CaretMove.Right);
-        while (ed.Caret > 0) ed.Move(CaretMove.Left);
+        while (ed.Caret < ed.Length)
+        {
+            ed.Move(CaretMove.Right);
+        }
+
+        while (ed.Caret > 0)
+        {
+            ed.Move(CaretMove.Left);
+        }
+
         await Allocations.AssertNone(GC.GetAllocatedBytesForCurrentThread() - before);
     }
 

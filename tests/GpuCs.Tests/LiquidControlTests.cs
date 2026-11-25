@@ -12,8 +12,11 @@ public class LiquidControlTests
         app = new SceneApp(ui =>
         {
             using (ui.Column().Key(1).Padding(40).Begin())
+            {
                 ui.Slider(volume, Msg.None).Key(1).Width(216).Label("Volume");
-        }) { Theme = Theme.Dark };
+            }
+        })
+        { Theme = Theme.Dark };
         var host = new HeadlessHost(app, new HeadlessOptions { Width = 320, Height = 120, Fonts = fonts });
         host.Settle();
         return host;
@@ -42,7 +45,8 @@ public class LiquidControlTests
         host.PointerDown(x, y);
         host.Advance(0.05);
         host.Compositor.TryGetOnScreen(knob, host.Now, out RectF growing, out _);
-        await Assert.That(growing.Width).IsGreaterThan(rest.Width + 1);                        // on its way, not there at once
+        // On its way, not there at once.
+        await Assert.That(growing.Width).IsGreaterThan(rest.Width + 1);
         await Assert.That(growing.Width).IsLessThan(rest.Width * Ui<Msg>.DropletSwell.X - 1);
         host.Advance(1);
         host.Capture();
@@ -82,36 +86,52 @@ public class LiquidControlTests
 
     private sealed class TabsState { public int Selected; public TabLook Look = TabLook.Droplet; }
 
-    private static HeadlessHost OpenTabs(TabsState s, FontLibrary fonts, out SceneApp app)
+    private static HeadlessHost OpenTabs(TabsState state, FontLibrary fonts, out SceneApp app)
     {
         app = new SceneApp(ui =>
         {
             using (ui.Row().Key(1).Absolute(20, 20).Padding(8).Radius(24).Glass().Begin())
-            using (ui.Tabs(s.Look).Key(1).Label("Sections").Begin())
+            using (ui.Tabs(state.Look).Key(1).Label("Sections").Begin())
+            {
                 for (int i = 0; i < 4; i++)
-                    ui.Tab(i == s.Selected, Msg.None, i switch { 0 => "One", 1 => "Two", 2 => "Three", _ => "Four" }).Key(i + 1);
-        }) { Theme = Theme.Dark };
+                {
+                    string name = i switch
+                    {
+                        0 => "One",
+                        1 => "Two",
+                        2 => "Three",
+                        _ => "Four",
+                    };
+                    ui.Tab(i == state.Selected, Msg.None, name).Key(i + 1);
+                }
+            }
+        })
+        { Theme = Theme.Dark };
         var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 120, Fonts = fonts });
         host.Settle();
         return host;
     }
 
-    private static int IndicatorVisual(HeadlessHost host) =>
-        host.Elements.InspectFirstChild(host.Elements.ElementOfVisual(host.Find("Sections", Role.TabList).VisualId)) + 1;
+    private static int IndicatorVisual(HeadlessHost host)
+    {
+        int tabList = host.Elements.ElementOfVisual(host.Find("Sections", Role.TabList).VisualId);
+        return host.Elements.InspectFirstChild(tabList) + 1;
+    }
 
     [Test]
     public async Task ADropletCoversTheSelectedTabAndThinsAsItStretchesToTheNext()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var s = new TabsState();
-        using HeadlessHost host = OpenTabs(s, fonts, out SceneApp app);
+        var state = new TabsState();
+        using HeadlessHost host = OpenTabs(state, fonts, out SceneApp app);
         int drop = IndicatorVisual(host);
         SemanticNode one = host.Find("One", Role.Tab);
         host.Compositor.TryGetOnScreen(drop, host.Now, out RectF rest, out _);
-        await Assert.That(rest.Height).IsEqualTo(one.Bounds.Height).Within(0.5f); // over the whole tab, not a line under it
+        // Over the whole tab, not a line under it.
+        await Assert.That(rest.Height).IsEqualTo(one.Bounds.Height).Within(0.5f);
         await Assert.That(rest.X).IsEqualTo(one.Bounds.X).Within(0.5f);
 
-        s.Selected = 3;
+        state.Selected = 3;
         app.Rerender();
         host.Advance(0.08);
         host.Compositor.TryGetOnScreen(drop, host.Now, out RectF mid, out _);
@@ -128,8 +148,8 @@ public class LiquidControlTests
     public async Task AnUnderlineStaysALineUnderTheTab()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var s = new TabsState { Look = TabLook.Underline };
-        using HeadlessHost host = OpenTabs(s, fonts, out _);
+        var state = new TabsState { Look = TabLook.Underline };
+        using HeadlessHost host = OpenTabs(state, fonts, out _);
         host.Compositor.TryGetOnScreen(IndicatorVisual(host), host.Now, out RectF line, out _);
         await Assert.That(line.Height).IsEqualTo(2).Within(0.01f);
     }

@@ -7,10 +7,10 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-public readonly record struct NtMsg(int Kind, int Arg = 0);
+public readonly record struct NoticeMsg(int Kind, int Arg = 0);
 
 // Notices and disclosure: banners, an expander, an accordion and toasts.
-internal sealed class NoticesApp : UiApp<NtMsg>
+internal sealed class NoticesApp : UiApp<NoticeMsg>
 {
     public const int Width = 640, Height = 600;
     public const int Toggle = 1, Section = 2, BannerClosed = 3, Restart = 4, ShowToast = 5, ToastChanged = 6, Proxy = 7;
@@ -26,45 +26,78 @@ internal sealed class NoticesApp : UiApp<NtMsg>
 
     public void Rerender() => Invalidate();
 
-    protected override void Render(Ui<NtMsg> ui)
+    protected override void Render(Ui<NoticeMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(24);
         using (ui.Column().Key(1).Gap(12).FillWidth().Begin())
         {
             if (BannerShown)
-                using (ui.Banner(NoticeKind.Info, "A new version is ready to install.", new NtMsg(BannerClosed)).Key(1).Begin())
-                    ui.Button(new NtMsg(Restart), "Restart").Key(1).Padding(10, 5);
-            if (ErrorShown) ui.Banner(NoticeKind.Error, "Couldn't reach the server.").Key(2);
-            using (ui.Expander(Advanced, new NtMsg(Toggle), "Advanced").Key(3).Begin())
             {
-                ui.Checkbox(UseProxy, new NtMsg(Proxy), "Use a proxy").Key(1);
+                using (ui.Banner(NoticeKind.Info, "A new version is ready to install.", new NoticeMsg(BannerClosed))
+                    .Key(1).Begin())
+                {
+                    ui.Button(new NoticeMsg(Restart), "Restart").Key(1).Padding(10, 5);
+                }
+            }
+
+            if (ErrorShown)
+            {
+                ui.Banner(NoticeKind.Error, "Couldn't reach the server.").Key(2);
+            }
+
+            using (ui.Expander(Advanced, new NoticeMsg(Toggle), "Advanced").Key(3).Begin())
+            {
+                ui.Checkbox(UseProxy, new NoticeMsg(Proxy), "Use a proxy").Key(1);
                 ui.TextField(Host, "Proxy host").Key(2).Width(240).Label("Proxy host");
             }
+
             using (ui.Accordion().Key(4).Animate(ui.Theme.Spring).Begin())
             {
-                using (ui.Expander(OpenSection == 1, new NtMsg(Section, 1), "General").Key(1).Begin())
+                using (ui.Expander(OpenSection == 1, new NoticeMsg(Section, 1), "General").Key(1).Begin())
+                {
                     ui.Text("Start at login, language and updates.").Key(1).Wrap();
-                using (ui.Expander(OpenSection == 2, new NtMsg(Section, 2), "Privacy").Key(2).Begin())
+                }
+
+                using (ui.Expander(OpenSection == 2, new NoticeMsg(Section, 2), "Privacy").Key(2).Begin())
+                {
                     ui.Text("What is shared, and with whom.").Key(1).Wrap();
-                using (ui.Expander(OpenSection == 3, new NtMsg(Section, 3), "About").Key(3).Begin())
+                }
+
+                using (ui.Expander(OpenSection == 3, new NoticeMsg(Section, 3), "About").Key(3).Begin())
+                {
                     ui.Text("Version 23.").Key(1);
+                }
             }
-            ui.Button(new NtMsg(ShowToast), "Show toast").Key(5);
+
+            ui.Button(new NoticeMsg(ShowToast), "Show toast").Key(5);
         }
-        ui.Toasts(Toasts, new NtMsg(ToastChanged)).Key(9);
+
+        ui.Toasts(Toasts, new NoticeMsg(ToastChanged)).Key(9);
     }
 
-    protected override void Update(UiContext ctx, NtMsg msg)
+    protected override void Update(UiContext ctx, NoticeMsg msg)
     {
         Counts[msg.Kind]++;
         switch (msg.Kind)
         {
-            case Toggle: Advanced = !Advanced; break;
-            case Section: OpenSection = OpenSection == msg.Arg ? 0 : msg.Arg; break;
-            case BannerClosed: BannerShown = false; break;
-            case Proxy: UseProxy = !UseProxy; break;
-            case ShowToast: Toasts.Show("Message sent.", NoticeKind.Success, "Undo"); break;
-            case ToastChanged: ToastEvents.Add((Toasts.Event, Toasts.Target)); break;
+            case Toggle:
+                Advanced = !Advanced;
+                break;
+            case Section:
+                OpenSection = OpenSection == msg.Arg ? 0 : msg.Arg;
+                break;
+            case BannerClosed:
+                BannerShown = false;
+                break;
+            case Proxy:
+                UseProxy = !UseProxy;
+                break;
+            case ShowToast:
+                Toasts.Show("Message sent.", NoticeKind.Success, "Undo");
+                break;
+            case ToastChanged:
+                ToastEvents.Add((Toasts.Event, Toasts.Target));
+                break;
         }
     }
 }
@@ -72,10 +105,11 @@ internal sealed class NoticesApp : UiApp<NtMsg>
 public class NoticesTests
 {
     private static HeadlessHost Open(NoticesApp app, FontLibrary fonts, float scale = 1) =>
-        new(app, new HeadlessOptions { Width = NoticesApp.Width, Height = NoticesApp.Height, Scale = scale, Fonts = fonts });
+        new(app,
+            new HeadlessOptions { Width = NoticesApp.Width, Height = NoticesApp.Height, Scale = scale, Fonts = fonts });
 
-    private static void Press(HeadlessHost host, SemanticNode n) =>
-        host.Click(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+    private static void Press(HeadlessHost host, SemanticNode node) =>
+        host.Click(node.Bounds.X + node.Bounds.Width / 2, node.Bounds.Y + node.Bounds.Height / 2);
 
     private static int FramesOver(HeadlessHost host, double seconds)
     {
@@ -86,8 +120,14 @@ public class NoticesTests
 
     private static bool Has(HeadlessHost host, string name, Role role)
     {
-        foreach (SemanticNode n in host.Semantics())
-            if (n.Role == role && n.Name == name) return true;
+        foreach (SemanticNode node in host.Semantics())
+        {
+            if (node.Role == role && node.Name == name)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -258,16 +298,19 @@ public class NoticesTests
         app.Rerender();
         host.Settle();
         // Newest at the bottom, the older one above it.
-        SemanticNode older = host.Find("Draft saved.", Role.Notification), newer = host.Find("Message sent.", Role.Notification);
+        SemanticNode older = host.Find("Draft saved.", Role.Notification);
+        SemanticNode newer = host.Find("Message sent.", Role.Notification);
         await Assert.That(older.Bounds.Bottom).IsLessThan(newer.Bounds.Y);
         Press(host, host.Find("Undo", Role.Button));
         host.Settle();
         await Assert.That(app.ToastEvents[^1]).IsEqualTo((ToastEvent.Action, second));
         await Assert.That(Has(host, "Message sent.", Role.Notification)).IsFalse();
         // The older one slid down into the corner.
-        await Assert.That(host.Find("Draft saved.", Role.Notification).Bounds.Bottom).IsEqualTo(NoticesApp.Height - 16f);
+        await Assert.That(host.Find("Draft saved.", Role.Notification).Bounds.Bottom)
+            .IsEqualTo(NoticesApp.Height - 16f);
         host.Key(Keys.F6);
-        await Assert.That(host.Find("Dismiss", Role.Button).Is(SemanticState.Focused)).IsTrue(); // the older toast's close
+        // The older toast's close.
+        await Assert.That(host.Find("Dismiss", Role.Button).Is(SemanticState.Focused)).IsTrue();
         host.Key(Keys.Enter);
         host.Settle();
         await Assert.That(app.ToastEvents[^1]).IsEqualTo((ToastEvent.Closed, first));
@@ -288,7 +331,11 @@ public class NoticesTests
         await Assert.That(host.Find("Upload failed.", Role.Alert).Is(SemanticState.Focused)).IsFalse();
         host.Advance(30);
         await Assert.That(Has(host, "Upload failed.", Role.Alert)).IsTrue();
-        for (int i = 0; i < 4; i++) app.Toasts.Show($"Note {i}");
+        for (int i = 0; i < 4; i++)
+        {
+            app.Toasts.Show($"Note {i}");
+        }
+
         app.Rerender();
         host.Settle();
         // Three show (the newest); the error waits above them, its place kept.
@@ -329,11 +376,19 @@ public class NoticesTests
     [Test, NotInParallel("atspi")]
     public async Task ScreenReadersSeeBannersAnExpanderAndHearAToast()
     {
-        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("AT-SPI is Linux only");
+        }
+
         using FontLibrary fonts = Headless.BundledFonts();
         using var host = new HeadlessHost(new NoticesApp(), new HeadlessOptions
         {
-            Width = NoticesApp.Width, Height = NoticesApp.Height, Fonts = fonts, Render = false, Accessibility = true,
+            Width = NoticesApp.Width,
+            Height = NoticesApp.Height,
+            Fonts = fonts,
+            Render = false,
+            Accessibility = true,
         });
         var (code, log) = AccessibilityTests.RunAtSpi(host, "notices");
         await Assert.That(code).IsEqualTo(0).Because(log);
@@ -383,9 +438,18 @@ public class NoticesTests
             host.Advance(6);
             host.Settle();
         }
-        for (int i = 0; i < 10; i++) Round();
+
+        for (int i = 0; i < 10; i++)
+        {
+            Round();
+        }
+
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10; i++) Round();
+        for (int i = 0; i < 10; i++)
+        {
+            Round();
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(app.Toasts.Count).IsEqualTo(0);
         await Assert.That(app.Advanced).IsFalse();

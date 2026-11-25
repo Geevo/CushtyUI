@@ -8,7 +8,9 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-/// <summary>Rich text in steady state: link hover, a selection drag and a scrolling list of paragraphs allocate nothing.</summary>
+/// <summary>
+/// Rich text in steady state: link hover, a selection drag and a scrolling list of paragraphs allocate nothing.
+/// </summary>
 public class RichTextAllocationTests
 {
     private static readonly ColorF Link = new(0.45f, 0.7f, 1f);
@@ -28,6 +30,7 @@ public class RichTextAllocationTests
                 ui.Span("upgrade").Bold();
                 ui.Span(", then restart.");
             }
+
             ui.Text("Last line").Key(12);
         }
     }
@@ -47,15 +50,18 @@ public class RichTextAllocationTests
             host.Clock.Set(host.Now + 1.0 / 60);
             worst = Math.Max(worst, Measure(host, host.Pump));
         }
+
         return worst;
     }
 
-    private static Vector2 PointAt(HeadlessHost host, SceneApp app, int visual, int i)
+    private static Vector2 PointAt(HeadlessHost host, SceneApp app, int visual, int offset)
     {
-        host.Compositor.TryGetBounds(visual, host.Now, out RectF r);
+        host.Compositor.TryGetBounds(visual, host.Now, out RectF bounds);
         Text.TextLayout layout = app.Tree.GetTextLayout(visual)!;
-        int line = layout.LineOf(i);
-        return new Vector2(r.X + layout.CaretX(i, line), r.Y + layout.Lines[line].Top + layout.Lines[line].Height / 2);
+        int line = layout.LineOf(offset);
+        return new Vector2(
+            bounds.X + layout.CaretX(offset, line),
+            bounds.Y + layout.Lines[line].Top + layout.Lines[line].Height / 2);
     }
 
     [Test, NotInParallel] // allocation counters, in a no-GC region
@@ -73,13 +79,21 @@ public class RichTextAllocationTests
         using NoGc noGc = NoGc.Region();
         for (int round = 0; round < 6; round++)
         {
-            long a = Measure(host, () => host.PointerMove(on.X, on.Y));
-            long b = Frames(host, 30);
-            if (round == 0) await Assert.That(app.Tree.HoveredVisualId).IsEqualTo(link);
-            long c = Measure(host, () => host.PointerMove(off.X, off.Y));
-            long d = Frames(host, 30);
-            if (round >= 2) worst = Math.Max(worst, Math.Max(Math.Max(a, b), Math.Max(c, d)));
+            long onMove = Measure(host, () => host.PointerMove(on.X, on.Y));
+            long onFrames = Frames(host, 30);
+            if (round == 0)
+            {
+                await Assert.That(app.Tree.HoveredVisualId).IsEqualTo(link);
+            }
+
+            long offMove = Measure(host, () => host.PointerMove(off.X, off.Y));
+            long offFrames = Frames(host, 30);
+            if (round >= 2)
+            {
+                worst = Math.Max(worst, Math.Max(Math.Max(onMove, onFrames), Math.Max(offMove, offFrames)));
+            }
         }
+
         await Assert.That(host.FramesRendered - frames).IsGreaterThan(60); // the hover fill springs in and out
         await Allocations.AssertNone(worst);
     }
@@ -105,17 +119,27 @@ public class RichTextAllocationTests
                 for (int i = 1; i <= 40; i++)
                 {
                     // Down the lines and back up, sweeping across each so most moves change the selection.
-                    float t = i <= 20 ? i / 20f : (40 - i) / 20f;
+                    float fraction = i <= 20 ? i / 20f : (40 - i) / 20f;
                     float x = from.X + 190 * (i % 5) / 5f;
                     host.Clock.Set(host.Now + 1.0 / 60);
-                    host.Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = from.Y + (to.Y - from.Y) * t });
+                    host.Post(new PlatformEvent
+                    {
+                        Kind = PlatformEventKind.PointerMove,
+                        X = x,
+                        Y = from.Y + (to.Y - from.Y) * fraction,
+                    });
                     host.Pump();
                 }
+
                 host.PointerUp(from.X, from.Y);
             });
             bytes = Math.Max(bytes, Frames(host, 10));
-            if (round >= 2) worst = Math.Max(worst, bytes);
+            if (round >= 2)
+            {
+                worst = Math.Max(worst, bytes);
+            }
         }
+
         await Assert.That(host.FramesRendered - frames).IsGreaterThan(150); // the highlight is redrawn as it moves
         await Allocations.AssertNone(worst);
     }
@@ -128,7 +152,9 @@ public class RichTextAllocationTests
         var app = new SceneApp(ui =>
         {
             using (var rows = ui.Column().Key(1).Grow().Virtualize(400, 64).Selectable().Begin())
+            {
                 for (int i = rows.First; i < rows.End; i++)
+                {
                     using (ui.Paragraph().Key(i).Height(64).Wrap().Padding(4).Begin())
                     {
                         ui.Span($"Message {i} from ");
@@ -139,6 +165,8 @@ public class RichTextAllocationTests
                         ui.Span("the report").Underline().TextColor(Link).HoverFill(LinkHover).OnClick(Msg.Toggle);
                         ui.Span(" for details.");
                     }
+                }
+            }
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 300, Fonts = fonts });
         host.Settle();
@@ -154,8 +182,12 @@ public class RichTextAllocationTests
                 host.Clock.Set(host.Now + 1.0 / 60);
                 host.Pump();
             });
-            if (i >= 240) worst = Math.Max(worst, bytes);
+            if (i >= 240)
+            {
+                worst = Math.Max(worst, bytes);
+            }
         }
+
         await Allocations.AssertNone(worst);
     }
 }

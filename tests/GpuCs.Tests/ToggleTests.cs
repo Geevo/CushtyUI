@@ -92,6 +92,7 @@ public class ToggleTests
             ui.Checkbox(on, Msg.Toggle, "Wrap").Key(1);
             ui.Switch(on, Msg.Inner, "Dark").Key(2);
         }
+
         Describe(false);
         tree.Update(ui, 0);
         await Assert.That(tree.FocusNext(backward: false, 0)).IsTrue();

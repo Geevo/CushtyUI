@@ -4,8 +4,8 @@ using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Imaging;
 using GpuCs.Platform;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
@@ -26,7 +26,11 @@ public class TextFieldTests
         public void SetClipboardText(ReadOnlySpan<char> text) => Text = text.ToString();
         public int GetClipboardText(ref char[] buffer)
         {
-            if (buffer.Length < Text.Length) buffer = new char[Text.Length];
+            if (buffer.Length < Text.Length)
+            {
+                buffer = new char[Text.Length];
+            }
+
             Text.CopyTo(buffer);
             return Text.Length;
         }
@@ -67,16 +71,22 @@ public class TextFieldTests
         public void Key(int key, KeyModifiers modifiers = KeyModifiers.None)
         {
             var ev = new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = key, Modifiers = modifiers };
-            if (Tree.EditorKey(in ev, Host, Now += 0.01) == EditResult.TextChanged) Render();
+            if (Tree.EditorKey(in ev, Host, Now += 0.01) == EditResult.TextChanged)
+            {
+                Render();
+            }
         }
 
         public void Type(string text)
         {
-            foreach (char c in text)
+            foreach (char character in text)
             {
                 var ev = new PlatformEvent { Kind = PlatformEventKind.TextInput };
-                ev.SetText([c]);
-                if (Tree.EditorText(in ev, Now += 0.01) == EditResult.TextChanged) Render();
+                ev.SetText([character]);
+                if (Tree.EditorText(in ev, Now += 0.01) == EditResult.TextChanged)
+                {
+                    Render();
+                }
             }
         }
 
@@ -84,13 +94,17 @@ public class TextFieldTests
         {
             var ev = new PlatformEvent { Kind = PlatformEventKind.TextEditing, EditCursor = cursor };
             ev.SetText(text);
-            if (Tree.EditorText(in ev, Now += 0.01) == EditResult.TextChanged) Render();
+            if (Tree.EditorText(in ev, Now += 0.01) == EditResult.TextChanged)
+            {
+                Render();
+            }
         }
 
         public void Click(int index, int clicks = 1, KeyModifiers modifiers = KeyModifiers.None)
         {
-            RectF r = Tree.LayoutRect(Id);
-            Tree.EditorPointerDown(Id, r.X + PadX + index * Advance + 1, r.Y + PadY + 3, clicks, modifiers, null, Now += 0.01);
+            RectF bounds = Tree.LayoutRect(Id);
+            Tree.EditorPointerDown(Id, bounds.X + PadX + index * Advance + 1, bounds.Y + PadY + 3, clicks, modifiers,
+                null, Now += 0.01);
             Tree.EditorPointerUp();
         }
 
@@ -109,136 +123,138 @@ public class TextFieldTests
     [Test]
     public async Task ClickingFocusesAndPlacesTheCaret()
     {
-        var h = new Harness(new TextEditor("hello world"));
-        await Assert.That(h.Sink.Compositor.TryGetCaret(out _, out _)).IsFalse();
-        h.Click(3);
-        await Assert.That(h.Tree.FocusedEditor).IsSameReferenceAs(h.Editor);
-        await Assert.That(h.Editor.Caret).IsEqualTo(3);
-        await Assert.That(h.Caret).IsEqualTo(new Vector3(PadX + 3 * Advance, PadY, 14));
+        var harness = new Harness(new TextEditor("hello world"));
+        await Assert.That(harness.Sink.Compositor.TryGetCaret(out _, out _)).IsFalse();
+        harness.Click(3);
+        await Assert.That(harness.Tree.FocusedEditor).IsSameReferenceAs(harness.Editor);
+        await Assert.That(harness.Editor.Caret).IsEqualTo(3);
+        await Assert.That(harness.Caret).IsEqualTo(new Vector3(PadX + 3 * Advance, PadY, 14));
 
-        h.Click(8, modifiers: KeyModifiers.Shift);
-        await Assert.That(h.Editor.SelectedText.ToString()).IsEqualTo("lo wo");
-        await Assert.That(h.Sink.Compositor.DecorationCount(h.Id)).IsEqualTo(1);
+        harness.Click(8, modifiers: KeyModifiers.Shift);
+        await Assert.That(harness.Editor.SelectedText.ToString()).IsEqualTo("lo wo");
+        await Assert.That(harness.Sink.Compositor.DecorationCount(harness.Id)).IsEqualTo(1);
 
-        h.Click(7, clicks: 2);
-        await Assert.That(h.Editor.SelectedText.ToString()).IsEqualTo("world");
-        h.Click(1, clicks: 3);
-        await Assert.That(h.Editor.SelectedText.ToString()).IsEqualTo("hello world");
+        harness.Click(7, clicks: 2);
+        await Assert.That(harness.Editor.SelectedText.ToString()).IsEqualTo("world");
+        harness.Click(1, clicks: 3);
+        await Assert.That(harness.Editor.SelectedText.ToString()).IsEqualTo("hello world");
 
         // Clicking elsewhere takes the focus away: no caret, no selection drawn.
-        h.Tree.PointerDown(h.Tree.FindChild(ElementTree<Msg>.RootVisualId, 2), h.Now);
-        await Assert.That(h.Tree.FocusedEditor).IsNull();
-        await Assert.That(h.Sink.Compositor.TryGetCaret(out _, out _)).IsFalse();
-        await Assert.That(h.Sink.Compositor.DecorationCount(h.Id)).IsEqualTo(0);
+        harness.Tree.PointerDown(harness.Tree.FindChild(ElementTree<Msg>.RootVisualId, 2), harness.Now);
+        await Assert.That(harness.Tree.FocusedEditor).IsNull();
+        await Assert.That(harness.Sink.Compositor.TryGetCaret(out _, out _)).IsFalse();
+        await Assert.That(harness.Sink.Compositor.DecorationCount(harness.Id)).IsEqualTo(0);
     }
 
     [Test]
     public async Task DraggingExtendsTheSelection()
     {
-        var h = new Harness(new TextEditor("abcdefghij"));
-        RectF r = h.Tree.LayoutRect(h.Id);
-        float y = r.Y + PadY + 3;
-        h.Tree.EditorPointerDown(h.Id, r.X + PadX + 2 * Advance, y, 1, KeyModifiers.None, null, 0);
-        await Assert.That(h.Tree.EditorPointerMove(r.X + PadX + 6 * Advance, y + 40, null, 0)).IsTrue(); // vertical drift is fine
-        await Assert.That(h.Editor.SelectedText.ToString()).IsEqualTo("cdef");
-        await Assert.That(h.Tree.EditorPointerUp()).IsTrue();
-        await Assert.That(h.Tree.EditorPointerMove(r.X, y, null, 0)).IsFalse();
+        var harness = new Harness(new TextEditor("abcdefghij"));
+        RectF bounds = harness.Tree.LayoutRect(harness.Id);
+        float y = bounds.Y + PadY + 3;
+        harness.Tree.EditorPointerDown(harness.Id, bounds.X + PadX + 2 * Advance, y, 1, KeyModifiers.None, null, 0);
+        // vertical drift is fine
+        await Assert.That(harness.Tree.EditorPointerMove(bounds.X + PadX + 6 * Advance, y + 40, null, 0)).IsTrue();
+        await Assert.That(harness.Editor.SelectedText.ToString()).IsEqualTo("cdef");
+        await Assert.That(harness.Tree.EditorPointerUp()).IsTrue();
+        await Assert.That(harness.Tree.EditorPointerMove(bounds.X, y, null, 0)).IsFalse();
     }
 
     [Test]
     public async Task TypingReShapesOnlyTheFieldAndMovesTheCaret()
     {
-        var h = new Harness(new TextEditor("ab"));
-        h.Click(2);
-        int textRuns = h.Sink.TextRuns;
-        h.Type("cd");
-        await Assert.That(h.Editor.Text.ToString()).IsEqualTo("abcd");
-        await Assert.That(h.Shown).IsEqualTo("abcd");
-        await Assert.That(h.Caret.X).IsEqualTo(PadX + 4 * Advance);
-        await Assert.That(h.Sink.TextRuns - textRuns).IsEqualTo(2); // one glyph run per keystroke, this field's
+        var harness = new Harness(new TextEditor("ab"));
+        harness.Click(2);
+        int textRuns = harness.Sink.TextRuns;
+        harness.Type("cd");
+        await Assert.That(harness.Editor.Text.ToString()).IsEqualTo("abcd");
+        await Assert.That(harness.Shown).IsEqualTo("abcd");
+        await Assert.That(harness.Caret.X).IsEqualTo(PadX + 4 * Advance);
+        await Assert.That(harness.Sink.TextRuns - textRuns).IsEqualTo(2); // one glyph run per keystroke, this field's
 
-        h.Key(Keys.Left, KeyModifiers.Shift);
-        h.Key(Keys.Left, KeyModifiers.Shift);
-        await Assert.That(h.Editor.SelectedText.ToString()).IsEqualTo("cd");
-        h.Key(Keys.Backspace);
-        await Assert.That(h.Shown).IsEqualTo("ab");
-        h.Key('z', KeyModifiers.Ctrl);
-        await Assert.That(h.Shown).IsEqualTo("abcd");
-        h.Key('z', KeyModifiers.Ctrl | KeyModifiers.Shift);
-        await Assert.That(h.Shown).IsEqualTo("ab");
-        h.Key(Keys.Home);
-        await Assert.That(h.Caret.X).IsEqualTo(PadX);
-        h.Key(Keys.Escape);
-        await Assert.That(h.Tree.FocusedEditor).IsNull();
+        harness.Key(Keys.Left, KeyModifiers.Shift);
+        harness.Key(Keys.Left, KeyModifiers.Shift);
+        await Assert.That(harness.Editor.SelectedText.ToString()).IsEqualTo("cd");
+        harness.Key(Keys.Backspace);
+        await Assert.That(harness.Shown).IsEqualTo("ab");
+        harness.Key('z', KeyModifiers.Ctrl);
+        await Assert.That(harness.Shown).IsEqualTo("abcd");
+        harness.Key('z', KeyModifiers.Ctrl | KeyModifiers.Shift);
+        await Assert.That(harness.Shown).IsEqualTo("ab");
+        harness.Key(Keys.Home);
+        await Assert.That(harness.Caret.X).IsEqualTo(PadX);
+        harness.Key(Keys.Escape);
+        await Assert.That(harness.Tree.FocusedEditor).IsNull();
     }
 
     [Test]
     public async Task PrintableKeysAreSwallowedButAppShortcutsPassThrough()
     {
-        var h = new Harness(new TextEditor("x"));
-        h.Click(1);
-        var a = new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = 'a' };
-        await Assert.That(h.Tree.EditorKey(in a, h.Host, 0)).IsEqualTo(EditResult.Handled);
+        var harness = new Harness(new TextEditor("x"));
+        harness.Click(1);
+        var letter = new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = 'a' };
+        await Assert.That(harness.Tree.EditorKey(in letter, harness.Host, 0)).IsEqualTo(EditResult.Handled);
         var save = new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = 's', Modifiers = KeyModifiers.Ctrl };
-        await Assert.That(h.Tree.EditorKey(in save, h.Host, 0)).IsEqualTo(EditResult.None);
+        await Assert.That(harness.Tree.EditorKey(in save, harness.Host, 0)).IsEqualTo(EditResult.None);
         var tab = new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = Keys.Tab };
-        await Assert.That(h.Tree.EditorKey(in tab, h.Host, 0)).IsEqualTo(EditResult.None);
+        await Assert.That(harness.Tree.EditorKey(in tab, harness.Host, 0)).IsEqualTo(EditResult.None);
         var enter = new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = Keys.Enter };
-        await Assert.That(h.Tree.EditorKey(in enter, h.Host, 0)).IsEqualTo(EditResult.None); // single-line: submit is the app's
+        // single-line: submit is the app's
+        await Assert.That(harness.Tree.EditorKey(in enter, harness.Host, 0)).IsEqualTo(EditResult.None);
     }
 
     [Test]
     public async Task CutCopyPasteGoThroughTheHostClipboard()
     {
-        var h = new Harness(new TextEditor("copy me"));
-        h.Click(0);
-        h.Key(Keys.Right, KeyModifiers.Ctrl | KeyModifiers.Shift);
-        h.Key('c', KeyModifiers.Ctrl);
-        await Assert.That(h.Host.Text).IsEqualTo("copy");
-        h.Key(Keys.End);
-        h.Key('v', KeyModifiers.Ctrl);
-        await Assert.That(h.Shown).IsEqualTo("copy mecopy");
-        h.Key('a', KeyModifiers.Ctrl);
-        h.Key('x', KeyModifiers.Ctrl);
-        await Assert.That(h.Host.Text).IsEqualTo("copy mecopy");
-        await Assert.That(h.Shown).IsEqualTo("");
+        var harness = new Harness(new TextEditor("copy me"));
+        harness.Click(0);
+        harness.Key(Keys.Right, KeyModifiers.Ctrl | KeyModifiers.Shift);
+        harness.Key('c', KeyModifiers.Ctrl);
+        await Assert.That(harness.Host.Text).IsEqualTo("copy");
+        harness.Key(Keys.End);
+        harness.Key('v', KeyModifiers.Ctrl);
+        await Assert.That(harness.Shown).IsEqualTo("copy mecopy");
+        harness.Key('a', KeyModifiers.Ctrl);
+        harness.Key('x', KeyModifiers.Ctrl);
+        await Assert.That(harness.Host.Text).IsEqualTo("copy mecopy");
+        await Assert.That(harness.Shown).IsEqualTo("");
     }
 
     [Test]
     public async Task ALongLineScrollsToKeepTheCaretInView()
     {
-        var h = new Harness(new TextEditor(new string('m', 100))); // 700 px of text in a 184 px box
-        h.Click(0);
-        h.Key(Keys.End);
-        float contentRight = h.Width - PadX;
-        await Assert.That(h.Caret.X).IsLessThanOrEqualTo(contentRight).And.IsGreaterThan(contentRight - 2);
-        h.Key(Keys.Home);
-        await Assert.That(h.Caret.X).IsEqualTo(PadX);
-        h.Key(Keys.End);
-        h.Key(Keys.Left);
-        await Assert.That(h.Caret.X).IsEqualTo(contentRight - 1 - Advance); // inside the box: no scroll needed
+        var harness = new Harness(new TextEditor(new string('m', 100))); // 700 px of text in a 184 px box
+        harness.Click(0);
+        harness.Key(Keys.End);
+        float contentRight = harness.Width - PadX;
+        await Assert.That(harness.Caret.X).IsLessThanOrEqualTo(contentRight).And.IsGreaterThan(contentRight - 2);
+        harness.Key(Keys.Home);
+        await Assert.That(harness.Caret.X).IsEqualTo(PadX);
+        harness.Key(Keys.End);
+        harness.Key(Keys.Left);
+        await Assert.That(harness.Caret.X).IsEqualTo(contentRight - 1 - Advance); // inside the box: no scroll needed
     }
 
     [Test]
     public async Task CompositionShowsInlineUnderlinedThenCommits()
     {
-        var h = new Harness(new TextEditor("ab"));
-        h.Click(1);
-        h.Compose("にほ", 2);
-        await Assert.That(h.Shown).IsEqualTo("aにほb");
-        await Assert.That(h.Editor.Text.ToString()).IsEqualTo("ab"); // not committed
-        await Assert.That(h.Caret.X).IsEqualTo(PadX + 3 * Advance); // after the composition's cursor
-        await Assert.That(h.Sink.Compositor.DecorationCount(h.Id)).IsEqualTo(1); // its underline
-        h.Compose("にほん", 1);
-        await Assert.That(h.Caret.X).IsEqualTo(PadX + 2 * Advance);
+        var harness = new Harness(new TextEditor("ab"));
+        harness.Click(1);
+        harness.Compose("にほ", 2);
+        await Assert.That(harness.Shown).IsEqualTo("aにほb");
+        await Assert.That(harness.Editor.Text.ToString()).IsEqualTo("ab"); // not committed
+        await Assert.That(harness.Caret.X).IsEqualTo(PadX + 3 * Advance); // after the composition's cursor
+        await Assert.That(harness.Sink.Compositor.DecorationCount(harness.Id)).IsEqualTo(1); // its underline
+        harness.Compose("にほん", 1);
+        await Assert.That(harness.Caret.X).IsEqualTo(PadX + 2 * Advance);
 
         // The IME commits: the composition ends and the text is typed.
-        h.Compose("", 0);
-        h.Type("日本");
-        await Assert.That(h.Shown).IsEqualTo("a日本b");
-        await Assert.That(h.Editor.Caret).IsEqualTo(3);
-        await Assert.That(h.Sink.Compositor.DecorationCount(h.Id)).IsEqualTo(0);
-        await Assert.That(h.Tree.TryGetTextInputArea(null, out RectF area, out float caretX)).IsTrue();
+        harness.Compose("", 0);
+        harness.Type("日本");
+        await Assert.That(harness.Shown).IsEqualTo("a日本b");
+        await Assert.That(harness.Editor.Caret).IsEqualTo(3);
+        await Assert.That(harness.Sink.Compositor.DecorationCount(harness.Id)).IsEqualTo(0);
+        await Assert.That(harness.Tree.TryGetTextInputArea(null, out RectF area, out float caretX)).IsTrue();
         await Assert.That(caretX).IsEqualTo(PadX + 3 * Advance);
         await Assert.That(area.Height).IsEqualTo(14f);
     }
@@ -248,41 +264,47 @@ public class TextFieldTests
     {
         var ed = new TextEditor { Multiline = true };
         ed.SetText("first line\nab\nthird line");
-        var h = new Harness(ed);
-        h.Click(0);
-        h.Key(Keys.Right); h.Key(Keys.Right); h.Key(Keys.Right); h.Key(Keys.Right); h.Key(Keys.Right); h.Key(Keys.Right); // col 6
-        h.Key(Keys.Down);
+        var harness = new Harness(ed);
+        harness.Click(0);
+        harness.Key(Keys.Right);
+        harness.Key(Keys.Right);
+        harness.Key(Keys.Right);
+        harness.Key(Keys.Right);
+        harness.Key(Keys.Right);
+        harness.Key(Keys.Right); // col 6
+        harness.Key(Keys.Down);
         await Assert.That(ed.Caret).IsEqualTo(13); // "ab" is short: its end
-        h.Key(Keys.Down);
+        harness.Key(Keys.Down);
         await Assert.That(ed.Caret).IsEqualTo(14 + 6); // back to column 6 (sticky)
-        await Assert.That(h.Caret.Y).IsEqualTo(PadY + 2 * 14);
-        h.Key(Keys.Home);
+        await Assert.That(harness.Caret.Y).IsEqualTo(PadY + 2 * 14);
+        harness.Key(Keys.Home);
         await Assert.That(ed.Caret).IsEqualTo(14);
-        h.Key(Keys.Enter);
-        await Assert.That(h.Shown).IsEqualTo("first line\nab\n\nthird line");
-        await Assert.That(h.Caret.Y).IsEqualTo(PadY + 3 * 14);
+        harness.Key(Keys.Enter);
+        await Assert.That(harness.Shown).IsEqualTo("first line\nab\n\nthird line");
+        await Assert.That(harness.Caret.Y).IsEqualTo(PadY + 3 * 14);
 
         // A selection over line breaks highlights each line it covers ("ab" and the empty line).
-        h.Key(Keys.Up, KeyModifiers.Shift);
-        h.Key(Keys.Up, KeyModifiers.Shift);
-        await Assert.That(h.Editor.SelectedText.ToString()).IsEqualTo("ab\n\n");
-        await Assert.That(h.Sink.Compositor.DecorationCount(h.Id)).IsEqualTo(2);
+        harness.Key(Keys.Up, KeyModifiers.Shift);
+        harness.Key(Keys.Up, KeyModifiers.Shift);
+        await Assert.That(harness.Editor.SelectedText.ToString()).IsEqualTo("ab\n\n");
+        await Assert.That(harness.Sink.Compositor.DecorationCount(harness.Id)).IsEqualTo(2);
     }
 
     [Test]
     public async Task AnEmptyFieldShowsADimmedPlaceholder()
     {
         var ed = new TextEditor();
-        var h = new Harness(ed) { Placeholder = "Search" };
-        h.Render();
-        await Assert.That(h.Shown).IsEqualTo("Search");
-        await Assert.That(h.Sink.LastTextColor.Value.W).IsEqualTo(Theme.Dark.Text.A * ElementTree<Msg>.PlaceholderAlpha).Within(0.001f);
-        h.Click(4);
+        var harness = new Harness(ed) { Placeholder = "Search" };
+        harness.Render();
+        await Assert.That(harness.Shown).IsEqualTo("Search");
+        await Assert.That(harness.Sink.LastTextColor.Value.W)
+            .IsEqualTo(Theme.Dark.Text.A * ElementTree<Msg>.PlaceholderAlpha).Within(0.001f);
+        harness.Click(4);
         await Assert.That(ed.Caret).IsEqualTo(0);
-        await Assert.That(h.Caret.X).IsEqualTo(PadX);
-        h.Type("x");
-        await Assert.That(h.Shown).IsEqualTo("x");
-        await Assert.That(h.Sink.LastTextColor.Value.W).IsEqualTo(Theme.Dark.Text.A).Within(0.001f);
+        await Assert.That(harness.Caret.X).IsEqualTo(PadX);
+        harness.Type("x");
+        await Assert.That(harness.Shown).IsEqualTo("x");
+        await Assert.That(harness.Sink.LastTextColor.Value.W).IsEqualTo(Theme.Dark.Text.A).Within(0.001f);
     }
 
     [Test]
@@ -291,54 +313,76 @@ public class TextFieldTests
     {
         var ed = new TextEditor { Multiline = true };
         ed.SetText(Lorem(1000));
-        var h = new Harness(ed) { Width = 380 };
-        h.Render();
-        h.Click(5);
-        h.Key(Keys.End, KeyModifiers.Ctrl);
+        var harness = new Harness(ed) { Width = 380 };
+        harness.Render();
+        harness.Click(5);
+        harness.Key(Keys.End, KeyModifiers.Ctrl);
         // Warm up: buffers grow to their high-water marks (text, undo log, shaping, layout, glyph runs).
         const string Words = "the quick brown fox jumps over the lazy dog ";
-        for (int i = 0; i < 6; i++) TypeAll(h, Words);
-        for (int i = 0; i < 40; i++) h.Key(Keys.Backspace);
+        for (int i = 0; i < 6; i++)
+        {
+            TypeAll(harness, Words);
+        }
+
+        for (int i = 0; i < 40; i++)
+        {
+            harness.Key(Keys.Backspace);
+        }
+
         ed.SetText(Lorem(1000)); // forgets the undo history but keeps every buffer
-        h.Render();
-        h.Key(Keys.End, KeyModifiers.Ctrl);
+        harness.Render();
+        harness.Key(Keys.End, KeyModifiers.Ctrl);
 
         long allocated;
         using (NoGc.Region())
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 4; i++) TypeAll(h, Words);
-            h.Key(Keys.Backspace);
-            h.Key(Keys.Left, KeyModifiers.Ctrl | KeyModifiers.Shift);
-            h.Key('z', KeyModifiers.Ctrl);
+            for (int i = 0; i < 4; i++)
+            {
+                TypeAll(harness, Words);
+            }
+
+            harness.Key(Keys.Backspace);
+            harness.Key(Keys.Left, KeyModifiers.Ctrl | KeyModifiers.Shift);
+            harness.Key('z', KeyModifiers.Ctrl);
             allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         }
+
         await Assert.That(ed.Length).IsGreaterThan(1000);
         await Allocations.AssertNone(allocated);
     }
 
-    private static readonly PlatformEvent[] s_chars = new PlatformEvent[128];
+    private static readonly PlatformEvent[] Chars = new PlatformEvent[128];
 
     // Pre-built TextInput events: building one per keystroke in the loop is the test's own work.
-    private static void TypeAll(Harness h, string text)
+    private static void TypeAll(Harness harness, string text)
     {
-        foreach (char c in text)
+        foreach (char character in text)
         {
-            ref PlatformEvent ev = ref s_chars[c];
+            ref PlatformEvent ev = ref Chars[character];
             if (ev.Kind != PlatformEventKind.TextInput)
             {
                 ev.Kind = PlatformEventKind.TextInput;
-                ev.SetText([c]);
+                ev.SetText([character]);
             }
-            if (h.Tree.EditorText(in ev, h.Now += 0.033) == EditResult.TextChanged) h.Render();
+
+            if (harness.Tree.EditorText(in ev, harness.Now += 0.033) == EditResult.TextChanged)
+            {
+                harness.Render();
+            }
         }
     }
 
     private static string Lorem(int length)
     {
-        const string Source = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. ";
+        const string Source = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor "
+            + "incididunt ut labore et dolore magna aliqua. ";
         var chars = new char[length];
-        for (int i = 0; i < length; i++) chars[i] = Source[i % Source.Length];
+        for (int i = 0; i < length; i++)
+        {
+            chars[i] = Source[i % Source.Length];
+        }
+
         return new string(chars);
     }
 
@@ -370,7 +414,7 @@ public class TextFieldTests
         await Assert.That(host.OpenedUrls[0]).IsEqualTo("https://example.com/a?b=c");
     }
 
-    // ---- OnChange and opening URLs ------------------------------------------------------------------------------------
+    // ---- OnChange and opening URLs --------------------------------------------------------------------------------
 
     private sealed class ChangeApp(TextEditor editor) : UiApp<Msg>
     {
@@ -385,8 +429,15 @@ public class TextFieldTests
 
         protected override void Update(UiContext ui, Msg message)
         {
-            if (message == Msg.Toggle) Changes++;
-            if (message == Msg.Inner && ui.OpenUrl("https://example.com/a?b=c")) Clicks++;
+            if (message == Msg.Toggle)
+            {
+                Changes++;
+            }
+
+            if (message == Msg.Inner && ui.OpenUrl("https://example.com/a?b=c"))
+            {
+                Clicks++;
+            }
         }
     }
 
@@ -399,11 +450,22 @@ public class TextFieldTests
         var search = new TextEditor();
         var seen = new List<int>();
         var app = new SceneApp(ui => ui.TextField(search, "Search").Key(1).OnKey(key, Msg.Inner),
-            m => { if (m == Msg.Inner) seen.Add(key.Key); }) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
+            message =>
+            {
+                if (message == Msg.Inner)
+                {
+                    seen.Add(key.Key);
+                }
+            })
+        { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
         host.Settle();
         host.Focus("Search");
-        host.Key(Keys.Down); host.Key(Keys.Up); host.Key(Keys.Enter); host.Settle();
+        host.Key(Keys.Down);
+        host.Key(Keys.Up);
+        host.Key(Keys.Enter);
+        host.Settle();
         await Assert.That(string.Join(",", seen)).IsEqualTo($"{Keys.Down},{Keys.Up},{Keys.Enter}");
         await Assert.That(host.Focused!.Name).IsEqualTo("Search");
     }
@@ -421,11 +483,22 @@ public class TextFieldTests
         {
             ui.TextField(search, "Search").Key("search").Width(200).OnKey(keys, Msg.Toggle);
             ui.TextField(plain, "Plain").Key("plain").Width(200);
-        }, m =>
+        }, message =>
         {
-            if (m != Msg.Toggle || !keys.Is(Keys.Escape)) { keys.Handled = false; return; }
-            if (search.Text.Length > 0) search.SetText("");
-            else app!.Tree.Focus(-1, 0);
+            if (message != Msg.Toggle || !keys.Is(Keys.Escape))
+            {
+                keys.Handled = false;
+                return;
+            }
+
+            if (search.Text.Length > 0)
+            {
+                search.SetText("");
+            }
+            else
+            {
+                app!.Tree.Focus(-1, 0);
+            }
         });
         using FontLibrary fonts = Headless.BundledFonts();
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 120, Fonts = fonts });

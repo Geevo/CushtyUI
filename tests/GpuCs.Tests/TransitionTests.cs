@@ -5,10 +5,12 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-/// <summary>Pages that replace each other under one morph key, by a transition: a frame that clips them, a page with a card.</summary>
+/// <summary>
+/// Pages that replace each other under one morph key, by a transition: a frame that clips them, a page with a card.
+/// </summary>
 public class TransitionTests
 {
-    private const int W = 400, H = 300;
+    private const int WindowWidth = 400, WindowHeight = 300;
 
     private sealed class Pages
     {
@@ -17,18 +19,32 @@ public class TransitionTests
         public bool Card = true;
     }
 
-    private static HeadlessHost Open(Pages pages, FontLibrary fonts, out SceneApp app, bool render = false, float scale = 1)
+    private static HeadlessHost Open(Pages pages, FontLibrary fonts, out SceneApp app, bool render = false,
+        float scale = 1)
     {
         app = new SceneApp(ui =>
         {
             using (ui.Column().Key(1).Grow().FillWidth().Clip().Begin())
-            using (ui.Column().Key(10 + pages.Page).Morph("page").Transition(pages.By).Grow().FillWidth().Padding(20).Fill(new ColorF(0.1f, 0.1f, 0.12f)).Begin())
+            using (ui.Column().Key(10 + pages.Page).Morph("page").Transition(pages.By)
+                .Grow().FillWidth().Padding(20)
+                .Fill(new ColorF(0.1f, 0.1f, 0.12f)).Begin())
             {
-                if (pages.Card) ui.Box().Key(1).Size(100, 40).Fill(new ColorF(0.3f, 0.5f, 1f));
+                if (pages.Card)
+                {
+                    ui.Box().Key(1).Size(100, 40).Fill(new ColorF(0.3f, 0.5f, 1f));
+                }
+
                 ui.Text(pages.Page == 0 ? "First" : "Second").Key(2);
             }
         });
-        var host = new HeadlessHost(app, new HeadlessOptions { Width = W, Height = H, Fonts = fonts, Render = render, Scale = scale });
+        var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = WindowWidth,
+            Height = WindowHeight,
+            Fonts = fonts,
+            Render = render,
+            Scale = scale,
+        });
         host.Settle();
         return host;
     }
@@ -63,7 +79,8 @@ public class TransitionTests
 
         host.Advance(0.1);
         host.Compositor.TryGetOnScreen(page, host.Now, out RectF mid, out float midAlpha);
-        await Assert.That(host.Compositor.TryGetOnScreen(FirstGhost, host.Now, out RectF old, out float oldAlpha)).IsTrue();
+        await Assert.That(host.Compositor.TryGetOnScreen(FirstGhost, host.Now, out RectF old, out float oldAlpha))
+            .IsTrue();
         await Assert.That(mid.Y).IsGreaterThan(0f).And.IsLessThan(Transition.SlideDistance);
         await Assert.That(midAlpha).IsGreaterThan(0f).And.IsLessThan(1f);
         await Assert.That(old.Y).IsLessThan(0f); // up, the other way
@@ -95,13 +112,22 @@ public class TransitionTests
         for (int i = 0; i < 600; i++)
         {
             host.Advance(1.0 / 240, 1.0 / 240);
-            host.Compositor.TryGetOnScreen(page, host.Now, out RectF r, out _);
-            if (r.Y == 0) break;
-            last = r.Y * scale;
-            if (r.Y * scale > 6 || r.Y * scale < 0.05f || shots.Count == 24) continue;
-            ys.Add(r.Y * scale);
+            host.Compositor.TryGetOnScreen(page, host.Now, out RectF onScreen, out _);
+            if (onScreen.Y == 0)
+            {
+                break;
+            }
+
+            last = onScreen.Y * scale;
+            if (onScreen.Y * scale > 6 || onScreen.Y * scale < 0.05f || shots.Count == 24)
+            {
+                continue;
+            }
+
+            ys.Add(onScreen.Y * scale);
             shots.Add(host.Capture());
         }
+
         host.Settle();
         RgbaImage settled = host.Capture();
         await Assert.That(shots.Count).IsGreaterThan(8);
@@ -114,7 +140,10 @@ public class TransitionTests
         float rest = InkCentre(settled, top, bottom, ground);
         float worst = 0;
         for (int i = 0; i < shots.Count; i++)
+        {
             worst = MathF.Max(worst, MathF.Abs(InkCentre(shots[i], top, bottom, ground) - rest - ys[i]));
+        }
+
         await Assert.That(worst).IsLessThan(0.05f);
         await Assert.That(last).IsLessThan(0.02f * scale); // and its last step, into place, is too small to see
     }
@@ -137,11 +166,19 @@ public class TransitionTests
         for (int i = 0; i < 600; i++)
         {
             host.Advance(1.0 / 240, 1.0 / 240);
-            host.Compositor.TryGetOnScreen(page, host.Now, out RectF r, out _);
-            if (r.Width == W) break;
-            last = MathF.Abs(r.Width - W) * scale;
-            if (last < 0.1f) before = host.Capture();
+            host.Compositor.TryGetOnScreen(page, host.Now, out RectF onScreen, out _);
+            if (onScreen.Width == WindowWidth)
+            {
+                break;
+            }
+
+            last = MathF.Abs(onScreen.Width - WindowWidth) * scale;
+            if (last < 0.1f)
+            {
+                before = host.Capture();
+            }
         }
+
         host.Settle();
         RgbaImage settled = host.Capture();
         await Assert.That(before).IsNotNull();
@@ -149,7 +186,10 @@ public class TransitionTests
         // Its last step, into place, changes no pixel by more than a few levels.
         int worst = 0;
         for (int i = 0; i < settled.Pixels.Length; i++)
+        {
             worst = Math.Max(worst, Math.Abs(before!.Pixels[i] - settled.Pixels[i]));
+        }
+
         await Assert.That(worst).IsLessThan(8);
         await Assert.That(last).IsLessThan(0.05f * scale);
     }
@@ -159,13 +199,16 @@ public class TransitionTests
     {
         double sum = 0, weight = 0;
         for (int y = top; y < bottom; y++)
+        {
             for (int x = 0; x < image.Width; x++)
             {
-                Span<byte> p = image.Pixel(x, y);
-                double ink = Math.Abs(p[0] + p[1] + p[2] - ground);
+                Span<byte> pixel = image.Pixel(x, y);
+                double ink = Math.Abs(pixel[0] + pixel[1] + pixel[2] - ground);
                 sum += ink * y;
                 weight += ink;
             }
+        }
+
         return (float)(sum / weight);
     }
 
@@ -178,7 +221,7 @@ public class TransitionTests
         Switch(host, app, pages);
         int page = PageId(app, pages);
         host.Compositor.TryGetOnScreen(page, host.Now, out RectF start, out float alpha);
-        await Assert.That(start.X).IsEqualTo((float)W).Within(0.01f);
+        await Assert.That(start.X).IsEqualTo(WindowWidth).Within(0.01f);
         await Assert.That(alpha).IsEqualTo(1f);
 
         host.Advance(0.15);
@@ -208,13 +251,20 @@ public class TransitionTests
         host.Advance(0.1);
         host.Compositor.TryGetOnScreen(FirstGhost, host.Now, out RectF old, out _);
         float scale = 1 + (inward ? -1 : 1) * Transition.ZoomScale;
-        await Assert.That(start.Width).IsEqualTo(W * scale).Within(0.01f);
-        await Assert.That(start.Center.X).IsEqualTo(W / 2f).Within(0.01f); // about its centre
-        if (inward) await Assert.That(old.Width).IsGreaterThan((float)W);
-        else await Assert.That(old.Width).IsLessThan((float)W);
+        await Assert.That(start.Width).IsEqualTo(WindowWidth * scale).Within(0.01f);
+        await Assert.That(start.Center.X).IsEqualTo(WindowWidth / 2f).Within(0.01f); // about its centre
+        if (inward)
+        {
+            await Assert.That(old.Width).IsGreaterThan(WindowWidth);
+        }
+        else
+        {
+            await Assert.That(old.Width).IsLessThan(WindowWidth);
+        }
+
         host.Settle();
         host.Compositor.TryGetOnScreen(page, host.Now, out RectF end, out _);
-        await Assert.That(end.Width).IsEqualTo((float)W);
+        await Assert.That(end.Width).IsEqualTo(WindowWidth);
     }
 
     [Test]
@@ -226,8 +276,8 @@ public class TransitionTests
         Switch(host, app, pages);
         host.Advance(1.0 / 60);
         await Assert.That(host.Compositor.RetiringVisualCount).IsEqualTo(0);
-        host.Compositor.TryGetOnScreen(PageId(app, pages), host.Now, out RectF r, out float alpha);
-        await Assert.That(r.Y).IsEqualTo(0f);
+        host.Compositor.TryGetOnScreen(PageId(app, pages), host.Now, out RectF onScreen, out float alpha);
+        await Assert.That(onScreen.Y).IsEqualTo(0f);
         await Assert.That(alpha).IsEqualTo(1f);
 
         pages.By = Transition.Slide(TransitionEdge.Bottom);
@@ -235,8 +285,8 @@ public class TransitionTests
         Switch(host, app, pages);
         host.Advance(1.0 / 60);
         await Assert.That(host.Compositor.RetiringVisualCount).IsEqualTo(0);
-        host.Compositor.TryGetOnScreen(PageId(app, pages), host.Now, out r, out alpha);
-        await Assert.That(r.Y).IsEqualTo(0f);
+        host.Compositor.TryGetOnScreen(PageId(app, pages), host.Now, out onScreen, out alpha);
+        await Assert.That(onScreen.Y).IsEqualTo(0f);
         await Assert.That(alpha).IsEqualTo(1f);
     }
 
@@ -254,10 +304,19 @@ public class TransitionTests
             Switch(host, app, pages);
             host.Settle();
         }
-        for (int i = 0; i < 5; i++) Round();
+
+        for (int i = 0; i < 5; i++)
+        {
+            Round();
+        }
+
         int frames = host.FramesRendered;
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++) Round();
+        for (int i = 0; i < 20; i++)
+        {
+            Round();
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(host.FramesRendered - frames).IsGreaterThanOrEqualTo(400);
         await Allocations.AssertNone(bytes);

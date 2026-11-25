@@ -32,15 +32,23 @@ internal sealed class SpellApp : UiApp<SpellMsg>
         using (ui.Column().Key(1).Gap(12).FillWidth().FillHeight().Begin())
         {
             ui.TextField(Field, "Subject").Key(1).Width(400).Spellcheck(On);
-            ui.RichTextEditor(Body, new SpellMsg(1), new SpellMsg(2), new RichTextStyle { Code = new FontId(4) }, "Message")
+            ui.RichTextEditor(Body, new SpellMsg(1), new SpellMsg(2),
+                    new RichTextStyle { Code = new FontId(4) }, "Message")
                 .Key(2).FillWidth().Grow().Spellcheck(On);
         }
     }
 
     protected override void Update(UiContext ctx, SpellMsg msg)
     {
-        if (msg.Kind == 3) On = !On;
-        if (msg.Kind == 4) Do?.Invoke();
+        if (msg.Kind == 3)
+        {
+            On = !On;
+        }
+
+        if (msg.Kind == 4)
+        {
+            Do?.Invoke();
+        }
     }
 }
 
@@ -131,12 +139,14 @@ public class SpellingTests
         """;
 
     internal static HunspellDictionary Dictionary(string aff, string dic) =>
-        HunspellDictionary.Load(new MemoryStream(Encoding.UTF8.GetBytes(aff)), new MemoryStream(Encoding.UTF8.GetBytes(dic)));
+        HunspellDictionary.Load(new MemoryStream(Encoding.UTF8.GetBytes(aff)),
+            new MemoryStream(Encoding.UTF8.GetBytes(dic)));
 
     internal static SpellChecker Prose()
     {
         var checker = new SpellChecker("en_US");
-        checker.Use(Dictionary("SET UTF-8\nTRY esianrtolcdugmphbyfvkwzESIANRTOLCDUGMPHBYFVKWZ'\nWORDCHARS '\n", ProseDic));
+        checker.Use(Dictionary(
+            "SET UTF-8\nTRY esianrtolcdugmphbyfvkwzESIANRTOLCDUGMPHBYFVKWZ'\nWORDCHARS '\n", ProseDic));
         return checker;
     }
 
@@ -148,24 +158,26 @@ public class SpellingTests
     [Test]
     public async Task TheReaderAgreesWithHunspellOnAffixesCaseAndCompounds()
     {
-        HunspellDictionary d = Dictionary(FeatureAff, FeatureDic);
-        string expected = "hello:1 Hello:1 HELLO:1 hellos:0 city:1 cities:1 citys:0 happy:1 unhappy:1 Unhappy:1 phone:1 fone:0 "
-            + "phones:1 walked:1 walks:1 walkeds:0 Paris:1 paris:0 PARIS:1 NASA:1 nasa:0 Nasa:0 football:1 footballs:0 "
-            + "ballfoot:1 foot:1 gpu:1 Gpu:0 GPU:0 don't:1 Don't:1 dont:0 the:1 teh:0 Teh:0 lanch:0 launches:0";
+        HunspellDictionary dictionary = Dictionary(FeatureAff, FeatureDic);
+        string expected = "hello:1 Hello:1 HELLO:1 hellos:0 city:1 cities:1 citys:0 happy:1 unhappy:1 Unhappy:1 "
+            + "phone:1 fone:0 phones:1 walked:1 walks:1 walkeds:0 Paris:1 paris:0 PARIS:1 NASA:1 nasa:0 Nasa:0 "
+            + "football:1 footballs:0 ballfoot:1 foot:1 gpu:1 Gpu:0 GPU:0 don't:1 Don't:1 dont:0 the:1 teh:0 Teh:0 "
+            + "lanch:0 launches:0";
         var actual = new StringBuilder();
         foreach (string pair in expected.Split(' '))
         {
             string word = pair[..pair.LastIndexOf(':')];
-            actual.Append(actual.Length > 0 ? " " : "").Append(word).Append(':').Append(d.Check(word) ? 1 : 0);
+            actual.Append(actual.Length > 0 ? " " : "").Append(word).Append(':').Append(dictionary.Check(word) ? 1 : 0);
         }
+
         await Assert.That(actual.ToString()).IsEqualTo(expected);
     }
 
     [Test]
     public async Task SuggestionsAreHunspells()
     {
-        HunspellDictionary d = Dictionary(FeatureAff, FeatureDic);
-        string Of(string w) => string.Join(",", d.Suggest(w, 15));
+        HunspellDictionary dictionary = Dictionary(FeatureAff, FeatureDic);
+        string Of(string word) => string.Join(",", dictionary.Suggest(word, 15));
         await Assert.That(Of("fone")).IsEqualTo("phone"); // REP: a typical misspelling, offered alone
         await Assert.That(Of("citys")).IsEqualTo("city");
         await Assert.That(Of("paris")).IsEqualTo("Paris");
@@ -182,8 +194,12 @@ public class SpellingTests
     public async Task TheDesktopsDictionariesAgreeWithHunspell(string language)
     {
         string? path = SpellChecker.Find(language);
-        if (path == null || !Path.GetFileName(path).StartsWith(language, StringComparison.Ordinal)) Skip.Test($"no {language} dictionary installed");
-        HunspellDictionary d = HunspellDictionary.Load(path + ".aff", path + ".dic");
+        if (path == null || !Path.GetFileName(path).StartsWith(language, StringComparison.Ordinal))
+        {
+            Skip.Test($"no {language} dictionary installed");
+        }
+
+        HunspellDictionary dictionary = HunspellDictionary.Load(path + ".aff", path + ".dic");
         bool us = language == "en_US";
         // What libhunspell says with any English dictionary of that language; words where dictionaries differ
         // (iPhone, e-mail, happinesses) are left out, and so is the order of the suggestions after the first.
@@ -195,11 +211,11 @@ public class SpellingTests
         foreach (string pair in expected.Split(' '))
         {
             string word = pair[..pair.LastIndexOf(':')];
-            actual.Append(actual.Length > 0 ? " " : "").Append(word).Append(':').Append(d.Check(word) ? 1 : 0);
+            actual.Append(actual.Length > 0 ? " " : "").Append(word).Append(':').Append(dictionary.Check(word) ? 1 : 0);
         }
 
         await Assert.That(actual.ToString()).IsEqualTo(expected);
-        string First(string word) => d.Suggest(word, 15).FirstOrDefault() ?? "";
+        string First(string word) => dictionary.Suggest(word, 15).FirstOrDefault() ?? "";
         await Assert.That(First("recieve")).IsEqualTo("receive");
         await Assert.That(First("seperate")).IsEqualTo("separate");
         await Assert.That(First("definately")).IsEqualTo("definitely");
@@ -211,7 +227,8 @@ public class SpellingTests
     public async Task SeveralLanguagesAcceptEitherAndTakeTurnsSuggesting()
     {
         var checker = new SpellChecker("en_US", "en_GB");
-        checker.Use(Dictionary("SET UTF-8\nTRY olcru\n", "2\ncolor\nflavor\n"), Dictionary("SET UTF-8\nTRY olcru\n", "2\ncolour\nflavour\n"));
+        checker.Use(Dictionary("SET UTF-8\nTRY olcru\n", "2\ncolor\nflavor\n"),
+            Dictionary("SET UTF-8\nTRY olcru\n", "2\ncolour\nflavour\n"));
         await Assert.That(checker.Check("color")).IsTrue();
         await Assert.That(checker.Check("colour")).IsTrue();
         await Assert.That(checker.Check("colr")).IsFalse();
@@ -233,8 +250,13 @@ public class SpellingTests
         string text = "see helo@example.com and www.teh.org, file_naem, abc123, getTeh, C:\\teh, /usr/teh and 'teh'";
         marks = new SpellMarks();
         marks.Update(text, -1, typed: false, checker);
-        while (marks.Pending) marks.Slice(-1, typed: false);
-        await Assert.That(marks.Count).IsEqualTo(2); // "see" and the quoted "teh"; the addresses, names and paths are left alone
+        while (marks.Pending)
+        {
+            marks.Slice(-1, typed: false);
+        }
+
+        // "see" and the quoted "teh"; the addresses, names and paths are left alone.
+        await Assert.That(marks.Count).IsEqualTo(2);
         await Assert.That(text[marks.StartOf(0)..marks.EndOf(0)]).IsEqualTo("see");
         await Assert.That(text[marks.StartOf(1)..marks.EndOf(1)]).IsEqualTo("teh");
     }
@@ -255,7 +277,11 @@ public class SpellingTests
         // a word learned or ignored is checked again everywhere
         checker.Ignore("teh");
         marks.Update("a big the cat sat on teh mat", -1, typed: false, checker);
-        while (marks.Pending) marks.Slice(-1, typed: false);
+        while (marks.Pending)
+        {
+            marks.Slice(-1, typed: false);
+        }
+
         await Assert.That(marks.Count).IsEqualTo(0);
         checker.Learn("gpucs");
         await Assert.That(checker.Check("gpucs")).IsTrue();
@@ -281,13 +307,14 @@ public class SpellingTests
         // assistive technology reads them as invalid:spelling runs
         IReadOnlyList<TextAttributeRun>? runs = host.Find("Subject", Role.TextField).TextRuns;
         await Assert.That(runs).IsNotNull();
-        await Assert.That(string.Join(" ", runs!.Select(r => $"{r.Start}-{r.End}:{r.Misspelled}"))).IsEqualTo("0-4:True 11-14:True");
+        await Assert.That(string.Join(" ", runs!.Select(run => $"{run.Start}-{run.End}:{run.Misspelled}")))
+            .IsEqualTo("0-4:True 11-14:True");
 
         // a suggestion replaces the word, and one undo brings it back
-        Misspelling m = app.Field.SpellingAt(1)!.Value;
-        await Assert.That(m.Word).IsEqualTo("helo");
-        await Assert.That(m.Suggestions).Contains("hello");
-        app.Do = () => app.Field.ReplaceSpelling(m, "hello");
+        Misspelling misspelling = app.Field.SpellingAt(1)!.Value;
+        await Assert.That(misspelling.Word).IsEqualTo("helo");
+        await Assert.That(misspelling.Suggestions).Contains("hello");
+        app.Do = () => app.Field.ReplaceSpelling(misspelling, "hello");
         app.Post(new SpellMsg(4));
         host.Settle();
         await Assert.That(app.Field.Text.ToString()).IsEqualTo("hello there teh");
@@ -309,7 +336,8 @@ public class SpellingTests
     public async Task TheRichEditorLeavesCodeAloneAndChecksEveryBlock()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var body = RichTextState.FromHtml("<p>helo <code>teh</code> wrold</p><ul><li>a note itme</li></ul><pre>teh helo</pre><blockquote><p>a qoute</p></blockquote>");
+        var body = RichTextState.FromHtml("<p>helo <code>teh</code> wrold</p><ul><li>a note itme</li></ul>"
+            + "<pre>teh helo</pre><blockquote><p>a qoute</p></blockquote>");
         var app = new SpellApp(Prose(), body);
         using HeadlessHost host = Open(app, fonts);
         host.Settle(3);
@@ -317,9 +345,9 @@ public class SpellingTests
         await Assert.That(Squiggles(host)).IsEqualTo(4);
 
         int at = body.ToPlainText().IndexOf("itme", StringComparison.Ordinal);
-        Misspelling m = body.SpellingAt(at)!.Value;
-        await Assert.That(m.Word).IsEqualTo("itme");
-        app.Do = () => body.ReplaceSpelling(m, "item");
+        Misspelling misspelling = body.SpellingAt(at)!.Value;
+        await Assert.That(misspelling.Word).IsEqualTo("itme");
+        app.Do = () => body.ReplaceSpelling(misspelling, "item");
         app.Post(new SpellMsg(4));
         host.Settle();
         await Assert.That(body.ToHtml()).Contains("<li>a note item</li>");
@@ -332,8 +360,8 @@ public class SpellingTests
 
         IReadOnlyList<TextAttributeRun> runs = host.Find("Message", Role.TextField).TextRuns!;
         // the code mark and the misspellings in one set of runs: "teh" in code is code, not misspelled
-        await Assert.That(runs.Count(r => r.Misspelled)).IsEqualTo(4);
-        await Assert.That(runs.Any(r => r.Misspelled && (r.Marks & RichMark.Code) != 0)).IsFalse();
+        await Assert.That(runs.Count(run => run.Misspelled)).IsEqualTo(4);
+        await Assert.That(runs.Any(run => run.Misspelled && (run.Marks & RichMark.Code) != 0)).IsFalse();
     }
 
     [Test, NotInParallel] // allocation counters, and the no-GC region is process-wide
@@ -342,7 +370,12 @@ public class SpellingTests
         using FontLibrary fonts = Headless.BundledFonts();
         var html = new StringBuilder();
         for (int i = 0; html.Length < 12000; i++)
-            html.Append(i % 3 == 0 ? "<ul><li>a list itme with some wrods</li></ul>" : "<p>some words with a typo in teh middle and <b>mroe</b> here</p>");
+        {
+            html.Append(i % 3 == 0
+                ? "<ul><li>a list itme with some wrods</li></ul>"
+                : "<p>some words with a typo in teh middle and <b>mroe</b> here</p>");
+        }
+
         var body = RichTextState.FromHtml(html.ToString());
         var app = new SpellApp(Prose(), body);
         using HeadlessHost host = Open(app, fonts);
@@ -354,25 +387,51 @@ public class SpellingTests
         void Round()
         {
             host.Key(Keys.Home, KeyModifiers.Ctrl);
-            for (int i = 0; i < 20; i++) host.Key(Keys.Down);
+            for (int i = 0; i < 20; i++)
+            {
+                host.Key(Keys.Down);
+            }
+
             host.Settle();
             host.Type("helo thre a ");          // two new misspellings, checked as the caret leaves them
             host.Settle();
-            for (int i = 0; i < 12; i++) host.Key(Keys.Backspace);
+            for (int i = 0; i < 12; i++)
+            {
+                host.Key(Keys.Backspace);
+            }
+
             host.Settle();
-            for (int i = 0; i < 5; i++) host.Key(Keys.Right);
-            for (int i = 0; i < 5; i++) host.Key(Keys.Left);
+            for (int i = 0; i < 5; i++)
+            {
+                host.Key(Keys.Right);
+            }
+
+            for (int i = 0; i < 5; i++)
+            {
+                host.Key(Keys.Left);
+            }
+
             host.Settle();
         }
-        for (int i = 0; i < 100; i++) Round(); // past the undo history filling to its cap (500 steps)
+
+        for (int i = 0; i < 100; i++)
+        {
+            Round(); // past the undo history filling to its cap (500 steps)
+        }
+
         await Assert.That(body.Length).IsEqualTo(length);
         long bytes;
         using (NoGc.Region())
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 10; i++) Round();
+            for (int i = 0; i < 10; i++)
+            {
+                Round();
+            }
+
             bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         }
+
         await Assert.That(body.Length).IsEqualTo(length);
         await Allocations.AssertNone(bytes);
     }
@@ -382,7 +441,11 @@ public class SpellingTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var text = new StringBuilder();
-        while (text.Length < 10000) text.Append("some words with a typo in teh middle and mroe here\n");
+        while (text.Length < 10000)
+        {
+            text.Append("some words with a typo in teh middle and mroe here\n");
+        }
+
         var app = new SpellApp(Prose());
         app.Field.Multiline = true;
         app.Field.SetText(text.ToString());
@@ -399,21 +462,43 @@ public class SpellingTests
             host.Settle();
             host.Type(" helo thre a");
             host.Settle();
-            for (int i = 0; i < 12; i++) host.Key(Keys.Backspace);
+            for (int i = 0; i < 12; i++)
+            {
+                host.Key(Keys.Backspace);
+            }
+
             host.Settle();
-            for (int i = 0; i < 5; i++) host.Key(Keys.Left);
-            for (int i = 0; i < 5; i++) host.Key(Keys.Right);
+            for (int i = 0; i < 5; i++)
+            {
+                host.Key(Keys.Left);
+            }
+
+            for (int i = 0; i < 5; i++)
+            {
+                host.Key(Keys.Right);
+            }
+
             host.Settle();
         }
-        for (int i = 0; i < 100; i++) Round(); // past the undo history filling to its cap (500 steps)
+
+        for (int i = 0; i < 100; i++)
+        {
+            Round(); // past the undo history filling to its cap (500 steps)
+        }
+
         await Assert.That(app.Field.Text.Length).IsEqualTo(length);
         long bytes;
         using (NoGc.Region())
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 10; i++) Round();
+            for (int i = 0; i < 10; i++)
+            {
+                Round();
+            }
+
             bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         }
+
         await Assert.That(app.Field.Text.Length).IsEqualTo(length);
         await Allocations.AssertNone(bytes);
     }
@@ -421,11 +506,22 @@ public class SpellingTests
     [Test, NotInParallel("atspi")]
     public async Task AScreenReaderHearsAMisspelledWordOverAtSpi()
     {
-        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("AT-SPI is Linux only");
+        }
+
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SpellApp(Prose());
         app.Field.SetText("teh cat sat");
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = SpellApp.Width, Height = SpellApp.Height, Fonts = fonts, Render = false, Accessibility = true });
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = SpellApp.Width,
+            Height = SpellApp.Height,
+            Fonts = fonts,
+            Render = false,
+            Accessibility = true,
+        });
         host.Settle(3);
         await Assert.That(app.Field.SpellMarks!.Count).IsEqualTo(1);
         var (code, log) = AccessibilityTests.RunAtSpi(host, "spelling");
@@ -459,7 +555,8 @@ public class SpellingTests
         await Assert.That(host.Find("launch", Role.MenuItem)).IsNotNull();
         await Assert.That(Squiggles(host)).IsEqualTo(6); // lauch, wher, Teh, venu, teh, ofice
 
-        ImageDiff diff = Headless.CheckGolden(host, $"spelling-{(dark ? "dark" : "light")}@{scale:0}x", GalleryTests.Tolerance);
+        ImageDiff diff = Headless.CheckGolden(host, $"spelling-{(dark ? "dark" : "light")}@{scale:0}x",
+            GalleryTests.Tolerance);
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
 
         // Add to dictionary takes the squiggle away

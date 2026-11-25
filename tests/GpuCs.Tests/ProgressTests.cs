@@ -16,20 +16,31 @@ public class ProgressTests
 
     // A determinate bar at the top; below it a scroll view whose first row is the spinner (or an indeterminate
     // bar), with 20 rows after it to scroll it away.
-    private static (HeadlessHost Host, SceneApp App) Open(State s, FontLibrary fonts)
+    private static (HeadlessHost Host, SceneApp App) Open(State state, FontLibrary fonts)
     {
         var app = new SceneApp(ui =>
         {
             ui.Root.Padding(12).Gap(8);
-            ui.Progress(s.Value).Key(1).Width(200).Label("Upload");
+            ui.Progress(state.Value).Key(1).Width(200).Label("Upload");
             using (ui.Column().Key(2).Height(120).Scroll().Gap(4).Begin())
             {
-                using (ui.Row().Key(1).Height(30).Opacity(s.Faded ? 0 : 1).Begin())
+                using (ui.Row().Key(1).Height(30).Opacity(state.Faded ? 0 : 1).Begin())
                 {
-                    if (s.Spinner) ui.Spinner().Key(1).Label("Loading");
-                    if (s.Bar) ui.Progress().Key(2).Width(160).Label("Working");
+                    if (state.Spinner)
+                    {
+                        ui.Spinner().Key(1).Label("Loading");
+                    }
+
+                    if (state.Bar)
+                    {
+                        ui.Progress().Key(2).Width(160).Label("Working");
+                    }
                 }
-                for (int i = 0; i < 20; i++) ui.Text($"Row {i}").Key(10 + i).Height(24);
+
+                for (int i = 0; i < 20; i++)
+                {
+                    ui.Text($"Row {i}").Key(10 + i).Height(24);
+                }
             }
         });
         var host = new HeadlessHost(app, new HeadlessOptions { Width = 320, Height = 220, Fonts = fonts });
@@ -46,13 +57,19 @@ public class ProgressTests
     // Accent-coloured pixels in a row of the window, from x0 to x1.
     private static int AccentRun(RgbaImage image, int y, int x0, int x1)
     {
-        ColorF a = Theme.Dark.Accent;
+        ColorF accent = Theme.Dark.Accent;
         int count = 0;
         for (int x = x0; x < x1; x++)
         {
-            Span<byte> p = image.Pixel(x, y);
-            if (Math.Abs(p[0] - a.R * 255) < 30 && Math.Abs(p[1] - a.G * 255) < 30 && Math.Abs(p[2] - a.B * 255) < 30) count++;
+            Span<byte> pixel = image.Pixel(x, y);
+            if (Math.Abs(pixel[0] - accent.R * 255) < 30
+                && Math.Abs(pixel[1] - accent.G * 255) < 30
+                && Math.Abs(pixel[2] - accent.B * 255) < 30)
+            {
+                count++;
+            }
         }
+
         return count;
     }
 
@@ -60,8 +77,8 @@ public class ProgressTests
     public async Task AProgressBarSpringsToEachValue()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var s = new State { Spinner = false };
-        (HeadlessHost host, SceneApp app) = Open(s, fonts);
+        var state = new State { Spinner = false };
+        (HeadlessHost host, SceneApp app) = Open(state, fonts);
         using (host)
         {
             host.Settle();
@@ -71,7 +88,7 @@ public class ProgressTests
             int y = (int)bar.Bounds.Center.Y;
             await Assert.That(AccentRun(host.Capture(), y, 0, 320)).IsEqualTo(40); // 0.2 of 200 px
 
-            s.Value = 0.8f;
+            state.Value = 0.8f;
             app.Rerender();
             int frames = host.FramesRendered;
             host.Advance(1.0 / 30);
@@ -84,7 +101,7 @@ public class ProgressTests
             await Assert.That(host.Find("Upload", Role.ProgressBar).Value).IsEqualTo("0.8");
 
             // Out of range is clamped; idle afterwards is zero frames.
-            s.Value = 1.5f;
+            state.Value = 1.5f;
             app.Rerender();
             host.Settle();
             await Assert.That(host.Find("Upload", Role.ProgressBar).Value).IsEqualTo("1");
@@ -96,8 +113,8 @@ public class ProgressTests
     public async Task ASpinnerTurnsOnlyWhileItIsOnScreen()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var s = new State();
-        (HeadlessHost host, SceneApp app) = Open(s, fonts);
+        var state = new State();
+        (HeadlessHost host, SceneApp app) = Open(state, fonts);
         using (host)
         {
             host.Settle();
@@ -106,10 +123,10 @@ public class ProgressTests
             await Assert.That(spinner.Value).IsNull();
 
             // On screen: a frame per refresh, and it turns.
-            RgbaImage a = host.Capture();
+            RgbaImage firstShot = host.Capture();
             await Assert.That(FramesOver(host, 1)).IsGreaterThanOrEqualTo(60);
             host.Advance(0.2);
-            await Assert.That(ImageDiff.Compare(a, host.Capture(), 0).Within).IsFalse();
+            await Assert.That(ImageDiff.Compare(firstShot, host.Capture(), 0).Within).IsFalse();
 
             // Hidden window: no frames; shown again: frames.
             host.Post(new PlatformEvent { Kind = PlatformEventKind.Hidden });
@@ -119,11 +136,11 @@ public class ProgressTests
             await Assert.That(FramesOver(host, 1)).IsGreaterThanOrEqualTo(59);
 
             // At opacity 0: none.
-            s.Faded = true;
+            state.Faded = true;
             app.Rerender();
             host.Advance(0.5); // the fade
             await Assert.That(FramesOver(host, 1)).IsEqualTo(0);
-            s.Faded = false;
+            state.Faded = false;
             app.Rerender();
             await Assert.That(FramesOver(host, 1)).IsGreaterThanOrEqualTo(59);
 
@@ -138,7 +155,7 @@ public class ProgressTests
             await Assert.That(FramesOver(host, 1)).IsGreaterThanOrEqualTo(59);
 
             // Removed: it fades out, a few frames, and then none.
-            s.Spinner = false;
+            state.Spinner = false;
             app.Rerender();
             host.Pump();
             await Assert.That(FramesOver(host, 0.5)).IsLessThanOrEqualTo(8);
@@ -150,8 +167,8 @@ public class ProgressTests
     public async Task AnIndeterminateBarSlidesAcrossItsTrack()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var s = new State { Spinner = false, Bar = true };
-        (HeadlessHost host, SceneApp app) = Open(s, fonts);
+        var state = new State { Spinner = false, Bar = true };
+        (HeadlessHost host, SceneApp app) = Open(state, fonts);
         using (host)
         {
             host.Settle();
@@ -170,8 +187,9 @@ public class ProgressTests
                 left |= AccentRun(image, y, x0, x0 + 40) > 0;
                 right |= AccentRun(image, y, x1 - 40, x1) > 0;
             }
+
             await Assert.That(left && right).IsTrue();
-            s.Bar = false;
+            state.Bar = false;
             app.Rerender();
             host.Pump();
             await Assert.That(FramesOver(host, 0.5)).IsLessThanOrEqualTo(8);
@@ -182,12 +200,18 @@ public class ProgressTests
     // The top of the accent-coloured run in column x, between y0 and y1; -1 if none.
     private static int AccentTop(RgbaImage image, int x, int y0, int y1)
     {
-        ColorF a = Theme.Dark.Accent;
+        ColorF accent = Theme.Dark.Accent;
         for (int y = y0; y < y1; y++)
         {
-            Span<byte> p = image.Pixel(x, y);
-            if (Math.Abs(p[0] - a.R * 255) < 30 && Math.Abs(p[1] - a.G * 255) < 30 && Math.Abs(p[2] - a.B * 255) < 30) return y;
+            Span<byte> pixel = image.Pixel(x, y);
+            if (Math.Abs(pixel[0] - accent.R * 255) < 30
+                && Math.Abs(pixel[1] - accent.G * 255) < 30
+                && Math.Abs(pixel[2] - accent.B * 255) < 30)
+            {
+                return y;
+            }
         }
+
         return -1;
     }
 
@@ -201,15 +225,29 @@ public class ProgressTests
             renders++;
             ui.Root.Padding(20);
             using (ui.Row().Key(1).Gap(12).Padding(0, 10).AlignItems(Align.Center).Begin())
-                for (int d = 0; d < 3; d++)
-                    ui.Box().Key(d + 1).Size(10, 10).Radius(5).Fill(Theme.Dark.Accent).Bounce(1, 0.8f, d * 0.15f).Role(Role.Decoration);
+            {
+                for (int dot = 0; dot < 3; dot++)
+                {
+                    ui.Box()
+                        .Key(dot + 1)
+                        .Size(10, 10)
+                        .Radius(5)
+                        .Fill(Theme.Dark.Accent)
+                        .Bounce(1, 0.8f, dot * 0.15f)
+                        .Role(Role.Decoration);
+                }
+            }
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 120, Height = 80, Fonts = fonts });
         host.Settle();
         int rendered = renders;
         // Dots at x = 20, 42, 64 (10 wide, 12 apart), resting with their tops at y = 30.
         int[] rest = new int[3], high = new int[3];
-        for (int d = 0; d < 3; d++) rest[d] = high[d] = int.MaxValue;
+        for (int dot = 0; dot < 3; dot++)
+        {
+            rest[dot] = high[dot] = int.MaxValue;
+        }
+
         bool turns = false;
         int framesBefore = host.FramesRendered;
         for (int i = 0; i < 20; i++)
@@ -217,19 +255,21 @@ public class ProgressTests
             host.Advance(0.05);
             RgbaImage image = host.Capture();
             int[] top = new int[3];
-            for (int d = 0; d < 3; d++)
+            for (int dot = 0; dot < 3; dot++)
             {
-                top[d] = AccentTop(image, 25 + d * 22, 0, 80);
-                high[d] = Math.Min(high[d], top[d]);
+                top[dot] = AccentTop(image, 25 + dot * 22, 0, 80);
+                high[dot] = Math.Min(high[dot], top[dot]);
             }
             // At some moment the first dot is up while the last is still down: they take turns.
             turns |= top[0] <= 26 && top[2] == 30;
         }
-        for (int d = 0; d < 3; d++)
+
+        for (int dot = 0; dot < 3; dot++)
         {
-            await Assert.That(high[d]).IsLessThanOrEqualTo(24); // lifted by 0.8 of 10 px, give or take a pixel
-            await Assert.That(high[d]).IsGreaterThanOrEqualTo(21);
+            await Assert.That(high[dot]).IsLessThanOrEqualTo(24); // lifted by 0.8 of 10 px, give or take a pixel
+            await Assert.That(high[dot]).IsGreaterThanOrEqualTo(21);
         }
+
         await Assert.That(turns).IsTrue();
         await Assert.That(host.FramesRendered - framesBefore).IsGreaterThanOrEqualTo(59);
         await Assert.That(renders).IsEqualTo(rendered);
@@ -241,8 +281,8 @@ public class ProgressTests
     public async Task ASpinnerRunningAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var s = new State { Bar = true };
-        (HeadlessHost host, _) = Open(s, fonts);
+        var state = new State { Bar = true };
+        (HeadlessHost host, _) = Open(state, fonts);
         using (host)
         {
             host.Advance(1);

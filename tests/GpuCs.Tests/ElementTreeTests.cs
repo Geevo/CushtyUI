@@ -4,8 +4,8 @@ using GpuCs.Diagnostics;
 using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Platform;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
@@ -17,16 +17,26 @@ internal sealed class CompositorSink : ICompositorSink
     public readonly Compositor Compositor = new();
     public int Creates, Removes, Orders, Sets, Animates;
 
-    public void Send(in CompositorCommand c)
+    public void Send(in CompositorCommand command)
     {
-        Compositor.Apply(c);
-        switch (c.Kind)
+        Compositor.Apply(command);
+        switch (command.Kind)
         {
-            case CommandKind.CreateVisual: Creates++; break;
-            case CommandKind.RemoveVisual: Removes++; break;
-            case CommandKind.SetOrder: Orders++; break;
-            case CommandKind.SetProperty when c.SpringDuration > 0: Animates++; break;
-            case CommandKind.SetProperty: Sets++; break;
+            case CommandKind.CreateVisual:
+                Creates++;
+                break;
+            case CommandKind.RemoveVisual:
+                Removes++;
+                break;
+            case CommandKind.SetOrder:
+                Orders++;
+                break;
+            case CommandKind.SetProperty when command.SpringDuration > 0:
+                Animates++;
+                break;
+            case CommandKind.SetProperty:
+                Sets++;
+                break;
         }
     }
 
@@ -44,7 +54,11 @@ public class ElementTreeTests
     private static RectF Rect(ElementTree<Msg> tree, params int[] path)
     {
         int id = ElementTree<Msg>.RootVisualId;
-        foreach (int i in path) id = tree.ChildAt(id, i);
+        foreach (int child in path)
+        {
+            id = tree.ChildAt(id, child);
+        }
+
         return tree.LayoutRect(id);
     }
 
@@ -75,6 +89,7 @@ public class ElementTreeTests
             ui.Box().Grow(1);
             ui.Box().Width(Length.Fill(2));
         }
+
         tree.Update(ui, 0);
 
         await Assert.That(Rect(tree, 0, 0)).IsEqualTo(new RectF(0, 0, 100, 50));
@@ -93,6 +108,7 @@ public class ElementTreeTests
             ui.Box().Size(50, 40);
             ui.Box().Size(50, 60);
         }
+
         tree.Update(ui, 0);
 
         await Assert.That(Rect(tree, 0, 0)).IsEqualTo(new RectF(0, 40, 50, 20));
@@ -111,6 +127,7 @@ public class ElementTreeTests
             ui.Box().Size(10, 30);
             ui.Box().Size(20, 10);
         }
+
         tree.Update(ui, 0);
         await Assert.That(Rect(tree, 0)).IsEqualTo(new RectF(0, 0, 8 + 10 + 4 + 20 + 8, 8 + 30 + 8));
     }
@@ -125,6 +142,7 @@ public class ElementTreeTests
             ui.Box().Size(15, 15).Absolute(30, 40);
             ui.Box().Height(10);
         }
+
         tree.Update(ui, 0);
         await Assert.That(Rect(tree, 0, 0)).IsEqualTo(new RectF(40, 50, 15, 15));
         await Assert.That(Rect(tree, 0, 1)).IsEqualTo(new RectF(10, 10, 180, 10)); // unaffected by the absolute sibling
@@ -141,6 +159,7 @@ public class ElementTreeTests
             ui.Box().Grow().MaxWidth(200).Height(10);
             ui.Box().Width(5).MinWidth(50).Height(10);
         }
+
         tree.Update(ui, 0);
         await Assert.That(Rect(tree, 0, 0).Width).IsEqualTo(200f);
         await Assert.That(Rect(tree, 0, 1).Width).IsEqualTo(50f);
@@ -150,7 +169,10 @@ public class ElementTreeTests
     {
         ui.Reset(400, 1000);
         ui.Root.Gap(2);
-        foreach (int k in keys) ui.Box().Key(k).Height(10).Fill(new ColorF(k / 10f, 0, 0));
+        foreach (int key in keys)
+        {
+            ui.Box().Key(key).Height(10).Fill(new ColorF(key / 10f, 0, 0));
+        }
     }
 
     [Test]
@@ -201,7 +223,10 @@ public class ElementTreeTests
             ui.Reset(100, 100);
             ui.Box().Height(10);
             for (int i = 0; i < 2; i++)
+            {
                 ui.Box().Height(i == 0 ? second : 5);
+            }
+
             tree.Update(ui, 0);
         }
 
@@ -264,17 +289,20 @@ public class ElementTreeTests
     {
         ui.Reset(1600, 1200);
         ui.Root.Padding(8).Gap(2);
-        for (int r = 0; r < rows; r++)
+        for (int row = 0; row < rows; row++)
         {
-            using (ui.Row().Key(r).Gap(2).Height(20).Begin())
+            using (ui.Row().Key(row).Gap(2).Height(20).Begin())
             {
-                for (int c = 0; c < cols; c++)
+                for (int column = 0; column < cols; column++)
                 {
-                    int i = r * cols + c;
-                    var cell = ui.Box().Key(c).Grow().Radius(3)
-                        .Fill(i == highlight ? new ColorF(1, 0.5f, 0) : new ColorF(0.2f, 0.3f, 0.4f))
+                    int index = row * cols + column;
+                    var cell = ui.Box().Key(column).Grow().Radius(3)
+                        .Fill(index == highlight ? new ColorF(1, 0.5f, 0) : new ColorF(0.2f, 0.3f, 0.4f))
                         .HoverFill(new ColorF(0.3f, 0.4f, 0.5f)).OnClick(Msg.Toggle);
-                    if (i == 0 && wideCell > 0) cell.MinWidth(wideCell);
+                    if (index == 0 && wideCell > 0)
+                    {
+                        cell.MinWidth(wideCell);
+                    }
                 }
             }
         }
@@ -288,7 +316,12 @@ public class ElementTreeTests
         RenderGrid(ui, 40, 25); // 1,000 cells + 40 rows + root
         tree.Update(ui, 0);
         await Assert.That(tree.NodeCount).IsEqualTo(1041);
-        for (int i = 0; i < 3; i++) { RenderGrid(ui, 40, 25); tree.Update(ui, 0); } // warm-up
+        // Warm-up.
+        for (int i = 0; i < 3; i++)
+        {
+            RenderGrid(ui, 40, 25);
+            tree.Update(ui, 0);
+        }
 
         using var noGc = NoGc.Region();
 
@@ -298,6 +331,7 @@ public class ElementTreeTests
             RenderGrid(ui, 40, 25);
             tree.Update(ui, i);
         }
+
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         await Allocations.AssertNone(allocated);
@@ -311,7 +345,12 @@ public class ElementTreeTests
     public async Task ChangingAndToggling1000NodesAllocatesNothing()
     {
         var (tree, ui, _) = Make();
-        for (int i = 0; i < 4; i++) { RenderGrid(ui, 40, 25, highlight: i, wideCell: i % 2 == 0 ? 80 : -1); tree.Update(ui, i); }
+        for (int i = 0; i < 4; i++)
+        {
+            RenderGrid(ui, 40, 25, highlight: i, wideCell: i % 2 == 0 ? 80 : -1);
+            tree.Update(ui, i);
+        }
+
         using var noGc = NoGc.Region();
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 100; i++)
@@ -320,6 +359,7 @@ public class ElementTreeTests
             tree.Update(ui, i);
             tree.PointerMove(tree.ChildAt(tree.ChildAt(1, i % 40), i % 25), i);
         }
+
         await Allocations.AssertNone(GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
@@ -355,13 +395,17 @@ public class ElementTreeTests
     public async Task AnimatedElementsSpringToNewLayoutAndChildrenFollow()
     {
         var (tree, ui, sink) = Make();
-        void Render(float h)
+        void Render(float height)
         {
             ui.Reset(400, 400);
-            using (ui.Column().Key(1).Height(h).Animate(SpringSpec.Snappy).Begin())
+            using (ui.Column().Key(1).Height(height).Animate(SpringSpec.Snappy).Begin())
+            {
                 ui.Box().Key(2).Height(10);
+            }
+
             ui.Box().Key(3).Height(10); // pushed down by the animated sibling, not animated itself
         }
+
         Render(50);
         tree.Update(ui, 0);
         sink.ResetCounts();
@@ -384,10 +428,14 @@ public class ElementTreeTests
         ui.Reset(400, 400);
         ui.Root.Padding(20);
         using (ui.Column().Key(1).Height(100).Animate(SpringSpec.Snappy).Begin())
+        {
             ui.Box().Key(2).Height(10);
+        }
+
         ui.Box().Key(3).Height(10);
         tree.Update(ui, 0);
-        await Assert.That(sink.Animates).IsEqualTo(3); // column moves, its child inherits the spring, the sibling moves too
+        // The column moves, its child inherits the spring, the sibling moves too.
+        await Assert.That(sink.Animates).IsEqualTo(3);
     }
 
     [Test]
@@ -410,7 +458,10 @@ public class ElementTreeTests
     {
         ui.Reset(400, 400);
         using (ui.Row().Key(1).Size(100, 40).Fill(ColorF.White).HoverFill(ColorF.Black).OnClick(Msg.Toggle).Begin())
+        {
             ui.Box().Key(2).Size(10, 10).Fill(new ColorF(1, 0, 0)); // inner child: clicks bubble to the row
+        }
+
         ui.Box().Key(3).Size(50, 50).OnClick(Msg.Remove);
     }
 
@@ -424,8 +475,8 @@ public class ElementTreeTests
 
         await Assert.That(tree.PointerDown(inner, 0)).IsTrue();
         await Assert.That(tree.PressedVisualId).IsEqualTo(row);
-        await Assert.That(tree.PointerUp(inner, 0, out Msg m)).IsTrue();
-        await Assert.That(m).IsEqualTo(Msg.Toggle);
+        await Assert.That(tree.PointerUp(inner, 0, out Msg message)).IsTrue();
+        await Assert.That(message).IsEqualTo(Msg.Toggle);
     }
 
     [Test]
@@ -477,6 +528,7 @@ public class ElementTreeTests
             ui.Box().Key(2).Height(20).Fill(new ColorF(1, 0, 0));
             ui.Box().Key(3).Height(20).Fill(new ColorF(0, 1, 0)).Border(1, ColorF.White);
         }
+
         tree.Update(ui, 0);
         var scene = new SceneT();
         sink.Compositor.BuildScene(scene, 0);
@@ -491,6 +543,7 @@ public class ElementTreeTests
             ui.Box().Key(3).Height(20).Fill(new ColorF(0, 1, 0)).Border(1, ColorF.White);
             ui.Box().Key(2).Height(20).Fill(new ColorF(1, 0, 0));
         }
+
         tree.Update(ui, 0);
         sink.Compositor.BuildScene(scene, 0);
         await Assert.That(scene.Quads[0].Background.Y).IsEqualTo(1f); // green first
@@ -516,6 +569,7 @@ public class ElementTreeTests
             ui.Box().Grow();
             ui.Box().Grow();
         }
+
         tree.Update(ui, 0);
         await Assert.That(Rect(tree, 0, 1).X).IsEqualTo(100f / 3);
     }
@@ -527,17 +581,18 @@ public class ElementTreeTests
     {
         var tree = new ElementTree<Msg>(new CompositorSink());
         var ui = new Ui<Msg>();
-        long a = 1L << 40, b = 2L << 40; // the same low 32 bits
+        long firstKey = 1L << 40, secondKey = 2L << 40; // the same low 32 bits
         void Describe(bool swapped)
         {
             ui.Reset(400, 100);
             using (ui.Column().Key(1).Begin())
             {
-                ui.Box().Key(swapped ? b : a).Size(10, 10);
-                ui.Box().Key(swapped ? a : b).Size(20, 20);
+                ui.Box().Key(swapped ? secondKey : firstKey).Size(10, 10);
+                ui.Box().Key(swapped ? firstKey : secondKey).Size(20, 20);
                 ui.Box().Key(0).Size(30, 30); // an int key 0 is not the long key 0 << 40
             }
         }
+
         Describe(false);
         tree.Update(ui, 0);
         int col = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);

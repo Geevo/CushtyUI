@@ -20,13 +20,18 @@ public class MultilineFieldTests
         {
             ui.Root.Padding(10).Gap(10);
             Element<FMsg> field = ui.TextField(Notes, "Notes").Key(1).Width(300);
-            if (height is float h) field.Height(h);
+            if (height is float fixedHeight)
+            {
+                field.Height(fixedHeight);
+            }
+
             ui.Text("Below").Key(2);
         }
         protected override void Update(UiContext ui, FMsg msg) { }
     }
 
-    private static string Lines(int from, int to) => string.Join('\n', Enumerable.Range(from, to - from + 1).Select(i => $"Line {i}"));
+    private static string Lines(int from, int to) =>
+        string.Join('\n', Enumerable.Range(from, to - from + 1).Select(index => $"Line {index}"));
 
     [Test]
     public async Task AFieldWithAHeightScrollsToTheCaretAndTakesTheWheel()
@@ -69,8 +74,12 @@ public class MultilineFieldTests
         for (int y = (int)box.Y + 3; y < (int)box.Bottom - 3; y++)
         {
             Span<byte> bar = image.Pixel((int)box.Right - 5, y), fill = image.Pixel((int)box.Right - 40, y);
-            if (Math.Abs(bar[0] - fill[0]) + Math.Abs(bar[1] - fill[1]) + Math.Abs(bar[2] - fill[2]) > 30) rows++;
+            if (Math.Abs(bar[0] - fill[0]) + Math.Abs(bar[1] - fill[1]) + Math.Abs(bar[2] - fill[2]) > 30)
+            {
+                rows++;
+            }
         }
+
         return rows;
     }
 
@@ -124,15 +133,22 @@ public class MultilineFieldTests
             ui.TextField(Box, "Message").Key("box").Width(300).Label("Message").OnKey(Keys, new SubMsg(1));
         }
 
-        protected override void Update(UiContext ui, SubMsg m)
+        protected override void Update(UiContext ui, SubMsg message)
         {
-            if (m.Act != 1) return;
+            if (message.Act != 1)
+            {
+                return;
+            }
+
             if (Keys.Is(GpuCs.Platform.Keys.Enter))
             {
                 Sent.Add(Box.Text.ToString());
                 Box.SetText("");
             }
-            else Keys.Handled = false;
+            else
+            {
+                Keys.Handled = false;
+            }
         }
     }
 }

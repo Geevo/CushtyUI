@@ -2,10 +2,10 @@ using GpuCs.Compositing;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Imaging;
-using GpuCs.Platform.Sdl3;
 using GpuCs.Platform;
-using GpuCs.Text.FreeType;
+using GpuCs.Platform.Sdl3;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
@@ -15,21 +15,27 @@ internal static class TestImages
 {
     public static string PathOf(string name) => Path.Combine(AppContext.BaseDirectory, "Images", name);
 
-    private static readonly Lazy<ImageSource> s_photo = new(() => Ready(ImageSource.Load(PathOf("photo.jpg"))));
-    private static readonly Lazy<ImageSource> s_badge = new(() => Ready(ImageSource.Load(PathOf("badge.png"))));
+    private static readonly Lazy<ImageSource> LazyPhoto = new(() => Ready(ImageSource.Load(PathOf("photo.jpg"))));
+    private static readonly Lazy<ImageSource> LazyBadge = new(() => Ready(ImageSource.Load(PathOf("badge.png"))));
 
-    /// <summary>600×400 JPEG: sky, sun, hills, and a block of 1 px stripes that aliases if drawn small without mips.</summary>
-    public static ImageSource Photo => s_photo.Value;
+    /// <summary>
+    /// 600×400 JPEG: sky, sun, hills, and a block of 1 px stripes that aliases if drawn small without mips.
+    /// </summary>
+    public static ImageSource Photo => LazyPhoto.Value;
 
     /// <summary>64×64 PNG with soft, partly transparent edges.</summary>
-    public static ImageSource Badge => s_badge.Value;
+    public static ImageSource Badge => LazyBadge.Value;
 
     public static void InstallDecoder() => ImageSource.InstallDefaultDecoder(SdlImage.TryCreate());
 
-    private static ImageSource Ready(ImageSource s)
+    private static ImageSource Ready(ImageSource source)
     {
-        if (!s.Wait(TimeSpan.FromSeconds(10)) || s.State != ImageState.Ready) throw new InvalidOperationException(s.ToString());
-        return s;
+        if (!source.Wait(TimeSpan.FromSeconds(10)) || source.State != ImageState.Ready)
+        {
+            throw new InvalidOperationException(source.ToString());
+        }
+
+        return source;
     }
 
     static TestImages() => InstallDecoder();
@@ -37,8 +43,9 @@ internal static class TestImages
 
 public class ImageTests
 {
-    private static HeadlessHost Host(Action<Ui<Msg>> render, int w = 400, int h = 300, bool gpu = true, FontLibrary? fonts = null) =>
-        new(new SceneApp(render), new HeadlessOptions { Width = w, Height = h, Fonts = fonts, Render = gpu });
+    private static HeadlessHost Host(Action<Ui<Msg>> render, int width = 400, int height = 300, bool gpu = true,
+        FontLibrary? fonts = null) =>
+        new(new SceneApp(render), new HeadlessOptions { Width = width, Height = height, Fonts = fonts, Render = gpu });
 
     [Test]
     public async Task JpegAndPngDecodeOffThreadWithAMipChain()
@@ -50,21 +57,30 @@ public class ImageTests
         await Assert.That(photo.PixelHeight).IsEqualTo(400);
         // 600 → 300 → 150 → 75 → 38 → 19 → 10 → 5 → 3 → 2 → 1
         ReadOnlySpan<ImageLevel> levels = photo.Levels;
-        int count = levels.Length, w1 = levels[1].Width, h1 = levels[1].Height, wl = levels[^1].Width, hl = levels[^1].Height;
+        int count = levels.Length;
+        int w1 = levels[1].Width, h1 = levels[1].Height, wl = levels[^1].Width, hl = levels[^1].Height;
         await Assert.That(count).IsEqualTo(10);
         await Assert.That((w1, h1)).IsEqualTo((300, 200));
         await Assert.That((wl, hl)).IsEqualTo((2, 1));
 
         // Premultiplied: a half-transparent pixel's colour is at most its alpha.
         ImageSource badge = TestImages.Badge;
-        byte[] p = badge.Levels[0].Pixels;
+        byte[] pixels = badge.Levels[0].Pixels;
         int premultipliedOk = 0, partial = 0;
-        for (int i = 0; i < p.Length; i += 4)
+        for (int i = 0; i < pixels.Length; i += 4)
         {
-            if (p[i + 3] is 0 or 255) continue;
+            if (pixels[i + 3] is 0 or 255)
+            {
+                continue;
+            }
+
             partial++;
-            if (p[i] <= p[i + 3] && p[i + 1] <= p[i + 3] && p[i + 2] <= p[i + 3]) premultipliedOk++;
+            if (pixels[i] <= pixels[i + 3] && pixels[i + 1] <= pixels[i + 3] && pixels[i + 2] <= pixels[i + 3])
+            {
+                premultipliedOk++;
+            }
         }
+
         await Assert.That(partial).IsGreaterThan(100);
         await Assert.That(premultipliedOk).IsEqualTo(partial);
     }
@@ -138,7 +154,11 @@ public class ImageTests
 
         // A window showing it while it loads renders once more when it is ready.
         using ImageSource badge = ImageSource.Load(TestImages.PathOf("badge.png"));
-        var shows = new SceneApp(ui => { ui.Root.AlignItems(Align.Start); ui.Image(badge).Key(1).Label("Badge"); });
+        var shows = new SceneApp(ui =>
+        {
+            ui.Root.AlignItems(Align.Start);
+            ui.Image(badge).Key(1).Label("Badge");
+        });
         using var other = new HeadlessHost(shows, new HeadlessOptions { Width = 300, Height = 200, Render = false });
         await Assert.That(badge.Wait(TimeSpan.FromSeconds(10))).IsTrue();
         other.Settle();
@@ -159,7 +179,9 @@ public class ImageTests
         await Assert.That(unnamed[0].Key).IsEqualTo(1);
     }
 
-    /// <summary>The fit modes, rounded corners, alpha over a fill, opacity, and a photo drawn at a quarter of its size.</summary>
+    /// <summary>
+    /// The fit modes, rounded corners, alpha over a fill, opacity, and a photo drawn at a quarter of its size.
+    /// </summary>
     internal static void Gallery(Ui<Msg> ui)
     {
         ColorF frame = new(0.2f, 0.21f, 0.26f);
@@ -171,12 +193,16 @@ public class ImageTests
             ui.Image(TestImages.Photo).Size(120, 60).Fill(frame).Fit(ImageFit.Fill);
             ui.Image(TestImages.Photo).Size(120, 60).Fill(frame).Fit(ImageFit.None);
         }
+
         using (ui.Row().Gap(10).AlignItems(Align.Center).Begin())
         {
             ui.Image(TestImages.Photo).Size(150, 100).Fit(ImageFit.Cover).Radius(20);
             ui.Image(TestImages.Photo).Width(150); // a quarter: mip level 2, the stripes average to grey
             using (ui.Box().Size(80, 80).Fill(new ColorF(0.1f, 0.6f, 0.4f)).Center().Begin())
+            {
                 ui.Image(TestImages.Badge);
+            }
+
             ui.Image(TestImages.Badge).Size(48, 48).Opacity(0.5f).Radius(24);
         }
     }
@@ -184,7 +210,7 @@ public class ImageTests
     [Test]
     public async Task ImagesMatchTheirGolden()
     {
-        using var host = Host(Gallery, w: 560, h: 210);
+        using var host = Host(Gallery, width: 560, height: 210);
         host.Settle();
         await Assert.That(host.Compositor.LastImageCount).IsEqualTo(8);
         ImageDiff diff = Headless.CheckGolden(host, "images");
@@ -196,17 +222,20 @@ public class ImageTests
     {
         // The stripe block (pixels 40..219 × 40..160 in the photo) drawn at 1/4 must come out an even grey:
         // point sampling level 0 would give black and white columns.
-        using var host = Host(ui => ui.Image(TestImages.Photo).Width(150), w: 150, h: 100);
+        using var host = Host(ui => ui.Image(TestImages.Photo).Width(150), width: 150, height: 100);
         host.Settle();
         RgbaImage image = host.Capture();
         int min = 255, max = 0;
         for (int y = 14; y < 36; y++)
+        {
             for (int x = 14; x < 50; x++)
             {
-                int g = image.Pixels[(y * image.Width + x) * 4 + 1];
-                min = Math.Min(min, g);
-                max = Math.Max(max, g);
+                int green = image.Pixels[(y * image.Width + x) * 4 + 1];
+                min = Math.Min(min, green);
+                max = Math.Max(max, green);
             }
+        }
+
         await Assert.That(max - min).IsLessThan(40);
         await Assert.That(min).IsGreaterThan(90);
     }
@@ -215,24 +244,29 @@ public class ImageTests
     [NotInParallel] // allocation counters
     public async Task RedrawingAndResizingImagesAllocatesNothing()
     {
-        using var host = Host(Gallery, w: 560, h: 210);
+        using var host = Host(Gallery, width: 560, height: 210);
         host.Settle();
         long worst = 0;
         int frames = 0;
         for (int round = 0; round < 8; round++)
         {
-            int w = round % 2 == 0 ? 600 : 560;
-            host.Post(new PlatformEvent { Kind = PlatformEventKind.Resized, Width = w, Height = 210, Scale = 1 });
+            int width = round % 2 == 0 ? 600 : 560;
+            host.Post(new PlatformEvent { Kind = PlatformEventKind.Resized, Width = width, Height = 210, Scale = 1 });
             int start = host.FramesRendered;
             for (int i = 0; i < 10; i++)
             {
                 host.Clock.Set(host.Now + 1.0 / 60);
                 host.Compositor.Invalidate(); // redraw every step, not just after the resize
                 host.Pump();
-                if (round >= 2 && host.FramesRendered > start + i) worst = Math.Max(worst, host.LastFrameAllocatedBytes);
+                if (round >= 2 && host.FramesRendered > start + i)
+                {
+                    worst = Math.Max(worst, host.LastFrameAllocatedBytes);
+                }
             }
+
             frames += host.FramesRendered - start;
         }
+
         await Assert.That(frames).IsGreaterThan(60);
         await Assert.That(host.Compositor.LastImageCount).IsEqualTo(8);
         await Allocations.AssertNone(worst);
@@ -245,13 +279,19 @@ public class ImageTests
         using var host = Host(ui =>
         {
             using (var rows = ui.Column().Key(1).Grow().Virtualize(200, 60).Gap(4).Begin())
+            {
                 for (int i = rows.First; i < rows.End; i++)
+                {
                     using (ui.Row().Key(i).Height(60).Gap(8).Begin())
                     {
-                        ui.Image(i % 2 == 0 ? TestImages.Photo : TestImages.Badge).Size(90, 60).Fit(ImageFit.Cover).Radius(6);
+                        ui.Image(i % 2 == 0 ? TestImages.Photo : TestImages.Badge)
+                            .Size(90, 60)
+                            .Fit(ImageFit.Cover).Radius(6);
                         ui.Box().Grow().Height(60).Fill(Scenes.Panel);
                     }
-        }, w: 300, h: 300);
+                }
+            }
+        }, width: 300, height: 300);
         host.Settle();
         long worstFrame = 0;
         for (int i = 0; i < 240; i++)
@@ -259,8 +299,12 @@ public class ImageTests
             host.Wheel(100, 150, 0, i < 120 ? 40 : -40);
             host.Clock.Set(host.Now + 1.0 / 60);
             host.Pump();
-            if (i >= 20) worstFrame = Math.Max(worstFrame, host.LastFrameAllocatedBytes);
+            if (i >= 20)
+            {
+                worstFrame = Math.Max(worstFrame, host.LastFrameAllocatedBytes);
+            }
         }
+
         await Assert.That(host.Compositor.LastImageCount).IsGreaterThan(3);
         await Allocations.AssertNone(worstFrame);
     }
@@ -298,15 +342,20 @@ public class ImageTests
     [Test]
     public async Task AnSvgThatStatesItsSizeGetsTheViewBoxItImplies()
     {
-        await Assert.That(WithViewBox("<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20px\"><rect width=\"100%\" height=\"100%\"/></svg>"))
-            .IsEqualTo("<?xml version=\"1.0\"?><svg viewBox=\"0 0 40 20\" xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20px\"><rect width=\"100%\" height=\"100%\"/></svg>");
+        await Assert.That(WithViewBox("<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\" "
+                + "width=\"40\" height=\"20px\"><rect width=\"100%\" height=\"100%\"/></svg>"))
+            .IsEqualTo("<?xml version=\"1.0\"?><svg viewBox=\"0 0 40 20\" xmlns=\"http://www.w3.org/2000/svg\" "
+                + "width=\"40\" height=\"20px\"><rect width=\"100%\" height=\"100%\"/></svg>");
         await Assert.That(WithViewBox("<svg width=\"40\" height=\"20\" viewBox=\"0 0 4 2\"></svg>")).IsNull();
         await Assert.That(WithViewBox("<svg width=\"50%\" height=\"20\"></svg>")).IsNull();
         await Assert.That(WithViewBox("<svg></svg>")).IsNull();
         await Assert.That(WithViewBox("\u0089PNG")).IsNull();
     }
 
-    // ---- SVG without a viewBox ---------------------------------------------------------------------------------------
+    // ---- SVG without a viewBox --------------------------------------------------------------------------------------
 
-    private static string? WithViewBox(string svg) => SvgViewBox.Add(System.Text.Encoding.UTF8.GetBytes(svg)) is { } b ? System.Text.Encoding.UTF8.GetString(b) : null;
+    private static string? WithViewBox(string svg) =>
+        SvgViewBox.Add(System.Text.Encoding.UTF8.GetBytes(svg)) is { } bytes
+            ? System.Text.Encoding.UTF8.GetString(bytes)
+            : null;
 }

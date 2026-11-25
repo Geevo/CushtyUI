@@ -3,8 +3,8 @@ using GpuCs.Compositing;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Platform;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
@@ -22,17 +22,26 @@ public class HeadlessScriptTests
         var app = new SceneApp(ui =>
         {
             using (ui.Row().Key(1).Padding(20).Gap(8).Begin())
+            {
                 for (int i = 0; i < 4; i++)
+                {
                     ui.Box().Key(i + 1).Size(32, 32).Fill(ui.Theme.Accent).OnClick(Msg.None); // no name
-        }) { Theme = Theme.System };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+                }
+            }
+        })
+        { Theme = Theme.System };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
         host.Settle();
         var output = new StringWriter();
-        int code = HeadlessScript.Execute(host, new StringReader("sweep 300x200 400x200\n"), output, interactive: false);
+        int code = HeadlessScript.Execute(host, new StringReader("sweep 300x200 400x200\n"), output,
+            interactive: false);
         string text = output.ToString();
         Console.WriteLine(text);
         await Assert.That(code).IsEqualTo(1);
-        await Assert.That(text).Contains("line 1: 1 problem(s):\n[300x200 light+dark, 400x200 light+dark] tests/GpuCs.Tests/HeadlessScriptTests.cs:");
+        await Assert.That(text).Contains(
+            "line 1: 1 problem(s):\n[300x200 light+dark, 400x200 light+dark] "
+                + "tests/GpuCs.Tests/HeadlessScriptTests.cs:");
         await Assert.That(text).Contains("unnamed: Box ");
         await Assert.That(text).Contains("(4 alike)");
     }
@@ -51,11 +60,14 @@ public class HeadlessScriptTests
                 ui.TextField(email, "name@example.com").Key(1).Width(240).Label("Email address");
                 ui.Button(Msg.None, "Send invite").Key(2);
             }
-        }) { Theme = Theme.Light };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        })
+        { Theme = Theme.Light };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
         host.Settle();
         var output = new StringWriter();
-        int code = HeadlessScript.Execute(host, new StringReader("type \"pat@example.com\"\n"), output, interactive: false);
+        int code = HeadlessScript.Execute(host, new StringReader("type \"pat@example.com\"\n"), output,
+            interactive: false);
         string text = output.ToString();
         Console.WriteLine(text);
         await Assert.That(code).IsEqualTo(1);
@@ -63,7 +75,8 @@ public class HeadlessScriptTests
         await Assert.That(text).Contains("textfield \"Email address\"");
 
         output = new StringWriter();
-        code = HeadlessScript.Execute(host, new StringReader("click \"Email address\"\ntype \"pat@example.com\"\n"), output, interactive: false);
+        code = HeadlessScript.Execute(host,
+            new StringReader("click \"Email address\"\ntype \"pat@example.com\"\n"), output, interactive: false);
         await Assert.That(code).IsEqualTo(0);
         await Assert.That(email.Value).IsEqualTo("pat@example.com");
     }
@@ -77,10 +90,16 @@ public class HeadlessScriptTests
         var app = new SceneApp(ui =>
         {
             using (ui.Column().Key(1).Grow().Fill(ui.Theme.Background).Padding(20).Gap(8).Begin())
+            {
                 for (int i = 0; i < 4; i++)
+                {
                     ui.Text($"Row {i}").Key(i + 1).TextColor(ui.Theme.MutedText.WithAlpha(0.3f));
-        }) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+                }
+            }
+        })
+        { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
         host.Settle();
         var output = new StringWriter();
         HeadlessScript.Execute(host, new StringReader("check\n"), output, interactive: false);
@@ -97,9 +116,11 @@ public class HeadlessScriptTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui => ui.Button(Msg.None, "Save").Key(1));
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
         var output = new StringWriter();
-        HeadlessScript.Execute(host, new StringReader("click \"Sned\"\nclick \"Save\"\n"), output, interactive: true, echo: true);
+        HeadlessScript.Execute(host, new StringReader("click \"Sned\"\nclick \"Save\"\n"), output,
+            interactive: true, echo: true);
         string log = output.ToString();
         await Assert.That(log).Contains("> click \"Sned\"\nerror: ");
         await Assert.That(log).EndsWith("> click \"Save\"\nok\n".ReplaceLineEndings());
@@ -115,21 +136,41 @@ public class HeadlessScriptTests
         {
             bool narrow = ui.Below(500);
             using (ui.Row().Key(1).Gap(8).Begin())
+            {
                 ui.Text(ui.ByWidth(450, "S", 700, "M", "L")).Key(narrow ? 2 : 1);
-        }) { Theme = Theme.System };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 300, MinWidth = 400, MinHeight = 200, Fonts = fonts, Render = false });
+            }
+        })
+        { Theme = Theme.System };
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = 600,
+            Height = 300,
+            MinWidth = 400,
+            MinHeight = 200,
+            Fonts = fonts,
+            Render = false,
+        });
         host.Settle();
         await Assert.That(string.Join(",", host.Breakpoints.ToArray())).IsEqualTo("450,500,700");
         // Asked again each render, it is remembered once.
-        for (int i = 0; i < 5; i++) { app.Rerender(); host.Advance(1.0 / 60); }
+        for (int i = 0; i < 5; i++)
+        {
+            app.Rerender();
+            host.Advance(1.0 / 60);
+        }
+
         await Assert.That(string.Join(",", host.Breakpoints.ToArray())).IsEqualTo("450,500,700");
 
         var output = new StringWriter();
         HeadlessScript.Execute(host, new StringReader("sweep light\n"), output, interactive: false);
         string text = output.ToString();
         Console.WriteLine(text);
-        foreach (string label in (string[])["400x200", "449x300", "450x300", "499x300", "500x300", "699x300", "700x300", "600x300"])
+        string[] labels = ["400x200", "449x300", "450x300", "499x300", "500x300", "699x300", "700x300", "600x300"];
+        foreach (string label in labels)
+        {
             await Assert.That(text).Contains($"{label} light: no problems");
+        }
+
         await Assert.That(host.Ui.Width).IsEqualTo(600);
     }
 
@@ -154,11 +195,12 @@ public class HeadlessScriptTests
             host.Settle();
             await Assert.That(host.Find("Far down").Bounds.Y).IsGreaterThan(300);
             var output = new StringWriter();
-            int code = HeadlessScript.Execute(host, new StringReader($"shot {path} \"Far down\" pad=10\n"), output, interactive: false);
+            int code = HeadlessScript.Execute(host, new StringReader($"shot {path} \"Far down\" pad=10\n"), output,
+                interactive: false);
             Console.WriteLine(output);
             await Assert.That(code).IsEqualTo(0);
-            RectF b = host.Find("Far down").Bounds;
-            await Assert.That(b.Y >= 0 && b.Bottom <= 300).IsTrue();
+            RectF bounds = host.Find("Far down").Bounds;
+            await Assert.That(bounds.Y >= 0 && bounds.Bottom <= 300).IsTrue();
             RgbaImage shot = Png.Load(path);
             await Assert.That((shot.Width, shot.Height)).IsEqualTo((140, 60));
             // The middle is the element's red.
@@ -166,7 +208,8 @@ public class HeadlessScriptTests
             await Assert.That(shot.Pixels[mid] > 200 && shot.Pixels[mid + 1] < 40).IsTrue();
 
             // What a screen reader asks for (AT-SPI's ScrollTo) does the same.
-            using var again = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+            using var again = new HeadlessHost(app,
+                new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
             again.Settle();
             await Assert.That(((ISemanticActions)app).ScrollIntoView(again.Find("Far down").VisualId)).IsTrue();
             again.Settle();
@@ -182,9 +225,11 @@ public class HeadlessScriptTests
     public async Task TheScriptResizesAndSwitchesTheme()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using var host = new HeadlessHost(new ElementChecksTests.PageApp(broken: false), new HeadlessOptions { Width = 420, Height = 400, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(new ElementChecksTests.PageApp(broken: false),
+            new HeadlessOptions { Width = 420, Height = 400, Fonts = fonts, Render = false });
         var output = new StringWriter();
-        int code = HeadlessScript.Execute(host, new StringReader("size 300 200\ntheme light\ncheck off-window\n"), output, interactive: false);
+        int code = HeadlessScript.Execute(host,
+            new StringReader("size 300 200\ntheme light\ncheck off-window\n"), output, interactive: false);
         Console.WriteLine(output);
         await Assert.That(host.Ui.Width).IsEqualTo(300);
         await Assert.That(host.Elements.InspectBackground).IsEqualTo(Theme.Light.Background);
@@ -197,9 +242,11 @@ public class HeadlessScriptTests
     [Test]
     public async Task ScriptLinesSplitOnQuotesAndKeysParse()
     {
-        await Assert.That(string.Join("|", HeadlessScript.Tokenize("""typeinto  "a \"b\" c" x\y value="1 2" "" """))).IsEqualTo("""typeinto|a "b" c|x\y|value=1 2|""");
-        await Assert.That(HeadlessScript.ParseKey("ctrl+shift+Tab")).IsEqualTo((Keys.Tab, KeyModifiers.Ctrl | KeyModifiers.Shift));
-        await Assert.That(HeadlessScript.ParseKey("a")).IsEqualTo(((int)'a', KeyModifiers.None));
+        await Assert.That(string.Join("|", HeadlessScript.Tokenize("""typeinto  "a \"b\" c" x\y value="1 2" "" """)))
+            .IsEqualTo("""typeinto|a "b" c|x\y|value=1 2|""");
+        await Assert.That(HeadlessScript.ParseKey("ctrl+shift+Tab"))
+            .IsEqualTo((Keys.Tab, KeyModifiers.Ctrl | KeyModifiers.Shift));
+        await Assert.That(HeadlessScript.ParseKey("a")).IsEqualTo(('a', KeyModifiers.None));
         await Assert.That(() => HeadlessScript.Tokenize("click \"open")).Throws<FormatException>();
         await Assert.That(() => HeadlessScript.ParseKey("hyper+x")).Throws<ArgumentException>();
     }
@@ -243,10 +290,22 @@ public class HeadlessScriptTests
             using (ui.Column().Key(1).Height(300).Scroll().Begin())
             {
                 ui.Box().Key(1).Height(1500).Role(Role.Decoration);
-                ui.Box().Key(2).Size(80, 40).OnClick(new LiveScriptTests.LMsg(1)).OnDoubleClick(new LiveScriptTests.LMsg(2)).Role(Role.Button).Label("Tile");
+                ui.Box().Key(2).Size(80, 40)
+                    .OnClick(new LiveScriptTests.LMsg(1)).OnDoubleClick(new LiveScriptTests.LMsg(2))
+                    .Role(Role.Button).Label("Tile");
             }
         }
-        protected override void Update(UiContext ui, LiveScriptTests.LMsg msg) { if (msg.Id == 1) Clicks++; else Doubles++; }
+        protected override void Update(UiContext ui, LiveScriptTests.LMsg msg)
+        {
+            if (msg.Id == 1)
+            {
+                Clicks++;
+            }
+            else
+            {
+                Doubles++;
+            }
+        }
     }
 
     // film on an element below the window scrolls to it as shot does; it threw on a negative height.
@@ -297,15 +356,19 @@ public class HeadlessScriptTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new ListBoxTests.ListApp(500, virtualize: true) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
         string Run(string script)
         {
             var output = new StringWriter();
             HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
             return output.ToString();
         }
-        string ok = Run("scroll \"Orders\" listbox 400\nexpect \"Order 0\" selected\nexpect \"Order 1\" unselected\nexpect \"Order 0\" hidden\nexpect \"Order 400\" gone\n");
-        await Assert.That(ok).Contains("> expect \"Order 400\" gone\nok"); // a row the list hasn't realised has no element
+
+        string ok = Run("scroll \"Orders\" listbox 400\nexpect \"Order 0\" selected\nexpect \"Order 1\" unselected\n"
+            + "expect \"Order 0\" hidden\nexpect \"Order 400\" gone\n");
+        // A row the list hasn't realised has no element.
+        await Assert.That(ok).Contains("> expect \"Order 400\" gone\nok");
         await Assert.That(ok).DoesNotContain("error");
         string bad = Run("scroll \"Orders\" listbox lots\n");
         await Assert.That(bad).Contains("error: line 1: expected a number, not \"lots\"");
@@ -317,13 +380,15 @@ public class HeadlessScriptTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new ListBoxTests.ListApp(40, virtualize: false) { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
         string Run(string script)
         {
             var output = new StringWriter();
             HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
             return output.ToString();
         }
+
         string folded = Run("dump\n"), all = Run("dump all\n");
         await Assert.That(all).Contains("\"Order 39\"");
         await Assert.That(folded).Contains("more hidden: \"Order ");
@@ -349,7 +414,8 @@ public class HeadlessScriptTests
         {
             drawnDark = ui.Theme.IsDark;
             ui.Text("Hi").Key(1);
-        }) { Theme = Theme.System };
+        })
+        { Theme = Theme.System };
         var options = new HeadlessOptions { Width = 200, Height = 100, Fonts = fonts, Render = false };
         using var following = new HeadlessHost(follows, options);
         following.Settle();
@@ -408,22 +474,29 @@ public class HeadlessScriptTests
         string dir = Path.Combine(Path.GetTempPath(), $"gpucs-sweep-{Environment.ProcessId}");
         try
         {
-            using HeadlessHost host = LayoutChecksTests.Host(new LayoutChecksTests.PageApp(broken: false) { Theme = Theme.System }, fonts, render: true);
+            using HeadlessHost host = LayoutChecksTests.Host(
+                new LayoutChecksTests.PageApp(broken: false) { Theme = Theme.System }, fonts, render: true);
             var output = new StringWriter();
-            int code = HeadlessScript.Execute(host, new StringReader($"sweep shots={dir}\n"), output, interactive: false);
+            int code = HeadlessScript.Execute(host, new StringReader($"sweep shots={dir}\n"), output,
+                interactive: false);
             string text = output.ToString();
             Console.WriteLine(text);
             await Assert.That(code).IsEqualTo(0);
             // The smallest the window allows and its own size, light and dark.
             foreach (string label in (string[])["400x400 light", "400x400 dark", "600x500 light", "600x500 dark"])
+            {
                 await Assert.That(text).Contains($"{label}: no problems");
+            }
+
             await Assert.That(File.Exists(Path.Combine(dir, "400x400-dark.png"))).IsTrue();
             await Assert.That(host.Ui.Width).IsEqualTo(600);
 
             // Broken at 300 px only: the label says where.
-            using HeadlessHost broken = LayoutChecksTests.Host(new LayoutChecksTests.PageApp(broken: true) { Theme = Theme.System }, fonts);
+            using HeadlessHost broken = LayoutChecksTests.Host(
+                new LayoutChecksTests.PageApp(broken: true) { Theme = Theme.System }, fonts);
             output = new StringWriter();
-            code = HeadlessScript.Execute(broken, new StringReader("sweep 300x400 light spills\n"), output, interactive: false);
+            code = HeadlessScript.Execute(broken, new StringReader("sweep 300x400 light spills\n"), output,
+                interactive: false);
             Console.WriteLine(output);
             await Assert.That(code).IsEqualTo(1);
             await Assert.That(output.ToString()).Contains("[300x400 light] tests/GpuCs.Tests/LayoutChecksTests.cs:");
@@ -431,7 +504,10 @@ public class HeadlessScriptTests
         }
         finally
         {
-            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, recursive: true);
+            }
         }
     }
 
@@ -466,30 +542,38 @@ public class HeadlessScriptTests
     public async Task DiffSaysWhereTwoPicturesDiffer()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        string a = Path.Combine(Path.GetTempPath(), $"gpucs-diff-a-{Environment.ProcessId}.png");
-        string b = Path.Combine(Path.GetTempPath(), $"gpucs-diff-b-{Environment.ProcessId}.png");
-        string d = Path.Combine(Path.GetTempPath(), $"gpucs-diff-d-{Environment.ProcessId}.png");
+        string onePath = Path.Combine(Path.GetTempPath(), $"gpucs-diff-a-{Environment.ProcessId}.png");
+        string twoPath = Path.Combine(Path.GetTempPath(), $"gpucs-diff-b-{Environment.ProcessId}.png");
+        string diffPath = Path.Combine(Path.GetTempPath(), $"gpucs-diff-d-{Environment.ProcessId}.png");
         try
         {
             var one = new RgbaImage(40, 30);
             var two = new RgbaImage(40, 30);
             for (int y = 10; y < 14; y++)
-                for (int x = 5; x < 12; x++) two.Pixels[(y * 40 + x) * 4] = 200;
-            Png.Save(one, a);
-            Png.Save(two, b);
+            {
+                for (int x = 5; x < 12; x++)
+                {
+                    two.Pixels[(y * 40 + x) * 4] = 200;
+                }
+            }
+
+            Png.Save(one, onePath);
+            Png.Save(two, twoPath);
             using HeadlessHost host = LayoutChecksTests.Host(new LayoutChecksTests.PageApp(broken: false), fonts);
             var output = new StringWriter();
-            HeadlessScript.Execute(host, new StringReader($"diff {a} {a}\ndiff {a} {b} out={d}\n"), output, interactive: false);
+            string script = $"diff {onePath} {onePath}\ndiff {onePath} {twoPath} out={diffPath}\n";
+            HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
             Console.WriteLine(output);
             await Assert.That(output.ToString()).Contains("same");
-            await Assert.That(output.ToString()).Contains("28 px differ by more than 2 (largest 200), within [5,10 7x4]");
-            await Assert.That(File.Exists(d)).IsTrue();
+            await Assert.That(output.ToString())
+                .Contains("28 px differ by more than 2 (largest 200), within [5,10 7x4]");
+            await Assert.That(File.Exists(diffPath)).IsTrue();
         }
         finally
         {
-            File.Delete(a);
-            File.Delete(b);
-            File.Delete(d);
+            File.Delete(onePath);
+            File.Delete(twoPath);
+            File.Delete(diffPath);
         }
     }
 
@@ -497,7 +581,8 @@ public class HeadlessScriptTests
     public async Task AllocSaysWhatTheFramesAllocated()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new LayoutChecksTests.PageApp(broken: false) { Theme = Theme.System }; // so `theme dark` renders it again
+        // So `theme dark` renders it again.
+        var app = new LayoutChecksTests.PageApp(broken: false) { Theme = Theme.System };
         using HeadlessHost host = LayoutChecksTests.Host(app, fonts);
         var output = new StringWriter();
         HeadlessScript.Execute(host, new StringReader("alloc advance 0.5\n"), output, interactive: false);
@@ -520,14 +605,17 @@ public class HeadlessScriptTests
         var app = new ElementChecksTests.PageApp(broken: true);
         using HeadlessHost host = ElementChecksTests.Host(app, fonts);
         var output = new StringWriter();
-        string script = HeadlessScript.Lines("""find "Tall"; tree "Bold" depth=0; check -contrast unnamed; tree "Twice" depth=0; find "Twice"; stats""");
+        string script = HeadlessScript.Lines(
+            """find "Tall"; tree "Bold" depth=0; check -contrast unnamed; tree "Twice" depth=0; find "Twice"; stats""");
         int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
         string text = output.ToString();
         Console.WriteLine(text);
         await Assert.That(code).IsEqualTo(1);
-        await Assert.That(text).Contains($"  at tests/GpuCs.Tests/ElementChecksTests.cs:{app.Lines["cut-off"]} in Render");
+        await Assert.That(text)
+            .Contains($"  at tests/GpuCs.Tests/ElementChecksTests.cs:{app.Lines["cut-off"]} in Render");
         await Assert.That(text).Contains($"Button 'Bold' [");
-        await Assert.That(text).Contains($"#1 · Render · tests/GpuCs.Tests/ElementChecksTests.cs:{app.Lines["small-target"]}");
+        await Assert.That(text)
+            .Contains($"#1 · Render · tests/GpuCs.Tests/ElementChecksTests.cs:{app.Lines["small-target"]}");
         // Only the codes asked for: one problem, the unnamed button.
         await Assert.That(text).Contains("1 problem(s):");
         await Assert.That(text).Contains($"ElementChecksTests.cs:{app.Lines["unnamed"]}: unnamed: Button");
@@ -569,11 +657,12 @@ public class HeadlessScriptTests
             """), output, interactive: false);
         string log = output.ToString();
         await Assert.That(code).IsEqualTo(1);
-        await Assert.That(app.WiFi).IsFalse();
+        await Assert.That(app.Wifi).IsFalse();
         await Assert.That(app.Name.Text.ToString()).IsEqualTo("Grace \"Amazing\" Hopper");
         await Assert.That(app.Volume.Value).IsEqualTo(100f);
         await Assert.That(app.Saves).IsEqualTo(1);
-        await Assert.That(log).Contains("> expect \"Dark mode\" on\nerror: line 14: expected on, found: switch \"Dark mode\" off");
+        await Assert.That(log)
+            .Contains("> expect \"Dark mode\" on\nerror: line 14: expected on, found: switch \"Dark mode\" off");
         await Assert.That(log).DoesNotContain("never reached\nok");
     }
 
@@ -583,11 +672,11 @@ public class HeadlessScriptTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SettingsApp();
         using var host = SemanticsTests.Host(app, fonts);
-        RectF b = host.Find("Volume", Role.Slider).Bounds;
-        float y = b.Y + b.Height / 2;
+        RectF bounds = host.Find("Volume", Role.Slider).Bounds;
+        float y = bounds.Y + bounds.Height / 2;
         var output = new StringWriter { NewLine = "\n" };
         int code = HeadlessScript.Execute(host, new StringReader(FormattableString.Invariant(
-            $"drag {b.X + b.Width / 2} {y} {b.X} {y} hold\n")), output, interactive: false);
+            $"drag {bounds.X + bounds.Width / 2} {y} {bounds.X} {y} hold\n")), output, interactive: false);
         await Assert.That(code).IsEqualTo(0);
         await Assert.That(app.Volume.Value).IsEqualTo(0f);
         await Assert.That(app.Volume.Held).IsTrue(); // still held: a knob can be looked at mid-drag
@@ -603,7 +692,7 @@ public class HeadlessScriptTests
         var (host, app) = WindowTests.Make(fonts);
         using (host)
         {
-            const string script = """
+            const string Script = """
                 click "Open settings"
                 windows
                 click "Apply"
@@ -620,7 +709,7 @@ public class HeadlessScriptTests
                 windows
                 """;
             var output = new StringWriter { NewLine = "\n" }; // the script's lines end the same on every OS
-            int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
+            int code = HeadlessScript.Execute(host, new StringReader(Script), output, interactive: false);
             string text = output.ToString();
             await Assert.That(code).IsEqualTo(0).Because(text);
             await Assert.That(text).Contains("window \"Main\" [400x300]\nwindow \"Settings\" active [300x200]");
@@ -652,10 +741,16 @@ public class HeadlessScriptTests
                     }
                 }
             }
-        }) { Theme = Theme.Dark };
+        })
+        { Theme = Theme.Dark };
         var options = new HeadlessOptions
         {
-            Width = 400, Height = 300, MinWidth = 300, MinHeight = 200, Fonts = fonts, Render = false,
+            Width = 400,
+            Height = 300,
+            MinWidth = 300,
+            MinHeight = 200,
+            Fonts = fonts,
+            Render = false,
         };
         var host = new HeadlessHost(app, options);
         host.Settle();

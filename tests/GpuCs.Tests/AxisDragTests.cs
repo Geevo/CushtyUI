@@ -16,18 +16,46 @@ public class AxisDragTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(40).Gap(8);
-            using (ui.Row().Key(1).Width(400).Height(40).Fill(new ColorF(0.1f, 0.1f, 0.1f, 1)).OnDrop(new SubMsg(1)).Label("Strip").Begin())
+            using (ui.Row()
+                .Key(1)
+                .Width(400)
+                .Height(40)
+                .Fill(new ColorF(0.1f, 0.1f, 0.1f, 1))
+                .OnDrop(new SubMsg(1))
+                .Label("Strip")
+                .Begin())
+            {
                 for (int i = 0; i < 3; i++)
-                    ui.Box().Key(10 + i).Size(100, 40).Fill(new ColorF(0.2f, 0.2f, 0.2f, 1)).Draggable(i, DragAxis.Horizontal)
-                        .Role(Role.Tab).Label($"Tab {i}");
+                {
+                    ui.Box()
+                        .Key(10 + i)
+                        .Size(100, 40)
+                        .Fill(new ColorF(0.2f, 0.2f, 0.2f, 1))
+                        .Draggable(i, DragAxis.Horizontal)
+                        .Role(Role.Tab)
+                        .Label($"Tab {i}");
+                }
+            }
+
             if (ui.Drag.Active)
+            {
                 using (ui.DragPreview().Key(99).Begin())
-                    ui.Box().Key(1).Size(ui.Drag.SourceSize.X, ui.Drag.SourceSize.Y).Fill(new ColorF(1, 1, 1, 1)).Scale(1.2f);
+                {
+                    ui.Box()
+                        .Key(1)
+                        .Size(ui.Drag.SourceSize.X, ui.Drag.SourceSize.Y)
+                        .Fill(new ColorF(1, 1, 1, 1))
+                        .Scale(1.2f);
+                }
+            }
         }
 
-        protected override void Update(UiContext ui, SubMsg m)
+        protected override void Update(UiContext ui, SubMsg message)
         {
-            if (m.Act == 1) Drops++;
+            if (message.Act == 1)
+            {
+                Drops++;
+            }
         }
     }
 
@@ -56,8 +84,8 @@ public class AxisDragTests
 
         // The preview, scaled up 1.2, is whole: its left side shows 10 px left of where it's placed.
         float left = strip.Right - 100;
-        Span<byte> p = host.Capture().Pixel((int)(left - 5), (int)y);
-        await Assert.That(p[0]).IsGreaterThan((byte)200);
+        Span<byte> pixel = host.Capture().Pixel((int)(left - 5), (int)y);
+        await Assert.That(pixel[0]).IsGreaterThan((byte)200);
 
         // Released well below the strip: it still drops on the strip.
         host.PointerUp(x + 1000, y + 150);
@@ -98,7 +126,7 @@ public class AxisDragTests
         }
     }
 
-    private static readonly string[] RowNames = Enumerable.Range(0, 12).Select(row => "Row " + row).ToArray();
+    private static readonly string[] RowNames = [.. Enumerable.Range(0, 12).Select(row => "Row " + row)];
 
     [Test]
     public async Task ADragHeldAtAListsEdgeScrollsOnlyTheListAndCanScrollItBack()

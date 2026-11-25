@@ -5,8 +5,8 @@ using GpuCs.Diagnostics;
 using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Scene;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
@@ -47,10 +47,10 @@ public class TextLayoutTests
         var layout = new TextLayout();
         layout.Layout(Shaper, "abcdefghij", Style(ellipsis: true), 0);
         var output = new LayoutGlyph[4];
-        int n = layout.Place(Shaper, contentWidth: 30, contentHeight: 10, ref output);
+        int count = layout.Place(Shaper, contentWidth: 30, contentHeight: 10, ref output);
         // 30 px holds the ellipsis (5) plus 5 glyphs of 5 px.
-        await Assert.That(n).IsEqualTo(6);
-        await Assert.That(output[5].Glyph).IsEqualTo((uint)'…');
+        await Assert.That(count).IsEqualTo(6);
+        await Assert.That(output[5].Glyph).IsEqualTo('…');
         await Assert.That(output[5].X + output[5].Advance).IsLessThanOrEqualTo(30f);
     }
 
@@ -123,7 +123,8 @@ public class TextLayoutTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SpacedApp { Theme = Theme.Dark };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts, Render = false });
         host.Settle();
 
         // 20 characters at -0.75 take 15 px off, more than the question mark the spaced one adds (about 10 px at 30).
@@ -154,7 +155,9 @@ public class TextLayoutTests
                     for (int i = 0; i < 3; i++)
                     {
                         using (ui.ListItem(i == Selected, new PickMsg(i), key: i, height: 40))
+                        {
                             ui.Text($"Thread {i}");
+                        }
                     }
                 }
             }

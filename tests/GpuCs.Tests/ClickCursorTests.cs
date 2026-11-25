@@ -27,7 +27,10 @@ internal sealed partial class ClickCursorApp : UiApp
             ui.Button(SaveCommand, "Save", key: 2);
             ui.Button(SaveCommand, "Sent", key: 3, disabled: true);
             using (ui.Row(key: 4, role: Role.Button, label: "Thread", onClick: SaveCommand, padding: 8))
+            {
                 ui.Text("Plan the invoice export", key: 5);
+            }
+
             ui.Text("Just words", key: 6);
             ui.TextField(_name, "Name", key: 7, label: "Name", width: 200);
             ui.Button(SaveCommand, "Drag me", key: 8, cursor: PointerCursor.Grab);

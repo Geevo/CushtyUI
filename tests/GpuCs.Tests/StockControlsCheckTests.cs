@@ -30,9 +30,12 @@ public class StockControlsCheckTests
         SelectOption[] options = ["Paid", "Shipped", "Refunded"];
         var app = new SceneApp(ui =>
         {
-            Theme t = ui.Theme;
-            using (ui.Column().Key(1).Grow().Fill(t.Background).Padding(16).Scroll().Begin())
-            using (ui.Column().Key(onCard ? 2 : 3).Gap(12).Padding(12).Fill(onCard ? t.Surface : default).Radius(8).Begin())
+            Theme theme = ui.Theme;
+            using (ui.Column().Key(1).Grow().Fill(theme.Background).Padding(16).Scroll().Begin())
+            using (ui.Column().Key(onCard ? 2 : 3)
+                .Gap(12).Padding(12)
+                .Fill(onCard ? theme.Surface : default).Radius(8)
+                .Begin())
             {
                 using (ui.Row().Key(1).Gap(8).Wrap().Begin())
                 {
@@ -46,6 +49,7 @@ public class StockControlsCheckTests
                     ui.Button(Msg.None, GpuCs.UI.Icons.Close, kind: ButtonKind.Link).Key(8).Label("Close");
                     ui.Button(Msg.None, GpuCs.UI.Icons.More).Key(9).Label("More actions");
                 }
+
                 using (ui.Row().Key(2).Gap(16).Wrap().Begin())
                 {
                     ui.Checkbox(true, Msg.None, "On").Key(1);
@@ -58,10 +62,30 @@ public class StockControlsCheckTests
                         ui.Radio(false, Msg.None, "Large").Key(2);
                     }
                 }
+
                 using (ui.Segmented().Key(3).Label("Status").Begin())
-                    for (int i = 0; i < 4; i++) ui.Segment(i == 0, Msg.None, i switch { 0 => "All", 1 => "Paid", 2 => "Shipped", _ => "Refunded" }).Key(i);
+                {
+                    for (int i = 0; i < 4; i++)
+                    {
+                        string status = i switch
+                        {
+                            0 => "All",
+                            1 => "Paid",
+                            2 => "Shipped",
+                            _ => "Refunded",
+                        };
+                        ui.Segment(i == 0, Msg.None, status).Key(i);
+                    }
+                }
+
                 using (ui.Tabs().Key(4).Label("View").Begin())
-                    for (int i = 0; i < 3; i++) ui.Tab(i == 1, Msg.None, i switch { 0 => "Orders", 1 => "Customers", _ => "Stock" }).Key(i);
+                {
+                    for (int i = 0; i < 3; i++)
+                    {
+                        ui.Tab(i == 1, Msg.None, i switch { 0 => "Orders", 1 => "Customers", _ => "Stock" }).Key(i);
+                    }
+                }
+
                 using (ui.Row().Key(5).Gap(8).Wrap().Begin())
                 {
                     ui.TextField(editor, "Search").Key(1).Width(180).Label("Search");
@@ -70,33 +94,52 @@ public class StockControlsCheckTests
                     ui.NumberField(number, Msg.None).Key(4).Width(120).Label("Quantity");
                     ui.DateField(date, Msg.None).Key(5).Label("Date");
                 }
+
                 ui.Slider(slider, Msg.None).Key(6).Width(200).Label("Volume");
                 using (ui.Row().Key(7).Gap(8).Wrap().Begin())
                 {
                     ui.Chip("Copper").Key(1);
-                    NoticeKind[] kinds = [NoticeKind.Info, NoticeKind.Success, NoticeKind.Warning, NoticeKind.Error, NoticeKind.Neutral];
-                    for (int i = 0; i < kinds.Length; i++) ui.Badge("Paid", kinds[i]).Key(10 + i);
+                    NoticeKind[] kinds = [NoticeKind.Info, NoticeKind.Success, NoticeKind.Warning, NoticeKind.Error,
+                        NoticeKind.Neutral];
+                    for (int i = 0; i < kinds.Length; i++)
+                    {
+                        ui.Badge("Paid", kinds[i]).Key(10 + i);
+                    }
                 }
+
                 ui.Banner(NoticeKind.Warning, "Stock is low").Key(8);
                 ui.Progress(0.4f).Key(9).Width(200).Label("Upload");
-                using (ui.Expander(false, Msg.None, "More").Key(10).Begin()) ui.Text("Hidden").Key(1);
+                using (ui.Expander(false, Msg.None, "More").Key(10).Begin())
+                {
+                    ui.Text("Hidden").Key(1);
+                }
+
                 using (var rows = ui.Table(table, 3, Msg.None).Key(11).Begin())
                 {
-                    if (!table.IsSelected(1)) table.Select(1);
-                    for (int r = rows.First; r < rows.End; r++)
-                        using (ui.TableRow(table, r).Begin())
+                    if (!table.IsSelected(1))
+                    {
+                        table.Select(1);
+                    }
+
+                    for (int row = rows.First; row < rows.End; row++)
+                    {
+                        using (ui.TableRow(table, row).Begin())
                         {
                             using (ui.Column().Key(1).Begin())
                             {
                                 ui.Text("Hollis Quayle").Key(1);
                                 ui.Text("hollis@example.com").Key(2).TextColor(ui.Theme.MutedText).FontSize(12);
                             }
+
                             ui.Badge("Shipped", NoticeKind.Success).Key(2);
                         }
+                    }
                 }
             }
-        }) { Theme = dark ? Theme.Dark : Theme.Light };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 900, Height = 900, Fonts = fonts, Render = false });
+        })
+        { Theme = dark ? Theme.Dark : Theme.Light };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 900, Height = 900, Fonts = fonts, Render = false });
         host.Settle();
         string problems = string.Join("\n", host.Check());
         Console.WriteLine(problems);
@@ -111,32 +154,55 @@ public class StockControlsCheckTests
     public async Task ABadgeOfEachToneReadsAndKeepsItsWidth(bool dark)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        NoticeKind[] kinds = [NoticeKind.Info, NoticeKind.Success, NoticeKind.Warning, NoticeKind.Error, NoticeKind.Neutral];
+        NoticeKind[] kinds = [NoticeKind.Info, NoticeKind.Success, NoticeKind.Warning, NoticeKind.Error,
+            NoticeKind.Neutral];
         string[] says = ["Invited", "Active", "Pending", "Failed", "Away"];
-        var table = new TableState(new TableColumn("Member", 160), new TableColumn("Status", 140)) { FitRows = true, Selectable = false };
+        var table = new TableState(new TableColumn("Member", 160), new TableColumn("Status", 140))
+        {
+            FitRows = true,
+            Selectable = false,
+        };
         var app = new SceneApp(ui =>
         {
             using (ui.Column().Key(1).Grow().Fill(ui.Theme.Background).Padding(16).Gap(12).Begin())
             {
                 using (ui.Row().Key(1).Gap(8).Begin())
-                    for (int i = 0; i < kinds.Length; i++) ui.Badge(says[i], kinds[i]).Key(i);
+                {
+                    for (int i = 0; i < kinds.Length; i++)
+                    {
+                        ui.Badge(says[i], kinds[i]).Key(i);
+                    }
+                }
+
                 using (ui.Column().Key(2).Padding(12).Fill(ui.Theme.Surface).Radius(8).Begin())
                 using (var rows = ui.Table(table, kinds.Length, Msg.None).Begin())
-                    for (int r = rows.First; r < rows.End; r++)
-                        using (ui.TableRow(table, r).Begin())
+                {
+                    for (int row = rows.First; row < rows.End; row++)
+                    {
+                        using (ui.TableRow(table, row).Begin())
                         {
                             ui.Text("Maya Okafor").Key(1);
-                            ui.Badge(says[r], kinds[r]).Key(2);
+                            ui.Badge(says[row], kinds[row]).Key(2);
                         }
+                    }
+                }
             }
-        }) { Theme = dark ? Theme.Dark : Theme.Light };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 520, Height = 360, Fonts = fonts, Render = false });
+        })
+        { Theme = dark ? Theme.Dark : Theme.Light };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 520, Height = 360, Fonts = fonts, Render = false });
         host.Settle();
         await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
         // The pill round each "Pending": the Row its text is in, as wide on the page as in the 140 px cell.
         List<float> pills = [];
-        for (int id = 0; host.Elements.TryInspect(id, out ElementInfo e) || id < 4096; id++)
-            if (e.Text == "Pending" && host.Elements.TryInspect(e.Parent, out ElementInfo pill)) pills.Add(pill.Bounds.Width);
+        for (int id = 0; host.Elements.TryInspect(id, out ElementInfo element) || id < 4096; id++)
+        {
+            if (element.Text == "Pending" && host.Elements.TryInspect(element.Parent, out ElementInfo pill))
+            {
+                pills.Add(pill.Bounds.Width);
+            }
+        }
+
         await Assert.That(pills.Count).IsEqualTo(2);
         await Assert.That(MathF.Abs(pills[0] - pills[1])).IsLessThan(1);
         await Assert.That(pills[1]).IsLessThan(100);

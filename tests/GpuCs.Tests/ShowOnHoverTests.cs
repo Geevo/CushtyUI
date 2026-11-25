@@ -16,28 +16,34 @@ public class ShowOnHoverTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            for (int r = 0; r < 2; r++)
-                using (ui.Row().Key(r + 1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Begin())
+            for (int row = 0; row < 2; row++)
+            {
+                using (ui.Row().Key(row + 1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Begin())
                 {
                     ui.Box().Key(1).Grow();
                     // The actions: a group, so the box itself has no hover fill of its own; the button inside does.
                     using (ui.Row().Key(2).Padding(4).ShowOnHover().Begin())
+                    {
                         ui.Box().Key(1).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).HoverFill(new ColorF(0, 0, 1, 1))
-                            .OnClick(new SubMsg(r + 1)).Role(Role.Button).Label(r == 0 ? "First" : "Second");
+                            .OnClick(new SubMsg(row + 1)).Role(Role.Button).Label(row == 0 ? "First" : "Second");
+                    }
                 }
+            }
             // Pinned to the bottom middle of a 300 by 200 box, 10 up.
             using (ui.Box().Key(9).Absolute(0, 100).Size(300, 200).Begin())
+            {
                 ui.Box().Key(1).Size(40, 20).Pin(Align.Center, Align.End, 0, -10).Role(Role.Button).Label("Pinned");
+            }
         }
 
         public int Clicked;
-        protected override void Update(UiContext ui, SubMsg m) => Clicked = m.Act;
+        protected override void Update(UiContext ui, SubMsg message) => Clicked = message.Act;
     }
 
-    private static bool Red(HeadlessHost host, RectF b)
+    private static bool Red(HeadlessHost host, RectF bounds)
     {
-        Span<byte> p = host.Capture().Pixel((int)b.Center.X, (int)b.Center.Y);
-        return p[0] > 128 && p[2] < 64;
+        Span<byte> pixel = host.Capture().Pixel((int)bounds.Center.X, (int)bounds.Center.Y);
+        return pixel[0] > 128 && pixel[2] < 64;
     }
 
     [Test]
@@ -60,8 +66,8 @@ public class ShowOnHoverTests
         // Onto the action itself: still showing (it has its own hover).
         host.PointerMove(first.Center.X, first.Center.Y);
         host.Advance(0.5);
-        Span<byte> p = host.Capture().Pixel((int)first.Center.X, (int)first.Center.Y);
-        await Assert.That(p[2] > 128).IsTrue();
+        Span<byte> pixel = host.Capture().Pixel((int)first.Center.X, (int)first.Center.Y);
+        await Assert.That(pixel[2] > 128).IsTrue();
         host.Click(first.Center.X, first.Center.Y);
         await Assert.That(app.Clicked).IsEqualTo(1);
 
@@ -73,7 +79,9 @@ public class ShowOnHoverTests
         // Tabbing into the second row's action shows it.
         host.Key(Keys.Tab); // on from First, which the click focused
         host.Advance(0.5);
-        await Assert.That(Red(host, second) || host.Capture().Pixel((int)second.Center.X, (int)second.Center.Y)[2] > 128).IsTrue();
+        bool secondShows = Red(host, second)
+            || host.Capture().Pixel((int)second.Center.X, (int)second.Center.Y)[2] > 128;
+        await Assert.That(secondShows).IsTrue();
         await Assert.That(Red(host, first)).IsFalse();
 
         // Pinned: centred across the box, its bottom 10 above the box's bottom.
@@ -93,17 +101,23 @@ public class ShowOnHoverTests
         {
             ui.Root.Padding(10).Gap(10);
             using (ui.Box().Key(1).Size(40, 40).Fill(under).Begin())
+            {
                 ui.Box().Key(1).Size(40, 40).Fill(top);
+            }
+
             ui.Box().Key(2).Size(40, 40).Fill(ColorF.Over(under, top));
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 120, Height = 120, Fonts = fonts });
         host.Settle();
         RgbaImage image = host.Capture();
         // The first box spans y 10 to 50, the second y 60 to 100.
-        byte[] a = image.Pixel(30, 30).ToArray(), b = image.Pixel(30, 80).ToArray();
-        for (int k = 0; k < 4; k++) await Assert.That(Math.Abs(a[k] - b[k])).IsLessThanOrEqualTo(1);
+        byte[] firstPixel = image.Pixel(30, 30).ToArray(), secondPixel = image.Pixel(30, 80).ToArray();
+        for (int channel = 0; channel < 4; channel++)
+        {
+            await Assert.That(Math.Abs(firstPixel[channel] - secondPixel[channel])).IsLessThanOrEqualTo(1);
+        }
         // And it isn't the colour underneath.
-        await Assert.That(Math.Abs(a[0] - (int)MathF.Round(under.R * 255))).IsGreaterThan(5);
+        await Assert.That(Math.Abs(firstPixel[0] - (int)MathF.Round(under.R * 255))).IsGreaterThan(5);
     }
 
     [Test]

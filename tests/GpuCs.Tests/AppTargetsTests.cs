@@ -52,11 +52,17 @@ public class AppTargetsTests
         foreach (JsonElement package in result.GetProperty("Items").GetProperty("PackageReference").EnumerateArray())
         {
             if (package.GetProperty("Identity").GetString() != "Microsoft.DotNet.ILCompiler")
+            {
                 continue;
+            }
+
             compiler = package.GetProperty("Version").GetString();
             if (string.IsNullOrEmpty(compiler))
+            {
                 compiler = package.GetProperty("VersionOverride").GetString();
+            }
         }
+
         string runtime = result.GetProperty("Properties").GetProperty("RuntimeFrameworkVersion").GetString()!;
         return (compiler, runtime);
     }
@@ -66,9 +72,15 @@ public class AppTargetsTests
     {
         string? root = AppContext.BaseDirectory;
         while (root != null && !File.Exists(Path.Combine(root, "GpuCs.slnx")))
+        {
             root = Path.GetDirectoryName(root);
+        }
+
         if (root == null)
+        {
             Skip.Test("not run from the repository");
+        }
+
         string folder = Path.Combine(Path.GetTempPath(), $"gpucs-targets-{Environment.ProcessId}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         try

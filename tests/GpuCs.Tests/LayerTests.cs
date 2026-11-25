@@ -25,12 +25,18 @@ public class LayerTests
                 {
                     case 0: // a red box half faded, filled by a blue child
                         using (ui.Box().Key(2).Absolute(10, 10).Size(100, 100).Fill(Red).Opacity(0.5f).Begin())
+                        {
                             ui.Box().Key(3).Size(100, 100).Fill(Blue);
+                        }
+
                         break;
                     case 1: // the same inside a group of its own, half faded too
                         using (ui.Box().Key(2).Absolute(10, 10).Size(100, 100).Opacity(0.5f).Begin())
                         using (ui.Box().Key(3).Size(100, 100).Fill(Red).Opacity(0.5f).Begin())
+                        {
                             ui.Box().Key(4).Size(100, 100).Fill(Blue);
+                        }
+
                         break;
                     case 2: // a group whose two children don't overlap
                         using (ui.Row().Key(2).Absolute(10, 10).Opacity(0.5f).Begin())
@@ -38,45 +44,56 @@ public class LayerTests
                             ui.Box().Key(3).Size(50, 50).Fill(Red);
                             ui.Box().Key(4).Size(50, 50).Fill(Blue);
                         }
+
                         break;
                     case 3: // mode 0 scaled up twice about its centre: the layer covers what the scale reaches
                         using (ui.Box().Key(2).Absolute(100, 50).Size(50, 50).Fill(Red).Opacity(0.5f).Scale(2).Begin())
+                        {
                             ui.Box().Key(3).Size(50, 50).Fill(Blue);
+                        }
+
                         break;
                     case 4: // a shadow past the group's box is in the layer
                         using (ui.Box().Key(2).Absolute(50, 50).Size(100, 100).Fill(Red).Opacity(0.5f).Begin())
+                        {
                             ui.Box().Key(3).Size(100, 100).Fill(Blue).Shadow(0, 0, 8, ColorF.Black);
+                        }
+
                         break;
                     case 5: // glass reads what is under it, so a group holding it fades part by part
                         using (ui.Box().Key(2).Absolute(10, 10).Size(100, 100).Fill(Red).Opacity(0.5f).Begin())
+                        {
                             ui.Box().Key(3).Size(100, 100).Glass();
+                        }
+
                         break;
                 }
             }
         }
 
-        protected override void Update(UiContext ui, LayerMsg m) { }
+        protected override void Update(UiContext ui, LayerMsg message) { }
     }
 
     private static HeadlessHost Open(int mode, FontLibrary fonts)
     {
-        var host = new HeadlessHost(new LayerApp(mode), new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
+        var host = new HeadlessHost(new LayerApp(mode),
+            new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
         host.Settle();
         return host;
     }
 
     private static Vector3 PixelAt(RgbaImage image, int x, int y)
     {
-        Span<byte> p = image.Pixel(x, y);
-        return new Vector3(p[0], p[1], p[2]);
+        Span<byte> pixel = image.Pixel(x, y);
+        return new Vector3(pixel[0], pixel[1], pixel[2]);
     }
 
-    private static async Task AssertPixel(RgbaImage image, int x, int y, float r, float g, float b)
+    private static async Task AssertPixel(RgbaImage image, int x, int y, float red, float green, float blue)
     {
-        Vector3 p = PixelAt(image, x, y);
-        await Assert.That(p.X).IsEqualTo(r).Within(2f);
-        await Assert.That(p.Y).IsEqualTo(g).Within(2f);
-        await Assert.That(p.Z).IsEqualTo(b).Within(2f);
+        Vector3 pixel = PixelAt(image, x, y);
+        await Assert.That(pixel.X).IsEqualTo(red).Within(2f);
+        await Assert.That(pixel.Y).IsEqualTo(green).Within(2f);
+        await Assert.That(pixel.Z).IsEqualTo(blue).Within(2f);
     }
 
     [Test]
@@ -161,22 +178,22 @@ public class LayerTests
         Box(scene, 100); // E, apart
         // A, the inner layer's composite and E don't overlap: each takes the group's opacity, and B and C keep theirs.
         await Assert.That(scene.EndLayer(outer, 0.5f)).IsFalse();
-        QuadPrimitive[] q = scene.Quads.ToArray();
-        await Assert.That(q[0].Opacity).IsEqualTo(0.5f);
-        await Assert.That(q[1].Opacity).IsEqualTo(1f);
-        await Assert.That(q[2].Opacity).IsEqualTo(1f);
-        await Assert.That(q[3].Kind).IsEqualTo(QuadPrimitive.KindLayer);
-        await Assert.That(q[3].Opacity).IsEqualTo(0.25f);
-        await Assert.That(q[4].Opacity).IsEqualTo(0.5f);
+        QuadPrimitive[] quads = scene.Quads.ToArray();
+        await Assert.That(quads[0].Opacity).IsEqualTo(0.5f);
+        await Assert.That(quads[1].Opacity).IsEqualTo(1f);
+        await Assert.That(quads[2].Opacity).IsEqualTo(1f);
+        await Assert.That(quads[3].Kind).IsEqualTo(QuadPrimitive.KindLayer);
+        await Assert.That(quads[3].Opacity).IsEqualTo(0.25f);
+        await Assert.That(quads[4].Opacity).IsEqualTo(0.5f);
         await Assert.That(scene.Layers.Length).IsEqualTo(1);
 
         static void Box(GpuCs.Scene.Scene scene, float x)
         {
-            ref QuadPrimitive b = ref scene.AddQuad();
-            b.Bounds = new Vector4(x, 0, 10, 10);
-            b.Clip = new Vector4(-1000, -1000, 3000, 3000);
-            b.Opacity = 1;
-            b.Background = Vector4.One;
+            ref QuadPrimitive quad = ref scene.AddQuad();
+            quad.Bounds = new Vector4(x, 0, 10, 10);
+            quad.Clip = new Vector4(-1000, -1000, 3000, 3000);
+            quad.Opacity = 1;
+            quad.Background = Vector4.One;
         }
     }
 
@@ -192,8 +209,12 @@ public class LayerTests
             host.Clock.Set(host.Now + 1.0 / 60);
             host.Compositor.Invalidate();
             host.Pump();
-            if (i >= 20) worst = Math.Max(worst, host.LastFrameAllocatedBytes);
+            if (i >= 20)
+            {
+                worst = Math.Max(worst, host.LastFrameAllocatedBytes);
+            }
         }
+
         await Assert.That(host.LastLayers).IsEqualTo(1);
         await Allocations.AssertNone(worst);
     }

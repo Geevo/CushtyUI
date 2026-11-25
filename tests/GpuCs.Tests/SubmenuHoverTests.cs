@@ -19,24 +19,41 @@ public class SubmenuHoverTests
             using (ui.Menu().Key(2).OnDismiss(new SubMsg(2)).Begin())
             {
                 for (int i = 0; i < Subs.Length; i++)
+                {
                     using (ui.SubMenu(Sub == i, new SubMsg(Sub == i ? 0 : 1, i), Subs[i]).Key(i + 1).Begin())
+                    {
                         if (Sub == i)
+                        {
                             using (ui.Menu(PopupPlacement.Right).OnDismiss(new SubMsg(0)).Begin())
+                            {
                                 ui.MenuItem(new SubMsg(2), "Inside").Key(1);
+                            }
+                        }
+                    }
+                }
+
                 ui.MenuItem(new SubMsg(2), "Plain").Key(9);
             }
         }
-        protected override void Update(UiContext ui, SubMsg m)
+        protected override void Update(UiContext ui, SubMsg message)
         {
-            if (m.Act == 1) { Sub = m.Arg; Opens++; }
-            else if (m.Act == 0) { Sub = -1; Closes++; }
+            if (message.Act == 1)
+            {
+                Sub = message.Arg;
+                Opens++;
+            }
+            else if (message.Act == 0)
+            {
+                Sub = -1;
+                Closes++;
+            }
         }
     }
 
     private static void MoveOver(HeadlessHost host, string name, Role role)
     {
-        SemanticNode n = host.Find(name, role);
-        host.PointerMove(n.Bounds.X + n.Bounds.Width / 2, n.Bounds.Y + n.Bounds.Height / 2);
+        SemanticNode node = host.Find(name, role);
+        host.PointerMove(node.Bounds.X + node.Bounds.Width / 2, node.Bounds.Y + node.Bounds.Height / 2);
     }
 
     [Test]
@@ -61,6 +78,7 @@ public class SubmenuHoverTests
             await Assert.That(host.Find(Subs[i], Role.MenuItem).Is(SemanticState.Expanded)).IsTrue();
             await Assert.That(host.Find(Subs[i - 1], Role.MenuItem).Is(SemanticState.Expanded)).IsFalse();
         }
+
         MoveOver(host, "Size", Role.MenuItem);
         host.Advance(0.4);
         host.Settle();

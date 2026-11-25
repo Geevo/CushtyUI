@@ -44,7 +44,9 @@ public class CommandGeneratorTests
         object page = Activator.CreateInstance(type)!;
         var commands = (Command[])type.GetMethod("Commands")!.Invoke(page, null)!;
         foreach (Command command in commands)
+        {
             command.Invoke(null!, page);
+        }
 
         await Assert.That((int)type.GetField("Saves")!.GetValue(page)!).IsEqualTo(1);
         await Assert.That((int)type.GetField("Shown")!.GetValue(page)!).IsEqualTo(2);
@@ -69,12 +71,17 @@ public class CommandGeneratorTests
             }
             """;
         (_, ImmutableArray<Diagnostic> found) = Run(Wrong);
-        string[] messages = [.. found.Where(d => d.Id == "GPUCS006").Select(d => d.GetMessage())];
+        string[] messages =
+        [
+            .. found
+                .Where(diagnostic => diagnostic.Id == "GPUCS006")
+                .Select(diagnostic => diagnostic.GetMessage()),
+        ];
         await Assert.That(messages.Length).IsEqualTo(4).Because(string.Join("\n", messages));
-        await Assert.That(messages.Any(m => m.Contains("isn't partial"))).IsTrue();
-        await Assert.That(messages.Any(m => m.Contains("static"))).IsTrue();
-        await Assert.That(messages.Any(m => m.Contains("returns a value"))).IsTrue();
-        await Assert.That(messages.Any(m => m.Contains("more than one value"))).IsTrue();
+        await Assert.That(messages.Any(message => message.Contains("isn't partial"))).IsTrue();
+        await Assert.That(messages.Any(message => message.Contains("static"))).IsTrue();
+        await Assert.That(messages.Any(message => message.Contains("returns a value"))).IsTrue();
+        await Assert.That(messages.Any(message => message.Contains("more than one value"))).IsTrue();
     }
 
     private static (Compilation Compiled, ImmutableArray<Diagnostic> Found) Run(string source)
@@ -83,9 +90,9 @@ public class CommandGeneratorTests
         List<MetadataReference> references =
         [
             .. platform
-                .Where(p => Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal)
-                    || Path.GetFileName(p) is "netstandard.dll" or "mscorlib.dll")
-                .Select(p => MetadataReference.CreateFromFile(p)),
+                .Where(path => Path.GetFileName(path).StartsWith("System.", StringComparison.Ordinal)
+                    || Path.GetFileName(path) is "netstandard.dll" or "mscorlib.dll")
+                .Select(path => MetadataReference.CreateFromFile(path)),
             MetadataReference.CreateFromFile(typeof(GpuCs.UI.Ui<>).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(Command).Assembly.Location),
         ];
@@ -94,10 +101,20 @@ public class CommandGeneratorTests
             "Page",
             [CSharpSyntaxTree.ParseText(source, options)],
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
-        GeneratorDriver driver = CSharpGeneratorDriver.Create([new CommandGenerator().AsSourceGenerator()], parseOptions: options);
-        driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation compiled, out ImmutableArray<Diagnostic> found);
-        ImmutableArray<Diagnostic> errors = [.. compiled.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)];
-        return (compiled, found.AddRange(errors.Where(d => d.Id != "GPUCS006")));
+            new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary,
+                nullableContextOptions: NullableContextOptions.Enable));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            [new CommandGenerator().AsSourceGenerator()],
+            parseOptions: options);
+        driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out Compilation compiled,
+            out ImmutableArray<Diagnostic> found);
+        ImmutableArray<Diagnostic> errors =
+        [
+            .. compiled.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error),
+        ];
+        return (compiled, found.AddRange(errors.Where(diagnostic => diagnostic.Id != "GPUCS006")));
     }
 }

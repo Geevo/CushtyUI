@@ -14,19 +14,25 @@ public class VirtualRowMotionTests
 {
     private sealed class MailApp : UiApp<SMsg>
     {
-        public readonly List<int> Ids = Enumerable.Range(0, 200).ToList();
-        private static readonly string[] Names = Enumerable.Range(0, 200).Select(i => $"Mail {i}").ToArray();
+        public readonly List<int> Ids = [.. Enumerable.Range(0, 200)];
+        private static readonly string[] Names = [.. Enumerable.Range(0, 200).Select(mail => $"Mail {mail}")];
         protected override void Render(Ui<SMsg> ui)
         {
             using (ui.Column().Key(1).Width(300).Height(260).Padding(8).Begin())
             {
                 ui.Button(new SMsg(Act.Save), "Archive").Key(1);
-                using (var rows = ui.Column().Key(2).Grow().Virtualize(Ids.Count, 40).Role(Role.List).Label("Mail").Begin())
+                using (var rows = ui.Column().Key(2)
+                    .Grow().Virtualize(Ids.Count, 40)
+                    .Role(Role.List).Label("Mail").Begin())
+                {
                     for (int i = rows.First; i < rows.End; i++)
+                    {
                         ui.Text(Names[Ids[i]]).Key(Ids[i]).Height(40).Role(Role.ListItem).Label(Names[Ids[i]]);
+                    }
+                }
             }
         }
-        protected override void Update(UiContext ui, SMsg m) => Ids.RemoveAt(1);
+        protected override void Update(UiContext ui, SMsg message) => Ids.RemoveAt(1);
     }
 
     [Test]

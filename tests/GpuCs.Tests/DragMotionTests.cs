@@ -14,8 +14,8 @@ public class DragMotionTests
 {
     private static RectF Presented(HeadlessHost host, SemanticNode node)
     {
-        host.Compositor.TryGetBounds(node.VisualId, host.Now, out RectF r);
-        return r;
+        host.Compositor.TryGetBounds(node.VisualId, host.Now, out RectF bounds);
+        return bounds;
     }
 
     [Test]

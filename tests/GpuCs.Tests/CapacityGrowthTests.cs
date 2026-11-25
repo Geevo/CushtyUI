@@ -12,7 +12,10 @@ public class CapacityGrowthTests
     private static void Build(SceneT scene, int quads)
     {
         scene.Clear();
-        for (int i = 0; i < quads; i++) scene.AddQuad();
+        for (int i = 0; i < quads; i++)
+        {
+            scene.AddQuad();
+        }
     }
 
     [Test]
@@ -35,7 +38,11 @@ public class CapacityGrowthTests
             await Assert.That(grown).IsGreaterThan(0);
 
             before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 50; i++) Build(scene, 1000 + i * 60); // anything up to the new maximum
+            for (int i = 0; i < 50; i++)
+            {
+                Build(scene, 1000 + i * 60); // anything up to the new maximum
+            }
+
             long after = GC.GetAllocatedBytesForCurrentThread() - before;
             await Allocations.AssertNone(after);
             await Assert.That(scene.Growths).IsEqualTo(growths + 1);

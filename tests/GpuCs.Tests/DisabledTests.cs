@@ -27,40 +27,70 @@ internal sealed class DisabledApp : UiApp<SMsg>
         ui.Root.Padding(8).Gap(6).AlignItems(Align.Start);
         using (ui.Row().Gap(8).Begin())
         {
-            ui.Text("Save").Key(1).Padding(8, 4).Fill(Scenes.Accent).OnClick(new SMsg(Act.Save)).Disabled(SaveOff).Tooltip("Writes to disk");
+            ui.Text("Save")
+                .Key(1)
+                .Padding(8, 4)
+                .Fill(Scenes.Accent)
+                .OnClick(new SMsg(Act.Save))
+                .Disabled(SaveOff)
+                .Tooltip("Writes to disk");
             ui.Text("Cancel").Key(2).Padding(8, 4).Fill(Scenes.Panel).OnClick(new SMsg(Act.Dark));
         }
+
         using (ui.Column().Key(3).Gap(6).Disabled(GroupOff).Begin())
         {
-            ui.Checkbox(Wifi, new SMsg(Act.WiFi), "Wi-Fi").Key(4);
+            ui.Checkbox(Wifi, new SMsg(Act.Wifi), "Wi-Fi").Key(4);
             ui.Slider(Volume, new SMsg(Act.Volume)).Key(5).Width(160).Label("Volume");
             ui.TextField(Name).Key(6).Width(160).Label("Name");
         }
+
         ui.Image(TestImages.Badge).Key(7).Size(24, 24).Label("Logo");
     }
 
-    protected override void Update(UiContext ui, SMsg m)
+    protected override void Update(UiContext ui, SMsg message)
     {
-        switch (m.Act)
+        switch (message.Act)
         {
-            case Act.Save: Saves++; break;
-            case Act.Dark: Cancels++; break;
-            case Act.WiFi: Wifi = !Wifi; Toggles++; break;
-            case Act.Volume: Slides++; break;
+            case Act.Save:
+                Saves++;
+                break;
+            case Act.Dark:
+                Cancels++;
+                break;
+            case Act.Wifi:
+                Wifi = !Wifi;
+                Toggles++;
+                break;
+            case Act.Volume:
+                Slides++;
+                break;
         }
     }
 }
 
 public class DisabledTests
 {
-    /// <summary>Over AT-SPI, from another process: no enabled or sensitive state, actions refused, and the image role.</summary>
+    /// <summary>
+    /// Over AT-SPI, from another process: no enabled or sensitive state, actions refused, and the image role.
+    /// </summary>
     [Test, NotInParallel("atspi")]
     public async Task AScreenReaderSeesDisabledControlsAndCantUseThem()
     {
-        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("AT-SPI is Linux only");
+        }
+
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new DisabledApp { SaveOff = true, GroupOff = true };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 320, Height = 240, Fonts = fonts, Render = false, Accessibility = true });
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = 320,
+            Height = 240,
+            Fonts = fonts,
+            Render = false,
+            Accessibility = true,
+        });
         var (code, log) = AccessibilityTests.RunAtSpi(host, "disabled");
         await Assert.That(code).IsEqualTo(0).Because(log);
         await Assert.That(log).Contains("OK");
@@ -68,10 +98,15 @@ public class DisabledTests
         await Assert.That(app.Volume.Value).IsEqualTo(5f);
     }
 
-    private static (HeadlessHost Host, DisabledApp App) Make(FontLibrary fonts, bool saveOff = true, bool groupOff = true)
+    private static (HeadlessHost Host, DisabledApp App) Make(
+        FontLibrary fonts,
+        bool saveOff = true,
+        bool groupOff = true)
     {
         var app = new DisabledApp { SaveOff = saveOff, GroupOff = groupOff };
-        var host = new HeadlessHost(app, new HeadlessOptions { Width = 320, Height = 240, Fonts = fonts, Render = false });
+        var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 320, Height = 240, Fonts = fonts, Render = false });
         host.Settle();
         return (host, app);
     }
@@ -149,7 +184,8 @@ public class DisabledTests
             await Assert.That(host.Find("Cancel").Opacity).IsEqualTo(1f);
 
             string dump = host.Dump();
-            await Assert.That(dump).Contains("button \"Save\" description=\"Writes to disk\" disabled opacity=0.4 key=1");
+            await Assert.That(dump)
+                .Contains("button \"Save\" description=\"Writes to disk\" disabled opacity=0.4 key=1");
             await Assert.That(dump).Contains("checkbox \"Wi-Fi\" unchecked disabled opacity=0.4 key=4");
             await Assert.That(dump).Contains("slider \"Volume\" value=5 range=0..10 disabled opacity=0.4 key=5");
             await Assert.That(dump).Contains("button \"Cancel\" focusable key=2");

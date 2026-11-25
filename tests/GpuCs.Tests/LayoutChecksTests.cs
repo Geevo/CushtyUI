@@ -1,8 +1,8 @@
 using System.Runtime.CompilerServices;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
@@ -20,47 +20,98 @@ public class LayoutChecksTests
         public bool Allocate;
         private static readonly string[] Names = ["Ada", "Grace", "Edsger"];
 
-        private int Here(string code, [CallerLineNumber] int line = 0)
+        // Notes the line after the call, where the element with the problem named by code is made.
+        private int NextLine(string code, [CallerLineNumber] int line = 0)
         {
-            if (broken) Lines[code] = line;
-            return line;
+            if (broken)
+            {
+                Lines[code] = line + 1;
+            }
+
+            return line + 1;
         }
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            Theme t = ui.Theme;
+            Theme theme = ui.Theme;
             ui.Root.Padding(10).Gap(10);
-            if (Allocate) ui.Text(DateTime.Now.Ticks.ToString()).Key(99); // a string made each render
+            if (Allocate)
+            {
+                ui.Text(DateTime.Now.Ticks.ToString()).Key(99); // a string made each render
+            }
 
             using (ui.Row().Key(1).Gap(8).Begin())
-                for (int i = 0; i < Names.Length; i++) { Here("unkeyed"); Element<SubMsg> n = ui.Text(Names[i]); if (!broken) n.Key(Names[i]); }
+            {
+                for (int i = 0; i < Names.Length; i++)
+                {
+                    NextLine("unkeyed");
+                    Element<SubMsg> label = ui.Text(Names[i]);
+                    if (!broken)
+                    {
+                        label.Key(Names[i]);
+                    }
+                }
+            }
 
             using (ui.Row().Key(2).Width(300).Gap(10).WrapItems(balance: !broken).Begin())
-                for (int i = 0; i < 4; i++) { Here("lone-item"); ui.Box().Key(i + 1).Size(80, 50); }
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    NextLine("lone-item");
+                    ui.Box().Key(i + 1).Size(80, 50);
+                }
+            }
 
             using (ui.Grid().Key(3).Width(300).Columns(2).Gap(10).Begin())
             {
                 ui.Box().Key(1).FillWidth().Height(20);
-                Here("cell-fill"); Element<SubMsg> b = ui.Box().Key(2).Height(20); if (broken) b.Width(60); else b.FillWidth();
+                NextLine("cell-fill");
+                Element<SubMsg> box = ui.Box().Key(2).Height(20);
+                if (broken)
+                {
+                    box.Width(60);
+                }
+                else
+                {
+                    box.FillWidth();
+                }
             }
 
-            Here("no-padding"); using (ui.Column().Key(4).Width(200).Fill(t.Surface).Border(1, t.Border).Padding(broken ? 0 : 12).MinHeight(60).Begin())
+            NextLine("no-padding");
+            using (ui.Column().Key(4)
+                .Width(200).Fill(theme.Surface).Border(1, theme.Border)
+                .Padding(broken ? 0 : 12).MinHeight(60).Begin())
+            {
                 ui.Text("Card title").Key(1);
+            }
 
             // In a row, which takes its children's width: the text fits its own box, the box runs past the card.
-            using (ui.Column().Key(5).Width(160).Fill(t.Surface).Border(1, t.Border).Padding(12).Begin())
+            using (ui.Column().Key(5).Width(160).Fill(theme.Surface).Border(1, theme.Border).Padding(12).Begin())
             using (ui.Row().Key(1).Begin())
             {
-                Here("spills"); Element<SubMsg> s = ui.Text("A caption far longer than its card is wide").Key(1); if (!broken) s.Wrap();
+                NextLine("spills");
+                Element<SubMsg> caption = ui.Text("A caption far longer than its card is wide").Key(1);
+                if (!broken)
+                {
+                    caption.Wrap();
+                }
             }
         }
 
-        protected override void Update(UiContext ui, SubMsg m) { }
+        protected override void Update(UiContext ui, SubMsg message) { }
     }
 
     internal static HeadlessHost Host(PageApp app, FontLibrary fonts, bool render = false)
     {
-        var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 500, MinWidth = 400, MinHeight = 400, Fonts = fonts, Render = render });
+        var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = 600,
+            Height = 500,
+            MinWidth = 400,
+            MinHeight = 400,
+            Fonts = fonts,
+            Render = render,
+        });
         host.Settle();
         return host;
     }
@@ -72,13 +123,18 @@ public class LayoutChecksTests
         var app = new PageApp(broken: true);
         using HeadlessHost host = Host(app, fonts);
         List<ElementProblem> problems = host.Check();
-        foreach (ElementProblem p in problems) Console.WriteLine(p);
+        foreach (ElementProblem problem in problems)
+        {
+            Console.WriteLine(problem);
+        }
+
         foreach ((string code, int line) in app.Lines)
         {
-            ElementProblem? p = problems.Find(q => q.Code == code);
-            await Assert.That(p).IsNotNull().Because(code);
-            await Assert.That(p!.SourceLine).IsEqualTo(line).Because(code);
+            ElementProblem? problem = problems.Find(candidate => candidate.Code == code);
+            await Assert.That(problem).IsNotNull().Because(code);
+            await Assert.That(problem!.SourceLine).IsEqualTo(line).Because(code);
         }
+
         await Assert.That(problems.Count).IsEqualTo(app.Lines.Count);
     }
 
@@ -100,11 +156,18 @@ public class LayoutChecksTests
         var app = new SceneApp(ui =>
         {
             using (ui.Column().Key(1).Begin())
-                foreach (int i in state.Open ? (int[])[2, 3] : [1, 2, 3])
-                    using (ui.Expander(i == 2, Msg.Inner, $"Section {i}").Key(i).Begin())
-                        ui.Text($"Body {i}").Key(1);
+            {
+                foreach (int section in state.Open ? (int[])[2, 3] : [1, 2, 3])
+                {
+                    using (ui.Expander(section == 2, Msg.Inner, $"Section {section}").Key(section).Begin())
+                    {
+                        ui.Text($"Body {section}").Key(1);
+                    }
+                }
+            }
         });
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
         host.Settle();
         int column = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
         int second = app.Tree.FindChild(column, 2);
@@ -133,21 +196,34 @@ public class LayoutChecksTests
                     ui.Text("Amount").Key(2).Share();
                     ui.Text("Status").Key(3).Width(headerStatus);
                 }
+
                 for (int i = 0; i < 4; i++)
+                {
                     using (ui.Row().Key(10 + i).Gap(16).Begin())
                     {
                         ui.Text("3 Nov").Key(1).Share();
                         ui.Text("$12.00").Key(2).Share();
                         ui.Text("Paid").Key(3).Width(48);
                     }
+                }
             }
-        }) { Theme = Theme.Light };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 300, Fonts = fonts, Render = false });
+        })
+        { Theme = Theme.Light };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 600, Height = 300, Fonts = fonts, Render = false });
         host.Settle();
-        List<string> problems = [.. host.Check().Where(p => p.Code == "columns").Select(p => p.ToString())];
+        List<string> problems =
+        [
+            .. host.Check()
+                .Where(problem => problem.Code == "columns")
+                .Select(problem => problem.ToString()),
+        ];
         Console.WriteLine(string.Join("\n", problems));
         await Assert.That(problems.Count).IsEqualTo(expected);
-        if (expected > 0) await Assert.That(problems[0]).Contains("Text \"Amount\"");
+        if (expected > 0)
+        {
+            await Assert.That(problems[0]).Contains("Text \"Amount\"");
+        }
     }
 
     [Test]

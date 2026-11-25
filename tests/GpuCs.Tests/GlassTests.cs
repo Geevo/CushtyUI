@@ -11,51 +11,61 @@ internal static class GlassScene
 {
     public const int Width = 480, Height = 360;
 
-    public static void Render(Ui<Msg> ui, GlassSceneState s)
+    public static void Render(Ui<Msg> ui, GlassSceneState state)
     {
-        Theme t = ui.Theme;
-        ui.Root.LinearGradient(t.IsDark ? new ColorF(0.10f, 0.12f, 0.30f) : new ColorF(0.55f, 0.75f, 1f),
-            t.IsDark ? new ColorF(0.35f, 0.08f, 0.30f) : new ColorF(1f, 0.80f, 0.70f), 135);
+        Theme theme = ui.Theme;
+        ui.Root.LinearGradient(theme.IsDark ? new ColorF(0.10f, 0.12f, 0.30f) : new ColorF(0.55f, 0.75f, 1f),
+            theme.IsDark ? new ColorF(0.35f, 0.08f, 0.30f) : new ColorF(1f, 0.80f, 0.70f), 135);
         // The picture behind: bright discs and stripes of text.
-        ui.Box().Key(1).Absolute(30 + s.Shift, 40).Size(150, 150).Radius(75).Fill(new ColorF(1f, 0.55f, 0.10f));
+        ui.Box().Key(1).Absolute(30 + state.Shift, 40).Size(150, 150).Radius(75).Fill(new ColorF(1f, 0.55f, 0.10f));
         ui.Box().Key(2).Absolute(250, 20).Size(120, 120).Radius(60).Fill(new ColorF(0.10f, 0.80f, 0.90f));
         ui.Box().Key(3).Absolute(330, 180).Size(140, 140).Radius(70).Fill(new ColorF(0.35f, 0.90f, 0.35f));
         ui.Box().Key(4).Absolute(0, 230).Size(480, 18).Fill(new ColorF(1f, 1f, 1f, 0.85f));
         ui.Box().Key(5).Absolute(0, 262).Size(480, 6).Fill(new ColorF(0.05f, 0.05f, 0.05f));
-        ui.Text("Glass shows what is behind it").Key(6).Absolute(12, 300).FontSize(22).TextColor(new ColorF(1f, 0.95f, 0.30f));
+        ui.Text("Glass shows what is behind it").Key(6)
+            .Absolute(12, 300)
+            .FontSize(22).TextColor(new ColorF(1f, 0.95f, 0.30f));
 
-        if (!s.WithGlass)
+        if (!state.WithGlass)
         {
             ui.Box().Key(10).Absolute(60, 70).Size(260, 130).Radius(22).Fill(new ColorF(0.95f, 0.95f, 0.95f));
             return;
         }
-        using (Glass(ui, ui.Column().Key(10).Absolute(60, 70).Size(260, 130).Padding(16).Gap(6).Radius(22), s).Begin())
+
+        Element<Msg> card = ui.Column().Key(10)
+            .Absolute(60, 70).Size(260, 130).Padding(16).Gap(6)
+            .Radius(22);
+        using (Glass(ui, card, state).Begin())
         {
-            if (s.CardText)
+            if (state.CardText)
             {
                 ui.Text("Now playing").Key(1).FontSize(18);
                 ui.Text("A card made of glass, its text kept readable").Key(2).FontSize(13).Wrap();
             }
         }
+
         using (ui.Row().Key(20).Absolute(40, 220).Gap(10).Begin())
         {
-            Pill(ui, 1, "Home", s);
-            Pill(ui, 2, "Library", s);
-            Pill(ui, 3, "Search", s);
+            Pill(ui, 1, "Home", state);
+            Pill(ui, 2, "Library", state);
+            Pill(ui, 3, "Search", state);
         }
-        Glass(ui, ui.Box().Key(30).Absolute(380, 60).Size(64, 64).Radius(32), s);
+
+        Glass(ui, ui.Box().Key(30).Absolute(380, 60).Size(64, 64).Radius(32), state);
     }
 
-    private static void Pill(Ui<Msg> ui, int key, string label, GlassSceneState s)
+    private static void Pill(Ui<Msg> ui, int key, string label, GlassSceneState state)
     {
-        using (Glass(ui, ui.Row().Key(key).Size(90, 40).Radius(20), s).Center().Begin())
+        using (Glass(ui, ui.Row().Key(key).Size(90, 40).Radius(20), state).Center().Begin())
+        {
             ui.Text(label).Key(1);
+        }
     }
 
     // Glass, or (Solid) what reduced transparency should draw: the theme's surface with the glass shadow.
-    private static Element<Msg> Glass(Ui<Msg> ui, Element<Msg> e, GlassSceneState s) =>
-        s.Solid ? e.Fill(ui.Theme.Surface).Shadow(ui.Theme.Glass.Shadow)
-        : s.Look == 0 ? e.Glass() : e.Glass(Look(ui.Theme.Glass, s.Look));
+    private static Element<Msg> Glass(Ui<Msg> ui, Element<Msg> element, GlassSceneState state) =>
+        state.Solid ? element.Fill(ui.Theme.Surface).Shadow(ui.Theme.Glass.Shadow)
+        : state.Look == 0 ? element.Glass() : element.Glass(Look(ui.Theme.Glass, state.Look));
 
     public static GlassStyle Look(in GlassStyle theme, int look) => look switch
     {
@@ -77,13 +87,21 @@ internal sealed class GlassSceneState
 
 public class GlassTests
 {
-    private static HeadlessHost Open(Theme theme, float scale, FontLibrary fonts, GlassSceneState? state = null, bool reducedTransparency = false) =>
+    private static HeadlessHost Open(Theme theme, float scale, FontLibrary fonts, GlassSceneState? state = null,
+        bool reducedTransparency = false) =>
         Open(theme, scale, fonts, state ?? new GlassSceneState(), reducedTransparency, out _);
 
-    private static HeadlessHost Open(Theme theme, float scale, FontLibrary fonts, GlassSceneState state, bool reducedTransparency, out SceneApp app)
+    private static HeadlessHost Open(Theme theme, float scale, FontLibrary fonts, GlassSceneState state,
+        bool reducedTransparency, out SceneApp app)
     {
         app = new SceneApp(ui => GlassScene.Render(ui, state)) { Theme = theme };
-        var host = new HeadlessHost(app, new HeadlessOptions { Width = GlassScene.Width, Height = GlassScene.Height, Scale = scale, Fonts = fonts });
+        var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = GlassScene.Width,
+            Height = GlassScene.Height,
+            Scale = scale,
+            Fonts = fonts,
+        });
         host.Ui.ReducedTransparency = reducedTransparency;
         app.Rerender();
         host.Settle();
@@ -158,10 +176,14 @@ public class GlassTests
         Theme theme = dark ? Theme.Dark : Theme.Light;
         using HeadlessHost reduced = Open(theme, scale, fonts, reducedTransparency: true);
         using HeadlessHost solid = Open(theme, scale, fonts, new GlassSceneState { Solid = true });
-        RgbaImage a = reduced.Capture(), b = solid.Capture();
+        RgbaImage reducedImage = reduced.Capture(), solidImage = solid.Capture();
         await Assert.That(reduced.LastBackdropSegments).IsEqualTo(0);
-        var diff = ImageDiff.Compare(a, b, tolerance: 0);
-        if (!diff.Within) Headless.SaveFailure("glass-reduced", a, b);
+        var diff = ImageDiff.Compare(reducedImage, solidImage, tolerance: 0);
+        if (!diff.Within)
+        {
+            Headless.SaveFailure("glass-reduced", reducedImage, solidImage);
+        }
+
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
     }
 
@@ -237,18 +259,22 @@ public class GlassTests
         double worst = double.MaxValue;
         foreach (float shift in (ReadOnlySpan<float>)[0f, 60f, 140f])
         {
-            using HeadlessHost host = Open(theme, scale, fonts, new GlassSceneState { CardText = false, Shift = shift, Look = look });
+            var scene = new GlassSceneState { CardText = false, Shift = shift, Look = look };
+            using HeadlessHost host = Open(theme, scale, fonts, scene);
             RgbaImage image = host.Capture();
             double text = Luminance(theme.Text.R, theme.Text.G, theme.Text.B);
             for (int y = (int)(86 * scale); y < (int)(184 * scale); y++)
+            {
                 for (int x = (int)(76 * scale); x < (int)(304 * scale); x++)
                 {
-                    Span<byte> p = image.Pixel(x, y);
-                    double bg = Luminance(p[0] / 255f, p[1] / 255f, p[2] / 255f);
+                    Span<byte> pixel = image.Pixel(x, y);
+                    double bg = Luminance(pixel[0] / 255f, pixel[1] / 255f, pixel[2] / 255f);
                     double ratio = (Math.Max(bg, text) + 0.05) / (Math.Min(bg, text) + 0.05);
                     worst = Math.Min(worst, ratio);
                 }
+            }
         }
+
         await Assert.That(worst).IsGreaterThanOrEqualTo(theme.Glass.MinContrast);
     }
 
@@ -267,21 +293,34 @@ public class GlassTests
                 app.Rerender();
                 host.Settle();
             }
+
             state.Shift = 0;
             app.Rerender();
             host.Settle();
         }
-        for (int i = 0; i < 5; i++) Round();
+
+        for (int i = 0; i < 5; i++)
+        {
+            Round();
+        }
+
         int frames = host.FramesRendered;
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++) Round();
+        for (int i = 0; i < 20; i++)
+        {
+            Round();
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(host.FramesRendered - frames).IsGreaterThanOrEqualTo(180);
         await Allocations.AssertNone(bytes);
     }
 
-    private static double Luminance(float r, float g, float b) => 0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b);
-    private static double Linear(float c) => c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+    private static double Luminance(float red, float green, float blue) =>
+        0.2126 * Linear(red) + 0.7152 * Linear(green) + 0.0722 * Linear(blue);
+
+    private static double Linear(float channel) =>
+        channel <= 0.04045 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
 
     // A window resized while a frame is in flight (the render loop drains late commands after acquiring) drew that
     // frame's backdrop copies at the new size from a surface still the old size: a validation error, and the render

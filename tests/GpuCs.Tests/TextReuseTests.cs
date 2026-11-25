@@ -15,33 +15,54 @@ public class TextReuseTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background).Padding(20);
-            using var rows = ui.Column().Key("list").Height(400).Virtualize(Rows, 30).Scrollbars().Role(Role.List).Label("Rows").Begin();
+            using var rows = ui.Column().Key("list").Role(Role.List).Label("Rows")
+                .Height(400).Virtualize(Rows, 30).Scrollbars().Begin();
             for (int i = rows.First; i < rows.End; i++)
             {
                 using var row = ui.Row().Key(1000 + i).Height(30).Gap(8).Begin();
                 ui.Text($"f-{i:D5}");
-                for (int t = 0; t < i % 3; t++) ui.Text("tag");
+                for (int tag = 0; tag < i % 3; tag++)
+                {
+                    ui.Text("tag");
+                }
+
                 ui.Text($"{i % 28 + 1} Nov 2025, {i % 24:D2}:{i % 60:D2}");
             }
         }
-        protected override void Update(UiContext ui, SubMsg m) { }
+        protected override void Update(UiContext ui, SubMsg message) { }
     }
 
     [Test]
     public async Task RowsScrollingInReuseLayoutsThatFitTheirText()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using var host = new HeadlessHost(new MixedRowsApp(), new HeadlessOptions { Width = 400, Height = 480, Fonts = fonts });
+        using var host = new HeadlessHost(new MixedRowsApp(),
+            new HeadlessOptions { Width = 400, Height = 480, Fonts = fonts });
         host.Settle();
         void Round()
         {
-            for (int i = 0; i < 40; i++) { host.Wheel(200, 200, 0, 45); host.Advance(1.0 / 240, 1.0 / 240); }
-            for (int i = 0; i < 40; i++) { host.Wheel(200, 200, 0, -45); host.Advance(1.0 / 240, 1.0 / 240); }
+            for (int i = 0; i < 40; i++)
+            {
+                host.Wheel(200, 200, 0, 45);
+                host.Advance(1.0 / 240, 1.0 / 240);
+            }
+
+            for (int i = 0; i < 40; i++)
+            {
+                host.Wheel(200, 200, 0, -45);
+                host.Advance(1.0 / 240, 1.0 / 240);
+            }
+
             host.Settle();
         }
+
         Round();
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 5; i++) Round();
+        for (int i = 0; i < 5; i++)
+        {
+            Round();
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(host.Find("Rows", Role.List)).IsNotNull();
         await Allocations.AssertNone(bytes);
@@ -63,9 +84,18 @@ public class TextReuseTests
                 host.Settle();
             }
         }
-        for (int i = 0; i < 3; i++) Round();
+
+        for (int i = 0; i < 3; i++)
+        {
+            Round();
+        }
+
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 3; i++) Round();
+        for (int i = 0; i < 3; i++)
+        {
+            Round();
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(app.Step).IsEqualTo(0);
         await Allocations.AssertNone(bytes);
@@ -84,27 +114,47 @@ public class TextReuseTests
             ui.Box().Size(20, 20).OnClick(new SubMsg(1)).Role(Role.Button).Label("Next");
             using (ui.Column().Begin())
             {
-                if (Step is 1 or 4) return;
+                if (Step is 1 or 4)
+                {
+                    return;
+                }
+
                 if (Step == 0)
                 {
-                    for (int i = 0; i < 8; i++) ui.Text("Harbour Street Bakery notes");
-                    for (int i = 0; i < 200; i++) ui.Text("ab");
+                    for (int i = 0; i < 8; i++)
+                    {
+                        ui.Text("Harbour Street Bakery notes");
+                    }
+
+                    for (int i = 0; i < 200; i++)
+                    {
+                        ui.Text("ab");
+                    }
+
                     return;
                 }
                 // Short names first: the cells get the smallest spares that hold them. The longer names
                 // that follow in the same cells need more.
-                for (int r = 0; r < 4; r++)
-                    using (ui.Row().Key(r + 1).Begin())
+                for (int row = 0; row < 4; row++)
+                {
+                    using (ui.Row().Key(row + 1).Begin())
                     {
                         ui.Text(Step == 3 ? "Copperline Logistics Ltd" : "Northgate Vets");
-                        for (int c = 0; c < 10; c++) ui.Text("ab");
+                        for (int cell = 0; cell < 10; cell++)
+                        {
+                            ui.Text("ab");
+                        }
                     }
+                }
             }
         }
 
-        protected override void Update(UiContext ui, SubMsg m)
+        protected override void Update(UiContext ui, SubMsg message)
         {
-            if (m.Act == 1) Step = (Step + 1) % 5;
+            if (message.Act == 1)
+            {
+                Step = (Step + 1) % 5;
+            }
         }
     }
 }

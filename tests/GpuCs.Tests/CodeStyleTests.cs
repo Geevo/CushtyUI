@@ -1,12 +1,13 @@
 namespace GpuCs.Tests;
 
 // The style .editorconfig asks for that no compiler rule checks: lines of at most 120 columns, in the parts of the
-// repository rewritten to it, so code reads as people write it rather than compressed. The build checks the rest (EnforceCodeStyleInBuild); a folder joins Rewritten when it has been.
+// repository rewritten to it, so code reads as people write it rather than compressed. The build checks the rest
+// (EnforceCodeStyleInBuild); a folder joins Rewritten when it has been.
 public class CodeStyleTests
 {
     private const int MaxColumns = 120;
 
-    private static readonly string[] Rewritten = ["samples/Gallery", "src"];
+    private static readonly string[] Rewritten = ["samples/Gallery", "src", "tests"];
 
     [Test]
     public async Task RewrittenCodeKeepsItsLinesTo120Columns()

@@ -10,13 +10,18 @@ namespace GpuCs.Tests;
 [NotInParallel] // allocation counters
 public class InternationalTextTests
 {
-    private static TextStyle Style(bool wrap = false, bool ellipsis = false) => new() { Font = FontId.Regular, Size = 16, Wrap = wrap, Ellipsis = ellipsis };
+    private static TextStyle Style(bool wrap = false, bool ellipsis = false) =>
+        new() { Font = FontId.Regular, Size = 16, Wrap = wrap, Ellipsis = ellipsis };
 
     private static int[] VisualClusters(TextLayout layout, int line)
     {
-        TextLine l = layout.Lines[line];
-        var clusters = new int[l.Count];
-        for (int i = 0; i < l.Count; i++) clusters[i] = layout.Glyphs[l.Start + i].Cluster;
+        TextLine textLine = layout.Lines[line];
+        var clusters = new int[textLine.Count];
+        for (int i = 0; i < textLine.Count; i++)
+        {
+            clusters[i] = layout.Glyphs[textLine.Start + i].Cluster;
+        }
+
         return clusters;
     }
 
@@ -34,16 +39,17 @@ public class InternationalTextTests
         using FreeTypeRasterizer raster = fonts.CreateRasterizer();
 
         var glyphs = new ShapedGlyph[16];
-        int n = shaper.Shape("Hi 日本 ✓", FontId.Regular, 16, ref glyphs);
-        await Assert.That(n).IsEqualTo(7);
+        int count = shaper.Shape("Hi 日本 ✓", FontId.Regular, 16, ref glyphs);
+        await Assert.That(count).IsEqualTo(7);
         await Assert.That(GlyphIds.Font(glyphs[0].Glyph, FontId.Regular)).IsEqualTo(FontId.Regular);
-        foreach (int i in new[] { 3, 4, 6 }) // 日, 本, ✓
+        foreach (int index in new[] { 3, 4, 6 }) // 日, 本, ✓
         {
-            FontId font = GlyphIds.Font(glyphs[i].Glyph, FontId.Regular);
+            FontId font = GlyphIds.Font(glyphs[index].Glyph, FontId.Regular);
             await Assert.That(font).IsNotEqualTo(FontId.Regular);
-            await Assert.That(GlyphIds.Glyph(glyphs[i].Glyph)).IsNotEqualTo(0u); // not .notdef
-            await Assert.That(RasterWidth(raster, font, GlyphIds.Glyph(glyphs[i].Glyph))).IsGreaterThan(4);
+            await Assert.That(GlyphIds.Glyph(glyphs[index].Glyph)).IsNotEqualTo(0u); // not .notdef
+            await Assert.That(RasterWidth(raster, font, GlyphIds.Glyph(glyphs[index].Glyph))).IsGreaterThan(4);
         }
+
         await Assert.That(glyphs[3].Advance).IsGreaterThan(12f); // an ideograph is about 1 em wide
         await Assert.That(shaper.CanRender('✓', FontId.Regular)).IsTrue();
     }
@@ -58,7 +64,10 @@ public class InternationalTextTests
 
         await Assert.That(layout.Lines[0].Rtl).IsFalse();
         await Assert.That(Join(VisualClusters(layout, 0))).IsEqualTo("0,1,2,3,6,5,4,7,8,9,10");
-        for (int i = 1; i < layout.GlyphCount; i++) await Assert.That(layout.Glyphs[i].X).IsGreaterThan(layout.Glyphs[i - 1].X);
+        for (int i = 1; i < layout.GlyphCount; i++)
+        {
+            await Assert.That(layout.Glyphs[i].X).IsGreaterThan(layout.Glyphs[i - 1].X);
+        }
     }
 
     [Test]
@@ -76,9 +85,11 @@ public class InternationalTextTests
         await Assert.That(clusters[^1]).IsEqualTo(0);                     // the first letter is drawn rightmost
         await Assert.That(clusters[0]).IsGreaterThanOrEqualTo(10);        // the last letters leftmost
         await Assert.That(layout.AlignOffset(0, 500)).IsEqualTo(500 - line.Width);
-        await Assert.That(layout.CaretX(0, 0)).IsEqualTo(line.Width).Within(0.01f);   // caret before the text: its right edge
+        // caret before the text: its right edge
+        await Assert.That(layout.CaretX(0, 0)).IsEqualTo(line.Width).Within(0.01f);
         await Assert.That(layout.CaretX(13, 0)).IsEqualTo(0f).Within(0.01f);          // after it: its left edge
-        await Assert.That(layout.HitTestLine(0, line.Width + 5)).IsEqualTo(0);       // a click right of the text: its start
+        // a click right of the text: its start
+        await Assert.That(layout.HitTestLine(0, line.Width + 5)).IsEqualTo(0);
         await Assert.That(layout.HitTestLine(0, -5)).IsEqualTo(13);                  // left of it: its end
 
         // Arabic letters join: shaped forms differ from the isolated ones.
@@ -116,7 +127,11 @@ public class InternationalTextTests
         layout.Layout(shaper, "日本語のテキストを折り返す", Style(wrap: true), 16 * 4.5f);
         // 13 ideographs/kana at 16 px each, 4 to a 72 px line; UAX #14 allows a break between any two here.
         await Assert.That(layout.LineCount).IsEqualTo(4);
-        for (int i = 0; i < layout.LineCount; i++) await Assert.That(layout.Lines[i].Width).IsLessThanOrEqualTo(16 * 4.5f);
+        for (int i = 0; i < layout.LineCount; i++)
+        {
+            await Assert.That(layout.Lines[i].Width).IsLessThanOrEqualTo(16 * 4.5f);
+        }
+
         await Assert.That(layout.Lines[1].CharStart).IsEqualTo(4);
 
         layout.Layout(shaper, "well-known", Style(wrap: true), layout.Width); // force a re-layout
@@ -136,19 +151,29 @@ public class InternationalTextTests
             Skip.Test("this build has no Thai breaking");
         }
 
-        const string text = "ภาษาไทยเขียนติดกัน"; // "Thai is written joined up": ภาษา|ไทย|เขียน|ติด|กัน
-        var breaks = new byte[text.Length];
-        shaper.LineBreaks(text, breaks);
+        const string Thai = "ภาษาไทยเขียนติดกัน"; // "Thai is written joined up": ภาษา|ไทย|เขียน|ติด|กัน
+        var breaks = new byte[Thai.Length];
+        shaper.LineBreaks(Thai, breaks);
         var allowed = new List<int>();
-        for (int i = 0; i < breaks.Length - 1; i++) if (breaks[i] == LineBreak.Allow) allowed.Add(i + 1);
+        for (int i = 0; i < breaks.Length - 1; i++)
+        {
+            if (breaks[i] == LineBreak.Allow)
+            {
+                allowed.Add(i + 1);
+            }
+        }
+
         await Assert.That(string.Join(",", allowed)).IsEqualTo("4,7,12,15");
 
         // Wrapped narrow, every line starts at a word.
         var layout = new TextLayout();
-        layout.Layout(shaper, text, Style(wrap: true), 0);
-        layout.Layout(shaper, text, Style(wrap: true), layout.MaxContentWidth * 0.45f);
+        layout.Layout(shaper, Thai, Style(wrap: true), 0);
+        layout.Layout(shaper, Thai, Style(wrap: true), layout.MaxContentWidth * 0.45f);
         await Assert.That(layout.LineCount).IsGreaterThan(1);
-        for (int l = 1; l < layout.LineCount; l++) await Assert.That(allowed.Contains(layout.Lines[l].CharStart)).IsTrue();
+        for (int line = 1; line < layout.LineCount; line++)
+        {
+            await Assert.That(allowed.Contains(layout.Lines[line].CharStart)).IsTrue();
+        }
     }
 
     [Test]
@@ -156,7 +181,7 @@ public class InternationalTextTests
     [Arguments("ខ្ញុំស្រលាញ់អ្នក", "5,12")]   // Khmer "I love you": ខ្ញុំ|ស្រលាញ់|អ្នក
     [Arguments("ខ្ញុំទៅផ្សារ", "5,7")]       // Khmer "I go to the market": ខ្ញុំ|ទៅ|ផ្សារ
     [Arguments("မြန်မာစာ", "6")]          // Myanmar "Burmese script": မြန်မာ|စာ
-    [Arguments("ພາສາລາວ ខ្ញុំទៅផ្សារ", "4,8,13,15")] // a space between runs still breaks // a space between runs breaks as usual
+    [Arguments("ພາສາລາວ ខ្ញុំទៅផ្សារ", "4,8,13,15")] // a space between runs still breaks
     public async Task DictionaryScriptsWrapBetweenWords(string text, string expected)
     {
         using FontLibrary fonts = Headless.SystemFonts();
@@ -169,7 +194,14 @@ public class InternationalTextTests
         var breaks = new byte[text.Length];
         shaper.LineBreaks(text, breaks);
         var allowed = new List<int>();
-        for (int i = 0; i < breaks.Length - 1; i++) if (breaks[i] == LineBreak.Allow) allowed.Add(i + 1);
+        for (int i = 0; i < breaks.Length - 1; i++)
+        {
+            if (breaks[i] == LineBreak.Allow)
+            {
+                allowed.Add(i + 1);
+            }
+        }
+
         await Assert.That(string.Join(",", allowed)).IsEqualTo(expected);
     }
 
@@ -179,7 +211,11 @@ public class InternationalTextTests
 
     private static (int W, int H, byte[] Pixels) Raster(FreeTypeRasterizer raster, FontId font, uint glyph, float size)
     {
-        if (!raster.TryRasterize(font, glyph, size, 0, out GlyphImage image) || !image.Color) return (0, 0, []);
+        if (!raster.TryRasterize(font, glyph, size, 0, out GlyphImage image) || !image.Color)
+        {
+            return (0, 0, []);
+        }
+
         return (image.Width, image.Height, image.Pixels.ToArray());
     }
 
@@ -198,8 +234,8 @@ public class InternationalTextTests
         using FreeTypeRasterizer raster = fonts.CreateRasterizer();
 
         var glyphs = new ShapedGlyph[8];
-        int n = shaper.Shape("a😀", FontId.Regular, 16, ref glyphs);
-        await Assert.That(n).IsEqualTo(2);
+        int count = shaper.Shape("a😀", FontId.Regular, 16, ref glyphs);
+        await Assert.That(count).IsEqualTo(2);
         FontId font = GlyphIds.Font(glyphs[1].Glyph, FontId.Regular);
         uint glyph = GlyphIds.Glyph(glyphs[1].Glyph);
         await Assert.That(font).IsNotEqualTo(FontId.Regular);
@@ -207,34 +243,34 @@ public class InternationalTextTests
         await Assert.That(glyphs[1].Advance).IsEqualTo(16f); // hmtx: 1 em
 
         // 16 px: the 32 strike halved. Left column red (B,G,R,A = 0,0,255,255), right column blue.
-        var (w, h, px) = Raster(raster, font, glyph, 16);
-        await Assert.That(w).IsEqualTo(16);
-        await Assert.That(h).IsEqualTo(16);
+        var (width, height, px) = Raster(raster, font, glyph, 16);
+        await Assert.That(width).IsEqualTo(16);
+        await Assert.That(height).IsEqualTo(16);
         await Assert.That(px[(8 * 16 + 0) * 4 + 2]).IsEqualTo((byte)255);
         await Assert.That(px[(8 * 16 + 0) * 4 + 0]).IsEqualTo((byte)0);
         await Assert.That(px[(8 * 16 + 15) * 4 + 0]).IsEqualTo((byte)255);
         await Assert.That(px[(8 * 16 + 15) * 4 + 3]).IsEqualTo((byte)255);
 
         // 12 px: a non-integer shrink averages the columns either side of the colour edge.
-        (w, h, px) = Raster(raster, font, glyph, 12);
-        await Assert.That(w).IsEqualTo(12);
+        (width, height, px) = Raster(raster, font, glyph, 12);
+        await Assert.That(width).IsEqualTo(12);
         await Assert.That(px[(6 * 12 + 0) * 4 + 2]).IsEqualTo((byte)255);
         await Assert.That(px[(6 * 12 + 11) * 4 + 0]).IsEqualTo((byte)255);
         await Assert.That(px[(6 * 12 + 5) * 4 + 3]).IsEqualTo((byte)255); // opaque throughout
 
         // 40 px: the smallest strike at least that large (64, green).
-        (w, h, px) = Raster(raster, font, glyph, 40);
-        await Assert.That(w).IsEqualTo(40);
+        (width, height, px) = Raster(raster, font, glyph, 40);
+        await Assert.That(width).IsEqualTo(40);
         await Assert.That(px[(20 * 40 + 20) * 4 + 1]).IsEqualTo((byte)255);
         await Assert.That(px[(20 * 40 + 20) * 4 + 2]).IsEqualTo((byte)0);
 
         // 100 px: bigger than every strike, so the largest is stretched.
-        (w, _, px) = Raster(raster, font, glyph, 100);
-        await Assert.That(w).IsEqualTo(100);
+        (width, _, px) = Raster(raster, font, glyph, 100);
+        await Assert.That(width).IsEqualTo(100);
         await Assert.That(px[(50 * 100 + 50) * 4 + 1]).IsEqualTo((byte)255);
 
         // An outline glyph after a bitmap one still gets its own size.
-        (w, _, _) = Raster(raster, font, glyph, 16);
+        (width, _, _) = Raster(raster, font, glyph, 16);
         await Assert.That(RasterWidth(raster, FontId.Regular, GlyphIds.Glyph(glyphs[0].Glyph))).IsGreaterThan(4);
     }
 
@@ -254,9 +290,10 @@ public class InternationalTextTests
         var glyphs = new ShapedGlyph[8];
         shaper.Shape("😀", FontId.Regular, 20, ref glyphs);
         var cache = new GlyphCache(raster);
-        GlyphEntry e = cache.Get(GlyphIds.Font(glyphs[0].Glyph, FontId.Regular), GlyphIds.Glyph(glyphs[0].Glyph), 20, 0);
-        await Assert.That(e.Color).IsTrue();
-        await Assert.That((int)e.Width).IsEqualTo(20);
+        GlyphEntry entry = cache.Get(GlyphIds.Font(glyphs[0].Glyph, FontId.Regular), GlyphIds.Glyph(glyphs[0].Glyph),
+            20, 0);
+        await Assert.That(entry.Color).IsTrue();
+        await Assert.That((int)entry.Width).IsEqualTo(20);
         await Assert.That(cache.Color).IsNotNull();
     }
 
@@ -269,9 +306,9 @@ public class InternationalTextTests
         var mixed = new TextLayout();
         latin.Layout(shaper, "Hello", Style(), 0);
         mixed.Layout(shaper, "Hello 日本", Style(), 0);
-        FontMetrics m = shaper.GetMetrics(FontId.Regular, 16);
-        await Assert.That(latin.LineHeight).IsEqualTo(m.LineHeight).Within(0.01f);
-        await Assert.That(latin.Lines[0].Height).IsEqualTo(m.LineHeight).Within(0.01f);
+        FontMetrics metrics = shaper.GetMetrics(FontId.Regular, 16);
+        await Assert.That(latin.LineHeight).IsEqualTo(metrics.LineHeight).Within(0.01f);
+        await Assert.That(latin.Lines[0].Height).IsEqualTo(metrics.LineHeight).Within(0.01f);
         if (GlyphIds.Font(mixed.Glyphs[^1].Glyph, FontId.Regular) == FontId.Regular)
         {
             Skip.Test("no CJK font installed");
@@ -285,29 +322,33 @@ public class InternationalTextTests
         var lines = new TextLayout();
         lines.Layout(shaper, "Hello\n日本語\nWorld", Style(), 0);
         await Assert.That(lines.LineCount).IsEqualTo(3);
-        TextLine a = lines.Lines[0], b = lines.Lines[1], c = lines.Lines[2];
-        await Assert.That(a.Height).IsEqualTo(m.LineHeight).Within(0.01f);
-        await Assert.That(c.Height).IsEqualTo(m.LineHeight).Within(0.01f);
-        await Assert.That(b.Height).IsEqualTo(mixed.Lines[0].Height).Within(0.01f);
-        await Assert.That(b.Top).IsEqualTo(a.Top + a.Height).Within(0.001f);
-        await Assert.That(c.Top).IsEqualTo(b.Top + b.Height).Within(0.001f);
-        await Assert.That(lines.Height).IsEqualTo(c.Top + c.Height).Within(0.001f);
-        foreach (TextLine l in lines.Lines.ToArray())
+        TextLine first = lines.Lines[0], second = lines.Lines[1], third = lines.Lines[2];
+        await Assert.That(first.Height).IsEqualTo(metrics.LineHeight).Within(0.01f);
+        await Assert.That(third.Height).IsEqualTo(metrics.LineHeight).Within(0.01f);
+        await Assert.That(second.Height).IsEqualTo(mixed.Lines[0].Height).Within(0.01f);
+        await Assert.That(second.Top).IsEqualTo(first.Top + first.Height).Within(0.001f);
+        await Assert.That(third.Top).IsEqualTo(second.Top + second.Height).Within(0.001f);
+        await Assert.That(lines.Height).IsEqualTo(third.Top + third.Height).Within(0.001f);
+        foreach (TextLine line in lines.Lines.ToArray())
         {
-            await Assert.That(l.Baseline).IsGreaterThan(l.Top);
-            await Assert.That(lines.Glyphs[l.Start].Y).IsEqualTo(l.Baseline).Within(0.001f);
+            await Assert.That(line.Baseline).IsGreaterThan(line.Top);
+            await Assert.That(lines.Glyphs[line.Start].Y).IsEqualTo(line.Baseline).Within(0.001f);
         }
         // Hit testing follows the uneven lines.
-        await Assert.That(lines.LineAt(b.Top + 0.5f)).IsEqualTo(1);
-        await Assert.That(lines.LineAt(b.Top - 0.5f)).IsEqualTo(0);
-        await Assert.That(lines.LineAt(c.Top + 1)).IsEqualTo(2);
-        await Assert.That(lines.HitTest(0, c.Top + 1)).IsEqualTo(lines.Lines[2].CharStart);
+        await Assert.That(lines.LineAt(second.Top + 0.5f)).IsEqualTo(1);
+        await Assert.That(lines.LineAt(second.Top - 0.5f)).IsEqualTo(0);
+        await Assert.That(lines.LineAt(third.Top + 1)).IsEqualTo(2);
+        await Assert.That(lines.HitTest(0, third.Top + 1)).IsEqualTo(lines.Lines[2].CharStart);
 
         // An explicit line height is kept, for every line.
         TextStyle fixedHeight = Style() with { LineHeight = 1.2f };
         lines.Layout(shaper, "Hello\n日本語\nWorld", fixedHeight, 0);
         await Assert.That(lines.LineHeight).IsEqualTo(16 * 1.2f).Within(0.01f);
-        foreach (TextLine l in lines.Lines.ToArray()) await Assert.That(l.Height).IsEqualTo(16 * 1.2f).Within(0.01f);
+        foreach (TextLine line in lines.Lines.ToArray())
+        {
+            await Assert.That(line.Height).IsEqualTo(16 * 1.2f).Within(0.01f);
+        }
+
         await Assert.That(lines.Height).IsEqualTo(3 * 16 * 1.2f).Within(0.01f);
     }
 
@@ -318,7 +359,7 @@ public class InternationalTextTests
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         using FreeTypeRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[16];
-        int n = shaper.Shape("👨‍👩‍👧‍👦", FontId.Regular, 16, ref glyphs); // man ZWJ woman ZWJ girl ZWJ boy
+        int count = shaper.Shape("👨‍👩‍👧‍👦", FontId.Regular, 16, ref glyphs); // man ZWJ woman ZWJ girl ZWJ boy
         if (GlyphIds.Font(glyphs[0].Glyph, FontId.Regular) == FontId.Regular)
         {
             Skip.Test("no emoji font installed");
@@ -330,10 +371,11 @@ public class InternationalTextTests
             Skip.Test("only a symbol font, in which sequences can't join");
         }
 
-        await Assert.That(n).IsEqualTo(1);
-        await Assert.That(RasterWidth(raster, GlyphIds.Font(glyphs[0].Glyph, FontId.Regular), GlyphIds.Glyph(glyphs[0].Glyph))).IsGreaterThan(8);
-        n = shaper.Shape("🇯🇵", FontId.Regular, 16, ref glyphs);
-        await Assert.That(n).IsEqualTo(1);
+        await Assert.That(count).IsEqualTo(1);
+        FontId fallback = GlyphIds.Font(glyphs[0].Glyph, FontId.Regular);
+        await Assert.That(RasterWidth(raster, fallback, GlyphIds.Glyph(glyphs[0].Glyph))).IsGreaterThan(8);
+        count = shaper.Shape("🇯🇵", FontId.Regular, 16, ref glyphs);
+        await Assert.That(count).IsEqualTo(1);
     }
 
     [Test]
@@ -348,15 +390,16 @@ public class InternationalTextTests
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         using FreeTypeRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[16];
-        int n = shaper.Shape("\U0001F600", FontId.Regular, 32, ref glyphs); // grinning face
+        int count = shaper.Shape("\U0001F600", FontId.Regular, 32, ref glyphs); // grinning face
         FontId font = GlyphIds.Font(glyphs[0].Glyph, FontId.Regular);
         if (!fonts.Paths.ElementAt(font.Value).Contains("COLR", StringComparison.OrdinalIgnoreCase))
         {
             Skip.Test("no COLR emoji font installed");
         }
 
-        await Assert.That(n).IsEqualTo(1);
-        var (ok, color, width, height, top, opaque, yellow, premultiplied) = Inspect(raster, font, GlyphIds.Glyph(glyphs[0].Glyph));
+        await Assert.That(count).IsEqualTo(1);
+        var (ok, color, width, height, top, opaque, yellow, premultiplied) = Inspect(raster, font,
+            GlyphIds.Glyph(glyphs[0].Glyph));
         await Assert.That(ok && color && premultiplied).IsTrue();
         // Roughly an em square, sitting on the baseline.
         await Assert.That(width).IsBetween(26, 36);
@@ -367,21 +410,40 @@ public class InternationalTextTests
         await Assert.That(yellow).IsGreaterThan(opaque / 3);
     }
 
-    private static (bool Ok, bool Color, int Width, int Height, int Top, int Opaque, int Yellow, bool Premultiplied) Inspect(
-        FreeTypeRasterizer raster, FontId font, uint glyph)
+    private static (bool Ok, bool Color, int Width, int Height, int Top, int Opaque, int Yellow, bool Premultiplied)
+        Inspect(FreeTypeRasterizer raster, FontId font, uint glyph)
     {
-        if (!raster.TryRasterize(font, glyph, 32, 0, out GlyphImage image) || !image.Color) return default;
+        if (!raster.TryRasterize(font, glyph, 32, 0, out GlyphImage image) || !image.Color)
+        {
+            return default;
+        }
+
         int yellow = 0, opaque = 0;
         bool premultiplied = true;
         for (int y = 0; y < image.Height; y++)
+        {
             for (int x = 0; x < image.Width; x++)
             {
-                int o = y * image.Pitch + x * 4; // BGRA
-                byte b = image.Pixels[o], g = image.Pixels[o + 1], r = image.Pixels[o + 2], a = image.Pixels[o + 3];
-                if (a == 255) opaque++;
-                if (a == 255 && r > 200 && g > 150 && b < 100) yellow++;
-                if (r > a || g > a || b > a) premultiplied = false;
+                int offset = y * image.Pitch + x * 4; // BGRA
+                byte blue = image.Pixels[offset], green = image.Pixels[offset + 1], red = image.Pixels[offset + 2],
+                    alpha = image.Pixels[offset + 3];
+                if (alpha == 255)
+                {
+                    opaque++;
+                }
+
+                if (alpha == 255 && red > 200 && green > 150 && blue < 100)
+                {
+                    yellow++;
+                }
+
+                if (red > alpha || green > alpha || blue > alpha)
+                {
+                    premultiplied = false;
+                }
             }
+        }
+
         return (true, true, image.Width, image.Height, image.Top, opaque, yellow, premultiplied);
     }
 
@@ -392,16 +454,17 @@ public class InternationalTextTests
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[32];
         // The emoji is seen first, so the emoji font is registered before any symbol font.
-        int n = shaper.Shape("\U0001F600 \u2714 \u2764\uFE0F", FontId.Regular, 16, ref glyphs); // 😀 ✔ ❤️
+        int count = shaper.Shape("\U0001F600 \u2714 \u2764\uFE0F", FontId.Regular, 16, ref glyphs); // 😀 ✔ ❤️
         FontId emoji = GlyphIds.Font(glyphs[0].Glyph, FontId.Regular);
-        if (emoji == FontId.Regular || !fonts.Paths.ElementAt(emoji.Value).Contains("Emoji", StringComparison.OrdinalIgnoreCase))
+        if (emoji == FontId.Regular
+            || !fonts.Paths.ElementAt(emoji.Value).Contains("Emoji", StringComparison.OrdinalIgnoreCase))
         {
             Skip.Test("no emoji font installed");
         }
 
         var spaceOnly = new ShapedGlyph[4];
         shaper.Shape(" ", FontId.Regular, 16, ref spaceOnly);
-        await Assert.That(n).IsEqualTo(5); // 😀, space, ✔, space, ❤️ (the selector joins its base)
+        await Assert.That(count).IsEqualTo(5); // 😀, space, ✔, space, ❤️ (the selector joins its base)
         // The space after the emoji is the UI font's (an emoji font's space is emoji-wide).
         await Assert.That(GlyphIds.Font(glyphs[1].Glyph, FontId.Regular)).IsEqualTo(FontId.Regular);
         await Assert.That(glyphs[1].Advance).IsEqualTo(spaceOnly[0].Advance);
@@ -417,21 +480,28 @@ public class InternationalTextTests
     {
         using FontLibrary fonts = Headless.SystemFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
-        const string word = "بببببببببببب"; // one long word of joining letters
+        const string Word = "بببببببببببب"; // one long word of joining letters
         var whole = new ShapedGlyph[32];
-        int n = shaper.Shape(word, FontId.Regular, 16, ref whole);
+        int count = shaper.Shape(Word, FontId.Regular, 16, ref whole);
         var layout = new TextLayout();
-        layout.Layout(shaper, word, Style(wrap: true), 0);
-        layout.Layout(shaper, word, Style(wrap: true), layout.MaxContentWidth * 0.5f);
+        layout.Layout(shaper, Word, Style(wrap: true), 0);
+        layout.Layout(shaper, Word, Style(wrap: true), layout.MaxContentWidth * 0.5f);
         await Assert.That(layout.LineCount).IsGreaterThan(1);
         // The paragraph is shaped whole and then broken (CSS Text: shaping is kept across a soft wrap), so
         // every glyph keeps the medial/final form it has in the unbroken word.
         for (int i = 0; i < layout.GlyphCount; i++)
         {
-            LayoutGlyph g = layout.Glyphs[i];
+            LayoutGlyph glyph = layout.Glyphs[i];
             uint expected = 0;
-            for (int j = 0; j < n; j++) if (whole[j].Cluster == g.Cluster) expected = whole[j].Glyph;
-            await Assert.That(g.Glyph).IsEqualTo(expected);
+            for (int j = 0; j < count; j++)
+            {
+                if (whole[j].Cluster == glyph.Cluster)
+                {
+                    expected = whole[j].Glyph;
+                }
+            }
+
+            await Assert.That(glyph.Glyph).IsEqualTo(expected);
         }
     }
 
@@ -445,17 +515,27 @@ public class InternationalTextTests
         layout.Layout(shaper, "שלום עולם ומה שלומך היום", Style(ellipsis: true), 0);
         var placed = new LayoutGlyph[64];
         float width = layout.Width * 0.5f;
-        int n = layout.Place(shaper, width, 20, ref placed);
+        int count = layout.Place(shaper, width, 20, ref placed);
         int minX = 0, maxX = 0;
         bool hasStart = false;
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < count; i++)
         {
-            if (placed[i].X < placed[minX].X) minX = i;
-            if (placed[i].X > placed[maxX].X) maxX = i;
+            if (placed[i].X < placed[minX].X)
+            {
+                minX = i;
+            }
+
+            if (placed[i].X > placed[maxX].X)
+            {
+                maxX = i;
+            }
+
             hasStart |= placed[i].Cluster == 0 && placed[i].Glyph != 0;
         }
+
         await Assert.That(hasStart).IsTrue();                          // the first letter survives
-        await Assert.That(placed[minX].Cluster).IsEqualTo(-1);          // the ellipsis (no character of its own, leftmost)
+        // the ellipsis (no character of its own, leftmost)
+        await Assert.That(placed[minX].Cluster).IsEqualTo(-1);
         await Assert.That(placed[maxX].X + placed[maxX].Advance).IsLessThanOrEqualTo(width + 0.5f);
     }
 
@@ -466,19 +546,21 @@ public class InternationalTextTests
         using FontLibrary fonts = Headless.SystemFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         var layout = new TextLayout();
-        string a = "Inbox: שלום עולם 2026 — 日本語のテキスト ✓ مرحبا", b = "Inbox: مرحبا 2027 — 折り返す ✓ שלום עולם";
+        string first = "Inbox: שלום עולם 2026 — 日本語のテキスト ✓ مرحبا", second = "Inbox: مرحبا 2027 — 折り返す ✓ שלום עולם";
         for (int i = 0; i < 4; i++)
         {
-            layout.Layout(shaper, a, Style(wrap: true), 200);
-            layout.Layout(shaper, b, Style(wrap: true), 120);
+            layout.Layout(shaper, first, Style(wrap: true), 200);
+            layout.Layout(shaper, second, Style(wrap: true), 120);
         }
+
         using var noGc = NoGc.Region();
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 100; i++)
         {
-            layout.Layout(shaper, a, Style(wrap: true), 200);
-            layout.Layout(shaper, b, Style(wrap: true), 120);
+            layout.Layout(shaper, first, Style(wrap: true), 200);
+            layout.Layout(shaper, second, Style(wrap: true), 120);
         }
+
         await Allocations.AssertNone(GC.GetAllocatedBytesForCurrentThread() - before);
     }
 }

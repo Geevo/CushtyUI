@@ -17,21 +17,27 @@ internal static class MorphScene
     public static readonly RectF Button = new(24, 24, 56, 56);
     public static readonly RectF Panel = new(120, 70, 320, 210);
 
-    public static void Render(Ui<Msg> ui, MorphState s)
+    public static void Render(Ui<Msg> ui, MorphState state)
     {
-        Theme t = ui.Theme;
-        ui.Root.LinearGradient(t.IsDark ? new ColorF(0.12f, 0.14f, 0.28f) : new ColorF(0.75f, 0.85f, 1f),
-            t.IsDark ? new ColorF(0.30f, 0.10f, 0.28f) : new ColorF(1f, 0.88f, 0.80f), 135);
-        if (!s.Open)
+        Theme theme = ui.Theme;
+        ui.Root.LinearGradient(theme.IsDark ? new ColorF(0.12f, 0.14f, 0.28f) : new ColorF(0.75f, 0.85f, 1f),
+            theme.IsDark ? new ColorF(0.30f, 0.10f, 0.28f) : new ColorF(1f, 0.88f, 0.80f), 135);
+        if (!state.Open)
         {
-            using (ui.Box().Key(1).Absolute(Button.X, Button.Y).Size(Button.Width, Button.Height).Radius(28).Fill(t.Accent)
+            using (ui.Box().Key(1)
+                .Absolute(Button.X, Button.Y).Size(Button.Width, Button.Height)
+                .Radius(28).Fill(theme.Accent)
                 .Center().Morph("player").Begin())
-                ui.Text("+").Key(1).FontSize(26).TextColor(t.OnAccent);
+            {
+                ui.Text("+").Key(1).FontSize(26).TextColor(theme.OnAccent);
+            }
         }
         else
         {
-            using (ui.Column().Key(2).Absolute(Panel.X, Panel.Y).Size(Panel.Width, Panel.Height).Radius(18).Padding(18).Gap(8)
-                .Fill(t.Surface).Shadow(0, 8, 24, new ColorF(0, 0, 0, 0.3f)).Clip().Morph("player").Begin())
+            using (ui.Column().Key(2)
+                .Absolute(Panel.X, Panel.Y).Size(Panel.Width, Panel.Height).Radius(18).Padding(18).Gap(8)
+                .Fill(theme.Surface).Shadow(0, 8, 24, new ColorF(0, 0, 0, 0.3f)).Clip().Morph("player")
+                .Begin())
             {
                 ui.Text("Now playing").Key(1).FontSize(20);
                 ui.Text("The button opened into this panel and closes back into it.").Key(2).Wrap();
@@ -42,12 +48,17 @@ internal static class MorphScene
 
 public class MorphTests
 {
-    private static HeadlessHost Open(Theme theme, float scale, FontLibrary fonts, MorphState state, out SceneApp app, bool render = true)
+    private static HeadlessHost Open(Theme theme, float scale, FontLibrary fonts, MorphState state, out SceneApp app,
+        bool render = true)
     {
         app = new SceneApp(ui => MorphScene.Render(ui, state)) { Theme = theme };
         var host = new HeadlessHost(app, new HeadlessOptions
         {
-            Width = MorphScene.Width, Height = MorphScene.Height, Scale = scale, Fonts = fonts, Render = render,
+            Width = MorphScene.Width,
+            Height = MorphScene.Height,
+            Scale = scale,
+            Fonts = fonts,
+            Render = render,
         });
         host.Settle();
         return host;
@@ -56,8 +67,8 @@ public class MorphTests
     private static RectF BoundsOf(HeadlessHost host, SceneApp app, int key)
     {
         int id = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, key);
-        host.Compositor.TryGetBounds(id, host.Now, out RectF r);
-        return r;
+        host.Compositor.TryGetBounds(id, host.Now, out RectF bounds);
+        return bounds;
     }
 
     private static void Toggle(HeadlessHost host, SceneApp app, MorphState state)
@@ -110,10 +121,10 @@ public class MorphTests
         body = app.Tree.FindChild(panel, 2);
         for (int i = 0; i < 40; i++)
         {
-            host.Compositor.TryGetBounds(body, host.Now, out RectF b);
-            host.Compositor.TryGetBounds(title, host.Now, out RectF t);
-            await Assert.That(b.Height).IsEqualTo(bodyEnd.Height);
-            await Assert.That(b.Y - t.Y).IsEqualTo(bodyEnd.Y - titleEnd.Y).Within(0.01f);
+            host.Compositor.TryGetBounds(body, host.Now, out RectF bodyBounds);
+            host.Compositor.TryGetBounds(title, host.Now, out RectF titleBounds);
+            await Assert.That(bodyBounds.Height).IsEqualTo(bodyEnd.Height);
+            await Assert.That(bodyBounds.Y - titleBounds.Y).IsEqualTo(bodyEnd.Y - titleEnd.Y).Within(0.01f);
             host.Advance(1.0 / 120);
         }
     }
@@ -130,11 +141,18 @@ public class MorphTests
             using (ui.Row().Key(1).Width(400).Height(40).Animate(ElementTree<Msg>.MorphSpring).Begin())
             {
                 ui.Text("A new version is ready.").Key(1).Grow();
-                if (state.Open) ui.Spinner().Key(5).Size(18, 18);
-                else ui.Button(Msg.Inner, "Restart").Key(5);
+                if (state.Open)
+                {
+                    ui.Spinner().Key(5).Size(18, 18);
+                }
+                else
+                {
+                    ui.Button(Msg.Inner, "Restart").Key(5);
+                }
             }
         });
-        using HeadlessHost host = new(app, new HeadlessOptions { Width = 480, Height = 120, Fonts = fonts, Render = false });
+        using HeadlessHost host = new(app,
+            new HeadlessOptions { Width = 480, Height = 120, Fonts = fonts, Render = false });
         host.Settle();
         int row = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
         int button = app.Tree.FindChild(row, 5);
@@ -182,9 +200,13 @@ public class MorphTests
         var state = new MorphState();
         var app = new SceneApp(ui =>
         {
-            if (!state.Open) ui.Box().Key(1).Size(50, 50).Fill(new ColorF(1, 0, 0)).Morph("alone");
+            if (!state.Open)
+            {
+                ui.Box().Key(1).Size(50, 50).Fill(new ColorF(1, 0, 0)).Morph("alone");
+            }
         });
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 200, Height = 200, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 200, Height = 200, Fonts = fonts, Render = false });
         host.Settle();
         state.Open = true;
         app.Rerender();
@@ -234,10 +256,19 @@ public class MorphTests
             Toggle(host, app, state);
             host.Settle();
         }
-        for (int i = 0; i < 5; i++) Round();
+
+        for (int i = 0; i < 5; i++)
+        {
+            Round();
+        }
+
         int frames = host.FramesRendered;
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++) Round();
+        for (int i = 0; i < 20; i++)
+        {
+            Round();
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(host.FramesRendered - frames).IsGreaterThanOrEqualTo(400);
         await Allocations.AssertNone(bytes);

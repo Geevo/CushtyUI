@@ -21,35 +21,50 @@ internal static class LiquidScene
     // Each group: a 90 px dot at (40, y) and a 140 × 70 pill whose left edge is Gap px past the dot.
     public const float FilledY = 30, GlassY = 200;
 
-    public static void Render(Ui<Msg> ui, LiquidState s)
+    public static void Render(Ui<Msg> ui, LiquidState state)
     {
-        Theme t = ui.Theme;
-        ui.Root.LinearGradient(t.IsDark ? new ColorF(0.10f, 0.12f, 0.30f) : new ColorF(0.55f, 0.75f, 1f),
-            t.IsDark ? new ColorF(0.35f, 0.08f, 0.30f) : new ColorF(1f, 0.80f, 0.70f), 135);
+        Theme theme = ui.Theme;
+        ui.Root.LinearGradient(theme.IsDark ? new ColorF(0.10f, 0.12f, 0.30f) : new ColorF(0.55f, 0.75f, 1f),
+            theme.IsDark ? new ColorF(0.35f, 0.08f, 0.30f) : new ColorF(1f, 0.80f, 0.70f), 135);
         ui.Box().Key(1).Absolute(0, 180).Size(480, 16).Fill(new ColorF(1f, 1f, 1f, 0.85f));
         ui.Box().Key(2).Absolute(150, 150).Size(120, 120).Radius(60).Fill(new ColorF(1f, 0.55f, 0.10f));
         ui.Box().Key(3).Absolute(0, 300).Size(480, 8).Fill(new ColorF(0.05f, 0.05f, 0.05f));
-        if (!s.WithLiquid) return;
-        Group(ui, 10, FilledY, s, glass: false);
-        Group(ui, 20, GlassY, s, glass: true);
+        if (!state.WithLiquid)
+        {
+            return;
+        }
+
+        Group(ui, 10, FilledY, state, glass: false);
+        Group(ui, 20, GlassY, state, glass: true);
     }
 
-    private static void Group(Ui<Msg> ui, int key, float y, LiquidState s, bool glass)
+    private static void Group(Ui<Msg> ui, int key, float y, LiquidState state, bool glass)
     {
-        Theme t = ui.Theme;
-        Element<Msg> g = ui.Box().Key(key).Absolute(0, 0).Size(Width, Height).Liquid(Blend);
-        if (glass) g = g.Glass();
-        using (g.Begin())
+        Theme theme = ui.Theme;
+        Element<Msg> group = ui.Box().Key(key).Absolute(0, 0).Size(Width, Height).Liquid(Blend);
+        if (glass)
         {
-            ui.Box().Key(1).Absolute(40, y + 10).Size(90, 90).Radius(45).Fill(glass ? t.Glass.Tint : t.Accent).Animate(t.Spring);
-            using (ui.Row().Key(2).Absolute(130 + s.Gap, y + 20).Size(140, 70).Radius(35)
-                .Fill(glass ? t.Glass.Tint : new ColorF(0.95f, 0.30f, 0.45f)).Animate(t.Spring).Center().Begin())
-                ui.Text("Liquid").Key(1).FontSize(18).TextColor(glass ? t.Text : new ColorF(1, 1, 1));
+            group = group.Glass();
+        }
+
+        using (group.Begin())
+        {
+            ui.Box().Key(1)
+                .Absolute(40, y + 10).Size(90, 90)
+                .Radius(45).Fill(glass ? theme.Glass.Tint : theme.Accent).Animate(theme.Spring);
+            using (ui.Row().Key(2)
+                .Absolute(130 + state.Gap, y + 20).Size(140, 70)
+                .Radius(35).Fill(glass ? theme.Glass.Tint : new ColorF(0.95f, 0.30f, 0.45f)).Animate(theme.Spring)
+                .Center().Begin())
+            {
+                ui.Text("Liquid").Key(1).FontSize(18).TextColor(glass ? theme.Text : new ColorF(1, 1, 1));
+            }
         }
     }
 
     /// <summary>The point midway across the gap, on the line through both shapes' centres.</summary>
-    public static (int X, int Y) GapMiddle(LiquidState s, float y) => ((int)(130 + s.Gap * 0.5f), (int)(y + 55));
+    public static (int X, int Y) GapMiddle(LiquidState state, float y) =>
+        ((int)(130 + state.Gap * 0.5f), (int)(y + 55));
 }
 
 public class LiquidTests
@@ -57,15 +72,23 @@ public class LiquidTests
     private static HeadlessHost Open(Theme theme, float scale, FontLibrary fonts, LiquidState state, out SceneApp app)
     {
         app = new SceneApp(ui => LiquidScene.Render(ui, state)) { Theme = theme };
-        var host = new HeadlessHost(app, new HeadlessOptions { Width = LiquidScene.Width, Height = LiquidScene.Height, Scale = scale, Fonts = fonts });
+        var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = LiquidScene.Width,
+            Height = LiquidScene.Height,
+            Scale = scale,
+            Fonts = fonts,
+        });
         host.Settle();
         return host;
     }
 
-    private static int Distance(RgbaImage a, RgbaImage b, int x, int y)
+    private static int Distance(RgbaImage first, RgbaImage second, int x, int y)
     {
-        Span<byte> p = a.Pixel(x, y), q = b.Pixel(x, y);
-        return Math.Abs(p[0] - q[0]) + Math.Abs(p[1] - q[1]) + Math.Abs(p[2] - q[2]);
+        Span<byte> firstPixel = first.Pixel(x, y), secondPixel = second.Pixel(x, y);
+        return Math.Abs(firstPixel[0] - secondPixel[0])
+            + Math.Abs(firstPixel[1] - secondPixel[1])
+            + Math.Abs(firstPixel[2] - secondPixel[2]);
     }
 
     [Test]
@@ -81,9 +104,15 @@ public class LiquidTests
         RgbaImage background = bare.Capture(), image = host.Capture();
         // The filled group; glass over this dark picture differs from it by only a few levels (see the golden).
         (int x, int py) = LiquidScene.GapMiddle(state, LiquidScene.FilledY);
-        int d = Distance(image, background, x, py);
-        if (joined) await Assert.That(d).IsGreaterThan(30);
-        else await Assert.That(d).IsLessThanOrEqualTo(3);
+        int distance = Distance(image, background, x, py);
+        if (joined)
+        {
+            await Assert.That(distance).IsGreaterThan(30);
+        }
+        else
+        {
+            await Assert.That(distance).IsLessThanOrEqualTo(3);
+        }
     }
 
     [Test]
@@ -99,8 +128,8 @@ public class LiquidTests
     private static float PillX(HeadlessHost host, SceneApp app)
     {
         int group = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 10);
-        host.Compositor.TryGetBounds(app.Tree.FindChild(group, 2), host.Now, out RectF r);
-        return r.X;
+        host.Compositor.TryGetBounds(app.Tree.FindChild(group, 2), host.Now, out RectF bounds);
+        return bounds.X;
     }
 
     [Test]
@@ -116,7 +145,11 @@ public class LiquidTests
         host.Pump();
         // Part way, 10 px apart: still joined across the middle of the gap.
         float start = PillX(host, app);
-        while (PillX(host, app) < start + 6) host.Advance(1.0 / 240);
+        while (PillX(host, app) < start + 6)
+        {
+            host.Advance(1.0 / 240);
+        }
+
         var now = new LiquidState { Gap = PillX(host, app) - 130 };
         (int x, int y) = LiquidScene.GapMiddle(now, LiquidScene.FilledY);
         await Assert.That(now.Gap).IsLessThan(14);
@@ -134,7 +167,8 @@ public class LiquidTests
     public async Task LiquidMatchesItsGolden(bool dark, float scale)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using HeadlessHost host = Open(dark ? Theme.Dark : Theme.Light, scale, fonts, new LiquidState { Gap = 8 }, out _);
+        using HeadlessHost host = Open(dark ? Theme.Dark : Theme.Light, scale, fonts, new LiquidState { Gap = 8 },
+            out _);
         ImageDiff diff = Headless.CheckGolden(host, $"liquid-{(dark ? "dark" : "light")}@{scale:0}x");
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
     }
@@ -155,10 +189,19 @@ public class LiquidTests
             app.Rerender();
             host.Settle();
         }
-        for (int i = 0; i < 5; i++) Round();
+
+        for (int i = 0; i < 5; i++)
+        {
+            Round();
+        }
+
         int frames = host.FramesRendered;
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++) Round();
+        for (int i = 0; i < 20; i++)
+        {
+            Round();
+        }
+
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(host.FramesRendered - frames).IsGreaterThanOrEqualTo(400);
         await Allocations.AssertNone(bytes);

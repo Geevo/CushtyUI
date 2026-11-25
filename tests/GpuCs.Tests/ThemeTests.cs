@@ -1,8 +1,8 @@
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Platform;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
@@ -12,7 +12,7 @@ internal static class ControlSampler
 {
     public const int Width = 520, Height = 490;
 
-    public static void Render(Ui<Msg> ui, ControlSamplerState s)
+    public static void Render(Ui<Msg> ui, ControlSamplerState state)
     {
         ui.Root.Padding(16).Gap(10).Fill(ui.Theme.Background);
         using (ui.Row().Gap(16).Begin())
@@ -25,16 +25,21 @@ internal static class ControlSampler
                 ui.Switch(true, Msg.Toggle, "On").Key(4);
                 ui.Switch(false, Msg.Toggle, "Off").Key(5);
             }
-            using (ui.Column().Gap(8).Padding(10).Fill(ui.Theme.Surface).Radius(ui.Theme.Radius).Border(1, ui.Theme.Border).Key(6).Begin())
+
+            using (ui.Column()
+                .Gap(8).Padding(10)
+                .Fill(ui.Theme.Surface).Radius(ui.Theme.Radius).Border(1, ui.Theme.Border)
+                .Key(6).Begin())
             {
                 ui.Text("Surface").Key(7);
                 ui.Text("Muted secondary text").TextColor(ui.Theme.MutedText).FontSize(12).Key(8);
                 ui.Text("Error text").TextColor(ui.Theme.Error).FontSize(12).Key(9);
             }
         }
-        ui.Slider(s.Volume, Msg.Inner).Key(20).Width(240);
-        ui.TextField(s.Field).Key(21).Width(240);
-        ui.TextField(s.Empty, "Placeholder").Key(22).Width(240);
+
+        ui.Slider(state.Volume, Msg.Inner).Key(20).Width(240);
+        ui.TextField(state.Field).Key(21).Width(240);
+        ui.TextField(state.Empty, "Placeholder").Key(22).Width(240);
         using (ui.Row().Gap(24).Key(30).Begin())
         {
             using (ui.RadioGroup().Key(1).Label("Size").Begin())
@@ -43,17 +48,19 @@ internal static class ControlSampler
                 ui.Radio(true, Msg.Toggle, "Medium").Key(2);
                 ui.Radio(false, Msg.Toggle, "Large").Key(3).Disabled();
             }
+
             using (ui.Column().Gap(10).Key(2).Begin())
             {
-                ui.Select(s.Country, s_countries, Msg.Inner).Key(1).Width(180).Label("Country");
+                ui.Select(state.Country, Countries, Msg.Inner).Key(1).Width(180).Label("Country");
                 ui.Progress(0.6f).Key(2).Width(180).Label("Upload");
-                if (s.Loops)
+                if (state.Loops)
                 {
                     ui.Progress().Key(3).Width(180).Label("Working");
                     ui.Spinner().Key(4).Label("Loading");
                 }
             }
         }
+
         using (ui.Tabs().Key(31).Width(360).Label("Folders").Begin())
         {
             ui.Tab(true, Msg.Toggle, "Inbox").Key(1);
@@ -61,11 +68,14 @@ internal static class ControlSampler
             ui.Tab(false, Msg.Toggle, "Spam").Key(3).Disabled();
             ui.Tab(false, Msg.Toggle, "Archive").Key(4);
         }
+
         using (ui.TabPanel().Key(32).Label("Inbox").Begin())
+        {
             ui.Text("Inbox panel").Key(1);
+        }
     }
 
-    private static readonly SelectOption[] s_countries = ["Austria", "Brazil", "Canada"];
+    private static readonly SelectOption[] Countries = ["Austria", "Brazil", "Canada"];
 }
 
 internal sealed class ControlSamplerState
@@ -74,24 +84,38 @@ internal sealed class ControlSamplerState
     public readonly TextEditor Field = new("Selected text");
     public readonly TextEditor Empty = new();
     public readonly SelectState Country = new(1);
-    public bool Loops = true; // the spinner and the indeterminate bar; off where frame counts or two windows' timing matter
+    // the spinner and the indeterminate bar; off where frame counts or two windows' timing matter
+    public bool Loops = true;
 }
 
 public class ThemeTests
 {
-    private static (HeadlessHost Host, SceneApp App) Open(Theme theme, float scale, FontLibrary fonts, SystemTheme system = SystemTheme.Unknown, bool loops = true)
+    private static (HeadlessHost Host, SceneApp App) Open(Theme theme, float scale, FontLibrary fonts,
+        SystemTheme system = SystemTheme.Unknown, bool loops = true)
     {
         var state = new ControlSamplerState { Loops = loops };
         var app = new SceneApp(ui => ControlSampler.Render(ui, state)) { Theme = theme };
         var host = new HeadlessHost(app, new HeadlessOptions
         {
-            Width = ControlSampler.Width, Height = ControlSampler.Height, Scale = scale, Fonts = fonts, SystemTheme = system,
+            Width = ControlSampler.Width,
+            Height = ControlSampler.Height,
+            Scale = scale,
+            Fonts = fonts,
+            SystemTheme = system,
         });
         // Focus the text field (Tab past the boxes, switches and slider) and select a word: the focus ring and
         // selection colours are the theme's too.
-        for (int i = 0; i < 6; i++) host.Key(Keys.Tab);
+        for (int i = 0; i < 6; i++)
+        {
+            host.Key(Keys.Tab);
+        }
+
         host.Key(Keys.Home);
-        for (int i = 0; i < 8; i++) host.Key(Keys.Right, KeyModifiers.Shift);
+        for (int i = 0; i < 8; i++)
+        {
+            host.Key(Keys.Right, KeyModifiers.Shift);
+        }
+
         host.Settle();
         return (host, app);
     }
@@ -134,7 +158,11 @@ public class ThemeTests
             await Assert.That(switched.Compositor.IsAnimating).IsFalse();
             Align(started, switched);
             var diff = ImageDiff.Compare(started.Capture(), switched.Capture(), tolerance: 0);
-            if (!diff.Within) Headless.SaveFailure("theme-switch", started.Capture(), switched.Capture());
+            if (!diff.Within)
+            {
+                Headless.SaveFailure("theme-switch", started.Capture(), switched.Capture());
+            }
+
             await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
         }
     }
@@ -142,7 +170,10 @@ public class ThemeTests
     // A fade takes time, and the caret blinks on the clock: bring the reference to the same moment.
     private static void Align(HeadlessHost reference, HeadlessHost moved)
     {
-        if (moved.Now > reference.Now) reference.Advance(moved.Now - reference.Now);
+        if (moved.Now > reference.Now)
+        {
+            reference.Advance(moved.Now - reference.Now);
+        }
     }
 
     [Test]
@@ -181,13 +212,13 @@ public class ThemeTests
     public async Task WithAccentKeepsEverythingElse()
     {
         var accent = new ColorF(0.9f, 0.3f, 0.5f);
-        Theme t = Theme.Light.WithAccent(accent);
-        await Assert.That(t.Accent).IsEqualTo(accent);
-        await Assert.That(t.FocusRing).IsEqualTo(accent);
-        await Assert.That(t.Selection.A).IsEqualTo(Theme.Light.Selection.A);
-        await Assert.That(t.Background).IsEqualTo(Theme.Light.Background);
-        await Assert.That(t.KnobShadow).IsEqualTo(Theme.Light.KnobShadow);
-        await Assert.That(t.IsDark).IsFalse();
+        Theme theme = Theme.Light.WithAccent(accent);
+        await Assert.That(theme.Accent).IsEqualTo(accent);
+        await Assert.That(theme.FocusRing).IsEqualTo(accent);
+        await Assert.That(theme.Selection.A).IsEqualTo(Theme.Light.Selection.A);
+        await Assert.That(theme.Background).IsEqualTo(Theme.Light.Background);
+        await Assert.That(theme.KnobShadow).IsEqualTo(Theme.Light.KnobShadow);
+        await Assert.That(theme.IsDark).IsFalse();
 
         Theme big = Theme.Dark with { FontSize = 16, Radius = 10 };
         Theme bigAccented = big.WithAccent(accent);
@@ -219,8 +250,14 @@ public class ThemeTests
         // In a window: the OS's setting picks the app's own theme, and changing it switches.
         using FontLibrary fonts = Headless.BundledFonts();
         Theme drawn = Theme.Dark;
-        var app = new SceneApp(ui => { drawn = ui.Theme; ui.Root.Fill(ui.Theme.Background); }) { Theme = follows };
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 40, Height = 40, Fonts = fonts, SystemTheme = SystemTheme.Light });
+        var app = new SceneApp(ui =>
+        {
+            drawn = ui.Theme;
+            ui.Root.Fill(ui.Theme.Background);
+        })
+        { Theme = follows };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 40, Height = 40, Fonts = fonts, SystemTheme = SystemTheme.Light });
         host.Settle();
         await Assert.That(drawn).IsEqualTo(light);
         host.SetSystemTheme(SystemTheme.Dark);
@@ -249,10 +286,19 @@ public class ThemeTests
                 app.Theme = Theme.Light;
                 host.Settle();
             }
-            for (int i = 0; i < 5; i++) Round();
+
+            for (int i = 0; i < 5; i++)
+            {
+                Round();
+            }
+
             int frames = host.FramesRendered;
             long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 20; i++) Round();
+            for (int i = 0; i < 20; i++)
+            {
+                Round();
+            }
+
             long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
             await Assert.That(host.FramesRendered - frames).IsGreaterThan(80); // each change fades over a few frames
             await Allocations.AssertNone(bytes);
@@ -262,17 +308,17 @@ public class ThemeTests
     [Test]
     public async Task TheThemesAccentTextAndDestructiveFillRead()
     {
-        foreach (Theme t in new[] { Theme.Dark, Theme.Light })
+        foreach (Theme theme in new[] { Theme.Dark, Theme.Light })
         {
-            await Assert.That(t.AccentText.Contrast(t.Background)).IsGreaterThanOrEqualTo(4.5f);
-            await Assert.That(t.AccentText.Contrast(t.Surface)).IsGreaterThanOrEqualTo(4.5f);
-            await Assert.That(t.AccentText.Contrast(t.RaisedSurface)).IsGreaterThanOrEqualTo(4.5f);
-            await Assert.That(t.OnAccent.Contrast(t.ErrorFill)).IsGreaterThanOrEqualTo(4.5f);
+            await Assert.That(theme.AccentText.Contrast(theme.Background)).IsGreaterThanOrEqualTo(4.5f);
+            await Assert.That(theme.AccentText.Contrast(theme.Surface)).IsGreaterThanOrEqualTo(4.5f);
+            await Assert.That(theme.AccentText.Contrast(theme.RaisedSurface)).IsGreaterThanOrEqualTo(4.5f);
+            await Assert.That(theme.OnAccent.Contrast(theme.ErrorFill)).IsGreaterThanOrEqualTo(4.5f);
             // A tag: accent text on a faint accent tint, over the page or a card.
-            ColorF tint = t.Accent.WithAlpha(0.14f);
-            ColorF tag = t.Readable(t.Accent, tint);
-            await Assert.That(tag.Contrast(ColorF.Over(t.Background, tint))).IsGreaterThanOrEqualTo(4.5f);
-            await Assert.That(tag.Contrast(ColorF.Over(t.Surface, tint))).IsGreaterThanOrEqualTo(4.5f);
+            ColorF tint = theme.Accent.WithAlpha(0.14f);
+            ColorF tag = theme.Readable(theme.Accent, tint);
+            await Assert.That(tag.Contrast(ColorF.Over(theme.Background, tint))).IsGreaterThanOrEqualTo(4.5f);
+            await Assert.That(tag.Contrast(ColorF.Over(theme.Surface, tint))).IsGreaterThanOrEqualTo(4.5f);
         }
     }
 }

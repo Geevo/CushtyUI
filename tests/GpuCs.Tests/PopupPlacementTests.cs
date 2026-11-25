@@ -14,11 +14,9 @@ namespace GpuCs.Tests;
 /// A menu for a button at the end of a bar lines its end up with the button's, as a menu over a composer's last
 /// control does; a popup could only line up with its anchor's start, and ran off to the right.
 /// </summary>
-internal sealed partial class PopupEndApp : UiApp
+internal sealed partial class PopupEndApp(PopupPlacement placement) : UiApp
 {
-    private readonly PopupPlacement _placement;
-
-    public PopupEndApp(PopupPlacement placement) => _placement = placement;
+    private readonly PopupPlacement _placement = placement;
 
     protected override void Render(Ui<Command> ui)
     {
@@ -27,7 +25,9 @@ internal sealed partial class PopupEndApp : UiApp
             using (ui.Row(key: 2, role: Role.Button, label: "Full access", width: 80, height: 24))
             {
                 using (ui.Popup(_placement, key: 3, label: "Permissions", width: 240, height: 60))
+                {
                     ui.Text("Allow commands and edits without prompts.", key: 4, wrap: true);
+                }
             }
         }
     }
@@ -55,7 +55,9 @@ internal sealed partial class CardMenuApp : UiApp
                     {
                         using (ui.Popup(PopupPlacement.AboveEnd, key: 6, role: Role.Dialog, label: "Set up voice input",
                                    width: 300, padding: 14))
+                        {
                             ui.Text("Voice input needs a speech model and a microphone.", key: 7, wrap: true);
+                        }
                     }
                 }
             }
@@ -124,7 +126,9 @@ public class PopupPlacementTests
         ControlFixtures.DescribeMenu(ui);
         tree.Update(ui, 0);
 
-        int popup = ControlFixtures.Child(tree, 1, 2, 3), item = ControlFixtures.Child(tree, 1, 2, 3, 4), later = ControlFixtures.Child(tree, 1, 5);
+        int popup = ControlFixtures.Child(tree, 1, 2, 3);
+        int item = ControlFixtures.Child(tree, 1, 2, 3, 4);
+        int later = ControlFixtures.Child(tree, 1, 5);
         await Assert.That(tree.LayoutRect(popup)).IsEqualTo(new RectF(10, 94, 120, 88));
         await Assert.That(tree.LayoutRect(item)).IsEqualTo(new RectF(14, 98, 112, 80));
 
@@ -155,8 +159,11 @@ public class PopupPlacementTests
         ui.Root.Padding(10).AlignItems(Align.End);
         ui.Spacer();
         using (ui.Box().Key(2).Width(60).Height(30).Begin())
-            using (ui.Popup().Key(3).Width(200).Begin())
-                ui.Box().Height(80);
+        using (ui.Popup().Key(3).Width(200).Begin())
+        {
+            ui.Box().Height(80);
+        }
+
         tree.Update(ui, 0);
 
         RectF anchor = tree.LayoutRect(ControlFixtures.Child(tree, 2));

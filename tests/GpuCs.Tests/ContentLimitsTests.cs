@@ -14,17 +14,26 @@ public class ContentLimitsTests
     [Test]
     public async Task AWideTableOfEmptyRowsTakesLittleMemory()
     {
-        const int columns = 300;
+        const int Columns = 300;
         var source = new System.Text.StringBuilder();
         source.Append('|');
-        for (int c = 0; c < columns; c++)
+        for (int column = 0; column < Columns; column++)
+        {
             source.Append("h|");
+        }
+
         source.Append("\n|");
-        for (int c = 0; c < columns; c++)
+        for (int column = 0; column < Columns; column++)
+        {
             source.Append("-|");
+        }
+
         source.Append('\n');
-        for (int r = 0; r < 1000; r++)
+        for (int row = 0; row < 1000; row++)
+        {
             source.Append("|\n");
+        }
+
         string markdown = source.ToString();
 
         long before = GC.GetAllocatedBytesForCurrentThread();
@@ -33,7 +42,7 @@ public class ContentLimitsTests
 
         await Assert.That(allocated).IsLessThan(64L * 1024 * 1024);
         MarkdownTable table = document.Parts[0].Table!;
-        await Assert.That(table.ColumnCount).IsEqualTo(columns);
+        await Assert.That(table.ColumnCount).IsEqualTo(Columns);
         await Assert.That(table.Rows.Count).IsEqualTo(1000);
     }
 
@@ -41,18 +50,26 @@ public class ContentLimitsTests
     [Test]
     public async Task ATableEndsPastItsCellBudget()
     {
-        const int columns = 100;
+        const int Columns = 100;
         var source = new System.Text.StringBuilder();
         source.Append('|');
-        for (int c = 0; c < columns; c++)
+        for (int column = 0; column < Columns; column++)
+        {
             source.Append("h|");
+        }
+
         source.Append("\n|");
-        for (int c = 0; c < columns; c++)
+        for (int column = 0; column < Columns; column++)
+        {
             source.Append("-|");
+        }
+
         source.Append('\n');
-        string full = string.Concat(Enumerable.Repeat("|x", columns)) + "|\n";
-        for (int r = 0; r < 1000; r++)
+        string full = string.Concat(Enumerable.Repeat("|x", Columns)) + "|\n";
+        for (int row = 0; row < 1000; row++)
+        {
             source.Append(full);
+        }
 
         MarkdownDocument document = MarkdownDocument.Parse(source.ToString());
 
@@ -60,8 +77,11 @@ public class ContentLimitsTests
         foreach (MarkdownPart part in document.Parts)
         {
             if (part.Kind == MarkdownPartKind.Table)
+            {
                 cells += (part.Table!.Rows.Count + 1) * part.Table.ColumnCount;
+            }
         }
+
         await Assert.That(cells).IsLessThanOrEqualTo(50_000);
         await Assert.That(document.Parts[^1].Kind).IsEqualTo(MarkdownPartKind.Rich);
     }
@@ -84,20 +104,20 @@ public class ContentLimitsTests
     // reads in tens of milliseconds now.
     private static readonly (string Name, Func<int, string> Markdown)[] SlowShapes =
     [
-        ("links left open, 8.4 s", n => Repeat("[a](", n)),
-        ("emphasis runs, 5.1 s", n => new string('*', 2 * n) + "x" + new string('*', 2 * n)),
-        ("nested emphasis, 10.1 s", n => Repeat("*a ", n) + Repeat("a* ", n)),
-        ("emphasis of two kinds, 7.6 s", n => Repeat("*a ", n * 3 / 2) + Repeat("a_ ", n * 3 / 2)),
+        ("links left open, 8.4 s", size => Repeat("[a](", size)),
+        ("emphasis runs, 5.1 s", size => new string('*', 2 * size) + "x" + new string('*', 2 * size)),
+        ("nested emphasis, 10.1 s", size => Repeat("*a ", size) + Repeat("a* ", size)),
+        ("emphasis of two kinds, 7.6 s", size => Repeat("*a ", size * 3 / 2) + Repeat("a_ ", size * 3 / 2)),
         ("backtick runs, 5.1 s",
-            n => string.Concat(Enumerable.Range(1, Backticks(n)).Select(run => new string('`', run) + "a"))),
-        ("titles left open, 10.9 s", n => Repeat("[](a (", 2 * n)),
-        ("nested images, 1.7 s", n => Repeat("![", n) + Repeat("](x)", n)),
-        ("brackets before links, 2.7 s", n => Repeat("[", n) + Repeat("[a](u)", n)),
-        ("distinct links, 3.0 s", n => string.Concat(Enumerable.Range(0, n).Select(link => $"[a](u{link}) "))),
-        ("angles, 7.2 s", n => new string('<', 10 * n) + ">"),
-        ("angles with text, 4.4 s", n => Repeat("<x ", 5 * n) + ">"),
-        ("bare address parentheses, 6.7 s", n => "http://a.b" + new string(')', 10 * n)),
-        ("bare addresses in one run, 6.2 s", n => Repeat("(http://a", n)),
+            size => string.Concat(Enumerable.Range(1, Backticks(size)).Select(run => new string('`', run) + "a"))),
+        ("titles left open, 10.9 s", size => Repeat("[](a (", 2 * size)),
+        ("nested images, 1.7 s", size => Repeat("![", size) + Repeat("](x)", size)),
+        ("brackets before links, 2.7 s", size => Repeat("[", size) + Repeat("[a](u)", size)),
+        ("distinct links, 3.0 s", size => string.Concat(Enumerable.Range(0, size).Select(link => $"[a](u{link}) "))),
+        ("angles, 7.2 s", size => new string('<', 10 * size) + ">"),
+        ("angles with text, 4.4 s", size => Repeat("<x ", 5 * size) + ">"),
+        ("bare address parentheses, 6.7 s", size => "http://a.b" + new string(')', 10 * size)),
+        ("bare addresses in one run, 6.2 s", size => Repeat("(http://a", size)),
     ];
 
     [Test]
@@ -117,8 +137,8 @@ public class ContentLimitsTests
     {
         (string Name, Func<int, string> Html)[] shapes =
         [
-            ("end tags of elements not open, 3.7 s", n => Repeat("<b>", n) + Repeat("</x>", n)),
-            ("paragraphs a division stops, 3.2 s", n => "<p><div>" + Repeat("<b>", n) + Repeat("<p></p>", n)),
+            ("end tags of elements not open, 3.7 s", size => Repeat("<b>", size) + Repeat("</x>", size)),
+            ("paragraphs a division stops, 3.2 s", size => "<p><div>" + Repeat("<b>", size) + Repeat("<p></p>", size)),
         ];
         RichTextState.FromHtml("<p><b>a</b></p>");
         foreach ((string name, Func<int, string> html) in shapes)
@@ -158,5 +178,5 @@ public class ContentLimitsTests
     }
 
     // Backtick runs of 1 to count: the text grows with the square of the count, so a quarter the length is half.
-    private static int Backticks(int n) => (int)(3000 * Math.Sqrt(n / 40_000.0));
+    private static int Backticks(int size) => (int)(3000 * Math.Sqrt(size / 40_000.0));
 }

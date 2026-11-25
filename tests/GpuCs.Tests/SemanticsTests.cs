@@ -6,7 +6,7 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-public enum Act : byte { None, WiFi, Dark, Volume, OpenFont, CloseFont, PickFont, Save }
+public enum Act : byte { None, Wifi, Dark, Volume, OpenFont, CloseFont, PickFont, Save }
 
 public readonly record struct SMsg(Act Act, int Arg = 0);
 
@@ -14,7 +14,7 @@ public readonly record struct SMsg(Act Act, int Arg = 0);
 internal sealed class SettingsApp : UiApp<SMsg>
 {
     public static readonly string[] Fonts = ["Inter", "Noto Sans", "Source Serif"];
-    public bool WiFi = true, Dark;
+    public bool Wifi = true, Dark;
     public int Font, Saves;
     public readonly SliderState Volume = new(0, 100, 35, step: 1);
     public readonly TextEditor Name = new();
@@ -24,7 +24,7 @@ internal sealed class SettingsApp : UiApp<SMsg>
     {
         ui.Root.Padding(16).Gap(8);
         ui.Text("Settings").FontSize(18).Bold();
-        ui.Checkbox(WiFi, new SMsg(Act.WiFi), "Wi-Fi").Key(1);
+        ui.Checkbox(Wifi, new SMsg(Act.Wifi), "Wi-Fi").Key(1);
         ui.Switch(Dark, new SMsg(Act.Dark), "Dark mode").Key(2);
         ui.Slider(Volume, new SMsg(Act.Volume)).Key(3).Width(200).Label("Volume");
         ui.TextField(Name, "Your name").Key(4).Width(200);
@@ -33,24 +33,44 @@ internal sealed class SettingsApp : UiApp<SMsg>
         {
             ui.Text(Fonts[Font]).Grow();
             if (_fontOpen)
+            {
                 using (ui.Popup().Key(1).OnDismiss(new SMsg(Act.CloseFont)).Begin())
+                {
                     for (int i = 0; i < Fonts.Length; i++)
+                    {
                         ui.Text(Fonts[i]).Key(i).Padding(8, 4).OnClick(new SMsg(Act.PickFont, i));
+                    }
+                }
+            }
         }
+
         ui.Text("Save").Key(6).Padding(14, 7).Radius(6).Fill(Theme.Dark.Accent).OnClick(new SMsg(Act.Save));
         ui.Text("Saved").Key(7).Opacity(0); // invisible: dumped as hidden
     }
 
-    protected override void Update(UiContext ui, SMsg m)
+    protected override void Update(UiContext ui, SMsg message)
     {
-        switch (m.Act)
+        switch (message.Act)
         {
-            case Act.WiFi: WiFi = !WiFi; break;
-            case Act.Dark: Dark = !Dark; break;
-            case Act.OpenFont: _fontOpen = true; break;
-            case Act.CloseFont: _fontOpen = false; break;
-            case Act.PickFont: Font = m.Arg; _fontOpen = false; break;
-            case Act.Save: Saves++; break;
+            case Act.Wifi:
+                Wifi = !Wifi;
+                break;
+            case Act.Dark:
+                Dark = !Dark;
+                break;
+            case Act.OpenFont:
+                _fontOpen = true;
+                break;
+            case Act.CloseFont:
+                _fontOpen = false;
+                break;
+            case Act.PickFont:
+                Font = message.Arg;
+                _fontOpen = false;
+                break;
+            case Act.Save:
+                Saves++;
+                break;
         }
     }
 }
@@ -64,12 +84,12 @@ public class SemanticsTests
     public async Task TheDumpNamesEveryControlAndIsStable()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using var a = Host(new SettingsApp(), fonts);
-        using var b = Host(new SettingsApp(), fonts);
-        a.Settle();
-        b.Settle();
-        string dump = a.Dump();
-        await Assert.That(b.Dump()).IsEqualTo(dump);
+        using var first = Host(new SettingsApp(), fonts);
+        using var second = Host(new SettingsApp(), fonts);
+        first.Settle();
+        second.Settle();
+        string dump = first.Dump();
+        await Assert.That(second.Dump()).IsEqualTo(dump);
         // Bounds come from the bundled fonts, so they don't move with system fonts.
         await Assert.That(dump).IsEqualTo("""
             window #1 [0,0 320x400]
@@ -95,7 +115,7 @@ public class SemanticsTests
 
         host.Click("Wi-Fi", Role.Checkbox);
         host.Settle();
-        await Assert.That(app.WiFi).IsFalse();
+        await Assert.That(app.Wifi).IsFalse();
         await Assert.That(host.Find("Wi-Fi").Is(SemanticState.Checked)).IsFalse();
 
         host.Click("Dark mode");
@@ -103,7 +123,11 @@ public class SemanticsTests
         await Assert.That(host.Find("Dark mode", Role.Switch).Is(SemanticState.Checked)).IsTrue();
 
         host.Focus("Volume", Role.Slider);
-        for (int i = 0; i < 3; i++) host.Key(Keys.Right);
+        for (int i = 0; i < 3; i++)
+        {
+            host.Key(Keys.Right);
+        }
+
         host.Settle();
         await Assert.That(host.Find("Volume").Value).IsEqualTo("38");
         host.Key(Keys.End);
@@ -154,10 +178,15 @@ public class SemanticsTests
             ui.Root.Padding(8).Gap(8);
             ui.Text("Help").Key(1).Padding(6).Tooltip("Opens the manual");
             using (var rows = ui.Column().Key(2).Height(100).Virtualize(1000, 20).Label("Messages").Begin())
+            {
                 for (int i = rows.First; i < rows.End; i++)
+                {
                     ui.Text($"Message {i}").Key(i).Height(20);
+                }
+            }
         });
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts, Render = false });
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts, Render = false });
         host.Settle();
         SemanticNode list = host.Find("Messages", Role.List);
         await Assert.That(host.Find("Message 0").Is(SemanticState.Visible)).IsTrue();

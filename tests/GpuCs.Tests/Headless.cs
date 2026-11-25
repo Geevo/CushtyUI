@@ -27,7 +27,9 @@ internal static class Headless
         return fonts!;
     }
 
-    /// <summary>Skips the test when the fonts installed can't draw <paramref name="text"/>, naming what's missing.</summary>
+    /// <summary>
+    /// Skips the test when the fonts installed can't draw <paramref name="text"/>, naming what's missing.
+    /// </summary>
     public static void SkipUnlessDrawn(FontLibrary fonts, string text, string needed)
     {
         using HarfBuzzShaper shaper = fonts.CreateShaper();
@@ -42,7 +44,10 @@ internal static class Headless
         }
     }
 
-    /// <summary>Noto Sans Regular (id 0), SemiBold (id 1), Italic (2), SemiBold Italic (3) and Noto Sans Mono (4), with Noto Sans Hebrew and Noto Emoji as the only fallbacks, from the test project: goldens don't move with system fonts.</summary>
+    /// <summary>
+    /// Noto Sans Regular (id 0), SemiBold (id 1), Italic (2), SemiBold Italic (3) and Noto Sans Mono (4), with Noto
+    /// Sans Hebrew and Noto Emoji as the only fallbacks, from the test project: goldens don't move with system fonts.
+    /// </summary>
     public static FontLibrary BundledFonts()
     {
         var fonts = new FontLibrary();
@@ -62,9 +67,10 @@ internal static class Headless
             fonts.Dispose();
             throw new InvalidOperationException(
                 "SheenBidi isn't loaded, so these tests are running on the system's text libraries, not gpu-cs's own "
-                + "native build: build it (native/build-linux.sh), or in a worktree link the main checkout's native/out "
-                + "(ln -s <checkout>/native/out native/out).");
+                + "native build: build it (native/build-linux.sh), or in a worktree link the main checkout's "
+                + "native/out (ln -s <checkout>/native/out native/out).");
         }
+
         return fonts;
     }
 
@@ -76,8 +82,15 @@ internal static class Headless
 
     private static string FindProjectDir()
     {
-        foreach (var a in typeof(Headless).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false))
-            if (a is System.Reflection.AssemblyMetadataAttribute { Key: "ProjectDir", Value: { } dir }) return dir;
+        foreach (var attribute in typeof(Headless).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false))
+        {
+            if (attribute is System.Reflection.AssemblyMetadataAttribute { Key: "ProjectDir", Value: { } dir })
+            {
+                return dir;
+            }
+        }
+
         throw new InvalidOperationException("The test assembly has no ProjectDir metadata.");
     }
 
@@ -97,12 +110,15 @@ internal static class Headless
     {
         ImageDiff diff = CheckGolden(host.Capture(), name, tolerance);
         lock (ReportGate)
+        {
             File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "golden-report.txt"),
                 $"{DateTime.Now:HH:mm:ss} {name}: {host.RendererDescription}: {diff}\n");
+        }
+
         return diff;
     }
 
-    private static readonly object ReportGate = new();
+    private static readonly Lock ReportGate = new();
 
     public static ImageDiff CheckGolden(RgbaImage actual, string name, int tolerance = 2)
     {
@@ -111,9 +127,15 @@ internal static class Headless
         if (update || !File.Exists(path))
         {
             Png.Save(actual, path);
-            if (update) return new ImageDiff(true, 0, 0, -1, -1);
-            throw new InvalidOperationException($"Golden {name}.png did not exist; wrote it to {path}. Check it by eye and re-run.");
+            if (update)
+            {
+                return new ImageDiff(true, 0, 0, -1, -1);
+            }
+
+            throw new InvalidOperationException(
+                $"Golden {name}.png did not exist; wrote it to {path}. Check it by eye and re-run.");
         }
+
         RgbaImage expected = Png.Load(path);
         var diffImage = new RgbaImage(expected.Width, expected.Height);
         ImageDiff diff = ImageDiff.Compare(expected, actual, tolerance, diffImage);
@@ -121,8 +143,12 @@ internal static class Headless
         {
             Directory.CreateDirectory(FailureDir);
             Png.Save(actual, Path.Combine(FailureDir, name + ".actual.png"));
-            if (diff.SameSize) Png.Save(diffImage, Path.Combine(FailureDir, name + ".diff.png"));
+            if (diff.SameSize)
+            {
+                Png.Save(diffImage, Path.Combine(FailureDir, name + ".diff.png"));
+            }
         }
+
         return diff;
     }
 
@@ -139,8 +165,11 @@ internal static class Headless
         for (int id = 0; id < 10_000; id++)
         {
             if (host.Elements.TryInspect(id, out ElementInfo info) && info.Text == text)
+            {
                 return info;
+            }
         }
+
         throw new InvalidOperationException("No element holds " + text);
     }
 }

@@ -1,15 +1,15 @@
-using GpuCs.Desktop;
-using GpuCs.UI;
 using System.Runtime.InteropServices;
+using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Platform.Sdl3;
+using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-// Files and text dragged in from other apps need OLE, which needs a single-threaded apartment, and .NET's main thread is a
-// multi-threaded one unless Main says otherwise (an app of top-level statements can't): SDL then falls back to the old
-// WM_DROPFILES, which says nothing while the pointer is over the window and gives no position at the drop, so every drop
-// landed at (0, 0). DesktopHost.Run runs the loop on an apartment thread of its own.
+// Files and text dragged in from other apps need OLE, which needs a single-threaded apartment, and .NET's main thread
+// is a multi-threaded one unless Main says otherwise (an app of top-level statements can't): SDL then falls back to the
+// old WM_DROPFILES, which says nothing while the pointer is over the window and gives no position at the drop, so every
+// drop landed at (0, 0). DesktopHost.Run runs the loop on an apartment thread of its own.
 [NotInParallel("windows")]
 public class WindowsLoopTests
 {
@@ -28,19 +28,42 @@ public class WindowsLoopTests
     [Test]
     public async Task TheWindowsLoopRunsInASingleThreadedApartmentWhateverThreadStartsIt()
     {
-        if (!OperatingSystem.IsWindows()) { Skip.Test("Windows only"); return; }
+        if (!OperatingSystem.IsWindows())
+        {
+            Skip.Test("Windows only");
+            return;
+        }
+
         var app = new ApartmentApp();
         int exit = int.MinValue;
         // This thread is a thread pool's, a multi-threaded apartment, as an app's main thread is.
         var starter = new Thread(() =>
         {
-            try { exit = DesktopHost.Run(app, new DesktopOptions { Title = "apartment test", Width = 320, Height = 200, LiveStats = false }); }
-            catch (InvalidOperationException) { exit = -1; } // no window to be had here
+            try
+            {
+                var options = new DesktopOptions
+                {
+                    Title = "apartment test",
+                    Width = 320,
+                    Height = 200,
+                    LiveStats = false,
+                };
+                exit = DesktopHost.Run(app, options);
+            }
+            catch (InvalidOperationException) // no window to be had here
+            {
+                exit = -1;
+            }
         });
         starter.SetApartmentState(ApartmentState.MTA);
         starter.Start();
         await Assert.That(starter.Join(TimeSpan.FromSeconds(60))).IsTrue();
-        if (exit == -1) { Skip.Test("no window"); return; }
+        if (exit == -1)
+        {
+            Skip.Test("no window");
+            return;
+        }
+
         await Assert.That(app.Starts).IsEqualTo(1);
         await Assert.That(app.Apartment).IsEqualTo(ApartmentState.STA);
         await Assert.That(exit).IsEqualTo(0);

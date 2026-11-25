@@ -4,8 +4,8 @@ using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Imaging;
 using GpuCs.Platform;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
@@ -28,6 +28,7 @@ public class LayoutTests
             ui.Box().Key(2).Grow(1000).MaxWidth(100).Height(10);
             ui.Box().Key(3).Grow().Height(10);
         }
+
         tree.Update(ui, 0);
         int row = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
         await Assert.That(tree.LayoutRect(tree.FindChild(row, 1)).Width).IsEqualTo(150);
@@ -46,6 +47,7 @@ public class LayoutTests
             ui.Text(new string('x', 100)).Key(1).Ellipsis(); // far wider than the row
             ui.Box().Key(2).Size(50, 10);
         }
+
         tree.Update(ui, 0);
         int row = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
         await Assert.That(tree.LayoutRect(tree.FindChild(row, 1)).Width).IsEqualTo(150);
@@ -67,16 +69,17 @@ public class LayoutTests
             ui.Text("abcd").Key(3).AlignSelf(Align.Center);
             ui.Text(new string('x', 400)).Key(4).AlignSelf(Align.Start); // wider than the column: fits it
         }
+
         tree.Update(ui, 0);
         int col = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
-        RectF a = tree.LayoutRect(tree.FindChild(col, 1)), b = tree.LayoutRect(tree.FindChild(col, 2));
-        RectF c = tree.LayoutRect(tree.FindChild(col, 3)), d = tree.LayoutRect(tree.FindChild(col, 4));
-        await Assert.That(a.Width).IsEqualTo(200);
-        await Assert.That(b.Width).IsLessThan(200);
-        await Assert.That(b.X + b.Width).IsEqualTo(200);
-        await Assert.That(c.X).IsEqualTo((200 - c.Width) / 2);
-        await Assert.That(d.X).IsEqualTo(0);
-        await Assert.That(d.Width).IsEqualTo(200);
+        RectF stretched = tree.LayoutRect(tree.FindChild(col, 1)), atEnd = tree.LayoutRect(tree.FindChild(col, 2));
+        RectF centred = tree.LayoutRect(tree.FindChild(col, 3)), atStart = tree.LayoutRect(tree.FindChild(col, 4));
+        await Assert.That(stretched.Width).IsEqualTo(200);
+        await Assert.That(atEnd.Width).IsLessThan(200);
+        await Assert.That(atEnd.X + atEnd.Width).IsEqualTo(200);
+        await Assert.That(centred.X).IsEqualTo((200 - centred.Width) / 2);
+        await Assert.That(atStart.X).IsEqualTo(0);
+        await Assert.That(atStart.Width).IsEqualTo(200);
     }
 
     // ---- Flex basis and min sizes ----------------------------------------------------------------------------------
@@ -92,20 +95,24 @@ public class LayoutTests
             ui.Box().Key(1).Width(50).Grow().Height(10);
             ui.Box().Key(2).Width(150).Grow().Height(10);
         }
+
         using (ui.Row().Key(2).Width(300).Begin())
         {
             ui.Box().Key(1).Width(0).Grow().MinWidth(200).Height(10); // its min doesn't count until the sharing
             ui.Box().Key(2).Width(0).Grow().Height(10);
         }
+
         tree.Update(ui, 0);
-        int r1 = tree.FindChild(ElementTree<Msg>.RootVisualId, 1), r2 = tree.FindChild(ElementTree<Msg>.RootVisualId, 2);
+        int r1 = tree.FindChild(ElementTree<Msg>.RootVisualId, 1),
+            r2 = tree.FindChild(ElementTree<Msg>.RootVisualId, 2);
         await Assert.That(tree.LayoutRect(tree.FindChild(r1, 1)).Width).IsEqualTo(100);
         await Assert.That(tree.LayoutRect(tree.FindChild(r1, 2)).Width).IsEqualTo(200);
         await Assert.That(tree.LayoutRect(tree.FindChild(r2, 1)).Width).IsEqualTo(200);
         await Assert.That(tree.LayoutRect(tree.FindChild(r2, 2))).IsEqualTo(new RectF(200, 10, 100, 10));
     }
 
-    // Seven 80 px tiles in 600 px fit six to a line; balanced, they go four and three, every line as short as it can be.
+    // Seven 80 px tiles in 600 px fit six to a line; balanced, they go four and three, every line as short as it can
+    // be.
     [Test]
     public async Task BalancedLinesSplitEvenly()
     {
@@ -115,20 +122,26 @@ public class LayoutTests
             var app = new SceneApp(ui =>
             {
                 using (ui.Row().Key(1).Width(560).Gap(10).WrapItems(balance: balance).Begin())
-                    for (int i = 0; i < 7; i++) ui.Box().Key(i + 1).Size(80, 40).Role(Role.Button).Label($"Tile {i}");
+                {
+                    for (int i = 0; i < 7; i++)
+                    {
+                        ui.Box().Key(i + 1).Size(80, 40).Role(Role.Button).Label($"Tile {i}");
+                    }
+                }
             });
-            using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 300, Fonts = fonts, Render = false });
+            using var host = new HeadlessHost(app,
+                new HeadlessOptions { Width = 600, Height = 300, Fonts = fonts, Render = false });
             host.Settle();
             float firstTop = host.Find("Tile 0").Bounds.Y;
-            int onFirst = Enumerable.Range(0, 7).Count(i => host.Find($"Tile {i}").Bounds.Y == firstTop);
+            int onFirst = Enumerable.Range(0, 7).Count(tile => host.Find($"Tile {tile}").Bounds.Y == firstTop);
             await Assert.That(onFirst).IsEqualTo(balance ? 4 : 6);
             // Still two lines: balancing never adds one.
             await Assert.That(host.Find("Tile 6").Bounds.Y).IsEqualTo(firstTop + 50);
         }
     }
 
-    // Three cards with one, three and nine words: Share() splits the row by weight alone, as CSS's flex: 1, where Grow()
-    // starts from each one's text and gives the longest the most.
+    // Three cards with one, three and nine words: Share() splits the row by weight alone, as CSS's flex: 1, where
+    // Grow() starts from each one's text and gives the longest the most.
     [Test]
     public async Task ShareSplitsTheRowByWeightAlone()
     {
@@ -138,23 +151,38 @@ public class LayoutTests
             var app = new SceneApp(ui =>
             {
                 using (ui.Row().Key(1).Width(620).Gap(10).Begin())
+                {
                     for (int i = 0; i < 3; i++)
                     {
                         Element<Msg> card = ui.Column().Key(i + 1).Role(Role.Group).Label($"Card {i}");
                         using ((share ? card.Share(i == 2 ? 2 : 1) : card.Grow(i == 2 ? 2 : 1)).Begin())
-                            ui.Text(i switch { 0 => "One", 1 => "One two three", _ => "One two three four five six seven eight nine" }).Key(1);
+                        {
+                            string words = i switch
+                            {
+                                0 => "One",
+                                1 => "One two three",
+                                _ => "One two three four five six seven eight nine",
+                            };
+                            ui.Text(words).Key(1);
+                        }
                     }
+                }
             });
-            using var host = new HeadlessHost(app, new HeadlessOptions { Width = 700, Height = 200, Fonts = fonts, Render = false });
+            using var host = new HeadlessHost(app,
+                new HeadlessOptions { Width = 700, Height = 200, Fonts = fonts, Render = false });
             host.Settle();
-            float[] w = [.. Enumerable.Range(0, 3).Select(i => host.Find($"Card {i}").Bounds.Width)];
+            float[] widths =
+                [.. Enumerable.Range(0, 3).Select(cardNumber => host.Find($"Card {cardNumber}").Bounds.Width)];
             if (share)
             {
-                await Assert.That(w[0]).IsEqualTo(150);
-                await Assert.That(w[1]).IsEqualTo(150);
-                await Assert.That(w[2]).IsEqualTo(300);
+                await Assert.That(widths[0]).IsEqualTo(150);
+                await Assert.That(widths[1]).IsEqualTo(150);
+                await Assert.That(widths[2]).IsEqualTo(300);
             }
-            else await Assert.That(w[1]).IsGreaterThan(w[0] + 20);
+            else
+            {
+                await Assert.That(widths[1]).IsGreaterThan(widths[0] + 20);
+            }
         }
     }
 
@@ -174,16 +202,28 @@ public class LayoutTests
                 using ((fixedHeight ? ui.Column().Key(1).Height(400) : ui.Column().Key(1)).Gap(10).Begin())
                 {
                     using (ui.Column().Key(1).Share().Role(Role.Group).Label("Short").Begin())
+                    {
                         ui.Text("One line").Key(1);
+                    }
+
                     using (ui.Column().Key(2).Share().Role(Role.Group).Label("Tall").Begin())
-                        for (int i = 0; i < 8; i++) ui.Text(i == 7 ? "Last line" : "Another line").Key(i);
+                    {
+                        for (int i = 0; i < 8; i++)
+                        {
+                            ui.Text(i == 7 ? "Last line" : "Another line").Key(i);
+                        }
+                    }
                 }
             });
-            using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 600, Fonts = fonts, Render = false });
+            using var host = new HeadlessHost(app,
+                new HeadlessOptions { Width = 400, Height = 600, Fonts = fonts, Render = false });
             host.Settle();
             RectF shortBox = host.Find("Short").Bounds, tall = host.Find("Tall").Bounds;
             RectF line = host.Find("One line").Bounds, last = host.Find("Last line").Bounds;
-            if (fixedHeight) await Assert.That(shortBox.Height).IsEqualTo(tall.Height).Within(0.5f);
+            if (fixedHeight)
+            {
+                await Assert.That(shortBox.Height).IsEqualTo(tall.Height).Within(0.5f);
+            }
             else
             {
                 await Assert.That(shortBox.Height).IsEqualTo(line.Height).Within(0.5f);
@@ -197,11 +237,12 @@ public class LayoutTests
     {
         var tree = new ElementTree<Msg>(new CompositorSink());
         var ui = new Ui<Msg>();
-        void Describe(float w)
+        void Describe(float width)
         {
-            ui.Reset(w, 100);
+            ui.Reset(width, 100);
             ui.Box().Key(1).FillWidth().Height(20).OnResize(Msg.Toggle);
         }
+
         Describe(400);
         tree.Update(ui, 0);
         await Assert.That(Taken(tree, Msg.Toggle)).IsEqualTo(1); // its first size
@@ -217,9 +258,16 @@ public class LayoutTests
 
     private static int Taken(ElementTree<Msg> tree, Msg wanted)
     {
-        int n = 0;
-        while (tree.TryTakeMessage(out Msg m)) if (m == wanted) n++;
-        return n;
+        int count = 0;
+        while (tree.TryTakeMessage(out Msg message))
+        {
+            if (message == wanted)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     [Test]
@@ -233,7 +281,7 @@ public class LayoutTests
         // The row runs past its box, as text that doesn't wrap does, but the label's box stays as wide as what it
         // says: shrunk under it, the label's text was drawn over the price.
         await Assert.That(label.Right).IsLessThanOrEqualTo(price.X);
-        await Assert.That(string.Join("\n", host.Check().FindAll(p => p.Code == "text-fit"))).IsEqualTo("");
+        await Assert.That(string.Join("\n", host.Check().FindAll(problem => problem.Code == "text-fit"))).IsEqualTo("");
     }
 
     [Test]
@@ -252,7 +300,7 @@ public class LayoutTests
     internal sealed class FitApp : UiApp<SubMsg>
     {
         public float ChartWidth, BoxWidth = 300;
-        public RectF Laid(string key) => Tree.TryGetLaidOutBounds(key, out RectF r) ? r : default;
+        public RectF Laid(string key) => Tree.TryGetLaidOutBounds(key, out RectF bounds) ? bounds : default;
         public bool Sideways;
         public readonly TableState Table = new(new TableColumn("Name", 200, 80), new TableColumn("Size", 100, 60),
             new TableColumn("Kind", 100, 60));
@@ -267,22 +315,30 @@ public class LayoutTests
                 ui.Text("Estimated cost").Key("label").Grow();
                 ui.Text("$1,831.70").Key("price");
             }
+
             ui.Box().Key("chart").FillWidth().Height(20).OnResize(new SubMsg(1));
             using (ui.Box().Key(3).Width(BoxWidth).Height(120).Begin())
             using (ChildScope<SubMsg> rows = ui.Table(Table, 3, new SubMsg(2)).Key(1).Label("Files").Begin())
-                for (int r = rows.First; r < rows.End; r++)
-                    using (ui.TableRow(Table, r).Begin())
+            {
+                for (int row = rows.First; row < rows.End; row++)
+                {
+                    using (ui.TableRow(Table, row).Begin())
                     {
-                        ui.Text($"n{r}").Key(1);
-                        ui.Text($"s{r}").Key(2);
-                        ui.Text($"k{r}").Key(3);
+                        ui.Text($"n{row}").Key(1);
+                        ui.Text($"s{row}").Key(2);
+                        ui.Text($"k{row}").Key(3);
                     }
+                }
+            }
         }
 
-        protected override void Update(UiContext ui, SubMsg m)
+        protected override void Update(UiContext ui, SubMsg message)
         {
             // As a chart does: draw for the width it has now, not the one it had.
-            if (m.Act == 1 && Tree.TryGetLaidOutBounds("chart", out RectF r)) ChartWidth = r.Width;
+            if (message.Act == 1 && Tree.TryGetLaidOutBounds("chart", out RectF bounds))
+            {
+                ChartWidth = bounds.Width;
+            }
         }
     }
 

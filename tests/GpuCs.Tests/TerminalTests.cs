@@ -47,7 +47,9 @@ public class TerminalTests
     {
         var buffer = new TerminalBuffer(10, 3, scrollback: 2);
         for (int i = 0; i < 8; i++)
+        {
             buffer.Write($"line{i}\r\n");
+        }
         // 3 on screen and 2 kept above: the oldest 4 dropped, rows keyed by their number since the start.
         await Assert.That(buffer.LineCount).IsEqualTo(5);
         await Assert.That(buffer.Dropped).IsEqualTo(4L);
@@ -122,16 +124,25 @@ public class TerminalTests
         {
             byte[] pixel = shot.Pixel(x, 12).ToArray();
             if (pixel[0] > 180 && pixel[1] < 80)
+            {
                 lastRed = x;
+            }
+
             if (cursorAt < 0 && pixel[2] > 240 && pixel[2] - pixel[0] > 50)
+            {
                 cursorAt = x;
+            }
         }
+
         await Assert.That(lastRed).IsGreaterThan(4);
         await Assert.That(cursorAt).IsGreaterThan(lastRed);
 
         // Only the rows on screen are described, however long the scrollback.
         for (int i = 0; i < 90; i++)
+        {
             app.Buffer.Write("\r\nmore");
+        }
+
         host.Settle();
         await Assert.That(host.Find("Terminal").Bounds.Height).IsEqualTo(200f);
         await Assert.That(Count(host.Elements, host.Elements.InspectRoot)).IsLessThan(40);
@@ -141,7 +152,10 @@ public class TerminalTests
     {
         int count = 1;
         for (int child = tree.InspectFirstChild(id); child >= 0; child = tree.InspectNextSibling(child))
+        {
             count += Count(tree, child);
+        }
+
         return count;
     }
 
@@ -151,7 +165,10 @@ public class TerminalTests
         Theme theme = Theme.Dark;
         TerminalColors first = TerminalColors.For(theme);
         for (int i = 0; i < 3; i++)
+        {
             _ = TerminalColors.For(theme);
+        }
+
         long before = GC.GetAllocatedBytesForCurrentThread();
         TerminalColors again = TerminalColors.For(theme);
         long after = GC.GetAllocatedBytesForCurrentThread();

@@ -21,18 +21,23 @@ public class AppearMotionTests
             {
                 ui.Button(new SMsg(Act.Save), "Toggle").Key(1);
                 if (Shown)
+                {
                     using (ui.Column().Key(2).Padding(8).Fill(ui.Theme.Accent).Role(Role.Group).Label("Extra").Begin())
+                    {
                         ui.Text("More options").Key(1);
+                    }
+                }
+
                 ui.Text("Below").Key(3);
             }
         }
-        protected override void Update(UiContext ui, SMsg m) => Shown = !Shown;
+        protected override void Update(UiContext ui, SMsg message) => Shown = !Shown;
     }
 
     private static float Opacity(HeadlessHost host, string name, Role role)
     {
-        host.Compositor.TryGetOnScreen(host.Find(name, role).VisualId, host.Now, out _, out float o);
-        return o;
+        host.Compositor.TryGetOnScreen(host.Find(name, role).VisualId, host.Now, out _, out float opacity);
+        return opacity;
     }
 
     [Test]
@@ -42,7 +47,11 @@ public class AppearMotionTests
         foreach (bool off in new[] { false, true })
         {
             var app = new ToggleApp();
-            if (off) app.Motion = MotionMode.Off;
+            if (off)
+            {
+                app.Motion = MotionMode.Off;
+            }
+
             using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
             host.Settle();
             host.Click("Toggle", Role.Button);
@@ -59,6 +68,7 @@ public class AppearMotionTests
                 await Assert.That(group).IsGreaterThan(0f).And.IsLessThan(0.9f);
                 await Assert.That(text).IsEqualTo(group).Within(0.001f);
             }
+
             host.Settle();
             await Assert.That(Opacity(host, "More options", Role.Text)).IsEqualTo(1f);
 

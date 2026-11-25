@@ -5,14 +5,16 @@ using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Imaging;
 using GpuCs.Platform;
-using GpuCs.Text.FreeType;
 using GpuCs.Text;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
 namespace GpuCs.Tests;
 
-/// <summary>Selectable text: pointer and keyboard selection across labels and paragraphs, copy, and its semantics.</summary>
+/// <summary>
+/// Selectable text: pointer and keyboard selection across labels and paragraphs, copy, and its semantics.
+/// </summary>
 public class SelectionTests
 {
     private const string First = "Alpha beta gamma";
@@ -31,8 +33,10 @@ public class SelectionTests
                 ui.Span("release notes").Underline().OnClick(Msg.Toggle);
                 ui.Span(" before you upgrade.");
             }
+
             ui.Text(Last).Key(12);
         }
+
         ui.Text("Not selectable").Key(2);
     }
 
@@ -47,7 +51,8 @@ public class SelectionTests
         public Fixture(Action<Ui<Msg>>? render = null)
         {
             App = new SceneApp(render ?? Render, Got.Add);
-            Host = new HeadlessHost(App, new HeadlessOptions { Width = 360, Height = 260, Fonts = Fonts, Render = false });
+            Host = new HeadlessHost(App,
+                new HeadlessOptions { Width = 360, Height = 260, Fonts = Fonts, Render = false });
             Host.Settle();
             ElementTree<Msg> tree = App.Tree;
             Column = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
@@ -61,24 +66,25 @@ public class SelectionTests
 
         public RectF Bounds(int visual)
         {
-            Host.Compositor.TryGetBounds(visual, Host.Now, out RectF r);
-            return r;
+            Host.Compositor.TryGetBounds(visual, Host.Now, out RectF bounds);
+            return bounds;
         }
 
         // The point at character index i of a single-line text element, halfway down.
-        public Vector2 At(int visual, int i)
+        public Vector2 At(int visual, int index)
         {
-            RectF r = Bounds(visual);
+            RectF bounds = Bounds(visual);
             Text.TextLayout layout = Tree.GetTextLayout(visual)!;
-            int line = layout.LineOf(i);
-            return new Vector2(r.X + layout.CaretX(i, line), r.Y + layout.Lines[line].Top + layout.Lines[line].Height / 2);
+            int line = layout.LineOf(index);
+            return new Vector2(bounds.X + layout.CaretX(index, line),
+                bounds.Y + layout.Lines[line].Top + layout.Lines[line].Height / 2);
         }
 
         public string Selected()
         {
             char[] buffer = [];
-            int n = Tree.GetSelectedText(ref buffer);
-            return new string(buffer, 0, n);
+            int length = Tree.GetSelectedText(ref buffer);
+            return new string(buffer, 0, length);
         }
 
         public void Dispose()
@@ -91,196 +97,238 @@ public class SelectionTests
     [Test]
     public async Task DraggingSelectsAcrossALabelAndAParagraph()
     {
-        using var f = new Fixture();
-        Vector2 from = f.At(f.Label, 6), to = f.At(f.Paragraph, 4);
-        f.Host.DragTo(from.X, from.Y, to.X, to.Y);
-        await Assert.That(f.Selected()).IsEqualTo("beta gamma\nRead");
-        await Assert.That(f.Tree.SelectionOf(f.Label)).IsEqualTo((6, First.Length));
-        await Assert.That(f.Tree.SelectionOf(f.Paragraph)).IsEqualTo((0, 4));
-        await Assert.That(f.Tree.SelectionOf(f.LastLabel)).IsEqualTo((0, 0));
-        f.Host.Settle();
+        using var fixture = new Fixture();
+        Vector2 from = fixture.At(fixture.Label, 6), to = fixture.At(fixture.Paragraph, 4);
+        fixture.Host.DragTo(from.X, from.Y, to.X, to.Y);
+        await Assert.That(fixture.Selected()).IsEqualTo("beta gamma\nRead");
+        await Assert.That(fixture.Tree.SelectionOf(fixture.Label)).IsEqualTo((6, First.Length));
+        await Assert.That(fixture.Tree.SelectionOf(fixture.Paragraph)).IsEqualTo((0, 4));
+        await Assert.That(fixture.Tree.SelectionOf(fixture.LastLabel)).IsEqualTo((0, 0));
+        fixture.Host.Settle();
         var rects = new Vector4[8];
         // The label: its selected glyphs and a sliver for the break; the paragraph: "Read".
-        await Assert.That(f.Host.Compositor.GetTextRects(f.Label, CommandKind.SelectRect, rects)).IsEqualTo(2);
-        await Assert.That(f.Host.Compositor.GetTextRects(f.Paragraph, CommandKind.SelectRect, rects)).IsEqualTo(1);
+        await Assert.That(fixture.Host.Compositor.GetTextRects(fixture.Label, CommandKind.SelectRect, rects))
+            .IsEqualTo(2);
+        await Assert.That(fixture.Host.Compositor.GetTextRects(fixture.Paragraph, CommandKind.SelectRect, rects))
+            .IsEqualTo(1);
         await Assert.That(MathF.Abs(rects[0].X)).IsLessThan(1f); // "Read" starts at the paragraph's left edge
-        await Assert.That(f.Got).IsEmpty();
+        await Assert.That(fixture.Got).IsEmpty();
     }
 
     [Test]
     public async Task DraggingBackwardsSelectsTheSameText()
     {
-        using var f = new Fixture();
-        Vector2 from = f.At(f.LastLabel, 4), to = f.At(f.Label, 6);
-        f.Host.DragTo(from.X, from.Y, to.X, to.Y);
-        await Assert.That(f.Selected()).IsEqualTo("beta gamma\n" + Para + "\nLast");
-        (int av, int a, int fv, int fi) = f.Tree.TextSelection;
-        await Assert.That((av, a, fv, fi)).IsEqualTo((f.LastLabel, 4, f.Label, 6));
+        using var fixture = new Fixture();
+        Vector2 from = fixture.At(fixture.LastLabel, 4), to = fixture.At(fixture.Label, 6);
+        fixture.Host.DragTo(from.X, from.Y, to.X, to.Y);
+        await Assert.That(fixture.Selected()).IsEqualTo("beta gamma\n" + Para + "\nLast");
+        (int av, int anchorIndex, int fv, int fi) = fixture.Tree.TextSelection;
+        await Assert.That((av, anchorIndex, fv, fi)).IsEqualTo((fixture.LastLabel, 4, fixture.Label, 6));
     }
 
     [Test]
     public async Task DoubleClickSelectsAWordAndTripleClickTheParagraph()
     {
-        using var f = new Fixture();
-        Vector2 p = f.At(f.Label, 8);
-        f.Host.Click(p.X, p.Y, clicks: 2);
-        await Assert.That(f.Selected()).IsEqualTo("beta");
-        f.Host.Click(p.X, p.Y, clicks: 3);
-        await Assert.That(f.Selected()).IsEqualTo(First);
-        Vector2 q = f.At(f.Paragraph, 2);
-        f.Host.Click(q.X, q.Y, clicks: 3);
-        await Assert.That(f.Selected()).IsEqualTo(Para);
+        using var fixture = new Fixture();
+        Vector2 wordPoint = fixture.At(fixture.Label, 8);
+        fixture.Host.Click(wordPoint.X, wordPoint.Y, clicks: 2);
+        await Assert.That(fixture.Selected()).IsEqualTo("beta");
+        fixture.Host.Click(wordPoint.X, wordPoint.Y, clicks: 3);
+        await Assert.That(fixture.Selected()).IsEqualTo(First);
+        Vector2 paragraphPoint = fixture.At(fixture.Paragraph, 2);
+        fixture.Host.Click(paragraphPoint.X, paragraphPoint.Y, clicks: 3);
+        await Assert.That(fixture.Selected()).IsEqualTo(Para);
     }
 
     [Test]
     public async Task ShiftClickAndShiftArrowsExtendTheSelection()
     {
-        using var f = new Fixture();
-        Vector2 p = f.At(f.Label, 0), q = f.At(f.Label, 5);
-        f.Host.Click(p.X, p.Y);
-        await Assert.That(f.Tree.HasTextSelection).IsFalse();
-        f.Host.Click(q.X, q.Y, KeyModifiers.Shift);
-        await Assert.That(f.Selected()).IsEqualTo("Alpha");
-        f.Host.Key(Keys.Right, KeyModifiers.Shift);
-        await Assert.That(f.Selected()).IsEqualTo("Alpha ");
-        f.Host.Key(Keys.Right, KeyModifiers.Shift | KeyModifiers.Ctrl);
-        await Assert.That(f.Selected()).IsEqualTo("Alpha beta");
-        f.Host.Key(Keys.End, KeyModifiers.Shift);
-        await Assert.That(f.Selected()).IsEqualTo(First);
+        using var fixture = new Fixture();
+        Vector2 start = fixture.At(fixture.Label, 0), end = fixture.At(fixture.Label, 5);
+        fixture.Host.Click(start.X, start.Y);
+        await Assert.That(fixture.Tree.HasTextSelection).IsFalse();
+        fixture.Host.Click(end.X, end.Y, KeyModifiers.Shift);
+        await Assert.That(fixture.Selected()).IsEqualTo("Alpha");
+        fixture.Host.Key(Keys.Right, KeyModifiers.Shift);
+        await Assert.That(fixture.Selected()).IsEqualTo("Alpha ");
+        fixture.Host.Key(Keys.Right, KeyModifiers.Shift | KeyModifiers.Ctrl);
+        await Assert.That(fixture.Selected()).IsEqualTo("Alpha beta");
+        fixture.Host.Key(Keys.End, KeyModifiers.Shift);
+        await Assert.That(fixture.Selected()).IsEqualTo(First);
         // Down goes to the next text element, at the same x.
-        f.Host.Key(Keys.Down, KeyModifiers.Shift);
-        (_, _, int fv, int fi) = f.Tree.TextSelection;
-        await Assert.That(fv).IsEqualTo(f.Paragraph);
+        fixture.Host.Key(Keys.Down, KeyModifiers.Shift);
+        (_, _, int fv, int fi) = fixture.Tree.TextSelection;
+        await Assert.That(fv).IsEqualTo(fixture.Paragraph);
         await Assert.That(fi).IsGreaterThan(0);
-        f.Host.Key(Keys.Left, KeyModifiers.Shift);
-        await Assert.That(f.Tree.TextSelection.Focus).IsEqualTo(fi - 1);
+        fixture.Host.Key(Keys.Left, KeyModifiers.Shift);
+        await Assert.That(fixture.Tree.TextSelection.Focus).IsEqualTo(fi - 1);
     }
 
     [Test]
     public async Task CtrlASelectsTheElementAndCtrlCCopiesIt()
     {
-        using var f = new Fixture();
-        Vector2 p = f.At(f.Label, 3);
-        f.Host.Click(p.X, p.Y);
-        f.Host.Key('a', KeyModifiers.Ctrl);
-        await Assert.That(f.Selected()).IsEqualTo(First + "\n" + Para + "\n" + Last);
-        f.Host.Key('c', KeyModifiers.Ctrl);
-        await Assert.That(f.Host.TextInput.Clipboard).IsEqualTo(First + "\n" + Para + "\n" + Last);
+        using var fixture = new Fixture();
+        Vector2 point = fixture.At(fixture.Label, 3);
+        fixture.Host.Click(point.X, point.Y);
+        fixture.Host.Key('a', KeyModifiers.Ctrl);
+        await Assert.That(fixture.Selected()).IsEqualTo(First + "\n" + Para + "\n" + Last);
+        fixture.Host.Key('c', KeyModifiers.Ctrl);
+        await Assert.That(fixture.Host.TextInput.Clipboard).IsEqualTo(First + "\n" + Para + "\n" + Last);
         // HTML beside it, the spans' decorations kept.
-        await Assert.That(f.Host.TextInput.ClipboardHtml)
-            .IsEqualTo("<p>Alpha beta gamma</p><p>Read the <u>release notes</u> before you upgrade.</p><p>Last line</p>");
+        await Assert.That(fixture.Host.TextInput.ClipboardHtml)
+            .IsEqualTo("<p>Alpha beta gamma</p><p>Read the <u>release notes</u> before you upgrade.</p>"
+                + "<p>Last line</p>");
         // A selection inside one span: just that part.
-        Vector2 a = f.At(f.Paragraph, 2), b = f.At(f.Paragraph, 8);
-        f.Host.Click(a.X, a.Y);
-        f.Host.Click(b.X, b.Y, KeyModifiers.Shift);
-        f.Host.Key('c', KeyModifiers.Ctrl);
-        await Assert.That(f.Host.TextInput.ClipboardHtml).IsEqualTo("<p>ad the</p>");
-        for (int i = 0; i < 4; i++) f.Host.Key(Keys.Right, KeyModifiers.Shift);
-        f.Host.Key('c', KeyModifiers.Ctrl);
-        await Assert.That(f.Host.TextInput.ClipboardHtml).IsEqualTo("<p>ad the <u>rel</u></p>");
+        Vector2 start = fixture.At(fixture.Paragraph, 2), end = fixture.At(fixture.Paragraph, 8);
+        fixture.Host.Click(start.X, start.Y);
+        fixture.Host.Click(end.X, end.Y, KeyModifiers.Shift);
+        fixture.Host.Key('c', KeyModifiers.Ctrl);
+        await Assert.That(fixture.Host.TextInput.ClipboardHtml).IsEqualTo("<p>ad the</p>");
+        for (int i = 0; i < 4; i++)
+        {
+            fixture.Host.Key(Keys.Right, KeyModifiers.Shift);
+        }
+
+        fixture.Host.Key('c', KeyModifiers.Ctrl);
+        await Assert.That(fixture.Host.TextInput.ClipboardHtml).IsEqualTo("<p>ad the <u>rel</u></p>");
     }
 
     [Test]
     public async Task AClickOnALinkActivatesItAndAClickOutsideClears()
     {
-        using var f = new Fixture();
-        Vector2 a = f.At(f.Label, 0), b = f.At(f.Label, 5);
-        f.Host.DragTo(a.X, a.Y, b.X, b.Y);
-        await Assert.That(f.Selected()).IsEqualTo("Alpha");
+        using var fixture = new Fixture();
+        Vector2 start = fixture.At(fixture.Label, 0), end = fixture.At(fixture.Label, 5);
+        fixture.Host.DragTo(start.X, start.Y, end.X, end.Y);
+        await Assert.That(fixture.Selected()).IsEqualTo("Alpha");
         // "release notes" is characters 9..22 of the paragraph.
-        Vector2 link = f.At(f.Paragraph, 11);
-        f.Host.Click(link.X, link.Y);
-        await Assert.That(f.Got).Contains(Msg.Toggle);
-        await Assert.That(f.Tree.HasTextSelection).IsFalse();
-        f.Host.DragTo(a.X, a.Y, b.X, b.Y);
-        RectF outside = f.Bounds(f.Outside);
-        f.Host.Click(outside.X + 4, outside.Y + 4);
-        await Assert.That(f.Tree.HasTextSelection).IsFalse();
-        await Assert.That(f.Tree.SelectionOf(f.Label)).IsEqualTo((0, 0));
-        f.Host.Settle();
-        await Assert.That(f.Host.Compositor.GetTextRects(f.Label, CommandKind.SelectRect, new Vector4[4])).IsEqualTo(0);
+        Vector2 link = fixture.At(fixture.Paragraph, 11);
+        fixture.Host.Click(link.X, link.Y);
+        await Assert.That(fixture.Got).Contains(Msg.Toggle);
+        await Assert.That(fixture.Tree.HasTextSelection).IsFalse();
+        fixture.Host.DragTo(start.X, start.Y, end.X, end.Y);
+        RectF outside = fixture.Bounds(fixture.Outside);
+        fixture.Host.Click(outside.X + 4, outside.Y + 4);
+        await Assert.That(fixture.Tree.HasTextSelection).IsFalse();
+        await Assert.That(fixture.Tree.SelectionOf(fixture.Label)).IsEqualTo((0, 0));
+        fixture.Host.Settle();
+        await Assert.That(fixture.Host.Compositor.GetTextRects(fixture.Label, CommandKind.SelectRect, new Vector4[4]))
+            .IsEqualTo(0);
     }
 
     [Test]
     public async Task TextOutsideASelectableElementIsNotSelected()
     {
-        using var f = new Fixture();
-        RectF r = f.Bounds(f.Outside);
-        f.Host.DragTo(r.X + 2, r.Y + r.Height / 2, r.X + r.Width - 2, r.Y + r.Height / 2);
-        await Assert.That(f.Tree.HasTextSelection).IsFalse();
+        using var fixture = new Fixture();
+        RectF bounds = fixture.Bounds(fixture.Outside);
+        float middle = bounds.Y + bounds.Height / 2;
+        fixture.Host.DragTo(bounds.X + 2, middle, bounds.X + bounds.Width - 2, middle);
+        await Assert.That(fixture.Tree.HasTextSelection).IsFalse();
     }
 
     [Test]
     public async Task EveryPointHitsTheNearestGraphemeBoundary()
     {
-        const string text = "Café \U0001F468‍\U0001F469‍\U0001F467 \U0001F1EC\U0001F1E7 ab שלום x";
-        using var f = new Fixture(ui =>
+        const string Mixed = "Café \U0001F468‍\U0001F469‍\U0001F467 \U0001F1EC\U0001F1E7 ab שלום x";
+        using var fixture = new Fixture(ui =>
         {
             ui.Root.Padding(8);
-            using (ui.Column().Key(1).Selectable().Begin()) ui.Text(text).Key(10);
+            using (ui.Column().Key(1).Selectable().Begin())
+            {
+                ui.Text(Mixed).Key(10);
+            }
         });
-        int[] starts = StringInfo.ParseCombiningCharacters(text);
-        var boundaries = new HashSet<int>(starts) { text.Length };
-        RectF r = f.Bounds(f.Label);
-        Text.TextLayout layout = f.Tree.GetTextLayout(f.Label)!;
-        float y = r.Y + r.Height / 2;
+        int[] starts = StringInfo.ParseCombiningCharacters(Mixed);
+        var boundaries = new HashSet<int>(starts) { Mixed.Length };
+        RectF bounds = fixture.Bounds(fixture.Label);
+        Text.TextLayout layout = fixture.Tree.GetTextLayout(fixture.Label)!;
+        float y = bounds.Y + bounds.Height / 2;
         var seen = new HashSet<int>();
-        RectF column = f.Bounds(f.Column); // a press outside the Selectable element clears instead
+        RectF column = fixture.Bounds(fixture.Column); // a press outside the Selectable element clears instead
         for (float x = column.X; x < column.X + column.Width; x += 0.5f)
         {
-            f.Host.Click(x, y);
-            int at = f.Tree.TextSelection.Focus;
-            await Assert.That(boundaries).Contains(at).Because($"x {x - r.X}: {at}");
+            fixture.Host.Click(x, y);
+            int at = fixture.Tree.TextSelection.Focus;
+            await Assert.That(boundaries).Contains(at).Because($"x {x - bounds.X}: {at}");
             seen.Add(at);
             // Nearest: no boundary is closer to x than the chosen one. Where the direction changes a boundary is
             // at two places (after the character before it, before the one after it); either counts. A quarter pixel
             // allows for the element's origin, which is rounded to the pixel grid.
-            float lx = x - r.X, chosen = Distance(layout, at, lx);
+            float lx = x - bounds.X, chosen = Distance(layout, at, lx);
             foreach (int bd in boundaries)
-                await Assert.That(Distance(layout, bd, lx)).IsGreaterThanOrEqualTo(chosen - 0.25f).Because($"x {lx}: {at} vs {bd}");
+            {
+                await Assert.That(Distance(layout, bd, lx)).IsGreaterThanOrEqualTo(chosen - 0.25f)
+                    .Because($"x {lx}: {at} vs {bd}");
+            }
         }
+
         await Assert.That(seen.Count).IsEqualTo(boundaries.Count);
     }
 
     private static float Distance(Text.TextLayout layout, int boundary, float x)
     {
-        float d = MathF.Abs(layout.CaretX(boundary, 0) - x);
-        foreach (Text.LayoutGlyph g in layout.Glyphs)
+        float nearest = MathF.Abs(layout.CaretX(boundary, 0) - x);
+        foreach (Text.LayoutGlyph glyph in layout.Glyphs)
         {
-            if (g.Cluster >= boundary) continue;
+            if (glyph.Cluster >= boundary)
+            {
+                continue;
+            }
+
             int next = int.MaxValue; // the glyph's character ends at the boundary if no glyph starts between
-            foreach (Text.LayoutGlyph h in layout.Glyphs)
-                if (h.Cluster > g.Cluster && h.Cluster < next) next = h.Cluster;
-            if (Math.Min(next, layout.Text.Length) != boundary) continue;
-            float edge = (g.Level & 1) == 0 ? g.X + g.Advance : g.X;
-            d = MathF.Min(d, MathF.Abs(edge - x));
+            foreach (Text.LayoutGlyph other in layout.Glyphs)
+            {
+                if (other.Cluster > glyph.Cluster && other.Cluster < next)
+                {
+                    next = other.Cluster;
+                }
+            }
+
+            if (Math.Min(next, layout.Text.Length) != boundary)
+            {
+                continue;
+            }
+
+            float edge = (glyph.Level & 1) == 0 ? glyph.X + glyph.Advance : glyph.X;
+            nearest = MathF.Min(nearest, MathF.Abs(edge - x));
         }
-        return d;
+
+        return nearest;
     }
 
     [Test]
     public async Task TheSelectionIsInTheSemanticTree()
     {
-        using var f = new Fixture();
-        Vector2 from = f.At(f.Label, 6), to = f.At(f.Paragraph, 4);
-        f.Host.DragTo(from.X, from.Y, to.X, to.Y);
-        IReadOnlyList<SemanticNode> nodes = f.Tree.GetSemantics();
-        SemanticNode label = nodes.First(n => n.Name == First);
+        using var fixture = new Fixture();
+        Vector2 from = fixture.At(fixture.Label, 6), to = fixture.At(fixture.Paragraph, 4);
+        fixture.Host.DragTo(from.X, from.Y, to.X, to.Y);
+        IReadOnlyList<SemanticNode> nodes = fixture.Tree.GetSemantics();
+        SemanticNode label = nodes.First(node => node.Name == First);
         await Assert.That(label.Is(SemanticState.SelectableText)).IsTrue();
         await Assert.That((label.Anchor, label.Caret)).IsEqualTo((6, First.Length));
-        SemanticNode para = nodes.First(n => n.Name == Para);
+        SemanticNode para = nodes.First(node => node.Name == Para);
         await Assert.That((para.Anchor, para.Caret)).IsEqualTo((0, 4));
-        SemanticNode outside = nodes.First(n => n.Name == "Not selectable");
+        SemanticNode outside = nodes.First(node => node.Name == "Not selectable");
         await Assert.That(outside.Is(SemanticState.SelectableText)).IsFalse();
     }
 
     [Test, NotInParallel("atspi")]
     public async Task AScreenReaderSeesTheSelection()
     {
-        if (!OperatingSystem.IsLinux()) Skip.Test("AT-SPI is Linux only");
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("AT-SPI is Linux only");
+        }
+
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(Render);
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 360, Height = 260, Fonts = fonts, Render = false, Accessibility = true });
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = 360,
+            Height = 260,
+            Fonts = fonts,
+            Render = false,
+            Accessibility = true,
+        });
         host.Settle();
         int column = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
         int label = app.Tree.FindChild(column, 10), para = app.Tree.FindChild(column, 11);
@@ -290,34 +338,39 @@ public class SelectionTests
         await Assert.That(code).IsEqualTo(0).Because(log);
     }
 
-    private static Vector2 PointAt(HeadlessHost host, SceneApp app, int visual, int i)
+    private static Vector2 PointAt(HeadlessHost host, SceneApp app, int visual, int index)
     {
-        host.Compositor.TryGetBounds(visual, host.Now, out RectF r);
+        host.Compositor.TryGetBounds(visual, host.Now, out RectF bounds);
         Text.TextLayout layout = app.Tree.GetTextLayout(visual)!;
-        int line = layout.LineOf(i);
-        return new Vector2(r.X + layout.CaretX(i, line), r.Y + layout.Lines[line].Top + layout.Lines[line].Height / 2);
+        int line = layout.LineOf(index);
+        return new Vector2(bounds.X + layout.CaretX(index, line),
+            bounds.Y + layout.Lines[line].Top + layout.Lines[line].Height / 2);
     }
 
     [Test]
     public async Task TheSelectionFollowsTextThatChanges()
     {
         string first = First;
-        using var f = new Fixture(ui =>
+        using var fixture = new Fixture(ui =>
         {
             ui.Root.Padding(8);
-            using (ui.Column().Key(1).Selectable().Begin()) ui.Text(first).Key(10);
+            using (ui.Column().Key(1).Selectable().Begin())
+            {
+                ui.Text(first).Key(10);
+            }
         });
-        Vector2 a = f.At(f.Label, 6), b = f.At(f.Label, First.Length);
-        f.Host.DragTo(a.X, a.Y, b.X, b.Y);
-        await Assert.That(f.Selected()).IsEqualTo("beta gamma");
+        Vector2 start = fixture.At(fixture.Label, 6), end = fixture.At(fixture.Label, First.Length);
+        fixture.Host.DragTo(start.X, start.Y, end.X, end.Y);
+        await Assert.That(fixture.Selected()).IsEqualTo("beta gamma");
         first = "Alpha be";
-        f.App.Rerender();
-        f.Host.Settle();
-        await Assert.That(f.Selected()).IsEqualTo("be");
-        await Assert.That(f.Host.Compositor.GetTextRects(f.Label, CommandKind.SelectRect, new Vector4[4])).IsEqualTo(1);
+        fixture.App.Rerender();
+        fixture.Host.Settle();
+        await Assert.That(fixture.Selected()).IsEqualTo("be");
+        await Assert.That(fixture.Host.Compositor.GetTextRects(fixture.Label, CommandKind.SelectRect, new Vector4[4]))
+            .IsEqualTo(1);
     }
 
-    // ---- Select all in static text by key ----------------------------------------------------------------------------
+    // ---- Select all in static text by key ---------------------------------------------------------------------------
 
     [Test]
     public async Task SelectAllKeyedSelectsTheWholeSelectableText()
@@ -330,8 +383,11 @@ public class SelectionTests
         {
             ui.Text("First line").Key(1);
             using (ui.Box().Key(2).Begin())
+            {
                 ui.Text("Second line").Key(1);
+            }
         }
+
         tree.Update(ui, 0);
         var buffer = new char[16];
         await Assert.That(tree.SelectAllKeyed("nothing")).IsFalse();
