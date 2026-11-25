@@ -950,6 +950,14 @@ public sealed partial class ElementTree<TMsg>
         return true;
     }
 
+    // A selection dragged past the edge of what it scrolls in scrolls it as AppKit's autoscroll does: 10 px a second
+    // for each px the pointer is past the edge, counted from a px inside it, at least 8 px' worth, so a window flush
+    // with the screen's edge, which stops the pointer there, still scrolls, and at most 4,000 px a second.
+    private const float SelectionScrollRate = 10;
+    private const float SelectionScrollLeast = 8;
+    private const float SelectionScrollMax = 4000;
+    private const float SelectionScrollAt = 1;
+
     /// <summary>
     /// While a selection is dragged above or below the box its text scrolls in, scrolls that box a step of
     /// <paramref name="dt"/> seconds, faster the further past its edge the pointer is, and first extends the selection
@@ -981,25 +989,25 @@ public sealed partial class ElementTree<TMsg>
         }
 
         Snapshot.TryMapToLocal(scroller + 1, _selPoint.X, _selPoint.Y, out Vector2 point);
-        // From a few px inside the edge, full speed a zone's width past it.
-        const float Inside = 4;
-        const float Zone = 32;
-        float depth = 0;
-        if (point.Y < bounds.Y + Inside)
+        // How far past the edge the pointer is, from a px inside it, up (negative) or down.
+        float past = 0;
+        if (point.Y < bounds.Y + SelectionScrollAt)
         {
-            depth = -(bounds.Y + Inside - point.Y) / Zone;
+            past = -(bounds.Y + SelectionScrollAt - point.Y);
         }
-        else if (point.Y > bounds.Bottom - Inside)
+        else if (point.Y > bounds.Bottom - SelectionScrollAt)
         {
-            depth = (point.Y - (bounds.Bottom - Inside)) / Zone;
+            past = point.Y - (bounds.Bottom - SelectionScrollAt);
         }
 
-        if (depth == 0)
+        if (past == 0)
         {
             return false;
         }
 
-        float step = Math.Clamp(depth, -1, 1) * AutoScrollSpeed * dt;
+        float counted = MathF.Max(MathF.Abs(past), SelectionScrollLeast);
+        float speed = MathF.Min(SelectionScrollRate * counted, SelectionScrollMax);
+        float step = MathF.CopySign(speed, past) * dt;
         if ((_nodes[scroller].Layout.Scroll & ScrollMode.Vertical) != 0)
         {
             Snapshot.TryGetScrollOffset(scroller + 1, out Vector2 offset);

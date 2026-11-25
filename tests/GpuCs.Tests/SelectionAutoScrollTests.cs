@@ -84,9 +84,9 @@ public class SelectionAutoScrollTests
         var app = new LinesApp();
         using HeadlessHost host = Host(app, fonts);
         host.PointerDown(1, (2 * LinesApp.LineHeight) + 10);
-        host.PointerMove(20, LinesApp.ViewHeight + 40);
+        host.PointerMove(20, LinesApp.ViewHeight + 100);
         host.Advance(1);
-        host.PointerUp(20, LinesApp.ViewHeight + 40);
+        host.PointerUp(20, LinesApp.ViewHeight + 100);
         string selected = Selected(app);
         await Assert.That(selected).StartsWith("Line 2\n");
         await Assert.That(selected).Contains("Line 30\n").Because(selected.Length.ToString());
@@ -102,9 +102,9 @@ public class SelectionAutoScrollTests
         var app = new LinesApp { SelfScrolls = true };
         using HeadlessHost host = Host(app, fonts);
         host.PointerDown(1, (2 * LinesApp.LineHeight) + 10);
-        host.PointerMove(20, LinesApp.ViewHeight + 40);
+        host.PointerMove(20, LinesApp.ViewHeight + 100);
         host.Advance(1);
-        host.PointerUp(20, LinesApp.ViewHeight + 40);
+        host.PointerUp(20, LinesApp.ViewHeight + 100);
         int top = app.Top;
         string scrolled = Selected(app);
         await Assert.That(top).IsGreaterThan(20);
@@ -119,6 +119,24 @@ public class SelectionAutoScrollTests
         await Assert.That(back.TrimEnd()).EndsWith("Line 9").Because(back);
     }
 
+    // The further past the edge a selection is held the faster it scrolls, 10 px a second for each px past it, from
+    // 80 px a second at the edge to 4,000: held 20 px below the reader for a second it moves about 200 px, 10 lines,
+    // and 200 px below, about 2,000, 100 lines.
+    [Test]
+    [Arguments(20f, 7, 13)]
+    [Arguments(200f, 90, 110)]
+    public async Task ASelectionHeldFurtherPastTheEdgeScrollsFaster(float past, int fewest, int most)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new LinesApp { SelfScrolls = true };
+        using HeadlessHost host = Host(app, fonts);
+        host.PointerDown(1, (2 * LinesApp.LineHeight) + 10);
+        host.PointerMove(20, LinesApp.ViewHeight + past);
+        host.Advance(1);
+        host.PointerUp(20, LinesApp.ViewHeight + past);
+        await Assert.That(app.Top).IsBetween(fewest, most);
+    }
+
     // A script's held drag stops waiting once what it is in scrolls, which goes on until the button is let go, so
     // advance runs it as long as asked rather than the drag waiting it out to the end of the text.
     [Test]
@@ -130,7 +148,7 @@ public class SelectionAutoScrollTests
         var output = new StringWriter { NewLine = "\n" };
         int code = HeadlessScript.Execute(
             host,
-            new StringReader("drag 1 50 20 240 hold\n"),
+            new StringReader("drag 1 50 20 300 hold\n"),
             output,
             interactive: false);
         int held = app.Top;

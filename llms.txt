@@ -107,8 +107,8 @@ means the dialog's element (`click "Refund" button`).
   below its content, as in CSS. A fixed `height:` below a control's own minimum (a select's 30) wins. A split sizes
   either pane with a max for each: `new SplitState(320, sized: SplitPane.Second, maxSecond: 400)`. A box whose
   content the page moves itself (a reader by line): `scrollsItself: ScrollMode.Both`, clipped, not cut-off to check.
-  Its `OnWheel` hears a text selection dragged past its edge too, in pixels at the autoscroll's pace, and a
-  selection in keyed rows outlives them: rows that leave and come back are selected again.
+  Its `OnWheel` hears a text selection dragged past its edge too, in pixels, faster the further past (10 px/s a
+  px, 80 to 4,000), and a selection in keyed rows outlives them: rows that leave and come back are selected again.
 - Gradients: `gradient: GradientFill.Linear(from, to, 90)` (`Radial`, `Stripes`, and `Checker(colour,
   ColorF.Transparent, 8)` behind a transparent image).
 - Look: `Fill Border(1, theme.Border) Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
