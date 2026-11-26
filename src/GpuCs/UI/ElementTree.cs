@@ -364,6 +364,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int _pointerHit = -1;       // the element under the pointer, hoverable or not
     private int _pressed = -1;
     private int _focused = -1;
+    private int _shortcutContext = -1; // where the last press landed: where shortcuts are looked for unfocused
     // the last hover or reveal change went from one element straight to another
     private bool _hoverHandover, _revealHandover;
     private int _revealGroup = -1;      // the element under the pointer that shows its ShowOnHover elements
@@ -1925,6 +1926,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_pressed == index)
         {
             _pressed = -1;
+        }
+
+        if (_shortcutContext == index)
+        {
+            _shortcutContext = node.Parent >= 0 && _nodes[node.Parent].Alive ? node.Parent : -1;
         }
 
         if (_focused == index)
@@ -5242,6 +5248,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         PointerLed = true;
         _pressed = target;
+        _shortcutContext = NodeOf(hitVisualId);
         if (target >= 0)
         {
             SyncInteraction(target);
@@ -6804,8 +6811,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     /// <summary>
-    /// A key press: the click message of the first live, enabled element whose <c>Shortcut</c> is this chord, in
-    /// tree order. While a dismissible popup (a menu) is open only elements inside it count, and
+    /// A key press: the click message of the live, enabled element whose <c>Shortcut</c> is this chord nearest
+    /// where the person is working, so two panes can each bind one chord. The search starts at the focused
+    /// element, or with nothing focused at the one the last press landed on, and goes out an ancestor at a time,
+    /// each one's elements in tree order, along the focus path; with neither, the whole
+    /// tree in order. While a dismissible popup (a menu) is open only elements inside it count, and
     /// <paramref name="menuOpen"/> says so, so window-level shortcuts can be skipped too.
     /// </summary>
     public bool TryShortcut(int key, KeyModifiers modifiers, out TMsg message, out bool menuOpen)
@@ -6814,25 +6824,59 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int top = TopDismissible();
         menuOpen = top >= 0;
         int start = top >= 0 ? top : 0;
-        int end = top >= 0 ? NextOutside(top) : -1;
         if (_highWater == 0 || !_nodes[start].Alive)
         {
             return false;
         }
 
-        for (int index = start; index >= 0 && index != end; index = NextPreOrder(index))
+        int context = _focused >= 0 ? _focused : _shortcutContext;
+        bool reachable = context >= 0 && _nodes[context].Alive && IsInside(context, start);
+        int scope = reachable ? context : start;
+        int searched = -1;
+        while (scope >= 0)
         {
-            ref Node node = ref _nodes[index];
-            if (!node.HasClick || node.Disabled || !node.Shortcut.Matches(key, modifiers))
+            int found = FindShortcut(scope, searched, key, modifiers);
+            if (found >= 0)
             {
-                continue;
+                message = _clicks[found];
+                return true;
             }
 
-            message = _clicks[index];
-            return true;
+            if (scope == start)
+            {
+                break;
+            }
+
+            searched = scope;
+            scope = _nodes[scope].Parent;
         }
 
         return false;
+    }
+
+    // The first element in tree order under scope, itself included and skip's subtree not, with this chord.
+    private int FindShortcut(int scope, int skip, int key, KeyModifiers modifiers)
+    {
+        int end = NextOutside(scope);
+        int index = scope;
+        while (index >= 0 && index != end)
+        {
+            if (index == skip)
+            {
+                index = NextOutside(skip);
+                continue;
+            }
+
+            ref Node node = ref _nodes[index];
+            if (node.HasClick && !node.Disabled && node.Shortcut.Matches(key, modifiers))
+            {
+                return index;
+            }
+
+            index = NextPreOrder(index);
+        }
+
+        return -1;
     }
 
     // Menu keyboard navigation --------------------------------------------------------------------

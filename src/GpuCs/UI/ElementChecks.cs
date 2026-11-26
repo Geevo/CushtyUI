@@ -53,6 +53,7 @@ public static class ElementChecks
           no-padding   text touching the edge of the card or panel it sits on
           spills       content running past the card or panel it sits on, which doesn't clip it
           columns      a table's header whose cells don't line up with the rows under it
+          shortcut     two controls with one chord where the later is reached only from itself
         """;
 
     /// <summary>The smallest a control may be on either side, as WCAG 2.2's target size (minimum) asks.</summary>
@@ -93,7 +94,68 @@ public static class ElementChecks
             opacity: 1,
             reported: false);
         walk.SmallTargets();
+        ShortcutClashes(tree, root, problems);
         return problems;
+    }
+
+    // A shortcut is looked for from the focused element (or the last one pressed) out, an ancestor at a time. Of two
+    // enabled controls with one chord, the later in tree order is reached only from inside its own branch below
+    // the two's nearest common ancestor; when that branch is the control itself, only from the control.
+    private static void ShortcutClashes(IElementInspector tree, int root, List<ElementProblem> problems)
+    {
+        var bound = new List<ElementInfo>();
+        CollectShortcuts(tree, root, bound);
+        var ancestors = new HashSet<int>();
+        for (int later = 1; later < bound.Count; later++)
+        {
+            ElementInfo control = bound[later];
+            for (int earlier = 0; earlier < later; earlier++)
+            {
+                ElementInfo first = bound[earlier];
+                if (first.Shortcut != control.Shortcut)
+                {
+                    continue;
+                }
+
+                ancestors.Clear();
+                for (int node = first.Id; node >= 0 && tree.TryInspect(node, out ElementInfo up); node = up.Parent)
+                {
+                    ancestors.Add(node);
+                }
+
+                if (!ancestors.Contains(control.Id) && !ancestors.Contains(control.Parent))
+                {
+                    continue;
+                }
+
+                string where = first.SourceShort is { } file ? $" ({file}:{first.SourceLine})" : "";
+                problems.Add(Problem(tree, control, "shortcut",
+                    $"has the shortcut {control.Shortcut}, which {ElementInspection.Describe(in first)}{where} "
+                    + "answers first from everywhere but this control.",
+                    "give one a chord of its own, or put each in the pane it acts on so the search from focus finds "
+                    + "it first."));
+                break;
+            }
+        }
+    }
+
+    private static void CollectShortcuts(IElementInspector tree, int id, List<ElementInfo> bound)
+    {
+        if (!tree.TryInspect(id, out ElementInfo info))
+        {
+            return;
+        }
+
+        bool live = (info.Flags & (ElementFlags.Disabled | ElementFlags.Inert)) == 0;
+        if (!info.Shortcut.IsNone && live)
+        {
+            bound.Add(info);
+        }
+
+        for (int child = tree.InspectFirstChild(id); child >= 0; child = tree.InspectNextSibling(child))
+        {
+            CollectShortcuts(tree, child, bound);
+        }
     }
 
     private sealed partial class Walk(IElementInspector tree, List<ElementProblem> problems, RectF window)

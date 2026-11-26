@@ -1,4 +1,5 @@
 using GpuCs.Compositing;
+using GpuCs.Platform;
 using GpuCs.Text;
 
 namespace GpuCs.UI;
@@ -63,7 +64,8 @@ public readonly record struct ElementInfo(
     float TextHeight = 0,
     float FontSize = 0,
     RectF LayoutBounds = default,
-    TextAlign TextAlign = TextAlign.Start)
+    TextAlign TextAlign = TextAlign.Start,
+    KeyChord Shortcut = default)
 {
     /// <summary>
     /// The source file as shown: relative to the folder above the framework's <c>src</c> when it's in it.
@@ -666,7 +668,8 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             layout?.Height ?? 0,
             layout?.Style.Size ?? 0,
             node.Rect,
-            layout?.Style.Align ?? TextAlign.Start);
+            layout?.Style.Align ?? TextAlign.Start,
+            node.HasClick ? node.Shortcut : default);
         return true;
     }
 
