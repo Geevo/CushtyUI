@@ -210,13 +210,14 @@ public class TextFieldTests
         harness.Click(0);
         harness.Key(Keys.Right, KeyModifiers.Ctrl | KeyModifiers.Shift);
         harness.Key('c', KeyModifiers.Ctrl);
-        await Assert.That(harness.Host.Text).IsEqualTo("copy");
+        string copied = WordBoundaries.PlatformStyle == WordStyle.MacOS ? "copy" : "copy ";
+        await Assert.That(harness.Host.Text).IsEqualTo(copied);
         harness.Key(Keys.End);
         harness.Key('v', KeyModifiers.Ctrl);
-        await Assert.That(harness.Shown).IsEqualTo("copy mecopy");
+        await Assert.That(harness.Shown).IsEqualTo("copy me" + copied);
         harness.Key('a', KeyModifiers.Ctrl);
         harness.Key('x', KeyModifiers.Ctrl);
-        await Assert.That(harness.Host.Text).IsEqualTo("copy mecopy");
+        await Assert.That(harness.Host.Text).IsEqualTo("copy me" + copied);
         await Assert.That(harness.Shown).IsEqualTo("");
     }
 

@@ -308,7 +308,7 @@ public sealed partial class RichTextState
             CaretMove.Left => TextEditor.PreviousStop(text, Caret),
             CaretMove.Right => TextEditor.NextStop(text, Caret),
             CaretMove.WordLeft => TextEditor.WordStart(text, Caret),
-            CaretMove.WordRight => TextEditor.WordEnd(text, Caret),
+            CaretMove.WordRight => TextEditor.WordRight(text, Caret),
             CaretMove.Start => 0,
             _ => text.Length,
         };
@@ -861,7 +861,7 @@ public sealed partial class RichTextState
 
         int start = BlockStart(block);
         ReadOnlySpan<char> text = _text.AsSpan(start, end - start);
-        int to = start + (word ? TextEditor.WordEnd(text, caret - start) : TextEditor.NextStop(text, caret - start));
+        int to = start + (word ? TextEditor.WordRight(text, caret - start) : TextEditor.NextStop(text, caret - start));
         DeleteSimple(caret, to, Coalesce.Forward);
     }
 

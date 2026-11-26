@@ -125,13 +125,15 @@ public class TextEditorTests
         ed.Insert("there");
         await Assert.That(ed.Text.ToString()).IsEqualTo("hello there");
         await Assert.That(ed.HasSelection).IsFalse();
+        // To the word's end on macOS, the next word's start elsewhere.
+        bool mac = WordBoundaries.PlatformStyle == WordStyle.MacOS;
         ed.Move(CaretMove.Start);
         ed.Move(CaretMove.WordRight);
-        await Assert.That(ed.Caret).IsEqualTo(5);
-        ed.Move(CaretMove.WordRight, extend: true);  // skips the space, then the word
-        await Assert.That(ed.SelectedText.ToString()).IsEqualTo(" there");
+        await Assert.That(ed.Caret).IsEqualTo(mac ? 5 : 6);
+        ed.Move(CaretMove.WordRight, extend: true);
+        await Assert.That(ed.SelectedText.ToString()).IsEqualTo(mac ? " there" : "there");
         ed.Move(CaretMove.Left);                     // collapses to the selection's start, not past it
-        await Assert.That(ed.Caret).IsEqualTo(5);
+        await Assert.That(ed.Caret).IsEqualTo(mac ? 5 : 6);
     }
 
     [Test]
@@ -143,10 +145,11 @@ public class TextEditorTests
         ed.DeleteBackward();
         await Assert.That(ed.Text.ToString()).IsEqualTo("one two");
         ed.MoveTo(0);
-        ed.DeleteForward(word: true);
-        await Assert.That(ed.Text.ToString()).IsEqualTo(" two");
+        ed.DeleteForward(word: true);                // the spaces after the word go too, but on macOS
+        bool mac = WordBoundaries.PlatformStyle == WordStyle.MacOS;
+        await Assert.That(ed.Text.ToString()).IsEqualTo(mac ? " two" : "two");
         ed.DeleteForward();
-        await Assert.That(ed.Text.ToString()).IsEqualTo("two");
+        await Assert.That(ed.Text.ToString()).IsEqualTo(mac ? "two" : "wo");
     }
 
     [Test]

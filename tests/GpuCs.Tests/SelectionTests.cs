@@ -152,7 +152,8 @@ public class SelectionTests
         fixture.Host.Key(Keys.Right, KeyModifiers.Shift);
         await Assert.That(fixture.Selected()).IsEqualTo("Alpha ");
         fixture.Host.Key(Keys.Right, KeyModifiers.Shift | KeyModifiers.Ctrl);
-        await Assert.That(fixture.Selected()).IsEqualTo("Alpha beta");
+        bool mac = WordBoundaries.PlatformStyle == WordStyle.MacOS;
+        await Assert.That(fixture.Selected()).IsEqualTo(mac ? "Alpha beta" : "Alpha beta ");
         fixture.Host.Key(Keys.End, KeyModifiers.Shift);
         await Assert.That(fixture.Selected()).IsEqualTo(First);
         // Down goes to the next text element, at the same x.

@@ -1195,7 +1195,7 @@ public sealed partial class ElementTree<TMsg>
                     {
                         if (at < text.Length)
                         {
-                            at = ctrl ? TextEditor.WordEnd(text, at) : TextEditor.NextStop(text, at);
+                            at = ctrl ? TextEditor.WordRight(text, at) : TextEditor.NextStop(text, at);
                         }
                         else if (NextText(node, _selRoot) is var next and >= 0)
                         {

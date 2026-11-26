@@ -616,9 +616,23 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
                 if (!s_breaksReady)
                 {
                     UniBreak.InitLineBreak();
+                    InstallWordBreaker();
                     s_breaksReady = true;
                 }
             }
+        }
+    }
+
+    // A libunibreak built before it exported word breaking leaves words to WordBoundaries' own kinds.
+    private static void InstallWordBreaker()
+    {
+        try
+        {
+            UniBreak.InitWordBreak();
+            WordBoundaries.Breaker ??= new UnicodeWordBreaker();
+        }
+        catch (EntryPointNotFoundException)
+        {
         }
     }
 
@@ -1144,7 +1158,7 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
     // Letters and marks of the other scripts written without spaces (UAX #14 class SA), by script; digits
     // and punctuation end a run so ICU's boundaries next to them (which libunibreak already handles) are
     // not taken as break opportunities. 0: not one of them.
-    private int DictionaryScript(char character) => character switch
+    internal static int DictionaryScript(char character) => character switch
     {
         >= '\u0E01' and <= '\u0E4E' => 1,                                       // Thai
         >= '\u0E81' and <= '\u0ECE' => 2,                                       // Lao (letters, vowels, tones)

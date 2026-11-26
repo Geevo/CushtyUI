@@ -326,6 +326,16 @@ internal static unsafe partial class UniBreak
 
     [LibraryImport(Lib, EntryPoint = "set_linebreaks_utf16")]
     public static partial void SetLineBreaksUtf16(char* text, nuint length, byte* language, byte* breaks);
+
+    public const byte WordBreak = 0;
+    public const byte WordNoBreak = 1;
+    public const byte WordInsideAChar = 2;
+
+    [LibraryImport(Lib, EntryPoint = "init_wordbreak")]
+    public static partial void InitWordBreak();
+
+    [LibraryImport(Lib, EntryPoint = "set_wordbreaks_utf16")]
+    public static partial void SetWordBreaksUtf16(char* text, nuint length, byte* language, byte* breaks);
 }
 
 /// <summary>Fontconfig, for finding a fallback font that covers a character (Linux).</summary>

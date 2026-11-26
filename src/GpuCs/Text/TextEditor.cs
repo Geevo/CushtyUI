@@ -278,7 +278,7 @@ public sealed class TextEditor(int capacity = 64)
         CaretMove.Left => PreviousStop(Caret),
         CaretMove.Right => NextStop(Caret),
         CaretMove.WordLeft => WordStart(Caret),
-        CaretMove.WordRight => WordEnd(Caret),
+        CaretMove.WordRight => WordRight(Caret),
         CaretMove.Start => 0,
         _ => _length,
     };
@@ -355,8 +355,18 @@ public sealed class TextEditor(int capacity = 64)
         return NextStop(text, before) == index ? index : before;
     }
 
-    /// <summary>The word (or run of spaces/punctuation) around <paramref name="index"/>, within its line.</summary>
-    public static (int Start, int End) WordAt(ReadOnlySpan<char> text, int index)
+    /// <summary>
+    /// The word, or run of spaces or punctuation, around <paramref name="index"/> within its line, by Unicode's
+    /// word boundaries (<see cref="WordBoundaries"/>), as a double-click takes it on this platform.
+    /// </summary>
+    public static (int Start, int End) WordAt(ReadOnlySpan<char> text, int index) =>
+        WordAt(text, index, WordBoundaries.PlatformStyle);
+
+    /// <summary>
+    /// The word, or run of spaces or punctuation, around <paramref name="index"/> within its line, as a
+    /// double-click takes it in <paramref name="style"/>: on Windows a word takes the spaces after it.
+    /// </summary>
+    public static (int Start, int End) WordAt(ReadOnlySpan<char> text, int index, WordStyle style)
     {
         if (text.IsEmpty)
         {
@@ -365,16 +375,11 @@ public sealed class TextEditor(int capacity = 64)
 
         index = Math.Clamp(index, 0, text.Length);
         int at = index == text.Length ? index - 1 : index;
-        int kind = Kind(text[at]);
-        int start = at, end = at + 1;
-        while (start > 0 && Kind(text[start - 1]) == kind && text[start - 1] != '\n')
+        (int start, int end, WordBoundaries.SegmentKind kind) = WordBoundaries.SegmentAt(text, at);
+        if (style == WordStyle.Windows && kind == WordBoundaries.SegmentKind.Word && end < text.Length)
         {
-            start--;
-        }
-
-        while (end < text.Length && Kind(text[end]) == kind && text[end] != '\n')
-        {
-            end++;
+            (_, int spacesEnd, WordBoundaries.SegmentKind next) = WordBoundaries.SegmentAt(text, end);
+            end = next == WordBoundaries.SegmentKind.Space ? spacesEnd : end;
         }
 
         return (start, end);
@@ -383,46 +388,74 @@ public sealed class TextEditor(int capacity = 64)
     /// <summary>Start of the word before <paramref name="index"/> (skipping spaces first), like Ctrl+Left.</summary>
     public static int WordStart(ReadOnlySpan<char> text, int index)
     {
-        while (index > 0 && Kind(text[index - 1]) == 0)
+        index = Math.Clamp(index, 0, text.Length);
+        while (index > 0)
         {
-            index--;
-        }
-
-        if (index == 0)
-        {
-            return 0;
-        }
-
-        int kind = Kind(text[index - 1]);
-        while (index > 0 && Kind(text[index - 1]) == kind)
-        {
-            index--;
+            (int start, _, WordBoundaries.SegmentKind kind) = WordBoundaries.SegmentAt(text, index - 1);
+            index = start;
+            if (!IsBlank(kind))
+            {
+                break;
+            }
         }
 
         return index;
     }
 
-    /// <summary>End of the word after <paramref name="index"/> (skipping spaces first), like Ctrl+Right.</summary>
+    /// <summary>End of the word after <paramref name="index"/> (skipping spaces first), like Option+Right.</summary>
     public static int WordEnd(ReadOnlySpan<char> text, int index)
     {
-        while (index < text.Length && Kind(text[index]) == 0)
+        index = Math.Clamp(index, 0, text.Length);
+        while (index < text.Length)
         {
-            index++;
-        }
-
-        if (index == text.Length)
-        {
-            return text.Length;
-        }
-
-        int kind = Kind(text[index]);
-        while (index < text.Length && Kind(text[index]) == kind)
-        {
-            index++;
+            (_, int end, WordBoundaries.SegmentKind kind) = WordBoundaries.SegmentAt(text, index);
+            index = end;
+            if (!IsBlank(kind))
+            {
+                break;
+            }
         }
 
         return index;
     }
+
+    /// <summary>
+    /// Start of the word after the one at <paramref name="index"/>, like Ctrl+Right on Windows and Linux: past the
+    /// rest of this word and the spaces after it, stopping at the start of the next line.
+    /// </summary>
+    public static int NextWordStart(ReadOnlySpan<char> text, int index)
+    {
+        index = Math.Clamp(index, 0, text.Length);
+        bool moved = false;
+        while (index < text.Length)
+        {
+            (_, int end, WordBoundaries.SegmentKind kind) = WordBoundaries.SegmentAt(text, index);
+            if (moved && !IsBlank(kind))
+            {
+                break;
+            }
+
+            index = end;
+            moved = true;
+            if (kind == WordBoundaries.SegmentKind.LineBreak)
+            {
+                break;
+            }
+        }
+
+        return index;
+    }
+
+    /// <summary>Where Ctrl+Right, Option+Right on macOS, goes from <paramref name="index"/> in a style.</summary>
+    public static int WordRight(ReadOnlySpan<char> text, int index, WordStyle style) =>
+        style == WordStyle.MacOS ? WordEnd(text, index) : NextWordStart(text, index);
+
+    /// <summary>Where Ctrl+Right (Option+Right on macOS) goes from <paramref name="index"/> on this platform.</summary>
+    public static int WordRight(ReadOnlySpan<char> text, int index) =>
+        WordRight(text, index, WordBoundaries.PlatformStyle);
+
+    private static bool IsBlank(WordBoundaries.SegmentKind kind) =>
+        kind is WordBoundaries.SegmentKind.Space or WordBoundaries.SegmentKind.LineBreak;
 
     // Backspace removes the previous cluster, except that a trailing combining mark goes on its own
     // (e + U+0301, a Devanagari vowel sign), so typing a mark and then Backspace takes back just
@@ -445,23 +478,14 @@ public sealed class TextEditor(int capacity = 64)
         return mark && !emojiPart ? last : stop;
     }
 
-    // 0 = space, 1 = word character, 2 = punctuation/symbol.
-    private static int Kind(char character)
-    {
-        if (char.IsWhiteSpace(character))
-        {
-            return 0;
-        }
-
-        bool word = char.IsLetterOrDigit(character) || character == '_' || char.IsSurrogate(character);
-        return word ? 1 : 2;
-    }
-
     /// <summary>Start of the word before <paramref name="index"/> (skipping spaces first), like Ctrl+Left.</summary>
     public int WordStart(int index) => WordStart(_text.AsSpan(0, _length), index);
 
-    /// <summary>End of the word after <paramref name="index"/> (skipping spaces first), like Ctrl+Right.</summary>
+    /// <summary>End of the word after <paramref name="index"/> (skipping spaces first), like Option+Right.</summary>
     public int WordEnd(int index) => WordEnd(_text.AsSpan(0, _length), index);
+
+    /// <summary>Where Ctrl+Right (Option+Right on macOS) goes from <paramref name="index"/> on this platform.</summary>
+    public int WordRight(int index) => WordRight(_text.AsSpan(0, _length), index);
 
     /// <summary>
     /// Turns each CRLF and lone CR in <paramref name="text"/> into LF, in place, and returns the new length:
@@ -566,7 +590,7 @@ public sealed class TextEditor(int capacity = 64)
             return;
         }
 
-        int to = word ? WordEnd(Caret) : NextStop(Caret);
+        int to = word ? WordRight(Caret) : NextStop(Caret);
         if (to == Caret)
         {
             return;
