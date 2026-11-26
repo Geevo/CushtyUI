@@ -21,6 +21,12 @@ internal static class HotReload
     /// </summary>
     internal static readonly AsyncLocal<IReloadable?> OnlyFor = new();
 
+    /// <summary>
+    /// Whether patches can arrive: only when the runtime applies them, under <c>dotnet watch</c> or an IDE's hot
+    /// reload. Otherwise no app registers, so a published build, or a plain <c>dotnet run</c>, spends nothing on it.
+    /// </summary>
+    public static bool On => MetadataUpdater.IsSupported;
+
     /// <summary>An app started: it renders again after each patch until it is collected.</summary>
     public static void Add(IReloadable app)
     {

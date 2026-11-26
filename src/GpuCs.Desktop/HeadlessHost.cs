@@ -556,7 +556,22 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public int Pumps => _root._pumps;
 
     /// <summary>The hot reload patches every window's app has had (see <see cref="HotReload"/>).</summary>
-    internal int Patches => _root._windows.Sum(window => window._app is IReloadable app ? app.Patches : 0);
+    internal int Patches
+    {
+        get
+        {
+            int patches = 0;
+            foreach (HeadlessHost window in _root._windows)
+            {
+                if (window._app is IReloadable app)
+                {
+                    patches += app.Patches;
+                }
+            }
+
+            return patches;
+        }
+    }
     public int AllocatingPumps => _root._allocatingPumps;
     private long _allocated;
     private int _pumps, _allocatingPumps;

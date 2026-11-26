@@ -29,11 +29,18 @@ public class HotReloadTests
     [Test]
     public async Task APatchRendersEveryWindowAgainFromAnotherThread()
     {
+        if (Allocations.Measured) // NativeAOT
+        {
+            Skip.Test("NativeAOT is never patched, and its build leaves the handler out");
+        }
+
         using FontLibrary fonts = Headless.BundledFonts();
         var options = new HeadlessOptions { Width = 200, Height = 100, Fonts = fonts };
         PatchedApp.Heading = "Before";
         var app = new PatchedApp();
         using var host = new HeadlessHost(app, options);
+        // A test process is never patched, so its apps don't add themselves (HotReload.On): this one is added.
+        HotReload.Add(app);
         HotReload.OnlyFor.Value = app;
         host.Settle();
         await Assert.That(host.Find("Before", Role.Text)).IsNotNull();
@@ -59,6 +66,8 @@ public class HotReloadTests
         PatchedApp.Heading = "Before";
         var app = new PatchedApp();
         using var host = new HeadlessHost(app, options);
+        // A test process is never patched, so its apps don't add themselves (HotReload.On): this one is added.
+        HotReload.Add(app);
         HotReload.OnlyFor.Value = app;
         host.Settle();
 

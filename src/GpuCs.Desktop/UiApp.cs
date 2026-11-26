@@ -566,7 +566,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         _context = ui;
         _appThread = Environment.CurrentManagedThreadId;
         _sync = new AppSynchronizationContext(_appThread, WakeForAwait);
-        HotReload.Add(this);
+        if (HotReload.On)
+        {
+            HotReload.Add(this);
+        }
+
         if (_reducedMotion)
         {
             ui.ReducedMotion = true;

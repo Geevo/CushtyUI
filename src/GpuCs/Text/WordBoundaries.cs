@@ -41,9 +41,6 @@ public static class WordBoundaries
 
     private static volatile IWordBreaker? s_breaker;
 
-    [ThreadStatic]
-    private static byte[]? s_breaks;
-
     /// <summary>The breaker in use, or null to break where a character's kind changes.</summary>
     public static IWordBreaker? Breaker
     {
@@ -80,7 +77,9 @@ public static class WordBoundaries
         int from = Math.Max(lineStart, index - Reach);
         int to = Math.Min(lineEnd, index + Reach);
         ReadOnlySpan<char> window = text[from..to];
-        Span<byte> breaks = Breaks(window);
+        // At most twice the reach, 4 KB: on the stack, so a line growing as it's typed into never allocates.
+        Span<byte> breaks = stackalloc byte[window.Length];
+        Breaks(window, breaks);
 
         (int start, int end) = Around(breaks, index - from);
         SegmentKind kind = KindOf(window[start..end]);
@@ -118,12 +117,8 @@ public static class WordBoundaries
         return (start, end + 1);
     }
 
-    private static Span<byte> Breaks(ReadOnlySpan<char> text)
+    private static void Breaks(ReadOnlySpan<char> text, Span<byte> breaks)
     {
-        byte[] scratch = s_breaks is { } held && held.Length >= text.Length
-            ? held
-            : s_breaks = new byte[Math.Max(64, text.Length)];
-        Span<byte> breaks = scratch.AsSpan(0, text.Length);
         IWordBreaker? breaker = s_breaker;
         if (breaker != null)
         {
@@ -138,8 +133,6 @@ public static class WordBoundaries
         {
             breaks[^1] = 1;
         }
-
-        return breaks;
     }
 
     // Without a breaker: a boundary where a character's kind changes, none inside a surrogate pair or before a
