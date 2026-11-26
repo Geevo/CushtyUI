@@ -44,12 +44,11 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         Frame = frame;
         _resizable = resizable;
         Sdl.EnsureResolver();
-        // Let the window manager compositor stay in charge on X11; keep the screensaver policy default.
-        SetHint("SDL_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR", "0");
-        // We draw the composition (preedit) ourselves at the caret; the IME draws only its candidate list.
-        SetHint("SDL_IME_IMPLEMENTED_UI", "composition");
-        // Closing a window is the app's decision (it may keep it open, or close the others first): no automatic quit.
-        SetHint("SDL_QUIT_ON_LAST_WINDOW_CLOSE", "0");
+        foreach ((string name, string value) in Hints)
+        {
+            SetHint(name, value);
+        }
+
         if (s_initCount == 0 && Sdl.SDL_Init(Sdl.InitVideo) == 0)
         {
             throw new InvalidOperationException("SDL_Init failed: " + Sdl.GetError());
@@ -1558,6 +1557,21 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             return Sdl.SDL_GetPointerProperty(properties, nameText, 0);
         }
     }
+
+    /// <summary>The SDL hints set before SDL starts.</summary>
+    internal static readonly (string Name, string Value)[] Hints =
+    [
+        // Let the window manager compositor stay in charge on X11; keep the screensaver policy default.
+        ("SDL_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR", "0"),
+        // We draw the composition (preedit) ourselves at the caret; the IME draws only its candidate list.
+        ("SDL_IME_IMPLEMENTED_UI", "composition"),
+        // Closing a window is the app's decision (it may keep it open, or close the others first): no automatic quit.
+        ("SDL_QUIT_ON_LAST_WINDOW_CLOSE", "0"),
+        // The click that brings a window forward also presses what it lands on, as on Windows and Linux desktops:
+        // SDL drops a press within 10 ms of the window gaining focus on Wayland, X11 and Windows without it. A Mac
+        // app takes the first click only where it chooses to, so it's left alone there.
+        ("SDL_MOUSE_FOCUS_CLICKTHROUGH", OperatingSystem.IsMacOS() ? "0" : "1"),
+    ];
 
     private static void SetHint(string name, string value)
     {

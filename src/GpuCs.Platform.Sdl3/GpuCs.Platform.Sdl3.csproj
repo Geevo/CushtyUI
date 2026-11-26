@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="GpuCs.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\GpuCs\GpuCs.csproj" />
   </ItemGroup>
 </Project>
