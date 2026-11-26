@@ -390,7 +390,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                 label: "Storage used",
                 size: 132))
             {
-                ui.Text(Format(buffer, $"{_storage} %"), key: 1, fontSize: Look.Title, bold: true);
+                ui.Text(Format(buffer, $"{_storage}%"), key: 1, fontSize: Look.Title, bold: true);
                 // The figure on the ring's centre, and what it counts under it, out of the flow.
                 ui.Text(
                     "used",
