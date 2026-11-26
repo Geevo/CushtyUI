@@ -249,7 +249,8 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
         IsSoftware = info.AdapterType == AdapterType.CPU;
         if (IsSoftware)
         {
-            Console.Error.WriteLine("[gpu-cs] warning: rendering on a CPU adapter, there being no GPU one.");
+            string why = use == AdapterUse.Software ? "chosen after repeated device losses" : "there being no GPU one";
+            Console.Error.WriteLine($"[gpu-cs] warning: rendering on a CPU adapter, {why}.");
         }
 
         WebGPU_FFI.AdapterInfoFreeMembers(info);

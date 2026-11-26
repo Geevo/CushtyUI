@@ -204,6 +204,7 @@ internal sealed class RenderLoop
         return parsed && seconds > 0 ? seconds : 0;
     }
 
+    private readonly DeviceLossBudget _lossBudget = new();
     private long _lastForcedLoss;
     private long _recoveryStart;
 
@@ -212,13 +213,16 @@ internal sealed class RenderLoop
     /// presented values, the scene and the glyph cache's pixels), so a new device on the same surface
     /// plus one redraw restores the window exactly. Retries with backoff while no device can be had
     /// (a driver mid-reset) or only a CPU one (a GPU not awake yet after a resume), taking a CPU adapter
-    /// only on the last try; gives up after about 13 s.
+    /// only on the last try; gives up after about 13 s. The third loss in a short time
+    /// (<see cref="DeviceLossBudget"/>) goes to software on purpose, and the window stays there.
     /// </summary>
     private void Recover(WebGpuRenderer renderer)
     {
         long lossSeen = Stopwatch.GetTimestamp();
         string? reason = renderer.DeviceLossReason?.Split('\n')[0];
-        Console.Error.WriteLine($"[gpu-cs] GPU device lost ({reason}); recreating it");
+        bool software = _lossBudget.Spend(lossSeen);
+        string how = software ? "in software, after repeated losses" : "on the GPU";
+        Console.Error.WriteLine($"[gpu-cs] GPU device lost ({reason}); recreating it {how}");
         const int Attempts = 8;
         for (int attempt = 0; ; attempt++)
         {
@@ -226,6 +230,11 @@ internal sealed class RenderLoop
             {
                 // A CPU adapter only on the last try: after a resume the GPU may take a moment to come back.
                 AdapterUse use = attempt == Attempts - 1 ? AdapterUse.Display : AdapterUse.GpuOnly;
+                if (software)
+                {
+                    use = AdapterUse.Software;
+                }
+
                 renderer.RecreateDevice(use);
                 renderer.Resize(_compositor.ViewportPixelWidth, _compositor.ViewportPixelHeight);
                 long uploaded = renderer.AtlasUploadBytes;

@@ -11,6 +11,11 @@ public enum AdapterUse : byte
     Display,
     /// <summary>A GPU only: a CPU adapter is refused, as after a resume while the GPU isn't awake yet.</summary>
     GpuOnly,
+    /// <summary>
+    /// A CPU adapter, chosen on purpose after repeated device losses: Dawn's fallback adapter, lavapipe on
+    /// Linux and WARP on Windows (our Dawn patch 0005), or the GPU when there is no CPU one.
+    /// </summary>
+    Software,
 }
 
 /// <summary>The requests an adapter is asked for by, in the order a renderer tries them.</summary>
@@ -20,6 +25,8 @@ internal enum AdapterRequest : byte
     Display,
     HighPerformance,
     LowPower,
+    /// <summary>Dawn's fallback adapter, a CPU one.</summary>
+    Software,
 }
 
 /// <summary>An adapter a request gave: what it is, and whether the window's surface can show its frames.</summary>
@@ -28,8 +35,11 @@ internal readonly record struct AdapterOffer(
 
 public sealed unsafe partial class WebGpuRenderer
 {
-    private static readonly AdapterRequest[] Order =
+    private static readonly AdapterRequest[] DisplayOrder =
         [AdapterRequest.Display, AdapterRequest.HighPerformance, AdapterRequest.LowPower];
+
+    private static readonly AdapterRequest[] SoftwareOrder =
+        [AdapterRequest.Software, AdapterRequest.Display, AdapterRequest.HighPerformance, AdapterRequest.LowPower];
 
     /// <summary>True while the device runs on a CPU adapter.</summary>
     public bool IsSoftware { get; private set; }
@@ -38,14 +48,16 @@ public sealed unsafe partial class WebGpuRenderer
     /// Which request's adapter to take. The system's own order comes first, whose first adapter is the GPU that
     /// drives the display: DXGI's adapter 0 on Windows, Mesa's device-select layer's default on Linux, where
     /// <c>HighPerformance</c> would wake a laptop's second GPU for a UI and copy every frame across. An adapter
-    /// whose surface can't show its frames is passed over for the next, and a CPU one is taken only when
-    /// there is no GPU, and never for <see cref="AdapterUse.GpuOnly"/>. Null when none will do.
+    /// whose surface can't show its frames is passed over for the next. A CPU one is taken only as
+    /// <paramref name="use"/> allows: when there is no GPU for <see cref="AdapterUse.Display"/>, never for
+    /// <see cref="AdapterUse.GpuOnly"/>, and first for <see cref="AdapterUse.Software"/>. Null when none will do.
     /// </summary>
     internal static AdapterRequest? Choose(AdapterUse use, Func<AdapterRequest, AdapterOffer?> offer)
     {
-        var seen = new List<(AdapterType, uint, uint, BackendType)>(Order.Length);
+        AdapterRequest[] order = use == AdapterUse.Software ? SoftwareOrder : DisplayOrder;
+        var seen = new List<(AdapterType, uint, uint, BackendType)>(order.Length);
         AdapterRequest? spare = null;
-        foreach (AdapterRequest request in Order)
+        foreach (AdapterRequest request in order)
         {
             if (offer(request) is not { } adapter)
             {
@@ -60,12 +72,13 @@ public sealed unsafe partial class WebGpuRenderer
             }
 
             seen.Add(identity);
-            if (adapter.Type != AdapterType.CPU)
+            bool cpu = adapter.Type == AdapterType.CPU;
+            if (cpu == (use == AdapterUse.Software))
             {
                 return request;
             }
 
-            if (use == AdapterUse.Display)
+            if (use != AdapterUse.GpuOnly)
             {
                 spare ??= request;
             }
@@ -77,7 +90,7 @@ public sealed unsafe partial class WebGpuRenderer
     // Asks for each request's adapter in turn, keeps the one Choose takes and releases the rest.
     private AdapterHandle ChooseAdapter(AdapterUse use)
     {
-        var handles = new AdapterHandle[Order.Length];
+        var handles = new AdapterHandle[SoftwareOrder.Length];
         AdapterRequest? chosen = Choose(use, request =>
         {
             AdapterHandle adapter = TryRequestAdapter(_instanceHandle, _surface, request);
@@ -102,7 +115,8 @@ public sealed unsafe partial class WebGpuRenderer
         {
             string why = use == AdapterUse.GpuOnly
                 ? "no GPU adapter can be had yet, only a CPU one"
-                : "no adapter can draw to this surface";
+                : "no adapter can draw to this surface; without a GPU, Linux needs Mesa's lavapipe "
+                    + "(mesa-vulkan-drivers, vulkan-swrast)";
             throw new InvalidOperationException(why);
         }
 
@@ -161,6 +175,7 @@ public sealed unsafe partial class WebGpuRenderer
         {
             CompatibleSurface = surface,
             PowerPreference = power,
+            ForceFallbackAdapter = kind == AdapterRequest.Software,
         };
 
         // Native memory, as for the device: kept if the request is given up on, as it may still finish.
