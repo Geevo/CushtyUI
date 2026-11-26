@@ -468,6 +468,10 @@ internal static unsafe partial class Sdl
     public static partial nint SDL_IOFromConstMem(void* mem, nuint size);
 
     [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SDL_CloseIO(nint context);
+
+    [LibraryImport(Lib)]
     public static partial SdlSurface* SDL_ConvertSurface(SdlSurface* surface, uint format);
 
     [LibraryImport(Lib)]

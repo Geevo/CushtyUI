@@ -11,9 +11,8 @@ namespace GpuCs.Platform.Sdl3;
 public sealed unsafe partial class SdlImage : IImageDecoder
 {
     internal const string Lib = "SDL3_image";
-    // 64 million pixels, 256 MB of RGBA, a 8192 px square: past this an image is refused, w * h * 4 being past an
-    // int's reach long before a picture anyone shows.
-    internal const long MaxPixels = 1L << 26;
+    // The size a browser gives an SVG that states none: nanosvg would size it by its drawing, unbounded.
+    private const int SvgDefaultWidth = 300, SvgDefaultHeight = 150;
     private const uint PixelFormatRgba32 = 0x16762004; // SDL_PIXELFORMAT_ABGR8888: bytes R, G, B, A on little-endian
 
     private SdlImage(int version)
@@ -44,7 +43,17 @@ public sealed unsafe partial class SdlImage : IImageDecoder
     public bool TryDecode(ReadOnlySpan<byte> data, out int width, out int height, out byte[] rgba, out string? error)
     {
         (width, height, rgba, error) = (0, 0, [], null);
-        if (SvgViewBox.Add(data) is { } boxed)
+        bool sized = ImageHeader.TryReadSize(data, out long statedWidth, out long statedHeight);
+        if (sized && ImageHeader.TooLarge(statedWidth, statedHeight, out error))
+        {
+            return false;
+        }
+
+        // An SVG is drawn into the size its header states, so nanosvg can't be asked for more whatever it reads.
+        bool svg = ImageHeader.IsSvg(data);
+        int svgWidth = sized ? (int)statedWidth : SvgDefaultWidth;
+        int svgHeight = sized ? (int)statedHeight : SvgDefaultHeight;
+        if (svg && SvgViewBox.Add(data) is { } boxed)
         {
             data = boxed;
         }
@@ -59,7 +68,15 @@ public sealed unsafe partial class SdlImage : IImageDecoder
                 return false;
             }
 
-            decoded = IMG_Load_IO(stream, 1); // closes the stream
+            if (svg)
+            {
+                decoded = IMG_LoadSizedSVG_IO(stream, svgWidth, svgHeight);
+                Sdl.SDL_CloseIO(stream);
+            }
+            else
+            {
+                decoded = IMG_Load_IO(stream, 1); // closes the stream
+            }
         }
 
         if (decoded == null)
@@ -88,9 +105,8 @@ public sealed unsafe partial class SdlImage : IImageDecoder
                 return false;
             }
 
-            if ((long)imageWidth * imageHeight > MaxPixels)
+            if (ImageHeader.TooLarge(imageWidth, imageHeight, out error))
             {
-                error = $"{imageWidth}x{imageHeight} is larger than an image is let be";
                 return false;
             }
 
@@ -121,4 +137,7 @@ public sealed unsafe partial class SdlImage : IImageDecoder
 
     [LibraryImport(Lib)]
     private static partial SdlSurface* IMG_Load_IO(nint src, byte closeio);
+
+    [LibraryImport(Lib)]
+    private static partial SdlSurface* IMG_LoadSizedSVG_IO(nint src, int width, int height);
 }

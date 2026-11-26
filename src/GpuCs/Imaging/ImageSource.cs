@@ -394,6 +394,13 @@ public sealed class ImageSource : IDisposable
         public bool TryDecode(ReadOnlySpan<byte> data, out int width, out int height, out byte[] rgba,
             out string? error)
         {
+            bool sized = ImageHeader.TryReadSize(data, out long statedWidth, out long statedHeight);
+            if (sized && ImageHeader.TooLarge(statedWidth, statedHeight, out error))
+            {
+                (width, height, rgba) = (0, 0, []);
+                return false;
+            }
+
             try
             {
                 RgbaImage image = Png.Read(new MemoryStream(data.ToArray()));
