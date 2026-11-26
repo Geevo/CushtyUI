@@ -16,7 +16,7 @@ namespace GpuCs.Desktop;
 /// A message value type (an enum or a small struct). It may hold references the app already keeps, such as an id
 /// string, without allocating; build no new strings for messages in <see cref="Render"/>.
 /// </typeparam>
-public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected where TMsg : struct
+public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IReloadable where TMsg : struct
 {
     private UiContext? _context;
     private readonly Ui<TMsg> _ui = new();
@@ -465,6 +465,17 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         }
     }
 
+    // Hot reload patched the code: queue nothing but a wake, and running the queue renders again.
+    void IReloadable.Reload()
+    {
+        Interlocked.Increment(ref _patches);
+        _sync?.Post(static _ => { }, null);
+    }
+
+    int IReloadable.Patches => Volatile.Read(ref _patches);
+
+    private int _patches;
+
     // An awaited task finished: wake the window, from whichever thread finished it.
     private void WakeForAwait()
     {
@@ -555,6 +566,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected whe
         _context = ui;
         _appThread = Environment.CurrentManagedThreadId;
         _sync = new AppSynchronizationContext(_appThread, WakeForAwait);
+        HotReload.Add(this);
         if (_reducedMotion)
         {
             ui.ReducedMotion = true;

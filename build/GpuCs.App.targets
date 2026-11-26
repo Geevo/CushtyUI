@@ -34,6 +34,16 @@
     <RuntimeFrameworkVersion>$(GpuCsILCompilerVersion)</RuntimeFrameworkVersion>
   </PropertyGroup>
 
+  <!-- Hot reload in a debug build that isn't being published, so dotnet watch, or an IDE's hot reload, patches a page
+       and its windows render again (GpuCs.Desktop's HotReload). .NET 10's trimming targets turn off the runtime's
+       update support and the startup hook dotnet watch connects with in any app that sets PublishAot, dotnet run
+       included, so an edit was never applied. A published build stays as the SDK makes it. GpuCsHotReload=false
+       leaves them as the SDK sets them. -->
+  <PropertyGroup Condition="'$(GpuCsHotReload)' != 'false' and '$(Configuration)' == 'Debug' and '$(_IsPublishing)' != 'true'">
+    <MetadataUpdaterSupport>true</MetadataUpdaterSupport>
+    <StartupHookSupport>true</StartupHookSupport>
+  </PropertyGroup>
+
   <!-- gpu-cs's analyzers and generator (src/GpuCs.Analyzers): mistakes in UI code found as it is typed, GPUCS001 to
        GPUCS009, and the commands of [Command] methods (GPUCS006 when one can't be made). Every executable gets them;
        GpuCsAnalyzers=false turns the checks off and keeps the commands, and <NoWarn>GPUCS002</NoWarn> or an

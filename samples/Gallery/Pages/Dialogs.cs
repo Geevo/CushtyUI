@@ -370,7 +370,6 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
     // A ring gauge in the accent going to its partner colour, with the figure and what it counts inside.
     private void RingPanel(Ui<Command> ui, Theme theme)
     {
-        Span<char> buffer = stackalloc char[8];
         ColorF partner = Look.Partner(gallery.Accent);
         using (ui.Column(
             key: 3,
@@ -390,7 +389,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                 label: "Storage used",
                 size: 132))
             {
-                ui.Text(Format(buffer, $"{_storage}%"), key: 1, fontSize: Look.Title, bold: true);
+                ui.Text($"{_storage}%", key: 1, fontSize: Look.Title, bold: true);
                 // The figure on the ring's centre, and what it counts under it, out of the flow.
                 ui.Text(
                     "used",

@@ -25,7 +25,9 @@ command; to try many commands on one build, keep a session open, the app reading
 ```
 
 then `echo 'click "Inbox" tab' >> cmds.txt` and read `out.log`. The page's code is what was built: rebuild and
-start it again after an edit.
+start it again after an edit, or run the session under `dotnet watch --project samples/Gallery --non-interactive
+run -- --headless` in place of `dotnet run`, and an edit to a page is patched in (hot reload) and taken up before the
+next command (`note: the code was patched`); an edit it can't patch restarts the app, back on its first page.
 
 The loop for a page you wrote:
 

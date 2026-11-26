@@ -251,6 +251,7 @@ public static class HeadlessScript
         host.Settle(untilAutoScroll: true); // a drag held at an edge from the last script scrolls as advance says
         int lineNumber = 0;
         int result = 0;
+        int patches = host.Patches;
         while (input.ReadLine() is { } line)
         {
             lineNumber++;
@@ -258,6 +259,16 @@ public static class HeadlessScript
             if (trimmed.Length == 0 || trimmed[0] == '#')
             {
                 continue;
+            }
+
+            // dotnet watch patched the code while the script waited for this line: the window rendered again on its
+            // own thread's next pass, which a script only runs when a command settles, so this one would read the
+            // page as it was.
+            if (host.Patches != patches)
+            {
+                patches = host.Patches;
+                host.Settle();
+                output.WriteLine("note: the code was patched (hot reload) and the windows rendered again");
             }
 
             if (!interactive || echo)
