@@ -252,6 +252,24 @@ public sealed partial class ElementTree<TMsg>
         return MathF.CopySign(MathF.Min(BoxScrollMax, (MathF.Abs(into) / 2) + 2), into);
     }
 
+    // The keyboard's focus to the row at the box's end, as a click on it gives it, so an arrow goes on from there.
+    // Not revealed: the row is under the pointer, and the rows may be scrolling under the box.
+    private void FocusBoxRow(int body, int row)
+    {
+        int node = RowNode(body, row);
+        if (node < 0)
+        {
+            return;
+        }
+
+        SetFocus(node);
+        if (_focused == node)
+        {
+            _quietFocus = true;
+            SyncPaint(node, interaction: true);
+        }
+    }
+
     // A point in the window, in the body's rows: where it is in the body plus how far the rows have scrolled.
     private Vector2 ContentPoint(int body, RectF bounds, float x, float y)
     {
@@ -291,6 +309,7 @@ public sealed partial class ElementTree<TMsg>
             {
                 table.FocusRow = focus;
                 table.Anchor = anchor;
+                FocusBoxRow(body, focus);
             }
 
             table.Ask(TableAction.Select, spans ? focus : -1);

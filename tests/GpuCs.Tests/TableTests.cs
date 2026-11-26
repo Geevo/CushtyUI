@@ -346,6 +346,38 @@ public class TableTests
         await Assert.That(app.Sorts).IsEqualTo(0); // the edge isn't the title
     }
 
+    // The edge of a column right of one that fills the table stays under the pointer: that one narrows as it widens,
+    // moving its left edge left, and the width is from the press, so it doesn't run away, held still or moved.
+    [Test]
+    public async Task AColumnsEdgeRightOfAGrowingOneStaysUnderThePointer()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TableApp();
+        app.Table.Columns[0] = app.Table.Columns[0] with { Share = 1 };
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        SemanticNode size = host.Find("Size", Role.ColumnHeader);
+        float edge = size.Bounds.X + size.Bounds.Width - 3, y = size.Bounds.Y + size.Bounds.Height / 2;
+        float width = app.Table.Widths[1];
+        host.PointerMove(edge, y);
+        host.PointerDown(edge, y);
+        foreach (int by in (int[])[8, 48, 68, 20])
+        {
+            host.PointerMove(edge + by, y);
+            host.Settle();
+            for (int frame = 0; frame < 5; frame++)
+            {
+                host.Advance(1.0 / 60);
+            }
+
+            await Assert.That(app.Table.Widths[1]).IsEqualTo(width + by).Within(1);
+        }
+
+        host.PointerUp(edge + 20, y);
+        host.Settle();
+        await Assert.That(app.Table.Widths[1]).IsEqualTo(width + 20).Within(1);
+    }
+
     // A double click on a column's edge puts the column back to the width it was made with, heard as a resize, and the
     // edge's tooltip says so; the title isn't sorted by it.
     [Test]

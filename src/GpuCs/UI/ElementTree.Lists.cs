@@ -579,7 +579,7 @@ public sealed partial class ElementTree<TMsg>
     }
 
     // A held column edge: the column's right edge follows the pointer.
-    private bool DragColumnEdge(int node, float x, RectF edge, bool press)
+    private bool DragColumnEdge(int node, float x, bool press)
     {
         if (_controls[node] is not TableState table)
         {
@@ -592,18 +592,20 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        float right = edge.X + edge.Width;
         if (press)
         {
-            _edgeGrab = x - right;
+            // From the width and the pointer at the press: a column whose left edge moves as it widens (one left of
+            // it grows to fill the table) would otherwise measure from a further edge each move and run away.
+            int cell = _nodes[node].Parent;
+            RectF box = Snapshot != null && Snapshot.TryGetBounds(cell + 1, out RectF presented)
+                ? presented
+                : _nodes[cell].SentRect;
+            _edgePressX = x;
+            _edgePressWidth = box.Width;
             return false;
         }
 
-        int cell = _nodes[node].Parent;
-        RectF box = Snapshot != null && Snapshot.TryGetBounds(cell + 1, out RectF presented)
-            ? presented
-            : _nodes[cell].SentRect;
-        float width = MathF.Round(MathF.Max(table.Columns[column].MinWidth, x - _edgeGrab - box.X));
+        float width = MathF.Round(MathF.Max(table.Columns[column].MinWidth, _edgePressWidth + x - _edgePressX));
         if (width == table.Widths[column])
         {
             return false;
@@ -614,5 +616,6 @@ public sealed partial class ElementTree<TMsg>
         return true;
     }
 
-    private float _edgeGrab;
+    private float _edgePressX; // where the pointer pressed a column's edge
+    private float _edgePressWidth; // and the column's width then
 }

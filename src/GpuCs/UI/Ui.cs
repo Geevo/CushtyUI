@@ -458,7 +458,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// did; one under 4.5:1 (3:1 from 24 px) is moved lighter or darker until it reads. Left alone: disabled text,
     /// which is faint on purpose, text with a translucent colour, and text over glass, a gradient or an image, whose
     /// backdrop isn't one colour. Also left alone: an element placed absolutely over siblings in the flow that
-    /// paint, a title over a banner, as which of them is under it isn't known until layout (check judges it then).
+    /// paint, a title over a banner, as which of them is under it isn't known until layout (check judges it then); a
+    /// popup or a dialog, which is drawn above everything, is made readable on its own fills.
     /// </summary>
     private void ReadableText(int index, ColorF behind)
     {
@@ -487,7 +488,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         for (int childIndex = desc.FirstChild; childIndex >= 0; childIndex = Items[childIndex].NextSibling)
         {
             ref ElementDesc<TMsg> child = ref Items[childIndex];
-            if (!(child.Layout.Absolute && painted))
+            // A popup or a dialog is drawn above everything on its own fill: what it holds is on that, not unknown.
+            if (!(child.Layout.Absolute && painted) || child.Overlay)
             {
                 ReadableText(childIndex, behind);
             }

@@ -547,11 +547,22 @@ public class ComboDescriptionTests
         public readonly ComboState Split = new();
         public readonly List<string> Sizes = ["10m", "700m", "4092m", "4480m"];
         public readonly List<string> Meant = ["10 MB", "700 MB (CD)", "4092 MB (FAT32)", "4480 MB (DVD)"];
+        public bool OnADialog;
 
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.AlignItems(Align.Start).Padding(16);
-            ui.ComboBox(Split, Sizes, new SubMsg(1), "Size", descriptions: Meant).Key(1).Width(260).Label("Split");
+            if (!OnADialog)
+            {
+                ui.ComboBox(Split, Sizes, new SubMsg(1), "Size", descriptions: Meant).Key(1).Width(260).Label("Split");
+                return;
+            }
+
+            ui.Box(key: 2, width: 400, height: 300, fill: ui.Theme.Surface); // the page under the dialog
+            using (ui.Dialog(key: 3, label: "New archive", width: 320, onDismiss: new SubMsg(0)))
+            {
+                ui.ComboBox(Split, Sizes, new SubMsg(1), "Size", descriptions: Meant).Key(1).Width(260).Label("Split");
+            }
         }
 
         protected override void Update(UiContext ui, SubMsg message)
@@ -585,5 +596,42 @@ public class ComboDescriptionTests
         host.Key(Keys.Enter);
         host.Settle();
         await Assert.That(app.Split.Editor.Text.ToString()).IsEqualTo("700m");
+    }
+
+    // The description is readable on the highlighted option, in light and dark and in a dark theme an app made whose
+    // muted text is 3.8:1 on its highlight (#A5ABB3 on #394B69), on a dialog too: drawn over a page that paints, a
+    // dialog was left out of making text readable on its fills.
+    [Test]
+    [Arguments(0, false)]
+    [Arguments(1, false)]
+    [Arguments(2, false)]
+    [Arguments(2, true)]
+    public async Task ADescriptionIsReadableOnTheHighlight(int theme, bool onADialog)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        Theme own = Theme.Dark with
+        {
+            MutedText = ColorF.FromRgb(0xA5ABB3),
+            Selection = ColorF.FromRgb(0x394B69),
+        };
+        var app = new SplitApp
+        {
+            Theme = theme switch
+            {
+                0 => Theme.Light,
+                1 => Theme.Dark,
+                _ => own,
+            },
+            OnADialog = onADialog,
+        };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 400, Fonts = fonts });
+        host.Settle();
+        host.Click("Split", Role.ComboBox);
+        host.Key(Keys.Down);
+        host.Key(Keys.Down);
+        host.Settle();
+        await Assert.That(host.Find("700m", Role.Option).Is(SemanticState.Selected)).IsTrue();
+        List<ElementProblem> problems = host.Check();
+        await Assert.That(problems).IsEmpty().Because(string.Join("\n", problems));
     }
 }

@@ -96,6 +96,29 @@ public class TableBoxTests
         await Assert.That(BoxShown(app)).IsFalse();
     }
 
+    // The keyboard goes on from the row at the box's end, down or up, as it does from a row clicked.
+    [Test]
+    [Arguments(1, 5, 6)]
+    [Arguments(5, 1, 0)]
+    public async Task TheKeyboardGoesOnFromTheRowAtTheBoxsEnd(int from, int to, int next)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BoxApp();
+        using HeadlessHost host = Host(app, fonts);
+        host.Settle();
+        (float x0, float y0) = SizeCell(host, from);
+        (float x1, float y1) = SizeCell(host, to);
+        host.DragTo(x0, y0, x1 - 60, y1);
+        host.Settle();
+        await Assert.That(app.Table.SelectedCount).IsEqualTo(5);
+        await Assert.That(app.Table.FocusRow).IsEqualTo(to);
+
+        host.Key(next > to ? Keys.Down : Keys.Up);
+        host.Settle();
+        await Assert.That(app.Table.SelectedCount).IsEqualTo(1);
+        await Assert.That(app.Table.IsSelected(next)).IsTrue();
+    }
+
     [Test]
     public async Task APressThatMovesAFewPixelsIsStillAClick()
     {

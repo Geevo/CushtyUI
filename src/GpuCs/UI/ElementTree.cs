@@ -7641,7 +7641,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 && color.SetSv((x - rect.X) / rect.Width, 1 - ((y - rect.Y) / rect.Height));
         }
 
-        return DragColumnEdge(node, x, rect, press);
+        return DragColumnEdge(node, x, press);
     }
 
     /// <summary>
