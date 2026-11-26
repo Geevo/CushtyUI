@@ -38,4 +38,7 @@ public interface IWindowControls
     /// one; the app still gets the pointer there as its own (hover, press, click). Nothing elsewhere.
     /// </summary>
     void SetMaximizeButton(RectF rect) { }
+
+    /// <summary>Renames the window, as the title bar, the task switcher and the window list show it.</summary>
+    void SetTitle(string title) { }
 }

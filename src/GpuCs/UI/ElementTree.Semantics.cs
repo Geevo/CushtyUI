@@ -204,6 +204,20 @@ public sealed partial class ElementTree<TMsg>
     // card (a column with a fill or border) bold text on one line, as ui.Text("Ingredients").Bold() over a card's
     // fields, starting with a letter (not a stat tile's value). -1 for none. So shot "Ingredients" group finds the
     // card, and a screen reader hears its name.
+    // The first thing in a banner after its icon, not its close button: what the page wrote in it.
+    private int BannerWords(int index)
+    {
+        for (int child = _nodes[index].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (_nodes[child].Role != Role.Decoration && _nodes[child].Part != ControlPart.BannerClose)
+            {
+                return child;
+            }
+        }
+
+        return -1;
+    }
+
     private int CardTitle(int index)
     {
         ref Node node = ref _nodes[index];
@@ -667,6 +681,12 @@ public sealed partial class ElementTree<TMsg>
             name.Clear();
             AppendText(title, name);
             label = name.ToString(); // a card is named by its title
+        }
+        else if (node.Part == ControlPart.Banner && BannerWords(index) is >= 0 and var bannerWords)
+        {
+            name.Clear();
+            AppendText(bannerWords, name);
+            label = name.ToString(); // a banner of the page's own words is named by them
         }
         else if (_editors[index] != null
             || node.Part == ControlPart.RichText

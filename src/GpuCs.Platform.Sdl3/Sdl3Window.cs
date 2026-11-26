@@ -1435,6 +1435,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
                     1 => PointerButton.Left,
                     2 => PointerButton.Middle,
                     3 => PointerButton.Right,
+                    4 => PointerButton.Back,
+                    5 => PointerButton.Forward,
                     _ => PointerButton.None
                 };
                 platformEvent.X = (sdlEvent.Button.X * toLogical) - offset;

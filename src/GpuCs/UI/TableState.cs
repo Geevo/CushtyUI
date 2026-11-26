@@ -75,6 +75,19 @@ public sealed class TableState
     public bool Selectable { get; set; } = true;
 
     /// <summary>
+    /// A press on a row anywhere but a control in it, or under the rows, that moves on draws a box and selects the rows
+    /// it spans, scrolling them at their top or bottom edge; with Ctrl it adds them to what was selected (on by
+    /// default, for a selectable table). A row the app drags itself (<c>onDrag:</c>, <c>draggable:</c>) keeps its drag:
+    /// drag out from its name cell to have both. Off: a press and move does nothing more than the press.
+    /// </summary>
+    public bool SelectionBox { get; set; } = true;
+
+    // The selection box while it is drawn: where, in the table's own place, and what was selected before it.
+    internal bool BoxShown;
+    internal RectF Box;
+    private bool[] _beforeBox = new bool[64];
+
+    /// <summary>
     /// A row's name, for type-ahead: with it set, letters typed on the table select the first row from the current one
     /// whose name starts with them (typed within a second of each other, ignoring case), scroll it into view and show
     /// what was typed in a bubble at the table's corner; the same letter again steps to the next name it starts, as in
@@ -235,6 +248,42 @@ public sealed class TableState
         }
 
         SelectedCount = high - low + 1;
+    }
+
+    // Keeps what is selected, for a box drawn with Ctrl to add to.
+    internal void KeepForBox()
+    {
+        if (_beforeBox.Length < _selected.Length)
+        {
+            _beforeBox = new bool[_selected.Length];
+        }
+
+        Array.Copy(_selected, _beforeBox, Count);
+    }
+
+    // The rows a box spans, first to last (none when last is under first), selected and only those, or added to what
+    // was selected before it. True if that changed the selection.
+    internal bool SelectBox(int first, int last, bool adds)
+    {
+        bool changed = false;
+        int count = 0;
+        for (int row = 0; row < Count; row++)
+        {
+            bool selected = (row >= first && row <= last) || (adds && _beforeBox[row]);
+            if (_selected[row] != selected)
+            {
+                _selected[row] = selected;
+                changed = true;
+            }
+
+            if (selected)
+            {
+                count++;
+            }
+        }
+
+        SelectedCount = count;
+        return changed;
     }
 
     /// <summary>Selects every row.</summary>

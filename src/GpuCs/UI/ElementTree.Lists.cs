@@ -545,6 +545,39 @@ public sealed partial class ElementTree<TMsg>
         table.Ask(TableAction.Sort, column);
     }
 
+    /// <summary>
+    /// The second press of a double click on a table's column edge: the column goes back to its
+    /// <see cref="TableColumn.Width"/>, as <see cref="TableAction.Resize"/>. True if the press was on an edge;
+    /// <paramref name="changed"/> and its message if the width was another.
+    /// </summary>
+    public bool ColumnEdgeDoubleClick(int hitVisualId, out bool changed, out TMsg message)
+    {
+        changed = false;
+        message = default;
+        int node = HandleAbove(NodeOf(hitVisualId));
+        if (node < 0 || _nodes[node].Part != ControlPart.ColumnEdge || _controls[node] is not TableState table)
+        {
+            return false;
+        }
+
+        int column = _nodes[node].OptionIndex;
+        if ((uint)column >= (uint)table.Widths.Length)
+        {
+            return false;
+        }
+
+        float width = MathF.Max(table.Columns[column].MinWidth, table.Columns[column].Width);
+        if (width != table.Widths[column])
+        {
+            table.Widths[column] = width;
+            table.Ask(TableAction.Resize, column);
+            message = _clicks[node];
+            changed = true;
+        }
+
+        return true;
+    }
+
     // A held column edge: the column's right edge follows the pointer.
     private bool DragColumnEdge(int node, float x, RectF edge, bool press)
     {

@@ -96,7 +96,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
     /// <summary>
     /// Timer callback (see <see cref="NextTick"/>); call <see cref="Invalidate"/> or <see cref="Dispatch"/> to
-    /// re-render.
+    /// re-render. It runs with the app's context current, as <c>Update</c> does: an <c>await</c> in it carries on
+    /// on the app's thread, and the window renders after what follows it.
     /// </summary>
     protected virtual void OnTick(UiContext ui)
     {
@@ -445,6 +446,22 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         }
     }
 
+    // The app's timer, with its context current as in Deliver, so an await begun in OnTick carries on on this thread
+    // and the window renders after it.
+    private void Tick(UiContext ui)
+    {
+        SynchronizationContext? outer = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(_sync);
+        try
+        {
+            OnTick(ui);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(outer);
+        }
+    }
+
     // The rest of each awaiting command whose task finished, with this app's context current, as in Deliver.
     private bool RunAwaited()
     {
@@ -623,6 +640,28 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             return;
         }
 
+        if (platformEvent.Kind == PlatformEventKind.PointerDown
+            && platformEvent.Button == PointerButton.Left
+            && !_countingClicks)
+        {
+            byte clicks = CountClicks(tree, ui, in platformEvent);
+            if (clicks != platformEvent.Clicks)
+            {
+                PlatformEvent counted = platformEvent with { Clicks = clicks };
+                _countingClicks = true;
+                try
+                {
+                    OnEvent(ui, in counted);
+                }
+                finally
+                {
+                    _countingClicks = false;
+                }
+
+                return;
+            }
+        }
+
         if (DevTools.IsEnabled && _inspector != null && InspectorPick(ui, in platformEvent))
         {
             return;
@@ -755,6 +794,23 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                     break;
                 }
 
+                // A table's selection box, which scrolls its rows at their top or bottom edge.
+                if (tree.TableBoxMove(platformEvent.X, platformEvent.Y, out bool boxed, out TMsg boxedMessage))
+                {
+                    if (boxed)
+                    {
+                        Dispatch(ui, boxedMessage);
+                    }
+
+                    if (tree.TableBoxAtEdge && double.IsPositiveInfinity(_autoScrollAt))
+                    {
+                        _autoScrollAt = ui.Now;
+                        _lastAutoScroll = ui.Now - (1.0 / 60);
+                    }
+
+                    break;
+                }
+
                 // And an element with OnDrag, paced like the thumb.
                 if (tree.ElementPointerMove(platformEvent.X, platformEvent.Y, out bool dragged, out TMsg dragMessage))
                 {
@@ -847,6 +903,19 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                         break;
                     }
 
+                    if (platformEvent.Button is PointerButton.Back or PointerButton.Forward)
+                    {
+                        // A side button is the key of the same name, so one shortcut takes both.
+                        var key = new PlatformEvent
+                        {
+                            Kind = PlatformEventKind.KeyDown,
+                            Key = platformEvent.Button == PointerButton.Back ? Keys.BrowserBack : Keys.BrowserForward,
+                            Modifiers = platformEvent.Modifiers,
+                        };
+                        Shortcut(tree, ui, in key);
+                        break;
+                    }
+
                     if (platformEvent.Button != PointerButton.Left)
                     {
                         break;
@@ -886,6 +955,25 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                         Dispatch(ui, doubleClick);
                     }
 
+                    // A press on a table's row (not a control in it) or under its rows, which may draw a box.
+                    if (tree.TableBoxPress(
+                        hit,
+                        platformEvent.X,
+                        platformEvent.Y,
+                        platformEvent.Modifiers,
+                        platformEvent.Clicks,
+                        ui.Now,
+                        out bool boxDeliver,
+                        out TMsg boxMessage))
+                    {
+                        if (boxDeliver)
+                        {
+                            Dispatch(ui, boxMessage);
+                        }
+
+                        break;
+                    }
+
                     if (tree.ElementPointerDown(
                         hit,
                         platformEvent.X,
@@ -904,6 +992,17 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                         if (tree.HeldHasClick)
                         {
                             tree.PointerDown(hit, ui.Now); // it can be clicked too
+                        }
+
+                        break;
+                    }
+
+                    if (platformEvent.Clicks >= 2
+                        && tree.ColumnEdgeDoubleClick(hit, out bool reset, out TMsg resetMessage))
+                    {
+                        if (reset)
+                        {
+                            Dispatch(ui, resetMessage);
                         }
 
                         break;
@@ -959,6 +1058,17 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
                 tree.DragEnd(); // forgets a press on a Draggable that never moved
                 tree.FieldPointerUp(); // a held stepper stops
+                if (tree.TableBoxRelease(out bool boxReleased, out TMsg releaseMessage))
+                {
+                    if (boxReleased)
+                    {
+                        Dispatch(ui, releaseMessage);
+                    }
+
+                    tree.PointerMove(ui.HitTest(platformEvent.X, platformEvent.Y), ui.Now);
+                    break;
+                }
+
                 if (tree.ScrollbarPointerUp(ui.Now))
                 {
                     break;
@@ -1460,17 +1570,44 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         _dropLength = 0;
     }
 
+    // The system counts a double click by time and a few px, so two quick presses on neighbouring rows were one: a
+    // press is the next of a run only on what the last one pressed (ElementTree.PressTarget), and starts a new run
+    // anywhere else. A last press longer ago than any system's double-click time wasn't counted by it either.
+    private const double ClickRunSeconds = 2;
+    private (int Node, long Key) _pressTarget = (-1, 0);
+    private byte _pressClicks;
+    private double _pressAt = double.NegativeInfinity;
+    private bool _countingClicks;
+
+    private byte CountClicks(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent platformEvent)
+    {
+        (int Node, long Key) target = tree.PressTarget(ui.HitTest(platformEvent.X, platformEvent.Y));
+        bool recent = ui.Now - _pressAt < ClickRunSeconds;
+        byte clicks = platformEvent.Clicks;
+        if (clicks >= 2 && recent)
+        {
+            clicks = target == _pressTarget ? (byte)Math.Min(clicks, _pressClicks + 1) : (byte)1;
+        }
+
+        _pressTarget = target;
+        _pressClicks = Math.Max(clicks, (byte)1);
+        _pressAt = ui.Now;
+        return clicks;
+    }
+
     private static bool IsContextMenuKey(in PlatformEvent platformEvent) =>
         platformEvent.Key is Keys.Application or Keys.Menu ? platformEvent.Modifiers == KeyModifiers.None
         : platformEvent.Key == Keys.F10 && platformEvent.Modifiers == KeyModifiers.Shift;
 
     // Element shortcuts first (only the open menu's while one is open), then the window's own. A focused text
-    // field keeps plain and shifted keys: only chords with Ctrl, Alt or Super, or a function key, get past it.
+    // field keeps plain and shifted keys: only chords with Ctrl, Alt or Super, a function key, or Back and Forward
+    // get past it.
     private bool Shortcut(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent platformEvent)
     {
         if (tree.TextFocused
             && (platformEvent.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0
-            && !Keys.IsFunctionKey(platformEvent.Key))
+            && !Keys.IsFunctionKey(platformEvent.Key)
+            && !Keys.IsBrowserKey(platformEvent.Key))
         {
             return false;
         }
@@ -1768,8 +1905,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             _lastAutoScroll = ui.Now;
             bool deliver = false;
             TMsg wheelMessage = default;
-            bool more = Tree.DragActive
-                ? Tree.DragAutoScroll(elapsed, ui.Now)
+            bool more = Tree.DragActive ? Tree.DragAutoScroll(elapsed, ui.Now)
+                : Tree.TableBoxing ? Tree.TableBoxAutoScroll(elapsed, ui.Now, out deliver, out wheelMessage)
                 : Tree.SelectionAutoScroll(elapsed, ui.Now, out deliver, out wheelMessage);
             _autoScrolled = more;
             _autoScrollAt = more ? ui.Now + (1.0 / 60) : double.PositiveInfinity;
@@ -1801,7 +1938,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
         if (ui.Now >= NextTick(ui))
         {
-            OnTick(ui);
+            Tick(ui);
         }
 
         TakeTreeMessages(ui);
@@ -1981,6 +2118,28 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         Invalidate();
     }
 
+    /// <summary>
+    /// How far the scroller keyed <paramref name="key"/> is scrolled from its start, in logical px, as last
+    /// presented: a <c>Scroll()</c> box, a <c>Virtualize</c> list, or a table by its own key. Keep it with a place in
+    /// a history and give it to <see cref="ScrollTo"/> to go back to the rows as they were. Zero if no scroller has
+    /// the key.
+    /// </summary>
+    public System.Numerics.Vector2 ScrollOffsetOf(string key) =>
+        Tree.TryGetScrollOffset(key, out System.Numerics.Vector2 offset) ? offset : default;
+
+    /// <summary>
+    /// Puts the scroller keyed <paramref name="key"/> at <paramref name="y"/> (and <paramref name="x"/>) from its
+    /// start, as <see cref="ScrollOffsetOf"/> read it, after this update's render, at once and as far as it goes. A
+    /// table opened on other rows in this update is scrolled once it has them.
+    /// </summary>
+    public void ScrollTo(string key, float y, float x = float.NaN)
+    {
+        _scrolls.Add((key, x, y));
+        Invalidate();
+    }
+
+    private readonly List<(string Key, float X, float Y)> _scrolls = [];
+
     // A focus whose element isn't there yet because a ScrollToRow beside it has only started scrolling its row in:
     // tried again after each render until the scroll realises the row, for up to a second. End in a long list,
     // then focus the last row.
@@ -2008,6 +2167,16 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         {
             _retries.Clear();
         }
+
+        foreach ((string key, float x, float y) in _scrolls)
+        {
+            if (!Tree.ScrollKeyed(key, x, y, ui.Now))
+            {
+                RequestMissed($"ScrollTo(\"{key}\"): no Scroll() box, Virtualize list or table has that key");
+            }
+        }
+
+        _scrolls.Clear();
 
         bool revealed = false;
         foreach ((byte kind, string _, int _) in _requests)
@@ -2388,6 +2557,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             }
         }
 
+        ui.ShowTitle(_ui.WindowTitleText);
         RunRequests(ui);
         for (int pass = 0; pass < 2 && Tree.VirtualWindowsStale; pass++)
         {

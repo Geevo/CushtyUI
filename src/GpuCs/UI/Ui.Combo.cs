@@ -21,12 +21,14 @@ public sealed partial class Ui<TMsg>
     /// Enter on other text, or focus leaving, accepts it (<see cref="ComboEvent.Committed"/>) unless
     /// <see cref="ComboState.MustMatch"/>, which puts the last value back. The part of each suggestion that matches the
     /// text is bold; the list is virtualised. <paramref name="suggestions"/> is the app's list (kept, not copied).
+    /// <paramref name="descriptions"/>, one for each suggestion, are shown muted beside them and read after them, as
+    /// a datalist's labels are: 4480m with "4480 MB (DVD)"; what's put in the field is the suggestion.
     /// Give it a width; <c>Label</c> names it.
     /// </summary>
     private Element<TMsg> ComboBoxCore(
         ComboState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
+        IReadOnlyList<string>? descriptions = null, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(state);
@@ -43,7 +45,7 @@ public sealed partial class Ui<TMsg>
                 Icon(ChevronDownIcon).Size(16, 16).TextColor(Theme.MutedText);
             }
 
-            ComboList(state, suggestions, changed);
+            ComboList(state, suggestions, changed, descriptions);
         }
 
         return box;
@@ -160,7 +162,9 @@ public sealed partial class Ui<TMsg>
     private const string ChipTextKey = "gpu-cs.chips.text", ComboListKey = "gpu-cs.combo.list";
 
     // The open list of suggestions under a combo box or chip field.
-    private void ComboList(ComboState state, IReadOnlyList<string> suggestions, TMsg changed)
+    private void ComboList(
+        ComboState state, IReadOnlyList<string> suggestions, TMsg changed,
+        IReadOnlyList<string>? descriptions = null)
     {
         state.Suggestions = suggestions;
         state.Count = suggestions.Count;
@@ -190,15 +194,17 @@ public sealed partial class Ui<TMsg>
             ReadOnlySpan<char> typed = state.Editor.Text.Trim();
             for (int i = rows.First; i < rows.End; i++)
             {
-                ComboRow(state, suggestions[i], typed, i, changed);
+                string? description = descriptions != null && i < descriptions.Count ? descriptions[i] : null;
+                ComboRow(state, suggestions[i], description, typed, i, changed);
             }
         }
     }
 
-    private void ComboRow(ComboState state, string suggestion, ReadOnlySpan<char> typed, int index, TMsg changed)
+    private void ComboRow(
+        ComboState state, string suggestion, string? description, ReadOnlySpan<char> typed, int index, TMsg changed)
     {
         bool active = index == state.Active;
-        Element<TMsg> row = RowCore().Key(index).Height(ComboRowHeight).Padding(8, 0).AlignItems(Align.Center)
+        Element<TMsg> row = RowCore().Key(index).Height(ComboRowHeight).Padding(8, 0).Gap(12).AlignItems(Align.Center)
             .Radius(MathF.Max(0, Theme.Radius - 2)).Fill(active ? Theme.Selection : ColorF.Transparent)
             .HoverFill(active ? Theme.Selection : Theme.Hover).OnClick(changed).Role(Role.Option, active)
             .Label(suggestion);
@@ -206,6 +212,11 @@ public sealed partial class Ui<TMsg>
         desc.Part = ControlPart.ComboOption;
         desc.Control = state;
         desc.OptionIndex = index;
+        if (!string.IsNullOrEmpty(description))
+        {
+            desc.Description = description;
+        }
+
         using (row.Begin())
         {
             int at = typed.IsEmpty ? -1 : suggestion.AsSpan().IndexOf(typed, StringComparison.OrdinalIgnoreCase);
@@ -229,6 +240,12 @@ public sealed partial class Ui<TMsg>
                         Span(shown[(at + typed.Length)..]).Key(3);
                     }
                 }
+            }
+
+            if (!string.IsNullOrEmpty(description))
+            {
+                Text(description).Key(3).Shrink().Ellipsis().FontSize(Theme.FontSize - 1).TextColor(Theme.MutedText)
+                    .Role(Role.Decoration);
             }
         }
     }

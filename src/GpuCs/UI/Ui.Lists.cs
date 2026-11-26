@@ -16,6 +16,7 @@ public sealed partial class Ui<TMsg>
 
     // Where a column's resize edge sits from its title's end: 6 px wide, its line 1 px in from the column's edge.
     private const float EdgeX = 8; // the title's padding: its edge at the column's
+    private const string ColumnEdgeTip = "Drag to resize; double-click to reset";
 
     private static readonly VectorPath ChevronRightIcon =
         VectorPath.Parse("M10 7l5 5-5 5").WithStroke(2, LineCap.Round, LineJoin.Round);
@@ -268,7 +269,7 @@ public sealed partial class Ui<TMsg>
             }
 
             Element<TMsg> edge = BoxCore().Key(3).Pin(Align.End, Align.Start, EdgeX, 0).Size(6, ListRowHeight)
-                .Role(Role.Decoration);
+                .Role(Role.Decoration).Tooltip(ColumnEdgeTip);
             ref ElementDesc<TMsg> edgeDesc = ref Items[edge.Index];
             edgeDesc.Part = ControlPart.ColumnEdge;
             edgeDesc.Control = state;

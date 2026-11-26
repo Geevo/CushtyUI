@@ -264,6 +264,8 @@ internal struct InputDesc<TMsg> where TMsg : struct
     public TMsg WheelMessage;
     public bool HasDoubleClick;
     public TMsg DoubleClick;
+    public bool HasFocusChange;
+    public TMsg FocusChange;
     public bool HasCursor;
     public PointerCursor Cursor;
     public bool HasValue;

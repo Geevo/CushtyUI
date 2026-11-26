@@ -170,18 +170,52 @@ public sealed partial class Ui<TMsg>
         return Banner(kind, text, close, hasClose: true);
     }
 
-    private Element<TMsg> Banner(NoticeKind kind, ReadOnlySpan<char> text, TMsg close, bool hasClose)
+    /// <summary>
+    /// A banner whose words are the page's own: <c>Begin()</c> it and describe them first, a
+    /// <c>Paragraph</c> with a bold title (<c>Span("Couldn't open notes.zip.", bold: true)</c>) or a link, then any
+    /// actions. The first thing in it takes the room the actions leave, and names the banner for a screen reader.
+    /// </summary>
+    private Element<TMsg> BannerCore(
+        NoticeKind kind, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        return Banner(kind, default, default, hasClose: false, ownWords: true);
+    }
+
+    /// <summary>
+    /// A banner whose words are the page's own (see <see cref="BannerCore(NoticeKind, string, int, string)"/>), with
+    /// a close button at its end that delivers <paramref name="close"/>.
+    /// </summary>
+    private Element<TMsg> BannerCore(
+        NoticeKind kind, TMsg close, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        return Banner(kind, default, close, hasClose: true, ownWords: true);
+    }
+
+    private Element<TMsg> Banner(
+        NoticeKind kind, ReadOnlySpan<char> text, TMsg close, bool hasClose, bool ownWords = false)
     {
         ColorF color = NoticeColor(kind);
         Element<TMsg> banner = RowCore().FillWidth().Gap(12).AlignItems(Align.Center)
             .Padding(new Edges(12, 8, hasClose ? 6 : 12, 8)).MinHeight(44).Radius(Theme.Radius).Fill(NoticeFill(kind))
-            .Border(1, color with { A = 0.45f }).Role(kind == NoticeKind.Error ? Role.Alert : Role.Status)
-            .LabelledBy(NoticeTextKey);
+            .Border(1, color with { A = 0.45f }).Role(kind == NoticeKind.Error ? Role.Alert : Role.Status);
+        if (!ownWords)
+        {
+            banner.LabelledBy(NoticeTextKey);
+        }
+
         Items[banner.Index].Part = ControlPart.Banner;
         using (banner.Begin())
         {
             Icon(NoticeIcon(kind)).Key("gpu-cs.notice.icon").Size(20, 20).TextColor(color).Role(Role.Decoration);
-            Text(text).Key(NoticeTextKey).Grow().Wrap();
+            if (!ownWords)
+            {
+                Text(text).Key(NoticeTextKey).Grow().Wrap();
+            }
+
             if (hasClose)
             {
                 CloseButton(close).Key("gpu-cs.notice.close");
@@ -230,10 +264,26 @@ public sealed partial class Ui<TMsg>
         return button;
     }
 
-    // Moves a banner's close button after the actions the app added.
+    // Moves a banner's close button after the actions the app added; in a banner of the page's own words, the first
+    // thing the page put in it takes the room the actions leave.
     private void CloseLast(int banner)
     {
         ref ElementDesc<TMsg> bannerDesc = ref Items[banner];
+        if (bannerDesc.LabelledBy == 0)
+        {
+            int words = Items[bannerDesc.FirstChild].NextSibling; // after the icon
+            while (words >= 0 && Items[words].Part == ControlPart.BannerClose)
+            {
+                words = Items[words].NextSibling;
+            }
+
+            if (words >= 0 && Items[words].Layout.Grow == 0 && Items[words].Layout.Width.Kind == SizeKind.Auto)
+            {
+                Items[words].Layout.Grow = 1;
+                Items[words].Layout.Shrink = true;
+            }
+        }
+
         int previous = -1;
         for (int child = bannerDesc.FirstChild; child >= 0; previous = child, child = Items[child].NextSibling)
         {

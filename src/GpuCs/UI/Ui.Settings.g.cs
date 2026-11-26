@@ -76,8 +76,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -94,7 +97,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -164,8 +167,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -182,7 +188,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -252,8 +258,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -270,7 +279,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -341,8 +350,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -359,7 +371,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -430,8 +442,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -448,7 +463,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -518,8 +533,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -536,7 +554,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -607,8 +625,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -625,7 +646,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -695,8 +716,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -713,7 +737,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -783,8 +807,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -801,7 +828,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -871,8 +898,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -889,7 +919,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -959,8 +989,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -977,7 +1010,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1048,8 +1081,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -1066,7 +1102,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1136,8 +1172,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -1154,7 +1193,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1225,8 +1264,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -1243,7 +1285,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1315,8 +1357,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -1333,7 +1378,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1405,8 +1450,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -1423,7 +1471,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1494,8 +1542,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -1512,7 +1563,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1585,8 +1636,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -1603,7 +1657,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1674,8 +1728,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -1692,7 +1749,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1763,8 +1820,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -1781,7 +1841,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1854,8 +1914,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -1873,7 +1936,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -1944,8 +2007,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -1962,7 +2028,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2033,8 +2099,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -2051,7 +2120,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2122,8 +2191,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -2140,7 +2212,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2210,8 +2282,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -2228,7 +2303,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -2298,8 +2373,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -2316,7 +2394,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -2387,8 +2465,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -2405,7 +2486,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return StyledSpans(element, text, looks);
     }
 
@@ -2475,8 +2556,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -2493,7 +2577,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2563,8 +2647,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -2581,7 +2668,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2651,8 +2738,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -2669,7 +2759,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2739,8 +2829,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -2757,7 +2850,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2827,8 +2920,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -2845,7 +2941,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -2917,8 +3013,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -2935,7 +3034,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3005,8 +3104,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -3023,7 +3125,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3092,8 +3194,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -3110,7 +3215,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3184,8 +3289,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -3202,7 +3310,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -3271,8 +3379,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -3289,7 +3400,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3358,8 +3469,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -3376,7 +3490,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3447,8 +3561,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -3465,7 +3582,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3536,8 +3653,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -3554,7 +3674,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3626,8 +3746,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -3644,7 +3767,190 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
+        return element;
+    }
+
+    /// <inheritdoc cref="BannerCore(NoticeKind, string, int, string)"/>
+    public Element<TMsg> Banner(
+        NoticeKind kind,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        float? maxWidthOfParent = null,
+        float? maxHeightOfParent = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool? shrink = null,
+        Edges? padding = null,
+        Edges? margin = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        PinPosition? pin = null,
+        ColorF? fill = null,
+        GradientFill? gradient = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        bool showOnHover = false,
+        bool hideOnHover = false,
+        bool? focusRing = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        ScrollMode? scrollsItself = null,
+        bool scrollbars = false,
+        bool stickToEnd = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        FontId? font = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
+        int? tabSize = null,
+        float? lineHeight = null,
+        float? letterSpacing = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
+        (PointerDrag Drag, TMsg Moved)? onDrag = null,
+        PointerCursor? cursor = null,
+        bool? hitTest = null,
+        bool windowDrag = false,
+        string? error = null,
+        bool disabled = false,
+        bool busy = false,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = BannerCore(kind, callerFile, callerLine, callerMember);
+        Apply(
+            element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
+            maxWidthOfParent, maxHeightOfParent, fillWidth, fillHeight, grow, share, shrink, padding, margin, gap,
+            alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill,
+            pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
+            scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
+            ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
+        return element;
+    }
+
+    /// <inheritdoc cref="BannerCore(NoticeKind, TMsg, string, int, string)"/>
+    public Element<TMsg> Banner(
+        NoticeKind kind,
+        TMsg close,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        string? tooltip = null,
+        Length? width = null,
+        Length? height = null,
+        Length? size = null,
+        float? minWidth = null,
+        float? maxWidth = null,
+        float? minHeight = null,
+        float? maxHeight = null,
+        float? maxWidthOfParent = null,
+        float? maxHeightOfParent = null,
+        bool fillWidth = false,
+        bool fillHeight = false,
+        bool grow = false,
+        bool share = false,
+        bool? shrink = null,
+        Edges? padding = null,
+        Edges? margin = null,
+        float? gap = null,
+        Align? alignItems = null,
+        Justify? justify = null,
+        Align? alignSelf = null,
+        bool center = false,
+        bool wrapItems = false,
+        int? columns = null,
+        (float X, float Y)? absolute = null,
+        PinPosition? pin = null,
+        ColorF? fill = null,
+        GradientFill? gradient = null,
+        ColorF? hoverFill = null,
+        ColorF? pressedFill = null,
+        float? radius = null,
+        Outline? border = null,
+        BoxShadow? shadow = null,
+        bool clip = false,
+        float? opacity = null,
+        bool showOnHover = false,
+        bool hideOnHover = false,
+        bool? focusRing = null,
+        ElementKey? morph = null,
+        ScrollMode? scroll = null,
+        ScrollMode? scrollsItself = null,
+        bool scrollbars = false,
+        bool stickToEnd = false,
+        Transition? transition = null,
+        SpringSpec? animate = null,
+        float? fontSize = null,
+        FontId? font = null,
+        bool bold = false,
+        ColorF? textColor = null,
+        bool wrap = false,
+        bool ellipsis = false,
+        EllipsisAt? ellipsisAt = null,
+        int? tabSize = null,
+        float? lineHeight = null,
+        float? letterSpacing = null,
+        TextAlign? textAlign = null,
+        TMsg? onClick = null,
+        TMsg? onChange = null,
+        TMsg? onDismiss = null,
+        TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
+        (PointerDrag Drag, TMsg Moved)? onDrag = null,
+        PointerCursor? cursor = null,
+        bool? hitTest = null,
+        bool windowDrag = false,
+        string? error = null,
+        bool disabled = false,
+        bool busy = false,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = BannerCore(kind, close, callerFile, callerLine, callerMember);
+        Apply(
+            element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
+            maxWidthOfParent, maxHeightOfParent, fillWidth, fillHeight, grow, share, shrink, padding, margin, gap,
+            alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill,
+            pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
+            scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
+            ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3715,8 +4021,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -3733,7 +4042,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3803,8 +4112,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -3821,7 +4133,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -3892,8 +4204,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -3910,7 +4225,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -3981,8 +4296,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -3999,7 +4317,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4071,8 +4389,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -4089,16 +4410,17 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
-    /// <inheritdoc cref="ComboBoxCore(ComboState, IReadOnlyList{string}, TMsg, string?, string, int, string)"/>
+    /// <inheritdoc cref="ComboBoxCore"/>
     public Element<TMsg> ComboBox(
         ComboState state,
         IReadOnlyList<string> suggestions,
         TMsg changed,
         string? placeholder = null,
+        IReadOnlyList<string>? descriptions = null,
         ElementKey? key = null,
         Role? role = null,
         string? label = null,
@@ -4162,8 +4484,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -4173,7 +4498,7 @@ public sealed partial class Ui<TMsg>
         [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> element = ComboBoxCore(
-            state, suggestions, changed, placeholder, callerFile, callerLine, callerMember);
+            state, suggestions, changed, placeholder, descriptions, callerFile, callerLine, callerMember);
         Apply(
             element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
             maxWidthOfParent, maxHeightOfParent, fillWidth, fillHeight, grow, share, shrink, padding, margin, gap,
@@ -4181,7 +4506,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4250,8 +4575,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -4268,7 +4596,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4338,8 +4666,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -4356,7 +4687,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4429,8 +4760,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -4448,7 +4782,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4521,8 +4855,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -4540,7 +4877,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4614,8 +4951,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -4633,7 +4973,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4704,8 +5044,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -4722,7 +5065,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4793,8 +5136,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -4811,7 +5157,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4883,8 +5229,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -4901,7 +5250,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -4972,8 +5321,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -4990,7 +5342,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -5062,7 +5414,10 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -5080,7 +5435,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, null, null, false, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, null, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, null, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -5153,8 +5508,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -5171,7 +5529,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -5244,8 +5602,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -5262,7 +5623,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5335,8 +5696,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -5353,7 +5717,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5425,8 +5789,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -5443,7 +5810,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5516,8 +5883,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -5534,7 +5904,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5604,8 +5974,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -5622,7 +5995,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5693,8 +6066,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -5711,7 +6087,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -5782,8 +6158,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -5800,7 +6179,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5870,8 +6249,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -5888,7 +6270,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -5958,8 +6340,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -5976,7 +6361,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -6046,8 +6431,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -6064,7 +6452,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -6134,8 +6522,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -6152,7 +6543,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -6221,8 +6612,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -6239,7 +6633,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -6309,8 +6703,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -6327,7 +6724,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -6399,8 +6796,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -6417,7 +6817,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -6488,8 +6888,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -6506,7 +6909,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -6578,8 +6981,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -6596,7 +7002,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -6669,8 +7075,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -6688,7 +7097,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -6758,8 +7167,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -6776,7 +7188,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -6845,8 +7257,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -6863,7 +7278,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -6936,8 +7351,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -6954,7 +7372,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -7024,8 +7442,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -7042,7 +7463,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -7112,8 +7533,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -7130,7 +7554,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -7202,8 +7626,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -7220,7 +7647,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return Open(element);
     }
 
@@ -7292,8 +7719,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         bool disabled = false,
         bool busy = false,
@@ -7309,7 +7739,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, null, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, null, disabled, busy);
         return Open(element);
     }
 
@@ -7381,8 +7811,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -7399,7 +7832,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -7474,8 +7907,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange = null,
         TMsg? onDismiss = null,
         TMsg? onDoubleClick = null,
+        TMsg? onFocusChange = null,
+        TMsg? onFileDrop = null,
         (PointerDrag Drag, TMsg Moved)? onDrag = null,
         PointerCursor? cursor = null,
+        bool? hitTest = null,
         bool windowDrag = false,
         string? error = null,
         bool disabled = false,
@@ -7493,7 +7929,7 @@ public sealed partial class Ui<TMsg>
             pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
             scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
             ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onDrag, cursor, windowDrag, error, disabled, busy);
+            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
         return element;
     }
 
@@ -7562,8 +7998,11 @@ public sealed partial class Ui<TMsg>
         TMsg? onChange,
         TMsg? onDismiss,
         TMsg? onDoubleClick,
+        TMsg? onFocusChange,
+        TMsg? onFileDrop,
         (PointerDrag Drag, TMsg Moved)? onDrag,
         PointerCursor? cursor,
+        bool? hitTest,
         bool windowDrag,
         string? error,
         bool disabled,
@@ -7884,6 +8323,16 @@ public sealed partial class Ui<TMsg>
             element.OnDoubleClick(onDoubleClick.Value);
         }
 
+        if (onFocusChange.HasValue)
+        {
+            element.OnFocusChange(onFocusChange.Value);
+        }
+
+        if (onFileDrop.HasValue)
+        {
+            element.OnFileDrop(onFileDrop.Value);
+        }
+
         if (onDrag.HasValue)
         {
             element.OnDrag(onDrag.Value.Drag, onDrag.Value.Moved);
@@ -7892,6 +8341,11 @@ public sealed partial class Ui<TMsg>
         if (cursor.HasValue)
         {
             element.Cursor(cursor.Value);
+        }
+
+        if (hitTest.HasValue)
+        {
+            element.HitTest(hitTest.Value);
         }
 
         if (windowDrag)

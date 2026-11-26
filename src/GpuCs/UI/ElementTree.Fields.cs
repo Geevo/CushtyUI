@@ -26,6 +26,11 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool TryTakeMessage(out TMsg message)
     {
+        if (_focused != _focusSeen)
+        {
+            NoteFocusChange();
+        }
+
         if (_fieldMessageCount == 0)
         {
             message = default!;
@@ -37,6 +42,70 @@ public sealed partial class ElementTree<TMsg>
         Array.Copy(_fieldMessages, 1, _fieldMessages, 0, _fieldMessageCount);
         _fieldMessages[_fieldMessageCount] = default!;
         return true;
+    }
+
+    private int _focusSeen = -1; // the focus as the app last heard of it
+    private int[] _focusHolders = new int[4]; // the elements with OnFocusChange round it then
+    private int _focusHolderCount;
+
+    // The focus moved since the app last heard: each OnFocusChange element round only one of where it was and where it
+    // is hears so, those it left first. Read from the elements now, as a render may have changed their handlers.
+    private void NoteFocusChange()
+    {
+        int seen = _focusHolderCount;
+        int focused = _focused >= 0 && _nodes[_focused].Alive ? _focused : -1;
+        _focusSeen = _focused;
+        int now = 0;
+        for (int node = focused; node >= 0; node = _nodes[node].Parent)
+        {
+            if (_nodes[node].HasInput && _inputs[node].HasFocusChange)
+            {
+                now++;
+            }
+        }
+
+        if (seen == 0 && now == 0)
+        {
+            return;
+        }
+
+        if (_focusHolders.Length < seen + now)
+        {
+            Array.Resize(ref _focusHolders, (seen + now) * 2);
+        }
+
+        // Where it is goes after where it was, in the same array.
+        int count = seen;
+        for (int node = focused; node >= 0; node = _nodes[node].Parent)
+        {
+            if (_nodes[node].HasInput && _inputs[node].HasFocusChange)
+            {
+                _focusHolders[count++] = node;
+            }
+        }
+
+        for (int i = 0; i < seen; i++)
+        {
+            int left = _focusHolders[i];
+            if (_nodes[left].Alive
+                && _nodes[left].HasInput
+                && _inputs[left].HasFocusChange
+                && Array.IndexOf(_focusHolders, left, seen, now) < 0)
+            {
+                QueueMessage(_inputs[left].FocusChange);
+            }
+        }
+
+        for (int i = seen; i < count; i++)
+        {
+            if (Array.IndexOf(_focusHolders, _focusHolders[i], 0, seen) < 0)
+            {
+                QueueMessage(_inputs[_focusHolders[i]].FocusChange);
+            }
+        }
+
+        Array.Copy(_focusHolders, seen, _focusHolders, 0, now);
+        _focusHolderCount = now;
     }
 
     // Focus left a field that reads its text back (a number, a hex colour).

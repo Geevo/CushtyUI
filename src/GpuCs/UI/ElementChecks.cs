@@ -54,15 +54,19 @@ public static class ElementChecks
           spills       content running past the card or panel it sits on, which doesn't clip it
           columns      a table's header whose cells don't line up with the rows under it
           shortcut     two controls with one chord where the later is reached only from itself
+          covered      a control under a box that draws nothing and takes nothing, which takes its clicks
         """;
 
     /// <summary>The smallest a control may be on either side, as WCAG 2.2's target size (minimum) asks.</summary>
     public const float MinTarget = 24;
 
     /// <summary>
-    /// Checks the window's tree. <paramref name="semantics"/>, when given, adds controls with no name.
+    /// Checks the window's tree. <paramref name="semantics"/>, when given, adds controls with no name, and
+    /// <paramref name="hitTest"/> (the visual id the pointer finds at a point, as presented) controls something
+    /// invisible takes the clicks of.
     /// </summary>
-    public static List<ElementProblem> Run(IElementInspector tree, IReadOnlyList<SemanticNode>? semantics)
+    public static List<ElementProblem> Run(
+        IElementInspector tree, IReadOnlyList<SemanticNode>? semantics, Func<float, float, int>? hitTest = null)
     {
         var problems = new List<ElementProblem>();
         int root = tree.InspectRoot;
@@ -94,6 +98,11 @@ public static class ElementChecks
             opacity: 1,
             reported: false);
         walk.SmallTargets();
+        if (hitTest != null)
+        {
+            walk.Covered(hitTest);
+        }
+
         ShortcutClashes(tree, root, problems);
         return problems;
     }
@@ -222,6 +231,63 @@ public static class ElementChecks
                     "give it Padding() or a MinWidth()/MinHeight() so it takes clicks over at least 24 x 24, "
                         + "or more space around it."));
             }
+        }
+
+        // A control whose middle the pointer finds something else at: a box over it that draws nothing and handles
+        // nothing, an empty overlay or a spacer laid over it, takes its clicks and nothing shows why. The box reported
+        // is the highest such one over it, the one to give HitTest(false). One drawn over it is seen, and meant.
+        public void Covered(Func<float, float, int> hitTest)
+        {
+            var reported = new HashSet<int>();
+            foreach ((int id, _, RectF hit) in Targets)
+            {
+                int over = hitTest(hit.Center.X, hit.Center.Y) - 1;
+                if (over < 0 || Inside(over, id) || Inside(id, over) || !tree.TryInspect(over, out ElementInfo at))
+                {
+                    continue; // the control, a part of it, or the box it is in
+                }
+
+                // Up to the box that holds the control too: each one on the way lies over it, and all draw nothing.
+                ElementInfo cover = at;
+                bool blank = Blank(in at);
+                while (blank
+                    && cover.Parent >= 0
+                    && !Inside(id, cover.Parent)
+                    && tree.TryInspect(cover.Parent, out ElementInfo up))
+                {
+                    blank = Blank(in up);
+                    cover = up;
+                }
+
+                if (!blank || !reported.Add(cover.Id) || !tree.TryInspect(id, out ElementInfo control))
+                {
+                    continue;
+                }
+
+                problems.Add(Problem(
+                    tree,
+                    cover,
+                    "covered",
+                    $"lies over {ElementInspection.Describe(in control)}{At(control)} and takes its clicks, "
+                        + "drawing nothing.",
+                    "give it hitTest: false (HitTest(false)) so the pointer goes through it, or move it off."));
+            }
+        }
+
+        // Draws nothing a person could see and takes no pointer of its own: a click on it does nothing.
+        private static bool Blank(in ElementInfo element)
+        {
+            PaintStyle paint = element.Paint;
+            bool draws = paint.Fill.A > 0.01f
+                || paint.Gradient != GradientKind.None
+                || paint.BorderWidth > 0 && paint.BorderColor.A > 0.01f
+                || !paint.Shadow.IsNone
+                || (element.Flags & (ElementFlags.Text | ElementFlags.Icon)) != 0
+                || element.Kind is "Image" or "Plot" or "TextField";
+            bool takes = (element.Flags & (ElementFlags.Clickable | ElementFlags.Scrolls | ElementFlags.Draggable
+                    | ElementFlags.Virtual | ElementFlags.Popup | ElementFlags.Modal)) != 0
+                || element.Tooltip != null;
+            return !draws && !takes;
         }
 
         private bool InModal(int id)

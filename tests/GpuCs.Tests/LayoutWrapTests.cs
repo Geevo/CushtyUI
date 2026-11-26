@@ -264,4 +264,23 @@ public class LayoutWrapTests
         await Assert.That(last.Y - wrap.Y).IsEqualTo(20);
         await GridTests.Is(fixture.Grid(), 0, 0, 300, 40);
     }
+
+    [Test]
+    public async Task AWrappingRowNarrowerThanItsPaddingStacksItsChildren()
+    {
+        // 10 wide with 12 of padding each side: no length is left for a line, so each box is a line of its own,
+        // 16 + 16 + 24 deep. It was measured as one line for good, 16 + 24, as a line of 0 or less read as "not
+        // arranged yet"; a tree that had been arranged wider got it right, so the same page laid out two ways.
+        using var fixture = new GridTests.Fixture(ui =>
+        {
+            ui.Root.AlignItems(Align.Start);
+            using (ui.Row().Key(1).Width(10).Padding(12).WrapItems().AlignItems(Align.Start).Begin())
+            {
+                ui.Box().Key(1).Size(20, 16).Fill(GridTests.Cell);
+                ui.Box().Key(2).Size(20, 16).Fill(GridTests.Cell);
+            }
+        });
+        await GridTests.Is(fixture.Grid(), 0, 0, 10, 56);
+        await GridTests.Is(fixture.Child(2), 12, 28, 20, 16);
+    }
 }

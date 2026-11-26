@@ -103,6 +103,7 @@ means the dialog's element (`click "Refund" button`).
   `ui.Column(fillWidth: stacked, share: !stacked)`. What shrinks by default (an ellipsised or wrapping text, a growing
   child) keeps its size with `shrink: false`. Over its parent, out of flow: `pin: (Align.End, Align.Start)`,
   or moved from there, `pin: (Align.Center, Align.End, 0, -14)`. Both count from inside the parent's padding.
+  One drawn over a control that shouldn't take its clicks (a shade, a badge): `hitTest: false`.
   A share of the parent: `maxHeightOfParent: 0.55f` (CSS's `max-height: 55%`). A `minWidth: 0` lets a child shrink
   below its content, as in CSS. A fixed `height:` below a control's own minimum (a select's 30) wins. A split sizes
   either pane with a max for each: `new SplitState(320, sized: SplitPane.Second, maxSecond: 400)`. A box whose
@@ -127,10 +128,13 @@ means the dialog's element (`click "Refund" button`).
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
   Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field
   Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral)`.
+- `ui.ComboBox(state, values, Changed, descriptions: labels)`: each value with what it's for beside it, muted.
+- `ui.Banner(kind, close).Begin()` with no text: the page's own words inside (a `Paragraph`), then actions.
 - Menus: `Menu`, `ContextMenu` (at the pointer, moved up to fit) and `SubMenu` hold `MenuItem`, `MenuCheck`,
   `MenuSeparator` and `MenuHeading("Sort by")`, a muted heading over a group, lined up with the items' labels; a
   menu that may outgrow a short window takes `scroll: ScrollMode.Vertical` and is its items' height until it can't be.
-- Drags from other apps: `.OnFileDrop(DropCommand)` on a target, `Drag.Files`/`Drag.Text` in the command;
+- Drags from other apps: `onFileDrop: DropCommand` on a target (on a dialog, its scrim too), `Drag.Files`/`Drag.Text`
+  in the command;
   `ui.OnFileDrag(enter: ShowHintCommand, leave: HideHintCommand)` for a hint while one is over the window, and
   `ui.Now` for anything a render shows by time. Headless: `dragfile "name"` holds one, `dropfile`, `leavedrag`.
 - State and input: a control holds its state in an object you keep in a field. `ui.TextField(editor, "hint")` with
@@ -138,14 +142,17 @@ means the dialog's element (`click "Refund" button`).
   SelectState(), SelectOption[] { "Admin", "Viewer" }, RoleChangedCommand)`, `.Selected`; `.OnKey(keyState, KeyCommand)` with `keyState =
   new KeyState()`, in that command `if (keyState.Is(Keys.Enter)) ... else keyState.Handled = false;` (on a one-line
   field it gets Up, Down, Enter and Escape: a search box moving through its results). Window-wide keys:
-  `ui.Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes. Something
+  `ui.Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes, and `Keys.BrowserBack`/`BrowserForward` a mouse's
+  side buttons too. `ui.WindowTitle(text)` in a render renames the window. Something
   of your own that takes the focus: `.Focusable()`. From a command taking the context,
   `[Command] void Invite(UiContext ui)`: `ui.Focus("key")`, `ScrollIntoView("key")` (an
   error that appears under a field), `ScrollToRow("listKey", row)` (a row of a Virtualize list that isn't realised
   yet), `rows.ShowAtTop(row)` (a `ListRows` list: a line at the top, `rows.TopRow` read in render, the
   `Virtualize(rows, edges, moved)` message as it changes; any number of rows, ten million lines or a hex view's
-  268 million, to the pixel), `BoundsOf`, `PointerIsIn("key")` and
-  `FocusIsIn("key")` (a panel closing on a timer stays while used); a key
+  268 million, to the pixel), `ScrollOffsetOf("key")` and
+  `ScrollTo("key", y)` (where a scroller or table is, put back on Back), `BoundsOf`, `PointerIsIn("key")` and
+  `FocusIsIn("key")` (a panel closing on a timer stays while used; `onFocusChange: Msg` on a box hears the focus
+  come into it or leave it); a key
   is an int or a string, `key: "ing-7-name"` then `ui.Focus("ing-7-name")`. A miss (no element with that key) is
   printed by the headless script as `note:`. `ui.SetClipboardText(text)` and `ui.ClipboardText()` copy and paste;
   `ui.IsHeadless` is true under `--headless` and in tests (don't open a file manager then). `error: "Wrong password"`

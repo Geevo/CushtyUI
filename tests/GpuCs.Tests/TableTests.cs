@@ -345,6 +345,42 @@ public class TableTests
         await Assert.That(app.Resizes).IsGreaterThan(0);
         await Assert.That(app.Sorts).IsEqualTo(0); // the edge isn't the title
     }
+
+    // A double click on a column's edge puts the column back to the width it was made with, heard as a resize, and the
+    // edge's tooltip says so; the title isn't sorted by it.
+    [Test]
+    public async Task ADoubleClickOnATitlesEdgeResetsItsColumn()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TableApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        SemanticNode name = host.Find("Name", Role.ColumnHeader);
+        float edge = name.Bounds.X + name.Bounds.Width - 3, y = name.Bounds.Y + name.Bounds.Height / 2;
+        host.DragTo(edge, y, edge + 60, y);
+        host.Settle();
+        await Assert.That(app.Table.Widths[0]).IsEqualTo(240f);
+        int resizes = app.Resizes;
+
+        float moved = edge + 60;
+        host.Advance(1);
+        host.Click(moved, y);
+        host.Click(moved, y, clicks: 2);
+        host.Settle();
+        await Assert.That(app.Table.Widths[0]).IsEqualTo(180f);
+        await Assert.That(app.Resizes).IsEqualTo(resizes + 1);
+        await Assert.That(app.Last).IsEqualTo(TableAction.Resize);
+        await Assert.That(app.Sorts).IsEqualTo(0);
+
+        // A press hides a tooltip until the pointer leaves: off the edge and back.
+        host.PointerMove(edge, y + 100);
+        host.Advance(1);
+        host.PointerMove(edge, y);
+        host.Advance(2);
+        host.Settle();
+        await Assert.That(app.Tree.TooltipText).IsEqualTo("Drag to resize; double-click to reset");
+    }
+
     // Narrower than its columns (400 px in a 300 px window), a table with ScrollSideways scrolls its rows sideways and
     // its header moves with them on every frame, not a frame behind. Without it, nothing scrolls sideways.
     [Test]

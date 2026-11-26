@@ -33,6 +33,8 @@ public enum ElementFlags
     Icon = 1 << 17,
     /// <summary>A dialog: while it's open, what's outside it takes no clicks.</summary>
     Modal = 1 << 18,
+    /// <summary>The pointer goes through it to what's under (<c>HitTest(false)</c>, or a box round it).</summary>
+    NoHit = 1 << 19,
 }
 
 /// <summary>
@@ -629,6 +631,11 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         if (node.Modal)
         {
             flags |= ElementFlags.Modal;
+        }
+
+        if (node.NoHit)
+        {
+            flags |= ElementFlags.NoHit;
         }
 
         if (FocusedVisualId == id + 1)

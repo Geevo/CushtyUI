@@ -493,3 +493,58 @@ public class NoticesTests
         await Assert.That(host.Find("Advanced", Role.Button).Is(SemanticState.Focused)).IsTrue();
     }
 }
+
+// A banner of the page's own words: a bold title before the reason, then an action, as a failure banner reads.
+internal sealed class OwnWordsBannerApp : UiApp<NoticeMsg>
+{
+    public int Closed;
+
+    protected override void Render(Ui<NoticeMsg> ui)
+    {
+        ui.Root.Fill(ui.Theme.Background).Padding(24);
+        using (ui.Banner(NoticeKind.Error, new NoticeMsg(NoticesApp.BannerClosed), key: 1).Begin())
+        {
+            using (ui.Paragraph(key: 1).Begin())
+            {
+                ui.Span("Couldn't open notes.zip.", key: 1, bold: true);
+                ui.Span(" It could not be read as an archive.", key: 2);
+            }
+
+            ui.Button(new NoticeMsg(NoticesApp.Restart), "Retry", key: 2);
+        }
+    }
+
+    protected override void Update(UiContext ui, NoticeMsg message)
+    {
+        if (message.Kind == NoticesApp.BannerClosed)
+        {
+            Closed++;
+        }
+    }
+}
+
+public class OwnWordsBannerTests
+{
+    [Test]
+    public async Task ABannerOfThePagesOwnWordsIsNamedByThemAndTakesItsRoom()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new OwnWordsBannerApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 640, Height = 300, Fonts = fonts });
+        host.Settle();
+        const string Words = "Couldn't open notes.zip. It could not be read as an archive.";
+        SemanticNode banner = host.Find(Words, Role.Alert);
+        RectF retry = host.Find("Retry", Role.Button).Bounds;
+        RectF dismiss = host.Find("Dismiss", Role.Button).Bounds;
+        await Assert.That(banner.Name).IsEqualTo(Words);
+        // The words, the action, then the close button, the words taking what the two leave.
+        await Assert.That(retry.X).IsGreaterThan(banner.Bounds.X + (banner.Bounds.Width / 2));
+        await Assert.That(dismiss.X).IsGreaterThan(retry.Right);
+        await Assert.That(banner.Bounds.Right - dismiss.Right).IsLessThan(12);
+        await Assert.That(host.Check()).IsEmpty();
+
+        host.Click("Dismiss", Role.Button);
+        host.Settle();
+        await Assert.That(app.Closed).IsEqualTo(1);
+    }
+}

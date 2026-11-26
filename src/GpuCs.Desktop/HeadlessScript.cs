@@ -35,6 +35,8 @@ public static class HeadlessScript
         + "twice with double\n"
         + """
           click <x> <y> [double]        click at a point (logical px)
+          click <x> <y> clicks <n>      one press the system counts as the nth of quick ones: whether a press
+                                        after one on a neighbouring row is a double click
           menu "name" [role]            right-click an element (opens its context menu)
           drag "from" "to" [hold] [nosettle]  drag one element onto another (the middle of each); with hold the
                                         button stays down over it, to look at or film the drag, until release;
@@ -681,9 +683,16 @@ public static class HeadlessScript
                         words.RemoveAt(words.Count - 1);
                     }
 
+                    byte clicks = 1;
+                    if (words.Count >= 5 && words[^2] == "clicks")
+                    {
+                        clicks = (byte)Math.Clamp(Num(words[^1]), 1, 255);
+                        words.RemoveRange(words.Count - 2, 2);
+                    }
+
                     if (words.Count >= 3 && IsNumber(words[1]) && IsNumber(words[2]))
                     {
-                        host.Click(Num(words[1]), Num(words[2]));
+                        host.Click(Num(words[1]), Num(words[2]), clicks: clicks);
                         if (twice)
                         {
                             host.Click(Num(words[1]), Num(words[2]), clicks: 2);

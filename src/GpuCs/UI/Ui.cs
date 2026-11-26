@@ -97,6 +97,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public float PlotWidth, PlotArea;
     public bool Disabled;           // Disabled(): this element and its subtree take no input and are dimmed
     public bool Inert;              // a shut expander's body: no input, not dimmed, left out of the semantic tree
+    public bool NoHit;              // HitTest(false): the pointer goes through it and its subtree to what's under
     public bool HasChange;
     public TMsg Change;             // OnChange(): a text field's text edited by the user
     public bool HasContextMenu;
@@ -416,6 +417,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         TrackCount = 0;
         ShortcutCount = 0;
         HasFileDrag = false;
+        WindowTitleText = null;
         InputCount = 0;
         _depth = 0;
         int root = Add();
@@ -424,6 +426,19 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         rootDesc.Layout.Height = Length.Px(height);
         rootDesc.Path = ElementPath.Root;
         _stack[_depth++] = root;
+    }
+
+    internal string? WindowTitleText;
+
+    /// <summary>
+    /// Names the window, in its title bar, the task switcher and the window list, and for screen readers: the folder
+    /// in view, the document open. Call it each render, with a string kept while it doesn't change; a render that
+    /// doesn't call it gives the window back its own title (<c>DesktopOptions.Title</c>). Set only when it changes.
+    /// </summary>
+    public void WindowTitle(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        WindowTitleText = title;
     }
 
     internal void Finish()
@@ -2630,6 +2645,15 @@ public sealed partial class Ui<TMsg> where TMsg : struct
                 body.LabelLength = 0;
             }
 
+            if (table.Control is TableState { BoxShown: true } boxed)
+            {
+                // The selection box, over the rows it spans, where the pointer is drawing it.
+                RectF box = boxed.Box;
+                BoxCore().Key("gpu-cs.table.box").Role(Role.Decoration).HitTest(false)
+                    .Absolute(box.X, box.Y).Size(box.Width, box.Height)
+                    .Radius(2).Fill(Theme.Accent.WithAlpha(0.15f)).Border(1, Theme.Accent).Snap();
+            }
+
             if (table.Control is TableState { TypedShown: true } typing)
             {
                 // What was typed for type-ahead, at the table's corner until a second after the last letter.
@@ -3727,6 +3751,17 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     }
 
     /// <summary>
+    /// Whether the pointer finds this element and what's in it (true by default). <c>HitTest(false)</c> lets a
+    /// click, a hover and the wheel through to what's under it, as a shade, a badge or a glow drawn over a control
+    /// should: the element is still drawn and still read by a screen reader, and a key still reaches it.
+    /// </summary>
+    public Element<TMsg> HitTest(bool hit = true)
+    {
+        Desc.NoHit = !hit;
+        return this;
+    }
+
+    /// <summary>
     /// Changes to this element's bounds and paint, and its descendants', take effect at once instead of
     /// springing. For content that follows something live (a ticking value, a chart fed every frame). An
     /// <see cref="Animate"/> inside brings motion back for that part.
@@ -3979,6 +4014,20 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     }
 
     /// <summary>
+    /// Delivers <paramref name="message"/> when the focus comes into this element or anything inside it from outside,
+    /// and when it leaves for somewhere outside (or nowhere), as a web page's <c>focusin</c> and <c>focusout</c>:
+    /// <c>FocusIsIn(key)</c> in the command says which. A path field that closes back to its crumbs on a click
+    /// elsewhere takes it. A move between two things inside it sends nothing.
+    /// </summary>
+    public Element<TMsg> OnFocusChange(TMsg message)
+    {
+        ref InputDesc<TMsg> input = ref In;
+        input.HasFocusChange = true;
+        input.FocusChange = message;
+        return this;
+    }
+
+    /// <summary>
     /// The pointer's shape over this element and its children (unless one sets its own), and while it is dragged.
     /// </summary>
     public Element<TMsg> Cursor(PointerCursor cursor)
@@ -4147,12 +4196,20 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
 
     /// <summary>
     /// Makes the element a target for files or text dragged in from another app: <paramref name="message"/> is sent
-    /// on the drop, with <see cref="DragState.Files"/> or <see cref="DragState.Text"/> holding what was dropped.
+    /// on the drop, with <see cref="DragState.Files"/> or <see cref="DragState.Text"/> holding what was dropped. On a
+    /// <see cref="Ui{TMsg}.Dialog"/>, its scrim takes them too: files let go of anywhere in the window go to it.
     /// </summary>
     public Element<TMsg> OnFileDrop(TMsg message)
     {
         Desc.FileDrop = message;
         Desc.HasFileDrop = true;
+        if (Index > 0 && Desc.Modal && _ui.Items[Index - 1].Scrim)
+        {
+            ref ElementDesc<TMsg> scrim = ref _ui.Items[Index - 1];
+            scrim.FileDrop = message;
+            scrim.HasFileDrop = true;
+        }
+
         return this;
     }
 

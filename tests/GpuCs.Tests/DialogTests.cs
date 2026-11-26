@@ -850,3 +850,59 @@ public class DialogTests
         }
     }
 }
+
+// Files dragged in while a dialog that takes them is open go to it wherever they are let go of, on the scrim beside its
+// card too, as a file manager's Add dialog takes them; a dialog that takes none leaves the scrim refusing them.
+public class DialogFileDropTests
+{
+    private sealed class AddApp : UiApp<SubMsg>
+    {
+        public bool TakesFiles = true;
+        public int Drops;
+        public readonly List<string> Files = [];
+
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            SubMsg? drop = TakesFiles ? new SubMsg(3) : null;
+            using (ui.Dialog(key: 1, label: "Add files", onDismiss: new SubMsg(0), onFileDrop: drop))
+            {
+                ui.Text("Drop files here or choose them.").Key(1);
+                ui.Button(new SubMsg(2), "Add", ButtonKind.Primary).Key(2).Default();
+            }
+        }
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+            if (message.Act == 3 && Drag.Dropped)
+            {
+                Drops++;
+                Files.AddRange(Drag.Files);
+            }
+        }
+    }
+
+    [Test]
+    public async Task FilesLetGoOfBesideTheCardGoToTheDialog()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new AddApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts });
+        host.Settle();
+        host.DropFiles(20, 20, "/tmp/notes.zip");
+        host.Settle();
+        await Assert.That(app.Drops).IsEqualTo(1);
+        await Assert.That(string.Join("|", app.Files)).IsEqualTo("/tmp/notes.zip");
+
+        RectF card = host.Find("Add files", Role.Dialog).Bounds;
+        host.DropFiles(card.X + 30, card.Y + 30, "/tmp/web.zip");
+        host.Settle();
+        await Assert.That(app.Drops).IsEqualTo(2);
+
+        app.TakesFiles = false;
+        app.Invalidate();
+        host.Settle();
+        host.DropFiles(20, 20, "/tmp/other.zip");
+        host.Settle();
+        await Assert.That(app.Drops).IsEqualTo(2);
+    }
+}

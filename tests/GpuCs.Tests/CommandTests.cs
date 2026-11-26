@@ -222,6 +222,37 @@ internal sealed class AsyncCommandApp : UiApp
 }
 
 /// <summary>
+/// A page whose timer awaits, as a search begun a moment after the last key is: what follows the await changes the
+/// page, on the app's thread, and the window renders it.
+/// </summary>
+internal sealed class TimedSearchApp : UiApp
+{
+    public readonly TaskCompletionSource<string> Found = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public int AppThread = -1;
+    public int ResumedOnThread = -1;
+    public string Shown = "";
+    private string _status = "Searching";
+    private double _due;
+
+    protected override double NextTick(UiContext ui) => _due;
+
+    protected override async void OnTick(UiContext ui)
+    {
+        _due = double.PositiveInfinity;
+        AppThread = Environment.CurrentManagedThreadId;
+        string answer = await Found.Task;
+        ResumedOnThread = Environment.CurrentManagedThreadId;
+        _status = answer;
+    }
+
+    protected override void Render(Ui<Command> ui)
+    {
+        Shown = _status;
+        ui.Text(_status);
+    }
+}
+
+/// <summary>
 /// A page in a class of its own, as a large app's pages are: it isn't a <see cref="UiApp"/>, so it reaches the window
 /// through the app it's given, focusing a field it has just shown and reading where an element was laid out.
 /// </summary>
@@ -419,6 +450,25 @@ public class CommandTests
         await Assert.That(app.AppThread).IsEqualTo(hostThread);
         await Assert.That(app.ResumedOnThread).IsEqualTo(app.AppThread);
         await Assert.That(app.Shown).IsEqualTo("12 files");
+    }
+
+    [Test]
+    public async Task AnAwaitInTheTimerCarriesOnOnTheAppThreadAndTheWindowRendersAgain()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TimedSearchApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle(work: false);
+        Task.Run(() => app.Found.SetResult("No matches")).Wait();
+        for (int i = 0; i < 100 && app.Shown != "No matches"; i++)
+        {
+            Thread.Sleep(5);
+            host.Settle(work: false);
+        }
+
+        await Assert.That(app.AppThread).IsEqualTo(Environment.CurrentManagedThreadId);
+        await Assert.That(app.ResumedOnThread).IsEqualTo(app.AppThread);
+        await Assert.That(app.Shown).IsEqualTo("No matches");
     }
 
     [Test, NotInParallel] // allocation counters, in a no-GC region

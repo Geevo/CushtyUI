@@ -100,6 +100,11 @@ public sealed class HeadlessWindowControls : IWindowControls
         Menus.Add(new System.Numerics.Vector2(x, y));
         return true;
     }
+
+    /// <summary>Each title the app gave the window after it opened, in order.</summary>
+    public List<string> Titles { get; } = [];
+
+    public void SetTitle(string title) => Titles.Add(title);
 }
 
 /// <summary>Text input for a headless host: records what the app asked for and keeps an in-memory clipboard.</summary>
@@ -1283,6 +1288,12 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public IReadOnlyList<SemanticNode> Semantics() => Tree.GetSemantics();
 
     /// <summary>
+    /// What a screen reader is given for every window of the app, as the desktop's accessibility bridge sends it: each
+    /// window's root named by its title.
+    /// </summary>
+    public IReadOnlyList<SemanticNode> WindowSemantics() => _root._semantics.GetSemantics();
+
+    /// <summary>
     /// Scrolls each scroller the element is in so it and <paramref name="margin"/> px round it show, and settles; its
     /// bounds after.
     /// </summary>
@@ -1312,7 +1323,8 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// What a person would trip on in the window as it is now, each with the app's line (see
     /// <see cref="ElementChecks"/>).
     /// </summary>
-    public List<ElementProblem> Check() => ElementChecks.Run(Elements, Tree.GetSemantics());
+    public List<ElementProblem> Check() =>
+        ElementChecks.Run(Elements, Tree.GetSemantics(), Snapshot.HitTest);
 
     /// <summary>
     /// The element tree as indented text with each element's bounds, flags and the app's file, line and method,

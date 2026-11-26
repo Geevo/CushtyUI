@@ -87,7 +87,12 @@ public enum PlatformEventKind : byte
 [Flags]
 public enum KeyModifiers : byte { None = 0, Shift = 1, Ctrl = 2, Alt = 4, Meta = 8 }
 
-public enum PointerButton : byte { None = 0, Left = 1, Middle = 2, Right = 3 }
+/// <summary>
+/// Which mouse button. <see cref="Back"/> and <see cref="Forward"/> are the side buttons (X1, X2): a press on one comes
+/// to the page as the key <see cref="Keys.BrowserBack"/> or <see cref="Keys.BrowserForward"/>, so one shortcut takes
+/// both, as a browser goes back on either.
+/// </summary>
+public enum PointerButton : byte { None = 0, Left = 1, Middle = 2, Right = 3, Back = 4, Forward = 5 }
 
 /// <summary>Platform-neutral input/window event. Pointer coordinates are logical pixels.</summary>
 public struct PlatformEvent
@@ -259,6 +264,14 @@ public static class Keys
     public const int Application = Mask | 101;
     /// <summary>The Menu key some keyboards have instead (SDL "Menu").</summary>
     public const int Menu = Mask | 118;
+    /// <summary>
+    /// The Back and Forward keys of keyboards that have them (SDL "AC Back", "AC Forward"); a mouse's side buttons
+    /// come as these too.
+    /// </summary>
+    public const int BrowserBack = Mask | 282, BrowserForward = Mask | 283;
+
+    /// <summary>A key that goes back or forward: one a focused text field leaves to the page's shortcuts.</summary>
+    public static bool IsBrowserKey(int key) => key is BrowserBack or BrowserForward;
 
     // Letters and digits are their lower-case ASCII codes, whatever Shift or the keyboard layout.
     public const int A = 'a', B = 'b', C = 'c', D = 'd', E = 'e', F = 'f', G = 'g', H = 'h', I = 'i';
@@ -289,6 +302,8 @@ public static class Keys
         PageUp => "PageUp",
         PageDown => "PageDown",
         Application or Menu => "Menu",
+        BrowserBack => "BrowserBack",
+        BrowserForward => "BrowserForward",
         >= F1 and <= F12 => "F" + (key - F1 + 1),
         >= 'a' and <= 'z' => ((char)(key - 32)).ToString(),
         > 0x20 and < 0x7F => ((char)key).ToString(),
@@ -439,6 +454,8 @@ public readonly record struct KeyChord(int Key, KeyModifiers Modifiers = KeyModi
             Keys.PageUp => "Page_Up",
             Keys.PageDown => "Page_Down",
             Keys.Application or Keys.Menu => "Menu",
+            Keys.BrowserBack => "XF86Back",
+            Keys.BrowserForward => "XF86Forward",
             _ => Keys.Name(Key),
         };
         return text + name;

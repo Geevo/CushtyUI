@@ -50,13 +50,18 @@ public sealed class AppWindow
     {
         App = app;
         Options = options;
+        Title = options.Title;
         Parent = parent;
         _system = system;
     }
 
     public DesktopApp App { get; }
     public WindowOptions Options { get; }
-    public string Title => Options.Title;
+    /// <summary>
+    /// What the window is called now: <see cref="WindowOptions.Title"/>, or what the page names it with
+    /// <c>ui.WindowTitle(text)</c>. Screen readers name the window by it too.
+    /// </summary>
+    public string Title { get; internal set; } = "";
 
     /// <summary>The window that opened this one; null for the main window.</summary>
     public AppWindow? Parent { get; }

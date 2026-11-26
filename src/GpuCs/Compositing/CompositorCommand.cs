@@ -317,15 +317,16 @@ public struct CompositorCommand
     /// <summary>
     /// Places a visual under <paramref name="clipVisualId"/>: it moves with that visual's scroll offset, takes its
     /// opacity and is clipped to it, unless <paramref name="unclipped"/> (popups). A <paramref name="passThrough"/>
-    /// visual is an opacity group: what is placed under it takes its opacity but is not clipped to it.
+    /// visual is an opacity group: what is placed under it takes its opacity but is not clipped to it. A
+    /// <paramref name="noHit"/> visual takes no pointer: hit testing finds what is under it.
     /// </summary>
     public static CompositorCommand Clip(
-        int id, int clipVisualId, double time, bool unclipped = false, bool passThrough = false) =>
+        int id, int clipVisualId, double time, bool unclipped = false, bool passThrough = false, bool noHit = false) =>
         new()
         {
             Kind = CommandKind.SetClip,
             VisualId = id,
-            Value = new(clipVisualId, unclipped ? 1 : 0, passThrough ? 1 : 0, 0),
+            Value = new(clipVisualId, unclipped ? 1 : 0, passThrough ? 1 : 0, noHit ? 1 : 0),
             Time = time,
         };
 

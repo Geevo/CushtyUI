@@ -179,7 +179,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int SpellKey;            // a spellchecked root: the state its marks were last brought up to
         public int SpellPass;           // the spelling pass that last visited this root (drops a root listed twice)
         public float EditScrollX;       // a single-line field's horizontal scroll, keeping the caret in view
-        public float WrapAt;            // a wrapping container: the line length it was last arranged to (0: not yet)
+        public float WrapAt;            // a wrapping container: the line length it was last arranged to, if WrapKnown
+        public bool WrapKnown;          // arranged once: a line of 0, a box narrower than its padding, is a length too
         public float WrapCross;         // and the depth of its lines measured at that length
         public bool HasSentCaret;       // caret + decorations sent for the current focus
         public Vector3 SentCaret;
@@ -193,6 +194,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool HasDismiss;
         public bool SentUnclipped;
         public bool SentPassThrough;
+        public bool NoHit;              // it or a box round it is HitTest(false): sent with its clip
         // visual id of the scroller this one's children follow sideways (a table's header)
         public int SentScrollFollow;
         public bool AlphaGroup;     // has had an opacity other than 1: its children are placed under it to inherit it
@@ -920,10 +922,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         SpringSpec parentSpring,
         int clipAncestor,
         bool parentDisabled,
-        bool parentInert)
+        bool parentInert,
+        bool parentNoHit = false)
     {
         ref ElementDesc<TMsg> desc = ref items[item];
         bool inert = desc.Inert || parentInert;
+        bool noHit = desc.NoHit || parentNoHit;
         // inert takes no input, as disabled does, but isn't dimmed
         bool disabled = desc.Disabled || parentDisabled || inert;
         // A drag preview follows the pointer, so it and what's in it are placed at once, as Snap does.
@@ -1140,13 +1144,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             // A drag preview doesn't clip what it holds: a card scaled up as it lifts keeps its edges.
             bool passThrough = (node.AlphaGroup || node.TransformGroup) && !ClipsChildren(in desc) || desc.Follow;
-            if (node.SentClip != clipAncestor || node.SentUnclipped != overlay || node.SentPassThrough != passThrough)
+            if (node.SentClip != clipAncestor
+                || node.SentUnclipped != overlay
+                || node.SentPassThrough != passThrough
+                || node.NoHit != noHit)
             {
                 node.SentClip = clipAncestor;
                 node.SentUnclipped = overlay;
                 node.SentPassThrough = passThrough;
+                node.NoHit = noHit;
                 Send(CompositorCommand.Clip(
-                    index + 1, clipAncestor + 1, _now, unclipped: overlay, passThrough: passThrough));
+                    index + 1, clipAncestor + 1, _now, unclipped: overlay, passThrough: passThrough, noHit: noHit));
             }
 
             if (desc.Virtual)
@@ -1417,7 +1425,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // A virtualised list's rows may be matched by slot, so a scroll would slide each one to another row's
             // place: they move by default only when rows came or went (rowMotion), which a scroll never does.
             bool childAnimated = desc.Virtual ? own || rowMotion : animated;
-            Reconcile(items, childItem, existing, childAnimated, own, spring, childClip, disabled, inert);
+            Reconcile(items, childItem, existing, childAnimated, own, spring, childClip, disabled, inert, noHit);
         }
 
         if (prev < 0)
@@ -2640,7 +2648,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // last arranged to (Arrange lays out again if that changes).
         if (layout.Wrap && !layout.Grid && flow > 0)
         {
-            if (node.WrapAt > 0)
+            if (node.WrapKnown)
             {
                 cross = WrappedCross(index, row, node.WrapAt);
             }
@@ -4481,9 +4489,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private void ArrangeWrapped(int node, RectF rect, RectF inner, bool row)
     {
         ref LayoutStyle layout = ref _nodes[node].Layout;
-        float limit = row ? inner.Width : inner.Height;
-        if (_nodes[node].WrapAt != limit)
+        // Narrower than its padding, the line has no length: each child on a line of its own, as at 0.
+        float limit = MathF.Max(0, row ? inner.Width : inner.Height);
+        if (!_nodes[node].WrapKnown || _nodes[node].WrapAt != limit)
         {
+            _nodes[node].WrapKnown = true;
             _nodes[node].WrapAt = limit;
             if (WrappedCross(node, row, limit) != _nodes[node].WrapCross)
             {

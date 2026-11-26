@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Platform;
@@ -534,5 +536,54 @@ public class ComboTests
         await Assert.That(app.To.Chips.Count).IsEqualTo(0);
         await Assert.That(host.Find("To", Role.ComboBox).Bounds.Height).IsEqualTo(30);
         await Assert.That(host.Find("Country", Role.ComboBox).Bounds.Y).IsEqualTo(countryY);
+    }
+}
+
+// A combo box's suggestions with what each is for beside it, as a datalist's labels are: split sizes with their discs.
+public class ComboDescriptionTests
+{
+    private sealed class SplitApp : UiApp<SubMsg>
+    {
+        public readonly ComboState Split = new();
+        public readonly List<string> Sizes = ["10m", "700m", "4092m", "4480m"];
+        public readonly List<string> Meant = ["10 MB", "700 MB (CD)", "4092 MB (FAT32)", "4480 MB (DVD)"];
+
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            ui.Root.AlignItems(Align.Start).Padding(16);
+            ui.ComboBox(Split, Sizes, new SubMsg(1), "Size", descriptions: Meant).Key(1).Width(260).Label("Split");
+        }
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task EachSuggestionShowsWhatItIsForAndTakesOnlyItsValue()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SplitApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 400, Fonts = fonts });
+        host.Settle();
+        host.Click("Split", Role.ComboBox);
+        host.Key(Keys.Down);
+        host.Settle();
+        SemanticNode cd = host.Find("700m", Role.Option);
+        await Assert.That(cd.Description).IsEqualTo("700 MB (CD)");
+        // Drawn after the value, inside the row: parts of the option, as its name and description are read.
+        string parts = host.ElementDump(parts: true);
+        Match meant = Regex.Match(parts, @"Text ""700 MB \(CD\)"" \[(\d+),\d+ (\d+)x");
+        await Assert.That(meant.Success).IsTrue().Because(parts);
+        float meantX = float.Parse(meant.Groups[1].Value, CultureInfo.InvariantCulture);
+        float meantWidth = float.Parse(meant.Groups[2].Value, CultureInfo.InvariantCulture);
+        await Assert.That(meantX).IsGreaterThan(cd.Bounds.X + 60);
+        await Assert.That(meantX + meantWidth).IsLessThanOrEqualTo(cd.Bounds.Right);
+        await Assert.That(host.Check()).IsEmpty();
+
+        host.Key(Keys.Down);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Split.Editor.Text.ToString()).IsEqualTo("700m");
     }
 }

@@ -123,6 +123,25 @@ public sealed class UiContext : ICompositorSink
     /// </summary>
     internal IWindowControls? WindowControls { get; set; }
 
+    // The title the page gave the window in its last render, or the window's own when it gave none: the window is
+    // renamed when it changes, for the system and for screen readers.
+    internal void ShowTitle(string? title)
+    {
+        if (Window == null)
+        {
+            return;
+        }
+
+        string wanted = title ?? Window.Options.Title;
+        if (wanted == Window.Title)
+        {
+            return;
+        }
+
+        Window.Title = wanted;
+        WindowControls?.SetTitle(wanted);
+    }
+
     /// <summary>Who draws this window's frame: the system, or the app (<see cref="WindowFrame.Custom"/>).</summary>
     public WindowFrame Frame { get; internal set; }
 

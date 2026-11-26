@@ -284,6 +284,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         public bool Unclipped;      // follows ClipId's scroll offset but is not clipped by it (popups)
         // An opacity group: visuals placed under it inherit its opacity but are not clipped to it.
         public bool PassThrough;
+        public bool NoHit;          // the pointer goes through it to what's under (HitTest(false))
         // != 0: visual id of a scroller whose sideways offset this one's children also follow.
         public int ScrollXId;
         public int ScrollXIndex;    // resolved index of ScrollXId (-1 = none); see ResolveClips
@@ -784,6 +785,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                     _visuals[clippedIndex].ClipId = (int)command.Value.X;
                     _visuals[clippedIndex].Unclipped = command.Value.Y != 0;
                     _visuals[clippedIndex].PassThrough = command.Value.Z != 0;
+                    _visuals[clippedIndex].NoHit = command.Value.W != 0;
                     _clipsDirty = true;
                 }
 
@@ -4423,9 +4425,9 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             }
 
             ref Visual visual = ref _visuals[i];
-            if (!frame.Visible || visual.RetireGroup != 0 || visual.Id >= InertVisualIds)
+            if (!frame.Visible || visual.RetireGroup != 0 || visual.Id >= InertVisualIds || visual.NoHit)
             {
-                continue; // a closing popup can't be hit, nor a mark
+                continue; // a closing popup can't be hit, nor a mark, nor what the app let the pointer through
             }
             // Hit testing follows where opacity is heading: an opening popup is clickable from its first frame,
             // and anything under a group fading to 0 stops taking clicks at once.

@@ -232,6 +232,32 @@ public sealed partial class ElementTree<TMsg>
         ElementPointerUp(float.NaN, float.NaN, cancelled: true, out deliver, out message);
 
     /// <summary>The second press of a double click over an element with <c>OnDoubleClick</c> (or inside one).</summary>
+    /// <summary>
+    /// What a press at <paramref name="hitVisualId"/> presses, for counting a double click: the nearest list row or
+    /// element that takes clicks, double clicks or drags round it, or (-1, 0) when none does. Two quick presses make a
+    /// double click only on the same one, not on two neighbouring rows; in text, which has none, a double click may
+    /// go from one word or span to the next as the system counts it.
+    /// </summary>
+    public (int Node, long Key) PressTarget(int hitVisualId)
+    {
+        int hitNode = NodeOf(hitVisualId);
+        for (int node = hitNode; node >= 0; node = _nodes[node].Parent)
+        {
+            if (IsListRow(node)
+                || _nodes[node].HasClick
+                || _nodes[node].Draggable
+                || HandlerAbove(node, InputKind.DoubleClick) == node)
+            {
+                return Identity(node);
+            }
+        }
+
+        return (-1, 0);
+
+        // The node and its key: a slot taken again by another element is another target.
+        (int Node, long Key) Identity(int node) => (node, _nodes[node].Key);
+    }
+
     public bool ElementDoubleClick(int hitVisualId, out TMsg message)
     {
         int node = HandlerAbove(NodeOf(hitVisualId), InputKind.DoubleClick);
@@ -555,6 +581,78 @@ public sealed partial class ElementTree<TMsg>
 
         _now = now;
         RevealInScroller(node);
+        return true;
+    }
+
+    // The scroller an app means by a key: the element itself, or a table's rows.
+    private int ScrollerOfKey(string key)
+    {
+        int node = InnerPart(NodeOfKey(ElementKeys.Of(key)));
+        return node >= 0 && (_nodes[node].Virtual || _nodes[node].Layout.Scroll != ScrollMode.None) ? node : -1;
+    }
+
+    /// <summary>
+    /// How far the scroller keyed <paramref name="key"/> (a <c>Scroll()</c> box, a <c>Virtualize</c> list, a table by
+    /// its own key) is scrolled from its start, in logical px, as last presented. False if no scroller has the key.
+    /// </summary>
+    public bool TryGetScrollOffset(string key, out Vector2 offset)
+    {
+        offset = default;
+        int node = ScrollerOfKey(key);
+        if (node < 0 || Snapshot == null)
+        {
+            return false;
+        }
+
+        Snapshot.TryGetScrollOffset(node + 1, out offset);
+        offset.Y += (float)_nodes[node].VOrigin; // a long list of measured rows is laid out a band at a time
+        return true;
+    }
+
+    /// <summary>
+    /// Puts the scroller keyed <paramref name="key"/> at <paramref name="x"/>, <paramref name="y"/> from its start at
+    /// once, as far as it goes: a place kept in a history, put back. NaN leaves that axis as it is. False if no
+    /// scroller has the key.
+    /// </summary>
+    public bool ScrollKeyed(string key, float x, float y, double now)
+    {
+        int node = ScrollerOfKey(key);
+        if (node < 0)
+        {
+            return false;
+        }
+
+        _now = now;
+        ref Node scroller = ref _nodes[node];
+        if (!float.IsNaN(y) && scroller.VRows is { } rows && scroller.SentDocExtent > 0)
+        {
+            // Past the band laid out: the row there goes to the top when the list is next laid out.
+            double within = Math.Max(0, y - scroller.Layout.Padding.Top);
+            int row = rows.RowAt(within, scroller.Layout.Gap);
+            rows.ShowAtTop(row, (float)(within - DocumentTop(ref scroller, row)));
+            y = float.NaN;
+        }
+
+        if (!float.IsNaN(y))
+        {
+            float max = scroller.HasSentExtent ? MathF.Max(0, scroller.SentExtent.Y - scroller.Rect.Height) : 0;
+            y = Math.Clamp(y, 0, max);
+        }
+
+        if (!float.IsNaN(x))
+        {
+            float max = scroller.HasSentExtent ? MathF.Max(0, scroller.SentExtent.X - scroller.Rect.Width) : 0;
+            x = Math.Clamp(x, 0, max);
+        }
+
+        Send(CompositorCommand.ScrollTo(node + 1, x, y, ScrollToMode.Snap, now));
+        if (scroller.Virtual && !float.IsNaN(y))
+        {
+            scroller.ScrollY = y; // the rows there are realised in the next render
+            Shifted(node);
+        }
+
+        _renderRequested = true;
         return true;
     }
 
