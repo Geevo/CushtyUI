@@ -391,7 +391,13 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                 size: 132))
             {
                 ui.Text(Format(buffer, $"{_storage} %"), key: 1, fontSize: Look.Title, bold: true);
-                ui.Text("used", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+                // The figure on the ring's centre, and what it counts under it, out of the flow.
+                ui.Text(
+                    "used",
+                    key: 2,
+                    pin: (Align.Center, Align.Center, 0, 26),
+                    fontSize: Look.Small,
+                    textColor: theme.MutedText);
             }
 
             using (ui.Row(key: 2, gap: 8))
