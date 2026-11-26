@@ -132,6 +132,8 @@ CALLS = [
     ("Plot", "PlotSeries series, float lineWidth = 2, float area = 0", "series, lineWidth, area", False),
     ("Progress", "float fraction", "fraction", False),
     ("Progress", "", "", False),
+    ("ProgressRing", "float fraction, float thickness = 10, ColorF? from = null, ColorF? to = null",
+     "fraction, thickness, from, to", True),
     ("Spinner", "", "", False),
     ("Skeleton", "", "", False),
     ("Badge", "ReadOnlySpan<char> text, NoticeKind kind = NoticeKind.Info", "text, kind", False),

@@ -2894,7 +2894,9 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
 
             bool gradient = !boxless && !glass && extra.Gradient != UI.GradientKind.None && width > 0 && height > 0
                 && (tracks[Alpha].Value(time) > 0 || extra.Tracks[GradientRed + 3].Value(time) > 0);
-            if (gradient)
+            // A ring's arc goes over its border, the track: drawn after it, below.
+            bool ring = gradient && extra.Gradient == UI.GradientKind.Ring;
+            if (gradient && !ring)
             {
                 ref QuadPrimitive quad = ref scene.AddQuad();
                 quad.Bounds = new Vector4(frame.Rect.X, frame.Rect.Y, width, height);
@@ -2939,6 +2941,11 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 {
                     SidedBorder(ref quad, ref extra);
                 }
+            }
+
+            if (ring)
+            {
+                EmitRing(scene, ref extra, ref tracks, ref frame, width, height, opacity, time);
             }
 
             if (visual.ImageId != 0
@@ -4176,6 +4183,31 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             quad.Clip = clip;
             quad.Kind = QuadPrimitive.KindPlot;
         }
+    }
+
+    /// <summary>
+    /// Draws a <see cref="UI.GradientKind.Ring"/>: an arc from 12 o'clock through the gradient's angle, as wide as its
+    /// stripe width, from the fill colour to the gradient's. Nothing when the angle has sprung to 0 or below.
+    /// </summary>
+    private static void EmitRing(
+        Scene.Scene scene, ref Extra extra, ref Channels tracks, ref Frame frame, float width, float height,
+        float opacity, double time)
+    {
+        float sweep = (float)extra.Tracks[GradientAngle].Value(time);
+        if (sweep <= 0)
+        {
+            return;
+        }
+
+        ref QuadPrimitive quad = ref scene.AddQuad();
+        quad.Bounds = new Vector4(frame.Rect.X, frame.Rect.Y, width, height);
+        quad.CornerRadii = new Vector4(0, sweep, 0, 0);
+        quad.Background = Straight(ref tracks, Red, time);
+        quad.BorderColor = Straight(ref extra.Tracks, GradientRed, time);
+        quad.BorderWidth = MathF.Max(extra.StripeWidth, 0.5f);
+        quad.Opacity = opacity;
+        quad.Clip = ToVector(frame.Clip);
+        quad.Kind = QuadPrimitive.KindArc;
     }
 
     // A rect quad's border with its own width per side, or dashed or dotted: see QuadPrimitive.KindRect.

@@ -21,7 +21,7 @@ struct Quad {
     border_color: vec4f, // straight rgba
     clip: vec4f,         // logical x, y, w, h
     // params: border width (rects with sides: top), opacity, kind (0 rect, 1 glyph, 2 colour glyph, 3 image,
-    // 4 shadow, 5 gradient, 6 glass, 7 liquid, 8 plot, 9 layer), glyph scale (0 = 1:1); rects: border line
+    // 4 shadow, 5 gradient, 6 glass, 7 liquid, 8 plot, 9 layer, 10 arc), glyph scale (0 = 1:1); rects: border line
     // (0 uniform solid, 1 sided solid, 2 dashed, 3 dotted).
     params: vec4f,
     // extra: transform index (0 = none), glass index (liquid: -1 when not glass), liquid first shape, count;
@@ -450,6 +450,45 @@ fn shade_plot(q: Quad, at: vec2f, aa: f32, s: f32) -> vec4f {
     return c * q.params.y;
 }
 
+// An arc (see QuadPrimitive.KindArc): params.x wide along the inside of the largest centred square's edge, clockwise
+// from radii.x radians past 12 o'clock through radii.y, with round ends, background to border_color along it.
+fn shade_arc(q: Quad, at: vec2f, aa: f32, s: f32, pixel: vec2f) -> vec4f {
+    let tau = 6.28318531;
+    let half_size = q.bounds.zw * s * 0.5;
+    let p = at - (q.bounds.xy * s + half_size);
+    let width = min(q.params.x * s, min(half_size.x, half_size.y));
+    let radius = min(half_size.x, half_size.y) - width * 0.5;
+    let sweep = q.radii.y;
+    // The angle clockwise from the start, 0 to tau (y grows down, so 12 o'clock is -y).
+    var angle = atan2(p.x, -p.y) - q.radii.x;
+    angle = angle - floor(angle / tau) * tau;
+    var dist: f32;
+    var t: f32;
+    if (sweep >= tau || angle <= sweep) {
+        dist = abs(length(p) - radius) - width * 0.5;
+        t = angle / max(sweep, 1e-4);
+    } else {
+        // Past either end: the nearer round end.
+        let start = vec2f(sin(q.radii.x), -cos(q.radii.x)) * radius;
+        let end = vec2f(sin(q.radii.x + sweep), -cos(q.radii.x + sweep)) * radius;
+        let to_start = length(p - start);
+        let to_end = length(p - end);
+        dist = min(to_start, to_end) - width * 0.5;
+        t = select(0.0, 1.0, to_end < to_start);
+    }
+
+    let coverage = clamp(0.5 - dist * aa, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        discard;
+    }
+
+    let a = vec4f(q.background.rgb * q.background.a, q.background.a);
+    let b = vec4f(q.border_color.rgb * q.border_color.a, q.border_color.a);
+    var c = mix(a, b, clamp(t, 0.0, 1.0));
+    c = vec4f(clamp(c.rgb + vec3f(dither(pixel)) * c.a, vec3f(0.0), vec3f(c.a)), c.a);
+    return c * (coverage * q.params.y);
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4f {
     let color = shade(in);
@@ -504,6 +543,10 @@ fn shade(in: VsOut) -> vec4f {
         if (any(in.pixel < screen_min) || any(in.pixel >= screen_max)) {
             discard;
         }
+    }
+
+    if (q.params.z > 9.5) {
+        return shade_arc(q, at, aa, s, in.pixel);
     }
 
     if (q.params.z > 8.5) {

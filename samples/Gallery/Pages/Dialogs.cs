@@ -36,6 +36,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
 
     // An upload run by the app's timer, and a sync of unknown length.
     private float _upload;
+    private int _storage = 60; // the ring's value, in percent
     private bool _uploading;
     private int _uploadStep;
     private double _uploadNext = double.PositiveInfinity;
@@ -351,14 +352,60 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
     private void ProgressCard(Ui<Command> ui, int key)
     {
         Theme theme = ui.Theme;
+        Axis direction = ui.ByWidth(GalleryApp.Wide, Axis.Column, Axis.Row);
         using (Card(ui, key, "Progress",
-            "A bar for work of known length that springs to each new value, and a bar and a spinner for waits of " +
-            "unknown length. Those two draw frames only while they're on screen."))
-        using (ui.Grid(key: 1, gap: 16, columns: 2))
+            "A ring and a bar for work of known length that spring to each new value, and a bar and a spinner for " +
+            "waits of unknown length. Those two draw frames only while they're on screen."))
+        using (ui.Row(key: 1, gap: 16).Direction(direction))
         {
-            UploadPanel(ui, theme);
-            SyncPanel(ui, theme);
+            RingPanel(ui, theme);
+            using (ui.Column(key: 2, gap: 16, grow: true))
+            {
+                UploadPanel(ui, theme);
+                SyncPanel(ui, theme);
+            }
         }
+    }
+
+    // A ring gauge in the accent going to its partner colour, with the figure and what it counts inside.
+    private void RingPanel(Ui<Command> ui, Theme theme)
+    {
+        Span<char> buffer = stackalloc char[8];
+        ColorF partner = Look.Partner(gallery.Accent);
+        using (ui.Column(
+            key: 3,
+            gap: 14,
+            padding: 16,
+            alignItems: Align.Center,
+            radius: Look.ControlRadius,
+            fill: StageFill(theme),
+            border: (1, theme.Border)))
+        {
+            using (ui.ProgressRing(
+                _storage / 100f,
+                12,
+                theme.Accent,
+                partner,
+                key: 1,
+                label: "Storage used",
+                size: 132))
+            {
+                ui.Text(Format(buffer, $"{_storage} %"), key: 1, fontSize: Look.Title, bold: true);
+                ui.Text("used", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+            }
+
+            using (ui.Row(key: 2, gap: 8))
+            {
+                ui.Button(StorageCommand(-10), "Less", key: 1, disabled: _storage == 0);
+                ui.Button(StorageCommand(10), "More", key: 2, disabled: _storage == 100);
+            }
+        }
+    }
+
+    [Command]
+    private void Storage(int change)
+    {
+        _storage = Math.Clamp(_storage + change, 0, 100);
     }
 
     private void UploadPanel(Ui<Command> ui, Theme theme)

@@ -124,9 +124,9 @@ means the dialog's element (`click "Refund" button`).
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text add
   `.Label("Close")`), `Checkbox Switch Radio RadioGroup
   Segmented Slider Select ComboBox TextField PasswordField NumberField DateField ColorField Chip ChipField Tabs Tab
-  TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress Spinner Skeleton Accordion
-  Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field Badge(text,
-  NoticeKind.Success|Warning|Error|Info|Neutral)`.
+  TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
+  Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field
+  Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral)`.
 - Menus: `Menu`, `ContextMenu` (at the pointer, moved up to fit) and `SubMenu` hold `MenuItem`, `MenuCheck`,
   `MenuSeparator` and `MenuHeading("Sort by")`, a muted heading over a group, lined up with the items' labels; a
   menu that may outgrow a short window takes `scroll: ScrollMode.Vertical` and is its items' height until it can't be.

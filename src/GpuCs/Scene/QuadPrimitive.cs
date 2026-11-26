@@ -107,6 +107,14 @@ public struct QuadPrimitive
     /// </summary>
     public const float KindLayer = 9;
 
+    /// <summary>
+    /// An arc with round ends: <see cref="BorderWidth"/> wide along the inside of the edge of the largest square
+    /// centred in <see cref="Bounds"/>, clockwise from <see cref="CornerRadii"/>.X radians past 12 o'clock through
+    /// <see cref="CornerRadii"/>.Y radians (2 pi or more: a whole ring). Its colour goes from
+    /// <see cref="Background"/> at the start to <see cref="BorderColor"/> at the end.
+    /// </summary>
+    public const float KindArc = 10;
+
     /// <summary>Drawn as glass: a glass quad, or a liquid group of glass.</summary>
     public readonly bool IsGlass => Kind == KindGlass || (Kind == KindLiquid && Glass >= 0);
 }

@@ -337,13 +337,15 @@ public static class ElementChecks
             }
 
             ColorF behind = background;
-            if (element.Paint.Gradient != GradientKind.None)
+            // A ring draws only along its edge: what's inside it is on what's behind it.
+            bool ring = element.Paint.Gradient == GradientKind.Ring;
+            if (element.Paint.Gradient != GradientKind.None && !ring)
             {
                 background = ColorF.Over(background, element.Paint.Fill with { A = element.Paint.Fill.A * opacity });
                 ColorF farEnd = element.Paint.GradientTo with { A = element.Paint.GradientTo.A * opacity };
                 background2 = ColorF.Over(background2, farEnd);
             }
-            else if (element.Paint.Fill.A > 0)
+            else if (element.Paint.Fill.A > 0 && !ring)
             {
                 background = ColorF.Over(background, element.Paint.Fill with { A = element.Paint.Fill.A * opacity });
                 background2 = ColorF.Over(background2, element.Paint.Fill with { A = element.Paint.Fill.A * opacity });
@@ -507,6 +509,7 @@ public static class ElementChecks
             {
                 if (!tree.TryInspect(siblingId, out ElementInfo sibling)
                     || sibling.Paint.Fill.A <= 0
+                    || sibling.Paint.Gradient == GradientKind.Ring
                     || sibling.Layout.Absolute)
                 {
                     continue;

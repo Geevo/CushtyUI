@@ -1612,6 +1612,41 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return track;
     }
 
+    /// <summary>Default width and height of a <see cref="ProgressRing"/>, logical px.</summary>
+    public const float ProgressRingSize = 96;
+
+    /// <summary>
+    /// A ring filled clockwise from 12 o'clock to <paramref name="fraction"/> (0 to 1), <paramref name="thickness"/>
+    /// px wide, over a track in the theme's track colour. The arc goes from <paramref name="from"/> to
+    /// <paramref name="to"/> along it (both the accent colour when not given), and each new value springs in. It is a
+    /// column with its content centred, 96 x 96 by default (<c>Size</c> changes it; keep it square), for a figure
+    /// and a word under it: <c>using (ui.ProgressRing(0.6f, label: "Estimate")) { ui.Text("60 %"); }</c>.
+    /// </summary>
+    private Element<TMsg> ProgressRingCore(
+        float fraction, float thickness = 10, ColorF? from = null, ColorF? to = null,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        float clamped = float.IsNaN(fraction) ? 0 : Math.Clamp(fraction, 0, 1);
+        ColorF start = from ?? Theme.Accent;
+        Element<TMsg> ring = ColumnCore().Size(ProgressRingSize, ProgressRingSize).Center();
+        ref ElementDesc<TMsg> desc = ref Items[ring.Index];
+        // A round border is the track; the arc is drawn over it (GradientKind.Ring), its angle springing.
+        desc.Paint.Radius = ProgressRingSize * 100;
+        desc.Paint.BorderWidth = thickness;
+        desc.Paint.BorderColor = Theme.Track;
+        desc.Paint.Fill = start;
+        desc.Paint.Gradient = GradientKind.Ring;
+        desc.Paint.GradientTo = to ?? start;
+        desc.Paint.GradientAngle = clamped * 360;
+        desc.Paint.StripeWidth = thickness;
+        desc.Role = Role.ProgressBar;
+        desc.HasProgress = true;
+        desc.Progress = clamped;
+        return ring;
+    }
+
     private static readonly VectorPath SpinnerArc =
         VectorPath.Parse("M12 3a9 9 0 1 1-9 9").WithStroke(2.5f, LineCap.Round, LineJoin.Round);
 

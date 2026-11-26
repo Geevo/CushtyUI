@@ -218,8 +218,24 @@ public readonly record struct BoxShadow(float OffsetX, float OffsetY, float Blur
 
 /// <summary>A fill's gradient. <see cref="Radial"/> reaches its outer colour at the corners, <see
 /// cref="RadialToEdges"/> at the edges (an ellipse touching each side), so a round element fades out with no
-/// rim.</summary>
-public enum GradientKind : byte { None, Linear, Radial, RadialToEdges, Stripes, Checker }
+/// rim. <see cref="Ring"/> isn't a fill: it draws an arc along the inside of the element's edge, what
+/// <c>ui.ProgressRing</c> draws.</summary>
+public enum GradientKind : byte
+{
+    None,
+    Linear,
+    Radial,
+    RadialToEdges,
+    Stripes,
+    Checker,
+    /// <summary>
+    /// An arc with round ends, as wide as the stripe width, along the inside of the edge of the element's largest
+    /// centred square: clockwise from 12 o'clock through the angle (360 is all the way round), its colour going from
+    /// the fill to the gradient's other colour along it. The rest of the box is left clear; a round border as wide
+    /// draws the track under it. The angle springs like any gradient's.
+    /// </summary>
+    Ring,
+}
 
 /// <summary>
 /// How a <c>ui.Button</c> looks: on the raised surface, in the accent colour, in the error colour, or as a link (accent
