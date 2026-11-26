@@ -120,8 +120,8 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
     // Lets the native error / device-lost callbacks find this renderer; freed in Dispose.
     private GCHandle _self;
 
-    public string AdapterName { get; }
-    public string BackendName { get; }
+    public string AdapterName { get; private set; }
+    public string BackendName { get; private set; }
     public string PresentModeName => _presentMode.ToString();
     public string SurfaceFormatName => _format.ToString();
 
@@ -233,9 +233,9 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
     /// The instance and the surface outlive devices: a window gets one surface for its lifetime (a
     /// second Vulkan surface on the same Wayland surface is a protocol error that kills the connection).
     /// </summary>
-    private void CreateDeviceResources()
+    private void CreateDeviceResources(AdapterUse use = AdapterUse.Display)
     {
-        _adapter = RequestAdapter(_instanceHandle, _surface);
+        _adapter = ChooseAdapter(use);
         AdapterInfoFFI info = default;
         WebGPU_FFI.AdapterGetInfo(_adapter, &info);
         string device = System.Text.Encoding.UTF8.GetString(info.Device.AsSpan());
@@ -246,9 +246,10 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
         }
 
         _backendName = info.BackendType.ToString();
-        if (info.AdapterType == AdapterType.CPU)
+        IsSoftware = info.AdapterType == AdapterType.CPU;
+        if (IsSoftware)
         {
-            Console.Error.WriteLine("[gpu-cs] warning: Dawn selected a CPU adapter (software rendering).");
+            Console.Error.WriteLine("[gpu-cs] warning: rendering on a CPU adapter, there being no GPU one.");
         }
 
         WebGPU_FFI.AdapterInfoFreeMembers(info);
@@ -385,9 +386,10 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
     /// Replaces a lost device: requests a new adapter and device for the same surface and recreates
     /// every GPU resource. The atlas is re-uploaded in full by the next <see cref="Prepare"/> or frame,
     /// and the surface is reconfigured at the current size before the next frame. Throws when no
-    /// device can be had yet (the driver is still resetting); the caller retries.
+    /// device can be had yet (the driver is still resetting), or with <see cref="AdapterUse.GpuOnly"/> only a
+    /// CPU one (the GPU isn't awake yet after a resume); the caller retries.
     /// </summary>
-    public void RecreateDevice()
+    public void RecreateDevice(AdapterUse use = AdapterUse.GpuOnly)
     {
         // Order matters. Dawn's Surface keeps its last swapchain (and that swapchain's VkSurfaceKHR)
         // even after Unconfigure, for reuse by the next Configure. Configuring it with another device
@@ -409,7 +411,9 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
             }
         }
 
-        CreateDeviceResources();
+        CreateDeviceResources(IsSoftware && use == AdapterUse.GpuOnly ? AdapterUse.Display : use);
+        AdapterName = _adapterName;
+        BackendName = _backendName;
         _needsReconfigure = true;
     }
 
@@ -602,68 +606,6 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
             var descriptor = new SurfaceDescriptorFFI { NextInChain = source };
             return WebGPU_FFI.InstanceCreateSurface(instance, &descriptor);
         }
-    }
-
-    private struct AdapterRequest
-    {
-        public int Done;
-        public RequestAdapterStatus Status;
-        public AdapterHandle Adapter;
-    }
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
-    private static void OnAdapterRequested(
-        RequestAdapterStatus status, AdapterHandle adapter, StringViewFFI message, void* request, void* unused)
-    {
-        var adapterRequest = (AdapterRequest*)request;
-        adapterRequest->Status = status;
-        adapterRequest->Adapter = adapter;
-        adapterRequest->Done = 1;
-        if (status != RequestAdapterStatus.Success)
-        {
-            Console.Error.WriteLine(
-                $"[gpu-cs] adapter request failed: {System.Text.Encoding.UTF8.GetString(message.AsSpan())}");
-        }
-    }
-
-    private static AdapterHandle RequestAdapter(InstanceHandle instance, SurfaceHandle surface)
-    {
-        var options = new RequestAdapterOptionsFFI
-        {
-            CompatibleSurface = surface,
-            PowerPreference = PowerPreference.HighPerformance,
-        };
-        // Native memory, as for the device: kept if the request is given up on, as it may still finish.
-        var request = (AdapterRequest*)NativeMemory.AllocZeroed((nuint)sizeof(AdapterRequest));
-        var info = new RequestAdapterCallbackInfoFFI
-        {
-            Mode = CallbackMode.AllowProcessEvents,
-            Callback = &OnAdapterRequested,
-            Userdata1 = request,
-        };
-        WebGPU_FFI.InstanceRequestAdapter(instance, &options, info);
-        for (int i = 0; i < 10_000 && Volatile.Read(ref request->Done) == 0; i++)
-        {
-            WebGPU_FFI.InstanceProcessEvents(instance);
-            if (Volatile.Read(ref request->Done) == 0)
-            {
-                Thread.Sleep(1);
-            }
-        }
-
-        if (Volatile.Read(ref request->Done) == 0)
-        {
-            throw new TimeoutException("wgpuInstanceRequestAdapter did not finish in 10 s.");
-        }
-
-        AdapterRequest done = *request;
-        NativeMemory.Free(request);
-        if (done.Status != RequestAdapterStatus.Success || (nuint)done.Adapter == 0)
-        {
-            throw new InvalidOperationException($"wgpuInstanceRequestAdapter failed ({done.Status}).");
-        }
-
-        return done.Adapter;
     }
 
     private static TextureFormat PickFormat(ReadOnlySpan<TextureFormat> formats)

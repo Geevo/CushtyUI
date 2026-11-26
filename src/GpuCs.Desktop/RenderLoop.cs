@@ -211,18 +211,22 @@ internal sealed class RenderLoop
     /// Replaces a lost device. Everything the GPU held is derived from CPU state (the compositor's
     /// presented values, the scene and the glyph cache's pixels), so a new device on the same surface
     /// plus one redraw restores the window exactly. Retries with backoff while no device can be had
-    /// (a driver mid-reset); gives up after about 13 s.
+    /// (a driver mid-reset) or only a CPU one (a GPU not awake yet after a resume), taking a CPU adapter
+    /// only on the last try; gives up after about 13 s.
     /// </summary>
     private void Recover(WebGpuRenderer renderer)
     {
         long lossSeen = Stopwatch.GetTimestamp();
         string? reason = renderer.DeviceLossReason?.Split('\n')[0];
         Console.Error.WriteLine($"[gpu-cs] GPU device lost ({reason}); recreating it");
+        const int Attempts = 8;
         for (int attempt = 0; ; attempt++)
         {
             try
             {
-                renderer.RecreateDevice();
+                // A CPU adapter only on the last try: after a resume the GPU may take a moment to come back.
+                AdapterUse use = attempt == Attempts - 1 ? AdapterUse.Display : AdapterUse.GpuOnly;
+                renderer.RecreateDevice(use);
                 renderer.Resize(_compositor.ViewportPixelWidth, _compositor.ViewportPixelHeight);
                 long uploaded = renderer.AtlasUploadBytes;
                 renderer.Prepare(_scene.Capacity, _glyphs, _compositor.Images);
@@ -233,7 +237,7 @@ internal sealed class RenderLoop
                 _compositor.Invalidate();
                 return;
             }
-            catch (Exception error) when (attempt < 7 && !_stop)
+            catch (Exception error) when (attempt < Attempts - 1 && !_stop)
             {
                 int delay = 100 << attempt; // 0.1 s … 6.4 s, about 12.7 s in all
                 Console.Error.WriteLine($"[gpu-cs] device recreation failed ({error.Message}); retrying in {delay} ms");
