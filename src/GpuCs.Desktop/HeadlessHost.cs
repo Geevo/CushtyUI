@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using GpuCs.Compositing;
 using GpuCs.Diagnostics;
@@ -71,6 +72,14 @@ public sealed record HeadlessOptions
     /// <see cref="FrameStyle.Breeze"/>); null for this desktop's own.
     /// </summary>
     public FrameStyle? FrameStyle { get; init; }
+
+    /// <summary>
+    /// Runs the rest of awaiting commands in an order this seed picks rather than the order their tasks finished:
+    /// those queued together are run shuffled, once each piece of the app's work has its own waiting, so a stale load
+    /// that lands after a newer one shows up. Null reads <c>GPUCS_HEADLESS_SHUFFLE</c> (a seed, or <c>random</c> for
+    /// one picked now); either way the seed is written to the error output, so a failing run can be run again.
+    /// </summary>
+    public int? ShuffleSeed { get; init; }
 }
 
 /// <summary>
@@ -338,6 +347,25 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     private bool _presentationPending;
     private int _lastScrollVersion;
 
+    /// <summary>The seed the rest of awaiting commands is shuffled by, or null when it runs in order.</summary>
+    public int? ShuffleSeed { get; private set; }
+
+    private static int? SeedFromEnvironment()
+    {
+        string? setting = Environment.GetEnvironmentVariable("GPUCS_HEADLESS_SHUFFLE");
+        if (string.IsNullOrEmpty(setting))
+        {
+            return null;
+        }
+
+        if (setting == "random")
+        {
+            return Random.Shared.Next();
+        }
+
+        return int.Parse(setting, CultureInfo.InvariantCulture);
+    }
+
     public HeadlessHost(DesktopApp app, HeadlessOptions? options = null)
         : this(app, options ?? new HeadlessOptions(), null, null)
     {
@@ -420,6 +448,24 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Ui.TextScale = root != null ? root.Ui.TextScale : options.TextScale;
         Ui.SystemReducedMotion = root != null ? root.Ui.SystemReducedMotion : options.SystemReducedMotion;
         _app.OnStart(Ui);
+        if (root == null)
+        {
+            ShuffleSeed = options.ShuffleSeed ?? SeedFromEnvironment();
+        }
+        else
+        {
+            ShuffleSeed = root.ShuffleSeed;
+        }
+
+        if (ShuffleSeed is int seed)
+        {
+            _app.ShuffleContinuations(seed);
+            if (root == null)
+            {
+                Console.Error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"shuffle seed {seed}"));
+            }
+        }
+
         Ui.Commit();
         Frame();
         if (root == null)

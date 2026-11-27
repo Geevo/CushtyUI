@@ -83,6 +83,11 @@ public abstract class DesktopApp
     /// <summary>The app's own work still running (async commands and tracked tasks), which settle waits for.</summary>
     internal virtual int RunningWork => 0;
 
+    /// <summary>Runs the app's queued continuations in an order <paramref name="seed"/> picks (headless).</summary>
+    internal virtual void ShuffleContinuations(int seed)
+    {
+    }
+
     /// <summary>
     /// What a request from the app missed: a ScrollIntoView, Focus or ScrollToRow whose key matched nothing, written
     /// to the debug output and printed by the headless script after the command that caused it, rather than

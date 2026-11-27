@@ -21,6 +21,19 @@ internal sealed class AppSynchronizationContext(int appThread, Action wake) : Sy
     private readonly int _appThread = appThread;
     private readonly Action _wake = wake;
     private int _running;
+    private Random? _shuffle;
+    private readonly List<(SendOrPostCallback Callback, object? State)> _held = [];
+    private long _lastArrival;
+
+    // How long held continuations wait for the rest of the running work's before they run anyway.
+    private static readonly TimeSpan QuietTime = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>
+    /// Runs what's queued in an order the seed picks, for a headless test: continuations are held until each piece
+    /// of running work has its own waiting (or none more comes for 50 ms), then run shuffled, so a stale load that
+    /// lands after a newer one shows up under some seed rather than never.
+    /// </summary>
+    public void Shuffle(int seed) => _shuffle = new Random(seed);
 
     /// <summary>
     /// The app's work still running: <c>async void</c> commands not yet returned and tasks given to
@@ -87,6 +100,11 @@ internal sealed class AppSynchronizationContext(int appThread, Action wake) : Sy
     /// <summary>Runs what was queued, on the app thread; true if anything ran.</summary>
     public bool RunQueued()
     {
+        if (_shuffle != null)
+        {
+            return RunShuffled(_shuffle);
+        }
+
         bool ran = false;
         while (_queued.TryDequeue(out (SendOrPostCallback Callback, object? State) item))
         {
@@ -96,4 +114,37 @@ internal sealed class AppSynchronizationContext(int appThread, Action wake) : Sy
 
         return ran;
     }
+
+    private bool RunShuffled(Random shuffle)
+    {
+        while (_queued.TryDequeue(out (SendOrPostCallback Callback, object? State) item))
+        {
+            _held.Add(item);
+            _lastArrival = System.Diagnostics.Stopwatch.GetTimestamp();
+        }
+
+        if (_held.Count == 0)
+        {
+            return false;
+        }
+
+        bool quiet = System.Diagnostics.Stopwatch.GetElapsedTime(_lastArrival) >= QuietTime;
+        if (_held.Count < Running && !quiet)
+        {
+            return false;
+        }
+
+        (SendOrPostCallback Callback, object? State)[] batch = [.. _held];
+        _held.Clear();
+        shuffle.Shuffle(batch);
+        foreach ((SendOrPostCallback callback, object? state) in batch)
+        {
+            callback(state);
+        }
+
+        return true;
+    }
+
+    /// <summary>Continuations held for a shuffled run, which settle waits for as it does running work.</summary>
+    public int Held => _held.Count;
 }

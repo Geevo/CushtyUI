@@ -441,7 +441,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
     private AppSynchronizationContext? _sync;
 
-    internal override int RunningWork => _sync?.Running ?? 0;
+    internal override int RunningWork => _sync == null ? 0 : _sync.Running + _sync.Held;
+
+    internal override void ShuffleContinuations(int seed) => _sync?.Shuffle(seed);
 
     /// <summary>
     /// Counts <paramref name="task"/> as the app's work until it ends, as an <c>async void</c> command is counted
