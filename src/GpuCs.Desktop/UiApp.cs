@@ -1256,6 +1256,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                         platformEvent.DeltaX,
                         platformEvent.DeltaY,
                         platformEvent.Modifiers,
+                        ui.Now,
                         out bool wheeled,
                         out TMsg wheelMessage))
                     {

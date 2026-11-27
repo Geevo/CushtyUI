@@ -267,7 +267,8 @@ public sealed partial class ElementTree<TMsg>
 
     /// <summary>
     /// A wheel over an element with <c>OnWheel</c> (or inside one). Returns true if one took it; false leaves it to
-    /// scroll containers.
+    /// scroll containers. One inside the scroller a run of wheel events is latched to (<see cref="Wheel"/>) is passed
+    /// over, so a fling down a page goes past a map or a terminal that comes under the pointer.
     /// </summary>
     public bool ElementWheel(
         int hitVisualId,
@@ -276,15 +277,27 @@ public sealed partial class ElementTree<TMsg>
         float dx,
         float dy,
         KeyModifiers modifiers,
+        double now,
         out bool deliver,
         out TMsg message)
     {
         deliver = false;
         message = default;
-        for (int node = HandlerAbove(NodeOf(hitVisualId), InputKind.Wheel);
+        int hit = NodeOf(hitVisualId);
+        if (!LatchedWheel(hit, now, out int latch))
+        {
+            latch = -1;
+        }
+
+        for (int node = HandlerAbove(hit, InputKind.Wheel);
             node >= 0;
             node = HandlerAbove(_nodes[node].Parent, InputKind.Wheel))
         {
+            if (latch >= 0 && node != latch && IsInside(node, latch))
+            {
+                continue;
+            }
+
             WheelState wheel = _inputs[node].Wheel!;
             wheel.Delta = new Vector2(dx, dy);
             wheel.Point = LocalPoint(node, PresentedRect(node), x, y);

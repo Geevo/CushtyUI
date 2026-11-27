@@ -5318,18 +5318,41 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return false;
     }
 
+    /// <summary>How long the wheel rests before its next event starts a new run (<see cref="Wheel"/>), in seconds.
+    /// </summary>
+    public const double WheelLatchRest = 0.5;
+
+    // The scroller the wheel's run began on, and when its last event came; -1 for none.
+    private int _wheelLatch = -1;
+    private long _wheelLatchKey;
+    private double _wheelLast = double.NegativeInfinity;
+
     /// <summary>
     /// Scrolls the scroll containers at and above <paramref name="hitVisualId"/>: each takes the part of the delta
     /// along the axes it scrolls, nearest first, and the rest goes on to the ones around it. A touchpad's scroll down
-    /// over a code block that scrolls sideways moves the page, and only its sideways part moves the block. Only sends
-    /// commands: the render thread animates the offsets.
+    /// over a code block that scrolls sideways moves the page, and only its sideways part moves the block. A run of
+    /// events less than <see cref="WheelLatchRest"/> apart stays on the scroller its first one moved while the
+    /// pointer is in it, so a fling down a page isn't caught by a list inside it that comes under the pointer. Only
+    /// sends commands: the render thread animates the offsets.
     /// </summary>
     public bool Wheel(int hitVisualId, float dx, float dy, double now)
     {
         _now = now;
         LastCommands = 0;
+        int start = NodeOf(hitVisualId);
+        bool latched = LatchedWheel(start, now, out int latch);
+        _wheelLast = now;
+        if (latched)
+        {
+            start = latch;
+        }
+        else
+        {
+            _wheelLatch = -1;
+        }
+
         bool scrolled = false;
-        for (int node = NodeOf(hitVisualId); node >= 0 && (dx != 0 || dy != 0); node = _nodes[node].Parent)
+        for (int node = start; node >= 0 && (dx != 0 || dy != 0); node = _nodes[node].Parent)
         {
             ScrollMode mode = _nodes[node].Layout.Scroll;
             float scrollX = (mode & ScrollMode.Horizontal) != 0 ? dx : 0;
@@ -5347,6 +5370,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             Send(CompositorCommand.Scroll(node + 1, scrollX, scrollY, now));
+            if (!scrolled && !latched)
+            {
+                _wheelLatch = node;
+                _wheelLatchKey = _nodes[node].Key;
+            }
+
             scrolled = true;
             if (turnsSideways)
             {
@@ -5365,6 +5394,21 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         return scrolled;
+    }
+
+    // The scroller this event's run is latched to: its run hasn't rested, the scroller is still there (not a removed
+    // one's slot taken by another element) and the pointer is still in it.
+    private bool LatchedWheel(int hit, double now, out int latch)
+    {
+        latch = _wheelLatch;
+        return latch >= 0
+            && now - _wheelLast < WheelLatchRest
+            && latch < _highWater
+            && _nodes[latch].Alive
+            && _nodes[latch].Key == _wheelLatchKey
+            && _nodes[latch].Layout.Scroll != ScrollMode.None
+            && hit >= 0
+            && IsInside(hit, latch);
     }
 
     private bool ScrollsDownAbove(int node)
