@@ -637,7 +637,20 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             return WaylandDragOut.Begin(surface, data, ended);
         }
 
-        return false; // X11, Windows and macOS: not done yet
+        if (VideoDriver == "x11")
+        {
+            uint properties = Sdl.SDL_GetWindowProperties(Handle);
+            long xWindow;
+            fixed (byte* nameText = Utf8("SDL.window.x11.window"))
+            {
+                xWindow = Sdl.SDL_GetNumberProperty(properties, nameText, 0);
+            }
+
+            nint display = GetPointer(properties, "SDL.window.x11.display");
+            return X11DragOut.Begin(display, (nint)xWindow, data, ended);
+        }
+
+        return false; // Windows and macOS: not done yet
     }
 
     /// <inheritdoc/>
