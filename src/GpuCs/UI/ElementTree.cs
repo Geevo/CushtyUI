@@ -6679,13 +6679,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     /// <summary>
     /// As <see cref="TryDismissOutside(int, out TMsg)"/>, closing every open menu the press is outside of at once: the
-    /// message is the outermost one's. <paramref name="insideMenu"/> is true when the press is in a menu that stays
-    /// open (a submenu's parent): it then goes on to what it hit. Dialogs are never closed from outside.
+    /// message is the outermost one's. <paramref name="goesOn"/> is true when the press then goes on to what it hit:
+    /// in a menu that stays open (a submenu's parent), or outside a popup placed at a point (a context menu), so a
+    /// right click on another row opens that row's menu and a left click selects it, as a file manager's do. A press
+    /// outside a popup beside its opener (a menu button's, a menu bar's) only closes it, or the opener would open it
+    /// again. Dialogs are never closed from outside.
     /// </summary>
-    public bool TryDismissOutside(int hitVisualId, out TMsg message, out bool insideMenu)
+    public bool TryDismissOutside(int hitVisualId, out TMsg message, out bool goesOn)
     {
         message = default;
-        insideMenu = false;
+        goesOn = false;
         int overlay = TopDismissible();
         if (overlay < 0 || _nodes[overlay].Modal)
         {
@@ -6713,13 +6716,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
             if (IsInside(hit, ancestor))
             {
-                insideMenu = _nodes[ancestor].MenuPart == MenuPart.Menu;
+                goesOn = _nodes[ancestor].MenuPart == MenuPart.Menu;
                 break;
             }
 
             target = ancestor;
         }
 
+        goesOn |= _nodes[target].HasPoint;
         message = _dismiss[target];
         return true;
     }

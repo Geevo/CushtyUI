@@ -131,8 +131,9 @@ means the dialog's element (`click "Refund" button`).
   Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral)`.
 - `ui.ComboBox(state, values, Changed, descriptions: labels)`: each value with what it's for beside it, muted.
 - `ui.Banner(kind, close).Begin()` with no text: the page's own words inside (a `Paragraph`), then actions.
-- Menus: `Menu`, `ContextMenu` (at the pointer, moved up to fit) and `SubMenu` hold `MenuItem`, `MenuCheck`,
-  `MenuSeparator` and `MenuHeading("Sort by")`, a muted heading over a group, lined up with the items' labels; a
+- Menus: `Menu`, `ContextMenu` (at the pointer, moved up to fit; a press outside goes on to what it's on) and
+  `SubMenu` hold `MenuItem`, `MenuCheck`, `MenuSeparator` and `MenuHeading("Sort by")`, a muted heading over a
+  group, lined up with the items' labels; a
   menu that may outgrow a short window takes `scroll: ScrollMode.Vertical` and is its items' height until it can't be.
 - Drags from other apps: `onFileDrop: DropCommand` on a target (on a dialog, its scrim too), `Drag.Files`/`Drag.Text`
   in the command;

@@ -154,21 +154,31 @@ public class ContextMenuAndShortcutTests
             host.Settle();
             await Assert.That((app.Archives, app.LastArg, app.MenuFor)).IsEqualTo((1, 5, -1));
 
-            // Escape closes; a right click outside an open menu only closes it.
+            // Escape closes it.
             host.ContextClick(x, y);
             host.Key(Keys.Escape);
             host.Settle();
             await Assert.That(app.MenuFor).IsEqualTo(-1);
+
+            // A press outside it closes it and goes on to what it's on, as a file manager's menu does: a right click
+            // on another row opens that row's menu in one click, and a left click on another row opens that row.
+            // Pressing outside only closed it, so each took two clicks.
             host.ContextClick(x, y);
-            host.ContextClick(host.Find("Message 1").Bounds.X + 5, host.Find("Message 1").Bounds.Y + 5);
             host.Settle();
-            await Assert.That(app.MenuFor).IsEqualTo(-1);
-            await Assert.That(app.Menus).IsEqualTo(3);
+            SemanticNode other = host.Find("Message 1");
+            float otherX = other.Bounds.X + 5, otherY = other.Bounds.Y + 5;
+            host.ContextClick(otherX, otherY);
+            host.Settle();
+            await Assert.That((app.MenuFor, app.Menus)).IsEqualTo((1, 4));
+            await Assert.That((Menu(host).Bounds.X, Menu(host).Bounds.Y)).IsEqualTo((otherX, otherY));
+            host.Click("Message 2");
+            host.Settle();
+            await Assert.That((app.MenuFor, app.Opens, app.LastArg)).IsEqualTo((-1, 1, 2));
 
             // Not on a disabled row.
             host.ContextClick("Message 3");
             await Assert.That(app.MenuFor).IsEqualTo(-1);
-            await Assert.That(app.Menus).IsEqualTo(3);
+            await Assert.That(app.Menus).IsEqualTo(4);
         }
     }
 

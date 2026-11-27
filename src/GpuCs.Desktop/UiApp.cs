@@ -954,18 +954,19 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                     }
 
                     int hit = ui.HitTest(platformEvent.X, platformEvent.Y);
-                    // A press outside an open popup closes it and goes no further.
+                    // A press outside an open popup closes it; outside a context menu or in a submenu's parent it
+                    // goes on to what it hit.
                     if (tree.CloseSelectOutside(hit))
                     {
                         break;
                     }
 
-                    if (tree.TryDismissOutside(hit, out TMsg dismiss, out bool insideMenu))
+                    if (tree.TryDismissOutside(hit, out TMsg dismiss, out bool goesOn))
                     {
                         Dispatch(ui, dismiss);
-                        if (!insideMenu)
+                        if (!goesOn)
                         {
-                            break; // a press in a submenu's parent closes the submenu and goes on
+                            break;
                         }
                     }
 
