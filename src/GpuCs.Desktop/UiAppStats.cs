@@ -35,6 +35,11 @@ public sealed class UiAppStats
     /// </summary>
     public int WindowShifts { get; internal set; }
 
+    /// <summary>
+    /// Passes described again because a container asked <c>Below</c> was laid out across a width it answered for.
+    /// </summary>
+    public int WidthRequeries { get; internal set; }
+
     /// <summary>Visual id of the element whose tooltip is shown, or -1.</summary>
     public int TooltipShownFor { get; internal set; } = -1;
 }

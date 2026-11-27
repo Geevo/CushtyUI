@@ -2536,6 +2536,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
     IElementInspector IInspected.Elements => Tree;
     ReadOnlySpan<float> IInspected.Breakpoints => _ui.Breakpoints;
+    (int Count, long Answers) IInspected.ContainerAnswers => (_ui.ContainerQueries, _ui.ContainerAnswers);
     long IInspected.AppRenderAllocatedBytes => RenderStats.AppRenderAllocatedBytes;
 
     /// <summary>Opens the inspector on this window in a window of its own (or raises the one open).</summary>
@@ -2660,8 +2661,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         _ui.CanDragOut = ui.CanDragOut;
         _ui.WindowCapabilities = ui.WindowCapabilities;
         _ui.FrameStyle = ui.FrameStyle;
-        // A pass can leave a virtualised list needing other rows (first layout, a resize): describe again.
-        // Twice is enough: the second pass is laid out at the sizes the first one settled.
+        // A pass can leave a virtualised list needing other rows (first layout, a resize), or a container asked
+        // Below laid out across the width it answered for: describe again. Twice is enough: the second pass is laid
+        // out at the sizes the first one settled.
         // One more drops a tooltip whose element this render removed.
         int windowPasses = 0;
         for (int pass = 0; pass < 3; pass++)
@@ -2684,12 +2686,22 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                 continue;
             }
 
-            if (!Tree.VirtualWindowsStale)
+            // A container asked Below was laid out across a width it answered for: its own layout is described now.
+            bool widthsStale = Tree.WidthQueriesStale;
+            if (!Tree.VirtualWindowsStale && !widthsStale)
             {
                 break;
             }
 
-            RenderStats.WindowShifts++;
+            if (widthsStale)
+            {
+                RenderStats.WidthRequeries++;
+            }
+            else
+            {
+                RenderStats.WindowShifts++;
+            }
+
             if (++windowPasses == 2)
             {
                 break;

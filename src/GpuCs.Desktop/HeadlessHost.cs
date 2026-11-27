@@ -1459,6 +1459,13 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     public ReadOnlySpan<float> Breakpoints => _app is IInspected inspected ? inspected.Breakpoints : [];
 
+    /// <summary>
+    /// The last render's container queries (<see cref="Element{TMsg}.Below"/>): how many there were, and their
+    /// answers mixed together, which changes where a container's layout does.
+    /// </summary>
+    public (int Count, long Answers) ContainerAnswers =>
+        _app is IInspected inspected ? inspected.ContainerAnswers : (0, 0);
+
     /// <summary>The window's elements as the inspector reads them, with the app's file and line for each.</summary>
     public IElementInspector Elements => _app is IInspected inspected
         ? inspected.Elements

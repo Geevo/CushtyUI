@@ -38,6 +38,9 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public int Position;            // index among siblings (identity of unkeyed elements)
     public int ChildCount;
     public long Path;               // identity path (set when the element is opened)
+    public Vector4 WidthAsks;       // the widths Below asked about on this element this pass, up to four
+    public int WidthAskCount;
+    public float WidthAnswered;     // the width those answers were given from
     public bool Virtual;
     public int VirtualCount;
     public float RowHeight;
@@ -188,10 +191,16 @@ internal static class ElementPath
     }
 }
 
-/// <summary>Supplies the realised row window of each virtualised list (the element tree, between passes).</summary>
+/// <summary>
+/// What the last layout said that a render asks about: the realised row window of each virtualised list, the width of
+/// an element asked <see cref="Element{TMsg}.Below"/> (the element tree, between passes).
+/// </summary>
 internal interface IVirtualWindows
 {
     VirtualWindow WindowFor(long path, int count, float stride, float viewportGuess);
+
+    // The width the element with this path was last laid out at, or NaN before it was asked about and laid out.
+    float LaidOutWidth(long path);
 
     // A tree's or table's list, found by its state: it describes its rows before the app keys it.
     VirtualWindow WindowFor(object control, int count, float stride, float viewportGuess);
@@ -425,6 +434,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         CharCount = 0;
         TrackCount = 0;
         ShortcutCount = 0;
+        ContainerAnswers = 0;
+        ContainerQueries = 0;
         HasFileDrag = false;
         WindowTitleText = null;
         InputCount = 0;
@@ -2742,6 +2753,43 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
 
     /// <summary>Closes this container, opened as it was made: the end of the <c>using</c> round it.</summary>
     public void Dispose() => _ui.Close(Index);
+
+    /// <summary>
+    /// Whether this container, open as it was made, is narrower than <paramref name="width"/> logical px, for a part
+    /// of a page that lays out by the room it's given rather than the window's (a container query):
+    /// <code>
+    /// using (Element&lt;Msg&gt; detail = ui.Card(key: "detail", grow: true))
+    /// {
+    ///     bool stacked = detail.Below(480);
+    ///     using (stacked ? ui.Column(gap: 12) : ui.Row(gap: 12)) { ... }
+    /// }
+    /// </code>
+    /// The answer is from the width it was last laid out at (before its first layout, the window's); where the layout
+    /// that follows crosses the width, the window is described again before it's shown. Ask inside its <c>using</c>,
+    /// once its key is set, up to four widths an element. The headless script's <c>sweep</c> finds the window widths
+    /// where an answer changes and checks the page each side of them.
+    /// </summary>
+    public bool Below(float width) => _ui.ElementBelow(Index, width);
+
+    /// <summary>
+    /// <paramref name="narrow"/> when this container is narrower than <paramref name="at"/> (<see cref="Below"/>),
+    /// else <paramref name="wide"/>.
+    /// </summary>
+    public T ByWidth<T>(float at, T narrow, T wide) => Below(at) ? narrow : wide;
+
+    /// <summary>
+    /// Three sizes of this container: <paramref name="narrow"/> under <paramref name="at"/>,
+    /// <paramref name="medium"/> under <paramref name="at2"/>, else <paramref name="wide"/>.
+    /// </summary>
+    public T ByWidth<T>(float at, T narrow, float at2, T medium, T wide)
+    {
+        if (Below(at))
+        {
+            return narrow;
+        }
+
+        return Below(at2) ? medium : wide;
+    }
 
     /// <summary>
     /// For a <see cref="Virtualize(int, float)"/> list open as it was made: the rows on screen, to describe from

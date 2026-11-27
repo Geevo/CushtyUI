@@ -16,6 +16,8 @@ internal interface IInspected
 {
     IElementInspector Elements { get; }
     ReadOnlySpan<float> Breakpoints { get; }
+    /// <summary>The last render's container queries (<c>Element.Below</c>): how many, answers mixed.</summary>
+    (int Count, long Answers) ContainerAnswers { get; }
     /// <summary>
     /// What the app's own Render calls have allocated so far, so alloc can say whose bytes they were.
     /// </summary>

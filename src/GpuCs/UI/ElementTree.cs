@@ -256,6 +256,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool HasResize;
         public bool HasMoved;           // a list of measured rows that says when its top row changes
         public Vector2 ReportedSize; // the size last sent with OnResize
+        public Vector4 WidthAsks;    // the widths the last render's Below asked about on it, and the width it answered
+        public int WidthAskCount;    // from: where a layout crosses one, the window is described again
+        public float WidthAnswered;
         public bool HasFileDrop;
         public bool IsParagraph;        // its children are spans: their text is laid out as its own
         public long KeptSpansVersion;   // a StyledText paragraph's text and looks when it last took its spans
@@ -1081,6 +1084,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _drops[index] = desc.Drop;
             node.HasResize = desc.HasResize;
             _resizes[index] = desc.Resize;
+            SyncWidthAsks(index, ref desc);
             node.HasMoved = desc.HasMoved;
             _moves[index] = desc.Moved;
             node.HasFileDrop = desc.HasFileDrop;
@@ -1915,6 +1919,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (node.Virtual)
         {
             _virtualByPath.Remove(node.Path);
+        }
+
+        if (node.WidthAskCount > 0)
+        {
+            _askedByPath.Remove(node.Path);
+            node.WidthAskCount = 0;
         }
 
         node.Virtual = false;

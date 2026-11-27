@@ -97,7 +97,9 @@ means the dialog's element (`click "Refund" button`).
   Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`
   (`padding: (0, 8, 0, 0)` or `new Edges(Top: 8)` for one side; `margin: new Edges(Top: 16)` for room above one child
   of a column, on top of its gap);
-  breakpoints `ui.Below(w)`, `ui.ByWidth(w, narrow, wide)`. Side by side when wide, stacked when narrow:
+  breakpoints `ui.Below(w)`, `ui.ByWidth(w, narrow, wide)`; by a container's own width, inside its using,
+  `using (Element<Msg> panel = ui.Column(key: "panel", grow: true)) { bool stacked = panel.Below(600); ... }`.
+  Side by side when wide, stacked when narrow:
   `ui.Row(gap: 16).Direction(narrow ? Axis.Column : Axis.Row)`, its columns `share: true` (stacked, each keeps
   its height). A value worked out from state goes in a local before the call: `bool stacked = ui.Below(900);` then
   `ui.Column(fillWidth: stacked, share: !stacked)`. What shrinks by default (an ellipsised or wrapping text, a growing

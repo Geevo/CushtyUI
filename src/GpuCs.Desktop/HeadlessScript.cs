@@ -87,7 +87,8 @@ public static class HeadlessScript
                                         shows a transition as it runs
           sweep [WxH...] [light|dark...] [shots=<dir>] [code... -code...]
                                         check at each size and theme (by default the smallest the window
-                                        allows and its own size, light and dark), with a shot of each in <dir>,
+                                        allows, each side of each width the layout changes at, the window's
+                                        or a container's, and its own size, light and dark), a shot of each in <dir>,
                                         then go back; fails as check does, each problem with its size and theme;
                                         an app with a theme of its own is checked in it alone, and says so
           diff <a.png> [b.png] [out=<diff.png>] [tolerance=N]
@@ -1135,6 +1136,69 @@ public static class HeadlessScript
         return order.ConvertAll(key => (key, counts[key].Line, counts[key].Count));
     }
 
+    // The window widths at which a container query's answer changes (the first width with the new answers), found by
+    // stepping the window from its least width to well past where it started and narrowing each change to a pixel.
+    // The window is put back as it was.
+    internal static List<float> ContainerBreakpoints(HeadlessHost host, float least, float start, float height)
+    {
+        const float Step = 16; // a container's width rarely turns back within this
+        var found = new List<float>();
+        if (host.ContainerAnswers.Count == 0)
+        {
+            return found;
+        }
+
+        float nowWidth = host.Ui.Width;
+        float nowHeight = host.Ui.Height;
+        float low = Math.Max(least, 200);
+        float high = Math.Max(start, 1600);
+        try
+        {
+            long AnswersAt(float width)
+            {
+                host.Resize(width, height);
+                return host.ContainerAnswers.Answers;
+            }
+
+            float previous = low;
+            long previousAnswers = AnswersAt(low);
+            while (previous < high)
+            {
+                float next = Math.Min(previous + Step, high);
+                long nextAnswers = AnswersAt(next);
+                if (nextAnswers != previousAnswers)
+                {
+                    // Where in (previous, next] it changed: the first width with answers other than previous's.
+                    float before = previous;
+                    float after = next;
+                    while (after - before > 1)
+                    {
+                        float middle = MathF.Floor((before + after) / 2);
+                        if (AnswersAt(middle) == previousAnswers)
+                        {
+                            before = middle;
+                        }
+                        else
+                        {
+                            after = middle;
+                        }
+                    }
+
+                    found.Add(after);
+                }
+
+                previous = next;
+                previousAnswers = nextAnswers;
+            }
+        }
+        finally
+        {
+            host.Resize(nowWidth, nowHeight);
+        }
+
+        return found;
+    }
+
     // check at each size and theme, a shot of each when asked, then back to where it was.
     private static void Sweep(HeadlessHost root, List<string> words, TextWriter output)
     {
@@ -1187,6 +1251,19 @@ public static class HeadlessScript
                     if (width >= minWidth && !sizes.Exists(size => size.W == width))
                     {
                         sizes.Add((width, startHeight));
+                    }
+                }
+            }
+
+            // Just under and at each window width where a container's layout changes (Element.Below), found by
+            // resizing the window.
+            foreach (float width in ContainerBreakpoints(host, Math.Max(minWidth, 1), startWidth, startHeight))
+            {
+                foreach (float near in (float[])[width - 1, width])
+                {
+                    if (!sizes.Exists(size => size.W == near))
+                    {
+                        sizes.Add((near, startHeight));
                     }
                 }
             }

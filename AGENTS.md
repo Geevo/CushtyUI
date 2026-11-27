@@ -33,9 +33,10 @@ The loop for a page you wrote:
 
 1. `check`: unnamed controls, text past its box, content cut off, targets under 24 px, contrast under
    4.5:1, rows with no key and more, one line a problem with `file:line` and a fix in the framework's calls.
-2. `sweep`: `check` at the window's smallest size, each side of each breakpoint (`ui.Below`, `ui.ByWidth`)
-   and its own size, light and dark. A layout breaks most often at a breakpoint itself. A state the page reaches
-   by input (an error shown, a dialog open) is checked by getting there first: `click "Invite"; sweep`.
+2. `sweep`: `check` at the window's smallest size, each side of each breakpoint (`ui.Below`, `ui.ByWidth`,
+   a container's `panel.Below`) and its own size, light and dark. A layout breaks most often at a breakpoint
+   itself. A state the page reaches by input (an error shown, a dialog open) is checked by getting there first:
+   `click "Invite"; sweep`.
 3. `shot page.png`, or `shot part.png "Order" group` for one element scrolled into view, then look at the
    picture. `check` passes pages that look wrong: a tile alone on a line, two labels touching.
 4. `tree "name" depth=2` and `find "name"` say where an element is, how big, and the line that made it.
@@ -77,7 +78,8 @@ warning means the build isn't on gpu-cs's own native libraries: in a worktree, l
   `{x.ToString(...)}`, which makes a string each render (GPUCS001 says so).
 - Equal columns: `share: true`. Content-sized growth: `grow: true`. A fixed width that may give way: `shrink: true`.
 - A layout that changes with the window: `ui.Below(1200)` or `ui.ByWidth(1200, narrow, wide)`, so `sweep`
-  knows the breakpoint.
+  knows the breakpoint. One that changes with the room its container is given (a panel beside a sidebar):
+  `panel.Below(600)` on the container, open in its `using`, which `sweep` finds too.
 - Name every control a screen reader would meet: its own text, `label: "..."` or `.LabelledBy(key)`.
 
 ## Writing code people can read
