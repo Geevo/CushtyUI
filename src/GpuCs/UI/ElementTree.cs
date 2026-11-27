@@ -1925,6 +1925,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _hovered = -1;
         }
 
+        if (_hoverHeldIn == index)
+        {
+            _hoverHeldIn = -1;
+        }
+
         if (_pointerHit == index)
         {
             _pointerHit = -1;
@@ -5162,10 +5167,32 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public int HoveredVisualId => _hovered < 0 ? -1 : _hovered + 1;
     public int PressedVisualId => _pressed < 0 ? -1 : _pressed + 1;
 
+    // The menu or list whose hover a key cleared, as the keyboard moved its focus off what the pointer rests on, or
+    // -1: two items lit, one by the pointer and one by the keyboard, would leave which one Enter takes unclear.
+    private int _hoverHeldIn = -1;
+
+    // A key moved the focus inside a menu or list: its item under the pointer stops looking hovered until the pointer
+    // moves, as GTK, Qt and the web do.
+    private void HoldHover(int container)
+    {
+        if (_hovered < 0 || !IsInside(_hovered, container))
+        {
+            return;
+        }
+
+        int old = _hovered;
+        _hovered = -1;
+        _hoverHeldIn = container;
+        _hoverHandover = false;
+        SyncInteraction(old);
+    }
+
     /// <summary>
-    /// Pointer moved; <paramref name="hitVisualId"/> is the top-most presented visual under it (or -1).
+    /// Pointer moved; <paramref name="hitVisualId"/> is the top-most presented visual under it (or -1). With
+    /// <paramref name="still"/> the pointer hasn't moved but what is under it may have (content scrolled, the window
+    /// described again): a hover a key cleared in a menu or list stays cleared while it is over that one still.
     /// </summary>
-    public bool PointerMove(int hitVisualId, double now)
+    public bool PointerMove(int hitVisualId, double now, bool still = false)
     {
         _now = now;
         LastCommands = 0;
@@ -5180,6 +5207,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _tooltipOwner = TooltipAbove(hit);
         int target = FindUp(hit, pressable: false);
         bool revealed = Reveal(RevealGroupAt(hit));
+        if (_hoverHeldIn >= 0)
+        {
+            if (still && target >= 0 && IsInside(target, _hoverHeldIn))
+            {
+                target = -1;
+            }
+            else
+            {
+                _hoverHeldIn = -1;
+            }
+        }
+
         if (target == _hovered)
         {
             return revealed;
@@ -7157,6 +7196,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return false; // a calendar's or picker's keys are its own
         }
 
+        int focused = _focused;
+        bool handled = MenuKeyIn(menu, key, shift, now);
+        if (_focused != focused)
+        {
+            HoldHover(menu);
+        }
+
+        return handled;
+    }
+
+    private bool MenuKeyIn(int menu, int key, bool shift, double now)
+    {
         _now = now;
         LastCommands = 0;
         bool inside = _focused >= 0 && IsInside(_focused, menu);

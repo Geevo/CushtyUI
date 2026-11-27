@@ -312,6 +312,7 @@ public sealed partial class ElementTree<TMsg>
         }
 
         FocusRow(list, target, quiet: false);
+        HoldHover(list);
         return true;
     }
 

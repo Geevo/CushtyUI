@@ -817,7 +817,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                 }
 
                 int hovered = tree.HoveredVisualId;
-                tree.PointerMove(ui.HitTest(_pointerX, _pointerY), ui.Now);
+                tree.PointerMove(ui.HitTest(_pointerX, _pointerY), ui.Now, still: true);
                 RenderStats.HoverRefreshes++;
                 if (tree.HoveredVisualId != hovered)
                 {
