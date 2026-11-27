@@ -55,4 +55,23 @@ public interface IWindowControls
     /// for one, before it asks: false where the platform has no drag source.
     /// </summary>
     bool CanDragOut => false;
+
+    /// <summary>
+    /// What the system lets the window do, where it says (a Wayland compositor's <c>wm_capabilities</c>); all of it
+    /// elsewhere. <c>ui.WindowButtons()</c> draws no minimise or maximise button the window can't use.
+    /// </summary>
+    WindowCapabilities Capabilities => WindowCapabilities.All;
+}
+
+/// <summary>What the system lets a window do (a Wayland compositor's <c>xdg_toplevel.wm_capabilities</c>).</summary>
+[Flags]
+public enum WindowCapabilities : byte
+{
+    None = 0,
+    /// <summary>The system's window menu on a right click of the title bar.</summary>
+    WindowMenu = 1,
+    Maximize = 2,
+    Fullscreen = 4,
+    Minimize = 8,
+    All = WindowMenu | Maximize | Fullscreen | Minimize,
 }

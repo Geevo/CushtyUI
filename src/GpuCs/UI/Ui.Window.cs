@@ -34,6 +34,13 @@ public sealed partial class Ui<TMsg>
     public bool CanDragOut { get; internal set; }
 
     /// <summary>
+    /// What the system lets this window do (a Wayland compositor's <c>wm_capabilities</c>), all of it where the system
+    /// doesn't say. <see cref="WindowButtons"/> leaves out a minimise or maximise button the window can't use. Set by
+    /// the host before each pass.
+    /// </summary>
+    public WindowCapabilities WindowCapabilities { get; internal set; } = WindowCapabilities.All;
+
+    /// <summary>
     /// How the desktop draws its windows' frames, which <see cref="TitleBar"/> and <see cref="WindowButtons"/> follow:
     /// KWin's Breeze under Plasma, libadwaita's elsewhere (<see cref="FrameStyle.Current"/>). Set by the host.
     /// </summary>
@@ -114,7 +121,8 @@ public sealed partial class Ui<TMsg>
     /// tooltip. The host does what they say: close asks the app as the system's close button does
     /// (<c>OnCloseRequested</c>). Tab skips them and a click leaves the focus where it was, as with the system's;
     /// Alt+Space opens the window menu. <paramref name="minimize"/> and <paramref name="maximize"/> false leave those
-    /// out, for a window that can't. Nothing when the window has the system's frame.
+    /// out, for a window that can't, and so does a system that won't (<see cref="WindowCapabilities"/>: a tiling
+    /// Wayland compositor that has no minimise). Nothing when the window has the system's frame.
     /// </summary>
     public void WindowButtons(
         TitleBarSide side = TitleBarSide.End, bool minimize = true, bool maximize = true,
@@ -126,6 +134,8 @@ public sealed partial class Ui<TMsg>
             return;
         }
 
+        minimize &= (WindowCapabilities & WindowCapabilities.Minimize) != 0;
+        maximize &= (WindowCapabilities & WindowCapabilities.Maximize) != 0;
         FrameStyle style = FrameStyle;
         WindowPart[] parts = side == TitleBarSide.Start ? style.ButtonsStart : style.ButtonsEnd;
         int shown = 0;

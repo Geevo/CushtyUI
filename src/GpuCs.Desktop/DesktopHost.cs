@@ -217,6 +217,13 @@ public static class DesktopHost
                     bool stateChanged = platformEvent.Kind
                         is PlatformEventKind.Activated
                         or PlatformEventKind.Deactivated;
+                    WindowCapabilities capabilities = target.Window.Capabilities;
+                    if (capabilities != target.WasCapabilities)
+                    {
+                        stateChanged = true; // the compositor's wm_capabilities: the buttons follow
+                        target.WasCapabilities = capabilities;
+                    }
+
                     if (platformEvent.Kind is PlatformEventKind.Resized
                         or PlatformEventKind.Shown
                         or PlatformEventKind.WindowStateChanged

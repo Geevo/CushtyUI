@@ -1,0 +1,78 @@
+using GpuCs.Desktop;
+using GpuCs.Platform;
+using GpuCs.Platform.Sdl3;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+/// <summary>
+/// A window's own title bar draws no button the system won't act on: a Wayland compositor's
+/// <c>xdg_toplevel.wm_capabilities</c> without minimise (a tiling one) leaves the minimise button out.
+/// </summary>
+public class WindowCapabilitiesTests
+{
+    private enum Act { Share }
+
+    private sealed class FramedApp : UiApp<Act>
+    {
+        protected override void Render(Ui<Act> ui)
+        {
+            using (ui.TitleBar().Key(1).Begin())
+            {
+                ui.Text("Notes").Key(1).Grow().Padding(12, 0);
+                ui.WindowButtons();
+            }
+        }
+
+        protected override void Update(UiContext ui, Act message)
+        {
+        }
+    }
+
+    private static bool Has(HeadlessHost host, string name) => host.Dump().Contains($"\"{name}\"");
+
+    // The buttons were drawn whatever the compositor said, and a click on minimise did nothing where it can't.
+    [Test]
+    public async Task TheButtonsFollowWhatTheCompositorAllows()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FramedApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = 600,
+            Height = 200,
+            Fonts = fonts,
+            Frame = WindowFrame.Custom,
+            FrameStyle = FrameStyle.Breeze([]),
+        });
+        host.Settle();
+        await Assert.That((Has(host, "Minimize"), Has(host, "Maximize"), Has(host, "Close")))
+            .IsEqualTo((true, true, true));
+
+        host.WindowControls.Capabilities = WindowCapabilities.WindowMenu | WindowCapabilities.Maximize;
+        host.Settle();
+        await Assert.That((Has(host, "Minimize"), Has(host, "Maximize"), Has(host, "Close")))
+            .IsEqualTo((false, true, true));
+
+        host.WindowControls.Capabilities = WindowCapabilities.None;
+        host.Settle();
+        await Assert.That((Has(host, "Minimize"), Has(host, "Maximize"), Has(host, "Close")))
+            .IsEqualTo((false, false, true));
+
+        host.WindowControls.Capabilities = WindowCapabilities.All;
+        host.Settle();
+        await Assert.That((Has(host, "Minimize"), Has(host, "Maximize"))).IsEqualTo((true, true));
+    }
+
+    // The protocol's values: window_menu 1, maximize 2, fullscreen 3, minimize 4; one it doesn't know is passed over.
+    [Test]
+    public async Task TheCompositorsValuesReadAsFlags()
+    {
+        await Assert.That(WindowMove.ParseCapabilities([1, 2, 3, 4])).IsEqualTo(WindowCapabilities.All);
+        await Assert.That(WindowMove.ParseCapabilities([2, 1, 9])).IsEqualTo(
+            WindowCapabilities.Maximize | WindowCapabilities.WindowMenu);
+        await Assert.That(WindowMove.ParseCapabilities([4])).IsEqualTo(WindowCapabilities.Minimize);
+        await Assert.That(WindowMove.ParseCapabilities([])).IsEqualTo(WindowCapabilities.None);
+    }
+}

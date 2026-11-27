@@ -2617,6 +2617,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         _ui.WindowMaximized = ui.IsMaximized;
         _ui.WindowActive = ui.IsActive;
         _ui.CanDragOut = ui.CanDragOut;
+        _ui.WindowCapabilities = ui.WindowCapabilities;
         _ui.FrameStyle = ui.FrameStyle;
         // A pass can leave a virtualised list needing other rows (first layout, a resize): describe again.
         // Twice is enough: the second pass is laid out at the sizes the first one settled.

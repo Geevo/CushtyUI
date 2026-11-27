@@ -331,6 +331,11 @@ internal static unsafe class WindowMove
 
             s_sdlConfigure = (delegate* unmanaged<nint, nint, int, int, nint, void>)((void**)sdl)[0];
             s_toplevelListener[0] = (delegate* unmanaged<nint, nint, int, int, nint, void>)&OnToplevelConfigure;
+            if (events == 4)
+            {
+                s_sdlCapabilities = (delegate* unmanaged<nint, nint, nint, void>)((void**)sdl)[3];
+                s_toplevelListener[3] = (delegate* unmanaged<nint, nint, nint, void>)&OnWmCapabilities;
+            }
         }
         else if (((void**)sdl)[0] != s_sdlConfigure)
         {
@@ -437,6 +442,85 @@ internal static unsafe class WindowMove
         FramedWindows.TryGetValue(toplevel, out Sdl3Window? window);
         window?.OnConfigure(ref width, ref height, floating, resizing);
         s_sdlConfigure(data, toplevel, width, height, states);
+    }
+
+    private static delegate* unmanaged<nint, nint, nint, void> s_sdlCapabilities;
+
+    // xdg_toplevel.wm_capabilities(array of uint32): what the compositor lets the window do, sent as the toplevel is
+    // made and again when it changes. SDL's handler first, as it keeps them too (a minimise it would refuse).
+    [UnmanagedCallersOnly]
+    private static void OnWmCapabilities(nint data, nint toplevel, nint capabilities)
+    {
+        s_sdlCapabilities(data, toplevel, capabilities);
+        if (capabilities == 0 || !FramedWindows.TryGetValue(toplevel, out Sdl3Window? window))
+        {
+            return;
+        }
+
+        nuint size = *(nuint*)capabilities;
+        uint* values = *(uint**)(capabilities + (2 * sizeof(nuint)));
+        window.OnCapabilities(ParseCapabilities(new ReadOnlySpan<uint>(values, (int)(size / 4))));
+    }
+
+    /// <summary>
+    /// <c>xdg_toplevel.wm_capabilities</c>' values as flags: window_menu 1, maximize 2, fullscreen 3, minimize 4.
+    /// </summary>
+    internal static WindowCapabilities ParseCapabilities(ReadOnlySpan<uint> values)
+    {
+        WindowCapabilities capabilities = WindowCapabilities.None;
+        foreach (uint value in values)
+        {
+            capabilities |= value switch
+            {
+                1 => WindowCapabilities.WindowMenu,
+                2 => WindowCapabilities.Maximize,
+                3 => WindowCapabilities.Fullscreen,
+                4 => WindowCapabilities.Minimize,
+                _ => WindowCapabilities.None,
+            };
+        }
+
+        return capabilities;
+    }
+
+    // Where SDL 3.4 keeps what it heard before the hook went in (the first wm_capabilities comes before the first
+    // configure, which SDL takes in SDL_ShowWindow): SDL_Window's props and internal, and in SDL_WindowData its
+    // sdlwindow, surface, xdg surface and toplevel, shell surface type and wm_caps, x64 and arm64 alike.
+    private const int SdlWindowProps = 376, SdlWindowInternal = 392;
+    private const int DataSurface = 16, DataXdgSurface = 56, DataToplevel = 64, DataShellType = 88, DataCaps = 96;
+    private const int ShellXdgToplevel = 1; // WAYLAND_SHELL_SURFACE_TYPE_XDG_TOPLEVEL
+
+    /// <summary>
+    /// What the compositor said the window may do before <see cref="HookToplevel"/>, read from SDL's own window, or
+    /// null where SDL's isn't laid out as this expects: every pointer it knows is checked first.
+    /// </summary>
+    public static WindowCapabilities? SdlCapabilities(nint sdlWindow, nint surface, nint xdgSurface, nint toplevel)
+    {
+        if (sdlWindow == 0 || surface == 0 || xdgSurface == 0 || toplevel == 0 || sizeof(nint) != 8)
+        {
+            return null;
+        }
+
+        byte* window = (byte*)sdlWindow;
+        if (*(uint*)window != Sdl.SDL_GetWindowID(sdlWindow)
+            || *(uint*)(window + SdlWindowProps) != Sdl.SDL_GetWindowProperties(sdlWindow))
+        {
+            return null;
+        }
+
+        byte* data = *(byte**)(window + SdlWindowInternal);
+        if (data == null
+            || *(nint*)data != sdlWindow
+            || *(nint*)(data + DataSurface) != surface
+            || *(nint*)(data + DataXdgSurface) != xdgSurface
+            || *(nint*)(data + DataToplevel) != toplevel
+            || *(int*)(data + DataShellType) != ShellXdgToplevel)
+        {
+            return null;
+        }
+
+        uint caps = *(uint*)(data + DataCaps);
+        return caps > (uint)WindowCapabilities.All ? null : (WindowCapabilities)caps;
     }
 
     /// <summary>

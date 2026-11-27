@@ -629,6 +629,19 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     }
 
     /// <inheritdoc/>
+    public WindowCapabilities Capabilities { get; private set; } = WindowCapabilities.All;
+
+    /// <summary>The compositor changed what the window may do: the app hears it at the next event.</summary>
+    internal void OnCapabilities(WindowCapabilities capabilities)
+    {
+        if (capabilities != Capabilities)
+        {
+            Capabilities = capabilities;
+            WakePlain();
+        }
+    }
+
+    /// <inheritdoc/>
     public bool CanDragOut => VideoDriver switch
     {
         "wayland" => WaylandDragOut.Available,
@@ -922,6 +935,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         {
             _toplevel = toplevel;
             nint xdgSurface = GetPointer(properties, "SDL.window.wayland.xdg_surface");
+            nint surface = GetPointer(properties, "SDL.window.wayland.surface");
+            Capabilities = WindowMove.SdlCapabilities(Handle, surface, xdgSurface, toplevel) ?? WindowCapabilities.All;
             if (WindowMove.HookSurface(xdgSurface, this))
             {
                 XdgSurface = xdgSurface;

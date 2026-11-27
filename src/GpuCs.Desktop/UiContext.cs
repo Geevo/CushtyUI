@@ -221,6 +221,12 @@ public sealed class UiContext : ICompositorSink
     /// </summary>
     public bool CanDragOut => WindowControls?.CanDragOut ?? false;
 
+    /// <summary>
+    /// What the system lets this window do, as a Wayland compositor says (<c>wm_capabilities</c>); all of it where the
+    /// system doesn't say. <c>ui.WindowButtons()</c> follows it.
+    /// </summary>
+    public WindowCapabilities WindowCapabilities => WindowControls?.Capabilities ?? WindowCapabilities.All;
+
     /// <summary>A drag out began in this pass: the app ends its press before the next event.</summary>
     internal bool DragOutBegun { get; set; }
 

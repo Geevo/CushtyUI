@@ -22,6 +22,8 @@ internal sealed class DesktopWindow
     public bool HadEvents;
     /// <summary>Whether it was maximized when the app last heard (a change sends WindowStateChanged).</summary>
     public bool WasMaximized;
+    /// <summary>What the system let it do when the app last heard (a change sends WindowStateChanged).</summary>
+    public WindowCapabilities WasCapabilities = WindowCapabilities.All;
     public DesktopApp App => Handle.App;
 }
 
