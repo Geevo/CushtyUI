@@ -210,6 +210,41 @@ public sealed class HeadlessTextInput : ITextInputHost
 
     public int GetClipboardText(ref char[] buffer) => Read(Clipboard, ref buffer);
 
+    private char[] _primary = new char[256];
+    private int _primaryLength;
+
+    /// <summary>
+    /// The primary selection: what the app last offered, or what a test put there as another app would. Kept as
+    /// characters, so offering it allocates nothing.
+    /// </summary>
+    public string PrimarySelection
+    {
+        get => new(_primary, 0, _primaryLength);
+        set => SetPrimarySelection(value);
+    }
+
+    public void SetPrimarySelection(ReadOnlySpan<char> text)
+    {
+        if (_primary.Length < text.Length)
+        {
+            _primary = new char[Math.Max(_primary.Length * 2, text.Length)];
+        }
+
+        text.CopyTo(_primary);
+        _primaryLength = text.Length;
+    }
+
+    public int GetPrimarySelection(ref char[] buffer)
+    {
+        if (buffer.Length < _primaryLength)
+        {
+            buffer = new char[_primaryLength];
+        }
+
+        _primary.AsSpan(0, _primaryLength).CopyTo(buffer);
+        return _primaryLength;
+    }
+
     public int GetClipboardHtml(ref char[] buffer) => Read(ClipboardHtml, ref buffer);
 
     private static int Read(string text, ref char[] buffer)
@@ -1157,6 +1192,31 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         {
             Kind = PlatformEventKind.PointerUp,
             Button = PointerButton.Right,
+            X = x,
+            Y = y,
+            Clicks = 1,
+        });
+        Pump();
+    }
+
+    /// <summary>
+    /// Moves to (x, y) and presses and releases the middle button (Linux's paste of the primary selection), and pumps.
+    /// </summary>
+    public void MiddleClick(float x, float y)
+    {
+        Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
+        Post(new PlatformEvent
+        {
+            Kind = PlatformEventKind.PointerDown,
+            Button = PointerButton.Middle,
+            X = x,
+            Y = y,
+            Clicks = 1,
+        });
+        Post(new PlatformEvent
+        {
+            Kind = PlatformEventKind.PointerUp,
+            Button = PointerButton.Middle,
             X = x,
             Y = y,
             Clicks = 1,

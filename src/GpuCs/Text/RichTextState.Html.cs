@@ -123,54 +123,91 @@ public sealed partial class RichTextState
     /// <summary>The selection as plain text (as <see cref="ToPlainText"/>).</summary>
     public string SelectedText() => HasSelection ? WritePlain(SelectionStart, SelectionEnd) : "";
 
-    private string WritePlain(int rangeStart, int rangeEnd)
+    /// <summary>
+    /// The selection as plain text into <paramref name="buffer"/> (grown if needed), its length: as
+    /// <see cref="SelectedText()"/>, with nothing allocated once the buffer and this editor's own are big enough.
+    /// </summary>
+    public int SelectedText(ref char[] buffer)
     {
-        var html = new StringBuilder(rangeEnd - rangeStart + 16);
+        if (!HasSelection)
+        {
+            return 0;
+        }
+
+        StringBuilder plain = WritePlainInto(SelectionStart, SelectionEnd);
+        if (buffer.Length < plain.Length)
+        {
+            buffer = new char[Math.Max(buffer.Length * 2, plain.Length)];
+        }
+
+        plain.CopyTo(0, buffer, plain.Length);
+        return plain.Length;
+    }
+
+    private StringBuilder? _plain;
+
+    private string WritePlain(int rangeStart, int rangeEnd) => WritePlainInto(rangeStart, rangeEnd).ToString();
+
+    // The range as plain text, in a builder this editor keeps: lists' markers and quotes' "> " written out.
+    private StringBuilder WritePlainInto(int rangeStart, int rangeEnd)
+    {
+        StringBuilder plain = _plain ??= new StringBuilder(rangeEnd - rangeStart + 16);
+        plain.Clear();
         int firstBlock = BlockOf(rangeStart), lastBlock = BlockOf(rangeEnd);
         for (int blockIndex = firstBlock; blockIndex <= lastBlock; blockIndex++)
         {
             int start = Math.Max(rangeStart, BlockStart(blockIndex)), end = Math.Min(rangeEnd, _blockEnd[blockIndex]);
             if (blockIndex > firstBlock)
             {
-                html.Append('\n');
+                plain.Append('\n');
             }
 
             RichBlock block = Block(blockIndex);
-            string prefix = PlainPrefix(blockIndex, block);
-            html.Append(prefix);
+            int prefixStart = plain.Length;
+            AppendPlainPrefix(plain, blockIndex, block);
+            int prefixLength = plain.Length - prefixStart;
             for (int i = start; i < end; i++)
             {
                 char character = _text[i];
                 if (character == LineBreak)
                 {
-                    html.Append('\n');
+                    plain.Append('\n');
                     if (block.Kind == RichBlockKind.Quote)
                     {
-                        html.Append("> ");
+                        plain.Append("> ");
                     }
                     else if (block.IsList)
                     {
-                        html.Append(' ', prefix.Length);
+                        plain.Append(' ', prefixLength);
                     }
                 }
                 else
                 {
-                    html.Append(character == ' ' ? ' ' : character);
+                    plain.Append(character == '\u00A0' ? ' ' : character);
                 }
             }
         }
 
-        return html.ToString();
+        return plain;
     }
 
-    private string PlainPrefix(int blockIndex, RichBlock block) => block.Kind switch
+    private void AppendPlainPrefix(StringBuilder plain, int blockIndex, RichBlock block)
     {
-        RichBlockKind.Bullet => new string(' ', block.Level * 2) + "- ",
-        RichBlockKind.Numbered =>
-            new string(' ', block.Level * 3) + ListNumber(blockIndex).ToString(CultureInfo) + ". ",
-        RichBlockKind.Quote => "> ",
-        _ => "",
-    };
+        switch (block.Kind)
+        {
+            case RichBlockKind.Bullet:
+                plain.Append(' ', block.Level * 2).Append("- ");
+                break;
+            case RichBlockKind.Numbered:
+                plain.Append(' ', block.Level * 3);
+                plain.Append(CultureInfo, $"{ListNumber(blockIndex)}");
+                plain.Append(". ");
+                break;
+            case RichBlockKind.Quote:
+                plain.Append("> ");
+                break;
+        }
+    }
 
     private static readonly System.Globalization.CultureInfo CultureInfo =
         System.Globalization.CultureInfo.InvariantCulture;

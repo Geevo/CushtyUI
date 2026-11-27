@@ -4,7 +4,8 @@
 #
 #   WAYLAND_DISPLAY=<nested socket> eng/kwin-fake-input.py "move 620 354" click "key 29 1" "sleep 0.2" ...
 #
-# move x y: absolute, in the compositor's logical pixels. click: the left button down and up; down and up, each alone.
+# move x y: absolute, in the compositor's logical pixels. click: the left button down and up; down and up, each alone;
+# middle: the middle button down and up.
 # drag x0 y0 x1 y1 steps ms: moves in that many steps, ms apart (with the button held, a drag). key code state: a
 # Linux key code (29 left Ctrl, 42 left Shift) pressed (1) or released (0). Run the nested KWin with its own
 # XDG_CONFIG_HOME and D-Bus session, or it writes into your real KWin config.
@@ -50,6 +51,9 @@ for cmd in sys.argv[1:]:
     elif a[0] == "click":
         send(fake, 2, struct.pack("<II", 0x110, 1)); sync(); time.sleep(0.05)
         send(fake, 2, struct.pack("<II", 0x110, 0))
+    elif a[0] == "middle":
+        send(fake, 2, struct.pack("<II", 0x112, 1)); sync(); time.sleep(0.05)
+        send(fake, 2, struct.pack("<II", 0x112, 0))
     elif a[0] == "down": send(fake, 2, struct.pack("<II", 0x110, 1))
     elif a[0] == "up": send(fake, 2, struct.pack("<II", 0x110, 0))
     elif a[0] == "drag":

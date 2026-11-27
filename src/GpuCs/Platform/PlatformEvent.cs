@@ -203,6 +203,15 @@ public interface ITextInputHost
     /// Reads HTML from the clipboard into <paramref name="buffer"/>; returns the length, 0 when there is none.
     /// </summary>
     int GetClipboardHtml(ref char[] buffer) => 0;
+    /// <summary>
+    /// Offers <paramref name="text"/> as the primary selection, the text a middle click pastes on Linux: what was last
+    /// selected, in this app or another. Nothing where there is none (Windows, macOS).
+    /// </summary>
+    void SetPrimarySelection(ReadOnlySpan<char> text) { }
+    /// <summary>
+    /// Reads the primary selection into <paramref name="buffer"/> (grown if needed); returns the length, 0 if empty.
+    /// </summary>
+    int GetPrimarySelection(ref char[] buffer) => 0;
     /// <summary>The pointer's shape over the window.</summary>
     void SetCursor(PointerCursor cursor) { }
 }

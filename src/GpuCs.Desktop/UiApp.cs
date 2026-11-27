@@ -993,6 +993,23 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                         break;
                     }
 
+                    if (platformEvent.Button == PointerButton.Middle)
+                    {
+                        // Over a field: the caret there and the primary selection pasted (Linux).
+                        EditResult pasted = tree.PastePrimary(
+                            hit, platformEvent.X, platformEvent.Y, ui.TextInput, ui.Snapshot, ui.Now);
+                        if (pasted == EditResult.TextChanged)
+                        {
+                            _invalid = true;
+                            if (tree.TryFocusedChange(out TMsg pastedChange))
+                            {
+                                Dispatch(ui, pastedChange);
+                            }
+                        }
+
+                        break;
+                    }
+
                     if (platformEvent.Button is PointerButton.Back or PointerButton.Forward)
                     {
                         // A side button is the key of the same name, so one shortcut takes both.
@@ -1544,6 +1561,30 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         }
 
         SyncTextInput(ui);
+        if (platformEvent.Kind
+            is PlatformEventKind.PointerDown
+            or PlatformEventKind.PointerUp
+            or PlatformEventKind.KeyDown)
+        {
+            OfferPrimarySelection(tree, ui);
+        }
+    }
+
+    private char[] _primary = [];
+
+    // A selection finished by this event is offered as the primary selection, the text a middle click pastes.
+    private void OfferPrimarySelection(ElementTree<TMsg> tree, UiContext ui)
+    {
+        if (ui.TextInput == null)
+        {
+            return;
+        }
+
+        int length = tree.TakePrimarySelection(ref _primary);
+        if (length > 0)
+        {
+            ui.TextInput.SetPrimarySelection(_primary.AsSpan(0, length));
+        }
     }
 
     // The pointer moved onto (or off) an element with a tooltip: hide the shown one and time the next.

@@ -449,6 +449,12 @@ internal static unsafe partial class Sdl
     public static partial byte* SDL_GetClipboardText();
 
     [LibraryImport(Lib)]
+    public static partial byte SDL_SetPrimarySelectionText(byte* text);
+
+    [LibraryImport(Lib)]
+    public static partial byte* SDL_GetPrimarySelectionText();
+
+    [LibraryImport(Lib)]
     public static partial byte SDL_OpenURL(byte* url);
 
     [LibraryImport(Lib)]

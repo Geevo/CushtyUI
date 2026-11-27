@@ -1289,6 +1289,34 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
 
     public void SetClipboardText(ReadOnlySpan<char> text)
     {
+        fixed (byte* utf8 = Utf8Z(text))
+        {
+            Sdl.SDL_SetClipboardText(utf8);
+        }
+    }
+
+    // Wayland's and X11's: elsewhere SDL keeps one of its own, which a middle click there would paste, as no app does.
+    private bool HasPrimarySelection => VideoDriver is "wayland" or "x11";
+
+    public void SetPrimarySelection(ReadOnlySpan<char> text)
+    {
+        if (!HasPrimarySelection)
+        {
+            return;
+        }
+
+        fixed (byte* utf8 = Utf8Z(text))
+        {
+            Sdl.SDL_SetPrimarySelectionText(utf8);
+        }
+    }
+
+    public int GetPrimarySelection(ref char[] buffer) =>
+        HasPrimarySelection ? Decode(Sdl.SDL_GetPrimarySelectionText(), ref buffer) : 0;
+
+    // The text as UTF-8 with a terminating 0, in a buffer kept for it.
+    private byte[] Utf8Z(ReadOnlySpan<char> text)
+    {
         int needed = System.Text.Encoding.UTF8.GetMaxByteCount(text.Length) + 1;
         if (_utf8.Length < needed)
         {
@@ -1297,10 +1325,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
 
         int length = System.Text.Encoding.UTF8.GetBytes(text, _utf8);
         _utf8[length] = 0;
-        fixed (byte* utf8 = _utf8)
-        {
-            Sdl.SDL_SetClipboardText(utf8);
-        }
+        return _utf8;
     }
 
     public void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
@@ -1317,9 +1342,11 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
 
     public int GetClipboardHtml(ref char[] buffer) => SdlClipboard.GetHtml(ref buffer);
 
-    public int GetClipboardText(ref char[] buffer)
+    public int GetClipboardText(ref char[] buffer) => Decode(Sdl.SDL_GetClipboardText(), ref buffer);
+
+    // SDL's text into buffer, freed after; its length.
+    private static int Decode(byte* clipboard, ref char[] buffer)
     {
-        byte* clipboard = Sdl.SDL_GetClipboardText();
         if (clipboard == null)
         {
             return 0;
