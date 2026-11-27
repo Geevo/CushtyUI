@@ -274,6 +274,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     private readonly GlyphCache? _glyphs;
     private readonly global::GpuCs.Scene.Scene _scene = new();
     private readonly WebGpuRenderer? _renderer;
+
+    /// <summary>Tests: the renderer, when <see cref="HeadlessOptions.Render"/> made one.</summary>
+    internal WebGpuRenderer? Renderer => _renderer;
     private bool _presentationPending;
     private int _lastScrollVersion;
 

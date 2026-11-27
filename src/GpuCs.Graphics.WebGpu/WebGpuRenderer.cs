@@ -258,7 +258,7 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
         // GPU timing is optional: request timestamp queries only where the adapter has them.
         bool wantTiming = WebGPU_FFI.AdapterHasFeature(_adapter, FeatureName.TimestampQuery)
             && Environment.GetEnvironmentVariable("GPUCS_GPU_TIMING") != "0";
-        _device = CreateDevice(_instanceHandle, _adapter, wantTiming);
+        _device = CreateDevice(_instanceHandle, _adapter, wantTiming, out _maxTextureSide);
 
         if (IsOffscreen)
         {
@@ -425,8 +425,18 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
     /// 2^16 ns (~65 µs) by default as a browser fingerprinting defence, which makes sub-millisecond
     /// pass times meaningless; a native app has no such concern, so it's disabled.
     /// </summary>
-    private DeviceHandle CreateDevice(InstanceHandle instance, AdapterHandle adapter, bool timestamps)
+    private DeviceHandle CreateDevice(
+        InstanceHandle instance, AdapterHandle adapter, bool timestamps, out uint maxTextureSide)
     {
+        // Without required limits a device gets WebGPU's defaults, 8,192 px a side for a 2D texture, so a
+        // window across three 4K screens failed validation where the GPU takes 32,768. Ask for what the
+        // adapter has, leaving every other limit at its default.
+        Limits supported = default;
+        WebGPU_FFI.AdapterGetLimits(adapter, &supported);
+        maxTextureSide = Math.Max(DefaultMaxTextureSide, supported.MaxTextureDimension2D);
+        Limits required = new();
+        required.MaxTextureDimension2D = maxTextureSide;
+
         // "timestamp_quantization", null-terminated.
         byte* quantization = stackalloc byte[]
         {
@@ -451,6 +461,7 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
             Label = StringViewFFI.CreateNullTerminated(label),
             RequiredFeatureCount = timestamps ? 1u : 0u,
             RequiredFeatures = timestamps ? &feature : null,
+            RequiredLimits = &required,
             DeviceLostCallbackInfo = new DeviceLostCallbackInfoFFI
             {
                 // Delivered from InstanceProcessEvents, so never after Dispose frees the GCHandle.
@@ -1226,7 +1237,9 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
     /// </summary>
     public void Resize(int pixelWidth, int pixelHeight)
     {
-        uint width = (uint)Math.Max(0, pixelWidth), height = (uint)Math.Max(0, pixelHeight);
+        // A window past the device's longest texture side is drawn as far as that side goes, not refused.
+        uint width = Math.Min((uint)Math.Max(0, pixelWidth), _maxTextureSide);
+        uint height = Math.Min((uint)Math.Max(0, pixelHeight), _maxTextureSide);
         bool configuredAtSize = _configured && width == _width && height == _height;
         if (width == _wantWidth && height == _wantHeight && (_needsReconfigure || configuredAtSize))
         {
@@ -1246,11 +1259,19 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
 
     private uint _wantWidth, _wantHeight;
 
+    /// <summary>WebGPU's default for a 2D texture's side, what every adapter gives.</summary>
+    private const uint DefaultMaxTextureSide = 8192;
+
+    /// <summary>The longest side of a 2D texture the device takes, the adapter's own.</summary>
+    internal uint MaxTextureSide => _maxTextureSide;
+
+    private uint _maxTextureSide = DefaultMaxTextureSide;
+
     private void Configure()
     {
         _needsReconfigure = false;
-        _width = _wantWidth;
-        _height = _wantHeight;
+        _width = Math.Min(_wantWidth, _maxTextureSide); // a device after a loss may take less
+        _height = Math.Min(_wantHeight, _maxTextureSide);
         if (IsOffscreen)
         {
             ReleaseTarget();

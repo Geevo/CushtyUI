@@ -30,7 +30,7 @@ public class TooltipTests
         await Assert.That(app.NextTimer(host.Ui)).IsEqualTo(double.PositiveInfinity);
         int bubble = app.AppTree.ChildAt(ElementTree<Msg>.RootVisualId, 3);
         RectF bubbleBounds = app.AppTree.LayoutRect(bubble);
-        await Assert.That(bubbleBounds.X).IsEqualTo(buttonBounds.X);
+        await Assert.That(bubbleBounds.X).IsEqualTo(buttonBounds.X + 5); // starts at the pointer
         await Assert.That(bubbleBounds.Y).IsEqualTo(buttonBounds.Bottom + ElementTree<Msg>.PopupGap);
         await Assert.That(app.AppTree.GetTextLayout(app.AppTree.ChildAt(bubble, 0))).IsNotNull();
         host.Frame();
@@ -55,14 +55,14 @@ public class TooltipTests
     }
 
     // A file manager's row is wide and its tooltip was under the row's left edge, far from the pointer resting at
-    // its right: it's centred under the pointer now, and still starts no further left than its element.
+    // its right: it starts at the pointer now, as a browser's title does.
     [Test]
     public async Task ATooltipShowsUnderThePointerOnAWideElement()
     {
         var (host, app) = ControlFixtures.Start();
         int button = ControlFixtures.Child(app.AppTree, 2);
         RectF buttonBounds = app.AppTree.LayoutRect(button);
-        float pointerX = buttonBounds.Right - 4;
+        float pointerX = buttonBounds.X + (buttonBounds.Width / 2);
         host.Send(app, PlatformEventKind.PointerMove, pointerX, buttonBounds.Y + 5);
         host.Clock.Advance(app.TooltipDelay);
         app.OnTimer(host.Ui);
@@ -70,12 +70,12 @@ public class TooltipTests
         int bubble = app.AppTree.ChildAt(ElementTree<Msg>.RootVisualId, 3);
         RectF bubbleBounds = app.AppTree.LayoutRect(bubble);
         await Assert.That(bubbleBounds.Width).IsLessThan(buttonBounds.Width);
-        await Assert.That(bubbleBounds.X + (bubbleBounds.Width / 2)).IsEqualTo(pointerX).Within(0.5f);
+        await Assert.That(bubbleBounds.X).IsEqualTo(pointerX).Within(0.5f);
         await Assert.That(bubbleBounds.Y).IsEqualTo(buttonBounds.Bottom + ElementTree<Msg>.PopupGap);
     }
 
-    // On a tall element the bubble goes just below the pointer, not under the element's bottom edge, and stays
-    // centred under it.
+    // On a tall element the bubble goes just below the pointer, not under the element's bottom edge, and
+    // starts at it.
     [Test]
     public async Task ATooltipShowsJustBelowThePointerOnATallElement()
     {
@@ -84,7 +84,7 @@ public class TooltipTests
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
         host.Settle();
         RectF card = host.Find("Order 1042").Bounds;
-        float pointerX = card.Right - 30;
+        float pointerX = card.X + 40;
         float pointerY = card.Y + 20;
         host.PointerMove(pointerX, pointerY);
         host.Advance(1);
@@ -92,7 +92,7 @@ public class TooltipTests
         await Assert.That(bubble.Y).IsEqualTo(pointerY + ElementTree<Msg>.PointerReach + ElementTree<Msg>.PopupGap)
             .Within(0.5f);
         await Assert.That(bubble.Y).IsLessThan(card.Bottom);
-        await Assert.That(bubble.X + (bubble.Width / 2)).IsEqualTo(pointerX).Within(0.5f);
+        await Assert.That(bubble.X).IsEqualTo(pointerX).Within(0.5f);
     }
 
     private sealed class TallCardApp : UiApp<Msg>

@@ -6575,9 +6575,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             float start = atEnd ? anchorRect.Right - width : anchorRect.X;
             if (node.HasPointer)
             {
-                // A tooltip: centred under the pointer where it rests, so a wide row's isn't far off at the row's
-                // left edge; a small control's starts on its left as before.
-                start = MathF.Max(anchorRect.X, node.Pointer.X - (width / 2));
+                // A tooltip: its left edge at the pointer where it rests, as a browser's title and the system's
+                // tooltips, so a wide row's isn't far off at the row's left edge.
+                start = node.Pointer.X;
             }
 
             x = MathF.Max(win.X + Margin, MathF.Min(start, win.Right - Margin - width));
