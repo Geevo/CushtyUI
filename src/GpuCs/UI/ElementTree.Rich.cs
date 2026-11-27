@@ -345,6 +345,13 @@ public sealed partial class ElementTree<TMsg>
 
         node.HasSentCaret = true;
         node.SentCaret = caretRect;
+        node.SentInputAnchor = caretRect;
+        if (!rich.Preedit.IsEmpty)
+        {
+            int start = rich.Caret - rich.BlockStart(caretBlock);
+            node.SentInputAnchor = CaretPlace(layout, start, box.X, box.Y + offsetY, box.Z);
+        }
+
         node.SentEditVersion = rich.Version;
         node.SentEditTextVersion = para.TextVersion;
         node.SentEditBox = box;
@@ -388,7 +395,7 @@ public sealed partial class ElementTree<TMsg>
         _focused = focused;
     }
 
-    // Where the IME's window goes: the caret's line, across the editor.
+    // Where the IME's window goes: the composition's start, else the caret, its line across the editor.
     private bool RichInputArea(PresentationSnapshot? snapshot, out RectF area, out float caretX)
     {
         area = default;
@@ -403,9 +410,9 @@ public sealed partial class ElementTree<TMsg>
         RectF rect = snapshot != null && snapshot.TryGetBounds(_richCaretNode + 1, out RectF presented)
             ? presented
             : para.SentRect;
-        Vector3 caret = _nodes[root].SentCaret;
-        area = new RectF(rect.X, rect.Y + caret.Y, rect.Width, caret.Z);
-        caretX = Math.Clamp(caret.X, 0, rect.Width);
+        Vector3 anchor = _nodes[root].SentInputAnchor;
+        area = new RectF(rect.X, rect.Y + anchor.Y, rect.Width, anchor.Z);
+        caretX = Math.Clamp(anchor.X, 0, rect.Width);
         return true;
     }
 

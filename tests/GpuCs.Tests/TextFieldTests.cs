@@ -277,6 +277,24 @@ public class TextFieldTests
         await Assert.That(area.Height).IsEqualTo(14f);
     }
 
+    // The IME's candidates stay where the composition starts while its cursor moves through it, so they don't jump.
+    [Test]
+    public async Task TheImeWindowStaysAtTheCompositionsStart()
+    {
+        var harness = new Harness(new TextEditor("ab"));
+        harness.Click(1);
+        harness.Compose("にほ", 2);
+        await Assert.That(harness.Tree.TryGetTextInputArea(null, out RectF area, out float caretX)).IsTrue();
+        await Assert.That(caretX).IsEqualTo(PadX + Advance);
+        await Assert.That(area.Height).IsEqualTo(14f);
+        harness.Compose("にほん", 3);
+        harness.Tree.TryGetTextInputArea(null, out _, out caretX);
+        await Assert.That(caretX).IsEqualTo(PadX + Advance);
+        harness.Compose("にほん", 1);
+        harness.Tree.TryGetTextInputArea(null, out _, out caretX);
+        await Assert.That(caretX).IsEqualTo(PadX + Advance);
+    }
+
     [Test]
     public async Task MultilineFieldsMoveByLineAndKeepTheColumn()
     {

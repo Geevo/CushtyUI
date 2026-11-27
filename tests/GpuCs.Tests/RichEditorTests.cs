@@ -321,6 +321,30 @@ public class RichEditorTests
         await Assert.That(app.Body.ToHtml()).IsEqualTo("<p>ab<i>仮名</i></p>");
     }
 
+    [Test]
+    public async Task TheImeWindowStaysAtTheCompositionsStart()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RichApp(RichTextState.FromHtml("<p>ab</p>"));
+        using HeadlessHost host = Open(app, fonts);
+        FocusEditor(host);
+        host.Key(Keys.End);
+        host.Settle();
+        float start = host.TextInput.CaretX;
+        var ev = new PlatformEvent { Kind = PlatformEventKind.TextEditing, EditCursor = 3 };
+        ev.SetText("かなを");
+        host.Post(ev);
+        host.Pump();
+        host.Settle();
+        await Assert.That(app.Body.Preedit.ToString()).IsEqualTo("かなを");
+        await Assert.That(host.TextInput.CaretX).IsEqualTo(start);
+        ev.EditCursor = 1;
+        host.Post(ev);
+        host.Pump();
+        host.Settle();
+        await Assert.That(host.TextInput.CaretX).IsEqualTo(start);
+    }
+
     [Test, NotInParallel("atspi")]
     public async Task AScreenReaderReadsMarksLinksAndTypesOverAtSpi()
     {

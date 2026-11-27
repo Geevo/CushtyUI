@@ -184,6 +184,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public float WrapCross;         // and the depth of its lines measured at that length
         public bool HasSentCaret;       // caret + decorations sent for the current focus
         public Vector3 SentCaret;
+        public Vector3 SentInputAnchor; // where the IME's candidates go: the composition's start, else the caret
         public bool HasRichLink;       // a rich-text editor given a link message
         public int SentEditVersion, SentEditTextVersion;
         public Vector4 SentEditBox;
@@ -5955,9 +5956,31 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         node.HasSentCaret = true;
         node.SentCaret = caretRect;
+        node.SentInputAnchor = caretRect;
+        if (!editor.Preedit.IsEmpty)
+        {
+            node.SentInputAnchor = CaretPlace(layout, editor.Caret, originX, originY, contentW);
+        }
+
         node.SentEditVersion = editor.Version;
         node.SentEditTextVersion = node.TextVersion;
         node.SentEditBox = box;
+    }
+
+    // Where display index at sits, from origin: its x and its line's top and height.
+    private static Vector3 CaretPlace(TextLayout layout, int at, float originX, float originY, float width)
+    {
+        int line = layout.LineOf(at);
+        float x = layout.CaretX(at, line) + layout.AlignOffset(line, width);
+        float top = 0;
+        float height = layout.LineHeight;
+        if (line < layout.LineCount)
+        {
+            top = layout.Lines[line].Top;
+            height = layout.Lines[line].Height;
+        }
+
+        return new Vector3(originX + x, originY + top, height);
     }
 
     // One rect per visual line that [start, end) (display indices) covers.
@@ -6504,8 +6527,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         RectF rect = snapshot != null && snapshot.TryGetBounds(_focused + 1, out RectF presented)
             ? presented
             : node.SentRect;
-        area = new RectF(rect.X, rect.Y + node.SentCaret.Y, rect.Width, node.SentCaret.Z);
-        caretX = Math.Clamp(node.SentCaret.X, 0, rect.Width);
+        Vector3 anchor = node.SentInputAnchor;
+        area = new RectF(rect.X, rect.Y + anchor.Y, rect.Width, anchor.Z);
+        caretX = Math.Clamp(anchor.X, 0, rect.Width);
         return true;
     }
 
