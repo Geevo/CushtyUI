@@ -7010,10 +7010,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         int top = TopDismissible();
+        int inherited = -1; // where focus goes back to when the popup that opens now closes, if not where it is
         if (closed)
         {
             bool focusLost = _focused < 0 || (top >= 0 && !IsInside(_focused, top));
-            if (focusLost && restore >= 0 && _nodes[restore].Alive && (top < 0 || IsInside(restore, top)))
+            bool canRestore = restore >= 0 && _nodes[restore].Alive;
+            if (focusLost && canRestore && top >= 0 && !IsInside(restore, top))
+            {
+                // A menu's item opened a dialog: closing the dialog goes back to what opened the menu.
+                inherited = restore;
+            }
+
+            if (focusLost && canRestore && (top < 0 || IsInside(restore, top)))
             {
                 // A button pressed to open the menu, and the menu closed with the pointer (a pick, a press outside):
                 // the focus goes back without the ring, as a browser's :focus-visible. A key closing it shows it.
@@ -7041,8 +7049,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             bool switched = _menuSwitch && title >= 0 && _nodes[title].MenuPart == MenuPart.Title;
             _menuSwitch = false;
             _menuPopup[_menuDepth] = top;
-            _menuReturnQuiet[_menuDepth] = !switched && _quietFocus;
-            _menuReturn[_menuDepth++] = switched ? title : _focused;
+            if (inherited >= 0)
+            {
+                _menuReturnQuiet[_menuDepth] = restoreQuiet;
+                _menuReturn[_menuDepth++] = inherited;
+            }
+            else
+            {
+                _menuReturnQuiet[_menuDepth] = !switched && _quietFocus;
+                _menuReturn[_menuDepth++] = switched ? title : _focused;
+            }
+
             if (_nodes[top].SelectPart == SelectPart.List)
             {
                 SelectOpened(top);
